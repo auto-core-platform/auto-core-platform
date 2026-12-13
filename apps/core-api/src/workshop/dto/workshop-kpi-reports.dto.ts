@@ -172,6 +172,11 @@ export class WorkshopKpiUnassignedOrderDto {
   @ApiProperty() order_number!: string;
 }
 
+export class WorkshopKpiUnassignedMechanicDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
 export class WorkshopKpiReportMetaDto {
   @ApiProperty({ format: 'date' }) from!: string;
   @ApiProperty({ format: 'date' }) to!: string;
@@ -185,6 +190,12 @@ export class WorkshopKpiReportMetaDto {
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
   @ApiPropertyOptional({ enum: ['range', 'week', 'month'] }) period?: string;
   @ApiProperty() unassigned_mechanic_count!: number;
+  @ApiProperty({
+    type: [WorkshopKpiUnassignedMechanicDto],
+    description:
+      'Active mechanics without a site in their work schedule: their hours are missing from available hours.',
+  })
+  unassigned_mechanics!: WorkshopKpiUnassignedMechanicDto[];
   @ApiProperty({
     type: [WorkshopKpiUnassignedOrderDto],
     description:

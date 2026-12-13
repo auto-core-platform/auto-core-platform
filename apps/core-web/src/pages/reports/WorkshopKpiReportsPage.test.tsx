@@ -28,7 +28,7 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
-  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
   throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
@@ -407,14 +407,28 @@ describe('KPI period on screen', () => {
     expect(deReports.workshopKpi.pageTitle).toBe('Werkstatt-KPIs')
   })
 
-  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and KPI footnote is compact', () => {
+  it('WHEN WorkshopKpiReportsPage renders without unassigned mechanics THEN no footer, time zone or notice is shown', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
-    expect(screen.getByText('Zeitzone: Europe/Vienna · 0 ohne Standort')).toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-unassigned-mechanics')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Europe\/Vienna|ohne Standort/)).not.toBeInTheDocument()
+  })
+
+  it('WHEN mechanics have no site in the work schedule THEN the notice names them and links to the employees', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const meta = { ...reportData.meta, unassigned_mechanic_count: 2, unassigned_mechanics: [{ id: 'e1', name: 'Lukas Hofer' }, { id: 'e2', name: 'Anna Berger' }] }
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: { ...reportData, meta } } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const notice = screen.getByTestId('kpi-unassigned-mechanics')
+    expect(notice).toHaveTextContent('2 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer, Anna Berger.')
+    expect(within(notice).getByRole('link', { name: /Arbeitszeit zuordnen/ })).toHaveAttribute('href', '/hr/employees')
+    expect(notice).not.toHaveTextContent('Europe/Vienna')
   })
 })
 

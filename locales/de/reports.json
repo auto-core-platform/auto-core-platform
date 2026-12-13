@@ -34,7 +34,9 @@
       "rateHint": "Ø Stundensatz = Arbeit netto ÷ fakturierte Std. Erlös/Std. gestempelt = Arbeit netto ÷ gestempelte Std. — bei 0 Std.",
       "title": "Arbeitsleistung",
       "empty": "Keine Daten für den ausgewählten Zeitraum.",
-      "metaFooter": "Zeitzone: {{- timezone}} · {{count}} ohne Standort",
+      "unassignedMechanics_one": "{{count}} Mechaniker ohne Standort im Arbeitszeitmodell: {{- names}}. Ihre Stunden fehlen in „Verfügbar“.",
+      "unassignedMechanics_other": "{{count}} Mechaniker ohne Standort im Arbeitszeitmodell: {{- names}}. Ihre Stunden fehlen in „Verfügbar“.",
+      "unassignedMechanicsLink": "Arbeitszeit zuordnen",
       "columns": {
         "mechanic": "Mechaniker",
         "period": "Zeitraum",

@@ -1181,6 +1181,10 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         timezone: 'Europe/Vienna',
         groupBy: 'week',
         unassigned_mechanic_count: 2,
+        unassigned_mechanics: [
+          { id: 'm2', name: 'No schedule' },
+          { id: 'm3', name: 'Null site' },
+        ],
         unassigned_orders: [],
       },
       totals: {
@@ -1740,6 +1744,10 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         timezone: 'UTC',
         groupBy: 'mechanic',
         unassigned_mechanic_count: 2,
+        unassigned_mechanics: [
+          { id: 'm4', name: 'Clock only' },
+          { id: 'm5', name: 'Idle' },
+        ],
         unassigned_orders: [],
       },
       totals: {

@@ -34,7 +34,9 @@
       "rateHint": "Avg. hourly rate = net labor ÷ invoiced hrs. Revenue/clocked hr = net labor ÷ clocked hrs. — at 0 hrs.",
       "title": "Labor performance",
       "empty": "No data for the selected period.",
-      "metaFooter": "Time zone: {{- timezone}} · {{count}} unassigned",
+      "unassignedMechanics_one": "{{count}} mechanic has no site in the work schedule: {{- names}}. Their hours are missing from “Available”.",
+      "unassignedMechanics_other": "{{count}} mechanics have no site in the work schedule: {{- names}}. Their hours are missing from “Available”.",
+      "unassignedMechanicsLink": "Assign work schedule",
       "columns": {
         "mechanic": "Mechanic",
         "period": "Period",
