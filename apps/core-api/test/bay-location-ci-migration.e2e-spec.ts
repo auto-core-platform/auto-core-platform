@@ -42,6 +42,8 @@ const CREATE_INDEXES = statements(
   MIGRATION_SQL.slice(MIGRATION_SQL.indexOf('CREATE UNIQUE INDEX')),
 );
 
+// Drops/recreates global indexes and runs the migration UPDATEs over the shared
+// e2e DB: relies on serial execution (jest-e2e maxWorkers: 1).
 describe('AUT-2152 bay name / location code migration (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -173,11 +175,19 @@ describe('AUT-2152 bay name / location code migration (e2e)', () => {
 
   it('the created indexes reject case variants per site only', async () => {
     await addBay(tenantA, siteA, 'Bühne 3');
-    await expect(addBay(tenantA, siteA, ' BÜHNE 3')).rejects.toThrow();
-    await expect(addBay(tenantB, siteB, 'bühne 3')).resolves.toBeDefined();
+    await expect(addBay(tenantA, siteA, ' BÜHNE 3')).rejects.toMatchObject({
+      code: 'P2002',
+    });
+    await expect(addBay(tenantB, siteB, 'bühne 3')).resolves.toMatchObject({
+      name: 'bühne 3',
+    });
 
     await addLocation(tenantA, siteA, 'ZZ-1');
-    await expect(addLocation(tenantA, siteA, 'zz-1')).rejects.toThrow();
-    await expect(addLocation(tenantB, siteB, 'zz-1')).resolves.toBeDefined();
+    await expect(addLocation(tenantA, siteA, 'zz-1')).rejects.toMatchObject({
+      code: 'P2002',
+    });
+    await expect(addLocation(tenantB, siteB, 'zz-1')).resolves.toMatchObject({
+      code: 'zz-1',
+    });
   });
 });
