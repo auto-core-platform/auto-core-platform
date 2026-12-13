@@ -130,6 +130,12 @@ export function useWorkshopEstimateVersion(versionId: string | null) {
   })
 }
 
+/** The live preview of an open draft: its total and whether it still has no work or part line (AUT-1932). */
+export function draftPreviewState(version: { draft_preview?: { lines: unknown[]; totals: { total_gross: string } } | null } | undefined) {
+  const preview = version?.draft_preview
+  return { total: preview?.totals.total_gross ?? null, hasNoLines: preview != null && preview.lines.length === 0 }
+}
+
 /** Every estimate mutation also refreshes the estimates lists, whose rows carry status, sent date and totals. */
 function invalidateEstimate(queryClient: ReturnType<typeof useQueryClient>, orderId: string) {
   return Promise.all([

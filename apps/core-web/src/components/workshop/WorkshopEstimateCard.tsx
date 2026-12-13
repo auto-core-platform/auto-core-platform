@@ -42,6 +42,7 @@ import {
   useRecordWorkshopOverrunNotice,
   useReviseWorkshopEstimate,
   useSendWorkshopEstimateVersion,
+  draftPreviewState,
   useWorkshopEstimateVersion,
   useWorkshopOrderEstimate,
   workshopEstimatePdfFilename,
@@ -179,10 +180,9 @@ function estimateControls(estimate: WorkshopEstimate | null, orderStatus: string
 }
 
 /** The total of the open draft, live from its preview. A sent version has a fixed total and needs no read. */
-function useLiveDraft(latest: WorkshopEstimateVersionSummary | null): { total: string | null; hasNoLines: boolean } {
-  const draftId = latest?.status === 'DRAFT' ? latest.id : null
-  const preview = useWorkshopEstimateVersion(draftId).data?.draft_preview
-  return { total: preview?.totals.total_gross ?? null, hasNoLines: preview != null && preview.lines.length === 0 }
+function useLiveDraft(latest: WorkshopEstimateVersionSummary | null) {
+  const query = useWorkshopEstimateVersion(latest?.status === 'DRAFT' ? latest.id : null)
+  return { ...draftPreviewState(query.data), isLoading: query.isLoading }
 }
 
 /** AUT-1932: jump to the first task (or the new-task field) so the advisor can capture work or parts. */
@@ -883,6 +883,7 @@ function useEstimateCardActionBinding({
   estimate,
   latest,
   draftHasNoLines,
+  draftLoading,
   isLoading,
   t,
   onCreate,
@@ -901,6 +902,7 @@ function useEstimateCardActionBinding({
   estimate: WorkshopEstimate | null
   latest: WorkshopEstimateVersionSummary | null
   draftHasNoLines: boolean
+  draftLoading: boolean
   isLoading: boolean
   t: TFunction<'workshop'>
   onCreate: () => void
@@ -947,7 +949,7 @@ function useEstimateCardActionBinding({
     }),
     [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
-  useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, access)
+  useRegistryActionParam(actions, isLoading || draftLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
 }
 
@@ -1159,7 +1161,7 @@ export function WorkshopEstimateCard({
     orderStatus,
     isLocked,
   )
-  const { total: liveDraftTotal, hasNoLines: draftHasNoLines } = useLiveDraft(latest)
+  const { total: liveDraftTotal, hasNoLines: draftHasNoLines, isLoading: draftLoading } = useLiveDraft(latest)
   const overrun = overrunOf(estimate)
   const {
     busy,
@@ -1196,6 +1198,7 @@ export function WorkshopEstimateCard({
     latest,
     draftHasNoLines,
     isLoading: estimateQuery.isLoading,
+    draftLoading,
     t,
     onCreate: onCreateSync,
     onRevise: onReviseSync,

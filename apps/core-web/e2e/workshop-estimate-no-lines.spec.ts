@@ -1,10 +1,28 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1932: a draft estimate without lines cannot be sent; the card says why and jumps to task capture. */
 
 const ORDER_ID = 'order-est-no-lines'
+const FLOW_URL = new RegExp(`/api/(workshop/(orders/${ORDER_ID}|estimates)|customers)`)
+
+/** Console errors, page errors, failed requests and >= 400 responses of this flow's endpoints. */
+function collectFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => {
+    if (FLOW_URL.test(request.url())) errors.push(`requestfailed: ${request.url()}`)
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400 && FLOW_URL.test(response.url())) errors.push(`${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
 const VERSION_DETAIL = /\/api\/workshop\/estimates\/([^/?]+)(\?.*)?$/
 
 const draftSummary = {
@@ -31,8 +49,7 @@ for (const viewport of [
   { width: 375, height: 800 },
 ]) {
   test(`draft without lines: send disabled with reason at ${viewport.width}px`, async ({ page }, testInfo) => {
-    const problems: string[] = []
-    page.on('pageerror', (error) => problems.push(error.message))
+    const problems = collectFlowErrors(page)
     await page.setViewportSize(viewport)
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0011', status: 'INTAKE', tasks: [] })
     const customer = createMockCustomer()
