@@ -380,6 +380,9 @@
       "removeItem": "Remove {{sku}}",
       "pickItems": "Pick items",
       "pickDate": "Pick an effective date",
+      "dateOutOfRange": "Pick a date between {{min}} and {{max}}.",
+      "dateToday": "Today",
+      "dateEndOfYear": "31 Dec",
       "effectiveDate": "Effective date",
       "blindCount": "Blind count",
       "submit": "Create",
@@ -429,6 +432,7 @@
       "countedAria": "Counted quantity {{sku}} in {{location}}",
       "entered": "{{sku}} @ {{location}}: {{quantity}} counted",
       "invalidQuantity": "Enter a quantity of 0 or more.",
+      "viewPosting": "View posting",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
       "sourceScanner": "Scanner",
@@ -474,6 +478,8 @@
       "cancelReason": "Cancellation reason"
     },
     "post": {
+      "success_one": "{{count}} correction posted.",
+      "success_other": "{{count}} corrections posted.",
       "title": "Post differences",
       "blocked": "Nothing posted. Stock would fall below reserved:",
       "summary_one": "{{count}} line with a difference, value {{value}}.",

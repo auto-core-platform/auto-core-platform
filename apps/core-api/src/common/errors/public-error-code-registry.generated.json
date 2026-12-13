@@ -1660,6 +1660,13 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "minDate",
+        "maxDate"
+      ]
+    },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
       "params": []

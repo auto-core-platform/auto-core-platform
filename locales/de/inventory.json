@@ -380,6 +380,9 @@
       "removeItem": "{{sku}} entfernen",
       "pickItems": "Artikel wählen",
       "pickDate": "Stichtag wählen",
+      "dateOutOfRange": "Stichtag zwischen {{min}} und {{max}} wählen.",
+      "dateToday": "Heute",
+      "dateEndOfYear": "31.12.",
       "effectiveDate": "Stichtag",
       "blindCount": "Blindzählung",
       "submit": "Anlegen",
@@ -429,6 +432,7 @@
       "countedAria": "Gezählte Menge {{sku}} in {{location}}",
       "entered": "{{sku}} @ {{location}}: {{quantity}} erfasst",
       "invalidQuantity": "Menge von 0 oder mehr eingeben.",
+      "viewPosting": "Buchung ansehen",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",
       "sourceScanner": "Scanner",
@@ -474,6 +478,8 @@
       "cancelReason": "Grund der Stornierung"
     },
     "post": {
+      "success_one": "{{count}} Korrektur gebucht.",
+      "success_other": "{{count}} Korrekturen gebucht.",
       "title": "Differenzen buchen",
       "blocked": "Nichts gebucht. Bestand fiele unter Reserviert:",
       "summary_one": "{{count}} Position mit Differenz, Wert {{value}}.",
