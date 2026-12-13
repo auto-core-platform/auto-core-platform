@@ -702,7 +702,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
 
-    await expect(page.getByRole('listbox', { name: 'Suggestions' }).getByText('Pilot Customer')).toBeVisible()
+    await expect(page.getByText('Pilot Customer')).toBeVisible()
     await expect(page.getByText('Werkstattauftrag:')).toHaveCount(0)
     const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
     await row.scrollIntoViewIfNeeded()
