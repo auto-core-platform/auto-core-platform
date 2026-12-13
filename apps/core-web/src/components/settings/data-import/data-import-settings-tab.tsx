@@ -71,10 +71,7 @@ export function DataImportSettingsTab() {
               selectedVendorId={model.wizard.selectedVendorId}
               onVendorChange={model.handleVendorChange}
               vendors={model.vendors}
-              templateFields={model.template?.fields?.map((field) => field.key) ?? []}
-              requiredTemplateFields={
-                model.template?.fields?.filter((field) => field.required).map((field) => field.key) ?? []
-              }
+              templateFields={model.template?.fields}
               onDownloadTemplate={() => void model.downloads.downloadTemplate()}
               onContinue={() => model.wizard.setStep(2)}
             />
