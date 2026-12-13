@@ -2436,6 +2436,8 @@ model PurchaseOrderItem {
   catalog_item_id   String
   catalog_item      CatalogItem   @relation(fields: [catalog_item_id], references: [id])
 
+  /// Position on the order (0-based): entry order of the lines, stable across edits.
+  line_no                Int     @default(0)
   quantity               Decimal @db.Decimal(10, 3)
   quantity_received      Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
@@ -2455,6 +2457,7 @@ model PurchaseOrderItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([purchase_order_id, line_no])
   @@map("purchase_order_items")
 }
 

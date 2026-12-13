@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
   PartsReservationStatus,
   PurchaseOrderStatus,
@@ -137,7 +138,7 @@ export async function syncPurchaseOrderStatusAndFetch(
       tenant_id: scope.tenantId,
       site_id: scope.siteId,
     },
-    include: { items: true },
+    include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
   });
   if (!updatedPO) throw new NotFoundException('Purchase Order not found');
 
@@ -166,6 +167,7 @@ export async function syncPurchaseOrderStatusAndFetch(
     include: {
       vendor: true,
       items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
         include: { catalog_item: true },
       },
     },
@@ -205,12 +207,12 @@ export async function executeCreatePurchaseOrder(
             order_number: orderNumber,
             status: PurchaseOrderStatus.DRAFT,
             items: {
-              create: items.map((i) =>
-                toPurchaseOrderItemNestedCreateData(tenantId, i),
+              create: items.map((i, index) =>
+                toPurchaseOrderItemNestedCreateData(tenantId, i, index),
               ),
             },
           },
-          include: { items: true },
+          include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
         }),
     );
     await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [order]);
@@ -229,7 +231,10 @@ export async function executeAddItemsToPurchaseOrder(
   assertPurchaseOrderItemsWithinLimits(items);
   const po = await prisma.purchaseOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    include: { vendor: { include: { supportedBrands: true } }, items: true },
+    include: {
+      vendor: { include: { supportedBrands: true } },
+      items: PURCHASE_ORDER_ITEMS_ORDERED,
+    },
   });
   if (!po) throw new NotFoundException('Purchase Order not found');
   assertPurchaseOrderIsNotCompleted(po.status);
@@ -243,13 +248,22 @@ export async function executeAddItemsToPurchaseOrder(
   );
 
   return prisma.$transaction(async (tx) => {
-    const created = await Promise.all(
-      items.map((i) =>
-        tx.purchaseOrderItem.create({
-          data: toPurchaseOrderItemCreateData(tenantId, i, orderId),
+    const nextLineNo =
+      Math.max(-1, ...po.items.map((existing) => existing.line_no)) + 1;
+    // Sequential so the lines get distinct, increasing createdAt as well.
+    const created = [];
+    for (const [index, i] of items.entries()) {
+      created.push(
+        await tx.purchaseOrderItem.create({
+          data: toPurchaseOrderItemCreateData(
+            tenantId,
+            i,
+            orderId,
+            nextLineNo + index,
+          ),
         }),
-      ),
-    );
+      );
+    }
     await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created);
 
     return syncPurchaseOrderStatusAndFetch(
@@ -362,6 +376,7 @@ export async function executeMarkAsSent(
     include: {
       vendor: true,
       items: {
+        ...PURCHASE_ORDER_ITEMS_ORDERED,
         include: { catalog_item: true },
       },
     },
@@ -617,7 +632,7 @@ export async function executeUpdatePurchaseOrder(
       tenant_id: tenantId,
       site_id: { in: authorizedSiteIds },
     },
-    include: { items: true },
+    include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
   });
 
   if (!existing) {
