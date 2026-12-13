@@ -36,6 +36,7 @@ import {
   recordCountEntry,
   recordZeroEntries,
 } from './inventory-count-entry.js';
+import { loadLineProgress } from './inventory-count-line-progress.js';
 import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
@@ -105,36 +106,15 @@ export class InventoryCountService {
       include: INVENTORY_COUNT_ACTOR_INCLUDE,
       take: 200,
     });
-    const ids = counts.map((count) => count.id);
-    const [totals, counted] = await Promise.all([
-      this.prisma.inventoryCountLine.groupBy({
-        by: ['count_id'],
-        where: { tenant_id: tenantId, count_id: { in: ids } },
-        _count: { _all: true },
-      }),
-      this.prisma.inventoryCountLine.groupBy({
-        by: ['count_id'],
-        where: {
-          tenant_id: tenantId,
-          count_id: { in: ids },
-          counted_qty: { not: null },
-        },
-        _count: { _all: true },
-      }),
-    ]);
-    const totalById = new Map(
-      totals.map((row) => [row.count_id, row._count._all]),
-    );
-    const countedById = new Map(
-      counted.map((row) => [row.count_id, row._count._all]),
+    const progress = await loadLineProgress(
+      this.prisma,
+      tenantId,
+      counts.map((count) => count.id),
     );
     return counts.map((count) =>
       serializeInventoryCount(
         { ...count, lines: [] },
-        {
-          lineCount: totalById.get(count.id) ?? 0,
-          countedLineCount: countedById.get(count.id) ?? 0,
-        },
+        progress.get(count.id) ?? { lineCount: 0, countedLineCount: 0 },
       ),
     );
   }

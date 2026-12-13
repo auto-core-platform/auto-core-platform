@@ -33,6 +33,7 @@ type CursorListTable =
   | 'customer'
   | 'externalIdMapping'
   | 'followUpEntry'
+  | 'inventoryCount'
   | 'invoice'
   | 'purchaseInvoice'
   | 'purchaseOrder'

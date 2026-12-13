@@ -802,6 +802,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it.
   'BRAND_NAME_EXISTS',
+  // Bay name / location code duplicates (AUT-2152).
+  'BAY_NAME_EXISTS',
+  'LOCATION_CODE_EXISTS',
   'BRAND_IN_USE_CATALOG_ITEMS',
   'BRAND_IN_USE_VENDORS',
   'BRAND_IN_USE_MARGIN_RULES',
@@ -851,6 +854,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
   'CUSTOMER_VAT_ID_INVALID',
+  'WORKSHOP_HOLIDAY_REGION_INVALID',
   'DUNNING_BLOCK_REASON_REQUIRED',
   'DUPLICATE_CUSTOMER',
   'DUPLICATE_VEHICLE',

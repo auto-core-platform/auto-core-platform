@@ -2,18 +2,26 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiExtraModels,
+  ApiHeader,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import {
   AddInventoryCountLinesDto,
   CancelInventoryCountDto,
@@ -22,23 +30,69 @@ import {
   RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
+import { InventoryCountListQueryDto } from './dto/inventory-count-list-query.dto.js';
 import {
+  InventoryCountCursorPageResponseDto,
   InventoryCountPostingPreviewDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { InventoryCountCursorListService } from './inventory-count-cursor-list.service.js';
 import { InventoryCountService } from './inventory-count.service.js';
 
 @ApiTags('inventory-counts')
 @Controller('inventory-counts')
 @UseGuards(PermissionGuard)
 export class InventoryCountController {
-  constructor(private readonly service: InventoryCountService) {}
+  constructor(
+    private readonly service: InventoryCountService,
+    private readonly cursorList: InventoryCountCursorListService,
+  ) {}
+
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'InventoryCountController_cappedCount',
+    summary: 'Bounded match count for the stocktake list (ADR-0035)',
+  })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query() query: InventoryCountListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.cursorList.cappedListCount(query, scopeContext);
+  }
 
   @Get()
-  @ApiOperation({ summary: 'List stocktakes of the active site' })
-  @ApiOkResponse({ type: [InventoryCountResponseDto] })
-  list() {
+  @ApiOperation({
+    summary:
+      'List stocktakes of the active site (newest 200 unpaged; `pagination=cursor` pages all, with search and filters)',
+  })
+  @ApiExtraModels(InventoryCountCursorPageResponseDto)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        {
+          type: 'array',
+          items: { $ref: getSchemaPath(InventoryCountResponseDto) },
+        },
+        { $ref: getSchemaPath(InventoryCountCursorPageResponseDto) },
+      ],
+    },
+  })
+  @ApiListCursorModeQuery()
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  list(
+    @Query() query: InventoryCountListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor' || query.cursor) {
+      return this.cursorList.findAllWithCursor(query, scopeContext);
+    }
     return this.service.list();
   }
 

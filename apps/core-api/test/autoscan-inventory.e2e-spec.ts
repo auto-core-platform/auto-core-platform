@@ -133,7 +133,7 @@ describe('autoscan inventory acquisition (e2e, AUT-1198)', () => {
   async function openCount(blindCount = false): Promise<Fixture> {
     const stamp = randomUUID().slice(0, 8);
     const item = await article(stamp);
-    const binCode = `BIN-${stamp}`;
+    const binCode = `BIN-${stamp}`.toUpperCase();
     const binId = await bin(binCode);
     await tp().inventoryStock.create({
       data: {
@@ -392,7 +392,7 @@ describe('autoscan inventory acquisition (e2e, AUT-1198)', () => {
     const f = await openCount();
     const stamp = randomUUID().slice(0, 8);
     const stranger = await article(stamp);
-    const otherBinCode = `BIN-${stamp}`;
+    const otherBinCode = `BIN-${stamp}`.toUpperCase();
     await bin(otherBinCode);
 
     const added = await call(counterA, 'AddInventoryAcquisitionLineItem', {

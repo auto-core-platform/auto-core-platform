@@ -315,7 +315,7 @@
       "parentNone": "Keiner (Stamm)",
       "parentSelect": "Übergeordneten Ort wählen",
       "submit": "Lagerort anlegen",
-      "toteParentRequired": "Lager als Übergeordneten Ort wählen."
+      "parentAllowed": "Pflicht. Erlaubt: {{types}}."
     },
     "types": {
       "warehouse": "Lager",
@@ -945,9 +945,11 @@
     "timezone": "Zeitzone",
     "slotMinutes": "Slot-Größe (Minuten)",
     "slotMinutesOption": "{{minutes}} Minuten",
-    "holidayCountry": "Feiertagsland (ISO)",
-    "subdivision": "Regionscode (optional)",
-    "subdivisionPlaceholder": "DE-BY",
+    "holidayCountry": "Feiertagsland",
+    "subdivision": "Bundesland (Feiertage)",
+    "subdivisionNone": "Keines",
+    "countryAt": "Österreich",
+    "countryDe": "Deutschland",
     "weekdays": {
       "1": "Montag",
       "2": "Dienstag",
@@ -1277,6 +1279,14 @@
       "create": "Paket anlegen",
       "loading": "Lädt …",
       "empty": "Noch keine Arbeitspakete",
+      "filterCurrent": "Aktuell gültig",
+      "emptyFiltered": "Keine aktuell gültigen Pakete",
+      "priceFixed": "Festpreis",
+      "priceCalculated": "Preis berechnet",
+      "openEnd": "offen",
+      "itemCount_one": "{{count}} Position",
+      "itemCount_other": "{{count}} Positionen",
+      "allBrands": "Alle Marken",
       "versionSummary": "Version {{version}}",
       "inactive": "inaktiv",
       "newVersion": "Neue Version",

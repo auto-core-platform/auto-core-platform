@@ -53,6 +53,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { HolidayRegionFields } from '@/components/settings/holiday-region-fields'
 
 type WeekdayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
@@ -267,39 +268,16 @@ export function WorkshopHoursSettingsPanel() {
               </Select>
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-country'>{t('workshopHours.holidayCountry')}</Label>
-              <Input
-                id='workshop-country'
-                value={formState.holidayCountryIso}
-                disabled={!canManage}
-                maxLength={2}
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous
-                      ? { ...previous, holidayCountryIso: event.target.value.toUpperCase() }
-                      : previous,
-                  )
-                }}
-              />
-            </div>
-
-            <div className='space-y-2'>
-              <Label htmlFor='workshop-subdivision'>{t('workshopHours.subdivision')}</Label>
-              <Input
-                id='workshop-subdivision'
-                value={formState.holidaySubdivisionCode}
-                disabled={!canManage}
-                placeholder={t('workshopHours.subdivisionPlaceholder')}
-                onChange={(event) => {
-                  setFormState((previous) =>
-                    previous
-                      ? { ...previous, holidaySubdivisionCode: event.target.value }
-                      : previous,
-                  )
-                }}
-              />
-            </div>
+            <HolidayRegionFields
+              country={formState.holidayCountryIso}
+              region={formState.holidaySubdivisionCode}
+              disabled={!canManage}
+              onChange={(holidayCountryIso, holidaySubdivisionCode) => {
+                setFormState((previous) =>
+                  previous ? { ...previous, holidayCountryIso, holidaySubdivisionCode } : previous,
+                )
+              }}
+            />
           </div>
 
           <div className='space-y-3'>

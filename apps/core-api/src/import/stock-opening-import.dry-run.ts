@@ -1,3 +1,4 @@
+import { normalizeLocationCode } from '../inventory/location-mutation.helpers.js';
 import {
   ImportEntityType,
   ImportRowAction,
@@ -217,9 +218,9 @@ async function loadContext(
   const siteIds = sites.map((site) => site.id);
   const codes = [
     ...new Set(
-      [...column('bin_code'), options.default_location_code ?? ''].filter(
-        (code) => code !== '',
-      ),
+      [...column('bin_code'), options.default_location_code ?? '']
+        .map(normalizeLocationCode)
+        .filter((code) => code !== ''),
     ),
   ];
   const locationsBySite = await loadLocations(prisma, tenantId, siteIds, codes);
