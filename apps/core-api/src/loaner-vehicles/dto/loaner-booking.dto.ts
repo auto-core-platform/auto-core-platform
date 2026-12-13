@@ -11,7 +11,11 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CostBearer, LoanerBookingStatus } from '@prisma/client';
+import {
+  CostBearer,
+  LoanerBookingStatus,
+  LoanerVehicleStatus,
+} from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
 
 export const LOANER_RETURN_COST_BEARERS = [
@@ -391,6 +395,12 @@ export class LoanerBookingResponseDto {
     description: 'Set on return: number of new damages recorded.',
   })
   newDamageCount?: number;
+
+  @ApiPropertyOptional({
+    enum: LoanerVehicleStatus,
+    description: 'Set on return: status of the vehicle after the return.',
+  })
+  vehicleStatus?: LoanerVehicleStatus;
 
   @ApiPropertyOptional({ type: () => LoanerBookingCustomerSummaryDto })
   customer?: LoanerBookingCustomerSummaryDto;

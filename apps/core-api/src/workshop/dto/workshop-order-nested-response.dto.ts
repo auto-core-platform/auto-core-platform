@@ -8,7 +8,7 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
-import { LoanerBookingStatus } from '@prisma/client';
+import { LoanerBookingStatus, LoanerVehicleStatus } from '@prisma/client';
 
 export class WorkshopCustomerSummaryDto {
   @ApiProperty()
@@ -284,4 +284,7 @@ export class WorkshopOrderLoanerBookingSummaryDto {
 
   @ApiProperty({ type: String, nullable: true })
   vehiclePlate!: string | null;
+
+  @ApiProperty({ enum: LoanerVehicleStatus })
+  loanerVehicleStatus!: LoanerVehicleStatus;
 }
