@@ -72,7 +72,7 @@
     "sites": "Filiale, Werkstatt, Betriebsstätte, Adresse, Telefon, Standortadresse",
     "locations": "Lager, Regal, Fach, Lagerplatz, Lagerort",
     "employees": "Mechaniker, Werkstattpersonal, Personal, Zuweisung, Kürzel",
-    "bays": "Hebebühne, Arbeitsplatz, Box, Stellplatz, Werkstattplatz",
+    "bays": "Hebebühne, Hebebühnen, Arbeitsplatz, Box, Stellplatz, Werkstattplatz",
     "hours": "Öffnungszeit, Arbeitszeit, Feiertag, Urlaub, Betriebsferien, Geschäftszeiten",
     "labor": "Stundensatz, Stundensätze, Arbeitswert, Arbeitswerte, AW, Pauschale, Arbeitspauschale, Arbeitspreis, Lohn, Preisgruppe",
     "vehicleData": "Fahrzeugkatalog, Marke, Modell, Typschein, Eurotax, Vorgaben",
