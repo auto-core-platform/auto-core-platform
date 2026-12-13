@@ -311,16 +311,10 @@ describe('Custom fields (AUT-1043 e2e)', () => {
   });
 
   it('AUT-2191: WHEN a non-OWNER/ADMIN role patches searchable or show_as_column THEN API returns 403 and the flags stay false', async () => {
-    const created = await request(app.getHttpServer())
-      .post('/api/custom-fields/definitions')
-      .set(auth(adminToken))
-      .send({
-        entity: 'VEHICLE',
-        label: 'Rollenpruefung',
-        type: 'TEXT',
-        purpose: 'Rollenmatrix',
-      })
-      .expect(201);
+    const existing = await prismaA.customFieldDefinition.findFirstOrThrow({
+      where: { tenant_id: tenantAId, entity: 'VEHICLE', key: 'interne_notiz' },
+    });
+    const created = { body: { id: existing.id } };
     await request(app.getHttpServer())
       .patch(`/api/custom-fields/definitions/${created.body.id}`)
       .set(auth(salesToken))
