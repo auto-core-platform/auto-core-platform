@@ -15,6 +15,7 @@ import {
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { ApiKeyRequestsDialog } from '@/components/settings/ApiKeyRequestsDialog'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
@@ -43,11 +44,11 @@ import { Label } from '@/components/ui/label'
 import { ApiKeyExpiryBanner } from './ApiKeyExpiryBanner'
 import { ApiKeyExpiryPicker } from './ApiKeyExpiryPicker'
 import { RenewApiKeyDialog } from './RenewApiKeyDialog'
-import { ApiKeyStatusCell } from './ApiKeyStatusCell'
 import { ApiKeyStatusFilterBar } from './ApiKeyStatusFilterBar'
 import {
   DEFAULT_API_KEY_STATUS_FILTER,
   SCOPE_I18N_KEYS,
+  apiKeyRevocationNote,
   filterApiKeysByStatus,
   type ApiKeyStatusFilter,
 } from './api-key-view'
@@ -119,10 +120,11 @@ export function ApiKeysSettingsTab() {
     if (!term) return byStatus
 
     return byStatus.filter((key) =>
-      [key.name, key.keyPrefix, key.status, key.createdByEmail ?? '', ...key.scopes]
+      [key.name, key.keyPrefix, key.status, key.createdByEmail ?? '', ...key.scopes,
+        ...key.scopes.map((scope) => t(`apiKeys.scopes.${SCOPE_I18N_KEYS[scope as PublicApiScope]}.label`))]
         .some((value) => value.toLowerCase().includes(term)),
     )
-  }, [keys, queryParams.search, statusFilter])
+  }, [keys, queryParams.search, statusFilter, t])
 
   const sortedKeys = React.useMemo(
     () => sortApiKeys(filteredKeys, queryParams.sortField, queryParams.sortDirection),
@@ -181,8 +183,23 @@ export function ApiKeysSettingsTab() {
       {
         id: 'status',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.status')} />,
-        cell: ({ row }) => <ApiKeyStatusCell apiKey={row.original} />,
+        cell: ({ row }) => (
+          <div className='flex flex-wrap gap-1'>
+            <StatusBadge status={row.original.status} />
+            {row.original.replacedByKeyId ? <Badge variant='outline'>{t('apiKeys.replaced')}</Badge> : null}
+          </div>
+        ),
         meta: { mobile: 'status' },
+      },
+      {
+        id: 'revocation',
+        header: t('apiKeys.columns.revocation'),
+        accessorFn: (key) => apiKeyRevocationNote(key, t),
+        cell: ({ getValue }) => {
+          const note = getValue<string>()
+          return note ? <span data-testid='api-key-revoked-note'>{note}</span> : null
+        },
+        meta: { mobile: 'additional' },
       },
       {
         id: 'lastUsedAt',

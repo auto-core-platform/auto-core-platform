@@ -287,22 +287,31 @@ test.describe("Blueprint: API keys settings", () => {
         contentType: "image/png",
       });
 
-      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true }).click();
+      const revokedFilter = page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true });
+      await revokedFilter.click();
+      await expect(revokedFilter).toHaveAttribute("aria-pressed", "true");
       const revoked = rowFor(page, "Partner Teilehandel");
       await expect(revoked).toBeVisible();
       await expect(revoked).toContainText(DE_STATUS.REVOKED);
       await expect(revoked.getByTestId("api-key-revoked-note")).toContainText("Widerrufen am");
       await expect(revoked.getByTestId("api-key-revoked-note")).toContainText("admin@example.com");
+      // The name stays readable: no collapse into one or two letters per line on the phone card.
+      const nameBox = await revoked.getByText("Partner Teilehandel", { exact: true }).boundingBox();
+      expect(nameBox?.width ?? 0).toBeGreaterThanOrEqual(120);
+      expect(nameBox?.height ?? 0).toBeLessThan(60);
+      await revoked.getByTestId("api-key-revoked-note").scrollIntoViewIfNeeded();
       await expect(revoked.getByRole("button", { name: DE_SETTINGS.apiKeys.revoke })).toHaveCount(0);
       await expect(rowFor(page, "Warehouse BI")).toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       expect(overflow).toBe(false);
       await testInfo.attach(`api-key-revoked-when-who-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await revoked.screenshot(),
         contentType: "image/png",
       });
 
-      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.EXPIRED, exact: true }).click();
+      const expiredFilter = page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.EXPIRED, exact: true });
+      await expiredFilter.click();
+      await expect(expiredFilter).toHaveAttribute("aria-pressed", "true");
       await expect(rowFor(page, "Old feed")).toBeVisible();
       await expect(rowFor(page, "Partner Teilehandel")).toHaveCount(0);
       await testInfo.attach(`api-key-filter-expired-de-${viewport.name}`, {
@@ -317,7 +326,9 @@ test.describe("Blueprint: API keys settings", () => {
       await mockApiKeys(page, [seededKey]);
 
       await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
-      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true }).click();
+      const revokedFilter = page.getByRole("button", { name: DE_SETTINGS.apiKeys.filter.REVOKED, exact: true });
+      await revokedFilter.click();
+      await expect(revokedFilter).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByText(DE_SETTINGS.apiKeys.filter.empty)).toBeVisible();
       await testInfo.attach(`api-key-filter-empty-de-${viewport.name}`, {
         body: await page.screenshot(),

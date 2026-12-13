@@ -498,7 +498,8 @@
       "scopes": "Scopes",
       "status": "Status",
       "lastUsed": "Last used",
-      "expires": "Expires"
+      "expires": "Expires",
+      "revocation": "Revocation"
     },
     "revoke": "Revoke key…",
     "createDialog": {

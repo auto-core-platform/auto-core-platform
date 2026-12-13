@@ -498,7 +498,8 @@
       "scopes": "Bereiche",
       "status": "Status",
       "lastUsed": "Zuletzt verwendet",
-      "expires": "Läuft ab"
+      "expires": "Läuft ab",
+      "revocation": "Widerruf"
     },
     "revoke": "Schlüssel widerrufen…",
     "createDialog": {
