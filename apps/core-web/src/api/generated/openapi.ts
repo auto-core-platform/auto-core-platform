@@ -14977,6 +14977,8 @@ export interface components {
             customer_name: string | null;
             vehicle_plate: string | null;
             /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
             sent_at: string | null;
             /** Format: date-time */
             valid_until: string | null;
@@ -14986,6 +14988,8 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            draft_preview_total_gross: string | null;
+            draft_line_count: number | null;
             customer_phone: string | null;
             phone_consent_allowed: boolean;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;

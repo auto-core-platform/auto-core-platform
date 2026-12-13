@@ -49460,6 +49460,10 @@
             "type": "string",
             "nullable": true
           },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "sent_at": {
             "type": "string",
             "format": "date-time",
@@ -49490,6 +49494,14 @@
           "deviates": {
             "type": "boolean"
           },
+          "draft_preview_total_gross": {
+            "type": "string",
+            "nullable": true
+          },
+          "draft_line_count": {
+            "type": "number",
+            "nullable": true
+          },
           "customer_phone": {
             "type": "string",
             "nullable": true
@@ -49517,6 +49529,7 @@
           "customer_id",
           "customer_name",
           "vehicle_plate",
+          "created_at",
           "sent_at",
           "valid_until",
           "decided_at",
@@ -49524,6 +49537,8 @@
           "current_total_gross",
           "deviation_pct",
           "deviates",
+          "draft_preview_total_gross",
+          "draft_line_count",
           "customer_phone",
           "phone_consent_allowed",
           "follow_up"

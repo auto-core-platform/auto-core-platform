@@ -16,6 +16,7 @@ const baseRow = (
   customer_id: customerId,
   customer_name: 'Anna Beispiel',
   vehicle_plate: 'W-1',
+  created_at: '2026-09-30T10:00:00.000Z',
   sent_at: null,
   valid_until: null,
   decided_at: null,
