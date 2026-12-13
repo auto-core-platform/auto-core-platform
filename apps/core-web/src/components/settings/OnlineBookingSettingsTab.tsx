@@ -213,7 +213,9 @@ function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
         </Empty>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
-          {types.map((type) => (
+          {types.map((type) => {
+            const customerMinutes = customerDurationMinutes(type.defaultDurationMinutes, slotMinutes)
+            return (
             <li key={type.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -221,11 +223,9 @@ function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
                   <Badge variant="secondary" className="text-xs">
                     {t('settings:onlineBooking.types.minutes', { count: type.defaultDurationMinutes })}
                   </Badge>
-                  {customerDurationMinutes(type.defaultDurationMinutes, slotMinutes) !== type.defaultDurationMinutes && (
+                  {customerMinutes !== type.defaultDurationMinutes && (
                     <Badge variant="outline" className="text-xs">
-                      {t('settings:onlineBooking.types.customerBadge', {
-                        count: customerDurationMinutes(type.defaultDurationMinutes, slotMinutes),
-                      })}
+                      {t('settings:onlineBooking.types.customerBadge', { count: customerMinutes })}
                     </Badge>
                   )}
                   {type.isOnlineBookable && (
@@ -268,7 +268,8 @@ function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
                 </Button>
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
       <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} slotMinutes={slotMinutes} />

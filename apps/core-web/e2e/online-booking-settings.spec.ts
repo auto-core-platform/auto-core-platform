@@ -400,6 +400,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(list.getByText('45 Min.', { exact: true })).toBeVisible()
     await expect(list.getByText('Kunden: 60 Min.')).toBeVisible()
     await expectNoOverflow(page)
+    await list.getByText('Kunden: 60 Min.').scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'appointment-type-customer-duration-list-de-375')
 
     await page.getByRole('button', { name: 'Bearbeiten' }).click()
