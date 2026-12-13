@@ -14624,6 +14624,12 @@ export interface components {
         };
         WorkshopKpiThroughputPeriodDto: {
             period: string;
+            /** @description First day (YYYY-MM-DD) of the period inside the report range. */
+            period_start: string;
+            /** @description Last day (YYYY-MM-DD) of the period inside the report range. */
+            period_end: string;
+            /** @description True when the report range cuts the week or month short. */
+            period_partial: boolean;
             /** @description Orders whose last labor entry ended in the period. */
             completed_orders: number;
             /** @description Average hours from completed check-in to last labor entry. */

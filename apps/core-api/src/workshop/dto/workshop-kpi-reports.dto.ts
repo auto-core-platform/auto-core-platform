@@ -136,6 +136,19 @@ export class WorkshopKpiPartsTurnoverDto {
 export class WorkshopKpiThroughputPeriodDto {
   @ApiProperty() period!: string;
   @ApiProperty({
+    description:
+      'First day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_start!: string;
+  @ApiProperty({
+    description: 'Last day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_end!: string;
+  @ApiProperty({
+    description: 'True when the report range cuts the week or month short.',
+  })
+  period_partial!: boolean;
+  @ApiProperty({
     description: 'Orders whose last labor entry ended in the period.',
   })
   completed_orders!: number;

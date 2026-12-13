@@ -2746,12 +2746,18 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
     expect(report.throughput.periods).toEqual([
       {
         period: '2026-W10',
+        period_start: '2026-03-02',
+        period_end: '2026-03-08',
+        period_partial: false,
         completed_orders: 2,
         avg_lead_time_hours: '36.00',
         avg_ready_to_invoice_days: '0.00',
       },
       {
         period: '2026-W11',
+        period_start: '2026-03-09',
+        period_end: '2026-03-15',
+        period_partial: false,
         completed_orders: 1,
         avg_lead_time_hours: '72.00',
         avg_ready_to_invoice_days: '1.00',
@@ -2841,6 +2847,9 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
       periods: [],
       totals: {
         period: '2026-03-02–2026-03-15',
+        period_start: '2026-03-02',
+        period_end: '2026-03-15',
+        period_partial: false,
         completed_orders: 0,
         avg_lead_time_hours: null,
         avg_ready_to_invoice_days: null,

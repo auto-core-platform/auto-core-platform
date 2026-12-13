@@ -8,6 +8,12 @@ import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 const SITE = { id: 'site-main', code: 'MAIN', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Default Workshop' }
 const WEEKS = ['2026-W44', '2026-W45', '2026-W46']
+// Days each week covers inside the report range 26.10.–15.11. (the API's period_start/period_end).
+const WEEK_DAYS: Record<string, [string, string]> = {
+  '2026-W44': ['2026-10-26', '2026-11-01'],
+  '2026-W45': ['2026-11-02', '2026-11-08'],
+  '2026-W46': ['2026-11-09', '2026-11-15'],
+}
 const base = seeded.report.totals
 
 function cell(mechanic: string, id: string | null, period: string, available: number, clocked: number, sold: number) {
@@ -15,6 +21,9 @@ function cell(mechanic: string, id: string | null, period: string, available: nu
     ...base,
     key: `${id ?? 'unassigned'}:${period}`,
     period,
+    period_start: WEEK_DAYS[period][0],
+    period_end: WEEK_DAYS[period][1],
+    period_partial: false,
     mechanic_id: id,
     mechanic_name: mechanic || null,
     available_hours: available.toFixed(2),

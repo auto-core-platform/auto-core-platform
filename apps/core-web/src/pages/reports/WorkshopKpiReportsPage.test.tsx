@@ -29,7 +29,7 @@ const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
-  throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
+  throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
@@ -545,8 +545,8 @@ describe('ThroughputCard (AUT-1982)', () => {
       data: {
         ...reportData,
         throughput: {
-          periods: [{ period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null }],
-          totals: { period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null },
+          periods: [{ period: '2026-W48', period_start: '2026-11-23', period_end: '2026-11-29', period_partial: false, completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null }],
+          totals: { period: '2026-W48', period_start: '2026-11-23', period_end: '2026-11-29', period_partial: false, completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null },
           longest_orders: [{ workshop_order_id: 'o1', order_number: 'WO-1', vehicle_label: 'W-1 · VW Golf', intake_at: '2026-11-30T07:30:00.000Z', completed_at: '2026-12-02T07:30:00.000Z', lead_time_hours: '48.00' }],
         },
       },
@@ -557,6 +557,28 @@ describe('ThroughputCard (AUT-1982)', () => {
     expect(within(card).getByRole('link', { name: 'WO-1' })).toHaveAttribute('href', '/workshop/orders/o1')
   })
 
+  it('WHEN the range cuts a week short THEN the lead-time row names the same real days as the KPI table', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    const cut = (period: string, start: string, end: string, partial: boolean) => ({ period, period_start: start, period_end: end, period_partial: partial, completed_orders: 1, avg_lead_time_hours: '10.00', avg_ready_to_invoice_days: null })
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        ...reportData,
+        throughput: {
+          periods: [cut('2026-W44', '2026-11-01', '2026-11-01', true), cut('2026-W47', '2026-11-16', '2026-11-22', false), cut('2026-W49', '2026-11-30', '2026-11-30', true)],
+          totals: cut('2026-11-01–2026-11-30', '2026-11-01', '2026-11-30', false),
+          longest_orders: [],
+        },
+      },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const card = screen.getByTestId('kpi-throughput-card')
+    expect(within(card).getByText('KW 44 · nur 1.11.')).toBeInTheDocument()
+    expect(within(card).getByText('KW 47 · 16.–22.11.')).toBeInTheDocument()
+    expect(within(card).getByText('KW 49 · nur 30.11.')).toBeInTheDocument()
+  })
+
   it('shows the empty state without completed orders', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
@@ -564,7 +586,7 @@ describe('ThroughputCard (AUT-1982)', () => {
       isLoading: false, isError: false,
       data: {
         ...reportData,
-        throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
+        throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
       },
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
