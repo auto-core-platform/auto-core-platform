@@ -95,7 +95,7 @@ describe('invoice-line-items.helpers', () => {
       },
     ]);
 
-    expect(result.formattedItems[0].tax_rate.toFixed(2)).toBe('0.00');
+    expect(result.formattedItems[0].tax_rate).toEqual(new Prisma.Decimal(0));
     expect(result.formattedItems[0].revenue_group_name).toBe('Parts');
     expect(result.totalGross.toFixed(2)).toBe('100.00');
   });
