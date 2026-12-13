@@ -82,6 +82,28 @@ function canOpenInvoiceFinalize(state: {
   return state.isEditable && state.isValid && !state.salesOrderBlocksFinalize && !state.isFinalizeBusy && state.canOpenDetail
 }
 
+/** Notes refs plus the memoized payload builder. */
+function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof invoiceInternalNote>[0]) {
+  const draftNotesRef = React.useRef<string | undefined>(undefined)
+  const internalNotesRef = React.useRef<string | undefined>(undefined)
+  React.useEffect(() => {
+    internalNotesRef.current = invoiceInternalNote(invoice)
+  })
+  // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
+  const { customer, items, supplyDate, supplyDateTo } = editor
+  const buildPayload = React.useCallback(
+    () => draftPayload({ customer, items, supplyDate, supplyDateTo }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, supplyDate, supplyDateTo],
+  )
+  return { draftNotesRef, buildPayload }
+}
+
+function useFinalizeParamOpen(state: Parameters<typeof canOpenInvoiceFinalize>[0], openDialog: () => void) {
+  const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
+  useActionParamOpen(canOpenInvoiceFinalize(state) ? ENTITY_ACTION_IDS.invoiceFinalize : [], openDialog)
+  return finalizeParam
+}
+
 export default function InvoiceDraftEditPage() {
   const { t } = useTranslation("sales")
   const activeRole = useAuthSession().data?.activeRole
@@ -92,17 +114,7 @@ export default function InvoiceDraftEditPage() {
   const record = useInvoiceDraftRecord(invoiceId)
   useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
   const { editor, updateInvoiceMutation } = record
-  const draftNotesRef = React.useRef<string | undefined>(undefined)
-  const internalNotesRef = React.useRef<string | undefined>(undefined)
-  React.useEffect(() => {
-    internalNotesRef.current = invoiceInternalNote(record.invoice)
-  })
-  // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const { customer, items, supplyDate, supplyDateTo } = editor
-  const buildPayload = React.useCallback(
-    () => draftPayload({ customer, items, supplyDate, supplyDateTo }, draftNotesRef.current, internalNotesRef.current),
-    [customer, items, supplyDate, supplyDateTo],
-  )
+  const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
   const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
@@ -129,15 +141,13 @@ export default function InvoiceDraftEditPage() {
     error: record.error,
   })
   const access = useAccess()
-  const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
-  const canOpenFinalize = canOpenInvoiceFinalize({
+  const finalizeParam = useFinalizeParamOpen({
     isEditable: draft.view === "editable",
     isValid: editor.isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
     canOpenDetail: canOpenBackOfficeDetail(access),
-  })
-  useActionParamOpen(canOpenFinalize ? ENTITY_ACTION_IDS.invoiceFinalize : [], finalize.openDialog)
+  }, finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
   }
