@@ -790,7 +790,10 @@ test.describe('Blueprint: Workshop Planner', () => {
     const running = { ...layoutBooking('0012', monday, '09:00', '10:00'), status: 'IN_PROGRESS' as const }
     await openLayout(page, 'day', [running])
     await page.getByTestId('planner-booking-0012').click()
-    await expect(page.getByText(P.grid.lockedRunning).first()).toBeVisible()
+    // Wait until sonner has mounted and faded in the toast, so the screenshot really shows it.
+    const reasonToast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: P.grid.lockedRunning })
+    await expect(reasonToast).toBeVisible()
+    await expect(reasonToast).toHaveCSS('opacity', '1')
     await testInfo.attach('aut-2074-running-locked-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
