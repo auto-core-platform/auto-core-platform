@@ -70,9 +70,17 @@ describe('VoiceTranslationSettingsTab', () => {
     renderTab()
 
     expect(screen.getByText(deSettings.voiceTranslation.purpose)).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: deSettings.voiceTranslation.targetLanguageInfoAria }),
-    ).toBeInTheDocument()
+  })
+
+  it.each([
+    deSettings.voiceTranslation.targetLanguageInfoAria,
+    deSettings.voiceTranslation.projectIdInfoAria,
+    deSettings.voiceTranslation.locationInfoAria,
+    deSettings.voiceTranslation.credentialInfoAria,
+  ])('offers the field hint button "%s"', (name) => {
+    renderTab()
+
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
   })
 
   it('shows an error with retry instead of default values when loading fails', () => {

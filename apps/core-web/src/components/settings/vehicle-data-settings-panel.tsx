@@ -198,6 +198,7 @@ export function VehicleDataSettingsPanel() {
           <VehicleDataAdapterSelect
             id='vehicle-identity-adapter'
             label={t('vehicleData.catalog.identityAdapter')}
+            hint={t('vehicleData.catalog.identityAdapterHint')}
             value={formState.defaultIdentityAdapterId}
             options={CATALOG_ADAPTER_OPTIONS.identity}
             disabled={!canManage}
@@ -210,6 +211,7 @@ export function VehicleDataSettingsPanel() {
           <VehicleDataAdapterSelect
             id='vehicle-parts-aftermarket-adapter'
             label={t('vehicleData.catalog.partsAdapter')}
+            hint={t('vehicleData.catalog.partsAdapterHint')}
             value={formState.defaultPartsAftermarketAdapterId}
             options={CATALOG_ADAPTER_OPTIONS.partsAftermarket}
             disabled={!canManage}
@@ -222,6 +224,7 @@ export function VehicleDataSettingsPanel() {
           <VehicleDataAdapterSelect
             id='vehicle-labor-aftermarket-adapter'
             label={t('vehicleData.catalog.laborAdapter')}
+            hint={t('vehicleData.catalog.laborAdapterHint')}
             value={formState.defaultLaborAftermarketAdapterId}
             options={CATALOG_ADAPTER_OPTIONS.laborAftermarket}
             disabled={!canManage}
@@ -312,7 +315,14 @@ export function VehicleDataSettingsPanel() {
 
       <SettingsTabPanel
         title={t('vehicleData.oemConcerns.title')}
-        description={t('vehicleData.oemConcerns.purpose')}
+        description={
+          <span className='inline-flex items-center gap-1'>
+            {t('vehicleData.oemConcerns.purpose')}
+            <InfoHint label={t('vehicleData.oemConcerns.infoAria')}>
+              {t('vehicleData.oemConcerns.hintText')}
+            </InfoHint>
+          </span>
+        }
       >
         <div className='space-y-6'>
           {OEM_CONCERN_CODES.map((code) => {

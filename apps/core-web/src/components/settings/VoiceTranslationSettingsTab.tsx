@@ -101,7 +101,7 @@ export function VoiceTranslationSettingsTab() {
     <Card>
       <CardContent className="pt-6">
         <form onSubmit={handleSave} className='space-y-4'>
-          <p className='text-sm text-muted-foreground' data-testid='voice-translation-purpose'>
+          <p className='text-sm text-muted-foreground'>
             {t('voiceTranslation.purpose')}
           </p>
           <div className='grid gap-2'>
@@ -131,7 +131,10 @@ export function VoiceTranslationSettingsTab() {
           </div>
 
           <div className='grid gap-2 max-w-md'>
-            <Label htmlFor='voice-google-project'>{t('voiceTranslation.projectId')}</Label>
+            <div className='flex items-center gap-1.5'>
+              <Label htmlFor='voice-google-project'>{t('voiceTranslation.projectId')}</Label>
+              <InfoHint label={t('voiceTranslation.projectIdInfoAria')}>{t('voiceTranslation.projectIdHint')}</InfoHint>
+            </div>
             <Input
               id='voice-google-project'
               value={formState.googleProjectId}
@@ -143,7 +146,10 @@ export function VoiceTranslationSettingsTab() {
           </div>
 
           <div className='grid gap-2 max-w-md'>
-            <Label htmlFor='voice-google-location'>{t('voiceTranslation.location')}</Label>
+            <div className='flex items-center gap-1.5'>
+              <Label htmlFor='voice-google-location'>{t('voiceTranslation.location')}</Label>
+              <InfoHint label={t('voiceTranslation.locationInfoAria')}>{t('voiceTranslation.locationHint')}</InfoHint>
+            </div>
             <Input
               id='voice-google-location'
               value={formState.googleLocation}
