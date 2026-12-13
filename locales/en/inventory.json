@@ -390,7 +390,7 @@
       "complete": "Complete",
       "finish": "My count done",
       "post": "Post",
-      "cancel": "Cancel",
+      "cancel": "Void count",
       "print": "Print count sheet"
     },
     "detail": {
@@ -520,18 +520,21 @@
       "finishFailed": "Could not report as done.",
       "postFailed": "Could not post the stocktake.",
       "postPreviewFailed": "Preview unavailable.",
-      "cancelFailed": "Could not cancel the stocktake.",
+      "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
       "recountFailed": "Could not request the recount."
     },
     "cancelConfirm": {
-      "title": "Cancel stocktake?",
+      "title": "Void count?",
       "discardInfo": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake",
+      "lostCount_one": "{{count}} counted line will be lost.",
+      "lostCount_other": "{{count}} counted lines will be lost.",
+      "lostNone": "Nothing has been counted yet.",
+      "confirm": "Void count",
       "reasonLabel": "Reason",
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
-      "hintLabel": "Cancel hint"
+      "hintLabel": "Void hint"
     }
   },
   "stockTransfers": {
