@@ -18,9 +18,9 @@ import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
+import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
 import { SellerSelect } from './SellerSelect'
-import { VehicleSaleReservedHint } from './reserved-customer'
+import { VehicleSaleReservedHint, VehicleSaleUnsupportedNotice } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
@@ -140,7 +140,7 @@ export default function VehicleSalePage() {
     routeSaleId: id,
     existing,
     facts: form.facts,
-    enabled: !locked && form.hasRequiredFacts && form.garantie.valid,
+    enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
@@ -200,6 +200,7 @@ export default function VehicleSalePage() {
         />
       </div>
 
+      <VehicleSaleUnsupportedNotice vehicle={vehicle} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
       <div className="grid gap-4 md:grid-cols-2">

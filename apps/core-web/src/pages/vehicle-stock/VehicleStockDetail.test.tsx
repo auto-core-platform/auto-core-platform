@@ -135,6 +135,22 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(table.getByText(/250,00/)).toBeInTheDocument()
   })
 
+  it.each(['NEW', 'DEMO'])('WHEN the vehicle is %s THEN "Verkaufen" is disabled with the reason', (role) => {
+    mockDetail({ data: { ...stockVehicle, inventory_role: role } })
+    renderPage()
+
+    const sell = screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })
+    expect(sell).toBeDisabled()
+    expect(screen.getByText(deVehicleStock.stockDetail.sellUnsupportedRole, { selector: '[hidden], *' })).toBeInTheDocument()
+  })
+
+  it('WHEN the vehicle is USED THEN "Verkaufen" stays enabled', () => {
+    mockDetail({ data: { ...stockVehicle, inventory_role: 'USED' } })
+    renderPage()
+
+    expect(screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })).toBeEnabled()
+  })
+
   // Scenario 4 (reserve): the reservation is a shared-resource write, so it waits for the server and only the dialog's save shows pending.
   it('WHEN a customer is reserved in the dialog THEN only the save button is pending and the page waits for the server', async () => {
     let resolvePatch: ((value: unknown) => void) | undefined
