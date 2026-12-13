@@ -1839,6 +1839,7 @@ describe('workshop-intake.helpers', () => {
         expect.objectContaining({
           where: {
             tenant_id: 't1',
+            site_id: 's',
             vehicle_id: { in: ['v-1', 'v-2'] },
             status: {
               in: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],

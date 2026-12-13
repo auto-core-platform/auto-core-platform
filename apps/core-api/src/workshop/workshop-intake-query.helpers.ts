@@ -594,6 +594,7 @@ export async function findActiveOrdersByVehicle(
 export async function findLastVisitsByVehicle(
   prisma: PrismaService,
   tenantId: string,
+  siteId: string,
   vehicleIds: string[],
 ): Promise<Map<string, { at: Date; odometer: number | null }>> {
   const result = new Map<string, { at: Date; odometer: number | null }>();
@@ -601,6 +602,7 @@ export async function findLastVisitsByVehicle(
   const orders = await prisma.workshopOrder.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: siteId,
       vehicle_id: { in: vehicleIds },
       status: {
         in: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
@@ -683,7 +685,7 @@ export async function executeSearchWorkshop(
   ];
   const [activeOrders, lastVisits] = await Promise.all([
     findActiveOrdersByVehicle(prisma, tenantId, siteId, vehicleIds),
-    findLastVisitsByVehicle(prisma, tenantId, vehicleIds),
+    findLastVisitsByVehicle(prisma, tenantId, siteId, vehicleIds),
   ]);
 
   return {
