@@ -236,6 +236,10 @@ export class BoardOrderDto {
   @ApiProperty({ enum: PartsStatus })
   partsStatus!: PartsStatus;
 
+  /** Part lines behind WAITING (not picked yet) or SHORTAGE (stock below quantity). */
+  @ApiProperty({ type: [String], required: false })
+  partsAffectedLineItemIds?: string[];
+
   @ApiProperty({
     enum: WORKSHOP_ORDER_ESTIMATE_STATES,
     nullable: true,

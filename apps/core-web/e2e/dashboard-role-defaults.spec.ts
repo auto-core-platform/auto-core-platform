@@ -4,6 +4,7 @@ import { DE_COMMON } from './helpers/de-common'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 
 /**
  * AUT-1260: a first-time user sees role defaults with real numbers; each links to the filtered order list; the empty
@@ -38,6 +39,9 @@ function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
       (!before || row.scheduled_start_at < before),
   )
 }
+
+const GW_ROWS = [mockGewaehrleistungDueRow(0)]
+const GW_DUE_PATH = '/api/vehicle-stock/gewaehrleistung-due'
 
 /** Collects console errors, failed requests and error responses of the whole flow. */
 function trackProblems(page: Page) {
@@ -113,6 +117,7 @@ async function mockDashboardRest(page: Page) {
 async function mockDashboard(page: Page) {
   await mockDashboardRest(page)
   await mockWidgetStore(page)
+  await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
   return mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
 }
 
@@ -187,6 +192,26 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await widgets.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-widget-added-from-picker-de-desktop')
       expect(problems).toEqual([])
+    })
+
+    await test.step('Gewährleistung source from the catalog opens the list with the same window on click', async () => {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Gewährleistung endet' }).click()
+      const widgets = page.locator('.dashboard-widgets-grid')
+      await expect(widgets.getByText('GW-100')).toBeVisible()
+      await widgets.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-added-de-desktop')
+
+      await widgets.getByRole('button', { name: 'Gewährleistung endet Liste', exact: true }).click()
+      await expect(page).toHaveURL(/\/vehicles\/gewaehrleistung-due\?days=30/)
+      await expect(page.getByLabel('Zeitraum')).toHaveValue('30')
+      await expect(page.getByText('GW-100')).toBeVisible()
+      await expect(page.getByText('Anzahl nicht verfügbar')).toHaveCount(0)
+      await expect(page.getByText(`${GW_ROWS.length} Treffer`)).toBeVisible()
+      await attach(page, testInfo, 'dashboard-gewaehrleistung-widget-link-list-de-desktop')
+      expect(problems).toEqual([])
+      await page.goBack()
     })
 
     await test.step('Cmd+K Widget hinzufügen opens the source picker', async () => {

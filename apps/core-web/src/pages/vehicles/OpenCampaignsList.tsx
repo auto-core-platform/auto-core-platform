@@ -9,7 +9,11 @@ import { DataTableFetchError } from '@/components/data-table/data-table-states'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions } from '@/features/actions/vehicle-notice-actions'
+import {
+  createOpenCampaignsPagerActions,
+  createOpenCampaignsPlanningActions,
+  createOpenCampaignsResetAction,
+} from '@/features/actions/vehicle-notice-actions'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -312,6 +316,24 @@ function useCampaignFilters() {
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
+    onReset: () => {
+      setSearch('')
+      setMake('')
+      setActionRef(undefined)
+      setState(undefined)
+      setOwnership(undefined)
+      // One update: two functional updates in the same tick would overwrite each other.
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          next.delete('code')
+          next.delete('type')
+          return next
+        },
+        { replace: true },
+      )
+      setPage(1)
+    },
   }
 }
 
@@ -325,17 +347,20 @@ function CampaignsStatus({
   isError,
   isLoading,
   isEmpty,
-  filtered,
+  f,
   onRetry,
 }: {
   isError: boolean
   isLoading: boolean
   isEmpty: boolean
-  filtered: boolean
+  f: CampaignFilterState
   onRetry: () => void
 }) {
   const { t } = useTranslation('vehicles')
   const { t: tCommon } = useTranslation('common')
+  const scope = useEmptyScope(f)
+  const reset = createOpenCampaignsResetAction(t)
+  const filtered = isFiltered(f)
   if (isError) return <DataTableFetchError message={t('openCampaigns.loadFailed')} onRetry={onRetry} />
   if (isLoading) {
     return (
@@ -344,11 +369,41 @@ function CampaignsStatus({
       </p>
     )
   }
-  return isEmpty ? (
+  if (!isEmpty) return null
+  if (!filtered) {
+    return (
+      <Empty>
+        <EmptyDescription>{t('openCampaigns.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
     <Empty>
-      <EmptyDescription>{t(filtered ? 'openCampaigns.emptyState' : 'openCampaigns.empty')}</EmptyDescription>
+      <EmptyDescription>{scope ? t('openCampaigns.emptyFor', { scope }) : t('openCampaigns.emptyState')}</EmptyDescription>
+      <Button
+        variant='outline'
+        className='min-h-11'
+        data-action-id={reset.id}
+        onClick={() => void reset.run(null, { onReset: f.onReset })}
+      >
+        {reset.label}
+      </Button>
     </Empty>
-  ) : null
+  )
+}
+
+/** Names the text filters (make, code, search) that produced an empty list. */
+function useEmptyScope(f: CampaignFilterState) {
+  const { t } = useTranslation('vehicles')
+  const makes = useOpenNoticeMakes().data ?? []
+  const makeLabel = makes.find((option) => option.key === f.make)?.label ?? f.make
+  return [
+    f.make && t('openCampaigns.scope.make', { value: makeLabel }),
+    f.code.trim() && t('openCampaigns.scope.code', { value: f.code.trim() }),
+    f.search.trim() && t('openCampaigns.scope.search', { value: f.search.trim() }),
+  ]
+    .filter(Boolean)
+    .join(' / ')
 }
 
 type CampaignFilterState = ReturnType<typeof useCampaignFilters>
@@ -412,7 +467,7 @@ export default function OpenCampaignsList() {
         isError={query.isError}
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
-        filtered={isFiltered(f)}
+        f={f}
         onRetry={() => void query.refetch()}
       />
       <BulkPlanningBar planning={planning} state={state} />

@@ -53,6 +53,14 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     href: '/purchase-bills?filter_status=POSTED',
     displayType: 'list',
   },
+  {
+    templateKey: 'gewaehrleistungDue',
+    permission: 'vehicle_stock.gewaehrleistung.read',
+    sourceKey: 'gewaehrleistung-due',
+    href: '/vehicles/gewaehrleistung-due?days=30',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
 ]
 
 /** The widgets put in on a member's first visit: the templates their permissions allow. */
@@ -80,6 +88,7 @@ export const DASHBOARD_SOURCE_CHOICES: readonly { sourceKey: string; href: strin
   { sourceKey: 'purchase-bills', href: '/purchase-bills', permission: 'purchase.invoice.read' },
   { sourceKey: 'vendors', href: '/vendors', permission: 'vendor.read' },
   { sourceKey: 'inventory', href: '/inventory', permission: 'catalog.read' },
+  { sourceKey: 'gewaehrleistung-due', href: '/vehicles/gewaehrleistung-due?days=30', permission: 'vehicle_stock.gewaehrleistung.read' },
 ]
 
 /** Set once the role defaults were offered; a stored empty list alone cannot tell "never configured" from "removed all". */

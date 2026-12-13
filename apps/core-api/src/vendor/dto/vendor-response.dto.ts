@@ -33,6 +33,14 @@ export class VendorResponseDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   phone?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Our customer number at this supplier (AUT-1831)',
+  })
+  own_customer_number?: string | null;
+
   @ApiProperty({ type: [VendorContactResponseDto], required: false })
   contacts?: VendorContactResponseDto[];
 

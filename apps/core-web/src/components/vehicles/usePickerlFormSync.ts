@@ -21,7 +21,7 @@ type PickerlFormSyncOptions = {
   onReset: () => void
 }
 
-/** Resets the "Pickerl erfasst" form each time the dialog opens and applies the suggested due month until the user edits it. */
+/** Resets the "Neue Plakette eintragen" form each time the dialog opens and applies the suggested due month until the user edits it. */
 export function usePickerlFormSync({
   open,
   initialInspectedOn,

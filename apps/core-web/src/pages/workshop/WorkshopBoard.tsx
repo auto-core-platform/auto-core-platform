@@ -125,8 +125,8 @@ export default function WorkshopBoard() {
   const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
 
   const dragHandlers = React.useMemo(
-    () => createWorkshopBoardDragHandlers(viewMode, setActiveId, performBoardAssign),
-    [viewMode, performBoardAssign],
+    () => createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign),
+    [viewMode, orders, performBoardAssign],
   )
 
   return (
@@ -182,6 +182,7 @@ export default function WorkshopBoard() {
                   activeId={activeId}
                   matchingIds={matchingIds}
                   quickAssignTargets={quickAssignTargets}
+                  assignmentHintKind={viewMode === 'mechanic' ? 'bay' : viewMode === 'bay' ? 'mechanic' : null}
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}

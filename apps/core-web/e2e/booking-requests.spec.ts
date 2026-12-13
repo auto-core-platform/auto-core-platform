@@ -392,6 +392,32 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedBookingCalls).toEqual([])
   })
 
+  test('WHEN a single-word name is accepted as new company THEN the checkbox is offered and accept sends newCustomerCompany', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH, items: [{ ...REQUEST, customerName: 'Schmidt', email: 'office@schmidt-bau.at' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+      const dialog = page.getByRole('dialog')
+      const company = dialog.getByRole('checkbox', { name: de.newCustomerCompany })
+      await expect(company).not.toBeChecked()
+      await company.check()
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(dialog.getByText(de.newCustomerCompany))
+      await attach(page, testInfo, `booking-requests-new-company-de-${width}`)
+      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      expect(decisions[0]?.body).toEqual({ createCustomer: true, newCustomerCompany: true })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('WHEN the advisor searches another customer and vehicle THEN accept sends the searched ids', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, { match: NEW_MATCH })

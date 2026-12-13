@@ -150,7 +150,7 @@
     "statusPlaceholder": "Status",
     "statusAll": "Alle Status",
     "searchPlaceholder": "Kennzeichen, Fahrzeug, Kunde, Telefon oder E-Mail suchen…",
-    "recordPickerl": "Pickerl erfasst",
+    "recordPickerl": "Neue Plakette eintragen",
     "openOrder": "§57a-Auftrag öffnen",
     "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "§57a-Auftrag anlegen",
@@ -166,6 +166,11 @@
     "contactedDeclined": "Abgelehnt",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
+    "noConsentBadge": "Keine Einwilligung",
+    "phoneConsentAria": "Telefon-Einwilligung filtern",
+    "phoneConsentAll": "Einwilligung: Alle",
+    "phoneConsentYes": "Einwilligung: ja",
+    "phoneConsentNo": "Einwilligung: nein",
     "obtainConsentHint": "Einwilligung beim nächsten Kontakt einholen",
     "statusOk": "OK",
     "statusDueSoon": "Bald fällig",
@@ -299,8 +304,13 @@
       "garantieUntil": "Garantie bis {{date}}",
       "garantieNone": "Keine Garantie",
       "garantieMonths_one": "Garantie {{count}} Monat",
-      "garantieMonths_other": "Garantie {{count}} Monate"
-    }
+      "garantieMonths_other": "Garantie {{count}} Monate",
+      "site": "Standort"
+    },
+    "scope": "Standort: {{site}}",
+    "siteLabel": "Standort",
+    "siteAria": "Standort",
+    "allSites": "Alle Standorte"
   },
   "novaPreview": {
     "title": "NoVA-Vorschau",
@@ -380,7 +390,7 @@
     },
     "title": "Pickerl (§57a)",
     "subtitle": "Fälligkeit aus Erstzulassung und erfassten Begutachtungen",
-    "recordPickerl": "Pickerl erfasst",
+    "recordPickerl": "Neue Plakette eintragen",
     "importInspection": "Begutachtung importieren",
     "openOrder": "§57a-Auftrag öffnen",
     "checkingOrder": "Auftrag prüfen…",
@@ -401,13 +411,14 @@
     "openOrderOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen."
   },
   "recordPickerlDialog": {
-    "title": "Pickerl erfasst",
+    "title": "Neue Plakette eintragen",
+    "titleWithPlate": "Neue Plakette eintragen · {{plate}}",
     "inspectedOn": "Begutachtet am",
     "dueYear": "Plakette Fälligkeit Jahr",
     "dueMonth": "Monat",
     "stationOptional": "Prüfstelle (optional)",
     "notesOptional": "Notiz (optional)",
-    "saved": "Pickerl erfasst",
+    "saved": "Plakette eingetragen",
     "saveFailed": "Pickerl konnte nicht gespeichert werden",
     "openOrder": "Offener §57a-Auftrag:",
     "markTaskDone": "Aufgabe im Auftrag {{order}} als erledigt markieren",
@@ -467,7 +478,8 @@
   "dashboardWidgets": {
     "agedStockTitle": "Standzeit · über 90 Tage",
     "agedStockCostBasis": "Kostenbasis {{amount}}",
-    "pickerlDueTitle": "Pickerl fällig in {{count}} Tagen"
+    "pickerlDueTitle": "Pickerl fällig in {{count}} Tagen",
+    "gewaehrleistungDueTitle": "Gewährleistung endet in {{count}} Tagen"
   },
   "parties": {
     "title": "Beteiligte",
@@ -605,6 +617,13 @@
       "DISMISSED": "Verworfen"
     },
     "emptyState": "Keine Fälle für diese Filter.",
+    "emptyFor": "Keine offenen Aktionen für {{scope}}.",
+    "resetFilters": "Filter zurücksetzen",
+    "scope": {
+      "make": "Marke ‚{{value}}‘",
+      "code": "Code ‚{{value}}‘",
+      "search": "Suche ‚{{value}}‘"
+    },
     "moreActions": "{{shown}} von {{total}} Aktionen angezeigt. Mit Suche oder Code eingrenzen.",
     "due": {
       "on": "Fällig am {{date}}",

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -25,6 +26,7 @@ import {
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { EstimateStateBadge } from './EstimateStateBadge'
+import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -41,6 +43,8 @@ interface WorkshopOrderCardContentProps {
   /** A server-confirmed move is in flight: the card stays put, cannot be moved again and shows pending. */
   isMoving?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
+  /** Which other assignment the card shows as a small hint (bay in the mechanic view, mechanic in the bay view). */
+  assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   /** Mechanics that own tasks of this order other than the order's own mechanic. */
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
@@ -130,13 +134,49 @@ function DragGrip({
   )
 }
 
-function TaskMechanicsLine({ orderId, names }: { orderId: string; names: string[] }) {
+function TaskMechanicsLine({ orderId, names = [] }: { orderId: string; names?: string[] }) {
   const { t } = useTranslation('workshop')
   if (names.length === 0) return null
   return (
     <p data-testid={`order-card-task-mechanics-${orderId}`} className="text-xs text-muted-foreground break-words mt-1">
       {t('orderCard.taskMechanics', { names: names.join(', ') })}
     </p>
+  )
+}
+
+function OrderCustomerVehicle({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
+        {getCustomerName(order, t('orderCard.dealerStock'))}
+      </p>
+      <p className="text-xs text-muted-foreground break-words mt-0.5">
+        {formatVehicleLabel(order.vehicle)}
+        {order.vehicle.plate && (
+          <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
+        )}
+      </p>
+    </>
+  )
+}
+
+function OrderAssignmentNotes({
+  order,
+  targets,
+  hintKind,
+  taskMechanicNames,
+}: {
+  order: BoardOrder
+  targets?: BoardAssignmentTarget[]
+  hintKind?: BoardAssignmentTarget['kind'] | null
+  taskMechanicNames?: string[]
+}) {
+  return (
+    <>
+      <OtherAssignmentHint order={order} targets={targets} kind={hintKind} />
+      <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
+    </>
   )
 }
 
@@ -201,28 +241,54 @@ function OrderLaborHours({ order }: { order: BoardOrder }) {
   )
 }
 
+type CurrentAssignmentIds = { mechanicId?: string | null; bayId?: string | null }
+
+function isCurrentAssignment(target: BoardAssignmentTarget, current: CurrentAssignmentIds): boolean {
+  return target.id === (target.kind === 'mechanic' ? current.mechanicId : current.bayId)
+}
+
+/** Small hint with the assignment that is not the board's column axis. */
+function OtherAssignmentHint({
+  order,
+  targets = [],
+  kind,
+}: {
+  order: BoardOrder
+  targets?: BoardAssignmentTarget[]
+  kind: BoardAssignmentTarget['kind'] | null | undefined
+}) {
+  const { t } = useTranslation('workshop')
+  if (!kind) return null
+  const targetId = kind === 'mechanic' ? order.mechanicId : order.bayId
+  const name = targets.find((target) => target.kind === kind && target.id === targetId)?.label
+  if (!name) return null
+  return (
+    <p data-testid={`order-card-other-assignment-${order.id}`} className="text-xs text-muted-foreground break-words mt-1">
+      {kind === 'mechanic' ? t('orderCard.otherMechanic', { name }) : t('orderCard.otherBay', { name })}
+    </p>
+  )
+}
+
 function QuickAssignMenu({
   orderNumber,
   targets,
   isMoving,
-  hasMechanic,
-  hasBay,
+  currentIds,
   onQuickAssign,
   onQuickUnassign,
 }: {
   orderNumber: string
   targets: BoardAssignmentTarget[]
   isMoving: boolean
-  hasMechanic: boolean
-  hasBay: boolean
+  currentIds: CurrentAssignmentIds
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
 }) {
   const { t } = useTranslation('workshop')
   if (targets.length === 0) return null
   const clearKinds = [
-    ...(hasMechanic ? (['mechanic'] as const) : []),
-    ...(hasBay ? (['bay'] as const) : []),
+    ...(currentIds.mechanicId ? (['mechanic'] as const) : []),
+    ...(currentIds.bayId ? (['bay'] as const) : []),
   ]
   return (
       <DropdownMenu>
@@ -249,16 +315,30 @@ function QuickAssignMenu({
           onTouchStart={stopEventFromStartingDrag}
         >
           <DropdownMenuLabel>{t('orderCard.assignTo')}</DropdownMenuLabel>
-          {targets.map((target) => (
-            <DropdownMenuItem
-              key={`${target.kind}-${target.id}`}
-              data-testid={`assign-${target.kind}-${target.id}`}
-              className="max-md:min-h-11"
-              onSelect={() => onQuickAssign?.(target)}
-            >
-              {target.label}
-            </DropdownMenuItem>
-          ))}
+          {(['mechanic', 'bay'] as const).map((kind) => {
+            const group = targets.filter((target) => target.kind === kind)
+            if (group.length === 0) return null
+            return (
+              <div key={kind} role="group" data-testid={`assign-group-${kind}`}>
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                  {kind === 'mechanic' ? t('orderCard.groupMechanics') : t('orderCard.groupBays')}
+                </DropdownMenuLabel>
+                {group.map((target) => (
+                  <DropdownMenuCheckboxItem
+                    key={`${target.kind}-${target.id}`}
+                    data-testid={`assign-${target.kind}-${target.id}`}
+                    className="max-md:min-h-11"
+                    checked={isCurrentAssignment(target, currentIds)}
+                    onSelect={() => {
+                      if (!isCurrentAssignment(target, currentIds)) onQuickAssign?.(target)
+                    }}
+                  >
+                    {target.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </div>
+            )
+          })}
           {clearKinds.length > 0 && <DropdownMenuSeparator />}
           {clearKinds.map((kind) => (
             <DropdownMenuItem
@@ -277,13 +357,15 @@ function QuickAssignMenu({
 
 function OrderBadgesRow({
   order,
-  targets,
+  targets = [],
+  readOnly,
   isMoving,
   onQuickAssign,
   onQuickUnassign,
 }: {
   order: BoardOrder
-  targets: BoardAssignmentTarget[]
+  targets?: BoardAssignmentTarget[]
+  readOnly: boolean
   isMoving: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
@@ -291,16 +373,13 @@ function OrderBadgesRow({
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
       <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-      {order.partsStatus !== 'NO_PARTS' ? (
-        <StatusBadge status={order.partsStatus} label={formatStatusLabel(order.partsStatus)} />
-      ) : null}
+      <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
-        targets={targets}
+        targets={readOnly ? [] : targets}
         isMoving={isMoving}
-        hasMechanic={Boolean(order.mechanicId)}
-        hasBay={Boolean(order.bayId)}
+        currentIds={order}
         onQuickAssign={onQuickAssign}
         onQuickUnassign={onQuickUnassign}
       />
@@ -314,8 +393,9 @@ export function WorkshopOrderCardContent({
   readOnly = false,
   isPlaceholder = false,
   isMoving = false,
-  quickAssignTargets = [],
-  taskMechanicNames = [],
+  quickAssignTargets,
+  assignmentHintKind,
+  taskMechanicNames,
   onQuickAssign,
   onQuickUnassign,
   setNodeRef,
@@ -323,7 +403,6 @@ export function WorkshopOrderCardContent({
   dragAttributes,
   dragListeners,
 }: WorkshopOrderCardContentProps) {
-  const { t } = useTranslation('workshop')
   const borderColor = partsStatusBorder[order.partsStatus]
 
   return (
@@ -340,6 +419,7 @@ export function WorkshopOrderCardContent({
       )}
       {...dragListeners}
     >
+      <PartsBorderText order={order} />
       <DragGrip
         orderNumber={order.orderNumber}
         activatorRef={setActivatorNodeRef}
@@ -360,22 +440,16 @@ export function WorkshopOrderCardContent({
         </Link>
       </p>
 
-      {/* Customer */}
-      <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
-        {getCustomerName(order, t('orderCard.dealerStock'))}
-      </p>
-
-      {/* Vehicle */}
-      <p className="text-xs text-muted-foreground break-words mt-0.5">
-        {formatVehicleLabel(order.vehicle)}
-        {order.vehicle.plate && (
-          <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
-        )}
-      </p>
+      <OrderCustomerVehicle order={order} />
 
       <OrderLaborHours order={order} />
 
-      <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
+      <OrderAssignmentNotes
+        order={order}
+        targets={quickAssignTargets}
+        hintKind={assignmentHintKind}
+        taskMechanicNames={taskMechanicNames}
+      />
 
       <OrderSchedule order={order} />
 
@@ -384,6 +458,7 @@ export function WorkshopOrderCardContent({
       <OrderBadgesRow
         order={order}
         targets={quickAssignTargets}
+        readOnly={readOnly}
         isMoving={isMoving}
         onQuickAssign={onQuickAssign}
         onQuickUnassign={onQuickUnassign}
@@ -399,6 +474,7 @@ interface WorkshopOrderCardProps {
   /** Board search/filter result: `true` highlights the card, `false` dims it, `undefined` = no filter active. */
   searchMatch?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
+  assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
@@ -419,6 +495,8 @@ export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: W
         <WorkshopOrderCardContent
           order={props.order}
           isMoving={props.isMoving}
+          quickAssignTargets={props.quickAssignTargets}
+          assignmentHintKind={props.assignmentHintKind}
           taskMechanicNames={props.taskMechanicNames}
           readOnly
         />
@@ -432,6 +510,7 @@ function DraggableWorkshopOrderCard({
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
+  assignmentHintKind = null,
   taskMechanicNames = [],
   onQuickAssign,
   onQuickUnassign,
@@ -447,6 +526,7 @@ function DraggableWorkshopOrderCard({
       isPlaceholder={isPlaceholder}
       isMoving={isMoving}
       quickAssignTargets={quickAssignTargets}
+      assignmentHintKind={assignmentHintKind}
       taskMechanicNames={taskMechanicNames}
       onQuickAssign={onQuickAssign}
       onQuickUnassign={onQuickUnassign}

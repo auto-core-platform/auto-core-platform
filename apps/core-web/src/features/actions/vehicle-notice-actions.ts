@@ -15,9 +15,12 @@ export type OpenCampaignsBulkContext = { onBulkDone: (count: number) => void }
 
 export type OpenCampaignsPagerContext = { onPage: (delta: -1 | 1) => void }
 
+export type OpenCampaignsResetContext = { onReset: () => void }
+
 type NoticeAction = EntityActionDefinition<VehicleNotice, VehicleNoticeActionContext>
 type BulkAction = EntityActionDefinition<number, OpenCampaignsBulkContext>
 type PagerAction = EntityActionDefinition<null, OpenCampaignsPagerContext>
+type ResetAction = EntityActionDefinition<null, OpenCampaignsResetContext>
 
 export type OpenCampaignsPlanningContext = {
   onAddOne: (row: OpenCampaignPlanningRow) => void
@@ -75,6 +78,18 @@ export function createOpenCampaignsPagerActions(t: TFunction<'vehicles'>) {
     run: (_record, { onPage }) => onPage(1),
   } satisfies PagerAction
   return { previous, next }
+}
+
+/** "Filter zurücksetzen" in the filtered empty state of the "Offene Aktionen" list. */
+export function createOpenCampaignsResetAction(t: TFunction<'vehicles'>) {
+  return {
+    id: ids.vehicleOpenCampaignsResetFilters,
+    kind: 'run',
+    label: t('openCampaigns.resetFilters'),
+    isAllowed: canOpenVehicle,
+    isEnabled: () => true,
+    run: (_record, { onReset }) => onReset(),
+  } satisfies ResetAction
 }
 
 /** Bulk "Erledigt" on the selected rows of the "Offene Aktionen" list. */

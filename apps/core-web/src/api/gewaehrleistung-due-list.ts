@@ -26,11 +26,17 @@ export function isGewaehrleistungDueCursorEligible(query: DueQuery): boolean {
   return query.sortField === undefined || query.sortField === CURSOR_SORT_COLUMN
 }
 
-function cursorParams(days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand, query: DueQuery) {
+/** The site filter: omitted = active site, `ALL` = every site the user may use, else one site id. */
+function siteParam(siteId: string | undefined): Record<string, string> {
+  return siteId ? { siteId } : {}
+}
+
+function cursorParams(days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand, query: DueQuery, siteId?: string) {
   const sorted = query.sortField === CURSOR_SORT_COLUMN
   return {
     ...gewaehrleistungDueRangeParam(days),
     followUpStand: stand,
+    ...siteParam(siteId),
     sortField: sorted ? CURSOR_SORT_FIELD : undefined,
     sortDirection: sorted ? (query.sortDirection ?? 'asc') : undefined,
   }
@@ -45,10 +51,11 @@ export function useGewaehrleistungDueListState(
   days: GewaehrleistungDueWindow,
   stand: GewaehrleistungFollowUpStand,
   query: DueQuery,
+  siteId?: string,
 ) {
   const cursorEligible = isGewaehrleistungDueCursorEligible(query)
-  const params = cursorParams(days, stand, query)
-  const countParams = { ...gewaehrleistungDueRangeParam(days), followUpStand: stand }
+  const params = cursorParams(days, stand, query, siteId)
+  const countParams = { ...gewaehrleistungDueRangeParam(days), followUpStand: stand, ...siteParam(siteId) }
   const cursorList = useCursorList<VehicleGewaehrleistungDueRow>({
     enabled: cursorEligible,
     path: '/api/vehicle-stock/gewaehrleistung-due',
@@ -60,7 +67,7 @@ export function useGewaehrleistungDueListState(
     countParams,
   })
   const infiniteMode = cursorEligible && cursorList.tableProps.scopeOffsetLatch !== true
-  const unpaged = useGewaehrleistungDueList(days, stand, { enabled: !infiniteMode })
+  const unpaged = useGewaehrleistungDueList(days, stand, { enabled: !infiniteMode, siteId })
   if (infiniteMode) {
     return { infinite: true as const, rows: cursorList.rows, tableProps: cursorList.tableProps }
   }

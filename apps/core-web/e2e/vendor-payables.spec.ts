@@ -132,10 +132,10 @@ test.describe('Vendor payables (AUT-1841)', () => {
     await openInvoices(page)
     await expect(page.getByText('Seite 1 von 2')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Zurück', exact: true })).toBeDisabled()
-    await page.getByRole('button', { name: 'Weiter' }).click()
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click()
     await expect(page.getByText('Seite 2 von 2')).toBeVisible()
     expect(mocked.invoiceUrls.at(-1)).toContain('page=2')
-    await expect(page.getByRole('button', { name: 'Weiter' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Weiter', exact: true })).toBeDisabled()
     await shotPanel(page, testInfo, 'vendor-payables-paging-de-375')
   })
 
