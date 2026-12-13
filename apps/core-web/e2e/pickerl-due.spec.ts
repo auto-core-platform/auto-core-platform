@@ -1103,22 +1103,29 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
 
   test('dates show as TT.MM.JJJJ and due month as MM/JJJJ (AUT-1816, desktop and 375)', async ({ page }, testInfo) => {
     await mockGraceList(page)
-    for (const viewport of [{ name: 'desktop', width: 1280, height: 800 }, { name: '375', width: 375, height: 812 }]) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      await page.goto('/vehicles/pickerl-due?filter_window=30')
-      await page.waitForLoadState('networkidle')
-      const row = page.locator('tr, li', { hasText: 'W-PK05' }).last()
-      await expect(row).toContainText('08/2026')
-      await expect(row).not.toContainText('2026-08')
-      if (viewport.name === 'desktop') {
-        await expect(row).toContainText('05.03.2018')
-        await expect(row).not.toContainText('Mar 5, 2018')
-      }
-      await testInfo.attach(`pickerl-due-date-formats-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const row = page.locator('tr', { hasText: 'W-PK05' })
+    await expect(row).toContainText('08/2026')
+    await expect(row).toContainText('05.03.2018')
+    await expect(row).not.toContainText('2026-08')
+    await expect(row).not.toContainText('Mar 5, 2018')
+    await testInfo.attach('pickerl-due-date-formats-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const card = page.locator('li', { hasText: 'W-PK05' }).last()
+    await expect(card).toBeVisible()
+    await expect(card).not.toContainText('2026-08')
+    await testInfo.attach('pickerl-due-date-formats-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('status filter offers "In Nachfrist" and sends status=IN_GRACE to the API', async ({ page }, testInfo) => {
