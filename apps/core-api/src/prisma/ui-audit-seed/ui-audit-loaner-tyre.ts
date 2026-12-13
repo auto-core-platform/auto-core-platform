@@ -75,7 +75,8 @@ export async function seedUiAuditLoaners(
     fuelOut: 100,
     driverLicenceChecked: true,
   });
-  setLoanerNowForTests(undefined);
+  // An early hand-over needs a confirmation: run the clock to the booking start so the seed is time-of-day independent.
+  setLoanerNowForTests(viennaDateTime(0, 7, 30));
   const active = await loaners.createBooking({
     loanerVehicleId: fleetIds[1],
     customerId: master.vehicles.clio.customerId,
@@ -90,6 +91,7 @@ export async function seedUiAuditLoaners(
     driverLicenceChecked: true,
     damageNotesOut: 'Kratzer Stoßstange hinten links (bekannt)',
   });
+  setLoanerNowForTests(undefined);
   await loaners.createBooking({
     loanerVehicleId: fleetIds[2],
     customerId: master.vehicles.golf.customerId,
@@ -290,12 +292,19 @@ export async function seedUiAuditTyreSets(
             dotCodes: [set.dot],
             wheels: tyreSetWheels(set),
             binLabel: `${set.shelf}-${set.key.slice(-2)}`,
-            plannedSwapOn: viennaDate(set.swapInDays),
+            // The API rejects past swap dates; overdue sets are backdated below.
+            plannedSwapOn: viennaDate(Math.max(0, set.swapInDays)),
           },
           set.key,
         ),
       );
       id = response.response.id;
+      if (set.swapInDays < 0) {
+        await ctx.prisma.tyreSet.update({
+          where: { id },
+          data: { planned_swap_on: new Date(viennaDate(set.swapInDays)) },
+        });
+      }
       created += 1;
     }
     if (

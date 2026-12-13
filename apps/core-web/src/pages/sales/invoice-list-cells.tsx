@@ -37,16 +37,42 @@ export function InvoiceDueDateCell({ invoice }: { invoice: Invoice }) {
 export function InvoiceCustomerCell({
   invoice,
   onDismiss,
+  showVehicle = true,
 }: {
   invoice: Invoice
   onDismiss: (localId: string) => void
+  /** False when the user hid the Fahrzeug column: the vehicle line under the customer follows that choice. */
+  showVehicle?: boolean
 }) {
   const failure = (invoice as PendingCreateRow<Invoice>).pendingFailure
   const customerName = formatInvoiceCustomerName(invoice)
+  // Below 2xl the Fahrzeug column is hidden by CSS (no room at 1280px), so the vehicle shows under the customer; phone cards use it as subtitle.
+  const vehicleLine = !showVehicle || isDataTablePendingRow(invoice) ? '' : Object.values(invoiceVehicleLabel(invoice)).filter(Boolean).join(' · ')
   return (
     <div className="md:max-w-[150px]">
       <div className="md:truncate" title={customerName}>{customerName}</div>
+      {vehicleLine ? (
+        <div className="text-xs text-muted-foreground md:truncate 2xl:hidden" title={vehicleLine} data-testid="invoice-customer-vehicle">
+          {vehicleLine}
+        </div>
+      ) : null}
       {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(invoice.id)} /> : null}
+    </div>
+  )
+}
+
+export function invoiceVehicleLabel(invoice: Invoice): { plate: string; model: string } {
+  const vehicle = invoice.vehicle
+  return { plate: vehicle?.plate?.trim() ?? '', model: [vehicle?.make, vehicle?.model].filter(Boolean).join(' ') }
+}
+
+export function InvoiceVehicleCell({ invoice }: { invoice: Invoice }) {
+  const { plate, model } = invoiceVehicleLabel(invoice)
+  if (isDataTablePendingRow(invoice) || (!plate && !model)) return null
+  return (
+    <div className="md:max-w-[150px]">
+      {plate ? <div className="font-medium md:truncate" title={plate}>{plate}</div> : null}
+      {model ? <div className="text-xs text-muted-foreground md:truncate" title={model}>{model}</div> : null}
     </div>
   )
 }

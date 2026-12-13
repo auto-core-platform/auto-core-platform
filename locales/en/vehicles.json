@@ -22,7 +22,7 @@
       "year": "Year",
       "vin": "VIN",
       "plate": "Plate",
-      "customer": "Customer"
+      "customer": "Owner"
     },
     "kind": {
       "label": "Vehicle type",
@@ -45,9 +45,9 @@
     "updateFailed": "Failed to update vehicle",
     "requiredText": "Value must not be empty.",
     "invalidYear": "Year must be a valid number between 1900 and 2100.",
-    "customerUpdated": "Vehicle customer updated",
-    "customerUpdateFailed": "Failed to update vehicle customer",
-    "serviceOrderNeedsCustomer": "Assign a customer to this vehicle before creating a service order.",
+    "customerUpdated": "Owner updated",
+    "customerUpdateFailed": "Failed to update owner",
+    "serviceOrderNeedsCustomer": "Assign an owner to this vehicle before creating a service order.",
     "editVehicle": "Edit Vehicle",
     "serviceOrder": "Service Order",
     "vehicleInfo": "Vehicle Info",
@@ -83,8 +83,8 @@
       "openServiceOrder": "Open Service order {{number}}",
       "openInvoice": "Open invoice {{number}}"
     },
-    "customer": "Customer",
-    "changeCustomer": "Change Customer",
+    "customer": "Owner",
+    "changeCustomer": "Change owner",
     "tabs": {
       "activeOrders": "Active Orders",
       "invoiceHistory": "Invoice History",
@@ -121,7 +121,11 @@
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
-    "idLabel": "ID: {{id}}",
+    "untitled": "Vehicle",
+    "vinLabel": "VIN: {{vin}}",
+    "copyVinAria": "Copy VIN",
+    "vinCopied": "VIN copied.",
+    "vinCopyFailed": "Could not copy VIN.",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
     "fieldLabels": {
       "make": "Make",
@@ -146,7 +150,7 @@
     "statusPlaceholder": "Status",
     "statusAll": "All statuses",
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
-    "recordPickerl": "Record Pickerl",
+    "recordPickerl": "Enter new sticker",
     "openOrder": "Open §57a order",
     "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
@@ -162,6 +166,11 @@
     "contactedDeclined": "Declined",
     "contactedDaysAria": "Days since last contact",
     "noPhoneConsentHint": "No phone consent – do not call for marketing purposes",
+    "noConsentBadge": "No consent",
+    "phoneConsentAria": "Filter phone consent",
+    "phoneConsentAll": "Consent: All",
+    "phoneConsentYes": "Consent: yes",
+    "phoneConsentNo": "Consent: no",
     "obtainConsentHint": "Obtain consent at next contact",
     "statusOk": "OK",
     "statusDueSoon": "Due soon",
@@ -269,7 +278,11 @@
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
-    "description": "Vehicle sales with warranty periods ending soon.",
+    "description": "Consumer sales only, with warranty ending soon. Goal: invite customers for a check before the deadline.",
+    "warrantyEndsInfoAria": "Explain base period",
+    "warrantyEndsInfo": "Base period: statutory warranty period from handover. Until then the customer can report defects.",
+    "presumptionEndsInfoAria": "Explain presumption period",
+    "presumptionEndsInfo": "Presumption period: until then a defect is presumed to have existed at handover. Offer a check and document defects before it ends.",
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
@@ -286,8 +299,18 @@
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
       "presumptionEnds": "Presumption period ends",
-      "remaining": "Time left"
-    }
+      "remaining": "Time left",
+      "garantie": "Dealer guarantee until",
+      "garantieUntil": "Guarantee until {{date}}",
+      "garantieNone": "No guarantee",
+      "garantieMonths_one": "Guarantee {{count}} month",
+      "garantieMonths_other": "Guarantee {{count}} months",
+      "site": "Site"
+    },
+    "scope": "Site: {{site}}",
+    "siteLabel": "Site",
+    "siteAria": "Site",
+    "allSites": "All sites"
   },
   "novaPreview": {
     "title": "NoVA preview",
@@ -341,8 +364,8 @@
     "yearHint": "Required. Taken from the first registration if entered.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
-    "customer": "Customer",
-    "customerOptional": "Customer (optional)",
+    "customer": "Owner",
+    "customerOptional": "Owner (optional)",
     "create": "Create vehicle",
     "saveChanges": "Save changes",
     "created": "Vehicle created",
@@ -367,7 +390,7 @@
     },
     "title": "Pickerl (§57a)",
     "subtitle": "Due date from first registration and recorded inspections",
-    "recordPickerl": "Record Pickerl",
+    "recordPickerl": "Enter new sticker",
     "importInspection": "Import inspection",
     "openOrder": "Open §57a order",
     "checkingOrder": "Checking order…",
@@ -377,9 +400,7 @@
     "noInspectionRecorded": "No inspection recorded — please record the last sticker.",
     "missingFirstRegistration": "First registration missing",
     "columns": {
-      "inspected": "Inspected",
       "sticker": "Sticker",
-      "source": "Source",
       "station": "Test station"
     },
     "empty": "No inspection recorded yet.",
@@ -390,13 +411,14 @@
     "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."
   },
   "recordPickerlDialog": {
-    "title": "Record Pickerl",
+    "title": "Enter new sticker",
+    "titleWithPlate": "Enter new sticker · {{plate}}",
     "inspectedOn": "Inspected on",
     "dueYear": "Sticker due year",
-    "dueMonth": "Month (1–12)",
+    "dueMonth": "Month",
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
-    "saved": "Pickerl recorded",
+    "saved": "Sticker entered",
     "saveFailed": "Could not save Pickerl",
     "openOrder": "Open §57a order:",
     "markTaskDone": "Mark task in order {{order}} as done",
@@ -406,6 +428,13 @@
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
+    },
+    "dueMonthPlaceholder": "Select month",
+    "dueYearPlaceholder": "Select year",
+    "errors": {
+      "inspectedOnRequired": "Please enter the inspection date.",
+      "dueYearRequired": "Please select a year.",
+      "dueMonthRequired": "Please select a month."
     }
   },
   "inspectionImport": {
@@ -449,11 +478,11 @@
   "dashboardWidgets": {
     "agedStockTitle": "Aged stock · over 90 days",
     "agedStockCostBasis": "Cost basis {{amount}}",
-    "pickerlDueTitle": "Pickerl due in {{count}} days"
+    "pickerlDueTitle": "Pickerl due in {{count}} days",
+    "gewaehrleistungDueTitle": "Warranty ends in {{count}} days"
   },
   "parties": {
     "title": "Parties",
-    "subtitle": "Owner, driver, bill-to and other parties with their validity period.",
     "add": "Add party",
     "end": "End",
     "empty": "No active parties.",
@@ -477,7 +506,7 @@
       "role": "Role",
       "customer": "Customer",
       "validFrom": "Valid from",
-      "validFromHint": "Leave empty for today. Owner, bill-to and leasing can only start from today.",
+      "validFromHint": "Leave empty for today. Bill-to and leasing can only start from today.",
       "save": "Add",
       "cancel": "Cancel",
       "customerRequired": "Please select a customer."
@@ -535,7 +564,14 @@
       "code": "Campaign code",
       "make": "Make",
       "allMakes": "All makes",
-      "state": "Status"
+      "state": "Status",
+      "ownership": "Vehicle type"
+    },
+    "typeFilter": {
+      "label": "Type",
+      "ALL": "All",
+      "RECALL": "Recalls",
+      "CAMPAIGN": "Campaigns"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
@@ -581,6 +617,13 @@
       "DISMISSED": "Dismissed"
     },
     "emptyState": "No cases for these filters.",
+    "emptyFor": "No open campaigns for {{scope}}.",
+    "resetFilters": "Reset filters",
+    "scope": {
+      "make": "Make ‘{{value}}’",
+      "code": "Code ‘{{value}}’",
+      "search": "Search ‘{{value}}’"
+    },
     "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",
@@ -590,6 +633,15 @@
       "today": "Due today",
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
+    },
+    "ownership": {
+      "all": "All",
+      "CUSTOMER": "Customer vehicles",
+      "STOCK": "Stock",
+      "NEW": "Stock · New",
+      "USED": "Stock · Used",
+      "DEMO": "Stock · Demo",
+      "noCustomer": "No customer"
     }
   },
   "plateConflict": {

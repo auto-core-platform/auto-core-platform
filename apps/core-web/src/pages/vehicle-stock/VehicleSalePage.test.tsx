@@ -44,6 +44,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: listingState.value }) }))
 vi.mock('@/api/vehicle-notices', () => ({
@@ -1159,6 +1160,103 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
     expect(toast.error).toHaveBeenCalledWith('Für Verträge vor dem 01.01.2022 ist keine Regel hinterlegt.')
     expectFieldValid(screen.getByRole('checkbox', { name: shorteningCheckboxName }))
     expect(screen.getByText(deVehicleStock.sale.saveStatus.error)).toBeInTheDocument()
+  })
+})
+
+describe('VehicleSalePage missing first registration', () => {
+  const patchStock = vi.fn()
+  const noRegistrationVehicle = { ...stockVehicle, first_registration_date: null }
+  const hint = 'Für die Verkürzung ist das Datum der Erstzulassung erforderlich.'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: noRegistrationVehicle })
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, buyer_is_consumer: true },
+    })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+    asMock(vehicleStockApi.usePatchVehicleStock).mockReturnValue({ mutateAsync: patchStock, isPending: false })
+    patchStock.mockResolvedValue(undefined)
+  })
+
+  afterEach(cleanup)
+
+  function renderSalePage() {
+    return render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows no red error and no registration field while the shortening is unchecked', () => {
+    renderSalePage()
+
+    expect(screen.getByText(hint)).not.toHaveClass('text-destructive')
+    expect(screen.queryByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel)).not.toBeInTheDocument()
+  })
+
+  it('offers the registration date inline once the shortening is checked and saves it on the vehicle', async () => {
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated }))
+    expect(screen.getByText(hint)).toHaveClass('text-destructive')
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
+      target: { value: '02.01.2020' },
+    })
+    await act(async () => {})
+
+    expect(patchStock).toHaveBeenCalledWith({ first_registration_date: '2020-01-02' })
+  })
+
+  it('re-saves the refused sale once the registration date is stored on the vehicle', async () => {
+    vi.useFakeTimers()
+    try {
+      updateSale.mockRejectedValueOnce(
+        Object.assign(new Error(hint), {
+          status: 422,
+          data: { statusCode: 422, message: hint, code: 'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED' },
+        }),
+      )
+      updateSale.mockResolvedValue(undefined)
+      renderSalePage()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(750)
+      })
+      expect(updateSale).toHaveBeenCalledTimes(1)
+
+      fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
+        target: { value: '02.01.2020' },
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(updateSale).toHaveBeenCalledTimes(2)
+      expect(updateSale.mock.calls[1][0].data.gewaehrleistung_shortened_negotiated).toBe(true)
+      expect(screen.getByText(deVehicleStock.sale.saveStatus.saved)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a failed registration save', async () => {
+    patchStock.mockRejectedValueOnce(new Error('nope'))
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deVehicleStock.sale.warranty.shorteningNegotiated }))
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel), {
+      target: { value: '02.01.2020' },
+    })
+    await act(async () => {})
+
+    expect(toast.error).toHaveBeenCalledWith(deVehicleStock.sale.warranty.firstRegistrationSaveError)
   })
 })
 

@@ -69,8 +69,10 @@ export type GewaehrleistungFollowUpStand = 'ALL' | 'ACTIVE' | 'OPEN' | 'IN_PROGR
 
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,
-  due: (days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand) =>
-    ['vehicle-gewaehrleistung', 'due', days, stand] as const,
+  due: (days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand, siteId?: string) =>
+    siteId
+      ? (['vehicle-gewaehrleistung', 'due', days, stand, siteId] as const)
+      : (['vehicle-gewaehrleistung', 'due', days, stand] as const),
   /** Cursor chain, separate from the unpaged list so one mode never restarts the other. */
   cursorLists: () => [...vehicleGewaehrleistungKeys.all, 'cursor'] as const,
   cursorList: (params: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.cursorLists(), params] as const,
@@ -93,14 +95,15 @@ export function gewaehrleistungDueRangeParam(window: GewaehrleistungDueWindow): 
 export function useGewaehrleistungDueList(
   days: GewaehrleistungDueWindow,
   stand: GewaehrleistungFollowUpStand,
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, siteId, cardTimeout }: { enabled?: boolean; siteId?: string } & CardRequestOptions = {},
 ) {
   return useQuery<GewaehrleistungDueResponse>({
-    queryKey: vehicleGewaehrleistungKeys.due(days, stand),
+    queryKey: vehicleGewaehrleistungKeys.due(days, stand, siteId),
     enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await fetchWithAuth(
-        `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ ...gewaehrleistungDueRangeParam(days), followUpStand: stand })}`,
+        `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ ...gewaehrleistungDueRangeParam(days), followUpStand: stand, ...(siteId ? { siteId } : {}) })}`,
+        cardRequestInit(signal, { cardTimeout }),
       )
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')
       return response.json() as Promise<GewaehrleistungDueResponse>
@@ -111,7 +114,7 @@ export function useGewaehrleistungDueList(
 export type VehicleGewaehrleistungDueRow = GewaehrleistungDueRow
 
 export type VehicleStockAgeReportRow = components['schemas']['VehicleStockAgeReportRowDto']
-export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket'], null> | 'over_90'
+export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket'], null> | 'over_90' | 'missing_date'
 export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
@@ -127,6 +130,8 @@ export type VehicleStockMarginReportFilters = {
   from: string
   to: string
   siteId?: string
+  /** Only sales of this salesperson (employee id). */
+  sellerEmployeeId?: string
   sort?: string
   page?: number
   limit?: number
@@ -167,7 +172,7 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
       if (!response.ok) await parseError(response, 'Failed to fetch vehicle margin report')
       return response.json()
     },
-    enabled: Boolean(filters.from && filters.to),
+    enabled: Boolean(filters.from && filters.to && filters.from <= filters.to),
   })
 }
 
@@ -259,6 +264,9 @@ export type VehicleLedgerEntry = {
   amount: string | number
   posting_date: string
   notes: string | null
+  vehicle_purchase_id?: string | null
+  vehicle_sale_id?: string | null
+  workshop_order_id?: string | null
   /** Set on externally booked cost (AUT-1706). */
   cost_category?: VehicleCostCategory | null
   supplier?: string | null
@@ -387,6 +395,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   vehicle_id: string
   customer_id: string
   sale_price: string | number
+  /** Responsible salesperson (employee); null for sales without one. */
+  seller_employee_id?: string | null
   cost_basis_preview?: string | number
   margin_vat_preview?: string | number
   amount_due_preview?: string | number

@@ -4,6 +4,7 @@ import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' };
+import { mockNoEmployees } from './utils/mock-employees';
 
 const VEHICLE_ID = 'vehicle-1';
 
@@ -35,6 +36,7 @@ async function fulfillJson(route: Route, body: unknown, status = 200) {
 }
 
 async function mockNewSale(page: Page, listing: unknown | null) {
+  await mockNoEmployees(page);
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
   }
@@ -47,7 +49,7 @@ async function mockNewSale(page: Page, listing: unknown | null) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
     listing
       ? fulfillJson(route, listing)
-      : fulfillJson(route, { statusCode: 404, message: 'Not Found' }, 404),
+      : route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
   );
 }
 

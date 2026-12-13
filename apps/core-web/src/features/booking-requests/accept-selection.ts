@@ -3,7 +3,7 @@ import type { AcceptBookingRequestPayload, BookingRequestMatch } from '@/api/onl
 export type CustomerSelection = { kind: 'existing'; id: string; name: string } | { kind: 'new' } | null
 export type VehicleSelection = { kind: 'existing'; id: string; label: string } | { kind: 'new' } | null
 
-export type AcceptSelection = { customer: CustomerSelection; vehicle: VehicleSelection }
+export type AcceptSelection = { customer: CustomerSelection; vehicle: VehicleSelection; company?: boolean }
 
 export function customerName(customer: { firstName: string; lastName: string }): string {
   return `${customer.firstName} ${customer.lastName}`.trim()
@@ -37,6 +37,7 @@ export function buildAcceptPayload(selection: AcceptSelection): AcceptBookingReq
   const payload: AcceptBookingRequestPayload = {}
   if (selection.customer?.kind === 'existing') payload.customerId = selection.customer.id
   if (selection.customer?.kind === 'new') payload.createCustomer = true
+  if (selection.customer?.kind === 'new' && selection.company) payload.newCustomerCompany = true
   if (selection.vehicle?.kind === 'existing') payload.vehicleId = selection.vehicle.id
   return payload
 }

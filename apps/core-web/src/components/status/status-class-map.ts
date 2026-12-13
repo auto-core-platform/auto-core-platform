@@ -79,6 +79,7 @@ export const statusClassMap: Record<string, string> = {
   BLOCKED_ALL: DESTRUCTIVE,
   // Parts status
   READY: SUCCESS,
+  READINESS_INCOMPLETE: WARNING,
   SHORTAGE: DESTRUCTIVE,
   WAITING: WARNING,
   NO_PARTS: NEUTRAL,
@@ -93,6 +94,7 @@ export const statusClassMap: Record<string, string> = {
   AVAILABLE: SUCCESS,
   ON_LOAN: INFO,
   MAINTENANCE: WARNING,
+  PREPARATION: WARNING,
   RETIRED: NEUTRAL,
   HANDED_OVER: INFO,
   RETURNED: SUCCESS,

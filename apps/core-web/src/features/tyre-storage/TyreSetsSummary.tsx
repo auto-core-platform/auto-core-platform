@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { canCreateTyreSet } from '@/features/actions/action-role-predicates'
+import { canCreateTyreSet, canReadTyreSetsByCustomer } from '@/features/actions/action-role-predicates'
 import {
   useTyreSetsByCustomer,
   useTyreSetsByVehicle,
@@ -97,9 +97,13 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const canCreate = canCreateTyreSet(useAccess())
+  const access = useAccess()
+  const canCreate = canCreateTyreSet(access)
+  // Customer mode reads /tyre-sets/by-customer: no request (and no card) without the read right.
+  const customerMode = !vehicleId
+  const canReadCustomerSets = canReadTyreSetsByCustomer(access)
   const byVehicle = useTyreSetsByVehicle(vehicleId)
-  const byCustomer = useTyreSetsByCustomer(customerId)
+  const byCustomer = useTyreSetsByCustomer(customerId, customerMode && canReadCustomerSets)
   const { data, isLoading } = vehicleId ? byVehicle : byCustomer
   const sets = data?.data ?? []
   const [createOpen, setCreateOpen] = useState(false)
@@ -108,6 +112,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
   const resolvedCustomerId = customerId ?? sets[0]?.customerId
 
   if (!vehicleId && !customerId) return null
+  if (customerMode && !canReadCustomerSets) return null
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.loading')}</p>
   }

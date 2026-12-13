@@ -4,11 +4,17 @@ import { yearToDateInputRange } from '@/lib/date-utils'
 import { VEHICLE_STOCK_REPORT_AGE_BUCKETS, type VehicleStockReportTab } from '@/features/actions/vehicle-stock-reports-actions'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ROLES = ['USED', 'NEW', 'DEMO']
 const STATUSES = ['IN_STOCK', 'RESERVED', 'IN_PREP']
 
 function oneOf(value: string | null, allowed: string[]) {
   return value !== null && allowed.includes(value) ? value : 'ALL'
+}
+
+/** A salesperson id from the URL, or `ALL` for anything else. */
+function sellerOrAll(value: string | null) {
+  return value !== null && UUID_PATTERN.test(value) ? value : 'ALL'
 }
 
 function dateOr(value: string | null, fallback: string) {
@@ -23,6 +29,8 @@ export interface VehicleStockReportsUrlState {
   page: number
   from: string
   to: string
+  /** Salesperson (employee id) of the margin report; `ALL` for every seller. */
+  seller: string
   /** Raw `field:direction` sort and plate/VIN/make search term of the report (AUT-1726); empty means default order / no search. */
   sort: string
   q: string
@@ -31,7 +39,7 @@ export interface VehicleStockReportsUrlState {
 export type VehicleStockReportsUrlPatch = Partial<VehicleStockReportsUrlState>
 
 const PARAM_KEYS: Record<keyof VehicleStockReportsUrlState, string> = {
-  tab: 'tab', bucket: 'bucket', inventoryRole: 'inventory_role', stockStatus: 'stock_status', page: 'page', from: 'from', to: 'to', sort: 'sort', q: 'q',
+  tab: 'tab', bucket: 'bucket', inventoryRole: 'inventory_role', stockStatus: 'stock_status', page: 'page', from: 'from', to: 'to', seller: 'seller', sort: 'sort', q: 'q',
 }
 
 function applyPatch(current: URLSearchParams, patch: VehicleStockReportsUrlPatch) {
@@ -59,6 +67,7 @@ export function useVehicleStockReportsUrlState() {
     page: Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1,
     from: dateOr(searchParams.get('from'), defaults.from),
     to: dateOr(searchParams.get('to'), defaults.to),
+    seller: sellerOrAll(searchParams.get('seller')),
     sort: searchParams.get('sort') ?? '',
     q: searchParams.get('q') ?? '',
   }

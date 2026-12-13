@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse } from './utils/mock-factories';
+import { mockNoEmployees } from './utils/mock-employees';
 import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll } from './utils/phone-layout';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
@@ -36,6 +37,7 @@ async function fulfillJson(route: Route, body: unknown) {
 }
 
 async function mockBase(page: Page, listRows: unknown[], ownedVehicles: unknown[] = []) {
+  await mockNoEmployees(page);
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
   }

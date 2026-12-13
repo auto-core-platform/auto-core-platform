@@ -148,6 +148,16 @@ export function CustomFieldsSettingsTab() {
                       ? t('settings:customFields.personalDataBadge')
                       : t('settings:customFields.technicalBadge')}
                   </Badge>
+                  {def.searchable && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:customFields.searchableBadge')}
+                    </Badge>
+                  )}
+                  {def.show_as_column && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:customFields.columnBadge')}
+                    </Badge>
+                  )}
                   {def.archived && (
                     <Badge variant="outline" className="text-xs text-muted-foreground">
                       {t('settings:customFields.archivedBadge')}

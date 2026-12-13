@@ -21,7 +21,7 @@ const order = {
     invoice: { id: 'inv-lines-1', invoice_number: null },
   }),
   items: [
-    { id: 'l1', description: 'OF-1007-MAH - Ölfilter Mahle Modell 7', quantity: '2', picked_quantity: '1', unit_price: '67', total: '134', catalog_item: { sku: 'OF-1007-MAH' } },
+    { id: 'l1', description: 'Ölfilter Mahle Modell 7', quantity: '2', picked_quantity: '1', tax_rate: 20, unit_price: '67', total: '134', catalog_item: { sku: 'OF-1007-MAH' } },
   ],
 }
 
@@ -55,6 +55,10 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
 
       await expect(page.locator('#line-0-price')).toHaveValue('67')
+      // AUT-1636: description is the name only; the part number shows once, on its own line.
+      await expect(page.locator('#line-0-description')).toHaveValue('Ölfilter Mahle Modell 7')
+      await expect(page.getByTestId('sales-order-line-sku-0')).toHaveText('OF-1007-MAH')
+      await expect(page.getByText('OF-1007-MAH', { exact: true })).toHaveCount(1)
       await expectFieldsUsable(page, ['#line-0-description', '#line-0-quantity', '#line-0-price'], 80)
       if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
       const remove = (await page.getByRole('button', { name: /entfernen|Remove/i }).boundingBox())!
@@ -74,6 +78,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await page.goto(`/sales-orders/${order.id}`)
       await expect(page.getByText('Ölfilter Mahle Modell 7')).toBeVisible()
       await expect(page.getByTestId('sales-order-picked-l1')).toBeVisible()
+      await expect(page.getByText('OF-1007-MAH')).toHaveCount(1)
       if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.detail.columns.price })).toBeHidden()
       await expect(page.getByRole('table', { name: deSales.orders.detail.tableAria })).toContainText('67,00')
       await expectNoPageScroll(page)

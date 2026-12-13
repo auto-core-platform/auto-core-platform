@@ -10,10 +10,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
-import { VEHICLE_PARTY_ROLES, formatVehiclePartyRole, type VehiclePartyRole } from './vehicle-party-model'
-
-/** PREVIOUS_OWNER needs an end date, which this form does not collect, so it is not offered here. */
-const ADDABLE_ROLES = VEHICLE_PARTY_ROLES.filter((option) => option !== 'PREVIOUS_OWNER')
+import { MANUAL_PARTY_ROLES, formatVehiclePartyRole, type VehiclePartyRole } from './vehicle-party-model'
 
 type AddVehiclePartyDialogProps = {
   vehicleId: string
@@ -71,7 +68,7 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ADDABLE_ROLES.map((option) => (
+                {MANUAL_PARTY_ROLES.map((option) => (
                   <SelectItem key={option} value={option}>
                     {formatVehiclePartyRole(option)}
                   </SelectItem>
@@ -80,8 +77,8 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
             </Select>
           </div>
           <div className='space-y-2'>
-            <Label>{t('parties.dialog.customer')}</Label>
-            <CustomerSearch value={customer} onChange={setCustomer} />
+            <Label id='party-customer-label'>{t('parties.dialog.customer')}</Label>
+            <CustomerSearch value={customer} onChange={setCustomer} labelledBy='party-customer-label' />
           </div>
           <div className='space-y-2'>
             <Label htmlFor='party-valid-from'>{t('parties.dialog.validFrom')}</Label>

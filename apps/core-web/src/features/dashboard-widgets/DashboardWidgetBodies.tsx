@@ -82,6 +82,8 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
     ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
     : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
+  // Role-template widgets store the source key as their label: show the translated source name instead.
+  const sourceLabel = widget.sourceLabel === widget.sourceKey ? t(source.labelKey) : widget.sourceLabel
 
   return (
     <button
@@ -94,7 +96,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
         {isSum ? formatMetric(widget, value, fieldType) : `${value}${count.isLowerBound ? '+' : ''}`}
       </div>
       <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">
-        {widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : widget.sourceLabel}
+        {widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : sourceLabel}
       </div>
     </button>
   )

@@ -21,6 +21,7 @@ import {
 } from './ui-audit-loaner-tyre.js';
 import { seedUiAuditPicking } from './ui-audit-picking.js';
 import { seedUiAuditPurchasing } from './ui-audit-purchasing.js';
+import { seedUiAuditRequisitionOrder } from './ui-audit-requisition.js';
 import { seedUiAuditSales } from './ui-audit-sales.js';
 import { seedUiAuditVehicles } from './ui-audit-vehicles.js';
 import { seedUiAuditWorkshop } from './ui-audit-workshop.js';
@@ -48,6 +49,7 @@ export async function runUiAuditSeed(
     await seedUiAuditBins(ctx);
     await seedUiAuditCatalogCodes(ctx);
     await seedUiAuditPicking(ctx, workshop.orderIds);
+    await seedUiAuditRequisitionOrder(ctx, workshop.orderIds);
     await seedUiAuditBank(ctx, workshop.orderIds['UIA-WO-07']);
     await seedUiAuditLegacyOpenItems(ctx, master);
     await seedUiAuditLoaners(ctx, master, workshop.orderIds);

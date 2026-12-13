@@ -17,6 +17,7 @@ function row(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date('2026-12-09T08:00:00Z'),
     appointment_type: { name: 'Service' },
     order: null,
+    decided_by: { firstName: 'Anna', lastName: 'Berger', email: 'a@x.at' },
     ...overrides,
   };
 }
@@ -28,6 +29,7 @@ function setup(rows: unknown[], expired = 0) {
     { workshopBookingRequest: { findMany, count } } as never,
     { getTenantId: () => Promise.resolve('t-1') } as never,
     { getSiteId: () => Promise.resolve('s-1') } as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -68,10 +70,26 @@ describe('OnlineBookingDecisionService.history (AUT-1891)', () => {
       ['EXPIRED', 'EXPIRED', null],
     ]);
     expect(result.items[2]?.decidedAt).toBe('2026-12-10T06:00:00.000Z');
+    expect(result.items.map((i) => i.decidedByName)).toEqual([
+      'Anna Berger',
+      'Anna Berger',
+      'Anna Berger',
+    ]);
     expect(result.expiredThisWeek).toBe(2);
     expect(result.nextCursor).toBeNull();
     const where = (findMany.mock.calls[0] as [{ where: object }])[0].where;
     expect(where).toMatchObject({ tenant_id: 't-1', site_id: 's-1' });
+  });
+
+  it('names the decider by email without a name and null without a user (AUT-1892)', async () => {
+    const { service } = setup([
+      row({ decided_by: { firstName: null, lastName: null, email: 'b@x.at' } }),
+      row({ id: 'r-9', decided_by: null }),
+    ]);
+
+    const result = await service.history({}, NOW);
+
+    expect(result.items.map((i) => i.decidedByName)).toEqual(['b@x.at', null]);
   });
 
   it('pages with a cursor and filters by name, email and plate', async () => {

@@ -1,4 +1,5 @@
 import { Prisma, VehicleInventoryRole } from '@prisma/client';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { normalizePlate } from './vehicle-plate.util.js';
 
 export interface VehiclePaginationParams {
@@ -82,18 +83,18 @@ export class VehicleQueryBuilder {
     }
 
     // Same normalisation as the global search (AUT-662): "W 12345AB" / "w12345ab" find "W-12345AB",
-    // and a VIN typed with spaces still matches.
+    // and a VIN typed with spaces or hyphens still matches.
     const plateNormalized = normalizePlate(search);
-    const vinCompact = search.replace(/\s+/g, '');
+    const vinCompact = search.replace(/[\s-]+/g, '');
     const normalizedFilters: Prisma.VehicleWhereInput[] = [];
     if (plateNormalized) {
       normalizedFilters.push({
-        plate_normalized: { contains: plateNormalized },
+        plate_normalized: { contains: escapeLike(plateNormalized) },
       });
     }
     if (vinCompact && vinCompact !== search) {
       normalizedFilters.push({
-        vin: { contains: vinCompact, mode: 'insensitive' },
+        vin: { contains: escapeLike(vinCompact), mode: 'insensitive' },
       });
     }
 
@@ -139,25 +140,27 @@ export class VehicleQueryBuilder {
     const plateNormalized = normalizePlate(term);
     const plateFilters: Prisma.VehicleWhereInput[] =
       withMakeAlias && plateNormalized
-        ? [{ plate_normalized: { contains: plateNormalized } }]
+        ? [{ plate_normalized: { contains: escapeLike(plateNormalized) } }]
         : [];
     const aliasFilters: Prisma.VehicleWhereInput[] = alias
-      ? [{ make: { contains: alias, mode: 'insensitive' } }]
+      ? [{ make: { contains: escapeLike(alias), mode: 'insensitive' } }]
       : [];
     const filters: Prisma.VehicleWhereInput[] = [
       ...plateFilters,
-      { make: { contains: term, mode: 'insensitive' } },
+      { make: { contains: escapeLike(term), mode: 'insensitive' } },
       ...aliasFilters,
-      { model: { contains: term, mode: 'insensitive' } },
-      { plate: { contains: term, mode: 'insensitive' } },
-      { vin: { contains: term, mode: 'insensitive' } },
-      { engine_code: { contains: term, mode: 'insensitive' } },
+      { model: { contains: escapeLike(term), mode: 'insensitive' } },
+      { plate: { contains: escapeLike(term), mode: 'insensitive' } },
+      { vin: { contains: escapeLike(term), mode: 'insensitive' } },
+      { engine_code: { contains: escapeLike(term), mode: 'insensitive' } },
       {
         customer: {
           OR: [
-            { first_name: { contains: term, mode: 'insensitive' } },
-            { last_name: { contains: term, mode: 'insensitive' } },
-            { company_name: { contains: term, mode: 'insensitive' } },
+            { first_name: { contains: escapeLike(term), mode: 'insensitive' } },
+            { last_name: { contains: escapeLike(term), mode: 'insensitive' } },
+            {
+              company_name: { contains: escapeLike(term), mode: 'insensitive' },
+            },
           ],
         },
       },

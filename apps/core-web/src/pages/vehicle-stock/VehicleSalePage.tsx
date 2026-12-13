@@ -19,6 +19,7 @@ import type { Customer } from '@/api/types'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
+import { SellerSelect } from './SellerSelect'
 import { VehicleSaleReservedHint } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
@@ -208,6 +209,17 @@ export default function VehicleSalePage() {
             <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
             <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
           </div>
+          <label className="block space-y-1 text-sm">
+            <span className="text-muted-foreground">{t('seller.label')}</span>
+            <SellerSelect
+              employees={form.seller.employees}
+              value={form.seller.sellerId}
+              onChange={form.seller.selectSeller}
+              emptyLabel={t('seller.none')}
+              label={t('seller.label')}
+              disabled={locked}
+            />
+          </label>
           <VehicleSaleTradeInSection
             ref={tradeInRef}
             saleId={draft.saleId}
@@ -236,6 +248,11 @@ export default function VehicleSalePage() {
             locked={locked}
             shorteningSaveError={draft.shorteningSaveError}
             clearShorteningSaveError={() => draft.setShorteningSaveError(null)}
+            onFirstRegistrationSaved={() => {
+              draft.setShorteningSaveError(null)
+              // The refused sale save is retried now that the server knows the date; a new refusal shows inline.
+              void draft.saveIfChanged().catch(() => undefined)
+            }}
           />
           <CapabilityGate capability="nova">
             <VehicleSaleNovaPreview vehicle={vehicle} />

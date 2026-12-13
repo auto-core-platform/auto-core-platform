@@ -8,7 +8,7 @@ import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-fi
 import type { VendorContactsSave } from './vendor-contact-details'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
-type EditableVendorField = 'name' | 'account_number'
+type EditableVendorField = 'name' | 'account_number' | 'own_customer_number'
 
 function errorToast(error: unknown, fallback: string) {
   toast.error(getPermissionAwareErrorMessage(error, fallback))

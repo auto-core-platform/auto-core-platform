@@ -72,6 +72,28 @@ describe('workshop-checkout-billing', () => {
     })
   })
 
+  describe('line order (AUT-1934)', () => {
+    it('keeps the API capture order instead of sorting by id', () => {
+      const tasks = [
+        {
+          id: 'task-1',
+          title: 'T',
+          lineItemsVersion: 0,
+          status: 'DONE' as const,
+          done: true,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+          lineItems: [laborLine('c-brk-003'), laborLine('a-bp-1026-hel'), laborLine('b-brk-004')],
+        },
+      ] as WorkshopTask[]
+      expect(buildBillableCheckoutLineRows(tasks).map((row) => row.lineItem.id)).toEqual([
+        'c-brk-003',
+        'a-bp-1026-hel',
+        'b-brk-004',
+      ])
+    })
+  })
+
   describe('findInvoiceItemForWorkshopLine', () => {
     it('matches by workshop_task_line_item_id when invoice ids differ', () => {
       const invoiceItems = [

@@ -40,9 +40,7 @@ const INPUT: EstimateEmailInput = {
 function makeTx() {
   return {
     tenant: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ default_locale: 'de' as const }),
+      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' as const }),
     },
     workshopEstimateApprovalToken: {
       create: jest.fn().mockResolvedValue({}),
@@ -60,7 +58,11 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
         .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
     };
 
-    const id = await queueEstimateEmailInTx(tx as never, asFake<NotificationOutboxService>(outbox), INPUT);
+    const id = await queueEstimateEmailInTx(
+      tx as never,
+      asFake<NotificationOutboxService>(outbox),
+      INPUT,
+    );
 
     expect(id).toBe('outbox-1');
     const tokenWrite = tx.workshopEstimateApprovalToken.create.mock.calls[0][0]
@@ -101,17 +103,51 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
         .mockResolvedValue({ blocked: false, id: 'outbox-1', created: true }),
     };
 
-    await queueEstimateEmailInTx(tx as never, asFake<NotificationOutboxService>(outbox), {
-      ...INPUT,
-      customer: {
-        ...INPUT.customer,
-        preferred_language: 'en',
+    await queueEstimateEmailInTx(
+      tx as never,
+      asFake<NotificationOutboxService>(outbox),
+      {
+        ...INPUT,
+        customer: {
+          ...INPUT.customer,
+          preferred_language: 'en',
+        },
       },
-    });
+    );
 
     const row = outbox.enqueueInTx.mock.calls[0][1];
     expect(row.email.documentLocale).toBe('en');
     expect(row.email.subject).toMatch(/^Estimate /);
+  });
+
+  it('queues a revised-version email naming the replaced version and the new amount (AUT-1930)', async () => {
+    const tx = makeTx();
+    const outbox = {
+      enqueueInTx: jest
+        .fn()
+        .mockResolvedValue({ blocked: false, id: 'outbox-2', created: true }),
+    };
+
+    await queueEstimateEmailInTx(
+      tx as never,
+      asFake<NotificationOutboxService>(outbox),
+      {
+        ...INPUT,
+        revision: {
+          version: 2,
+          replacesVersion: 1,
+          replacesSentAt: new Date('2026-10-06T10:00:00Z'),
+          totalGross: '456.00',
+        },
+      },
+    );
+
+    const row = outbox.enqueueInTx.mock.calls[0][1];
+    expect(row.email.subject).toBe(
+      'Aktualisierter Kostenvoranschlag KV-2026-0001 (Version 2)',
+    );
+    expect(row.email.text).toContain('ersetzt Version 1 vom 06.10.2026');
+    expect(row.email.text).toContain('Neuer Betrag: 456,00\u00a0€');
   });
 
   it('writes nothing when the customer has not confirmed the address', async () => {
@@ -121,13 +157,17 @@ describe('workshop estimate email queue (ADR-0025 §6 and §7)', () => {
     };
 
     await expect(
-      queueEstimateEmailInTx(tx as never, asFake<NotificationOutboxService>(outbox), {
-        ...INPUT,
-        customer: {
-          ...INPUT.customer,
-          contact_email_ok: false,
+      queueEstimateEmailInTx(
+        tx as never,
+        asFake<NotificationOutboxService>(outbox),
+        {
+          ...INPUT,
+          customer: {
+            ...INPUT.customer,
+            contact_email_ok: false,
+          },
         },
-      }),
+      ),
     ).rejects.toThrow();
     expect(tx.workshopEstimateApprovalToken.create).not.toHaveBeenCalled();
     expect(outbox.enqueueInTx).not.toHaveBeenCalled();

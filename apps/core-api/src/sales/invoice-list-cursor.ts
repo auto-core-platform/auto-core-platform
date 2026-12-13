@@ -12,6 +12,7 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
+import { calendarDateInTimeZone } from './helpers/invoice-number.helpers.js';
 import { vehicleSearchConditions } from '../customer/customer-search-where.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
@@ -152,9 +153,9 @@ export function invoiceListFilterContext(query: InvoiceListQuery) {
   };
 }
 
-/** Start of the current UTC day, the same cut-off the legacy open items use: due today is not overdue yet. */
-function startOfUtcDay(now: Date): Date {
-  return new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+/** Start of the current Vienna calendar day as a date stamp: due today is not overdue yet (ADR-0045). */
+function startOfViennaDay(now: Date): Date {
+  return new Date(`${calendarDateInTimeZone(now)}T00:00:00.000Z`);
 }
 
 /** True when the filter needs the ids of invoices with a remaining balance (see {@link buildInvoiceListWhere}). */
@@ -168,7 +169,7 @@ function statusWhere(
   now: Date,
   balanceIds: readonly string[],
 ): Prisma.InvoiceWhereInput {
-  const overdueBefore = startOfUtcDay(now);
+  const overdueBefore = startOfViennaDay(now);
   return {
     OR: [
       ...(filter.statuses.length > 0
@@ -216,7 +217,7 @@ function customerNameMatch(
   };
 }
 
-/** Searches number, customer name, status, vehicle plate/VIN, origin order number and gross amount. */
+/** Searches number, customer name, vehicle plate/VIN, origin order number and gross amount. */
 export function buildInvoiceListWhere(
   tenantId: string,
   query: InvoiceListQuery,
@@ -307,10 +308,6 @@ function buildInvoiceSearchWhere(
   if (!search) {
     return { tenant_id: tenantId };
   }
-  const upper = search.toUpperCase();
-  const statuses = Object.values(InvoiceStatus).filter((status) =>
-    status.includes(upper),
-  );
   return {
     tenant_id: tenantId,
     OR: [
@@ -318,7 +315,6 @@ function buildInvoiceSearchWhere(
       customerNameMatch(tenantId, search.split(/\s+/)),
       { draft_number: { contains: search, mode: 'insensitive' } },
       ...invoiceReferenceMatches(tenantId, search),
-      ...(statuses.length > 0 ? [{ status: { in: statuses } }] : []),
     ],
   };
 }

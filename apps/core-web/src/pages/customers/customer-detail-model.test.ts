@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDate } from '@/lib/format'
-import { getActiveOrders, type CustomerDetailResponse } from './customer-detail-model'
+import { buildCustomerVehicleRows, getActiveOrders, type CustomerDetailResponse } from './customer-detail-model'
 
 // AUT-1118 closed fixture, never compared with the live clock: WO-2026-0074 was created
 // 30.11.2026 and scheduled for Di 01.12.2026 08:00 Vienna = 07:00Z.
@@ -55,5 +55,37 @@ describe('getActiveOrders (customer detail)', () => {
     )
 
     expect(rows.map((row) => row.id)).toEqual(['wo-2'])
+  })
+})
+
+describe('buildCustomerVehicleRows (AUT-1756)', () => {
+  it('shows the VIN of ended and active parties from the party vehicle, with no linked vehicle', () => {
+    const rows = buildCustomerVehicleRows({
+      id: 'customer-1',
+      vehicles: [],
+      vehicle_parties: [
+        {
+          id: 'party-ended',
+          vehicle_id: 'v-1',
+          role: 'OWNER',
+          valid_from: '2020-05-01',
+          valid_to: '2026-12-06',
+          source: 'MANUAL',
+          is_active: false,
+          vehicle: { id: 'v-1', make: 'Audi', model: 'A4 Avant', plate: 'W-7741UA', vin: 'WAUZZZF40JUA00003' },
+        },
+        {
+          id: 'party-no-vin',
+          vehicle_id: 'v-2',
+          role: 'OWNER',
+          valid_from: null,
+          valid_to: null,
+          source: 'MANUAL',
+          is_active: true,
+          vehicle: { id: 'v-2', make: 'VW', model: 'Golf', plate: null, vin: null },
+        },
+      ],
+    } as unknown as CustomerDetailResponse)
+    expect(rows.map((row) => row.vin)).toEqual(['WAUZZZF40JUA00003', null])
   })
 })

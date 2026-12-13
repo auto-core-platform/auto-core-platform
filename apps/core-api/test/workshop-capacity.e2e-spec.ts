@@ -757,6 +757,17 @@ describe('Workshop capacity week (e2e)', () => {
     expect(impossible.body.message).toMatch(/real calendar date/);
   });
 
+  it.each(['9999-12-31', '1900-01-01'])(
+    'AUT-1914: weekStart %s is outside the allowed range and gives 400 with a code',
+    async (weekStart) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/workshop/capacity?weekStart=${weekStart}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(400);
+      expect(res.body.code).toBe('WORKSHOP_DATE_OUT_OF_RANGE');
+    },
+  );
+
   describe('siteId view filter (AUT-1910)', () => {
     async function activeSiteOf(): Promise<string | null> {
       const user = await basePrisma.user.findFirstOrThrow({
@@ -769,7 +780,9 @@ describe('Workshop capacity week (e2e)', () => {
     it('returns 403 for a site the user is not a member of and leaves the active site alone', async () => {
       const before = await activeSiteOf();
       await request(app.getHttpServer())
-        .get(`/api/workshop/capacity?weekStart=${WEEK_START}&siteId=${secondSiteId}`)
+        .get(
+          `/api/workshop/capacity?weekStart=${WEEK_START}&siteId=${secondSiteId}`,
+        )
         .set('Authorization', `Bearer ${authToken}`)
         .expect(403);
       expect(await activeSiteOf()).toBe(before);
@@ -804,10 +817,14 @@ describe('Workshop capacity week (e2e)', () => {
       });
       const before = await activeSiteOf();
 
-      const week = await getWeek(`?weekStart=${WEEK_START}&siteId=${secondSiteId}`);
+      const week = await getWeek(
+        `?weekStart=${WEEK_START}&siteId=${secondSiteId}`,
+      );
 
       expect(week.bays.map((bay) => bay.name)).toEqual(['Remote Bay']);
-      expect(cell(week, 'Remote Bay', WEEK_START).orders.map((o) => o.orderNumber)).toEqual(['WO-CAP-SITE2']);
+      expect(
+        cell(week, 'Remote Bay', WEEK_START).orders.map((o) => o.orderNumber),
+      ).toEqual(['WO-CAP-SITE2']);
       expect(await activeSiteOf()).toBe(before);
 
       const own = await getWeek(`?weekStart=${WEEK_START}`);

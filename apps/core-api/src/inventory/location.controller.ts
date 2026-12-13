@@ -9,7 +9,12 @@ import {
   Delete,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiCreatedResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiConflictResponse,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { LocationService } from './location.service.js';
 
@@ -53,12 +58,18 @@ export class LocationController {
 
   @Post()
   @ApiCreatedResponse({ type: LocationResponseDto })
+  @ApiConflictResponse({
+    description: 'Location code already exists at this site',
+  })
   create(@Body() createLocationDto: CreateLocationDto) {
     return this.locationService.create(createLocationDto);
   }
 
   @Patch(':id')
   @ApiOkResponse({ type: LocationResponseDto })
+  @ApiConflictResponse({
+    description: 'Location code already exists at this site',
+  })
   update(
     @Param('id') id: string,
     @Body() updateLocationDto: UpdateLocationDto,

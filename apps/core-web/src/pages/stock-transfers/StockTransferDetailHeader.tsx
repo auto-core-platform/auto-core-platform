@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createStockTransferDetailActions,
@@ -28,6 +29,7 @@ import { formatDateTime } from '@/lib/format'
 import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { StockTransferDocumentButtons } from './StockTransferDocumentButtons'
 import { TransferStatusBadge } from './stock-transfer-progress'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
@@ -43,6 +45,11 @@ interface ReasonDialogProps {
   dismissLabel: string
   confirmLabel: string
   onConfirm: () => void
+  /** AUT-1683: confirm stays off until a non-blank reason is typed. */
+  required?: boolean
+  /** One-tap reasons that fill the field; the text stays editable. */
+  quickReasons?: string[]
+  quickLabel?: string
 }
 
 function ReasonDialog({
@@ -57,6 +64,9 @@ function ReasonDialog({
   dismissLabel,
   confirmLabel,
   onConfirm,
+  required = false,
+  quickReasons = [],
+  quickLabel,
 }: ReasonDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -67,15 +77,35 @@ function ReasonDialog({
         </AlertDialogHeader>
         <div className="space-y-2">
           <Label htmlFor={inputId}>{reasonLabel}</Label>
+          {quickReasons.length > 0 ? (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-label={quickLabel}
+              className="flex-wrap justify-start gap-2"
+              value={quickReasons.includes(reason) ? reason : ''}
+              onValueChange={(value) => {
+                if (value) onReasonChange(value)
+              }}
+            >
+              {quickReasons.map((quick) => (
+                <ToggleGroupItem key={quick} value={quick} className="min-h-11">
+                  {quick}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : null}
           <Input
             id={inputId}
             value={reason}
+            required={required}
+            maxLength={500}
             onChange={(event) => onReasonChange(event.target.value)}
           />
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{dismissLabel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm} disabled={required && reason.trim() === ''}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -176,6 +206,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="outline"
         showIcon={false}
+        className="max-lg:min-h-11"
       />
 
       {access.canApprove ? (
@@ -184,7 +215,14 @@ function TransferActionButtons({
           onOpenChange={setRejectOpen}
           title={t('inventory:stockTransfers.detail.rejectDialog.title')}
           description={t('inventory:stockTransfers.detail.rejectDialog.description')}
-          reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonOptional')}
+          reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reason')}
+          required
+          quickLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonQuickLabel')}
+          quickReasons={[
+            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.outOfStock'),
+            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.needed'),
+            t('inventory:stockTransfers.detail.rejectDialog.quickReasons.wrongPart'),
+          ]}
           inputId="reject-reason"
           reason={requestActions.rejectReason}
           onReasonChange={requestActions.setRejectReason}
@@ -201,6 +239,7 @@ function TransferActionButtons({
         access={actionAccess}
         variant="outline"
         showIcon={false}
+        className="max-lg:min-h-11"
       />
 
       {access.canCancel ? (
@@ -218,6 +257,8 @@ function TransferActionButtons({
           onConfirm={() => void requestActions.cancel(transfer)}
         />
       ) : null}
+
+      <StockTransferDocumentButtons transfer={transfer} access={access} />
 
       <RegistryActionButton
         action={shipAction}

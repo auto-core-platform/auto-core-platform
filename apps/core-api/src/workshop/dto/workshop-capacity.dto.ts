@@ -47,6 +47,18 @@ export class WorkshopCapacityOrderDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   plate!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, example: 'VW Golf' })
+  vehicleLabel!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  customerName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  mechanicName!: string | null;
+
+  @ApiProperty({ type: [String], description: 'Task titles of the order.' })
+  taskTitles!: string[];
+
   @ApiProperty({
     example: 2.5,
     description: "This day's share of the order's LABOR hours.",

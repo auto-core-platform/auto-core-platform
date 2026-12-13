@@ -4,11 +4,10 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
-import { estimateStatusTone, estimateVersionStatusLabel, formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
+import { estimateStatusTone, estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
 import { CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
-import { formatDateTime } from '@/lib/format'
 import { EstimateDeviationCell } from './EstimateDeviationCell'
-import { EstimateFollowUpCell, EstimateValidUntilCell } from './estimate-list-cells'
+import { EstimateFollowUpCell, EstimateSentAtCell, EstimateTotalCell, EstimateValidUntilCell } from './estimate-list-cells'
 
 const EMPTY_CELL = '—'
 
@@ -112,13 +111,13 @@ export function createEstimateListColumns(
       accessorKey: 'sent_at',
       meta: { hideBelow2xl: true, label: t('estimateList.columns.sentAt') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.sentAt')} />,
-      cell: ({ row }) => (row.original.sent_at ? formatDateTime(row.original.sent_at) : EMPTY_CELL),
+      cell: ({ row }) => <EstimateSentAtCell row={row.original} />,
     },
     {
       accessorKey: 'total_gross',
       meta: { mobile: 'trailing', numeric: true, label: t('estimateList.columns.total') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.total')} />,
-      cell: ({ row }) => formatEstimateMoney(row.original.total_gross),
+      cell: ({ row }) => <EstimateTotalCell row={row.original} />,
     },
   ]
   return options?.hideStatusColumn

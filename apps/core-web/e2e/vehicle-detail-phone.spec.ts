@@ -4,6 +4,8 @@ import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockVehicleStockRow } from './utils/mock-factories'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 import { controlsOutsideTheirCard, controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-792: the vehicle detail header stacks on a phone, the Pickerl actions wrap inside the card and the tabs fit. */
@@ -82,6 +84,76 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     expect(await controlsShorterThan44(section)).toEqual([])
     await expectNoPageScroll(page)
   })
+
+  // AUT-1818: the sticker action uses the same verb wording in the vehicle detail, in its dialog and in Strg+K.
+  test('AUT-1818 WHEN the vehicle detail opens THEN the Pickerl action, its dialog and the Strg+K entry say "Neue Plakette eintragen"', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views', `/api/vehicles/${vehicle.id}/notices`, `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+      await mockJson(page, path, [])
+    }
+    await mockJson(page, '/api/workshop/resources', [])
+    await openVehicle(page)
+
+    const section = page.getByTestId('pickerl-section')
+    const action = section.getByRole('button', { name: 'Neue Plakette eintragen' })
+    await expect(action).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Pickerl erfasst' })).toHaveCount(0)
+    await section.scrollIntoViewIfNeeded()
+    await testInfo.attach('pickerl-vehicle-detail-record-action-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('Plakette')
+    await expect(page.getByRole('option', { name: /Neue Plakette eintragen/ })).toBeVisible()
+    await testInfo.attach('pickerl-vehicle-detail-cmdk-record-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.keyboard.press('Escape')
+
+    await action.click()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Neue Plakette eintragen' })).toBeVisible()
+    await testInfo.attach('pickerl-vehicle-detail-record-dialog-de', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  // AUT-1760: the Pickerl records stay readable without cut-off values or sideways scroll at desktop, tablet and phone widths.
+  for (const width of [1440, 768, 390]) {
+    test(`AUT-1760 WHEN a vehicle with a long inspection station opens at ${width}px THEN no Pickerl value is cut off`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await ensureDefaultScopeContextHandshake(page)
+      for (const path of ['/api/me/sites', '/api/saved-views', `/api/vehicles/${vehicle.id}/notices`, `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+        await mockJson(page, path, [])
+      }
+      await page.setViewportSize({ width, height: 900 })
+      await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+      await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
+      await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [
+        {
+          id: 'insp-1760-1',
+          inspected_on: '2026-03-01T00:00:00.000Z',
+          plaketten_valid_until_month: 3,
+          plaketten_valid_until_year: 2027,
+          station_name: 'Prüfstelle Autohaus Mustermann Wien Nord GmbH',
+          source: 'EBV_IMPORTED',
+        },
+      ])
+      await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
+      await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+      await page.goto(`/vehicles/${vehicle.id}`)
+
+      const entry = page.getByTestId('pickerl-record')
+      await expect(entry).toContainText('Prüfstelle Autohaus Mustermann Wien Nord GmbH')
+      await expect(entry).toContainText(deVehicles.pickerlSection.sourceEbv)
+      await expect(entry).toContainText('01.03.2026')
+      await expect(entry).toContainText('03/2027')
+      expect(await entry.evaluate((node) => [...node.querySelectorAll<HTMLElement>('*')].filter((n) => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
+      const box = (await entry.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      if (width === 390) await expectNoPageScroll(page)
+      await entry.scrollIntoViewIfNeeded()
+      await testInfo.attach(`pickerl-records-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
 
   // AUT-659 scenario 5: the vehicle stock detail (token and PageHeader migration) keeps the phone layout.
   test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {

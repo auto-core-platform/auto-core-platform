@@ -75,7 +75,7 @@ export function PurchaseVinField({
   return (
     <div className="space-y-1 text-sm">
       <label className="block space-y-1">
-        <span className="text-muted-foreground">{t('purchase.vin')}</span>
+        <span className="text-muted-foreground">{t('purchase.vin')} *</span>
         <Input
           disabled={disabled}
           value={value}

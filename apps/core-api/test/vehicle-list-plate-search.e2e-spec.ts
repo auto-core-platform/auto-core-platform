@@ -8,6 +8,7 @@ import {
 describe('Vehicle list search normalises plate, VIN and multi-word search (e2e, AUT-1743, AUT-1744)', () => {
   let suite: Awaited<ReturnType<typeof createVehicleStockSuite>>;
   let golfId: string;
+  let hyphenNameVehicleId: string;
   let scopeContext: string;
 
   beforeAll(async () => {
@@ -32,6 +33,26 @@ describe('Vehicle list search normalises plate, VIN and multi-word search (e2e, 
       },
     });
     golfId = golf.id;
+    const hyphenOwner = await suite.prisma.customer.create({
+      data: {
+        tenant_id: suite.tenantId,
+        first_name: 'Erika',
+        last_name: 'Muster-Mann',
+      },
+    });
+    const polo = await suite.prisma.vehicle.create({
+      data: {
+        tenant_id: suite.tenantId,
+        customer_id: hyphenOwner.id,
+        make: 'Volkswagen',
+        model: 'Polo',
+        year: 2020,
+        plate: 'G-98765XY',
+        plate_normalized: 'G98765XY',
+        vin: 'WVWZZZ9876543210A',
+      },
+    });
+    hyphenNameVehicleId = polo.id;
     const handshake = await request(suite.app.getHttpServer())
       .post('/api/auth/scope-context')
       .set('Authorization', `Bearer ${suite.authToken}`)
@@ -64,10 +85,19 @@ describe('Vehicle list search normalises plate, VIN and multi-word search (e2e, 
     },
   );
 
-  it('finds the Golf for a VIN typed with spaces', async () => {
-    const q = `search=${encodeURIComponent('VWZZZ 1234 5678 901')}`;
+  it.each([
+    'VWZZZ-1234-5678-901',
+    'VWZZZ 1234 5678 901',
+    'vwzzz12345678901',
+    'vwzzz-1234 5678-901',
+  ])('finds the Golf for VIN input %s', async (search) => {
+    const q = `search=${encodeURIComponent(search)}`;
     expect(await ids(q)).toContain(golfId);
     expect(await ids(`${q}&pagination=cursor&limit=10`)).toContain(golfId);
+  });
+
+  it('still matches a customer name containing a hyphen', async () => {
+    expect(await ids('search=Muster-Mann')).toContain(hyphenNameVehicleId);
   });
 
   it('does not leak the vehicle to another tenant', async () => {

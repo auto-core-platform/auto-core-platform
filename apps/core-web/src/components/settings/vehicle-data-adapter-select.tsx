@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -26,6 +27,7 @@ function adapterName(t: TFunction<'settings'>, value: string): string {
 export function VehicleDataAdapterSelect({
   id,
   label,
+  hint,
   value,
   options,
   disabled,
@@ -33,6 +35,7 @@ export function VehicleDataAdapterSelect({
 }: {
   id: string
   label: string
+  hint: string
   value: string
   options: readonly { value: string }[]
   disabled?: boolean
@@ -41,7 +44,10 @@ export function VehicleDataAdapterSelect({
   const { t } = useTranslation('settings')
   return (
     <div className='space-y-2'>
-      <Label htmlFor={id}>{label}</Label>
+      <div className='flex items-center gap-1'>
+        <Label htmlFor={id}>{label}</Label>
+        <InfoHint label={t('vehicleData.catalog.adapterInfoAria', { name: label })}>{hint}</InfoHint>
+      </div>
       <Select
         value={value || '__none__'}
         disabled={disabled}

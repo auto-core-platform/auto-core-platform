@@ -148,7 +148,7 @@ function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     const { t } = useTranslation('vehicles')
     return (
         <div className="space-y-2">
-            <FormLabel>{fixedCustomer ? t('dialog.customer') : t('dialog.customerOptional')}</FormLabel>
+            <FormLabel id="vehicle-dialog-customer-label">{fixedCustomer ? t('dialog.customer') : t('dialog.customerOptional')}</FormLabel>
             {fixedCustomer ? (
                 <p data-testid="vehicle-dialog-customer" className="text-sm">
                     {fixedCustomer.type === 'COMPANY'
@@ -156,7 +156,7 @@ function VehicleCustomerField({ fixedCustomer, value, onChange }: {
                         : `${fixedCustomer.first_name} ${fixedCustomer.last_name}`}
                 </p>
             ) : (
-                <CustomerSearch value={value} onChange={onChange} />
+                <CustomerSearch value={value} onChange={onChange} labelledBy="vehicle-dialog-customer-label" />
             )}
         </div>
     )
@@ -251,7 +251,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         className="space-y-4"
                     >
                         <VehicleCustomerField
-                            fixedCustomer={defaultCustomer}
+                            fixedCustomer={defaultCustomer ?? vehicle?.customer ?? undefined}
                             value={selectedCustomer}
                             onChange={setSelectedCustomer}
                         />

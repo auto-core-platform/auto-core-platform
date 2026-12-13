@@ -12,6 +12,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { MaxVehiclePrice } from './vehicle-price-limit.js';
 import { Type } from 'class-transformer';
 
 export class PatchVehicleSaleDto {
@@ -25,6 +26,7 @@ export class PatchVehicleSaleDto {
   @IsOptional()
   @IsNumber()
   @Min(0.01)
+  @MaxVehiclePrice()
   sale_price?: number;
 
   @ApiPropertyOptional({
@@ -47,6 +49,17 @@ export class PatchVehicleSaleDto {
   @IsOptional()
   @IsUUID()
   expectedSiteId?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Responsible salesperson (employee). Null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value != null)
+  @IsUUID()
+  seller_employee_id?: string | null;
 
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   @Type(() => Date)

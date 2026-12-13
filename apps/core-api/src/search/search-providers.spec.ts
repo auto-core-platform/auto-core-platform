@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ts from 'typescript';
+import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../custom-fields/custom-fields.constants.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import { createSearchProviders } from './search-providers.js';
@@ -68,6 +69,8 @@ function provider(
 ): SearchProvider {
   return providers.find((p) => p.type === type)!;
 }
+
+const NO_CUSTOM_FIELDS = { findMany: jest.fn().mockResolvedValue([]) };
 
 const REPO_ROOT = fs.existsSync(path.resolve(process.cwd(), 'locales'))
   ? process.cwd()
@@ -331,6 +334,17 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       to_site: { name: 'Graz' },
     },
   },
+  inventory_count: {
+    model: 'inventoryCount',
+    q: 'IV-2026-0002',
+    row: {
+      id: 'ic1',
+      count_number: 'IV-2026-0002',
+      status: 'COUNTING',
+      site_id: 'site-a',
+      site: { name: 'Wien' },
+    },
+  },
   vehicle_notice: {
     model: 'vehicleNotice',
     q: 'UIA-RC-77',
@@ -557,8 +571,13 @@ function assertProviderQueryContract(
       );
     }
     // AUT-1248: the similarity candidate query reads a bounded window, ranked and cut to the limit in memory.
+    // AUT-2191: the searchable custom-field definition lookup is bounded by the per-entity field cap.
     if (
       call.args?.take !== limit &&
+      !(
+        call.model === 'customFieldDefinition' &&
+        call.args?.take === MAX_CUSTOM_FIELDS_PER_ENTITY
+      ) &&
       !(
         call.args?.take === FUZZY_CANDIDATE_LIMIT &&
         isFragmentCandidateWhere(call.args?.where)
@@ -711,7 +730,9 @@ describe('createSearchProviders (registry guards)', () => {
         ctx(fixture.q),
       );
       assertProviderQueryContract(p, callsA, 'tenant-a', 5);
-      for (const call of callsA) {
+      for (const call of callsA.filter(
+        (c) => c.model !== 'customFieldDefinition',
+      )) {
         expect(call.model).toBe(fixture.model);
         expect(call.args.orderBy.at(-1)).toEqual({ id: 'asc' });
       }
@@ -927,6 +948,38 @@ describe('customer provider and the TECH restriction', () => {
     ]);
   });
 
+  it('finds a vendor by part of its e-mail domain from 4 chars (AUT-1848)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('bosch-parts'));
+    const emailFilters = findMany.mock.calls.flatMap(([a]) =>
+      (a.where.OR ?? []).map((c: { email?: unknown }) => c.email),
+    );
+    expect(emailFilters).toContainEqual({
+      contains: 'bosch-parts',
+      mode: 'insensitive',
+    });
+    for (const [{ where }] of findMany.mock.calls) {
+      expect(where.tenant_id).toBeDefined();
+    }
+  });
+
+  it('does not search the vendor e-mail as contains below 4 chars (AUT-1848)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('bos'));
+    const emailFilters = findMany.mock.calls.flatMap(([a]) =>
+      (a.where.OR ?? []).map((c: { email?: unknown }) => c.email),
+    );
+    expect(emailFilters).not.toContainEqual(
+      expect.objectContaining({ contains: 'bos' }),
+    );
+  });
+
   it('never finds a deactivated vendor in the global search (AUT-1835)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
@@ -1006,10 +1059,70 @@ describe('customer provider and the TECH restriction', () => {
 });
 
 describe('vehicle providers and the shared plate normaliser', () => {
+  it('AUT-2191: scopes the definition lookup to tenant, VEHICLE and searchable fields and matches their values', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const definitionFindMany = jest.fn().mockResolvedValue([
+      {
+        key: 'schluessel',
+        type: 'TEXT',
+        options: null,
+        archived: false,
+        searchable: true,
+      },
+    ]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: { findMany: definitionFindMany },
+      } as never),
+      'vehicle',
+    ).search(ctx('Brett 17'));
+    expect(definitionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-a',
+          entity: 'VEHICLE',
+          searchable: true,
+          tenant: { custom_fields_enabled: true },
+        }),
+      }),
+    );
+    const containsWhere = findMany.mock.calls
+      .map(([args]) => args.where)
+      .find((where) => JSON.stringify(where).includes('custom_fields'));
+    expect(containsWhere).toMatchObject({ tenant_id: 'tenant-a' });
+    expect(containsWhere.OR).toContainEqual({
+      custom_fields: {
+        path: ['schluessel'],
+        string_contains: 'Brett 17',
+        mode: 'insensitive',
+      },
+    });
+  });
+
+  it('AUT-2191: adds no custom field clause when no field is searchable', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
+      'vehicle',
+    ).search(ctx('Brett 17'));
+    expect(
+      findMany.mock.calls.some(([args]) =>
+        JSON.stringify(args.where).includes('custom_fields'),
+      ),
+    ).toBe(false);
+  });
+
   it('matches a plate typed with spaces, hyphens or dots on plate_normalized, exact and prefix only', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('w-12345.a'));
     const plateFilters = findMany.mock.calls
@@ -1028,7 +1141,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
   it('matches a VIN fragment of 6+ characters as prefix and suffix', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('zzz1kzaw123456'));
     const vinFilters = findMany.mock.calls.map(
@@ -1044,7 +1160,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
   it('does not search the VIN for fragments shorter than 6 characters', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('4711a'));
     for (const [{ where }] of findMany.mock.calls) {
@@ -1055,7 +1174,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
   it('also searches make and model for plate-shaped input such as X5', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('X5'));
     const { where } = findMany.mock.calls[0][0];
@@ -1075,7 +1197,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
     const vehicleFind = jest.fn().mockResolvedValue([]);
     const stockFind = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ vehicle: { findMany: vehicleFind } } as never),
+      createSearchProviders({
+        vehicle: { findMany: vehicleFind },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('golf'));
     await provider(
@@ -1092,7 +1217,10 @@ describe('vehicle providers and the shared plate normaliser', () => {
 
   it('returns no dealer stock without an authorized active site', async () => {
     const findMany = jest.fn();
-    const providers = createSearchProviders({ vehicle: { findMany } } as never);
+    const providers = createSearchProviders({
+      vehicle: { findMany },
+      customFieldDefinition: NO_CUSTOM_FIELDS,
+    } as never);
     const noActive = ctx('golf', {
       siteScope: { activeSiteId: null, siteIds: ['site-a'] },
     });
@@ -1482,6 +1610,7 @@ describe('external id (incadea) matching and new providers', () => {
     const vehHits = await provider(
       createSearchProviders({
         vehicle: { findMany: vehFindMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
         externalIdMapping: { findMany: vehExtFindMany },
       } as never),
       'vehicle',
@@ -1657,6 +1786,50 @@ describe('tyre set provider', () => {
     );
     expect(emptyHits).toEqual([]);
     expect(emptyFind).not.toHaveBeenCalled();
+  });
+});
+
+describe('inventory count provider', () => {
+  const row = PROVIDER_FIXTURES.inventory_count.row;
+
+  it('WHEN searching "IV-2026-0002" THEN the stocktake is a hit that opens its detail page', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ inventoryCount: { findMany } } as never),
+      'inventory_count',
+    ).search(ctx('IV-2026-0002'));
+
+    expect(hits[0]).toMatchObject({
+      type: 'inventory_count',
+      id: 'ic1',
+      title: 'IV-2026-0002',
+      subtitle: 'COUNTING · Wien',
+      href: '/inventory-counts/ic1',
+    });
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-a',
+      site_id: { in: expect.any(Array) },
+    });
+  });
+
+  it('WHEN the query is a name THEN the count description is matched', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    await provider(
+      createSearchProviders({ inventoryCount: { findMany } } as never),
+      'inventory_count',
+    ).search(ctx('Jahresinventur'));
+
+    expect(findMany.mock.calls[0][0].where.AND[0]).toHaveProperty(
+      'description',
+    );
+  });
+
+  it('is limited to roles with stock.count.read, so TECH and DEMO get no group', () => {
+    const roles = provider(
+      createSearchProviders({} as never),
+      'inventory_count',
+    ).allowedRoles;
+    expect(roles).toEqual(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING']);
   });
 });
 
@@ -2110,7 +2283,10 @@ describe('fuzzy matching (AUT-1248)', () => {
       },
     ]);
     const results = await provider(
-      createSearchProviders({ vehicle: { findMany } } as never),
+      createSearchProviders({
+        vehicle: { findMany },
+        customFieldDefinition: NO_CUSTOM_FIELDS,
+      } as never),
       'vehicle',
     ).search(ctx('W 12845 A'));
     expect(results).toMatchObject([{ id: 'v1', fuzzy: true }]);
@@ -2236,18 +2412,26 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   });
 
   it('shows every matching code once even when one code fills the read window', async () => {
-    const notice = (external_ref: string) => ({ external_ref, type: 'RECALL', title: 'Airbag' });
+    const notice = (external_ref: string) => ({
+      external_ref,
+      type: 'RECALL',
+      title: 'Airbag',
+    });
     const crowded = Array.from({ length: 5 }, () => notice('BMW-77-A'));
     const findMany = jest.fn(({ where }) => {
       const excluded: string[] = where.external_ref.notIn ?? [];
       if (excluded.length === 0) return Promise.resolve(crowded);
-      return Promise.resolve(excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')]);
+      return Promise.resolve(
+        excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')],
+      );
     });
 
     const hits = await search(findMany, '77');
 
     expect(hits.map((hit) => hit.id)).toEqual(['BMW-77-A', 'UIA-RC-77']);
-    expect(findMany.mock.calls.map(([args]) => args.where.external_ref.notIn)).toContainEqual(['BMW-77-A']);
+    expect(
+      findMany.mock.calls.map(([args]) => args.where.external_ref.notIn),
+    ).toContainEqual(['BMW-77-A']);
     for (const [{ take }] of findMany.mock.calls) expect(take).toBe(5);
   });
 
@@ -2265,7 +2449,8 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   it('is limited to the roles that may plan open campaigns', () => {
     const p = provider(createSearchProviders({} as never), 'vehicle_notice');
     const operation = OPERATION_TABLE['VehicleNoticeController.listOpen'];
-    if (operation.kind !== 'protected') throw new Error('expected a protected operation');
+    if (operation.kind !== 'protected')
+      throw new Error('expected a protected operation');
     expect(operation.permissions).toEqual(['vehicle.notice.plan']);
     expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
   });

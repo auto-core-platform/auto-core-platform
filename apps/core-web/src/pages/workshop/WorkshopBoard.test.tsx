@@ -264,7 +264,7 @@ describe('WorkshopBoard', () => {
         name: orderCard.assignAria.replace('{{orderNumber}}', 'WO-2026-0009'),
       }),
     )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Demo Mechanic A' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Demo Mechanic A' }))
     expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
   })
 
@@ -319,7 +319,7 @@ describe('WorkshopBoard', () => {
     openAssignMenu(assignTrigger)
     expect(screen.getByRole('menu')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Demo Mechanic A' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Demo Mechanic A' }))
 
     expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
   })

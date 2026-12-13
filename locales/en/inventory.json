@@ -11,10 +11,13 @@
     "approve": "Approve",
     "reject": "Reject",
     "cancelTransfer": "Cancel transfer",
+    "cancelTransferTrigger": "Cancel transfer",
     "keepRequest": "Keep request",
     "keepTransfer": "Keep transfer",
     "receiveStock": "Receive",
     "returnUnreceived": "Return unreceived",
+    "printPackingSlip": "Print packing slip",
+    "printDeliveryNote": "Print delivery note",
     "printTag": "Print tag",
     "checkIn": "Check in",
     "checkOut": "Check out",
@@ -335,10 +338,14 @@
       "newCount": "New stocktake",
       "saveViewTitle": "Stocktakes",
       "searchPlaceholder": "Search stocktakes…",
+      "toPost": "To post",
+      "statusFilterLabel": "Status",
+      "dateFilter": "Count date",
       "overdue_one": "unposted for {{count}} day",
       "overdue_other": "unposted for {{count}} days",
       "columns": {
         "countNumber": "Stocktake #",
+        "description": "Description",
         "scope": "Scope",
         "status": "Status",
         "effectiveDate": "Effective date",
@@ -367,6 +374,7 @@
     },
     "create": {
       "title": "New stocktake",
+      "designation": "Description",
       "scope": "Scope",
       "location": "Location",
       "pickLocation": "Pick a location",
@@ -375,18 +383,27 @@
       "removeItem": "Remove {{sku}}",
       "pickItems": "Pick items",
       "pickDate": "Pick an effective date",
+      "dateOutOfRange": "Pick a date between {{min}} and {{max}}.",
+      "dateToday": "Today",
+      "dateEndOfYear": "31 Dec",
       "effectiveDate": "Effective date",
       "blindCount": "Blind count",
       "submit": "Create",
       "warehouse": "Warehouse",
-      "pickWarehouse": "Pick a warehouse"
+      "pickWarehouse": "Pick a warehouse",
+      "rootSearch": "Search code or name…",
+      "rootEmpty": "No location found",
+      "positions_one": "{{count}} position",
+      "positions_other": "{{count}} positions",
+      "noStock": "No stock"
     },
     "actions": {
       "addLine": "Add line",
       "open": "Open",
       "complete": "Complete",
+      "finish": "My count done",
       "post": "Post",
-      "cancel": "Cancel",
+      "cancel": "Void count",
       "print": "Print count sheet"
     },
     "detail": {
@@ -423,6 +440,7 @@
       "countedAria": "Counted quantity {{sku}} in {{location}}",
       "entered": "{{sku}} @ {{location}}: {{quantity}} counted",
       "invalidQuantity": "Enter a quantity of 0 or more.",
+      "viewPosting": "View posting",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
       "sourceScanner": "Scanner",
@@ -468,6 +486,8 @@
       "cancelReason": "Cancellation reason"
     },
     "post": {
+      "success_one": "{{count}} correction posted.",
+      "success_other": "{{count}} corrections posted.",
       "title": "Post differences",
       "blocked": "Nothing posted. Stock would fall below reserved:",
       "summary_one": "{{count}} line with a difference, value {{value}}.",
@@ -480,13 +500,23 @@
       "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
       "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since."
     },
+    "finish": {
+      "title": "Report count as done?",
+      "uncounted_one": "{{count}} line in this view is uncounted.",
+      "uncounted_other": "{{count}} lines in this view are uncounted.",
+      "confirm": "Done anyway",
+      "done": "Reported as done."
+    },
     "complete": {
       "title": "Complete counting?",
       "uncounted_one": "{{count}} line is not counted. Counted as 0, its stock is set to 0 on posting.",
       "uncounted_other": "{{count}} lines are not counted. Counted as 0, their stock is set to 0 on posting.",
       "showUncounted": "Uncounted only",
       "back": "Back to counting",
-      "asZero": "Count as 0"
+      "asZero": "Count as 0",
+      "confirmAnyway": "Complete anyway",
+      "unfinished_one": "Not done yet: {{count}} counter",
+      "unfinished_other": "Not done yet: {{count}} counters"
     },
     "print": {
       "title": "Count sheet {{number}}",
@@ -498,25 +528,28 @@
     },
     "errors": {
       "addLineFailed": "Could not add the line.",
-      "listLoadFailed": "Could not load stocktakes.",
       "detailLoadFailed": "Could not load the stocktake.",
       "createFailed": "Could not create the stocktake.",
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
+      "finishFailed": "Could not report as done.",
       "postFailed": "Could not post the stocktake.",
       "postPreviewFailed": "Preview unavailable.",
-      "cancelFailed": "Could not cancel the stocktake.",
+      "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
       "recountFailed": "Could not request the recount."
     },
     "cancelConfirm": {
-      "title": "Cancel stocktake?",
+      "title": "Void count?",
       "discardInfo": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake",
+      "lostCount_one": "{{count}} counted line will be lost.",
+      "lostCount_other": "{{count}} counted lines will be lost.",
+      "lostNone": "Nothing has been counted yet.",
+      "confirm": "Void count",
       "reasonLabel": "Reason",
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
-      "hintLabel": "Cancel hint"
+      "hintLabel": "Void hint"
     }
   },
   "stockTransfers": {
@@ -538,8 +571,12 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines",
-        "receiptProgress": "Receipt"
+        "lines": "Parts",
+        "linesMore": "+{{count}} more",
+        "linesAll": "All parts",
+        "receiptProgress": "Receipt",
+        "neededBy": "Needed by",
+        "workshopOrder": "Order"
       },
       "partialApproval": "Partial"
     },
@@ -551,6 +588,7 @@
       "loading": "Loading transfer…",
       "notFound": "Transfer not found",
       "backAriaLabel": "Back to stock transfers",
+      "documentError": "Could not create the document",
       "requestedAt": "Requested {{date}}",
       "routeTitle": "Route",
       "from": "From",
@@ -595,7 +633,13 @@
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
-        "reasonOptional": "Reason (optional)"
+        "reason": "Reason",
+        "reasonQuickLabel": "Quick pick",
+        "quickReasons": {
+          "outOfStock": "Out of stock",
+          "needed": "Needed ourselves",
+          "wrongPart": "Wrong part"
+        }
       },
       "returnDialog": {
         "title": "Return unreceived stock?",
@@ -663,7 +707,10 @@
       },
       "approveSourceBin": "Source bin (optional)",
       "approveQtyLabel": "Approve: {{part}}",
-      "partialApproval": "Partial"
+      "partialApproval": "Partial",
+      "neededBy": "Needed by",
+      "workshopOrder": "Workshop order",
+      "note": "Note"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -674,6 +721,7 @@
       "addParts": "Add parts",
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
+      "partResultsAria": "Matching parts",
       "partAlreadyAdded": "Part already added to this transfer request",
       "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",
@@ -688,7 +736,12 @@
       "sourceBinAria": "Source bin for {{sku}}",
       "availableAtSource": "Source: {{qty}} pcs",
       "availableAtDest": "Dest.: {{qty}} pcs",
-      "qtyExceedsAvailable": "Only {{qty}} pcs available"
+      "qtyExceedsAvailable": "Only {{qty}} pcs available",
+      "qtyAboveMax": "Quantity at most {{max}}",
+      "neededBy": "Needed by",
+      "workshopOrder": "Workshop order",
+      "note": "Note",
+      "notePlaceholder": "Note for the parts team (optional)"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",
@@ -722,6 +775,7 @@
         "status": "Status",
         "location": "Location",
         "dueFrom": "Due from",
+        "dueRange": "Due period",
         "dueTo": "Due to",
         "toggle": "Filters",
         "all": "All",
@@ -844,6 +898,13 @@
         "RECOMMENDED": "Borderline",
         "URGENT": "Urgent"
       },
+      "position": {
+        "FL": "FL",
+        "FR": "FR",
+        "RL": "RL",
+        "RR": "RR"
+      },
+      "wheel": "Wheel {{index}}/{{total}}",
       "qrAlt": "QR code for tyre set"
     },
     "form": {

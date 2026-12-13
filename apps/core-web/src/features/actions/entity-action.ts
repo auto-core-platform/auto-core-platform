@@ -42,12 +42,14 @@ export const ENTITY_ACTION_IDS = {
   vehicleNoticeDismiss: 'vehicle.noticeDismiss',
   vehicleOpenCampaignsPrevious: 'vehicle.openCampaignsPrevious',
   vehicleOpenCampaignsNext: 'vehicle.openCampaignsNext',
+  vehicleOpenCampaignsResetFilters: 'vehicle.openCampaignsResetFilters',
   vehicleOpenCampaignsBulkDone: 'vehicle.openCampaignsBulkDone',
   vehicleOpenCampaignsAddToOrder: 'vehicle.openCampaignsAddToOrder',
   vehicleOpenCampaignsSelectAll: 'vehicle.openCampaignsSelectAll',
   vehicleOpenCampaignsAddSelected: 'vehicle.openCampaignsAddSelected',
   vehicleEndParty: 'vehicle.endParty',
   vehicleBack: 'vehicle.back',
+  vehicleCopyVin: 'vehicle.copyVin',
   vehicleRecordInspection: 'vehicle.recordInspection',
   vehicleImportInspection: 'vehicle.importInspection',
   vehicleOpenInspectionOrder: 'vehicle.openInspectionOrder',
@@ -121,6 +123,7 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',
   loanerBookingPrint: 'loanerBooking.print',
+  pickToteSlipPrint: 'pickToteSlip.print',
   agentProposalBatchApprove: 'agentProposal.batchApprove',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   bookingRequestAccept: 'bookingRequest.accept',
@@ -152,6 +155,7 @@ export const ENTITY_ACTION_IDS = {
   inventoryCountCreate: 'inventoryCount.create',
   inventoryCountOpen: 'inventoryCount.open',
   inventoryCountComplete: 'inventoryCount.complete',
+  inventoryCountFinish: 'inventoryCount.finish',
   inventoryCountPost: 'inventoryCount.post',
   inventoryCountPrint: 'inventoryCount.print',
   inventoryCountCancel: 'inventoryCount.cancel',
@@ -165,9 +169,13 @@ export const ENTITY_ACTION_IDS = {
   stockTransferShip: 'stockTransfer.ship',
   stockTransferReceive: 'stockTransfer.receive',
   stockTransferReturn: 'stockTransfer.return',
+  stockTransferPrintPackingSlip: 'stockTransfer.printPackingSlip',
+  stockTransferPrintDeliveryNote: 'stockTransfer.printDeliveryNote',
   stockTransferSwitchSite: 'stockTransfer.switchSite',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
   receivablesExportCsv: 'receivables.exportCsv',
+  workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
+  workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   importJobResume: 'importJob.resume',
@@ -260,6 +268,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockReportsShowMargin: 'vehicleStockReports.showMargin',
   vehicleStockReportsPreviousPage: 'vehicleStockReports.previousPage',
   vehicleStockReportsNextPage: 'vehicleStockReports.nextPage',
+  vehicleStockReportsResetFilters: 'vehicleStockReports.resetFilters',
   vehicleStockReportsBucketAll: 'vehicleStockReports.bucketAll',
   vehicleStockReportsBucket030: 'vehicleStockReports.bucket030',
   vehicleStockReportsBucket3160: 'vehicleStockReports.bucket3160',
@@ -267,6 +276,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockReportsBucket91180: 'vehicleStockReports.bucket91180',
   vehicleStockReportsBucketOver180: 'vehicleStockReports.bucketOver180',
   vehicleStockReportsBucketOver90: 'vehicleStockReports.bucketOver90',
+  vehicleStockReportsBucketMissingDate: 'vehicleStockReports.bucketMissingDate',
   vehiclePurchaseBack: 'vehiclePurchase.back',
   vehiclePurchaseReceive: 'vehiclePurchase.receive',
   vehicleSaleBack: 'vehicleSale.back',
@@ -374,6 +384,10 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   label: string
   /** Palette label when it depends on the record. The page button should use the same text. */
   labelFor?: (record: TRecord) => string
+  /** Cmd+K label when the page button is shorter than the search term users type (e.g. "Fahrzeug" vs "Fahrzeug anlegen"). */
+  paletteLabel?: string
+  /** Extra Cmd+K search terms (verbs, synonyms), space separated; they match but are not displayed. */
+  searchKeywords?: string
   kind?: EntityActionKind
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */

@@ -7,7 +7,7 @@ import {
 import { Prisma, StockTransferStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
-import { attachLineBins } from './stock-transfer-bins.js';
+import { attachLineBins, attachWorkshopOrders } from './stock-transfer-bins.js';
 import {
   serializeStockTransfer,
   SerializedStockTransfer,
@@ -43,6 +43,7 @@ export class StockTransferQueryService {
     });
 
     await attachLineBins(this.prisma, access.tenantId, transfers);
+    await attachWorkshopOrders(this.prisma, access.tenantId, transfers);
     return transfers.map((transfer) =>
       serializeStockTransfer(transfer, {
         includeSourceBin: access.accessBySite.has(transfer.from_site_id),
@@ -101,6 +102,7 @@ export class StockTransferQueryService {
       throw new NotFoundException('Stock transfer not found');
     }
     await attachLineBins(this.prisma, access.tenantId, [transfer]);
+    await attachWorkshopOrders(this.prisma, access.tenantId, [transfer]);
     const serialized = serializeStockTransfer(transfer, {
       includeSourceBin,
       viewerUserId: access.userId,
@@ -123,6 +125,7 @@ export class StockTransferQueryService {
   ): Promise<StockTransferWithSitesAndLines> {
     const transfer = await this.loadTransfer(tx, tenantId, id, siteIds);
     await attachLineBins(tx, tenantId, [transfer]);
+    await attachWorkshopOrders(tx, tenantId, [transfer]);
     return transfer;
   }
 

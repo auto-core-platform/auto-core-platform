@@ -1,3 +1,4 @@
+import { normalizeLocationCode } from '../inventory/location-mutation.helpers.js';
 import {
   ImportRowAction,
   TyreRimType,
@@ -143,6 +144,10 @@ function requireText(
   const value = cell(record, mapping, field);
   if (!value) issues.push(requiredIssue(field));
   return value;
+}
+
+function normalizedBinCode(code: string | null): string | null {
+  return code ? normalizeLocationCode(code) : null;
 }
 
 function optionalText(
@@ -551,7 +556,7 @@ function normalizeTyreSetRecord(
       customer_external_id,
       vehicle_external_id: optionalText(record, mapping, 'vehicle_external_id'),
       site_code,
-      bin_code: optionalText(record, mapping, 'bin_code'),
+      bin_code: normalizedBinCode(optionalText(record, mapping, 'bin_code')),
       bin_label: optionalText(record, mapping, 'bin_label'),
       label,
       season,

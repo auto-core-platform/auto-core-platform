@@ -35,6 +35,11 @@ vi.mock('@/access/use-access', () => ({
   },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+const navigateMock = vi.hoisted(() => vi.fn())
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigateMock,
+}))
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -233,6 +238,28 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.failed)
   })
 
+  // AUT-2058: the success toast offers the tote slip with order, mechanic and tote.
+  it('offers a print action for the tote slip after a successful pick', async () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} mechanicName='Max Mechaniker' />
+      </QueryClientProvider>,
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    const options = mocked(toast.success).mock.calls[0][1] as { action: { label: string; onClick: () => void } }
+    expect(options.action.label).toBe(deWorkshop.pick.drawer.printSlip)
+    options.action.onClick()
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/workshop/pick-list/order-1/tote-slip?mechanic=Max+Mechaniker&tote=TOTE-01+-+Primary+Tote',
+    )
+  })
+
   // AUT-2045: one tote per open order; the free tote is preselected and an occupied one is marked.
   describe('staging tote occupancy', () => {
     const totes = {
@@ -315,7 +342,7 @@ describe('WorkshopOrderPickDrawer', () => {
     ['de', 'WAITING_CUSTOMER', 'Wartet auf Kunde'],
     ['de', 'PAUSED', 'Pausiert'],
     ['de', 'COMPLETED', 'Abgeschlossen'],
-    ['de', 'INVOICED', 'Fakturiert'],
+    ['de', 'INVOICED', 'Verrechnet'],
     ['de', 'CANCELLED', 'Storniert'],
     ['de', 'UNEXPECTED_STATUS', 'Unbekannt'],
     ['en', 'INTAKE', 'Check-in'],

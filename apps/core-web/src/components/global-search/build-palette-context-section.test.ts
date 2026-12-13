@@ -29,6 +29,7 @@ import {
 } from '@/features/interaction/undo-eligible-entry-store'
 import { triggerBlobDownload } from '@/lib/download'
 import { i18n } from '@/lib/i18n'
+import { toast } from 'sonner'
 import { buildPaletteContextSection } from './build-palette-context-section'
 
 vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
@@ -651,6 +652,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
       vehicleMake: 'VW',
       vehicleModel: 'Golf',
       vehiclePlate: null,
+      loanerVehicleStatus: 'AVAILABLE',
     },
   }
   const draftClaim = {
@@ -804,19 +806,49 @@ describe('loaner booking protocol print in Cmd+K', () => {
   })
 })
 
+describe('tote slip print in Cmd+K (AUT-2058)', () => {
+  it('prints the slip from Cmd+K on the slip page', () => {
+    const navigate = vi.fn()
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    try {
+      const section = buildPaletteContextSection(
+        { entity: 'pick_tote_slip', id: 'order-1' },
+        accessForRole('SALES'),
+        '',
+        {},
+        translations,
+        {
+          workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+          customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+          vehicle: { navigate, t: translations.vehicles },
+          estimate: { navigate },
+          tyreSet: { navigate },
+          creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+          salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        },
+      )
+      expect(section?.items.map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.pickToteSlipPrint])
+      section!.items[0]!.onSelect()
+      expect(printSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      printSpy.mockRestore()
+    }
+  })
+})
+
 describe('loaner fleet vehicle maintenance in Cmd+K', () => {
   const fleet = [
     { id: 'loaner-1', displayName: 'Scala', status: 'AVAILABLE', active: true },
     { id: 'loaner-2', displayName: 'Golf', status: 'MAINTENANCE', active: true },
   ] as unknown as LoanerVehicle[]
 
-  function fleetSection(role: FixtureRole, id: string) {
+  function fleetSection(role: FixtureRole, id: string, loanerBookings: LoanerBooking[] = []) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'loaner_vehicle', id },
       accessForRole(role),
       '',
-      { loanerFleet: fleet, loanerBookings: [] },
+      { loanerFleet: fleet, loanerBookings },
       translations,
       {
         workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
@@ -830,6 +862,26 @@ describe('loaner fleet vehicle maintenance in Cmd+K', () => {
     )
     return { ids: section?.items.map((item) => item.id) ?? [], items: section?.items ?? [], navigate }
   }
+
+  // WHEN a reserved booking belongs to a car in preparation THEN Cmd+K offers no hand-over for it (AUT-2018).
+  it('offers no hand-over for a reserved booking of a loaner in preparation', () => {
+    const reserved = (loanerVehicleId: string) =>
+      ({
+        id: `booking-${loanerVehicleId}`,
+        loanerVehicleId,
+        status: 'RESERVED',
+        plannedFrom: '2026-12-01T07:00:00.000Z',
+        plannedTo: '2026-12-02T16:00:00.000Z',
+        customerId: 'c1',
+      }) as unknown as LoanerBooking
+    const handOverIds = (id: string, status: string) => {
+      fleet.find((vehicle) => vehicle.id === id)!.status = status as LoanerVehicle['status']
+      return fleetSection('SALES', id, [reserved(id)]).ids.filter((item) => item.startsWith(ENTITY_ACTION_IDS.loanerBookingHandOver))
+    }
+    expect(handOverIds('loaner-1', 'AVAILABLE')).not.toEqual([])
+    expect(handOverIds('loaner-1', 'PREPARATION')).toEqual([])
+    fleet[0]!.status = 'AVAILABLE'
+  })
 
   // WHEN an advisor opens Cmd+K on a bookable loaner THEN workshop, retire, edit and remove are offered and open the page action.
   it('offers the fleet maintenance actions and opens the loaner page with the action id', () => {
@@ -922,6 +974,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     workOrderEstimate: WorkshopEstimate | null = null,
     noticeCode: NonNullable<WorkshopOrder['ready_email_notice']>['code'] | null = null,
     rescheduleNoticePending = false,
+    workOrderDraftHasNoLines = false,
   ) {
     const navigate = vi.fn()
     const baseOrder = rescheduleNoticePending
@@ -934,6 +987,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
       {
         order: noticeCode ? { ...baseOrder, ready_email_notice: { code: noticeCode, message: '' } } : baseOrder,
         workOrderEstimate,
+        workOrderDraftHasNoLines,
       },
       translations,
       {
@@ -948,6 +1002,17 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     )
     return { items: section?.items ?? [], navigate }
   }
+
+  it('does not offer sending a draft without lines from Cmd+K (AUT-1932)', () => {
+    const draft: WorkshopEstimate = {
+      ...sentEstimate,
+      versions: [{ ...sentEstimate.versions[0]!, status: 'DRAFT' }],
+    }
+    const withLines = buildOrderSection('SALES', draft).items.map((item) => item.id)
+    const withoutLines = buildOrderSection('SALES', draft, null, false, true).items.map((item) => item.id)
+    expect(withLines).toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+    expect(withoutLines).not.toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+  })
 
   it('offers measurement import, create estimate, and resume waiting tasks for SALES and navigates with ?action', () => {
     const { items, navigate } = buildOrderSection('SALES', null)
@@ -1197,5 +1262,48 @@ describe('vendor palette context (AUT-1835)', () => {
     expect(toggle?.label).toBe('Aktivieren')
     toggle!.onSelect()
     expect(onSetActive).toHaveBeenCalledWith('vendor-1', true)
+  })
+})
+
+describe('vehicle palette context: VIN copy (AUT-1761)', () => {
+  function vehicleSection(vin: string | null) {
+    const vehicle = { id: 'veh-1', make: 'Audi', model: 'A3', year: 2020, vin, plate: 'W-7741UA' } as never
+    return buildPaletteContextSection(
+      { entity: 'vehicle', id: 'veh-1' },
+      accessForRole('OWNER'),
+      '',
+      { vehicle },
+      translations,
+      { vehicle: { navigate: vi.fn(), t: translations.vehicles } } as never,
+    )
+  }
+
+  beforeEach(() => {
+    vi.spyOn(toast, 'success').mockImplementation(() => 1)
+    vi.spyOn(toast, 'error').mockImplementation(() => 1)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('offers VIN copy for a vehicle with a VIN, copies it and confirms with a toast', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const item = vehicleSection('WAUZZZ8V1KA123456')?.items.find((entry) => entry.id === ENTITY_ACTION_IDS.vehicleCopyVin)
+    expect(item?.label).toBe('FIN kopieren')
+    item!.onSelect()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('FIN kopiert.'))
+    expect(writeText).toHaveBeenCalledWith('WAUZZZ8V1KA123456')
+    vi.unstubAllGlobals()
+  })
+
+  it('reports a failed copy with an error toast', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    vehicleSection('WAUZZZ8V1KA123456')!.items.find((entry) => entry.id === ENTITY_ACTION_IDS.vehicleCopyVin)!.onSelect()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('FIN')))
+    vi.unstubAllGlobals()
+  })
+
+  it('does not offer VIN copy without a VIN', () => {
+    const ids = vehicleSection(null)?.items.map((entry) => entry.id) ?? []
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.vehicleCopyVin)
   })
 })

@@ -1,6 +1,6 @@
 import { test, expect, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { draftPurchase as sharedDraftPurchase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks';
+import { draftPurchase as sharedDraftPurchase, mockPurchaseBase, watchForErrors, pickPurchaseVendor } from './utils/vehicle-purchase-mocks';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
 
 /** AUT-1689: the purchase form has no preset year and never overwrites a known vehicle silently. */
@@ -71,10 +71,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
     await expect(year).toHaveAttribute('required', '');
 
     // Everything but the year is filled, vendor included: the year is the only missing field.
-    await page
-      .locator('select')
-      .filter({ hasText: deVehicleStock.purchase.selectVendor })
-      .selectOption({ label: 'Synthetic Vendor' });
+    await pickPurchaseVendor(page, 'Synthetic Vendor');
     await page.getByLabel(deVehicleStock.purchase.vin).fill('WVWZZZ1JZXW000001');
     await page.getByLabel(deVehicleStock.purchase.make).fill('Volkswagen');
     await page.getByLabel(deVehicleStock.purchase.model).fill('Golf VII');

@@ -208,13 +208,11 @@ describe('LoanerVehiclesService', () => {
     it('names the conflicting period when createBooking hits the constraint', async () => {
       const prisma = {
         loanerVehicle: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              id: 'lv-1',
-              active: true,
-              status: 'AVAILABLE',
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'lv-1',
+            active: true,
+            status: 'AVAILABLE',
+          }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
         loanerBooking: {
@@ -485,6 +483,68 @@ describe('LoanerVehiclesService', () => {
     );
   });
 
+  it('pages the booking list and reports the next cursor', async () => {
+    const mk = (id: string, day: number) => ({
+      id,
+      planned_from: new Date(Date.UTC(2026, 5, day)),
+    });
+    const rows = [mk('b3', 3), mk('b2', 2), mk('b1', 1)];
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await svc.listBookings({ limit: 2, loanerVehicleId: 'v1' });
+
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 3,
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          loaner_vehicle: { site_id: 'site-1' },
+          loaner_vehicle_id: 'v1',
+        }),
+      }),
+    );
+    expect(result.data).toHaveLength(2);
+    expect(
+      JSON.parse(
+        Buffer.from(result.nextCursor as string, 'base64url').toString(),
+      ),
+    ).toEqual({ f: rows[1].planned_from.toISOString(), i: 'b2' });
+  });
+
+  it('returns every current booking when no limit is sent (no silent cut)', async () => {
+    const rows = Array.from({ length: 150 }, (_, i) => ({
+      id: `b${i}`,
+      planned_from: new Date(Date.UTC(2026, 5, 1, 0, i)),
+    }));
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await svc.listBookings({
+      statuses: ['RESERVED', 'HANDED_OVER'],
+    });
+
+    expect(result.data).toHaveLength(150);
+    expect(result.nextCursor).toBeNull();
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.not.objectContaining({ take: expect.anything() }),
+    );
+  });
+
   it('lists not-picked-up reservations by planned pickup, not by planned return', async () => {
     const fixedNow = new Date('2026-10-05T12:00:00.000Z');
     setLoanerNowForTests(fixedNow);
@@ -553,7 +613,11 @@ describe('LoanerVehiclesService', () => {
 
     expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
       ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
-      ['reserved', 'LOANER_NOT_PICKED_UP', new Date('2026-10-02T08:00:00.000Z')],
+      [
+        'reserved',
+        'LOANER_NOT_PICKED_UP',
+        new Date('2026-10-02T08:00:00.000Z'),
+      ],
     ]);
     expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -962,6 +1026,8 @@ describe('LoanerVehiclesService', () => {
       id: 'b1',
       loaner_vehicle_id: 'lv-1',
       status: 'RESERVED',
+      planned_from: new Date('2020-01-01T08:00:00.000Z'),
+      planned_to: new Date('2020-01-02T08:00:00.000Z'),
     };
 
     it.each([
@@ -1008,7 +1074,9 @@ describe('LoanerVehiclesService', () => {
           user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
           employee: { findFirst: jest.fn().mockResolvedValue(employee) },
           loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
-          vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
+          vehicle: {
+            findFirst: jest.fn().mockResolvedValue({ mileage: null }),
+          },
           loanerVehicle: {
             findFirst: jest.fn().mockResolvedValue({
               id: 'lv-1',
@@ -1031,7 +1099,10 @@ describe('LoanerVehiclesService', () => {
           { assertWriteAccess: jest.fn() } as never,
         );
 
-        await svc.handOverBooking('b1', { ...dto, licenceCheckedById: explicitId });
+        await svc.handOverBooking('b1', {
+          ...dto,
+          licenceCheckedById: explicitId,
+        });
 
         expect(updateMany).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1041,21 +1112,98 @@ describe('LoanerVehiclesService', () => {
       },
     );
 
-  it('records damage found at hand-over with phase HANDOVER for the tenant (AUT-2014)', async () => {
+    it('records damage found at hand-over with phase HANDOVER for the tenant (AUT-2014)', async () => {
+      const reserved = {
+        id: 'b1',
+        loaner_vehicle_id: 'lv-1',
+        status: 'RESERVED',
+        planned_from: new Date('2020-01-01T08:00:00.000Z'),
+        planned_to: new Date('2020-01-02T08:00:00.000Z'),
+        loaner_vehicle: { vehicle_id: 'v-1' },
+      };
+      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const tx = {
+        loanerBooking: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+        },
+        loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        loanerVehicleDamage: { createMany },
+      };
+      const prisma = {
+        user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+        employee: { findFirst: jest.fn().mockResolvedValue(null) },
+        loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
+        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
+        loanerVehicle: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'lv-1',
+            vehicle_id: 'v-1',
+            active: true,
+            status: 'AVAILABLE',
+          }),
+        },
+        $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+      };
+      const svc = new LoanerVehiclesService(
+        prisma as never,
+        {
+          getTenantId: jest.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+        } as never,
+        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: jest.fn() } as never,
+      );
+
+      await svc.handOverBooking('b1', {
+        odometerOut: 100,
+        fuelOut: 80,
+        driverLicenceChecked: true,
+        newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
+      });
+
+      expect(createMany.mock.calls[0][0].data).toEqual([
+        expect.objectContaining({
+          tenant_id: 't1',
+          loaner_vehicle_id: 'lv-1',
+          booking_id: 'b1',
+          phase: 'HANDOVER',
+          zone: 'ROOF',
+        }),
+      ]);
+    });
+  });
+});
+
+describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () => {
+  const now = new Date('2030-01-10T08:00:00.000Z');
+  const plannedFrom = new Date('2030-01-11T08:30:00.000Z');
+  const plannedTo = new Date('2030-01-11T19:00:00.000Z');
+  const dto = { odometerOut: 100, fuelOut: 80, driverLicenceChecked: true };
+
+  afterEach(() => setLoanerNowForTests(undefined));
+
+  function setup(
+    overlap: { planned_from: Date; planned_to: Date } | null,
+    from = plannedFrom,
+  ) {
+    setLoanerNowForTests(now);
     const reserved = {
       id: 'b1',
       loaner_vehicle_id: 'lv-1',
       status: 'RESERVED',
+      planned_from: from,
+      planned_to: plannedTo,
       loaner_vehicle: { vehicle_id: 'v-1' },
     };
-    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
       loanerBooking: {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany,
+        findFirst: jest.fn().mockResolvedValue(overlap),
         findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
       },
       loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
-      loanerVehicleDamage: { createMany },
     };
     const prisma = {
       user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
@@ -1063,12 +1211,14 @@ describe('LoanerVehiclesService', () => {
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
       vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
       loanerVehicle: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'lv-1',
-          vehicle_id: 'v-1',
-          active: true,
-          status: 'AVAILABLE',
-        }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({
+            id: 'lv-1',
+            vehicle_id: 'v-1',
+            active: true,
+            status: 'AVAILABLE',
+          }),
       },
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
     };
@@ -1081,23 +1231,74 @@ describe('LoanerVehiclesService', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertWriteAccess: jest.fn() } as never,
     );
+    return { svc, updateMany, tx, prisma };
+  }
 
-    await svc.handOverBooking('b1', {
-      odometerOut: 100,
-      fuelOut: 80,
-      driverLicenceChecked: true,
-      newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
+  it('asks for confirmation when the start is more than 2 h ahead and writes nothing', async () => {
+    const { svc, updateMany, prisma } = setup(null);
+
+    await expect(svc.handOverBooking('b1', dto)).rejects.toMatchObject({
+      response: {
+        code: 'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED',
+        plannedFrom: '11.01.2030 09:30',
+      },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('moves planned_from to the hand-over time once confirmed', async () => {
+    const { svc, updateMany } = setup(null);
+
+    await svc.handOverBooking('b1', { ...dto, confirmEarlyHandover: true });
+
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          handed_over_at: now,
+          planned_from: now,
+        }),
+      }),
+    );
+  });
+
+  it('reports an overlap caused by the earlier start and does not hand over', async () => {
+    const { svc, updateMany, tx } = setup({
+      planned_from: new Date('2030-01-10T12:00:00.000Z'),
+      planned_to: new Date('2030-01-10T18:00:00.000Z'),
     });
 
-    expect(createMany.mock.calls[0][0].data).toEqual([
+    await expect(
+      svc.handOverBooking('b1', { ...dto, confirmEarlyHandover: true }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'LOANER_BOOKING_OVERLAP',
+        bookedFrom: '10.01.2030 13:00',
+        bookedTo: '10.01.2030 19:00',
+      },
+    });
+    expect(tx.loanerBooking.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        tenant_id: 't1',
-        loaner_vehicle_id: 'lv-1',
-        booking_id: 'b1',
-        phase: 'HANDOVER',
-        zone: 'ROOF',
+        where: expect.objectContaining({
+          id: { not: 'b1' },
+          planned_to: { gt: now },
+          planned_from: { lt: plannedTo },
+        }),
       }),
-    ]);
+    );
+    expect(updateMany).not.toHaveBeenCalled();
   });
+
+  it('keeps planned_from and needs no confirmation within 2 h of the start', async () => {
+    const { svc, updateMany } = setup(
+      null,
+      new Date('2030-01-10T09:30:00.000Z'),
+    );
+
+    await svc.handOverBooking('b1', dto);
+
+    const data = updateMany.mock.calls[0][0].data;
+    expect(data.handed_over_at).toEqual(now);
+    expect(data).not.toHaveProperty('planned_from');
   });
 });

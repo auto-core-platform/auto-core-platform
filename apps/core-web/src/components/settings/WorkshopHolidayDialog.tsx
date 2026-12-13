@@ -23,6 +23,15 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
+import {
+  HolidayDateFeedback,
+  holidayDateInvalidProps,
+  useHolidayDateFeedback,
+} from '@/components/settings/holiday-date-feedback'
+import {
+  isHolidayDateTaken,
+  needsPastDateConfirmation,
+} from '@/components/settings/workshop-holiday-form'
 import { getErrorMessage } from '@/lib/error-utils'
 
 type WorkshopHolidayDialogProps = {
@@ -78,11 +87,14 @@ export function WorkshopHolidayDialog({
   const createMutation = useCreateWorkshopHoliday()
   const updateMutation = useUpdateWorkshopHoliday()
   const [formState, setFormState] = React.useState<FormState>(defaultFormState)
+  const { dateError, pastWarning, reset: resetDateFeedback, showDateTaken, askPastConfirmation } =
+    useHolidayDateFeedback()
 
   React.useEffect(() => {
     if (!open) return
     setFormState(toFormState(holiday))
-  }, [holiday, open])
+    resetDateFeedback()
+  }, [holiday, open, resetDateFeedback])
 
   const isEditing = Boolean(holiday)
   const impactGuard = useCalendarImpactGuard({ timezone })
@@ -104,6 +116,11 @@ export function WorkshopHolidayDialog({
 
     if (!formState.isClosed && formState.closeTime <= formState.openTime) {
       toast.error(t('workshopHours.holidayDialog.toast.closeTimeInvalid'))
+      return
+    }
+
+    if (!pastWarning && needsPastDateConfirmation(formState.observedOn, formState.repeatsAnnually, timezone)) {
+      askPastConfirmation()
       return
     }
 
@@ -131,7 +148,12 @@ export function WorkshopHolidayDialog({
         }
         onOpenChange(false)
       } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t('workshopHours.holidayDialog.toast.saveFailed')))
+        const message = getErrorMessage(error, t('workshopHours.holidayDialog.toast.saveFailed'))
+        if (isHolidayDateTaken(error)) {
+          showDateTaken(message)
+          return
+        }
+        toast.error(message)
       }
     }
 
@@ -181,9 +203,12 @@ export function WorkshopHolidayDialog({
               value={formState.observedOn}
               onChange={(observedOn) => {
                 setFormState((previous) => ({ ...previous, observedOn }))
+                resetDateFeedback()
               }}
               required
+              {...holidayDateInvalidProps(dateError)}
             />
+            <HolidayDateFeedback dateError={dateError} pastWarning={pastWarning} />
           </div>
 
           <div className='flex items-center gap-2'>
@@ -195,6 +220,7 @@ export function WorkshopHolidayDialog({
                   ...previous,
                   repeatsAnnually: checked === true,
                 }))
+                resetDateFeedback()
               }}
             />
             <Label htmlFor='holiday-annual'>{t('workshopHours.holidayDialog.repeatsAnnually')}</Label>
@@ -248,9 +274,11 @@ export function WorkshopHolidayDialog({
             <Button type='submit' disabled={isPending}>
               {isPending
                 ? t('workshopHours.holidayDialog.saving')
-                : isEditing
-                  ? t('workshopHours.holidayDialog.save')
-                  : t('workshopHours.holidayDialog.create')}
+                : pastWarning
+                  ? t('workshopHours.holidayDialog.saveAnyway')
+                  : isEditing
+                    ? t('workshopHours.holidayDialog.save')
+                    : t('workshopHours.holidayDialog.create')}
             </Button>
           </DialogFooter>
         </form>

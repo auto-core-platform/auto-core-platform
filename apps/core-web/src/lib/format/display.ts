@@ -55,12 +55,13 @@ export function formatCurrency(
 
 export function formatPercent(
   value: number | null | undefined,
-  options?: { maximumFractionDigits?: number },
+  options?: { minimumFractionDigits?: number; maximumFractionDigits?: number },
 ): string {
   if (value == null || !Number.isFinite(value)) {
     return missingPlaceholder()
   }
   const formatted = formatWithIntlNumber(value, {
+    minimumFractionDigits: options?.minimumFractionDigits,
     maximumFractionDigits: options?.maximumFractionDigits ?? 1,
   })
   return `${formatted} %`
@@ -77,6 +78,24 @@ export function formatIsoDateOnly(
   const { year, month, day } = parseIsoDateOnly(value.slice(0, 10))
   const utc = Date.UTC(year, month - 1, day, 12, 0, 0)
   return formatDate(new Date(utc), options)
+}
+
+/** Calendar month (`YYYY-MM`) as printed on the Pickerl sticker: `MM/YYYY`. */
+export function formatIsoMonth(value: string | null | undefined): string {
+  const match = value ? /^(\d{4})-(\d{2})/.exec(value) : null
+  return match ? `${match[2]}/${match[1]}` : (value ?? missingPlaceholder())
+}
+
+/** Calendar ISO date in the UI language: `05.03.2018` (de-AT) or `05/03/2018` (en-GB). */
+export function formatIsoDateOnlyLocalized(value: string | null | undefined, language: string = 'de'): string {
+  if (!value || !language.startsWith('en')) return formatIsoDateOnly(value)
+  const { year, month, day } = parseIsoDateOnly(value.slice(0, 10))
+  return formatWithIntlDateTimeInLocale(new Date(Date.UTC(year, month - 1, day, 12)), 'en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 }
 
 export function formatDate(
@@ -109,6 +128,27 @@ export function formatDateShort(
     month: 'short',
     year: 'numeric',
   })
+}
+
+/** Appointment window with weekday, date once: "Mo., 07.12., 08:00–10:00" (a second day is named in full). */
+export function formatSlotRange(
+  start: Date | string | null | undefined,
+  end: Date | string | null | undefined,
+  options?: { timeZone?: string },
+): string {
+  const from = toDate(start)
+  const to = toDate(end)
+  if (!from || !to) {
+    return missingPlaceholder()
+  }
+  const timeZone = options?.timeZone ?? DEFAULT_TIME_ZONE
+  const day = (date: Date) =>
+    formatWithIntlDateTimeInZone(date, timeZone, { weekday: 'short', day: '2-digit', month: '2-digit' })
+  const time = (date: Date) =>
+    formatWithIntlDateTimeInZone(date, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return day(from) === day(to)
+    ? `${day(from)}, ${time(from)}–${time(to)}`
+    : `${day(from)}, ${time(from)} – ${day(to)}, ${time(to)}`
 }
 
 export function formatIsoDateTimeInZone(

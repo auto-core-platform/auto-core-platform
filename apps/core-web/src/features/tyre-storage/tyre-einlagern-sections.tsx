@@ -9,6 +9,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { orderOdometerText } from './odometer-input'
 import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
@@ -86,7 +87,7 @@ function CustomerField({ draft, update, invalid }: { draft: EinlagernDraft; upda
   return (
     <div className="space-y-2" data-invalid={invalid ? 'true' : undefined}>
       <Label id="einlagern-customer-label">{t('tyreStorage.einlagern.customer')}</Label>
-      <CustomerSearch value={draft.customer} labelledBy="einlagern-customer-label"
+      <CustomerSearch value={draft.customer} labelledBy="einlagern-customer-label" initialFocus
         onChange={(customer: Customer | null) => update({ customer, vehicleId: '' })} />
       {invalid && <p className="text-sm text-destructive">{t('tyreStorage.einlagern.required')}</p>}
     </div>
@@ -197,14 +198,14 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
       <Field id="einlagern-order" label={t('tyreStorage.einlagern.order')} invalid={false}>
         <WorkshopOrderPicker id="einlagern-order" ariaLabel={t('tyreStorage.einlagern.order')} vehicleId={vehicleId}
           customerId={customerId} value={draft.workshopOrderId} preselectToday
-          onChange={(workshopOrderId) => hydrate({ workshopOrderId })} />
+          onChange={(workshopOrderId, order) => hydrate(draft.odometerEdited ? { workshopOrderId } : { workshopOrderId, odometer: orderOdometerText(order, false) })} />
       </Field>
       {feeCents != null && (
         <StorageFeeOption id="einlagern-fee" cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />
       )}
       <Field id="einlagern-odometer" label={t('tyreStorage.einlagern.odometer')} invalid={false}>
         <Input id="einlagern-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="done" value={draft.odometer}
-          onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, '') })} />
+          onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, ''), odometerEdited: true })} />
       </Field>
     </>
   )

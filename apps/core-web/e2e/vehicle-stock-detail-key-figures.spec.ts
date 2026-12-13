@@ -64,6 +64,7 @@ for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 
       await expect(page.getByTestId('stock-figure-price')).toContainText(/24\.990/)
       await expect(page.getByTestId('stock-figure-days')).toContainText('220 Tage')
       await expect(page.getByTestId('stock-figure-margin')).toContainText(/4\.990/)
+      await expect(page.getByTestId('stock-figure-location')).toContainText('Stellplatz')
       await expect(page.getByTestId('stock-figure-location')).toContainText('Vehicle Lot')
       await expect(page.getByTestId('stock-figure-plate')).toContainText('W-12345X')
       await expect(page.getByTestId('stock-figure-kind')).toContainText(deVehicleStock.stockDetail.kindValues.USED)
@@ -90,9 +91,37 @@ test.describe('Stock detail key figures empty states (AUT-1697)', () => {
     await expect(page.getByTestId('stock-figure-price')).toContainText('–')
     await expect(page.getByRole('link', { name: deVehicleStock.stockDetail.setPrice })).toHaveCount(0)
     await expect(page.getByTestId('stock-figure-days')).toContainText(deVehicleStock.stockDetail.noReceivedAt)
+    await expect(page.getByTestId('stock-figure-location')).toContainText('Stellplatz')
+    await expect(page.getByTestId('stock-figure-location')).toContainText('Kein Stellplatz')
     await expect(page.getByTestId('stock-figure-plate')).toContainText(deVehicleStock.stockDetail.noPlate)
     await expect(page.getByTestId('stock-origin')).toContainText(deVehicleStock.stockDetail.noOrigin)
     await shot(page, testInfo, 'stock-detail-key-figures-empty-de-375')
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('Stock detail value formats (AUT-1698)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN mileage and first registration are shown THEN they read "21.800 km" and "15.03.2021" and edit stays raw', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockApi(page, {
+      listing: 'price',
+      vehicle: { ...stockVehicle, mileage: 21800, first_registration_date: '2021-03-15T00:00:00.000Z' },
+    })
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await expect(page.getByText('21.800 km', { exact: true })).toBeVisible()
+    await expect(page.getByText('15.03.2021', { exact: true })).toBeVisible()
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'stock-detail-formats-de-375')
+    await page.getByText('15.03.2021', { exact: true }).scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'stock-detail-first-registration-de-375')
+
+    await page.getByText('21.800 km', { exact: true }).click()
+    await expect(page.locator('input[value="21800"]')).toBeVisible()
+    await page.getByText('15.03.2021', { exact: true }).click()
+    await expect(page.locator('input[value="2021-03-15"]')).toBeVisible()
     expect(errors).toEqual([])
   })
 })

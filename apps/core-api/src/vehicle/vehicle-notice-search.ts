@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { VehicleInventoryRole, type Prisma } from '@prisma/client';
 import {
   nameWhere,
   vehicleSearchConditions,
@@ -14,13 +14,22 @@ export function vehicleNoticeSearchWhere(
   };
 }
 
-/** `vehicle` clause of the open-actions list: make and search combine with AND; nothing set adds no clause. */
+/** `vehicle` clause of the open-actions list: make, ownership and search combine with AND; nothing set adds no clause. */
 export function openNoticeVehicleFilter(query: {
   make?: Prisma.VehicleWhereInput;
   search?: string;
+  ownership?: 'CUSTOMER' | 'STOCK';
 }): { vehicle?: Prisma.VehicleWhereInput } {
   const and: Prisma.VehicleWhereInput[] = [];
   if (query.make) and.push(query.make);
+  if (query.ownership) {
+    and.push({
+      inventory_role:
+        query.ownership === 'CUSTOMER'
+          ? VehicleInventoryRole.CUSTOMER
+          : { not: VehicleInventoryRole.CUSTOMER },
+    });
+  }
   if (query.search?.trim()) and.push(vehicleNoticeSearchWhere(query.search));
   if (!and.length) return {};
   return { vehicle: and.length === 1 ? and[0] : { AND: and } };

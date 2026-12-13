@@ -164,12 +164,8 @@ describe('invoice list cursor helpers', () => {
     ).not.toContain('total_gross');
   });
 
-  it('WHEN the search matches an invoice status THEN the status is searched, otherwise it is not', () => {
-    const withStatus = buildInvoiceListWhere('t', { search: 'pai' });
-    const withoutStatus = buildInvoiceListWhere('t', { search: 'RE-2026' });
-
-    expect(withStatus.OR).toContainEqual({ status: { in: ['PAID'] } });
-    expect(withoutStatus.OR).not.toContainEqual({
+  it.each(['DRAFT', 'pai'])('WHEN the search is the invoice status raw value %s THEN the status is not searched', (search) => {
+    expect(buildInvoiceListWhere('t', { search }).OR).not.toContainEqual({
       status: expect.anything(),
     });
   });
@@ -208,6 +204,20 @@ describe('invoice list cursor helpers', () => {
 
   it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date with a balance match', () => {
     const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW, ['inv-1']);
+    expect(where.AND).toContainEqual({
+      OR: [
+        {
+          status: { in: ['FINALIZED', 'ISSUED'] },
+          due_date: { lt: new Date('2030-06-15T00:00:00.000Z') },
+          id: { in: ['inv-1'] },
+        },
+      ],
+    });
+  });
+
+  it('WHEN it is 00:30 Vienna THEN an invoice due yesterday is overdue (cut-off is the Vienna day, not the UTC day)', () => {
+    const justAfterViennaMidnight = new Date('2030-06-14T22:30:00.000Z');
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, justAfterViennaMidnight, ['inv-1']);
     expect(where.AND).toContainEqual({
       OR: [
         {

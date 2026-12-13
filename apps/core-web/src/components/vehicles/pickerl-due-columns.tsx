@@ -2,16 +2,14 @@ import type { components } from '@/api/generated/openapi'
 import type { PickerlHideReason } from '@/api/vehicles'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { format } from 'date-fns'
 import type { TFunction } from 'i18next'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
 import { PickerlStatusBadge } from './PickerlStatusBadge'
-import { formatIsoDateOnly } from '@/lib/format/display'
+import { formatIsoDateOnly, formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import {
   PickerlContactCell,
   PickerlPhoneCell,
@@ -63,6 +61,7 @@ export type PickerlDueQueryParams = {
   contacted?: ContactedFilter
   contactedDays?: number
   followUp?: 'due'
+  phoneConsent?: 'yes' | 'no'
   hidden?: 'only'
   search?: string
   page?: number
@@ -114,7 +113,13 @@ export function buildPickerlDueQueryParams(
   if (columnFilters.some((f) => f.id === 'followUp' && f.value === 'due')) {
     params.followUp = 'due'
   }
+  params.phoneConsent = readPhoneConsentFilter(columnFilters)
   return params
+}
+
+function readPhoneConsentFilter(columnFilters: ColumnFiltersState): 'yes' | 'no' | undefined {
+  const value = columnFilters.find((f) => f.id === 'phoneConsent')?.value
+  return value === 'yes' || value === 'no' ? value : undefined
 }
 
 function formatCustomerName(
@@ -154,6 +159,7 @@ function mapHiddenInfo(
 export function mapPickerlDueRow(
   vehicle: components['schemas']['VehicleResponseDto'],
   emDash: string,
+  language = 'de',
 ): PickerlDueRow {
   const pickerlDue = (vehicle.pickerl_due ?? {}) as Record<string, unknown>
   const lastInspectedOn = pickerlDue.last_inspected_on as string | null | undefined
@@ -166,13 +172,11 @@ export function mapPickerlDueRow(
     plate: vehicle.plate || '',
     vehicle: `${vehicle.make} ${vehicle.model}`,
     customer: formatCustomerName(vehicle.customer),
-    dueMonth: dueMonthRaw ? String(dueMonthRaw) : emDash,
+    dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
     status: (pickerlDue.status as string) || 'UNKNOWN',
     latestValidUntil: latestValidUntil ?? null,
     daysRemaining: daysRemaining ?? null,
-    lastInspection: lastInspectedOn
-      ? format(new Date(`${lastInspectedOn}T00:00:00.000Z`), 'PP')
-      : null,
+    lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
     ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
@@ -222,15 +226,12 @@ export function buildPickerlDueColumns({
   emDash: string
   canManagePickerl: boolean
   onRecordContact: (row: PickerlDueRow) => void
-  onRecordPickerl: (vehicleId: string) => void
+  onRecordPickerl: (row: PickerlDueRow) => void
   onOpenOrder: (order: NonNullable<PickerlDueRow['openPickerlOrder']>) => void
   onCreateOrder: (vehicleId: string) => void
   onHide: (row: PickerlDueRow) => void
   onUnhide: (vehicleId: string) => void
 }): ColumnDef<PickerlDueRow>[] {
-  const dim = (row: PickerlDueRow) =>
-    cn(!row.phoneConsentAllowed && 'text-muted-foreground opacity-60')
-
   return [
     {
       accessorKey: 'plate',
@@ -239,7 +240,7 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.plate')} />
       ),
-      cell: ({ row }) => <span className={dim(row.original)}>{row.original.plate}</span>,
+      cell: ({ row }) => <span>{row.original.plate}</span>,
     },
     {
       accessorKey: 'vehicle',
@@ -247,7 +248,7 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.vehicle')} />
       ),
-      cell: ({ row }) => <span className={dim(row.original)}>{row.original.vehicle}</span>,
+      cell: ({ row }) => <span>{row.original.vehicle}</span>,
     },
     {
       accessorKey: 'customer',
@@ -255,15 +256,16 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.customer')} />
       ),
-      cell: ({ row }) => <span className={dim(row.original)}>{row.original.customer}</span>,
+      cell: ({ row }) => <span>{row.original.customer}</span>,
     },
     {
       accessorKey: 'dueMonth',
       enableSorting: false,
+      meta: { mobile: 'subtitle' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.dueMonth')} />
       ),
-      cell: ({ row }) => <span className={dim(row.original)}>{row.original.dueMonth}</span>,
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{row.original.dueMonth}</span>,
     },
     {
       accessorKey: 'latestValidUntil',
@@ -274,9 +276,9 @@ export function buildPickerlDueColumns({
       ),
       cell: ({ row }) => {
         const { latestValidUntil, daysRemaining } = row.original
-        if (!latestValidUntil) return <span className={dim(row.original)}>{emDash}</span>
+        if (!latestValidUntil) return <span>{emDash}</span>
         return (
-          <span className={dim(row.original)} data-testid="pickerl-grace-end">
+          <span data-testid="pickerl-grace-end">
             {formatIsoDateOnly(latestValidUntil)}
             {daysRemaining !== null ? (
               <span className="block text-xs text-muted-foreground">
@@ -306,7 +308,7 @@ export function buildPickerlDueColumns({
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.lastInspection')} />
       ),
       cell: ({ row }) => (
-        <span className={dim(row.original)}>{row.original.lastInspection ?? emDash}</span>
+        <span>{row.original.lastInspection ?? emDash}</span>
       ),
     },
     {
@@ -325,7 +327,6 @@ export function buildPickerlDueColumns({
           followUpOn={row.original.followUpOn}
           outcome={row.original.lastContactOutcome}
           emDash={emDash}
-          dimmed={!row.original.phoneConsentAllowed}
         />
       ),
     },
@@ -349,7 +350,7 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.email')} />
       ),
-      cell: ({ row }) => <span className={dim(row.original)}>{row.original.email}</span>,
+      cell: ({ row }) => <span>{row.original.email}</span>,
     },
     {
       id: 'hidden',
@@ -383,7 +384,7 @@ export function buildPickerlDueColumns({
           {canManagePickerl && !row.original.hidden ? (
             <>
               <Button
-                variant="outline"
+                variant="default"
                 size="sm"
                 className="max-sm:min-h-11"
                 data-action-id={ENTITY_ACTION_IDS.vehiclePickerlContact}
@@ -395,7 +396,7 @@ export function buildPickerlDueColumns({
                 variant="outline"
                 size="sm"
                 className="max-sm:min-h-11"
-                onClick={() => onRecordPickerl(row.original.id)}
+                onClick={() => onRecordPickerl(row.original)}
               >
                 {t('pickerlDue.recordPickerl')}
               </Button>

@@ -653,6 +653,47 @@ test.describe('Reifenlager', () => {
     expect(failedResponses).toEqual([])
   })
 
+  test('WHEN Auslagern opens with an order of today THEN the odometer is prefilled from that order and stays editable (AUT-2098)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const flowErrors = trackFlowErrors(page)
+    const bodies: unknown[] = []
+    const order = { id: 'order-2098', order_number: 'WO-2026-0002', status: 'INTAKE', odometer: 112400, vehicle_id: 'veh-1', scheduledStartAt: new Date().toISOString(), createdAt: new Date().toISOString() }
+    const otherOrder = { id: 'order-2098-b', order_number: 'WO-2026-0003', status: 'INTAKE', odometer: 98000, vehicle_id: 'veh-1', scheduledStartAt: '2026-01-10T08:00:00.000Z', createdAt: '2026-01-01T08:00:00.000Z' }
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: createMockListResponse([order, otherOrder]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') { await route.continue(); return }
+      await route.fulfill({ json: mockTyreSet })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-out'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: mockTyreSet })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkOut }).click()
+    const odometer = page.getByLabel(DE_INVENTORY.tyreStorage.actionDialog.odometer)
+    await expect(page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })).toContainText('WO-2026-0002')
+    await expect(odometer).toHaveValue('112.400')
+    await testInfo.attach('aut-2098-auslagern-odometer-prefilled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId }).click()
+    await page.getByRole('option', { name: /WO-2026-0003/ }).click()
+    await expect(odometer).toHaveValue('98.000')
+    await testInfo.attach('aut-2098-auslagern-odometer-order-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await odometer.fill('112500')
+    await page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.confirm }).click()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ odometer: 112500, workshopOrderId: 'order-2098-b' })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
   // AUT-1119 scenario 4: on a phone the tyre chips are one-tap targets that wrap instead of widening the page.
   test('WHEN the vehicle page shows tyre chips at 375px THEN each chip is at least 44px high, wraps and does not overflow', async ({ page }, testInfo) => {
     await mockVehiclePageWithTyreChips(page)
@@ -688,6 +729,7 @@ test.describe('Reifenlager', () => {
     const order = {
       ...createMockWorkshopOrder({ id: 'wo-aut1127', order_number: 'WO-2026-0074', status: 'SCHEDULED' }),
       bay_id: 'bay-1',
+      odometer: 112400,
       scheduled_start_at: '2026-12-02T09:00:00.000Z',
       createdAt: '2026-11-01T08:00:00.000Z',
     }
@@ -795,8 +837,48 @@ test.describe('Reifenlager', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      // AUT-2098: the km field follows the preselected order.
+      const odometer = page.locator('#einlagern-odometer')
+      await odometer.scrollIntoViewIfNeeded()
+      await expect(odometer).toHaveValue('112400')
+      await testInfo.attach('aut-2098-einlagern-odometer-prefilled-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   })
+
+  // AUT-2109: one label per wheel with axle position and dimension.
+  for (const qr of [false, true]) {
+    test(`WHEN print media is emulated for a four-wheel set${qr ? ' with QR-Scan' : ''} THEN four labels show VL/VR/HL/HR and the dimension on each without console or network errors`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await page.addInitScript((value) => {
+        window.localStorage.setItem('e2e-tyre-qr-scan-enabled', String(value))
+      }, qr)
+      for (const path of ['/api/saved-views', '/api/tyre-sets/tyre-set-1/tyre-measurements/media']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
+      const tag = await openTyreSetForPrint(page, { ...mockTyreSet, latestMeasurement: measurement })
+      await page.emulateMedia({ media: 'print' })
+      await expect(tag).toBeVisible()
+
+      const labels = tag.locator('.tyre-set-print-label')
+      await expect(labels).toHaveCount(4)
+      await expect(labels.getByTestId('tyre-label-wheel')).toHaveText(['VL', 'VR', 'HL', 'HR'])
+      for (const label of await labels.all()) {
+        await expect(label).toContainText('225/45 R18')
+        await expect(label).toContainText('Nr.: TS-')
+      }
+      await expect(labels.getByTestId('tyre-label-code')).toHaveCount(qr ? 4 : 0)
+      expect(errors).toEqual([])
+      const screenshot = await page.screenshot({ fullPage: true })
+      if (qr) {
+        await testInfo.attach('aut-2109-print-four-labels-qr-de-1280', { body: screenshot, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('aut-2109-print-four-labels-de-1280', { body: screenshot, contentType: 'image/png' })
+      }
+    })
+  }
 
   // AUT-1121 scenario 4: print media shows only the A6 label; @page removes the browser margins.
   test('WHEN print media is emulated THEN only the tyre label is visible and an @page rule sets A6 without margins', async ({ page }, testInfo) => {
@@ -1242,6 +1324,31 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       expect(created[0].body.wheels).toContainEqual(expect.objectContaining({ position: 'FL', treadMiddleMm: 4.5, season: 'WINTER' }))
       expect(checkIns).toEqual([])
       await testInfo.attach(`aut-1130-einlagern-success-detail-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2258: WHEN the new set dialog opens and the user types THEN Kunde has the focus and the text is not applied to Saison (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      const customer = dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) })
+      await expect(customer).toBeFocused()
+      await expect(dialog.getByLabel(EINLAGERN.season)).not.toBeFocused()
+      await testInfo.attach(`aut-2258-einlagern-kunde-focused-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.type('Anna')
+      await expect(page.getByPlaceholder('Kunden suchen…')).toHaveValue('Anna')
+      await expect(dialog.getByLabel(EINLAGERN.season)).toHaveValue('')
+      await testInfo.attach(`aut-2258-einlagern-kunde-typed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeVisible()
+      await expect(customer).toBeFocused()
+
+      await page.keyboard.press('Tab')
+      await expect(dialog.getByLabel(EINLAGERN.vehicle)).not.toBeFocused()
+      await expect(dialog.getByLabel(EINLAGERN.season)).toBeFocused()
+      await expect(dialog.getByRole('button', { name: /Schlie|Close/ })).not.toBeFocused()
+      await testInfo.attach(`aut-2258-einlagern-tab-saison-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

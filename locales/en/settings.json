@@ -47,7 +47,7 @@
     "sites": "Configure locations and branches.",
     "locations": "Structure warehouses, shelves, and bins.",
     "employees": "Manage workshop personnel for assignments.",
-    "bays": "Set up work bays and lifts.",
+    "bays": "Set up work bays.",
     "hours": "Set opening hours and public holidays.",
     "labor": "Labor units, categories, and hourly rates.",
     "vehicleData": "Vehicle catalog and make defaults.",
@@ -268,7 +268,11 @@
       "created": "Brand created",
       "saveFailed": "Failed to save brand",
       "deleted": "Brand deleted",
-      "deleteFailed": "Failed to delete brand"
+      "deleteFailed": "Failed to delete brand",
+      "deactivated": "Brand deactivated",
+      "activated": "Brand activated",
+      "merged": "Brands merged",
+      "mergeFailed": "Brands could not be merged"
     },
     "table": {
       "logo": "Logo",
@@ -282,7 +286,11 @@
       "deleteCancel": "Cancel",
       "deleteAction": "Delete",
       "editAria": "Edit brand {{name}}",
-      "deleteAria": "Delete brand {{name}}"
+      "deleteAria": "Delete brand {{name}}",
+      "inactiveBadge": "Inactive",
+      "deactivateAria": "Deactivate brand {{name}}",
+      "activateAria": "Activate brand {{name}}",
+      "mergeAria": "Merge brand {{name}}"
     },
     "combobox": {
       "loading": "Loading...",
@@ -297,6 +305,22 @@
       "loading": "Loading brands...",
       "placeholder": "Select supported brands...",
       "removeAria": "Remove {{name}}"
+    },
+    "filters": {
+      "search": "Search brands…",
+      "typeAria": "Filter by type",
+      "typeAll": "All types",
+      "empty": "No brand found."
+    },
+    "merge": {
+      "title": "Merge {{name}}",
+      "hintLabel": "About merging",
+      "info": "All links move to the target brand. {{name}} is kept as an alias and deleted. This cannot be undone.",
+      "a11y": "Combine spelling variants into one brand.",
+      "target": "Merge into",
+      "targetPlaceholder": "Choose target brand…",
+      "cancel": "Cancel",
+      "action": "Merge"
     }
   },
   "storageLocations": {
@@ -315,7 +339,7 @@
       "parentNone": "None (Root)",
       "parentSelect": "Select Parent",
       "submit": "Create Location",
-      "toteParentRequired": "Choose a warehouse as parent."
+      "parentAllowed": "Required. Allowed: {{types}}."
     },
     "types": {
       "warehouse": "Warehouse",
@@ -367,13 +391,15 @@
     "createButton": "Margin rule",
     "priceJump": {
       "title": "Price jump threshold",
+      "infoText": "Warning in the price list import when the selling price changes by more than this value.",
+      "infoAria": "Show threshold hint",
       "label": "Threshold (%)",
       "save": "Save threshold",
       "toastUpdated": "Price jump threshold updated",
       "toastSaveFailed": "Could not save threshold"
     },
     "activeRules": {
-      "title": "Active rules",
+      "title": "Rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
       "infoAria": "Show evaluation rule",
       "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."
@@ -498,14 +524,16 @@
       "scopes": "Scopes",
       "status": "Status",
       "lastUsed": "Last used",
-      "expires": "Expires"
+      "expires": "Expires",
+      "revocation": "Revocation"
     },
-    "revoke": "Revoke",
+    "revoke": "Revoke key…",
     "createDialog": {
       "title": "New API key",
       "description": "Choose a name and the read scopes this key may use.",
       "name": "Name",
       "namePlaceholder": "Warehouse dashboard",
+      "scopeLocked": "Not enabled. Contact support.",
       "scopesLegend": "Scopes",
       "creating": "Creating…",
       "submit": "Create key",
@@ -608,7 +636,16 @@
       "graceDays_other": "{{count}} days",
       "submit": "Renew",
       "renewing": "Renewing…"
-    }
+    },
+    "filter": {
+      "label": "Filter by status",
+      "ACTIVE": "Active",
+      "EXPIRED": "Expired",
+      "REVOKED": "Revoked",
+      "empty": "No keys in this view."
+    },
+    "revokedAt": "Revoked on {{date}}",
+    "revokedByAt": "Revoked on {{date}} by {{user}}"
   },
   "scanner": {
     "infoLabel": "Notes on autoscan",
@@ -920,7 +957,14 @@
         "sandbox-vehicle-identity": "Demo vehicle identity (test data)",
         "sandbox-aftermarket-parts": "Demo parts catalog (test data)",
         "sandbox-aftermarket-labor": "Demo labor catalog (test data)"
-      }
+      },
+      "purpose": "Applies to catalog lines in orders: adapters, category and labor-unit minutes.",
+      "defaultLaborCategoryHint": "Category and hourly rate for labor lines from the catalog. Without a selection, no catalog labor line can be added.",
+      "defaultLaborCategoryInfoAria": "Info about the default labor category",
+      "identityAdapterHint": "Service that recognises vehicles by plate or VIN. Without it, catalog search in orders is not possible.",
+      "partsAdapterHint": "Service for spare parts and prices in orders (independent makers).",
+      "laborAdapterHint": "Service for labor units (AW) in orders (independent makers).",
+      "adapterInfoAria": "Info about {{name}}"
     },
     "oemConcerns": {
       "title": "OEM concerns",
@@ -928,7 +972,10 @@
       "laborCredential": "OEM labor credentials",
       "memberMakesAria": "{{concern}} member makes",
       "awMinutes": "AW minutes",
-      "awMinutesPlaceholder": "Default ({{minutes}})"
+      "awMinutesPlaceholder": "Default ({{minutes}})",
+      "purpose": "Makes of a group share their own AW minutes. Leave empty to use the default.",
+      "hintText": "Makes of a group get their own AW minutes. Support stores the credentials for OEM parts and labor.",
+      "infoAria": "Info about OEM groups"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",
@@ -945,9 +992,11 @@
     "timezone": "Timezone",
     "slotMinutes": "Slot size (minutes)",
     "slotMinutesOption": "{{minutes}} minutes",
-    "holidayCountry": "Holiday country (ISO)",
-    "subdivision": "Subdivision code (optional)",
-    "subdivisionPlaceholder": "DE-BY",
+    "holidayCountry": "Holiday country",
+    "subdivision": "State (holidays)",
+    "subdivisionNone": "None",
+    "countryAt": "Austria",
+    "countryDe": "Germany",
     "weekdays": {
       "1": "Monday",
       "2": "Tuesday",
@@ -964,6 +1013,8 @@
       "import": "Import public holidays",
       "importing": "Importing...",
       "createButton": "+ Holiday",
+      "noUpcoming": "No upcoming holidays.",
+      "showPast": "Show past",
       "searchPlaceholder": "Search holidays...",
       "columns": {
         "name": "Name",
@@ -972,6 +1023,10 @@
         "hours": "Hours",
         "source": "Source"
       },
+      "sourceImported": "Imported ({{country}})",
+      "sourceManual": "Manual",
+      "coveredUntil": "Holidays stored until {{date}}. Import again afterwards.",
+      "empty": "No holidays stored yet.",
       "yes": "Yes",
       "no": "No",
       "closedLabel": "Closed",
@@ -1001,6 +1056,8 @@
       "saving": "Saving...",
       "save": "Save",
       "create": "Create",
+      "pastWarning": "Date is in the past. Check it or save anyway.",
+      "saveAnyway": "Save anyway",
       "toast": {
         "nameRequired": "Holiday name is required",
         "dateRequired": "Date is required",
@@ -1270,6 +1327,14 @@
       "create": "Create package",
       "loading": "Loading…",
       "empty": "No labor packages yet",
+      "filterCurrent": "Currently valid",
+      "emptyFiltered": "No currently valid packages",
+      "priceFixed": "Fixed price",
+      "priceCalculated": "Calculated price",
+      "openEnd": "open",
+      "itemCount_one": "{{count}} item",
+      "itemCount_other": "{{count}} items",
+      "allBrands": "All brands",
       "versionSummary": "Version {{version}}",
       "inactive": "inactive",
       "newVersion": "New version",
@@ -1343,7 +1408,14 @@
       "saved": "Voice translation settings saved",
       "saveFailed": "Failed to save voice translation settings"
     },
-    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable."
+    "dependentFeatures": "Without Google access, mechanic voice notes are unavailable.",
+    "purpose": "Mechanics' voice notes are translated into the target language.",
+    "targetLanguageHint": "Language that voice notes are translated into, e.g. for the office.",
+    "targetLanguageInfoAria": "Info about the target language",
+    "projectIdHint": "ID of your Google Cloud project that runs and bills the translation.",
+    "locationHint": "Google region used for translation. “global” fits most workshops.",
+    "projectIdInfoAria": "Info about the Google project ID",
+    "locationInfoAria": "Info about the Google location"
   },
   "sites": {
     "columns": {
@@ -1357,6 +1429,8 @@
       "title": "Memberships for {{name}}",
       "addLabel": "Add tenant member",
       "addPlaceholder": "Select team member",
+      "allAssignedHint": "All team members are already assigned to this site.",
+      "invite": "+ Invite member",
       "addButton": "Add Membership",
       "loading": "Loading memberships...",
       "columns": {
@@ -1577,6 +1651,9 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "readyBadge": "Ready",
+      "incompleteBadge_one": "Incomplete: {{count}} item missing",
+      "incompleteBadge_other": "Incomplete: {{count}} items missing",
       "readiness": "Readiness",
       "status": "Status",
       "actions": "Actions",
@@ -1704,7 +1781,12 @@
         "applySuggested": "Apply suggested accounts",
         "suggestion": "Suggestion: {{account}}",
         "rowMissing": "Missing",
-        "missingNamed": "No revenue account ({{count}}): {{names}}"
+        "missingNamed": "No revenue account ({{count}}): {{names}}",
+        "fixedCategories": {
+          "labor": "Labor / workshop services",
+          "manual_line": "Manual invoice lines",
+          "vehicle_margin": "Vehicle margin scheme"
+        }
       },
       "version": "Profile version: {{version}}",
       "system": {
@@ -1923,7 +2005,11 @@
       "downloadTemplate": "Download CSV template",
       "continue": "Continue",
       "templateFields": "Template fields: {{fields}}",
-      "noSources": "Create a source above under \"Import sources\" first.",
+      "noSources": "Create a source under \"Source systems\" first.",
+      "manageSources": "Manage source systems",
+      "templateRequired": "Required fields: {{fields}}",
+      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },
     "sources": {
@@ -2112,7 +2198,8 @@
     },
     "view": {
       "wizard": "Import",
-      "history": "History"
+      "history": "History",
+      "sources": "Source systems"
     },
     "history": {
       "title": "Import history",
@@ -2224,7 +2311,10 @@
     "logo": {
       "label": "Logo",
       "hint": "{{types}} · max {{maxMiB}} MiB.",
-      "selected": "Selected logo asset: {{id}}",
+      "previewAlt": "Logo preview: {{name}}",
+      "fallbackName": "Logo",
+      "dimensions": "{{width}} × {{height}} px",
+      "replace": "Replace",
       "remove": "Remove logo",
       "uploading": "Uploading and validating logo…",
       "refreshStatus": "Refresh validation status"
@@ -2376,6 +2466,7 @@
     "events": {
       "title": "Events",
       "info": "Only the chosen events are sent. Without your own choice, the default for your role applies.",
+      "saved": "Saved.",
       "saveFailed": "Events could not be saved.",
       "CUSTOMER_ESTIMATE_DECIDED": {
         "label": "Estimate decided"
@@ -2405,6 +2496,7 @@
       "from": "From",
       "to": "To",
       "saved": "Quiet hours saved.",
+      "sameTimes": "Start and end must differ.",
       "saveFailed": "Quiet hours could not be saved."
     },
     "test": {
@@ -2475,6 +2567,8 @@
     "archivedBadge": "Archived",
     "personalDataBadge": "Personal data",
     "technicalBadge": "Technical only",
+    "searchableBadge": "Searchable",
+    "columnBadge": "Column",
     "entities": {
       "CUSTOMER": "Customers",
       "VEHICLE": "Vehicles"
@@ -2506,6 +2600,11 @@
       "purpose": "Purpose (required)",
       "purposePlaceholder": "Why is this field collected?",
       "personalData": "Personal data (Art. 15 / erasure)",
+      "display": "Display",
+      "displayInfoAria": "Where the field appears",
+      "displayHint": "The field appears in the detail view, as a list column and filter, and in the CSV export (visible columns only).",
+      "searchable": "Find in search (list and Ctrl+K)",
+      "showAsColumn": "Show as column",
       "customerPersonalReviewHint": "Please verify that this customer field truly contains no personal data (e.g. via the link to the customer).",
       "vehiclePersonalReviewHint": "Please verify that this vehicle field truly contains no personal data (e.g. via plate number or owner link).",
       "art9Confirm": "I explicitly confirm that no special-category personal data (GDPR Art. 9) will be stored in this field.",
@@ -2541,6 +2640,7 @@
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Copy failed",
+      "open": "Open booking page",
       "slug": "Slug",
       "save": "Save",
       "saved": "Link saved",
@@ -2557,6 +2657,9 @@
       "empty": "No appointment types",
       "name": "Name",
       "duration": "Duration (min)",
+      "durationRange": "Allowed: {{min}}–{{max}} min",
+      "customerDuration": "Customers see {{minutes}} min (grid {{slot}} min)",
+      "customerBadge": "Customers: {{count}} min",
       "bookable": "Bookable online",
       "bookableBadge": "Online",
       "inactiveBadge": "Inactive",
@@ -2600,6 +2703,7 @@
     "saved": "Saved",
     "save": "Save",
     "invalid": "Invalid value",
+    "dayInvalid": "This month has at most {{max}} days",
     "qrScan": "QR scan",
     "prepareList": "Prepare tomorrow",
     "receipt": "Storage receipt",
@@ -2619,6 +2723,10 @@
     }
   },
   "webhooks": {
+    "notEnabled": {
+      "title": "Webhooks not enabled",
+      "message": "Contact support to enable them."
+    },
     "createButton": "+ Webhook",
     "loadFailed": "Webhooks could not be loaded",
     "retry": "Try again",

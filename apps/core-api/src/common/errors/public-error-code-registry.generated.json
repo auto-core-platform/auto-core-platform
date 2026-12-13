@@ -123,6 +123,10 @@
       "public": true,
       "params": []
     },
+    "BAY_NAME_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -806,6 +810,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_CUSTOMER_REQUIRED": {
       "public": true,
       "params": []
@@ -827,6 +839,10 @@
       "params": []
     },
     "ESTIMATE_EMAIL_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_NOTE_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -1596,6 +1612,14 @@
       "public": false,
       "params": []
     },
+    "INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION": {
+      "public": true,
+      "params": []
+    },
     "INSUFFICIENT_STOCK": {
       "public": true,
       "params": []
@@ -1639,6 +1663,13 @@
     "INVALID_PAGINATION": {
       "public": false,
       "params": []
+    },
+    "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "minDate",
+        "maxDate"
+      ]
     },
     "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
       "public": true,
@@ -2094,6 +2125,12 @@
         "bookedTo"
       ]
     },
+    "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedFrom"
+      ]
+    },
     "LOANER_FEE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -2170,6 +2207,18 @@
       "public": true,
       "params": []
     },
+    "LOCATION_CODE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "LOCATION_HAS_CHILDREN": {
       "public": true,
       "params": []
@@ -2181,6 +2230,10 @@
       ]
     },
     "LOCATION_PARENT_TYPE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LOCATION_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },
@@ -2387,6 +2440,21 @@
       "params": []
     },
     "ONLINE_BOOKING_OTP_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_ACCEPTED": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
+    },
+    "ONLINE_BOOKING_REQUEST_EXPIRED": {
       "public": true,
       "params": []
     },
@@ -2737,6 +2805,10 @@
     },
     "PUSH_PROVIDER_UNAVAILABLE": {
       "public": false,
+      "params": []
+    },
+    "PUSH_QUIET_HOURS_EQUAL": {
+      "public": true,
       "params": []
     },
     "READY_EMAIL_BLOCKED": {
@@ -3220,6 +3292,12 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_QTY_TOO_LARGE": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": {
       "public": true,
       "params": [
@@ -3227,6 +3305,10 @@
         "sku",
         "outstanding"
       ]
+    },
+    "STOCK_TRANSFER_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
@@ -3404,11 +3486,23 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_LABEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
     },
     "TYRE_SET_STATE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_SWAP_DATE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SWAP_DAY_INVALID": {
       "public": true,
       "params": []
     },
@@ -3674,6 +3768,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PRICE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_MAKE_REQUIRED": {
       "public": true,
       "params": []
@@ -3906,12 +4004,27 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_DATE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
       "params": [
         "estimateNumber",
         "estimateStatus"
       ]
+    },
+    "WORKSHOP_HOLIDAY_DATE_TAKEN": {
+      "public": true,
+      "params": [
+        "existingName",
+        "existingDate"
+      ]
+    },
+    "WORKSHOP_HOLIDAY_REGION_INVALID": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,

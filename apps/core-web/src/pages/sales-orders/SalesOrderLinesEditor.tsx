@@ -47,6 +47,15 @@ export function SalesOrderLinesEditor({
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
+  const initialSkus = useMemo(
+    () =>
+      Object.fromEntries(
+        order.items.flatMap((item) =>
+          item.catalog_item_id && item.catalog_item?.sku ? [[item.catalog_item_id, item.catalog_item.sku]] : [],
+        ),
+      ),
+    [order.items],
+  )
   const canRelease = canUpdateSalesOrder(access)
 
   return (
@@ -57,6 +66,7 @@ export function SalesOrderLinesEditor({
       <SalesOrderLinesCard
         form={form}
         lines={lines}
+        initialSkus={initialSkus}
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,

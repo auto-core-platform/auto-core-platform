@@ -91,6 +91,7 @@
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
+    "seasonRequired": "Choose season",
     "treadMin": "Tread depth min. 0 mm",
     "treadMax": "Tread depth max. 20 mm",
     "damages": "Damages",
@@ -216,6 +217,8 @@
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
     "bayUnassigned": "Bay unassigned",
+    "movedToast": "{{orderNumber}} → {{target}}",
+    "undoMove": "Undo",
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",
@@ -561,6 +564,10 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "groupMechanics": "Mechanics",
+    "groupBays": "Lift/workstation",
+    "otherBay": "Bay: {{name}}",
+    "otherMechanic": "Mechanic: {{name}}",
     "removeMechanic": "Remove mechanic",
     "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
@@ -591,6 +598,15 @@
       "WAITING_CUSTOMER": "Waiting for customer",
       "PAUSED": "Paused",
       "DONE": "Done"
+    },
+    "parts": {
+      "READY": "Parts: ready",
+      "WAITING": "Parts: not picked ({{count}})",
+      "SHORTAGE": "Parts: missing ({{count}})",
+      "detailsAria": "{{label}}, show lines",
+      "borderAria": "Card border: {{label}}",
+      "legend": "Left card border: green = parts ready, orange = not picked, red = parts missing, grey = no parts.",
+      "legendLabel": "Card border legend"
     }
   },
   "planner": {
@@ -622,11 +638,11 @@
       "closed": "Closed",
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
-      "bookSlot": "Book {{label}}",
+      "bookSlot": "Create appointment at {{label}}",
       "past": "Past",
       "pastSlot": "{{label}} passed",
       "breakSlot": "{{label}} break",
-      "bookSlotAria": "Book slot",
+      "bookSlotAria": "Create appointment",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
       "inactiveBay": "inactive",
@@ -640,6 +656,7 @@
       "conflict": "Outside hours",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
+      "lockedRunning": "Already running – extend the end",
       "bayKind": {
         "LIFT": "Lift",
         "ALIGNMENT": "Alignment rig",
@@ -678,11 +695,11 @@
     },
     "createSheet": {
       "title": "Schedule workshop order",
-      "description": "Search for a customer vehicle and book a bay slot.",
+      "description": "Search for a vehicle and enter an appointment on a lift.",
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",
-      "createButton": "+ Workshop Order",
+      "createButton": "Create appointment",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
@@ -697,11 +714,11 @@
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",
-      "outsideHoursDescription": "This slot is outside effective opening hours. Booking is still allowed.",
+      "outsideHoursDescription": "This appointment is outside effective opening hours. Booking is still allowed.",
       "mechanicDoubleBookedTitle": "Mechanic double-booked",
       "mechanicDoubleBookedDescription": "This mechanic already has {{orderNumber}} in this window. You can still schedule.",
       "bayOccupiedTitle": "Bay occupied",
-      "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another slot.",
+      "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
       "vehicleNoCustomer": "No customer linked.",
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
@@ -829,8 +846,9 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
       "description": "Select an order row to open the pick drawer and stage required parts.",
-      "workshopOrders": "Workshop Orders",
-      "intake": "Intake",
+      "openRequests": "Requests ({{count}})",
+      "orderShortages": "Shortages",
+      "manageContainers": "Containers",
       "saveViewTitle": "Parts pick queue",
       "searchPlaceholder": "Search parts pick queue...",
       "columns": {
@@ -899,6 +917,7 @@
       "useAvailable": "Set to {{available}}",
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
+      "printSlip": "Print slip",
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts",
@@ -964,6 +983,15 @@
       "emptyFiltered": "No orders in this view."
     },
     "peek": {
+      "mechanic": "Mechanic",
+      "plate": "Plate",
+      "appointment": "Appointment",
+      "pickup": "Pickup",
+      "estimate": "Estimate",
+      "total": "Total (net)",
+      "readyNotice": "Pickup email",
+      "tasks": "Tasks",
+      "tasksEmpty": "No tasks",
       "titleFallback": "Workshop order",
       "notFound": "Order not found."
     }
@@ -1105,7 +1133,12 @@
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
-    "loanerReturn": "Return"
+    "loanerReturn": "Return",
+    "estimateBadge": {
+      "plain": "Estimate v{{version}} · {{status}}",
+      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
+      "jump": "Go to card: {{number}} · {{label}}"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -1371,7 +1404,16 @@
       "overdueSince": "Overdue since {{date}}",
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
-      "noLaborTime": "No labour time set"
+      "noLaborTime": "No labour time set",
+      "details": {
+        "open": "Details for {{order}}",
+        "start": "Start",
+        "customer": "Customer",
+        "vehicle": "Vehicle",
+        "mechanic": "Mechanic",
+        "tasks": "Tasks",
+        "noTasks": "No tasks"
+      }
     },
     "page": {
       "title": "Workshop Capacity",
@@ -1466,15 +1508,20 @@
     "conflictFallback": "Failed to create workshop order"
   },
   "intakeDashboard": {
-    "title": "Workshop intake",
+    "title": "Intake",
     "quickRegister": "Quick register",
     "searchTitle": "Intake search",
     "searchPlaceholder": "VIN, plate, customer",
     "searching": "Searching...",
-    "vehicleMeta": "VIN: {{vin}} | Plate: {{plate}}",
+    "vin": "VIN: {{vin}}",
+    "noPlate": "No plate",
+    "lastVisit": "Last visit: {{date}}",
+    "lastVisitKm": "Last visit: {{date}} · {{km}}",
+    "vehicleCount_one": "{{count}} vehicle",
+    "vehicleCount_other": "{{count}} vehicles",
     "vehicles": "Vehicles",
     "owner": "Owner: {{name}}",
-    "startService": "Start service",
+    "startService": "Accept",
     "customers": "Customers",
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
@@ -1497,7 +1544,14 @@
         "overdue": "Overdue",
         "accepted": "Accepted"
       }
-    }
+    },
+    "noOwner": "No owner on file",
+    "assignOwner": "Assign customer",
+    "assignOwnerTitle": "Assign customer",
+    "assignAndStart": "Assign",
+    "cancel": "Cancel",
+    "ownerAssigned": "Owner assigned",
+    "ownerAssignFailed": "Could not assign owner"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1536,7 +1590,7 @@
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
-    "reopenTask": "Reopen task",
+    "reopenTask": "Edit items",
     "taskDiscount": "Discount whole task (%)",
     "noDiscount": "No discount",
     "discountNone": "None",
@@ -1601,7 +1655,10 @@
         "ESTIMATE_AMOUNT_MISMATCH": "The amount does not match the estimate total.",
         "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
         "ESTIMATE_DECISION_CONFLICT": "The estimate changed just now. Reload and try again.",
-        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
+        "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
+        "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Customer name and confirmation belong together.",
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "The job does not currently exceed the estimate.",
@@ -1630,7 +1687,13 @@
       "notePlaceholder": "What the customer said, e.g. appointment or questions",
       "cancel": "Cancel",
       "submit": "Save confirmation",
-      "submitFailed": "Could not record confirmation."
+      "submitFailed": "Could not record confirmation.",
+      "counterTitle": "Customer confirms on device",
+      "counterName": "Customer name",
+      "counterNamePlaceholder": "First and last name",
+      "noteOptional": "Note (optional)",
+      "counterConfirmApproved": "Customer agrees to the amount and confirms here",
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -1692,7 +1755,9 @@
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
-      "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}"
+      "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
+      "counterApproved": "Customer {{name}} approved {{accusative}} on device",
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -1741,7 +1806,13 @@
     "addVehicle": "Loaner vehicle",
     "searchPlaceholder": "Search loaner vehicles…",
     "rowAria": "Loaner vehicle {{name}}",
+    "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
+    "returnNotice": {
+      "next": "Next hand-over {{from}} to {{customer}}.",
+      "prepare": "Prepare (fuel, clean, check damage), then set “Available again”."
+    },
     "manage": {
+      "prepareAfterReturn": "Preparation after return",
       "showInactive": "Show retired",
       "editTitle": "Edit loaner vehicle",
       "name": "Name",
@@ -1773,6 +1844,7 @@
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
+    "bookingHistoryFailed": "Could not load older bookings.",
     "workshopOrderLabel": "Workshop order:",
     "workshopOrderOpen": "Open order",
     "handOver": "Hand over",
@@ -1850,8 +1922,20 @@
     "odometer": "Odometer",
     "odometerLast": "Last {{km}} km",
     "odometerLastOn": "Last {{km}} km on {{date}}",
+    "earlyHandoverConfirm": "Reservation starts on {{date}} – set start to now",
     "odometerJumpConfirm": "Over 1,000 km more than last time – reading is correct",
-    "fuel": "Fuel level (%)",
+    "fuel": "Fuel level",
+    "fuelStep": {
+      "empty": "Empty",
+      "eighth": "⅛",
+      "quarter": "¼",
+      "threeEighths": "⅜",
+      "half": "½",
+      "fiveEighths": "⅝",
+      "threeQuarters": "¾",
+      "sevenEighths": "⅞",
+      "full": "Full"
+    },
     "licenceChecked": "Driver licence checked",
     "damageOut": "Damage / notes (out)",
     "damageIn": "Damage / notes (return)",
@@ -1930,6 +2014,7 @@
       "odometerInvalid": "Odometer invalid",
       "fuelRequired": "Fuel level missing",
       "fuelRange": "Fuel level: 0–100%",
+      "earlyHandoverUnconfirmed": "Please confirm: start moves to now",
       "licenceRequired": "Driver licence must be confirmed"
     },
     "cost": {
@@ -2097,9 +2182,13 @@
     },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
+    "noLines": "Add work or parts first",
+    "noLinesAction": "Go to tasks",
     "sendDisabledTitle": "Customer send is not available right now",
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
+    "pdfGenerationFailed": "PDF could not be created (PDF_GENERATION_FAILED).",
+    "pdfRetry": "Try again",
     "pdfDownload": "Download PDF",
     "previewAction": "Preview",
     "previewTitle": "Preview · version {{version}}",
@@ -2323,6 +2412,23 @@
     "status": "Status:",
     "preview": "Preview",
     "apply": "Apply"
+  },
+  "toteSlip": {
+    "loading": "Loading slip…",
+    "notFound": "Order not found.",
+    "back": "Back",
+    "print": "Print",
+    "title": "Tote slip",
+    "tote": "Tote",
+    "order": "Order",
+    "plate": "Licence plate",
+    "mechanic": "Mechanic",
+    "parts": "Parts",
+    "itemNo": "Item",
+    "partName": "Description",
+    "qty": "Qty",
+    "noParts": "No staged parts.",
+    "emDash": "–"
   },
   "loanerPrint": {
     "loading": "Loading protocol…",
@@ -2557,10 +2663,13 @@
     "totalNet": "Net total",
     "tax": "VAT",
     "totalGross": "Gross total",
-    "validUntil": "Valid until {{date}}",
     "decisionSectionAria": "Legal notices and decision",
     "legalAccepted": "I have read the notices above.",
     "b2cAccepted": "I confirm the non-binding consumer declaration (KSchG § 5 para. 2).",
+    "missing": "Still needed: {{items}}",
+    "missingLegal": "confirm notices",
+    "missingB2c": "confirm declaration",
+    "missingName": "enter name",
     "fullName": "Full name",
     "approve": "Accept estimate",
     "decline": "Decline",
@@ -2598,6 +2707,11 @@
       "followUp": "Follow-up",
       "total": "Gross",
       "deviation": "Current / deviation"
+    },
+    "draft": {
+      "preview": "Preview",
+      "empty": "No lines",
+      "createdOn": "Created {{date}}"
     },
     "filters": {
       "statusAria": "Status",
@@ -2802,6 +2916,8 @@
     "slot": "Slot",
     "bay": "Bay",
     "holdUntil": "Held until",
+    "expired": "Expired",
+    "expiresIn": "Expires in {{duration}}",
     "accept": "Accept",
     "reschedule": "Other time",
     "rescheduleTitle": "Accept with another time?",
@@ -2818,6 +2934,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
@@ -2827,6 +2944,17 @@
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",
     "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "noteOptional": "Message to the customer (optional)",
+    "noteRequired": "Message to the customer (required)",
+    "previewTitle": "The customer receives:",
+    "previewContact": "Plus the workshop phone number, if set.",
+    "previewReasons": {
+      "NO_CAPACITY": "No slot is free at that time.",
+      "SERVICE_NOT_OFFERED": "This service cannot be booked online.",
+      "CONTACT_US": "We would like to talk it through in person.",
+      "OTHER": "The request could not be accepted."
+    },
     "reasons": {
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",
@@ -2841,6 +2969,10 @@
     "openHint": "Open online request for {{date}}",
     "openHintLabel": "Open online request",
     "empty": "No open requests",
+    "copyLink": "Copy booking link",
+    "viewHistory": "View history",
+    "linkCopied": "Booking link copied",
+    "linkCopyFailed": "Copy failed",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
@@ -2887,6 +3019,7 @@
       "EXPIRED": "Expired"
     },
     "decidedAt": "Decided",
+    "decidedBy": "by {{name}}",
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",
@@ -2923,7 +3056,8 @@
       "workshopReady": "Ready for pickup",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
-      "purchaseBillsOpen": "Open vendor bills"
+      "purchaseBillsOpen": "Open vendor bills",
+      "gewaehrleistungDue": "Warranty ending soon"
     }
   },
   "estimateQuote": {

@@ -4,6 +4,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
+import { InfoHint } from '@/components/ui/info-hint'
 
 const filterItemClassName =
   'px-3 text-sm max-sm:min-h-11 data-[state=on]:bg-foreground data-[state=on]:text-background'
@@ -67,6 +68,9 @@ export function WorkshopBoardSearchBar({
               {t('board.search.overdue')}
             </ToggleGroupItem>
           </ToggleGroup>
+          <InfoHint label={t('orderCard.parts.legendLabel')} data-testid="board-border-legend">
+            {t('orderCard.parts.legend')}
+          </InfoHint>
           {matchCount !== null ? (
             <button
               type="button"

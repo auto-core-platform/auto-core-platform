@@ -1,5 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { workshopKeys } from './workshop'
 
@@ -28,6 +28,7 @@ export type LoanerBooking = components['schemas']['LoanerBookingResponseDto']
 export type LoanerBookingListResponse = {
   data: LoanerBooking[]
   asOf?: string
+  nextCursor?: string | null
 }
 
 export type LoanerAvailabilityResponse = components['schemas']['LoanerAvailabilityResponseDto']
@@ -54,6 +55,8 @@ export const loanerKeys = {
     [...loanerKeys.all, 'availability', from, to, asOf ?? ''] as const,
   bookings: (loanerVehicleId?: string) =>
     [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
+  bookingHistory: (loanerVehicleId: string) =>
+    [...loanerKeys.all, 'booking-history', loanerVehicleId] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
   damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
   damagePhoto: (vehicleId: string, damageId: string) =>
@@ -154,6 +157,8 @@ export function useUpdateLoanerVehicle() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+      // The vehicle status shows in the loaner summary of a work order (hand-over hint).
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   });
 }
@@ -217,29 +222,43 @@ export function useLoanerReturnCostPreview(id: string | null) {
   });
 }
 
-async function fetchLoanerBookings(): Promise<LoanerBookingListResponse> {
+/** Reserved and handed-over bookings: what blocks a vehicle now or later. Older ones load on request. */
+const CURRENT_BOOKING_STATUSES = 'RESERVED,HANDED_OVER'
+const BOOKING_HISTORY_PAGE_SIZE = 25
+
+async function fetchLoanerBookings(params: Record<string, string>): Promise<LoanerBookingListResponse> {
   return fetchJsonWithAuth(
-    LOANER_BOOKINGS_API,
+    `${LOANER_BOOKINGS_API}?${new URLSearchParams(params)}`,
     "Failed to fetch loaner bookings",
   );
 }
 
+/** Active and future bookings (of one vehicle, if given). Server-side filtered by tenant, site and status. */
 export function useLoanerBookings(loanerVehicleId?: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<LoanerBookingListResponse>({
     queryKey: loanerKeys.bookings(loanerVehicleId),
     enabled,
-    queryFn: async () => {
-      const json = await fetchLoanerBookings()
-      if (!loanerVehicleId) {
-        return json
-      }
-      return {
-        ...json,
-        data: (json.data ?? []).filter(
-          (booking) => booking.loanerVehicleId === loanerVehicleId,
-        ),
-      }
-    },
+    queryFn: () =>
+      fetchLoanerBookings({
+        status: CURRENT_BOOKING_STATUSES,
+        ...(loanerVehicleId ? { loanerVehicleId } : {}),
+      }),
+  })
+}
+
+/** All bookings of one vehicle, newest first, a page at a time (loads only after the user asks for older ones). */
+export function useLoanerBookingHistory(loanerVehicleId: string | null, { enabled }: { enabled: boolean }) {
+  return useInfiniteQuery({
+    queryKey: loanerKeys.bookingHistory(loanerVehicleId ?? ''),
+    enabled: enabled && Boolean(loanerVehicleId),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      fetchLoanerBookings({
+        loanerVehicleId: loanerVehicleId ?? '',
+        limit: String(BOOKING_HISTORY_PAGE_SIZE),
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
 }
 

@@ -9,6 +9,7 @@ type ReportQueryState = {
   stockStatus: string
   from: string
   to: string
+  seller: string
   page: number
   sortQuery: { sort?: string }
   searchQuery: { q?: string }
@@ -28,10 +29,10 @@ function buildAgeFilters(
 }
 
 /** Site scope plus both paged report queries; the filters double as the CSV export filters. */
-export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, page, sortQuery, searchQuery }: ReportQueryState) {
+export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery }: ReportQueryState) {
   const scope = useReportSiteScope()
   const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus }, { siteId: scope.siteId, ...sortQuery, ...searchQuery })
-  const marginExportFilters = { from, to, siteId: scope.siteId, ...sortQuery }
+  const marginExportFilters = { from, to, siteId: scope.siteId, ...(seller !== 'ALL' ? { sellerEmployeeId: seller } : {}), ...sortQuery }
   const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ page, limit: 25, ...marginExportFilters })
   return { scope, ageExportFilters, marginExportFilters, ageReport, marginReport }

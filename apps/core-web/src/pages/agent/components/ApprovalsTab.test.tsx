@@ -1119,6 +1119,39 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     expect(group.getByTestId('proposal-card-line-part')).toBeInTheDocument()
   })
 
+  it('AUT-2223: shows order, customer and vehicle once in the group header and names each line in its title', () => {
+    const linked = { ...ORDER, customer_id: 'cust-1', vehicle_id: 'veh-1' }
+    renderTab({
+      proposals: [
+        orderLine('line-labor', 193.5, {
+          workshop_order_summary: linked,
+          payload_json: { line_item: { description: 'Bremsscheiben wechseln', type: 'LABOR', quantity: 1, unit_price_cents: 19350 } },
+        }),
+        orderLine('line-part', 179.8, {
+          workshop_order_summary: linked,
+          payload_json: { line_item: { description: 'Bremsscheiben vorne', type: 'PART', quantity: 1, unit_price_cents: 17980 } },
+        }),
+      ],
+    })
+
+    const group = within(screen.getByTestId('proposal-group-order-1'))
+    expect(group.getAllByTestId('order-link-order-1')).toHaveLength(1)
+    expect(group.getAllByTestId('customer-link-order-1')).toHaveLength(1)
+    expect(group.getAllByTestId('vehicle-link-order-1')).toHaveLength(1)
+    expect(within(screen.getByTestId('proposal-group-header-order-1')).getByTestId('order-link-order-1')).toBeInTheDocument()
+    const laborTitle = screen.getByTestId('proposal-title-line-labor').textContent
+    const partTitle = screen.getByTestId('proposal-title-line-part').textContent
+    expect(laborTitle).toMatch(/^Arbeit: Bremsscheiben wechseln · /)
+    expect(partTitle).toMatch(/^Teil: Bremsscheiben vorne · /)
+    expect(laborTitle).not.toBe(partTitle)
+  })
+
+  it('AUT-2223: a single line outside a group keeps its order context and plain title', () => {
+    renderTab({ proposals: [orderLine('line-labor', 10)] })
+    expect(screen.getByTestId('proposal-title-line-labor')).toHaveTextContent('Position zu WO-2026-0001 hinzufügen')
+    expect(screen.getByTestId('order-link-order-1')).toBeInTheDocument()
+  })
+
   it('does not group in the all-status view or a single line', () => {
     renderTab({ proposals: [orderLine('line-labor', 10)] })
     expect(screen.queryByTestId('proposal-group-order-1')).not.toBeInTheDocument()

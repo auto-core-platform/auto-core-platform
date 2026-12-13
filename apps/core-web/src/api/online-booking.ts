@@ -175,6 +175,8 @@ export function useBookingRequests(options?: { enabled?: boolean }) {
   return useQuery<BookingRequestItem[]>({
     queryKey: bookingRequestKeys.all,
     enabled: options?.enabled ?? true,
+    // A colleague's decision or an expired hold drops a card without any local event (AUT-1893).
+    refetchInterval: 60_000,
     queryFn: async ({ signal }) => {
       const body = await fetchJsonWithAuth<components['schemas']['BookingRequestListResponseDto']>(
         '/api/online-booking/requests',
@@ -213,11 +215,11 @@ export function useRejectBookingRequest() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['online-booking', 'request', 'reject'],
-    mutationFn: ({ id, reason }: { id: string; reason: BookingRequestRejectReason }) =>
+    mutationFn: ({ id, reason, note }: { id: string; reason: BookingRequestRejectReason; note?: string }) =>
       fetchJsonWithAuth<BookingRequestDecision>(
         `/api/online-booking/requests/${id}/reject`,
         i18n.t('workshop:bookingRequests.rejectFailed'),
-        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason }) },
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason, note }) },
       ),
     onSettled: () => {
       // The match previews of decided requests are left alone: they would refetch into a 404.

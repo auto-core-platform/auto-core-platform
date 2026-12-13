@@ -111,7 +111,8 @@ function PayerAddForm() {
 function PayerList() {
   const { t } = useTranslation(['settings', 'enums'])
   const { data: payers = [], isLoading } = useCostBearerPayers(true)
-  const { data: brands } = useBrands()
+  // Deactivated brands keep their payer rules, so the name lookup must include them.
+  const { data: brands } = useBrands({ includeInactive: true })
   const remove = useDeleteCostBearerPayer()
 
   const brandName = (brandId: number | null) =>

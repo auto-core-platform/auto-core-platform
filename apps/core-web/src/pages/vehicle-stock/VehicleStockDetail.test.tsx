@@ -96,6 +96,22 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('WHEN mileage and first registration are shown THEN they use de-AT formats and edit stays raw', () => {
+    mockDetail({ data: { ...stockVehicle, mileage: 21800, first_registration_date: '2021-03-15T00:00:00.000Z' } })
+    renderPage()
+
+    expect(screen.getByText('21.800 km')).toBeInTheDocument()
+    expect(screen.getByText('15.03.2021')).toBeInTheDocument()
+    expect(screen.queryByText('21800')).toBeNull()
+    expect(screen.queryByText('2021-03-15')).toBeNull()
+
+    fireEvent.click(screen.getByText('21.800 km'))
+    expect(screen.getByDisplayValue('21800')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('15.03.2021'))
+    expect(screen.getByDisplayValue('2021-03-15')).toBeInTheDocument()
+  })
+
   // Regression: the ledger was a hand-built raw <table>.
   it('WHEN the vehicle stock detail renders THEN the ledger is a ui/table and every entry is still shown', () => {
     mockDetail({
@@ -113,8 +129,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(container.querySelectorAll('table')).toHaveLength(1)
     expect(region.contains(container.querySelector('table'))).toBe(true)
     const table = within(region)
-    expect(table.getByText('PURCHASE')).toBeInTheDocument()
-    expect(table.getByText(/12\.345,60/)).toBeInTheDocument()
+    expect(table.getByText(deVehicleStock.stockDetail.ledgerTypes.PURCHASE)).toBeInTheDocument()
+    expect(table.getAllByText(/12\.345,60/).length).toBeGreaterThan(0)
     expect(table.getByText('COST')).toBeInTheDocument()
     expect(table.getByText(/250,00/)).toBeInTheDocument()
   })

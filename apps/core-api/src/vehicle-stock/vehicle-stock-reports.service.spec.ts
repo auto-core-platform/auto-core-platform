@@ -130,6 +130,26 @@ describe('VehicleStockReportsService', () => {
     jest.useRealTimers();
   });
 
+  it('filters the "Datum fehlt" bucket to vehicles without a stock-in date (AUT-1738)', async () => {
+    prisma.vehicle.findMany.mockResolvedValue([]);
+    prisma.vehicle.count.mockResolvedValue(0);
+    prisma.vehicle.aggregate.mockResolvedValue({
+      _count: { id: 0 },
+      _sum: { stock_cost_basis: null },
+    });
+
+    await service.stockAge({ page: 1, limit: 10, bucket: 'missing_date' });
+
+    expect(prisma.vehicle.findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      stock_received_at: null,
+    });
+    expect(prisma.vehicle.count).toHaveBeenNthCalledWith(1, {
+      where: prisma.vehicle.findMany.mock.calls[0][0].where,
+    });
+  });
+
   it('pages stock age in Prisma and aggregates aged stock by the current cycle snapshot', async () => {
     jest.useFakeTimers({
       now: new Date('2026-12-09T12:00:00Z'),
@@ -185,7 +205,8 @@ describe('VehicleStockReportsService', () => {
       .mockResolvedValueOnce(3)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(5);
+      .mockResolvedValueOnce(5)
+      .mockResolvedValueOnce(2);
     prisma.vehicle.aggregate.mockResolvedValue({
       _count: { id: 1 },
       _sum: { stock_cost_basis: new Prisma.Decimal('10300') },
@@ -210,6 +231,7 @@ describe('VehicleStockReportsService', () => {
       '61_90': 2,
       '91_180': 1,
       over_180: 5,
+      missing_date: 2,
     });
     expect(report.summary.totals).toEqual({
       count: 1,
@@ -307,6 +329,7 @@ describe('VehicleStockReportsService', () => {
         sale_number: `VS-${index}`,
         vehicle_id: `vehicle-${index}`,
         inventory_role_snapshot: f.role,
+        seller_employee_id: null,
         cost_basis_snapshot: dec(f.cost),
         days_to_sell_snapshot: f.days ?? null,
         invoice: {
@@ -411,6 +434,41 @@ describe('VehicleStockReportsService', () => {
     for (const [{ where }] of prisma.vehicleSale.count.mock.calls) {
       expect(where).toMatchObject({ tenant_id: 'tenant-1' });
     }
+  });
+
+  it('filters rows, totals and credits by seller and groups totals per seller', async () => {
+    mockSales([{ role: 'USED', net: '10000', cost: '8000', days: 10 }]);
+
+    const report = await service.margin({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      sellerEmployeeId: 'employee-1',
+    });
+
+    const scoped = { tenant_id: 'tenant-1', seller_employee_id: 'employee-1' };
+    expect(prisma.vehicleSale.findMany.mock.calls[0][0].where).toMatchObject(
+      scoped,
+    );
+    for (const [{ where }] of prisma.vehicleSale.count.mock.calls) {
+      expect(where).toMatchObject({ seller_employee_id: 'employee-1' });
+    }
+    expect(
+      prisma.invoice.findMany.mock.calls[0][0].where.vehicle_sale.is,
+    ).toMatchObject({ seller_employee_id: 'employee-1' });
+    expect(report.totals.by_seller).toEqual([
+      {
+        seller_employee_id: null,
+        seller_name: null,
+        count: 1,
+        gross_margin_known_count: 1,
+        gross_margin_total: '2000.00',
+        sale_price_total: '10000.00',
+      },
+    ]);
+    expect(report.data[0]).toMatchObject({
+      seller_employee_id: null,
+      seller_name: null,
+    });
   });
 
   it('reports the role snapshot per row and sums totals per role for USED, NEW, DEMO and unknown sales', async () => {

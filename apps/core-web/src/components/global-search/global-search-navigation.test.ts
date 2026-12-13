@@ -3,6 +3,7 @@ import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
 import { filterQuickActionSections } from './global-search-quick-actions'
+import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 
 type Role = Parameters<typeof accessForRole>[0]
@@ -149,6 +150,70 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(techItems).not.toContain(href)
   })
 
+  it('WHEN the user types "Inventur" THEN the page Inventuren is offered for roles with stock.count.read (AUT-2132)', async () => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), 'Inventur').flatMap((section) => hrefs(section))
+    expect(found).toContain('/inventory-counts')
+  })
+
+  it.each([
+    ['Neuer Kundenauftrag', '/sales-orders/new'],
+    ['Auftrag anlegen', '/sales-orders/new'],
+    ['neu Kundenauftrag', '/sales-orders/new'],
+    ['Kundenauftrag erstellen', '/sales-orders/new'],
+    ['Werkstattauftrag neu', '/workshop/intake'],
+    ['neuer Kostenvoranschlag', buildNewEstimateHref({})],
+    ['Termin erstellen', '/workshop/planner?action=create'],
+    ['Reifensatz neu', '/workshop/tyre-storage?action=tyreSet.create'],
+    ['Lagerartikel erfassen', '/inventory?action=inventoryItem.create'],
+    ['Umlagerung anlegen', '/stock-transfers?action=stockTransfer.create'],
+    ['Bestellung erstellen', '/purchase-orders/new'],
+    ['Eingangsrechnung neu', '/purchase-bills/new'],
+    ['Kunde anlegen', '/customers?action=customer.create'],
+    ['neuer Kunde', '/customers?action=customer.create'],
+    ['Fahrzeug anlegen', '/vehicles?action=vehicle.create'],
+    ['neues Fahrzeug', '/vehicles?action=vehicle.create'],
+  ])('WHEN the user types "%s" THEN the create action %s is offered (AUT-1637)', async (query, href) => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+    expect(found).toContain(href)
+  })
+
+  it.each([
+    ['Kunde anlegen', '/customers?action=customer.create'],
+    ['Fahrzeug anlegen', '/vehicles?action=vehicle.create'],
+    ['neuer Kunde', '/customers?action=customer.create'],
+    ['Kunde erstellen', '/customers?action=customer.create'],
+    ['neues Fahrzeug', '/vehicles?action=vehicle.create'],
+    ['Fahrzeug hinzufügen', '/vehicles?action=vehicle.create'],
+    ['Neuer Kundenauftrag', '/sales-orders/new'],
+  ])('WHEN the user types "%s" THEN %s is the first create action (AUT-1637)', async (query, href) => {
+    await ensureNamespaceLoaded('nav')
+    const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+    expect(first).toBe(href)
+  })
+
+  it.each([
+    ['new customer', '/customers?action=customer.create'],
+    ['new vehicle', '/vehicles?action=vehicle.create'],
+  ])('WHEN the user types "%s" in the English UI THEN %s is the first create action (AUT-1637)', async (query, href) => {
+    await changeUiLanguage('en')
+    try {
+      const [first] = getPaletteSections(context('OWNER'), query).flatMap((section) => hrefs(section))
+      expect(first).toBe(href)
+    } finally {
+      await changeUiLanguage('de')
+    }
+  })
+
+  it('WHEN a create synonym is typed THEN non-create entries like Fehlteile bestellen stay out (AUT-1637)', async () => {
+    await ensureNamespaceLoaded('nav')
+    const found = getPaletteSections(context('OWNER'), 'neu anlegen').flatMap((section) => hrefs(section))
+    expect(found).toContain('/customers?action=customer.create')
+    expect(found).not.toContain('/purchase-orders/shortages')
+    expect(found).not.toContain('/workshop/capacity?hours=3&action=find-slot')
+  })
+
   it('gives mechanics no navigation or create entries', () => {
     expect(getPaletteSections(context('TECH'), '')).toEqual([])
     const sectionItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
@@ -264,6 +329,24 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     },
   )
 
+  it.each(['Standzeit', 'Rohertrag', 'Langsteher', 'Marge', 'Bestandswert'])(
+    'finds the stock reports page by "%s" (AUT-1730)',
+    (query) => {
+      expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/vehicle-stock/reports')
+    },
+  )
+
+  it('offers direct report-tab links with the tab in the URL (AUT-1730)', () => {
+    const standzeit = getPaletteSections(context('SALES'), 'Standzeit-Bericht').flatMap(hrefs)
+    const rohertrag = getPaletteSections(context('SALES'), 'Rohertrag-Bericht').flatMap(hrefs)
+    expect(standzeit).toContain('/vehicle-stock/reports?tab=age')
+    expect(rohertrag).toContain('/vehicle-stock/reports?tab=margin')
+  })
+
+  it('keeps the report links out of the palette for roles that cannot open the reports (AUT-1730)', () => {
+    expect(getPaletteSections(context('TECH'), 'Rohertrag').flatMap(hrefs).filter((h) => h.startsWith('/vehicle-stock/reports'))).toEqual([])
+  })
+
   it.each(['Kommission', 'Teile bereitstellen', 'Pick'])('finds the parts picking page by "%s" (AUT-2053)', (query) => {
     expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/workshop/pick-list')
   })
@@ -310,7 +393,7 @@ describe('palette entries of the planner header (AUT-2081)', () => {
 
 describe('palette planner entries keep the shown date (AUT-2081)', () => {
   it('WHEN the palette opens on the planner THEN the links keep date and view', () => {
-    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, {
       pathname: '/workshop/planner',
       search: '?date=2026-09-15&view=week',
     }).flatMap((section) => hrefs(section))
@@ -318,7 +401,7 @@ describe('palette planner entries keep the shown date (AUT-2081)', () => {
   })
 
   it('WHEN the palette opens on another page THEN the links carry no date', () => {
-    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, false, {
+    const found = getPaletteSections(context('OWNER'), 'Planer:', null, [], false, false, false, {
       pathname: '/customers',
       search: '?date=2026-09-15',
     }).flatMap((section) => hrefs(section))

@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -46,7 +47,15 @@ export class VehicleStockAgeReportQueryDto {
   stock_status?: VehicleStockStatus;
 
   @ApiPropertyOptional({
-    enum: ['0_30', '31_60', '61_90', '91_180', 'over_180', 'over_90'],
+    enum: [
+      '0_30',
+      '31_60',
+      '61_90',
+      '91_180',
+      'over_180',
+      'over_90',
+      'missing_date',
+    ],
   })
   @IsOptional()
   @IsEnum({
@@ -56,8 +65,9 @@ export class VehicleStockAgeReportQueryDto {
     NINETY_ONE_TO_ONE_EIGHTY: '91_180',
     OVER_ONE_EIGHTY: 'over_180',
     OVER_NINETY: 'over_90',
+    MISSING_DATE: 'missing_date',
   })
-  bucket?: VehicleStockAgeBucket | 'over_90';
+  bucket?: VehicleStockAgeBucket | 'over_90' | 'missing_date';
 
   @ApiPropertyOptional({
     description: 'Sort as field:direction, e.g. cost_basis:desc',
@@ -112,6 +122,14 @@ export class VehicleStockMarginReportQueryDto {
   @IsOptional()
   @Matches(REPORT_SITE_PATTERN)
   siteId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only sales of this salesperson (employee).',
+  })
+  @IsOptional()
+  @IsUUID()
+  sellerEmployeeId?: string;
 
   @ApiPropertyOptional({
     description: 'Sort as field:direction, e.g. cost_basis:desc',
@@ -207,6 +225,19 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty({ type: Number, nullable: true }) days_to_sell!: number | null;
   @ApiProperty() margin_taxed!: boolean;
   @ApiProperty({ type: String, nullable: true }) site_id!: string | null;
+  @ApiProperty({ type: String, nullable: true }) seller_employee_id!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) seller_name!: string | null;
+}
+
+export class VehicleStockMarginSellerTotalsDto {
+  @ApiProperty({ type: String, nullable: true }) seller_employee_id!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) seller_name!: string | null;
+  @ApiProperty() count!: number;
+  @ApiProperty() gross_margin_known_count!: number;
+  @ApiProperty() gross_margin_total!: string;
+  @ApiProperty() sale_price_total!: string;
 }
 
 export class VehicleStockAgeReportTotalsDto {
@@ -226,7 +257,7 @@ export class VehicleStockAgeReportSummaryDto {
   @ApiProperty() page_calculated_profit_total!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'number' } })
   bucket_counts!: Record<
-    '0_30' | '31_60' | '61_90' | '91_180' | 'over_180',
+    '0_30' | '31_60' | '61_90' | '91_180' | 'over_180' | 'missing_date',
     number
   >;
   @ApiProperty({ type: VehicleStockAgeReportTotalsDto })
@@ -281,6 +312,8 @@ export class VehicleStockMarginReportTotalsDto {
   // prettier-ignore
   @ApiProperty({ type: 'object', additionalProperties: { $ref: '#/components/schemas/VehicleStockMarginRoleTotalsDto' } })
   by_inventory_role!: Record<string, VehicleStockMarginRoleTotalsDto>;
+  @ApiProperty({ type: [VehicleStockMarginSellerTotalsDto] })
+  by_seller!: VehicleStockMarginSellerTotalsDto[];
 }
 
 export class VehicleStockMarginReportResponseDto {

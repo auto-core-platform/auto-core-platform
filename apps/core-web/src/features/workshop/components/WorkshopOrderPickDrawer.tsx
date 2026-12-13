@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
+import { toteSlipHref, toteSlipToastOptions } from '@/features/workshop/tote-slip'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
@@ -63,6 +64,8 @@ interface WorkshopOrderPickDrawerProps {
   orderId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Shown on the tote slip (the order detail has no mechanic name). */
+  mechanicName?: string | null
 }
 
 type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
@@ -431,8 +434,10 @@ function WorkshopOrderPickDrawerBody({
   isOrderLoading,
   locations,
   order,
+  mechanicName,
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
   const withUnit = useQuantityWithUnit()
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
@@ -484,6 +489,7 @@ function WorkshopOrderPickDrawerBody({
     () => (locations ?? []).filter((location) => location.type === 'staging_tote'),
     [locations],
   )
+  const selectedTote = stagingTotes.find((tote) => tote.id === selectedStagingLocationId)
 
   const hasPositiveQuantity = useMemo(
     () =>
@@ -607,7 +613,10 @@ function WorkshopOrderPickDrawerBody({
         },
       })
       queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
-      toast.success(t('pick.drawer.success'))
+      toast.success(
+        t('pick.drawer.success'),
+        toteSlipToastOptions(t('pick.drawer.printSlip'), navigate, toteSlipHref(orderId, mechanicName, toteLabel(selectedTote))),
+      )
       onOpenChange(false)
     } catch (error) {
       if (getErrorStatus(error) === 409 && getErrorCode(error) === 'STAGING_TOTE_OCCUPIED') {
@@ -862,6 +871,7 @@ export function WorkshopOrderPickDrawer({
   orderId,
   open,
   onOpenChange,
+  mechanicName,
 }: WorkshopOrderPickDrawerProps) {
   const { data: order, isLoading: isOrderLoading } = useWorkshopOrder(orderId ?? '')
   const { data: locations, isLoading: areLocationsLoading } = useLocations({ enabled: open })
@@ -881,6 +891,7 @@ export function WorkshopOrderPickDrawer({
           open={open}
           onOpenChange={onOpenChange}
           order={order}
+          mechanicName={mechanicName}
           locations={locations}
           isOrderLoading={isOrderLoading}
           areLocationsLoading={areLocationsLoading}

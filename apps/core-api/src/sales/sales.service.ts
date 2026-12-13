@@ -193,7 +193,10 @@ export class SalesService {
       where: { id, tenant_id: tenantId },
       include: {
         customer: true,
-        items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+        items: {
+          orderBy: [...DOCUMENT_LINE_ORDER],
+          include: { catalog_item: { select: { sku: true } } },
+        },
         vehicle: true,
         credit_notes,
         payments,
@@ -212,6 +215,11 @@ export class SalesService {
     }
     return omitInvoiceSnapshot({
       ...invoice,
+      // Part number of the catalog item, shown once next to the name-only description (AUT-1636).
+      items: invoice.items.map(({ catalog_item, ...item }) => ({
+        ...item,
+        sku: catalog_item?.sku ?? null,
+      })),
       allowed_tax_rates: [
         ...allowedInvoiceTaxRates(
           await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),

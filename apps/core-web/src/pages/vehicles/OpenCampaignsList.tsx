@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
+import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters, type OpenNoticeOwnership } from '@/api/vehicle-notices'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -9,7 +9,11 @@ import { DataTableFetchError } from '@/components/data-table/data-table-states'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions } from '@/features/actions/vehicle-notice-actions'
+import {
+  createOpenCampaignsPagerActions,
+  createOpenCampaignsPlanningActions,
+  createOpenCampaignsResetAction,
+} from '@/features/actions/vehicle-notice-actions'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,7 +26,9 @@ import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { CampaignBulkDone, CampaignResolveDialog, CampaignRowActions, useOpenCampaignActions, type OpenCampaignActionState } from './OpenCampaignActions'
 import { useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
+import { OwnershipBadge, OwnershipSelect, ownershipFromSelectValue } from './open-campaign-ownership'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
+import { OpenCampaignsTypeFilter, typeFromParam, type OpenCampaignTypeFilter } from './OpenCampaignsTypeFilter'
 import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
 
 const PAGE_SIZE = 25
@@ -160,6 +166,7 @@ function CampaignRow({ row, planning, state }: { row: OpenCampaignRow; planning:
             {[row.vehicle.make, row.vehicle.model].join(' ')}
             {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
           </Link>
+          <OwnershipBadge vehicle={row.vehicle} />
           {row.workshop_order_id ? (
             <Link
               className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
@@ -248,6 +255,7 @@ function useCampaignFilters() {
   const [make, setMake] = useState('')
   const [actionRef, setActionRef] = useState<string | undefined>()
   const [state, setState] = useState<OpenCampaignStateFilter>()
+  const [ownership, setOwnership] = useState<OpenNoticeOwnership>()
   const [page, setPage] = useState(1)
   const clampPage = useCallback((pageCount: number) => setPage((current) => Math.min(current, pageCount)), [])
   const [seenCode, setSeenCode] = useState(code)
@@ -256,16 +264,18 @@ function useCampaignFilters() {
     setActionRef(undefined)
     setPage(1)
   }
-  const setCode = (value: string) =>
+  const type = typeFromParam(searchParams.get('type'))
+  const setParam = (key: string, value: string | undefined) =>
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (value) next.set('code', value)
-        else next.delete('code')
+        if (value) next.set(key, value)
+        else next.delete(key)
         return next
       },
       { replace: true },
     )
+  const setCode = (value: string) => setParam('code', value)
   const setFilter = (apply: (value: string) => void) => (value: string) => {
     apply(value)
     setPage(1)
@@ -276,6 +286,8 @@ function useCampaignFilters() {
     make: make || undefined,
     action_ref: actionRef,
     state,
+    type,
+    ownership,
     page,
     limit: PAGE_SIZE,
   }
@@ -289,14 +301,39 @@ function useCampaignFilters() {
     clampPage,
     actionRef,
     state,
+    type,
+    onType: (value: OpenCampaignTypeFilter | undefined) => {
+      setParam('type', value)
+      setPage(1)
+    },
+    ownership,
     onAction: (ref: string | undefined) => {
       setActionRef(ref)
       setPage(1)
     },
     onState: setFilter((value) => setState(stateFromSelectValue(value))),
+    onOwnership: setFilter((value) => setOwnership(ownershipFromSelectValue(value))),
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
+    onReset: () => {
+      setSearch('')
+      setMake('')
+      setActionRef(undefined)
+      setState(undefined)
+      setOwnership(undefined)
+      // One update: two functional updates in the same tick would overwrite each other.
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          next.delete('code')
+          next.delete('type')
+          return next
+        },
+        { replace: true },
+      )
+      setPage(1)
+    },
   }
 }
 
@@ -310,17 +347,20 @@ function CampaignsStatus({
   isError,
   isLoading,
   isEmpty,
-  filtered,
+  f,
   onRetry,
 }: {
   isError: boolean
   isLoading: boolean
   isEmpty: boolean
-  filtered: boolean
+  f: CampaignFilterState
   onRetry: () => void
 }) {
   const { t } = useTranslation('vehicles')
   const { t: tCommon } = useTranslation('common')
+  const scope = useEmptyScope(f)
+  const reset = createOpenCampaignsResetAction(t)
+  const filtered = isFiltered(f)
   if (isError) return <DataTableFetchError message={t('openCampaigns.loadFailed')} onRetry={onRetry} />
   if (isLoading) {
     return (
@@ -329,11 +369,41 @@ function CampaignsStatus({
       </p>
     )
   }
-  return isEmpty ? (
+  if (!isEmpty) return null
+  if (!filtered) {
+    return (
+      <Empty>
+        <EmptyDescription>{t('openCampaigns.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
     <Empty>
-      <EmptyDescription>{t(filtered ? 'openCampaigns.emptyState' : 'openCampaigns.empty')}</EmptyDescription>
+      <EmptyDescription>{scope ? t('openCampaigns.emptyFor', { scope }) : t('openCampaigns.emptyState')}</EmptyDescription>
+      <Button
+        variant='outline'
+        className='min-h-11'
+        data-action-id={reset.id}
+        onClick={() => void reset.run(null, { onReset: f.onReset })}
+      >
+        {reset.label}
+      </Button>
     </Empty>
-  ) : null
+  )
+}
+
+/** Names the text filters (make, code, search) that produced an empty list. */
+function useEmptyScope(f: CampaignFilterState) {
+  const { t } = useTranslation('vehicles')
+  const makes = useOpenNoticeMakes().data ?? []
+  const makeLabel = makes.find((option) => option.key === f.make)?.label ?? f.make
+  return [
+    f.make && t('openCampaigns.scope.make', { value: makeLabel }),
+    f.code.trim() && t('openCampaigns.scope.code', { value: f.code.trim() }),
+    f.search.trim() && t('openCampaigns.scope.search', { value: f.search.trim() }),
+  ]
+    .filter(Boolean)
+    .join(' / ')
 }
 
 type CampaignFilterState = ReturnType<typeof useCampaignFilters>
@@ -346,6 +416,7 @@ function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
       <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={f.code} onChange={f.onCode} />
       <MakeSelect value={f.make} onChange={f.onMake} />
       <StateSelect value={f.state} onChange={f.onState} />
+      <OwnershipSelect value={f.ownership} onChange={f.onOwnership} />
     </div>
   )
 }
@@ -361,7 +432,7 @@ function CampaignsTotal({ total }: { total: number | undefined }) {
 }
 
 function isFiltered(f: CampaignFilterState) {
-  return f.state !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
+  return f.state !== undefined || f.type !== undefined || f.ownership !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
 }
 
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */
@@ -384,6 +455,7 @@ export default function OpenCampaignsList() {
       <CampaignResolveDialog state={state} />
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
       <CampaignFilterGrid f={f} />
+      <OpenCampaignsTypeFilter value={f.type} filters={f.filters} onChange={f.onType} />
       <OpenCampaignsSummary
         actions={query.data?.actions ?? []}
         actionsTotal={query.data?.actions_total ?? 0}
@@ -395,7 +467,7 @@ export default function OpenCampaignsList() {
         isError={query.isError}
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
-        filtered={isFiltered(f)}
+        f={f}
         onRetry={() => void query.refetch()}
       />
       <BulkPlanningBar planning={planning} state={state} />

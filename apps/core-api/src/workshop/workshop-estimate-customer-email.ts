@@ -8,7 +8,10 @@ import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { resolveCustomerDocumentLanguage } from '../common/i18n/customer-document-language.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
-import { renderEstimateSentEmail } from '../notifications/templates/customer-email-templates.js';
+import {
+  renderEstimateSentEmail,
+  type EstimateRevision,
+} from '../notifications/templates/customer-email-templates.js';
 import { buildApprovalUrl } from './workshop-estimate-approval-token.helpers.js';
 
 export interface CustomerEstimateEmailInput {
@@ -27,6 +30,8 @@ export interface CustomerEstimateEmailInput {
   /** The raw approval token. It goes into the link and nowhere else. */
   approvalToken: string;
   validUntil: Date;
+  /** Set when this version replaces an earlier sent one. */
+  revision?: EstimateRevision | null;
 }
 
 export interface CustomerEstimateEmail {
@@ -129,6 +134,7 @@ export function buildCustomerEstimateEmail(
       vehicleLabel,
       approvalUrl: buildApprovalUrl(input.approvalBaseUrl, input.approvalToken),
       validUntil: input.validUntil,
+      revision: input.revision ?? null,
       documentLocale,
       greeting: buildEmailGreeting(input.customer, documentLocale),
     });

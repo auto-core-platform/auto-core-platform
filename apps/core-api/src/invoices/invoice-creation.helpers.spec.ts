@@ -577,10 +577,43 @@ describe('invoice-creation.helpers', () => {
       );
 
       expect(result.lineItems.map((item) => item.description)).toEqual([
+        'b-manual',
         'c-pkg-first',
         'a-pkg-second',
         'd-pkg-third',
-        'b-manual',
+      ]);
+    });
+
+    it('lists lines in capture order even when ids sort differently (AUT-1934)', () => {
+      const at = (ms: number) => new Date(1_700_000_000_000 + ms);
+      const line = (id: string, description: string, ms: number) => ({
+        id,
+        description,
+        quantity: 1,
+        unit_price: 10,
+        createdAt: at(ms),
+      });
+
+      const result = buildDraftInvoiceLinesFromOrder(
+        {
+          tasks: [
+            {
+              id: 'task-1',
+              line_items: [
+                line('c-id', 'BRK-004', 2),
+                line('a-id', 'BRK-003', 0),
+                line('b-id', 'BP-1026-HEL', 1),
+              ],
+            },
+          ],
+        },
+        'tenant-1',
+      );
+
+      expect(result.lineItems.map((item) => item.description)).toEqual([
+        'BRK-003',
+        'BP-1026-HEL',
+        'BRK-004',
       ]);
     });
 

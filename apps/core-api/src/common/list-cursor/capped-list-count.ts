@@ -98,17 +98,41 @@ export async function cappedTyreSetListCount(
   return cappedCountFromRows(rows);
 }
 
-/** Bounded match count for the Gewährleistung-due list (ADR-0035 §5); site-scoped, runs inside the scope-context snapshot. */
+/** Bounded match count for stocktakes (ADR-0035 §5); site-scoped, runs inside the scope-context snapshot. */
+export async function cappedInventoryCountListCount(
+  db: {
+    inventoryCount: Pick<
+      Prisma.TransactionClient['inventoryCount'],
+      'findMany'
+    >;
+  },
+  scope: { tenantId: string; siteId: string },
+  where: Prisma.InventoryCountWhereInput,
+): Promise<CappedListCountResult> {
+  const rows = await db.inventoryCount.findMany({
+    where: {
+      AND: [where, { tenant_id: scope.tenantId, site_id: scope.siteId }],
+    },
+    select: { id: true },
+    take: LIST_COUNT_PROBE_TAKE,
+  });
+  return cappedCountFromRows(rows);
+}
+
+/** Bounded match count for the Gewährleistung-due list (ADR-0035 §5); scoped to the resolved site(s), runs inside the scope-context snapshot. */
 export async function cappedGewaehrleistungDueListCount(
   db: {
     vehicleSale: Pick<Prisma.TransactionClient['vehicleSale'], 'findMany'>;
   },
-  scope: { tenantId: string; siteId: string },
+  scope: { tenantId: string; siteIds: readonly string[] },
   where: Prisma.VehicleSaleWhereInput,
 ): Promise<CappedListCountResult> {
   const rows = await db.vehicleSale.findMany({
     where: {
-      AND: [where, { tenant_id: scope.tenantId, site_id: scope.siteId }],
+      AND: [
+        where,
+        { tenant_id: scope.tenantId, site_id: { in: [...scope.siteIds] } },
+      ],
     },
     select: { id: true },
     take: LIST_COUNT_PROBE_TAKE,

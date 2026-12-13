@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { ONLINE_BOOKING_REJECT_NOTE_MAX_LENGTH } from '../online-booking.constants.js';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -168,6 +169,13 @@ export class BookingRequestHistoryItemDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderNumber!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Staff user who accepted or rejected; null for lapsed holds.',
+  })
+  decidedByName!: string | null;
 }
 
 export class BookingRequestHistoryResponseDto {
@@ -214,6 +222,14 @@ export class AcceptBookingRequestDto {
   createCustomer?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  newCustomerCompany?: boolean;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description:
       'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',
@@ -244,6 +260,19 @@ export class RejectBookingRequestDto {
   @ApiProperty({ enum: STAFF_REJECT_REASONS })
   @IsIn(STAFF_REJECT_REASONS)
   reason!: (typeof STAFF_REJECT_REASONS)[number];
+
+  @ApiPropertyOptional({
+    maxLength: ONLINE_BOOKING_REJECT_NOTE_MAX_LENGTH,
+    description:
+      'Message to the customer, trimmed. Required when reason is OTHER.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(ONLINE_BOOKING_REJECT_NOTE_MAX_LENGTH)
+  note?: string;
 }
 
 export class BookingRequestDecisionResponseDto {

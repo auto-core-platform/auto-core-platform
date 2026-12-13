@@ -82,6 +82,13 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
       body: JSON.stringify(createMockListResponse([])),
     }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-1'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 'vendor-1', name: 'Synthetic Vendor', is_active: true }),
+    }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill({
       status: 200,
@@ -91,10 +98,17 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
   );
 }
 
+/** Opens the vendor picker, types the name and picks the match (AUT-1711). */
+export async function pickPurchaseVendor(page: Page, name: string) {
+  await page.getByRole('combobox', { name: deVehicleStock.purchase.vendor, exact: true }).click();
+  await page.getByPlaceholder(deVehicleStock.purchase.vendorSearch).fill(name);
+  await page.getByRole('option', { name }).click();
+}
+
 /** Fills the required purchase fields; pass `year: false` to leave the year empty. */
 export async function fillPurchaseBase(page: Page, options: { year?: boolean } = {}) {
   const copy = deVehicleStock.purchase;
-  await page.locator('select').filter({ hasText: copy.selectVendor }).selectOption({ label: 'Synthetic Vendor' });
+  await pickPurchaseVendor(page, 'Synthetic Vendor');
   await page.getByLabel(copy.vin).fill('WVWZZZ1JZXW000001');
   await page.getByLabel(copy.make).fill('Volkswagen');
   await page.getByLabel(copy.model).fill('Golf VII');

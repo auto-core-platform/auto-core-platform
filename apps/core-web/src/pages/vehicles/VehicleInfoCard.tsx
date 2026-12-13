@@ -1,3 +1,4 @@
+import { formatIsoDateOnly } from '@/lib/format/display'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
@@ -242,7 +243,13 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           renderInlineField={(field, label, value, onSave) => (
             <div key={field}>
               <div className='text-muted-foreground'>{label}</div>
-              <InlineEdit value={value} onSave={onSave} ariaLabel={label} emptyText={t('shared.emDash')} />
+              <InlineEdit
+                value={value}
+                onSave={onSave}
+                ariaLabel={label}
+                emptyText={t('shared.emDash')}
+                formatDisplay={field === 'first_registration_date' ? (raw) => formatIsoDateOnly(raw) : undefined}
+              />
             </div>
           )}
         />

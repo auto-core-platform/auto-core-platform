@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { SiteContextService } from '../../common/services/site-context.service.js';
+import { SiteContextService } from '../../site/site-context.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
+import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { GewaehrleistungDueListQueryDto } from '../dto/gewaehrleistung-due-list.dto.js';
 import {
   GEWAEHRLEISTUNG_DUE_ORDER_BY,
-  gewaehrleistungDueSaleSelect,
+  gewaehrleistungDueRowSelect,
   gewaehrleistungDueUnpagedMeta,
   gewaehrleistungDueWhere,
 } from './gewaehrleistung-due.select.js';
@@ -14,7 +16,7 @@ import {
   viennaIsoDay,
 } from './gewaehrleistung-status.js';
 
-/** Gewährleistung-due query with MCP customer.type select (keeps vehicle-stock-query.service unchanged). */
+/** The one unpaged Gewährleistung-due query, used by the REST list and the MCP tool. */
 @Injectable()
 export class GewaehrleistungDueListReadService {
   constructor(
@@ -32,20 +34,32 @@ export class GewaehrleistungDueListReadService {
       viennaIsoDay(new Date()),
       query,
     );
+    const siteIds = resolveGewaehrleistungDueSiteIds(
+      query.siteId,
+      siteId,
+      query.siteId === undefined
+        ? []
+        : await this.siteContext.listAuthorizedSiteIds(),
+    );
 
     const data = await this.prisma.vehicleSale.findMany({
       where: {
-        ...gewaehrleistungDueWhere(tenantId, siteId, {
-          windowStart,
-          windowEnd,
-        }),
+        ...gewaehrleistungDueWhere(
+          tenantId,
+          siteIds,
+          { windowStart, windowEnd },
+          query.followUpStand,
+        ),
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: siteIds },
       },
-      select: gewaehrleistungDueSaleSelect,
+      select: gewaehrleistungDueRowSelect,
       orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
     });
 
-    return { data, meta: gewaehrleistungDueUnpagedMeta(data.length) };
+    return {
+      data: await attachFollowUpState(this.prisma, { tenantId, siteIds }, data),
+      meta: gewaehrleistungDueUnpagedMeta(data.length),
+    };
   }
 }

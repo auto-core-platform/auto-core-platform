@@ -47,7 +47,7 @@ function CellDetails({ selected, missing, onClose }: { selected: Selected | null
     <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent data-testid="kpi-matrix-details">
         <DialogHeader>
-          <DialogTitle>{selected ? `${selected.name} · ${formatKpiPeriod(selected.row.period)}` : ''}</DialogTitle>
+          <DialogTitle>{selected ? `${selected.name} · ${formatKpiPeriod(selected.row.period, selected.row)}` : ''}</DialogTitle>
           <DialogDescription className="sr-only">{t('workshopKpi.matrix.detailsTitle')}</DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
@@ -75,7 +75,7 @@ function MatrixTable({ matrix, metric, missing, unassignedLabel, onSelect }: { m
         <TableRow>
           <TableHead>{t('workshopKpi.laborPerformance.columns.mechanic')}</TableHead>
           {matrix.periods.map((period) => (
-            <TableHead key={period} className="whitespace-nowrap">{formatKpiPeriod(period)}</TableHead>
+            <TableHead key={period} className="whitespace-nowrap">{formatKpiPeriod(period, matrix.periodDays.get(period))}</TableHead>
           ))}
           <TableHead>{t('workshopKpi.matrix.total')}</TableHead>
         </TableRow>
@@ -97,7 +97,7 @@ function MatrixTable({ matrix, metric, missing, unassignedLabel, onSelect }: { m
                       <button
                         type="button"
                         className="min-h-11 w-full min-w-16 px-3 text-right hover:bg-muted"
-                        aria-label={t('workshopKpi.matrix.openCell', { mechanic: name, period: formatKpiPeriod(period) })}
+                        aria-label={t('workshopKpi.matrix.openCell', { mechanic: name, period: formatKpiPeriod(period, matrix.periodDays.get(period)) })}
                         onClick={() => onSelect({ name, row: cell })}
                       >
                         {sumText(matrixRowSums(cell), metric, missing)}

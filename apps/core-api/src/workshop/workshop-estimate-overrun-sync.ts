@@ -15,6 +15,7 @@ import {
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 const logger = new Logger('WorkshopEstimateOverrunSync');
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
@@ -25,7 +26,7 @@ export const ORDER_LINES_SELECT = {
     select: {
       id: true,
       line_items: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: WORKSHOP_LINE_ITEM_ORDER,
         select: {
           id: true,
           type: true,

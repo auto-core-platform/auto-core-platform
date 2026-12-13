@@ -4,6 +4,7 @@ import { pageOverflow } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks';
+import { mockNoEmployees } from './utils/mock-employees';
 
 /** AUT-1167: the reports page actions are registry actions; Cmd+K runs the same ones. */
 
@@ -29,7 +30,7 @@ test('reports page: Cmd+K switches to the margin report (375 and 1280)', async (
       await expect(page.getByRole('option', { name: /Weiter/ })).toBeEnabled();
       await expect(page.getByRole('option', { name: /Zurück/ })).toBeDisabled();
       await testInfo.attach(`vehicle-stock-reports-cmdk-open-${name}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
-      await page.getByRole('option', { name: /Rohertrag/ }).click();
+      await page.getByRole('option', { name: /^Rohertrag(\s|$)/ }).click();
 
       await expect(marginTab).toHaveAttribute('aria-selected', 'true');
       expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
@@ -104,11 +105,34 @@ async function mockReports(page: import('@playwright/test').Page) {
   );
 }
 
+test('reports page: Langsteher-Schnellfilter vor disjunkten Klassen, Datum fehlt zählt mit (AUT-1738)', async ({ page }, testInfo) => {
+  const errors = trackFlowErrors(page);
+  await mockReports(page);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        data: [AGE_ROW],
+        meta: { total: 11, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        summary: { ...AGE_SUMMARY, over_90_count: 3, bucket_counts: { '0_30': 4, '31_60': 1, '61_90': 1, '91_180': 2, over_180: 1, missing_date: 2 } },
+      }),
+    }),
+  );
+  await page.goto('/vehicle-stock/reports');
+  await expect(page.getByRole('button', { name: 'Alle (11)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Langsteher > 90 Tage (3)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Datum fehlt (2)' })).toBeVisible();
+  await testInfo.attach('vehicle-stock-reports-age-buckets-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await testInfo.attach('vehicle-stock-reports-age-buckets-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});
+
 test('reports page: Über-90-Filter und Seite bleiben nach Zurück aus dem Fahrzeugdetail erhalten', async ({ page }, testInfo) => {
   const errors = trackFlowErrors(page);
   await mockReports(page);
   await page.goto('/vehicle-stock/reports');
-  const over90 = page.getByRole('button', { name: /Über 90 Tage/ });
+  const over90 = page.getByRole('button', { name: /Langsteher > 90 Tage/ });
   await over90.click();
   await expect(page).toHaveURL(/bucket=over_90/);
   await page.getByRole('button', { name: /Weiter/ }).click();
@@ -159,6 +183,7 @@ for (const { name, width, height } of [
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
     await ensureDefaultScopeContextHandshake(page);
+    await mockNoEmployees(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
@@ -245,6 +270,7 @@ for (const { name, width, height } of [
       const errors = trackErrors(page);
       await page.setViewportSize({ width, height });
       await mockScopeContextHandshake(page);
+      await mockNoEmployees(page);
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
       );
@@ -264,6 +290,8 @@ for (const { name, width, height } of [
       await expect(results).toContainText('Vorführwagen');
       await expect(results).toContainText('Unbekannt');
       await expect(results).not.toContainText('Gebraucht');
+      // AUT-1737: rows without a seller leave no empty segment between the separators.
+      await expect(results).not.toContainText(/·\s*·/);
       expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
       expect(errors).toEqual([]);
       await testInfo.attach(`vehicle-stock-margin-roles-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -274,6 +302,7 @@ for (const { name, width, height } of [
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });
     await ensureDefaultScopeContextHandshake(page);
+    await mockNoEmployees(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -316,7 +345,10 @@ for (const { name, width, height } of [
     const siteView = width < 768 ? page.locator('#main-content') : page.getByRole('table');
     if (width >= 768) {
       await expect(page.getByRole('columnheader', { name: 'Standort', exact: true })).toBeVisible();
-      await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
+      // AUT-1731: the storage-spot column is "Stellplatz" (never "Standort", which is the branch); scroll it into view for the screenshot.
+      const spotHeader = page.getByRole('columnheader', { name: 'Stellplatz', exact: true });
+      await spotHeader.scrollIntoViewIfNeeded();
+      await expect(spotHeader).toBeInViewport();
     }
     await expect(siteView.getByText('Wien').first()).toBeVisible();
     await expect(siteView.getByText('Graz').first()).toBeVisible();

@@ -64,6 +64,7 @@ async function mockApis(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`), (route) =>
     route.fulfill(json({ data: [] })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/v1'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
     route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
   )

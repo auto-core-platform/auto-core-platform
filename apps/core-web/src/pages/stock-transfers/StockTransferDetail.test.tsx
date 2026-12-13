@@ -36,6 +36,8 @@ const apiMocks = vi.hoisted(() => ({
   useReceiveStockTransfer: vi.fn(),
   useReturnStockTransfer: vi.fn(),
   generateId: vi.fn(),
+  downloadDocument: vi.fn(),
+  triggerDownload: vi.fn(),
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
@@ -60,7 +62,9 @@ vi.mock('@/api/stock-transfers', () => ({
   useShipStockTransfer: apiMocks.useShipStockTransfer,
   useReceiveStockTransfer: apiMocks.useReceiveStockTransfer,
   useReturnStockTransfer: apiMocks.useReturnStockTransfer,
+  downloadStockTransferDocument: apiMocks.downloadDocument,
 }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: apiMocks.triggerDownload }))
 vi.mock('@/lib/id', () => ({ generateId: apiMocks.generateId }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -108,6 +112,10 @@ const baseTransfer: StockTransfer = {
   rejectReason: null,
   cancelReason: null,
   returnReason: null,
+  note: null,
+  neededBy: null,
+  workshopOrderId: null,
+  workshopOrderNumber: null,
   createdAt: '2026-03-04T10:30:00.000Z',
   updatedAt: '2026-03-04T10:30:00.000Z',
   lines: [baseLine],
@@ -352,6 +360,42 @@ describe('StockTransferDetail', () => {
     })
   })
 
+  describe('request context (AUT-1670)', () => {
+    it('shows note, needed-by date and the workshop order as a link', () => {
+      setup({
+        transfer: {
+          note: 'Kunde holt morgen früh ab',
+          neededBy: '2026-12-15',
+          workshopOrderId: 'order-9',
+          workshopOrderNumber: 'WA-1009',
+        },
+      })
+      renderPage()
+
+      expect(screen.getByText(detail.note)).toBeInTheDocument()
+      expect(screen.getByText('Kunde holt morgen früh ab')).toBeInTheDocument()
+      expect(screen.getByText(detail.neededBy)).toBeInTheDocument()
+      expect(screen.getByText('15.12.2026')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'WA-1009' })).toHaveAttribute('href', '/workshop/orders/order-9')
+    })
+
+    it('never shows the internal order id when the order number is unknown', () => {
+      setup({ transfer: { workshopOrderId: 'order-uuid-9', workshopOrderNumber: null } })
+      renderPage()
+
+      expect(screen.queryByText('order-uuid-9')).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'order-uuid-9' })).not.toBeInTheDocument()
+    })
+
+    it('shows none of the context fields for a request without them', () => {
+      renderPage()
+
+      expect(screen.queryByText(detail.note)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.neededBy)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.workshopOrder)).not.toBeInTheDocument()
+    })
+  })
+
   describe('lines table', () => {
     it('renders the column headers', () => {
       renderPage()
@@ -501,7 +545,7 @@ describe('StockTransferDetail', () => {
 
       expect(screen.getByRole('button', { name: actions.approve })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: actions.reject })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: actions.cancelTransferTrigger })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.ship })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.receiveStock })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.returnUnreceived })).not.toBeInTheDocument()
@@ -511,7 +555,7 @@ describe('StockTransferDetail', () => {
       setup({ role: 'SALES', transfer: { requestedByMe: true } })
       renderPage()
 
-      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: actions.cancelTransferTrigger })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.approve })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.reject })).not.toBeInTheDocument()
     })
@@ -522,7 +566,7 @@ describe('StockTransferDetail', () => {
 
       expect(screen.queryByRole('button', { name: actions.approve })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.reject })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: actions.cancelTransferTrigger })).not.toBeInTheDocument()
     })
 
     it('offers ship but not approve on an approved transfer at the active source site', () => {
@@ -530,7 +574,7 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       expect(screen.getByRole('button', { name: actions.ship })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: actions.cancelTransferTrigger })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.approve })).not.toBeInTheDocument()
     })
 
@@ -540,7 +584,7 @@ describe('StockTransferDetail', () => {
 
       expect(screen.getByRole('button', { name: actions.receiveStock })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: actions.returnUnreceived })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: actions.cancelTransferTrigger })).not.toBeInTheDocument()
     })
 
     it('offers return but not receive on a shipped transfer while another site is active', () => {
@@ -558,7 +602,7 @@ describe('StockTransferDetail', () => {
       expect(screen.queryByRole('button', { name: actions.ship })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.receiveStock })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: actions.returnUnreceived })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: actions.cancelTransferTrigger })).not.toBeInTheDocument()
     })
 
     it('disables the pending action buttons', () => {
@@ -569,6 +613,72 @@ describe('StockTransferDetail', () => {
       const approve = screen.getByRole('button', { name: actions.approve })
       expect(approve).toBeDisabled()
       expect(approve).toHaveAttribute('aria-busy', 'true')
+    })
+  })
+
+  describe('packing slip and delivery note (AUT-1684)', () => {
+    const packingSlip = actions.printPackingSlip
+    const deliveryNote = actions.printDeliveryNote
+
+    it('downloads the packing slip of an approved transfer for a member of the source site', async () => {
+      const blob = new Blob(['%PDF'])
+      apiMocks.downloadDocument.mockResolvedValue(blob)
+      setup({ transfer: { status: 'APPROVED' } })
+      renderPage()
+
+      expect(screen.queryByRole('button', { name: deliveryNote })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: packingSlip }))
+
+      await waitFor(() => expect(apiMocks.triggerDownload).toHaveBeenCalledWith(blob, 'packing-slip-ST-2026-0001.pdf'))
+      expect(apiMocks.downloadDocument).toHaveBeenCalledWith('transfer-1', 'packing-slip')
+    })
+
+    it('downloads the delivery note once shipped, also for a destination-only member', async () => {
+      const blob = new Blob(['%PDF'])
+      apiMocks.downloadDocument.mockResolvedValue(blob)
+      setup({ transfer: { status: 'SHIPPED' }, activeSiteId: TO_SITE, memberSiteIds: [TO_SITE] })
+      renderPage()
+
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deliveryNote }))
+
+      await waitFor(() => expect(apiMocks.triggerDownload).toHaveBeenCalledWith(blob, 'delivery-note-ST-2026-0001.pdf'))
+      expect(apiMocks.downloadDocument).toHaveBeenCalledWith('transfer-1', 'delivery-note')
+    })
+
+    it('offers the delivery note on a completed transfer and no document on a requested one', () => {
+      setup({ transfer: { status: 'COMPLETED' } })
+      renderPage()
+      expect(screen.getByRole('button', { name: deliveryNote })).toBeInTheDocument()
+      cleanup()
+
+      setup({ transfer: { status: 'REQUESTED' } })
+      renderPage()
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: deliveryNote })).not.toBeInTheDocument()
+    })
+
+    it('hides the packing slip without membership on the source site and without a role', () => {
+      setup({ transfer: { status: 'APPROVED' }, memberSiteIds: [TO_SITE] })
+      renderPage()
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+      cleanup()
+
+      setup({ transfer: { status: 'APPROVED' }, role: null })
+      renderPage()
+      expect(screen.queryByRole('button', { name: packingSlip })).not.toBeInTheDocument()
+    })
+
+    it('shows the failure and offers the button again when the PDF cannot be created', async () => {
+      apiMocks.downloadDocument.mockRejectedValue(new Error('PDF down'))
+      setup({ transfer: { status: 'APPROVED' } })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: packingSlip }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.documentError))
+      expect(apiMocks.triggerDownload).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByRole('button', { name: packingSlip })).toBeEnabled())
     })
   })
 
@@ -833,15 +943,15 @@ describe('StockTransferDetail', () => {
       expect(toast.success).not.toHaveBeenCalled()
     })
 
-    it('rejects with the typed reason', async () => {
+    it('rejects with the typed reason, trimmed', async () => {
       const mutations = setup()
       renderPage()
 
       fireEvent.click(screen.getByRole('button', { name: actions.reject }))
       expect(screen.getByText(detail.rejectDialog.title)).toBeInTheDocument()
       expect(screen.getByText(detail.rejectDialog.description)).toBeInTheDocument()
-      fireEvent.change(screen.getByLabelText(detail.rejectDialog.reasonOptional), {
-        target: { value: 'Zu teuer' },
+      fireEvent.change(screen.getByLabelText(detail.rejectDialog.reason), {
+        target: { value: ' Zu teuer ' },
       })
       fireEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', { name: actions.reject }),
@@ -854,20 +964,41 @@ describe('StockTransferDetail', () => {
       })
     })
 
-    it('rejects without a reason when the field is empty', async () => {
+    it.each(['', '   '])('keeps reject disabled for the blank reason "%s"', (value) => {
       const mutations = setup()
       renderPage()
 
       fireEvent.click(screen.getByRole('button', { name: actions.reject }))
-      fireEvent.click(
-        within(screen.getByRole('alertdialog')).getByRole('button', { name: actions.reject }),
-      )
-
-      await waitFor(() => expect(mutations.reject.mutateAsync).toHaveBeenCalled())
-      expect(mutations.reject.mutateAsync).toHaveBeenCalledWith({
-        expectedVersion: 7,
-        reason: undefined,
+      fireEvent.change(screen.getByLabelText(detail.rejectDialog.reason), { target: { value } })
+      const confirm = within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: actions.reject,
       })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+
+      expect(mutations.reject.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('fills the reason from a quick pick', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.reject }))
+      const dialog = screen.getByRole('alertdialog')
+      fireEvent.click(
+        within(dialog).getByRole('radio', { name: detail.rejectDialog.quickReasons.outOfStock }),
+      )
+      expect(screen.getByLabelText(detail.rejectDialog.reason)).toHaveValue(
+        detail.rejectDialog.quickReasons.outOfStock,
+      )
+      fireEvent.click(within(dialog).getByRole('button', { name: actions.reject }))
+
+      await waitFor(() =>
+        expect(mutations.reject.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          reason: detail.rejectDialog.quickReasons.outOfStock,
+        }),
+      )
     })
 
     it('keeps the request when the reject dialog is dismissed', () => {
@@ -884,7 +1015,7 @@ describe('StockTransferDetail', () => {
       const mutations = setup()
       renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+      fireEvent.click(screen.getByRole('button', { name: actions.cancelTransferTrigger }))
       expect(screen.getByText(detail.cancelDialog.title)).toBeInTheDocument()
       expect(screen.getByText(detail.cancelDialog.description)).toBeInTheDocument()
       fireEvent.change(screen.getByLabelText(detail.cancelDialog.reasonOptional), {
@@ -903,7 +1034,7 @@ describe('StockTransferDetail', () => {
       const mutations = setup()
       renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+      fireEvent.click(screen.getByRole('button', { name: actions.cancelTransferTrigger }))
       fireEvent.click(screen.getByRole('button', { name: actions.cancelTransfer }))
 
       await waitFor(() => expect(mutations.cancel.mutateAsync).toHaveBeenCalled())
@@ -917,7 +1048,7 @@ describe('StockTransferDetail', () => {
       const mutations = setup()
       renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+      fireEvent.click(screen.getByRole('button', { name: actions.cancelTransferTrigger }))
       fireEvent.click(screen.getByRole('button', { name: actions.keepTransfer }))
 
       expect(mutations.cancel.mutateAsync).not.toHaveBeenCalled()
@@ -1501,7 +1632,7 @@ describe('StockTransferDetail', () => {
         const paletteIds = Array.from(
           screen.getByTestId('palette-probe').querySelectorAll('button'),
         ).map((b) => b.getAttribute('data-palette-id'))
-        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship'])
+        expect([...paletteIds].sort()).toEqual(['stockTransfer.cancel', 'stockTransfer.printPackingSlip', 'stockTransfer.ship'])
       })
       const shipButton = container.querySelector('[data-action-id="stockTransfer.ship"]')
       const paletteShip = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')

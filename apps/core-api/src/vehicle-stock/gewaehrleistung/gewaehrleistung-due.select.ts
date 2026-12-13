@@ -4,8 +4,11 @@ import {
   type FollowUpStandFilter,
 } from '../../follow-up/follow-up.status.js';
 
-/** Prisma select for gewaehrleistung-due rows (REST + MCP). */
-export const gewaehrleistungDueSaleSelect = {
+/**
+ * The one select of the Gewährleistung-due list (REST and MCP): sale, vehicle and the customer fields the list shows.
+ * The MCP mapper whitelists its output, so phone and email never leave through MCP.
+ */
+export const gewaehrleistungDueRowSelect = {
   id: true,
   sale_number: true,
   vehicle_id: true,
@@ -14,6 +17,8 @@ export const gewaehrleistungDueSaleSelect = {
   gewaehrleistung_ends_on: true,
   presumption_ends_on: true,
   gewaehrleistung_rule_version: true,
+  site: { select: { id: true, name: true } },
+  garantie_months: true,
   vehicle: {
     select: {
       id: true,
@@ -31,22 +36,6 @@ export const gewaehrleistungDueSaleSelect = {
       first_name: true,
       last_name: true,
       company_name: true,
-    },
-  },
-} satisfies Prisma.VehicleSaleSelect;
-
-/**
- * REST row of both lists: the shared select without the MCP-only `customer.type`, plus the contact fields the list
- * shows (AUT-1765). The MCP select stays free of phone and email.
- */
-export const gewaehrleistungDueRowSelect = {
-  ...gewaehrleistungDueSaleSelect,
-  customer: {
-    select: {
-      id: true,
-      first_name: true,
-      last_name: true,
-      company_name: true,
       email: true,
       phone: true,
     },
@@ -54,20 +43,21 @@ export const gewaehrleistungDueRowSelect = {
 } satisfies Prisma.VehicleSaleSelect;
 
 /**
- * Visibility of the Gewährleistung-due list: consumer sales of the active site whose base period ends inside the
- * window. Shared by the unpaged list, the cursor list and its capped count.
+ * Visibility of the Gewährleistung-due list: consumer sales of the chosen site(s) whose base period ends inside the
+ * window. The site is the one of the sale only (AUT-1781): a vehicle that moved to another site stays on the list
+ * of the selling site. Shared by the unpaged list, the cursor list and its capped count.
  */
 export function gewaehrleistungDueWhere(
   tenantId: string,
-  siteId: string,
+  siteIds: readonly string[],
   window: { windowStart: Date; windowEnd: Date },
   followUpStand?: FollowUpStandFilter,
 ): Prisma.VehicleSaleWhereInput {
   return {
     ...followUpStandWhere(followUpStand),
     tenant_id: tenantId,
-    site_id: siteId,
-    vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
+    site_id: { in: [...siteIds] },
+    vehicle: { is: { tenant_id: tenantId } },
     customer: { is: { tenant_id: tenantId } },
     status: 'INVOICED',
     buyer_is_consumer: true,

@@ -65,6 +65,7 @@ describe('PurchaseController', () => {
       address_country: null,
       vat_id: null,
       account_number: '1000',
+      own_customer_number: null,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     },

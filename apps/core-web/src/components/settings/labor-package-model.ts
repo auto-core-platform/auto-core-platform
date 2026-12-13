@@ -132,3 +132,25 @@ export function packagePrice(form: PackageVersionForm): number {
   const fixed = num(form.fixedPriceNet)
   return form.fixedPriceNet.trim() && Number.isFinite(fixed) ? fixed : packageItemsTotal(form)
 }
+
+type PackageVersion = LaborPackage['versions'][number]
+
+/** A version is current when it started and has not ended on `today` (ISO date). */
+const isVersionCurrent = (version: PackageVersion, today: string): boolean =>
+  version.valid_from <= today && (!version.valid_to || (version.valid_to as unknown as string) >= today)
+
+/** The version valid today (newest first), else the latest one. */
+export function listedVersion(pkg: LaborPackage, today: string): PackageVersion | undefined {
+  const sorted = [...pkg.versions].sort((a, b) => b.version - a.version)
+  return sorted.find((version) => isVersionCurrent(version, today)) ?? sorted[0]
+}
+
+/** Active package with a version valid today. */
+export function isPackageCurrentlyValid(pkg: LaborPackage, today: string): boolean {
+  return pkg.is_active && pkg.versions.some((version) => isVersionCurrent(version, today))
+}
+
+/** Brand restriction of the listed version, falling back to the package brand. */
+export function packageBrand(pkg: LaborPackage, version: PackageVersion | undefined): string | null {
+  return ((version?.fit_make ?? pkg.make_brand_name) as unknown as string | null) || null
+}

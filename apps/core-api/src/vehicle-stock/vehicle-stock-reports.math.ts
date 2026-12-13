@@ -1,4 +1,10 @@
 import { Prisma } from '@prisma/client';
+import {
+  addIsoDays,
+  formatLocalDate,
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from '../workshop/workshop-planner.time.js';
 import { marginVatGross } from './vehicle-cost.js';
 
 export type VehicleStockAgeBucket =
@@ -6,22 +12,35 @@ export type VehicleStockAgeBucket =
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
+export const STOCK_REPORT_TIME_ZONE = 'Europe/Vienna';
+
+/** Calendar day of an instant in the report time zone, as UTC-midnight ms. */
+function reportDay(date: Date): number {
+  const { year, month, day } = parseLocalDate(
+    formatLocalDate(date, STOCK_REPORT_TIME_ZONE),
+  );
+  return Date.UTC(year, month - 1, day);
+}
+
+/** Instant of Vienna midnight `days` calendar days before the day of `asOf`. */
+export function stockDayStartAtOffset(days: number, asOf: Date): Date {
+  const { year, month, day } = parseLocalDate(
+    addIsoDays(formatLocalDate(asOf, STOCK_REPORT_TIME_ZONE), -days),
+  );
+  return zonedWallClockToUtc(STOCK_REPORT_TIME_ZONE, year, month, day, 0, 0);
+}
+
 export function daysInStock(
   stockInDate: Date | null,
   asOf: Date,
 ): number | null {
   if (!stockInDate) return null;
-  const stockInDay = Date.UTC(
-    stockInDate.getUTCFullYear(),
-    stockInDate.getUTCMonth(),
-    stockInDate.getUTCDate(),
+  return Math.max(
+    0,
+    Math.round(
+      (reportDay(asOf) - reportDay(stockInDate)) / MILLISECONDS_PER_DAY,
+    ),
   );
-  const asOfDay = Date.UTC(
-    asOf.getUTCFullYear(),
-    asOf.getUTCMonth(),
-    asOf.getUTCDate(),
-  );
-  return Math.max(0, Math.floor((asOfDay - stockInDay) / MILLISECONDS_PER_DAY));
 }
 
 /** Mean days in stock over vehicles with a known stock-in date; null if none. */
@@ -56,12 +75,13 @@ export function calculateGrossMargin(
   return salePrice.sub(costBasisSnapshot);
 }
 
+/** Margin as a percentage of the net sale price (trade margin), not of the cost basis (mark-up). */
 export function calculateMarginPercent(
   grossMargin: Prisma.Decimal,
-  costBasisSnapshot: Prisma.Decimal,
+  salePrice: Prisma.Decimal,
 ): Prisma.Decimal {
-  if (costBasisSnapshot.isZero()) return new Prisma.Decimal(0);
-  return grossMargin.mul(100).div(costBasisSnapshot);
+  if (salePrice.isZero()) return new Prisma.Decimal(0);
+  return grossMargin.mul(100).div(salePrice);
 }
 
 export type AskingPriceSource = 'LISTING' | 'SALE_DRAFT';

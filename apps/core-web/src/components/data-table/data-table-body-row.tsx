@@ -20,7 +20,7 @@ import {
 } from './data-table-body-row-presentation'
 import { DataTableRowActionsCell } from './data-table-row-actions'
 import { DataTableRowDetailLink, isDataTableRowLinkColumn } from './data-table-row-link'
-import type { DataTableRowBehaviour } from './data-table-row-behaviour'
+import { getRowSelectionProps, type DataTableRowBehaviour } from './data-table-row-behaviour'
 import { noteDataTableRowFromElement } from '@/features/shortcuts/shortcut-guard'
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -284,7 +284,7 @@ export function DataTableBodyRow<TData extends object>({
       data-table-row="true"
       data-row-key={row.id}
       data-row-id={rowId}
-      data-state={row.getIsSelected() && 'selected'}
+      {...getRowSelectionProps(rowBehaviour, rowData, row.getIsSelected())}
       onClick={(event) => handleRowClick(event, data, rowData, onRowClick)}
       onPointerEnter={(event) => {
         if (event.pointerType === 'touch' || !onRowPrefetch) return

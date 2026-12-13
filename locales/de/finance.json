@@ -741,7 +741,13 @@
       "notFound": "Lieferant nicht gefunden (evtl. gelöscht).",
       "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
-      "idLabel": "ID: {{idShort}}",
+      "header": {
+        "account": "Kreditorennr. {{number}}",
+        "openOrders_one": "{{count}} offene Bestellung",
+        "openOrders_other": "{{count}} offene Bestellungen",
+        "openBills_one": "{{count}} offene Rechnung",
+        "openBills_other": "{{count}} offene Rechnungen"
+      },
       "importPriceList": "+ Preisliste importieren",
       "purchaseOrder": "Bestellung",
       "purchaseBill": "Eingangsrechnung",
@@ -755,10 +761,21 @@
       "accountNumberPlaceholder": "Kreditorennummer",
       "addAccountNumber": "Kreditorennummer hinzufügen",
       "accountNumberAria": "Lieferanten-Kreditorennummer",
+      "ownCustomerNumber": {
+        "label": "Unsere Kundennr.:",
+        "placeholder": "Unsere Kundennummer",
+        "add": "Unsere Kundennummer hinzufügen",
+        "aria": "Unsere Kundennummer beim Lieferanten",
+        "tooLong": "Kundennummer darf höchstens {{max}} Zeichen haben",
+        "copy": "Kundennummer kopieren",
+        "copied": "Kundennummer kopiert.",
+        "copyFailed": "Kundennummer konnte nicht kopiert werden."
+      },
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Kreditorennummer"
+        "account_number": "Kreditorennummer",
+        "own_customer_number": "Unsere Kundennummer"
       },
       "tabs": {
         "activeOrders": "Bestellungen",
@@ -839,6 +856,9 @@
         "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
       },
       "deactivate": "Deaktivieren",
+      "moreActions": "Weitere Aktionen",
+      "deleteBlockedReason_one": "{{count}} verknüpfter Beleg – stattdessen deaktivieren",
+      "deleteBlockedReason_other": "{{count}} verknüpfte Belege – stattdessen deaktivieren",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
@@ -884,6 +904,7 @@
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
+      "orderForCreated": "Bestellung anlegen",
       "createFailed": "Lieferant konnte nicht angelegt werden",
       "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
       "errors": {

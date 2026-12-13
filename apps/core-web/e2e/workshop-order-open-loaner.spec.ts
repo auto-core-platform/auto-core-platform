@@ -87,6 +87,8 @@ async function openOrder(
   }
   await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
+  // The return dialog reads the booking list to name the next reservation of the car (AUT-2018).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return-cost-preview`), (route) =>
     route.fulfill(json(costPreview)),
   )
@@ -106,7 +108,7 @@ async function openOrder(
 
 async function fillReturn(page: Page) {
   await page.getByLabel('Kilometerstand').fill('15100')
-  await page.getByLabel('Tankfüllung (%)').fill('20')
+  await page.getByRole('radio', { name: '¼' }).click()
 }
 
 test.describe('Workshop order with open loaner (AUT-2002)', () => {

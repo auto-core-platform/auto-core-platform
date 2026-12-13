@@ -145,6 +145,62 @@ function periodLabel(
   return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
+export type ReportPeriodBounds = {
+  start: string;
+  end: string;
+  partial: boolean;
+};
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Full calendar span of a "YYYY-Www" or "YYYY-MM" period key, or null for any other label. */
+function fullPeriodSpan(period: string): { start: Date; end: Date } | null {
+  const week = /^(\d{4})-W(\d{2})$/.exec(period);
+  if (week) {
+    const year = Number(week[1]);
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const start = new Date(jan4);
+    start.setUTCDate(
+      jan4.getUTCDate() -
+        ((jan4.getUTCDay() || 7) - 1) +
+        (Number(week[2]) - 1) * 7,
+    );
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 6);
+    return { start, end };
+  }
+  const month = /^(\d{4})-(\d{2})$/.exec(period);
+  if (month) {
+    const year = Number(month[1]);
+    const index = Number(month[2]) - 1;
+    return {
+      start: new Date(Date.UTC(year, index, 1)),
+      end: new Date(Date.UTC(year, index + 1, 0)),
+    };
+  }
+  return null;
+}
+
+/**
+ * Days a period row actually covers: the week/month clamped to the report range.
+ * partial = the range cuts the period short. Any other label (whole range) spans from..to.
+ */
+export function reportPeriodBounds(
+  period: string,
+  from: string,
+  to: string,
+): ReportPeriodBounds {
+  const span = fullPeriodSpan(period);
+  if (!span) return { start: from, end: to, partial: false };
+  const fullStart = isoDay(span.start);
+  const fullEnd = isoDay(span.end);
+  const start = fullStart < from ? from : fullStart;
+  const end = fullEnd > to ? to : fullEnd;
+  return { start, end, partial: start !== fullStart || end !== fullEnd };
+}
+
 export function reportPeriodKey(
   isoDate: string,
   groupBy: 'week' | 'month',

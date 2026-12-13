@@ -12,13 +12,15 @@ import VendorDetail from './VendorDetail'
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 const invoicesMock = vi.hoisted(() => ({ data: undefined as unknown }))
+const payablesMock = vi.hoisted(() => ({ data: undefined as unknown }))
 vi.mock('@/api/vendor-payables', () => ({
-  useVendorPayables: () => ({ data: undefined, error: null }),
+  useVendorPayables: () => ({ data: payablesMock.data, error: null }),
   useVendorInvoices: () => ({ data: invoicesMock.data, error: null }),
 }))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
+  useDeleteVendor: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useVendorArticles: vi.fn(),
   useVendorBankHistory: vi.fn(),
   useVendorOpenOrders: vi.fn(),
@@ -194,6 +196,7 @@ describe('VendorDetail Price List & Articles integration', () => {
   afterEach(() => {
     cleanup()
     invoicesMock.data = undefined
+    payablesMock.data = undefined
     roleMock.role = 'ADMIN'
   })
 
@@ -389,5 +392,32 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(billLink).not.toHaveAttribute('tabindex', '-1')
     expect(billLink.className).toContain('after:inset-0')
     expect(billLink.closest('tr')).toHaveClass('relative')
+  })
+
+  it('AUT-1846: header shows account number, brands and open counts instead of a UUID fragment', () => {
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...mockVendor, id: 'c2447829-aaaa-bbbb-cccc-111122223333', supportedBrands: [{ id: 1, name: 'Bosch' }] },
+      isLoading: false,
+    })
+    mockOpenOrders([], 1)
+    payablesMock.data = { open_count: 1, open_amount: '10', overdue_count: 0, overdue_amount: '0' }
+    renderComponent()
+    const summary = screen.getByTestId('vendor-header-summary')
+    expect(summary).toHaveTextContent('Kreditorennr. ACC-1234 · Bosch · 1 offene Bestellung · 1 offene Rechnung')
+    expect(screen.queryByText(/c2447829/)).toBeNull()
+  })
+
+  it('AUT-1846: header omits missing parts (no brands, no open items)', () => {
+    renderComponent()
+    expect(screen.getByTestId('vendor-header-summary').textContent).toBe('Kreditorennr. ACC-1234')
+  })
+
+  it('AUT-1846: header is absent when the vendor has no account number, brands or open items', () => {
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...mockVendor, account_number: null },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.queryByTestId('vendor-header-summary')).toBeNull()
   })
 })

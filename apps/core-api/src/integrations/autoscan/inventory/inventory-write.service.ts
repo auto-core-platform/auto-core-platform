@@ -1,3 +1,4 @@
+import { normalizeLocationCode } from '../../../inventory/location-mutation.helpers.js';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InventoryCountStatus, Prisma } from '@prisma/client';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
@@ -185,7 +186,7 @@ export class ScannerInventoryWriteService {
       this.prisma.storageLocation.findFirst({
         where: {
           site_id: target.siteId,
-          code: place.storageCode,
+          code: normalizeLocationCode(place.storageCode),
           deletedAt: null,
           type: { in: [...STOCK_ENABLED_LOCATION_TYPES] },
         },

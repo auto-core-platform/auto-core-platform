@@ -4,11 +4,16 @@ import { accessForRole } from '@/access/test-access'
 import type { Vehicle } from '@/api/types'
 import { createCustomerPageActions, createVehicleInspectionActions, createVehiclePageActions, customerServiceVehicleChoices } from './customer-vehicle-page-actions'
 import { executeEntityAction, filterEntityActions, resolveEntityActionChildren } from './entity-action'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { i18n } from '@/lib/i18n/init-i18n'
+import { filterPaletteContextActions, mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import baseline from './registry-parity.baseline.json'
 
 const customerT = ((key: string) => key) as TFunction<'customers'>
 const vehicleT = ((key: string) => key) as TFunction<'vehicles'>
 const record = { id: 'record-1' }
+
+registerGermanUiForTests()
 
 describe('customer and vehicle action parity', () => {
   it('has no grandfathered buttons on customer or vehicle pages', () => {
@@ -28,6 +33,20 @@ describe('customer and vehicle action parity', () => {
     const navigate = vi.fn()
     executeEntityAction(createCustomerPageActions(customerT).revoke, record, { navigate })
     expect(navigate).toHaveBeenCalledWith('/customers/record-1?tab=consent&action=customer.revokeConsent', { replace: false })
+  })
+
+  it('keeps the page button short but offers a verb label and search terms to the palette', () => {
+    const { addVehicle } = createCustomerPageActions(customerT)
+    expect(addVehicle.label).toBe('detail.addVehicle')
+    expect(addVehicle.paletteLabel).toBe('detail.addVehiclePalette')
+    expect(addVehicle.searchKeywords).toBe('detail.addVehicleKeywords')
+  })
+
+  it('maps the palette label and keywords for the customer add vehicle action', () => {
+    const [item] = mapRegistryActionsToPalette([createCustomerPageActions(customerT).addVehicle], accessForRole('SALES'), record, { navigate: vi.fn() }, () => 'desc')
+    expect(item).toMatchObject({ label: 'detail.addVehiclePalette', keywords: 'detail.addVehicleKeywords' })
+    expect(filterPaletteContextActions([{ ...item, label: 'Fahrzeug anlegen', keywords: 'anlegen neu neues' }], 'neues Fahrzeug')).toHaveLength(1)
+    expect(filterPaletteContextActions([{ ...item, label: 'Fahrzeug anlegen', keywords: 'anlegen neu neues' }], 'Rechnung')).toHaveLength(0)
   })
 
   it.each([
@@ -93,5 +112,10 @@ describe('customer and vehicle action parity', () => {
   ] as const)('offers the inspection order action that matches the loaded order (%j)', (openOrder, id) => {
     const { openOrder: open, createOrder } = createVehicleInspectionActions(vehicleT)
     expect(filterEntityActions([open, createOrder], accessForRole('ADMIN'), { ...record, openOrder }).map((action) => action.id)).toEqual([id])
+  })
+
+  it('AUT-1818 labels the Strg+K sticker action as a verb', () => {
+    const { record: recordAction } = createVehicleInspectionActions(i18n.getFixedT('de', 'vehicles'))
+    expect(recordAction.label).toBe('Neue Plakette eintragen')
   })
 })

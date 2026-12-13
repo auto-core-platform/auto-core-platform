@@ -41,7 +41,15 @@ export type CustomerDetailRecord = Prisma.CustomerGetPayload<{
     invoices: true;
     vehicle_parties: {
       include: {
-        vehicle: { select: { id: true; make: true; model: true; plate: true } };
+        vehicle: {
+          select: {
+            id: true;
+            make: true;
+            model: true;
+            plate: true;
+            vin: true;
+          };
+        };
       };
     };
     communication_states: {
@@ -81,7 +89,15 @@ export function buildCustomerDetailInclude(
       orderBy: { createdAt: 'desc' },
       take: CUSTOMER_VEHICLE_PARTY_LIMIT,
       include: {
-        vehicle: { select: { id: true, make: true, model: true, plate: true } },
+        vehicle: {
+          select: {
+            id: true,
+            make: true,
+            model: true,
+            plate: true,
+            vin: true,
+          },
+        },
       },
     },
     communication_states: {

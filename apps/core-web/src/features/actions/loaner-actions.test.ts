@@ -12,6 +12,7 @@ import {
   runCancelLoanerBooking,
   runMakeLoanerVehicleAvailable,
   runMarkLoanerNoShow,
+  toLoanerBookingActionBooking,
   type LoanerActionContext,
   type LoanerBookingActionBooking,
   type LoanerBookingsActionRecord,
@@ -51,6 +52,21 @@ function find(parentId: string, status: LoanerBookingActionBooking['status'], co
 
 describe('loaner registry actions', () => {
   afterEach(() => vi.mocked(requestEntityActionConfirm).mockClear())
+
+  it('offers no hand-over for a reserved booking while the vehicle is in preparation (AUT-2018)', () => {
+    const inPreparation = { id: 'loaner-1', bookings: [{ ...booking('RESERVED'), vehicleStatus: 'PREPARATION' as const }] }
+    const handOver = bookingActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerBookingHandOver)
+    expect(handOver?.isEnabled(inPreparation)).toBe(false)
+    expect(handOver?.isEnabled(recordOf('RESERVED'))).toBe(true)
+  })
+
+  it('maps the vehicle status of a work order loaner summary so the hand-over stays hidden there too (AUT-2018)', () => {
+    const summary = { ...booking('RESERVED'), loanerVehicleStatus: 'PREPARATION' as const }
+    const record = { id: 'loaner-1', bookings: [toLoanerBookingActionBooking(summary, 'Alex Example')] }
+    const handOver = bookingActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerBookingHandOver)
+    expect(record.bookings[0].vehicleStatus).toBe('PREPARATION')
+    expect(handOver?.isEnabled(record)).toBe(false)
+  })
 
   // Catches a booking action offered in a state the page hides it in (e.g. return before hand-over).
   it.each([
@@ -183,7 +199,7 @@ describe('loaner registry actions', () => {
   })
 
   describe('fleet vehicle maintenance actions', () => {
-    const vehicle = (status: 'AVAILABLE' | 'ON_LOAN' | 'MAINTENANCE' | 'RETIRED', active = true) => ({
+    const vehicle = (status: 'AVAILABLE' | 'ON_LOAN' | 'MAINTENANCE' | 'RETIRED' | 'PREPARATION', active = true) => ({
       vehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', status, active },
     })
     const enabledIds = (record: ReturnType<typeof vehicle>) =>
@@ -208,6 +224,18 @@ describe('loaner registry actions', () => {
         true,
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleAvailable,
+          ENTITY_ACTION_IDS.loanerVehicleRetire,
+          ENTITY_ACTION_IDS.loanerVehicleRemove,
+        ],
+      ],
+      [
+        'PREPARATION',
+        true,
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleBook,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,

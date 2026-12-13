@@ -3,6 +3,10 @@ import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Button } from '@/components/ui/button'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
@@ -39,50 +43,41 @@ function UntilTodayNote({ meta }: { meta: WorkshopKpiReport['meta'] | undefined 
   )
 }
 
+const WORK_METRIC_HEADERS = [
+  'availableHours',
+  'clockedHours',
+  'soldHours',
+  'laborNetRevenueEur',
+  'partsNetRevenueEur',
+  'feesNetRevenueEur',
+  'utilisationPercent',
+  'productivityPercent',
+  'closedOrders',
+  'avgNetRevenuePerOrderEur',
+  'effectiveHourlyRateEur',
+  'revenuePerClockedHourEur',
+  'openLaborEntries',
+] as const
+
+/** Work performance only: one row per mechanic/period, the period sum last (labelled "Summe Zeitraum"). */
 export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTranslate): string {
   const headers = [
-    t('workshopKpi.csv.headers.dataType'),
     t('workshopKpi.csv.headers.mechanic'),
     t('workshopKpi.csv.headers.period'),
-    t('workshopKpi.csv.headers.availableHours'),
-    t('workshopKpi.csv.headers.clockedHours'),
-    t('workshopKpi.csv.headers.soldHours'),
-    t('workshopKpi.csv.headers.laborNetRevenueEur'),
-    t('workshopKpi.csv.headers.partsNetRevenueEur'),
-    t('workshopKpi.csv.headers.feesNetRevenueEur'),
-    t('workshopKpi.csv.headers.utilisationPercent'),
-    t('workshopKpi.csv.headers.productivityPercent'),
-    t('workshopKpi.csv.headers.closedOrders'),
-    t('workshopKpi.csv.headers.avgNetRevenuePerOrderEur'),
-    t('workshopKpi.csv.headers.effectiveHourlyRateEur'),
-    t('workshopKpi.csv.headers.revenuePerClockedHourEur'),
-    t('workshopKpi.csv.headers.openLaborEntries'),
-    t('workshopKpi.csv.headers.issuedCostEur'),
-    t('workshopKpi.csv.headers.averageStockValueEur'),
-    t('workshopKpi.csv.headers.turnover'),
-    t('workshopKpi.csv.headers.unvaluedStockItems'),
-    t('workshopKpi.csv.headers.sku'),
-    t('workshopKpi.csv.headers.article'),
-    t('workshopKpi.csv.headers.quantity'),
-    t('workshopKpi.csv.headers.stockValueEur'),
-    t('workshopKpi.csv.headers.daysSinceIssue'),
-    t('workshopKpi.csv.headers.siteTimezone'),
-    t('workshopKpi.csv.headers.grouping'),
-    t('workshopKpi.csv.headers.unassignedMechanics'),
+    t('workshopKpi.csv.headers.periodStart'),
+    t('workshopKpi.csv.headers.periodEnd'),
+    ...WORK_METRIC_HEADERS.map((key) => t(`workshopKpi.csv.headers.${key}`)),
   ]
-  const emptyWorkMetrics = ['', '', '', '', '', '', '', '', '', '', '', '', '']
-  const emptyTurnoverMetrics = ['', '', '', '']
-  const emptySlowMoverDetails = ['', '', '', '', '']
-  const dateRange = `${report.meta.from}–${report.meta.to}`
   const { rows: laborRows, totals: laborTotals } = splitKpiRows(report)
   const workRows = [...laborRows, ...(laborTotals ? [laborTotals] : [])].map((row) => [
-    t('workshopKpi.csv.rowTypes.workPerformance'),
     row === laborTotals
       ? t('workshopKpi.totalPeriod')
       : row.key === KPI_UNASSIGNED_ROW_KEY
         ? t('workshopKpi.unassignedRow.label')
         : (row.mechanic_name ?? ''),
     row.period,
+    row.period_start,
+    row.period_end,
     row.available_hours,
     row.clocked_hours,
     row.sold_hours,
@@ -96,54 +91,39 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     row.effective_hourly_rate ?? '',
     row.revenue_per_clocked_hour ?? '',
     String(row.open_labor_entry_count),
-    ...emptyTurnoverMetrics,
-    ...emptySlowMoverDetails,
-    '',
-    '',
-    '',
   ])
-  const turnoverRow = [
-    t('workshopKpi.csv.rowTypes.partsTurnover'),
-    '',
-    dateRange,
-    ...emptyWorkMetrics,
-    report.parts_turnover.issued_cost,
-    report.parts_turnover.average_stock_value ?? '',
-    report.parts_turnover.turnover ?? '',
-    String(report.parts_turnover.unvalued_stock_item_count),
-    ...emptySlowMoverDetails,
-    '',
-    '',
-    '',
-  ]
-  const slowMoverRows = report.parts_turnover.slow_movers.map((part) => [
-    t('workshopKpi.csv.rowTypes.slowMover'),
-    '',
-    dateRange,
-    ...emptyWorkMetrics,
-    ...emptyTurnoverMetrics,
-    part.sku,
-    part.name,
-    part.quantity_on_hand,
-    part.stock_value ?? '',
-    part.days_since_last_issue === null ? t('workshopKpi.never') : String(part.days_since_last_issue),
-    '',
-    '',
-    '',
-  ])
-  const reportInfoRow = [
-    t('workshopKpi.csv.rowTypes.reportInfo'),
-    '',
-    dateRange,
-    ...emptyWorkMetrics,
-    ...emptyTurnoverMetrics,
-    ...emptySlowMoverDetails,
-    report.meta.timezone,
-    report.meta.groupBy,
-    String(report.meta.unassigned_mechanic_count),
-  ]
+  return serializeCsv([headers, ...workRows])
+}
 
-  return serializeCsv([headers, ...workRows, turnoverRow, ...slowMoverRows, reportInfoRow])
+/** Stock only: the turnover figures (header + one row), a blank line, then one row per slow mover. */
+export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: ReportsTranslate): string {
+  const turnover = report.parts_turnover
+  const turnoverBlock = [
+    [
+      t('workshopKpi.csv.headers.issuedCostEur'),
+      t('workshopKpi.csv.headers.averageStockValueEur'),
+      t('workshopKpi.csv.headers.turnover'),
+      t('workshopKpi.csv.headers.unvaluedStockItems'),
+    ],
+    [turnover.issued_cost, turnover.average_stock_value ?? '', turnover.turnover ?? '', String(turnover.unvalued_stock_item_count)],
+  ]
+  const slowMoverBlock = [
+    [
+      t('workshopKpi.csv.headers.sku'),
+      t('workshopKpi.csv.headers.article'),
+      t('workshopKpi.csv.headers.quantity'),
+      t('workshopKpi.csv.headers.stockValueEur'),
+      t('workshopKpi.csv.headers.daysSinceIssue'),
+    ],
+    ...turnover.slow_movers.map((part) => [
+      part.sku,
+      part.name,
+      part.quantity_on_hand,
+      part.stock_value ?? '',
+      part.days_since_last_issue === null ? t('workshopKpi.never') : String(part.days_since_last_issue),
+    ]),
+  ]
+  return serializeCsv([...turnoverBlock, [], ...slowMoverBlock])
 }
 
 /** CSV of the matrix: one line per mechanic, one column per period plus the sums, for the chosen metric. */
@@ -190,12 +170,55 @@ function useKpiFilterState() {
   return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
 }
 
-function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatrixMetric) {
+/** File name carries the report info (site, range) that is no longer a data row in the CSV. */
+function kpiCsvFileName(kind: 'work' | 'stock', siteCode: string, report: WorkshopKpiReport): string {
+  const site = siteCode.replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
+  return ['workshop-kpis', kind, site, report.meta.from, report.meta.to].filter(Boolean).join('_') + '.csv'
+}
+
+function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatrixMetric, siteCode: string) {
   const { t } = useTranslation(['reports', 'common'])
-  return useCallback(() => {
-    if (!report) return
-    downloadCsv(serializeKpiExport(report, metric, t), 'workshop-kpis.csv')
-  }, [report, metric, t])
+  const exportWork = useCallback(() => {
+    if (report) downloadCsv(serializeKpiExport(report, metric, t), kpiCsvFileName('work', siteCode, report))
+  }, [report, metric, siteCode, t])
+  const exportStock = useCallback(() => {
+    if (report) downloadCsv(serializeWorkshopKpiStockCsv(report, t), kpiCsvFileName('stock', siteCode, report))
+  }, [report, siteCode, t])
+  const { t: reportsT } = useTranslation('reports')
+  const access = useActionAccess()
+  const actions = createWorkshopKpiExportActions(reportsT)
+  // Cmd+K opens the page with `?action=<id>`; wait for access and the report, then run it with the page button's gate.
+  useActionParamDispatch((actionId) => {
+    const action = [actions.exportWork, actions.exportStock].find((item) => item.id === actionId)
+    if (!action) return false
+    if (!access.ready || !report) return false
+    if (action.isAllowed(access)) (action === actions.exportWork ? exportWork : exportStock)()
+    return true
+  })
+  return { exportWork, exportStock }
+}
+
+function KpiExportMenu({ disabled, onExportWork, onExportStock }: { disabled: boolean; onExportWork: () => void; onExportStock: () => void }) {
+  const { t } = useTranslation('reports')
+  const actions = createWorkshopKpiExportActions(t)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button disabled={disabled}>
+          <Download className="mr-2 h-4 w-4" />
+          {t('workshopKpi.exportCsv')}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem className="min-h-11" data-action-id={actions.exportWork.id} onSelect={onExportWork}>
+          {t('workshopKpi.exportWork')}
+        </DropdownMenuItem>
+        <DropdownMenuItem className="min-h-11" data-action-id={actions.exportStock.id} onSelect={onExportStock}>
+          {t('workshopKpi.exportStock')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 export default function WorkshopKpiReportsPage() {
@@ -210,7 +233,8 @@ export default function WorkshopKpiReportsPage() {
   const report = useWorkshopKpiReport(kpiFilters(selectedSiteId, from, to, groupBy, period))
   const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
-  const exportCsv = useKpiCsvExport(report.data, matrixMetric)
+  const siteCode = sites.find((site) => site.id === selectedSiteId)?.code ?? ''
+  const { exportWork, exportStock } = useKpiCsvExport(report.data, matrixMetric, siteCode)
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
@@ -219,10 +243,7 @@ export default function WorkshopKpiReportsPage() {
         title={t('workshopKpi.pageTitle')}
         description={t('workshopKpi.pageDescription')}
         actions={
-          <Button onClick={exportCsv} disabled={!report.data}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('workshopKpi.exportCsv')}
-          </Button>
+          <KpiExportMenu disabled={!report.data} onExportWork={exportWork} onExportStock={exportStock} />
         }
       />
       <KpiFilters

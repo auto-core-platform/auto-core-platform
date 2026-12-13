@@ -55,8 +55,10 @@ describe('Gewährleistung-due cursor helpers', () => {
   });
 
   it('WHEN the window changes THEN the filter context changes', () => {
-    expect(gewaehrleistungDueFilterContext({ endsWithinDays: 30 })).not.toEqual(
-      gewaehrleistungDueFilterContext({ endsWithinDays: 60 }),
+    expect(
+      gewaehrleistungDueFilterContext({ endsWithinDays: 30 }, ['s-1']),
+    ).not.toEqual(
+      gewaehrleistungDueFilterContext({ endsWithinDays: 60 }, ['s-1']),
     );
   });
 
@@ -64,13 +66,13 @@ describe('Gewährleistung-due cursor helpers', () => {
     // 23:30 UTC on 2026-12-31 is already 2027-01-01 in Vienna.
     const where = buildGewaehrleistungDueCursorWhere(
       't-1',
-      's-1',
+      ['s-1'],
       { endsWithinDays: 30 },
       new Date('2026-12-31T23:30:00.000Z'),
     );
     expect(where).toMatchObject({
       tenant_id: 't-1',
-      site_id: 's-1',
+      site_id: { in: ['s-1'] },
       status: 'INVOICED',
       buyer_is_consumer: true,
       gewaehrleistung_ends_on: {
@@ -83,7 +85,7 @@ describe('Gewährleistung-due cursor helpers', () => {
   it('WHEN the expired view is selected THEN the where covers the last 30 days up to yesterday', () => {
     const where = buildGewaehrleistungDueCursorWhere(
       't-1',
-      's-1',
+      ['s-1'],
       { expiredWithinDays: 30 },
       new Date('2026-12-06T10:00:00.000Z'),
     );
@@ -94,7 +96,22 @@ describe('Gewährleistung-due cursor helpers', () => {
       },
     });
     expect(
-      gewaehrleistungDueFilterContext({ expiredWithinDays: 30 }),
-    ).not.toEqual(gewaehrleistungDueFilterContext({ endsWithinDays: 30 }));
+      gewaehrleistungDueFilterContext({ expiredWithinDays: 30 }, ['s-1']),
+    ).not.toEqual(
+      gewaehrleistungDueFilterContext({ endsWithinDays: 30 }, ['s-1']),
+    );
+  });
+
+  it('WHEN the site filter changes THEN the filter context changes and a sale site is the only site rule', () => {
+    expect(
+      gewaehrleistungDueFilterContext({ endsWithinDays: 30 }, ['s-1']),
+    ).not.toEqual(
+      gewaehrleistungDueFilterContext({ endsWithinDays: 30 }, ['s-1', 's-2']),
+    );
+    const where = buildGewaehrleistungDueCursorWhere('t-1', ['s-1', 's-2'], {
+      endsWithinDays: 30,
+    });
+    expect(where.site_id).toEqual({ in: ['s-1', 's-2'] });
+    expect(where.vehicle).toEqual({ is: { tenant_id: 't-1' } });
   });
 });

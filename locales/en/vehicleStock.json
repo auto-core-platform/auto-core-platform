@@ -35,7 +35,7 @@
       "mileage": "km",
       "kind": "Type",
       "reservedFor": "Reserved for",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "openRecallBadge": "Recall open",
     "standingDaysUnit": "{{count}} d",
@@ -63,8 +63,8 @@
     "since": "since {{date}}",
     "noReceivedAt": "Not received",
     "margin": "Margin",
-    "location": "Location",
-    "noLocation": "No location",
+    "location": "Parking spot",
+    "noLocation": "No parking spot",
     "plate": "Plate",
     "noPlate": "No plate",
     "kind": "Type",
@@ -95,6 +95,10 @@
     "ledger": "Ledger",
     "noLedger": "No ledger entries yet.",
     "ledgerType": "Type",
+    "ledgerDate": "Date",
+    "ledgerReceipt": "Document",
+    "ledgerTotal": "Cost basis",
+    "ledgerTypes": {"PURCHASE": "Purchase", "WORKSHOP_COST": "Workshop cost", "ADJUSTMENT": "Adjustment", "SALE": "Sale"},
     "ledgerAmount": "Amount",
     "saveFailed": "Failed to save",
     "prepFailed": "Failed to start stock prep",
@@ -169,8 +173,18 @@
     "receiveFailed": "Receive failed",
     "saveFailed": "Failed to save",
     "selectVendor": "Select vendor...",
+    "vendorSearch": "Search vendor...",
+    "vendorEmpty": "No vendor found",
+    "newVendor": "New vendor",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "missingHint": "Required to save: {{fields}}",
+    "leave": {
+      "title": "Leave this page?",
+      "body": "Your input is not saved and will be lost.",
+      "stay": "Stay",
+      "discard": "Leave"
+    },
     "registration": {
       "title": "Registration",
       "firstRegistration": "First registration",
@@ -199,6 +213,15 @@
       "confirm": "Overwrite and receive",
       "cancel": "Cancel"
     }
+  },
+  "seller": {
+    "label": "Salesperson",
+    "none": "No salesperson",
+    "all": "All salespeople",
+    "unknown": "Unknown salesperson",
+    "totalsTitle": "By salesperson",
+    "totalsLine_one": "{{count}} sale · Gross margin {{margin}} · Net {{net}}",
+    "totalsLine_other": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
   },
   "sale": {
     "title": "Vehicle sale",
@@ -241,6 +264,8 @@
     },
     "warranty": {
       "consumerBuyer": "Buyer is a consumer",
+      "firstRegistrationLabel": "Enter first registration",
+      "firstRegistrationSaveError": "Could not save first registration",
       "shorteningNegotiated": "Shortening was explicitly agreed",
       "note": "Warranty note",
       "optionalTitle": "Voluntary guarantee (optional)",
@@ -301,11 +326,11 @@
     }
   },
   "reports": {
-    "title": "Vehicle stock reports",
+    "title": "Vehicle reports",
     "description": "Stock age and gross margin for dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
-    "tabsAria": "Vehicle stock reports",
+    "tabsAria": "Vehicle reports",
     "ageTab": "Stock age",
     "marginTab": "Gross margin",
     "filtersAll": "All",
@@ -313,6 +338,8 @@
     "stockStatusAll": "All statuses",
     "from": "From",
     "to": "To",
+    "rangeFromAfterTo": "“From” is after “To”",
+    "rangeEmpty": "Pick a date",
     "page": "Page",
     "of": "of",
     "roles": {
@@ -322,8 +349,8 @@
       "UNKNOWN": "Unknown"
     },
     "taxMode": {
-      "margin": "Margin",
-      "standard": "Standard"
+      "margin": "Margin scheme",
+      "standard": "Standard rate"
     },
     "ageBuckets": {
       "0_30": "0–30 days",
@@ -331,7 +358,8 @@
       "61_90": "61–90 days",
       "91_180": "91–180 days",
       "over_180": "Over 180 days",
-      "over_90": "Over 90 days"
+      "over_90": "Slow movers > 90 days",
+      "missing_date": "Date missing"
     },
     "stockStatus": {
       "IN_STOCK": "In stock",
@@ -346,6 +374,8 @@
       "retry": "Try again"
     },
     "empty": "No vehicles for this selection.",
+    "emptyMargin": "No invoiced sales in this period.",
+    "resetFilters": "Reset filters",
     "paginationPrev": "Previous",
     "paginationNext": "Next",
     "pageSummary": "Page {{page}} of {{total}}",
@@ -382,19 +412,20 @@
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
       "calcProfit": "Calc. gross profit",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "marginTable": {
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
       "buyer": "Buyer",
+      "seller": "Salesperson",
       "vehicle": "Vehicle",
       "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",
       "grossMargin": "Gross margin",
-      "grossMarginPercent": "Gross margin %",
+      "grossMarginPercent": "Gross margin % of sales",
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },
@@ -410,11 +441,12 @@
       "plate": "Plate",
       "role": "Inventory role",
       "status": "Status",
+      "stockInDate": "Stocked on",
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
       "calcProfitEur": "Calc. gross profit (EUR)",
-      "location": "Location"
+      "location": "Parking spot"
     },
     "csvMargin": {
       "invoiceDate": "Invoice date",
@@ -422,13 +454,14 @@
       "make": "Make",
       "model": "Model",
       "year": "Year",
+      "seller": "Salesperson",
       "role": "Inventory role",
       "netSaleEur": "Net sale price (EUR)",
       "costBasisEur": "Cost basis (EUR)",
       "grossMarginEur": "Gross margin (EUR)",
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
-      "marginTaxation": "Margin taxation"
+      "marginTaxation": "Taxation"
     },
     "site": "Site",
     "siteAll": "All my sites",

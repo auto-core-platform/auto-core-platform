@@ -1,5 +1,5 @@
 import type { Access } from '@/access/access'
-import { useEffect, type ComponentProps, type MouseEvent } from 'react'
+import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -9,10 +9,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
+import { MarginSellerTotals } from './MarginSellerTotals'
+import { SellerSelect } from './SellerSelect'
+import { useSellerEmployees } from './useVehicleSaleSeller'
 import type { ReportSort, ReportSortDirection } from './vehicle-stock-report-sort'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { toast } from 'sonner'
+import { yearToDateInputRange } from '@/lib/date-utils'
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
 import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
@@ -28,6 +32,7 @@ import {
   type VehicleStockReportsActionRecord,
 } from '@/features/actions/vehicle-stock-reports-actions'
 import { DateField } from '@/components/ui/date-field'
+import { useMarginRange, type MarginRangeError } from './use-margin-range'
 
 type ReportTab = VehicleStockReportTab
 
@@ -45,6 +50,11 @@ function inventoryRoleLabel(role: string | null, t: ReportsTranslate) {
   return role
 }
 
+function stockStatusLabel(status: string | null, t: ReportsTranslate) {
+  if (!status) return ''
+  return t(`reports.stockStatus.${status}` as 'reports.stockStatus.IN_STOCK', { defaultValue: status })
+}
+
 function marginTaxLabel(marginTaxed: boolean, t: ReportsTranslate) {
   return marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 }
@@ -58,6 +68,7 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
     t('reports.csvAge.plate'),
     t('reports.csvAge.role'),
     t('reports.csvAge.status'),
+    t('reports.csvAge.stockInDate'),
     t('reports.csvAge.daysInStock'),
     t('reports.csvAge.costBasisEur'),
     t('reports.csvAge.askingPriceEur'),
@@ -66,7 +77,7 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
   ]
   const body = rows.map((row) => [
     row.make, row.model, String(row.year), row.vin ?? '', row.plate ?? '', inventoryRoleLabel(row.inventory_role, t),
-    row.stock_status ?? '', row.days_in_stock === null ? '' : String(row.days_in_stock),
+    stockStatusLabel(row.stock_status, t), row.stock_in_date ? formatDate(row.stock_in_date) : '', row.days_in_stock === null ? '' : String(row.days_in_stock),
     csvAmount(row.cost_basis), csvAmount(row.asking_price), csvAmount(row.calculated_profit), row.location ?? '',
   ])
   return serializeCsv([header, ...body])
@@ -79,6 +90,7 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
     t('reports.csvMargin.make'),
     t('reports.csvMargin.model'),
     t('reports.csvMargin.year'),
+    t('reports.csvMargin.seller'),
     t('reports.csvMargin.role'),
     t('reports.csvMargin.netSaleEur'),
     t('reports.csvMargin.costBasisEur'),
@@ -89,7 +101,7 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
   ]
   const body = rows.map((row) => [
     formatDate(row.invoice_date), row.sale_number, row.make, row.model,
-    String(row.year), inventoryRoleLabel(row.inventory_role, t), csvAmount(row.sale_price),
+    String(row.year), row.seller_name ?? '', inventoryRoleLabel(row.inventory_role, t), csvAmount(row.sale_price),
     csvAmount(row.cost_basis_snapshot), csvAmount(row.gross_margin_eur),
     csvAmount(row.gross_margin_percent), row.days_to_sell === null ? '' : String(row.days_to_sell),
     marginTaxLabel(row.margin_taxed, t),
@@ -124,6 +136,10 @@ async function exportReportCsv(
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
+function allCount(counts: Record<string, number> | undefined): number {
+  return Object.values(counts ?? {}).reduce((sum, value) => sum + value, 0)
+}
+
 function AgeBucketButtons({ actions, record, runContext, access, bucket, summary, failed, emDash }: {
   actions: ReportActions['buckets']
   record: VehicleStockReportsActionRecord
@@ -137,8 +153,9 @@ function AgeBucketButtons({ actions, record, runContext, access, bucket, summary
   return actions.map((action, index) => {
     const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
     const count = failed ? emDash : value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
+    const quickFilter = value === 'over_90' && bucket !== value ? 'border-warning text-warning' : undefined
     return (
-      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
+      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} className={quickFilter} label={`${action.label} (${count})`} />
     )
   })
 }
@@ -200,8 +217,9 @@ function roleLabel(role: string | null, t: ReportsTranslate) {
 
 function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
   return [
-    `${row.make} ${row.model} (${row.year})`, ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
-    roleLabel(row.inventory_role, t), row.stock_status ? t(`reports.stockStatus.${row.stock_status}` as 'reports.stockStatus.IN_STOCK', { defaultValue: row.stock_status }) : emDash,
+    <ReportLink key="vehicle" to={`/vehicle-stock/${row.id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
+    ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
+    roleLabel(row.inventory_role, t), stockStatusLabel(row.stock_status, t) || emDash,
     row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
     formatMoney(row.cost_basis),
     askingPriceCell(row, t, formatMoney),
@@ -210,7 +228,7 @@ function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatM
 }
 
 function marginPercentLabel(row: VehicleStockMarginReportRow, emDash: string) {
-  return row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 })
+  return row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
 function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
@@ -218,6 +236,7 @@ function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, f
     formatDate(row.invoice_date), ...siteParts,
     <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
     row.buyer_name,
+    row.seller_name ?? emDash,
     <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
     row.invoice_number
       ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
@@ -232,7 +251,7 @@ function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, f
 function marginCard(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
   return {
     title: `${row.make} ${row.model} (${row.year})`,
-    subtitle: [row.sale_number, row.buyer_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].join(' · '),
+    subtitle: [row.sale_number, row.buyer_name, row.seller_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].filter(Boolean).join(' · '),
     trailing: formatMoney(row.gross_margin_eur),
     trailingSub: marginPercentLabel(row, emDash),
   }
@@ -260,13 +279,14 @@ function buildMarginHeaders(t: ReportsTranslate, siteHeader: ReportHeader[]): Re
   ...siteHeader,
   { label: t('reports.marginTable.saleNumber') },
   { label: t('reports.marginTable.buyer') },
+  { label: t('reports.marginTable.seller') },
   { label: t('reports.marginTable.vehicle') },
   { label: t('reports.marginTable.invoiceNumber') },
   { label: t('reports.marginTable.role') },
   { label: t('reports.marginTable.netSale') },
   { label: t('reports.marginTable.costBasis') },
   { label: t('reports.marginTable.grossMargin'), sortField: 'gross_margin_eur' },
-  { label: t('reports.marginTable.grossMarginPercent'), sortField: 'gross_margin_percent' },
+  { label: t('reports.marginTable.grossMarginPercent'), sortField: 'gross_margin_percent', align: 'right' },
   { label: t('reports.marginTable.daysToSell') },
   { label: t('reports.marginTable.taxation') },
   ]
@@ -305,39 +325,48 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const { state: urlState, update } = useVehicleStockReportsUrlState()
-  const { tab, bucket, inventoryRole, stockStatus, page, from, to } = urlState
+  const { tab, bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
 
   const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch } = useReportSortSearch(tab, urlState, update)
+
+  const marginRange = useMarginRange(from, to, update)
+  const rangeInvalid = tab === 'margin' && marginRange.invalid
 
   const emDash = t('shared.emDash')
 
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, page, sortQuery, searchQuery })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery })
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
+  const hasNoRows = activeRows.length === 0 && !isLoading && !activeReport.isError
 
   const changeTab = (nextTab: ReportTab) => update({ tab: nextTab, page: 1, sort: '' })
 
   const totalPages = activeReport.data?.meta.pageCount ?? 0
-  const actionRecord = { tab, page, pageCount: totalPages }
+  const actionRecord = { tab, page, pageCount: totalPages, rangeInvalid }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
     exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
+    resetFilters: () => update(tab === 'age'
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', q: '', page: 1 }
+      : { ...yearToDateInputRange(), seller: 'ALL', page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
-  usePublishVehicleStockReportsRecord(tab, page, totalPages)
+  usePublishVehicleStockReportsRecord(tab, page, totalPages, rangeInvalid)
 
   const siteHeader: ReportHeader[] = scope.columnHeader(t('reports.site')).map((label) => ({ label }))
   const siteCell = (siteId: string | null) => scope.columnCell(siteId, emDash)
   const headerFor = tab === 'age' ? buildAgeHeaders : buildMarginHeaders
   const headers = headerFor(t, siteHeader)
 
-  const section: SectionBase = { headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
+  const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
+
+  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
 
   return (
     <div className="space-y-6">
@@ -362,21 +391,49 @@ export default function VehicleStockReportsPage() {
 
       {tab === 'age'
         ? <AgeSection base={section} ageReport={ageReport} filters={{ urlState, update, searchTerm, changeSearch, reportActions }} />
-        : <MarginSection {...section} marginReport={marginReport} from={from} to={to} update={update} />}
+        : <MarginSection {...section} marginReport={marginReport} range={marginRange} seller={seller} update={update} />}
 
-      <div className="flex items-center justify-between text-sm">
-        <span>{t('reports.pageSummary', { page, total: activeReport.isError ? emDash : totalPages })}</span>
-        <div className="flex gap-2">
-          <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
-          <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
-        </div>
+      <ReportFooter
+        hidden={rangeInvalid || hasNoRows}
+        page={page}
+        pageCount={activeReport.isError ? emDash : totalPages}
+        t={t}
+        reportActions={reportActions}
+        actionRecord={actionRecord}
+        actionContext={actionContext}
+        access={access}
+      />
+    </div>
+  )
+}
+
+type ReportActionsProps = Pick<ReturnType<typeof useVehicleStockReportsActions>, 'access'> & {
+  reportActions: ReturnType<typeof useVehicleStockReportsActions>['actions']
+  actionRecord: { tab: ReportTab; page: number; pageCount: number; rangeInvalid: boolean }
+  actionContext: VehicleStockReportsActionContext
+}
+
+/** Page switcher below the report; hidden while the margin date range is invalid or there are no rows. */
+function ReportFooter({ hidden, page, pageCount, t, reportActions, actionRecord, actionContext, access }: ReportActionsProps & {
+  hidden: boolean
+  page: number
+  pageCount: number | string
+  t: ReportsTranslate
+}) {
+  if (hidden) return null
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <span>{t('reports.pageSummary', { page, total: pageCount })}</span>
+      <div className="flex gap-2">
+        <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
+        <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
       </div>
-      {activeRows.length === 0 && !isLoading && !activeReport.isError ? <ReportEmptyState searching={searching} /> : null}
     </div>
   )
 }
 
 type SectionBase = {
+  emptyState: ReactNode
   t: ReportsTranslate
   headers: ReportHeader[]
   formatMoney: (value: string | null) => string
@@ -419,7 +476,7 @@ function AgeFilterBar({ base, ageReport, filters }: {
   const { bucket, inventoryRole, stockStatus } = urlState
   return (
       <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
-        <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
+        <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} label={`${reportActions.bucketAll.label} (${ageReport.isError ? emDash : allCount(ageReport.data?.summary.bucket_counts)})`} />
         <ReportSearchField value={searchTerm} onChange={changeSearch} />
         <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} failed={ageReport.isError} emDash={emDash} />
         <AgeSelects t={t} inventoryRole={inventoryRole} stockStatus={stockStatus} update={update} />
@@ -432,7 +489,7 @@ function AgeSection({ base, ageReport, filters }: {
   ageReport: ReturnType<typeof useVehicleStockReportQueries>['ageReport']
   filters: AgeFilterState
 }) {
-  const { t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
+  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
   const ageRows = ageReport.data?.data ?? []
   const table = ageTable(ageRows, t, formatMoney, emDash, siteCell)
   return (
@@ -441,6 +498,7 @@ function AgeSection({ base, ageReport, filters }: {
       <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} />
       <GuardedReportTable
         query={ageReport}
+        emptyState={emptyState}
         loading={loading}
         headers={headers}
         sort={sort}
@@ -460,22 +518,65 @@ function CalcProfitLine({ report, t, formatMoney }: { report: { isError: boolean
   return <p className="text-sm text-muted-foreground">{calcProfitSummary(report.data, t, formatMoney)}</p>
 }
 
-function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport, from, to, update }: SectionBase & {
+function MarginSellerFilter({ seller, update }: { seller: string; update: ReportUpdate }) {
+  const { t } = useTranslation('vehicleStock')
+  const employees = useSellerEmployees()
+  return (
+    <label className="grid gap-1 text-sm">{t('seller.label')}
+      <SellerSelect
+        employees={employees}
+        value={seller === 'ALL' ? null : seller}
+        onChange={(next) => update({ seller: next ?? 'ALL', page: 1 })}
+        emptyLabel={t('seller.all')}
+        label={t('seller.label')}
+      />
+    </label>
+  )
+}
+
+function MarginRangeField({ field, range, t }: { field: 'from' | 'to'; range: ReturnType<typeof useMarginRange>; t: ReportsTranslate }) {
+  const error: MarginRangeError | undefined = range.errors[field]
+  const errorId = `margin-range-${field}-error`
+  return (
+    <div className="grid gap-1">
+      <label className="grid gap-1 text-sm">{t(`reports.${field}`)}
+        <DateField aria-label={t(`reports.${field}`)} value={range.draft[field]} onChange={(next) => range.change(field, next)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} />
+      </label>
+      {error ? <span id={errorId} role="alert" className="text-sm text-destructive">{error === 'rangeEmpty' ? t('reports.rangeEmpty') : t('reports.rangeFromAfterTo')}</span> : null}
+    </div>
+  )
+}
+
+function MarginSection({ t, range, seller, update, marginReport, ...results }: SectionBase & {
   marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
-  from: string
-  to: string
+  range: ReturnType<typeof useMarginRange>
+  seller: string
   update: ReportUpdate
 }) {
-  const marginRows = marginReport.data?.data ?? []
   return (
     <>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm">{t('reports.from')}<DateField aria-label={t('reports.from')} value={from} onChange={(next) => { if (next) update({ from: next, page: 1 }) }} /></label>
-        <label className="grid gap-1 text-sm">{t('reports.to')}<DateField aria-label={t('reports.to')} value={to} onChange={(next) => { if (next) update({ to: next, page: 1 }) }} /></label>
+      <div className="flex flex-wrap items-start gap-3">
+        <MarginRangeField field="from" range={range} t={t} />
+        <MarginRangeField field="to" range={range} t={t} />
+        <MarginSellerFilter seller={seller} update={update} />
       </div>
-      <MarginTotalsCard totals={marginReport.isError ? undefined : marginReport.data?.totals} formatMoney={formatMoney} />
+      {range.invalid ? null : <MarginResults t={t} marginReport={marginReport} {...results} />}
+    </>
+  )
+}
+
+function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, marginReport }: SectionBase & {
+  marginReport: ReturnType<typeof useVehicleStockReportQueries>['marginReport']
+}) {
+  const marginRows = marginReport.data?.data ?? []
+  const totals = marginReport.isError ? undefined : marginReport.data?.totals
+  return (
+    <>
+      <MarginTotalsCard totals={totals} formatMoney={formatMoney} />
+      <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}
+        emptyState={emptyState}
         loading={loading}
         headers={headers}
         sort={sort}
@@ -492,8 +593,9 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
 type ReportQuery = { isError: boolean; error: unknown; refetch: () => unknown }
 
 /** A failed load shows the error with retry instead of an empty table. */
-function GuardedReportTable({ query, ...props }: ComponentProps<typeof ReportTable> & { query: ReportQuery }) {
+function GuardedReportTable({ query, emptyState, ...props }: ComponentProps<typeof ReportTable> & { query: ReportQuery; emptyState: ReactNode }) {
   if (query.isError) return <ReportLoadError error={query.error} onRetry={() => void query.refetch()} />
+  if (!props.loading && props.rows.length === 0) return <>{emptyState}</>
   return <ReportTable {...props} />
 }
 

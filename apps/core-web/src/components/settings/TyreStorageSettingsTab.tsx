@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
 import {
   buildTyreSettingsPayload,
+  getSwapDayMonthMax,
   getTyreSettingsErrors,
   isStorageFeeInvalid,
   toTyreSettingsDraft,
@@ -25,12 +26,15 @@ function NumberField({
   label,
   draft,
   invalid,
+  monthMax,
   onChange,
 }: {
   field: TyreSettingsNumberField
   label: string
   draft: TyreSettingsDraft
   invalid: boolean
+  /** Set when the day does not exist in the chosen month. */
+  monthMax: number | null
   onChange: (field: TyreSettingsNumberField, value: string) => void
 }) {
   const { t } = useTranslation(['settings'])
@@ -50,7 +54,7 @@ function NumberField({
       />
       {invalid && (
         <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
-          {t('settings:tyreStorage.invalid')}
+          {monthMax === null ? t('settings:tyreStorage.invalid') : t('settings:tyreStorage.dayInvalid', { max: monthMax })}
         </p>
       )}
     </div>
@@ -116,6 +120,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
     field,
     draft,
     invalid: errors.includes(field),
+    monthMax: getSwapDayMonthMax(draft, field),
     onChange: setNumber,
   })
 

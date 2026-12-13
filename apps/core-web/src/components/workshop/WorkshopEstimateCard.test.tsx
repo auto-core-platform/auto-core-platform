@@ -353,6 +353,40 @@ describe('WorkshopEstimateCard', () => {
     ).toBeTruthy()
   })
 
+  it('disables sending a draft without lines, says why and jumps to task capture (AUT-1932)', () => {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    syncStore()
+    asMock(estimateApi.useWorkshopEstimateVersion).mockReturnValue({
+      data: { draft_preview: { lines: [], totals: { total_gross: '0.00' } } },
+      isLoading: false,
+    })
+    render(withClient(card('IN_PROGRESS', false)))
+
+    expect((screen.getByRole('button', { name: 'An Kunden senden' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Zuerst Arbeit oder Teile erfassen')).toBeTruthy()
+    const input = document.createElement('input')
+    input.id = 'order-new-task-input'
+    document.body.appendChild(input)
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Erfassung' }))
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
+  it('keeps sending enabled once the draft has a line', () => {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    syncStore()
+    asMock(estimateApi.useWorkshopEstimateVersion).mockReturnValue({
+      data: { draft_preview: { lines: [{ id: 'l1' }], totals: { total_gross: '10.00' } } },
+      isLoading: false,
+    })
+    render(withClient(card('IN_PROGRESS', false)))
+
+    expect((screen.getByRole('button', { name: 'An Kunden senden' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByTestId('estimate-no-lines-hint')).toBeNull()
+  })
+
   it('blocks customer send when zero-price or claimed-fitment lines are present', () => {
     store.versions = [DRAFT_V1]
     store.sendEnabled = true
@@ -568,7 +602,7 @@ describe('WorkshopEstimateCard', () => {
     expect(estimateApi.fetchWorkshopEstimatePdfError).toHaveBeenNthCalledWith(2, 'v1')
   })
 
-  it('shows a failed render with its safe message and still allows a retry', () => {
+  it('shows a translated failed-render message with a retry button', () => {
     store.versions = [
       sentVersion('v1', 1, {
         pdf_generated_at: null,
@@ -578,7 +612,9 @@ describe('WorkshopEstimateCard', () => {
     renderCard()
 
     const row = screen.getByTestId('estimate-version-1')
-    expect(within(row).getByRole('alert').textContent).toBe('PDF generation failed. Please try again or contact support.')
+    expect(within(row).getByRole('alert').textContent).toContain('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
+    expect(within(row).queryByText(/PDF generation failed/)).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy()
     expect(within(row).getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
   })
 })

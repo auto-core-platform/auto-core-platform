@@ -94,6 +94,8 @@
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Fahrzeug",
+    "addVehiclePalette": "Fahrzeug anlegen",
+    "addVehicleKeywords": "anlegen neu neues hinzufügen hinzu erfassen",
     "noVehicleForService": "Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.",
     "tabs": {
       "activity": "Verlauf",
@@ -106,7 +108,7 @@
     },
     "contactInformation": "Kontaktdaten",
     "invoiceHint": "Rechnungen werden aus Kundenaufträgen erstellt.",
-    "idLabel": "ID: {{id}}",
+    "phoneLabel": "Tel.: {{phone}}",
     "notAvailable": "k. A.",
     "selectVehicleTitle": "Fahrzeug wählen",
     "vehicleSummary": "FIN: {{vin}} | Kennzeichen: {{plate}}",

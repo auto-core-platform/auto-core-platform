@@ -45,6 +45,7 @@ import {
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
+import { assertTyreSetInput, normalizeTyreSetLabel } from './tyre-set-input.js';
 import {
   DUE_FOR_SWAP_CSV_HEADER,
   dueForSwapCsvLine,
@@ -511,6 +512,7 @@ export class TyreStorageService {
     }
 
     const now = this.clock.now();
+    assertTyreSetInput(dto, now);
     const planned =
       dto.plannedSwapOn != null
         ? new Date(dto.plannedSwapOn)
@@ -636,6 +638,7 @@ export class TyreStorageService {
     if (dto.vehicleId) {
       await this.assertVehicle(tenantId, dto.vehicleId, existing.customer_id);
     }
+    assertTyreSetInput(dto, this.clock.now());
     const settings = await this.ensureSettings(tenantId);
     const season = dto.season ?? existing.season;
     const planned =
@@ -651,7 +654,10 @@ export class TyreStorageService {
       where: { id },
       data: {
         vehicle_id: dto.vehicleId === undefined ? undefined : dto.vehicleId,
-        label: dto.label,
+        label:
+          dto.label === undefined
+            ? undefined
+            : normalizeTyreSetLabel(dto.label),
         season: dto.season,
         tyre_count: dto.tyreCount,
         rim_type: dto.rimType,
@@ -911,6 +917,11 @@ export class TyreStorageService {
       draft.toLocationId,
       draft.occurredAt,
     );
+    const nextPlannedSwapOn = await this.nextPlannedSwapOnForEvent(
+      tenantId,
+      set,
+      draft,
+    );
     const nextBinLabel =
       (draft.eventType === 'CHECK_IN' || draft.eventType === 'MOVED') &&
       dto.binLabel !== undefined
@@ -929,6 +940,9 @@ export class TyreStorageService {
         status: patch.status,
         location_id: patch.location_id,
         stored_since: patch.stored_since,
+        ...(nextPlannedSwapOn !== undefined
+          ? { planned_swap_on: nextPlannedSwapOn }
+          : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
           ? summarizeTyreSetWheels(draft.wheels)
@@ -942,6 +956,22 @@ export class TyreStorageService {
         message: 'Tyre set status changed concurrently. Please refresh.',
       });
     }
+  }
+
+  /** Check-out and re-check-in replace a stale swap date with the next one. */
+  private async nextPlannedSwapOnForEvent(
+    tenantId: string,
+    set: Pick<TyreSet, 'status' | 'season'>,
+    draft: Pick<LocationEventDraft, 'eventType' | 'occurredAt'>,
+  ): Promise<Date | null | undefined> {
+    const refreshes =
+      draft.eventType === 'CHECK_OUT' ||
+      (draft.eventType === 'CHECK_IN' && set.status === 'ON_VEHICLE');
+    if (!refreshes) return undefined;
+    const settings = await this.ensureSettings(tenantId);
+    const now = this.clock.now();
+    const asOf = draft.occurredAt > now ? draft.occurredAt : now;
+    return derivePlannedSwapOn(set.season, settings, asOf);
   }
 
   private async writeEventMeasurement(
@@ -1008,9 +1038,10 @@ export class TyreStorageService {
   private assertSwapDay(month: number, day: number, label: string): void {
     const probe = new Date(Date.UTC(2024, month - 1, day));
     if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
-      throw new UnprocessableEntityException(
-        `Invalid ${label} swap day for the given month.`,
-      );
+      throw new UnprocessableEntityException({
+        code: 'TYRE_SWAP_DAY_INVALID',
+        message: `Invalid ${label} swap day for the given month.`,
+      });
     }
   }
 
@@ -1251,7 +1282,7 @@ function buildTyreSetCreateData(
     vehicle_id: dto.vehicleId ?? null,
     site_id: ctx.siteId,
     location_id: dto.locationId ?? null,
-    label: dto.label,
+    label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
     tyre_count: dto.tyreCount ?? 4,
     rim_type: dto.rimType ?? 'NONE',

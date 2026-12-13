@@ -186,9 +186,11 @@
       "customers": "Customers",
       "vendors": "Vendors",
       "vehicles": "Vehicles",
+      "gewaehrleistung-due": "Warranty ending",
       "pickerl-due": "Pickerl due"
     },
     "fields": {
+      "warrantyEnds": "Ends on",
       "orderNumber": "Order No.",
       "orderNumberShort": "Order #",
       "customer": "Customer",

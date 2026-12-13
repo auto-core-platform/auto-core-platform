@@ -21,6 +21,8 @@ import type {
 import { joinParts } from './search-format.js';
 
 const TEXT_KINDS = new Set(['number', 'plate', 'name']);
+// Matches the vendor list search: part of the e-mail (domain) is found from 4 chars.
+const EMAIL_CONTAINS_MIN_LENGTH = 4;
 const SELECT = {
   id: true,
   name: true,
@@ -63,7 +65,7 @@ function matchWhere(
     nameWhere(query, tier),
     { account_number: tierFilter(tier, query.text) },
   ];
-  if (tier !== 'contains') {
+  if (tier !== 'contains' || query.text.length >= EMAIL_CONTAINS_MIN_LENGTH) {
     or.push({ email: tierFilter(tier, query.text) });
   }
   return { OR: or };

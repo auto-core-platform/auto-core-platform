@@ -81,7 +81,9 @@ export const createMockVehicle = (overrides: Partial<MockVehicle> = {}): MockVeh
   ...overrides,
 });
 
-export const createMockVehicleListItem = (overrides: Partial<MockVehicle & { customer: Partial<MockCustomer> }> = {}) => ({
+export const createMockVehicleListItem = (
+  overrides: Partial<Omit<MockVehicle, 'plate'> & { plate: string | null; vin: string | null; customer: Partial<MockCustomer> | null }> = {},
+) => ({
   id: 'veh-list-123',
   make: 'Toyota',
   model: 'Corolla',
@@ -203,7 +205,7 @@ export type MockCustomerVehicleParty = {
   valid_to: string | null;
   source: string;
   is_active: boolean;
-  vehicle: { id: string; make: string; model: string; plate: string | null };
+  vehicle: { id: string; make: string; model: string; plate: string | null; vin?: string | null };
 };
 
 type MockCustomerDetailResponse = MockCustomer & {
@@ -716,6 +718,10 @@ export const createMockStockTransfer = (
   rejectReason: null,
   cancelReason: null,
   returnReason: null,
+  note: null,
+  neededBy: null,
+  workshopOrderId: null,
+  workshopOrderNumber: null,
   createdAt: '2026-09-17T10:00:00.000Z',
   updatedAt: '2026-09-17T10:00:00.000Z',
   lines: [
@@ -1155,6 +1161,7 @@ export const createMockInventoryCount = (
   description: null,
   scope: 'SITE',
   rootLocationId: null,
+  rootLocationCode: null,
   itemIds: [],
   effectiveDate: '2026-12-05',
   blindCount: false,
@@ -1237,6 +1244,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
 
 export type MockInvoiceDraftItem = {
   id: string
+  sku?: string | null
   description: string
   quantity: string
   unit_price: string
@@ -1246,9 +1254,11 @@ export type MockInvoiceDraftItem = {
 
 /** A DRAFT sales invoice as the editor loads it (`/api/sales/invoices/:id`). */
 export const createMockInvoiceDraft = (
-  overrides: Partial<{ id: string; items: MockInvoiceDraftItem[] }> = {},
+  overrides: Partial<{ id: string; draft_number: string; items: MockInvoiceDraftItem[] }> = {},
 ) => ({
   id: 'inv-draft-1',
+  invoice_number: null,
+  draft_number: 'RE-D-1',
   status: 'DRAFT',
   sales_order_id: 'so-draft-1',
   customer_id: 'cust-draft-1',

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { usePurchaseVendors } from './use-purchase-vendors'
+import { PurchaseVendorPicker } from './PurchaseVendorPicker'
 import {
   useCreateVehiclePurchase,
   useUpdateVehiclePurchase,
@@ -18,11 +18,11 @@ import {
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { executeEntityAction } from '@/features/actions/entity-action'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+import { normalizeApiError } from '@/api/api-error'
 import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
@@ -34,7 +34,14 @@ import {
   type PurchaseRegistrationForm,
 } from './PurchaseRegistrationFields'
 import { PurchaseFieldError } from './PurchaseFieldError'
-import { purchaseFieldA11y, toPurchaseIdentity, validatePurchaseIdentity } from './purchase-validation'
+import {
+  purchaseFieldA11y,
+  toPurchaseIdentity,
+  validatePurchaseIdentity,
+} from './purchase-validation'
+import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
+import { usePurchaseRequiredState } from './use-purchase-required-state'
+import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
@@ -138,8 +145,8 @@ export default function VehiclePurchasePage() {
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
   const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
-  const vendors = usePurchaseVendors(form.vendor_id)
   const [customer, setCustomer] = useState<Customer | null>(null)
+  const [priceError, setPriceError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const lastSavedSerialized = useRef<string | null>(null)
 
@@ -158,6 +165,14 @@ export default function VehiclePurchasePage() {
   const payload = useMemo(() => toPayload(form), [form])
   const identityErrors = useMemo(() => validatePurchaseIdentity(form), [form])
   const isDraft = !existing || existing.status === 'DRAFT'
+  const { missingHint, hasUnsaved } = usePurchaseRequiredState(
+    form,
+    emptyForm,
+    isDraft,
+    saveStatus,
+    !payload || Boolean(vinInStockId),
+  )
+  const leaveGuard = usePurchaseLeaveGuard(hasUnsaved)
 
   useEffect(() => {
     if (!isDraft || !payload || vinInStockId) return
@@ -186,7 +201,10 @@ export default function VehiclePurchasePage() {
             setSaveStatus('idle')
           } else {
             setSaveStatus('error')
-            toast.error(getErrorMessage(error, t('purchase.saveFailed')))
+            const message = getErrorMessage(error, t('purchase.saveFailed'))
+            const atPrice = normalizeApiError(error)?.violations.some((v) => v.field === 'purchase_price')
+            if (atPrice) setPriceError(message)
+            else toast.error(message)
           }
         }
       })()
@@ -226,7 +244,9 @@ export default function VehiclePurchasePage() {
             className="max-sm:min-h-11 max-sm:min-w-11"
             aria-label={t('purchase.backAria')}
             data-action-id={purchaseActions.back.id}
-            onClick={() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext)}
+            onClick={() =>
+              leaveGuard.leave(() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext))
+            }
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -244,19 +264,18 @@ export default function VehiclePurchasePage() {
             {saveStatus === 'saving' && <span className="text-sm text-muted-foreground">{t('shared.saving')}</span>}
             {saveStatus === 'saved' && <span className="text-sm text-success">{t('shared.saved')}</span>}
             {saveStatus === 'error' && <span className="text-sm text-destructive">{t('shared.saveFailed')}</span>}
-            <RegistryActionButton
+            <PurchaseReceiveAction
               action={purchaseActions.receive}
               record={purchaseRecord}
               runContext={purchaseRunContext}
               access={access}
-              variant="default"
-              showIcon={false}
-              whenUnavailable="disable"
-              className="max-sm:min-h-11"
+              missingHint={missingHint}
             />
           </>
         }
       />
+
+      <PurchaseMissingHint hint={missingHint} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">
@@ -266,10 +285,7 @@ export default function VehiclePurchasePage() {
             disabled={!isDraft}
             value={form.seller_type}
             onChange={(event) =>
-              setForm((current) => ({
-                ...current,
-                seller_type: event.target.value as PurchaseForm['seller_type'],
-              }))
+              setForm((current) => ({ ...current, seller_type: event.target.value as PurchaseForm['seller_type'] }))
             }
           >
             <option value="VENDOR">{t('purchase.sellerVendor')}</option>
@@ -277,28 +293,20 @@ export default function VehiclePurchasePage() {
           </select>
         </label>
         {form.seller_type === 'VENDOR' ? (
-          <label className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t('purchase.vendor')}</span>
-            <select
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base md:text-sm"
+          <div className="space-y-1 text-sm">
+            <span className="text-muted-foreground">{t('purchase.vendor')} *</span>
+            <PurchaseVendorPicker
               disabled={!isDraft}
+              required
               value={form.vendor_id}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, vendor_id: event.target.value }))
-              }
-            >
-              <option value="">{t('purchase.selectVendor')}</option>
-              {vendors.map((vendor) => (
-                <option key={vendor.id} value={vendor.id}>
-                  {vendor.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(vendorId) => setForm((current) => ({ ...current, vendor_id: vendorId }))}
+            />
+          </div>
         ) : (
           <div className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t('purchase.privateSeller')}</span>
+            <span id="purchase-private-seller-label" className="text-muted-foreground">{t('purchase.privateSeller')} *</span>
             <CustomerSearch
+              labelledBy="purchase-private-seller-label"
               value={customer}
               onChange={(next) => {
                 setCustomer(next)
@@ -317,9 +325,10 @@ export default function VehiclePurchasePage() {
           errors={identityErrors}
         />
         <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.make')}</span>
+          <span className="text-muted-foreground">{t('purchase.make')} *</span>
           <Input
             disabled={!isDraft}
+            aria-required="true"
             {...purchaseFieldA11y(identityErrors, 'make')}
             value={form.make}
             onChange={(event) => setForm((current) => ({ ...current, make: event.target.value }))}
@@ -327,9 +336,10 @@ export default function VehiclePurchasePage() {
           <PurchaseFieldError field="make" errors={identityErrors} />
         </label>
         <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.model')}</span>
+          <span className="text-muted-foreground">{t('purchase.model')} *</span>
           <Input
             disabled={!isDraft}
+            aria-required="true"
             {...purchaseFieldA11y(identityErrors, 'model')}
             value={form.model}
             onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))}
@@ -368,15 +378,24 @@ export default function VehiclePurchasePage() {
           />
         </label>
         <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.purchasePrice')}</span>
+          <span className="text-muted-foreground">{t('purchase.purchasePrice')} *</span>
           <Input
             disabled={!isDraft}
             type="number"
+            aria-required="true"
             value={form.purchase_price}
-            onChange={(event) =>
+            aria-invalid={priceError ? true : undefined}
+            aria-describedby={priceError ? 'purchase-price-invalid' : undefined}
+            onChange={(event) => {
+              setPriceError(null)
               setForm((current) => ({ ...current, purchase_price: event.target.value }))
-            }
+            }}
           />
+          {priceError && (
+            <span id="purchase-price-invalid" role="alert" className="block text-sm text-destructive">
+              {priceError}
+            </span>
+          )}
         </label>
         <PurchaseRegistrationFields
           form={form}
@@ -384,6 +403,7 @@ export default function VehiclePurchasePage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
       </div>
+      <PurchaseLeaveDialog open={leaveGuard.dialogOpen} onCancel={leaveGuard.cancel} onDiscard={leaveGuard.discard} />
       <StockDataDiffDialog
         diffs={stockDiffs}
         onConfirm={() => void receive(purchaseId, true)}

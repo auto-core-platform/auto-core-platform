@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
+import AxeBuilder from '@axe-core/playwright'
 import { createMockListResponse } from './utils/mock-factories'
 
 /**
@@ -471,7 +472,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
     await expect(page.getByText(/Telefon · Max Berater/).first()).toBeVisible()
     await expect(page.getByRole('link', { name: '+43660111222' })).toBeVisible()
-    await expect(page.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen').first()).toBeVisible()
+    await expect(page.getByTestId('pickerl-no-consent-badge').first()).toBeVisible()
     await testInfo.attach('pickerl-due-contact-and-consent-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -511,7 +512,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(
-      consentedRow.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen'),
+      consentedRow.getByTestId('pickerl-no-consent-badge'),
     ).toBeVisible()
     await expect(consentedRow.getByRole('link', { name: '+43660111222' })).toHaveCount(0)
     await testInfo.attach('pickerl-due-consent-revoked-de', {
@@ -724,7 +725,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
 
     await page.goto('/vehicles/pickerl-due')
     const row = page.locator('tr', { hasText: 'W-GRANT-1' })
-    await expect(row.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen')).toBeVisible()
+    await expect(row.getByTestId('pickerl-no-consent-badge')).toBeVisible()
     await expect(row.getByRole('link', { name: '+43660555666' })).toHaveCount(0)
     await row.getByRole('button', { name: 'Kontakt erfassen' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
@@ -747,7 +748,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     expect(posted!.phone_consent_text_snapshot).toContain('telefonisch')
     expect(posted!.no_consent_reason).toBeUndefined()
     await expect(row.getByRole('link', { name: '+43660555666' })).toBeVisible()
-    await expect(row.getByText('Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen')).toHaveCount(0)
+    await expect(row.getByTestId('pickerl-no-consent-badge')).toHaveCount(0)
     await testInfo.attach('pickerl-contact-grant-consent-row-linked-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -793,7 +794,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
   })
 })
 
-test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
+test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () => {
   function localToday() {
     const now = new Date()
     const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -842,8 +843,9 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
     await expect(page.getByText(plate).first()).toBeVisible()
-    await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
+    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: `Neue Plakette eintragen · ${plate}` })).toBeVisible()
   }
 
   test('prefill and reason stay usable at 375px', async ({ page }, testInfo) => {
@@ -865,10 +867,18 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     })
   })
 
+  test('dialog title names the action and the plate (AUT-1818)', async ({ page }, testInfo) => {
+    await openRecordDialog(page, null)
+    await testInfo.attach('pickerl-record-dialog-title-plate-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('failed vehicle load shows no reason and the values stay editable', async ({ page }, testInfo) => {
     await openRecordDialog(page, null, 500)
     await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveCount(0)
-    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toBeEditable()
+    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toBeEnabled()
     await testInfo.attach('pickerl-record-suggestion-load-failed-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1063,7 +1073,7 @@ test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
 
 test.describe('Pickerl grace period (AUT-1809)', () => {
   const graceRows = [
-    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 },
+    { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', last_inspected_on: '2018-03-05', latest_valid_until: '2026-12-31', days_remaining: 25 },
     { id: 'v-soon', plate: 'G-482UA', status: 'DUE_SOON', due_month: '2027-01', latest_valid_until: '2027-05-31', days_remaining: 176 },
     { id: 'v-expired', plate: 'W-PK04', status: 'OVERDUE', due_month: '2026-07', latest_valid_until: '2026-11-30', days_remaining: null },
   ]
@@ -1088,6 +1098,7 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
               pickerl_due: {
                 status: row.status,
                 due_month: row.due_month,
+                last_inspected_on: row.last_inspected_on,
                 latest_valid_until: row.latest_valid_until,
                 days_remaining: row.days_remaining,
                 warnings: [],
@@ -1099,6 +1110,53 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
       })
     })
   }
+
+  test('dates show as TT.MM.JJJJ and due month as MM/JJJJ (AUT-1816, desktop and 375)', async ({ page }, testInfo) => {
+    await mockGraceList(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const row = page.locator('tr', { hasText: 'W-PK05' })
+    await expect(row).toContainText('08/2026')
+    await expect(row).toContainText('05.03.2018')
+    await expect(row).not.toContainText('2026-08')
+    await expect(row).not.toContainText('Mar 5, 2018')
+    await testInfo.attach('pickerl-due-date-formats-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const card = page.locator('li', { hasText: 'W-PK05' }).last()
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('08/2026')
+    await expect(card).not.toContainText('2026-08')
+    await card.scrollIntoViewIfNeeded()
+    await expect(card).toBeInViewport()
+    await testInfo.attach('pickerl-due-date-formats-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('EN: last inspection shows as DD/MM/YYYY and due month as MM/YYYY (AUT-1816)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => localStorage.setItem('acp:ui-language', 'en'))
+    await mockGraceList(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/vehicles/pickerl-due?filter_window=30')
+    await page.waitForLoadState('networkidle')
+    const row = page.locator('tr', { hasText: 'W-PK05' })
+    await expect(row).toContainText('05/03/2018')
+    await expect(row).toContainText('08/2026')
+    await expect(row).not.toContainText('05.03.2018')
+    await expect(row).not.toContainText('Mar 5, 2018')
+    await testInfo.attach('pickerl-due-date-formats-en-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 
   test('status filter offers "In Nachfrist" and sends status=IN_GRACE to the API', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -1137,4 +1195,112 @@ test.describe('Pickerl grace period (AUT-1809)', () => {
       await testInfo.attach('pickerl-due-grace-filter-de', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
+})
+
+test.describe('Pickerl due list: compact phone consent badge and filter (AUT-1819)', () => {
+  const consentRow = (id: string, plate: string, allowed: boolean) => ({
+    id,
+    make: 'Audi',
+    model: 'A4',
+    plate,
+    customer: { first_name: 'Anna', last_name: plate, phone: '+43660111222', type: 'PRIVATE' },
+    pickerl_due: { status: 'OVERDUE', due_month: '2026-01', warnings: [] },
+    phone_consent_allowed: allowed,
+    last_contacted_at: null,
+    last_contact_channel: null,
+    last_contact_by: null,
+  })
+
+  async function mockList(page: Page, seen: Array<string | null>) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due/export'), async (route) => {
+      seen.push(`export:${new URL(route.request().url()).searchParams.get('phoneConsent')}`)
+      await route.fulfill({ status: 200, contentType: 'text/csv', body: 'plate\n' })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.get('status') === 'UNKNOWN') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([], 0)) })
+      }
+      const filter = url.searchParams.get('phoneConsent')
+      seen.push(filter)
+      const all = [consentRow('v-yes', 'W-MIT-1', true), consentRow('v-no', 'W-OHNE-1', false)]
+      const rows = filter === 'yes' ? [all[0]] : filter === 'no' ? [all[1]] : all
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(rows, rows.length)) })
+    })
+  }
+
+  // The phone column is not part of the mobile card layout, so the row comparison is a desktop scenario.
+  for (const viewport of [{ name: 'desktop', width: 1280, height: 800 }]) {
+    test(`row without consent shows a one-line badge, keeps the row height and stays readable (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await mockList(page, [])
+      await page.goto('/vehicles/pickerl-due')
+      const without = page.getByRole('row').filter({ hasText: 'W-OHNE-1' })
+      const withConsent = page.getByRole('row').filter({ hasText: 'W-MIT-1' })
+      await expect(without.getByTestId('pickerl-no-consent-badge')).toHaveText(DE_VEHICLES.pickerlDue.noConsentBadge)
+      await expect(without.getByText('+43660111222')).toBeVisible()
+      await expect(withConsent.getByTestId('pickerl-no-consent-badge')).toHaveCount(0)
+
+      const heightWithout = (await without.boundingBox())?.height ?? 0
+      const heightWith = (await withConsent.boundingBox())?.height ?? 0
+      expect(Math.abs(heightWithout - heightWith)).toBeLessThanOrEqual(4)
+      // Only the phone cell is dimmed: plate and status keep full opacity.
+      await expect(without.getByText('W-OHNE-1').first()).not.toHaveClass(/opacity-/)
+
+      await without.getByTestId('pickerl-no-consent-badge').hover()
+      await expect(page.getByRole('tooltip').getByText(DE_VEHICLES.pickerlDue.noPhoneConsentHint)).toBeVisible()
+      await expect(page.getByRole('tooltip').getByText(DE_VEHICLES.pickerlDue.obtainConsentHint)).toBeVisible()
+      // Phone cell height is one line, like the cell with a tel: link (no wrap of the hint).
+      const phoneHeightWithout = (await without.getByTestId('pickerl-no-consent-badge').locator('xpath=ancestor::td[1]').boundingBox())?.height ?? 0
+      const phoneHeightWith = (await withConsent.getByRole('link', { name: '+43660111222' }).locator('xpath=ancestor::td[1]').boundingBox())?.height ?? 0
+      expect(Math.abs(phoneHeightWithout - phoneHeightWith)).toBeLessThanOrEqual(4)
+      await page.mouse.move(0, 0)
+      const contrast = await new AxeBuilder({ page }).include('table').withRules(['color-contrast']).analyze()
+      expect(contrast.violations).toEqual([])
+      await without.getByTestId('pickerl-no-consent-badge').hover()
+      await testInfo.attach(`pickerl-due-no-consent-badge-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
+  test(`filter Telefon-Einwilligung ja/nein sends phoneConsent to the list and the export (${viewport.name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    const seen: Array<string | null> = []
+    await mockList(page, seen)
+    await page.goto('/vehicles/pickerl-due')
+    await expect(page.getByText('W-OHNE-1', { exact: true }).first()).toBeVisible()
+
+    await page.getByRole('combobox', { name: DE_VEHICLES.pickerlDue.phoneConsentAria }).click()
+    await page.getByRole('option', { name: DE_VEHICLES.pickerlDue.phoneConsentYes }).click()
+    await expect(page.getByText('W-MIT-1', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('W-OHNE-1', { exact: true }).first()).toHaveCount(0)
+    expect(seen).toContain('yes')
+    await testInfo.attach(`pickerl-due-consent-filter-yes-de-${viewport.name}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: DE_VEHICLES.pickerlDue.exportCsv }).click()
+    await expect.poll(() => seen).toContain('export:yes')
+
+    await page.getByRole('combobox', { name: DE_VEHICLES.pickerlDue.phoneConsentAria }).click()
+    await page.getByRole('option', { name: DE_VEHICLES.pickerlDue.phoneConsentNo }).click()
+    const trigger = page.getByRole('combobox', { name: DE_VEHICLES.pickerlDue.phoneConsentAria })
+    await expect(trigger).toHaveText(DE_VEHICLES.pickerlDue.phoneConsentNo)
+    expect(await trigger.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(page.getByText('W-OHNE-1', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('W-MIT-1', { exact: true }).first()).toHaveCount(0)
+    expect(seen).toContain('no')
+    await testInfo.attach(`pickerl-due-consent-filter-no-de-${viewport.name}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+  }
 })

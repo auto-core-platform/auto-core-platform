@@ -21,6 +21,7 @@ const { mutateAsync, occupancy, defaultLocations, useLocations, useWorkshopOrder
       data: [
         {
           id: 'order-1',
+          odometer: 98000,
           order_number: 'WO-2026-0074',
           status: 'SCHEDULED',
           bayId: 'bay-1',
@@ -29,6 +30,7 @@ const { mutateAsync, occupancy, defaultLocations, useLocations, useWorkshopOrder
         },
         {
           id: 'order-2',
+          odometer: 112400,
           order_number: 'WO-2026-0075',
           status: 'INTAKE',
           bayId: 'bay-2',
@@ -244,6 +246,49 @@ describe('TyreSetActionDialog', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Reifenmessung erfassen' }))
     fireEvent.keyDown(odometer, { key: 'Enter' })
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  describe('odometer prefill from the workshop order (AUT-2098)', () => {
+    const orderLabel = deInventory.tyreStorage.actionDialog.workshopOrderId
+    const odometerLabel = deInventory.tyreStorage.actionDialog.odometer
+
+    async function pickOrder(number: string) {
+      fireEvent.click(await screen.findByRole('combobox', { name: orderLabel }))
+      fireEvent.click(await screen.findByRole('option', { name: new RegExp(number) }))
+    }
+
+    it('prefills the km of the preselected order of today', async () => {
+      vi.useFakeTimers({ now: new Date('2026-06-15T09:00:00.000Z'), shouldAdvanceTime: true })
+      renderDialog('check-out')
+      await waitFor(() => expect(screen.getByLabelText(odometerLabel)).toHaveValue('112.400'))
+    })
+
+    it('updates the prefill when the order changes and nothing was typed', async () => {
+      renderDialog('check-out')
+      await pickOrder('WO-2026-0074')
+      await waitFor(() => expect(screen.getByLabelText(odometerLabel)).toHaveValue('98.000'))
+      await pickOrder('WO-2026-0075')
+      await waitFor(() => expect(screen.getByLabelText(odometerLabel)).toHaveValue('112.400'))
+    })
+
+    it('keeps a typed value when the order changes and submits it', async () => {
+      renderDialog('check-out')
+      fireEvent.change(await screen.findByLabelText(odometerLabel), { target: { value: '120000' } })
+      await pickOrder('WO-2026-0075')
+      expect(screen.getByLabelText(odometerLabel)).toHaveValue('120.000')
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+        body: expect.objectContaining({ odometer: 120000, workshopOrderId: 'order-2' }),
+      })))
+    })
+
+    it('clears the prefill when the order is cleared', async () => {
+      renderDialog('check-out')
+      await pickOrder('WO-2026-0074')
+      await waitFor(() => expect(screen.getByLabelText(odometerLabel)).toHaveValue('98.000'))
+      fireEvent.click(screen.getByRole('button', { name: 'Werkstattauftrag entfernen' }))
+      await waitFor(() => expect(screen.getByLabelText(odometerLabel)).toHaveValue(''))
+    })
   })
 
   describe('occupied bin on Umlagern (AUT-2095)', () => {

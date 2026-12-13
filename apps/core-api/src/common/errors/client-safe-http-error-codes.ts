@@ -45,6 +45,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_REQUEST_GONE',
   'ONLINE_BOOKING_REQUEST_NOT_FOUND',
   'ONLINE_BOOKING_REQUEST_NOT_HELD',
+  'ONLINE_BOOKING_REQUEST_EXPIRED',
+  'ONLINE_BOOKING_REQUEST_ACCEPTED',
+  'ONLINE_BOOKING_REJECT_NOTE_REQUIRED',
   'ONLINE_BOOKING_SLOT_TAKEN',
   'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND',
@@ -87,6 +90,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_PURCHASE_MAKE_REQUIRED',
   'VEHICLE_PURCHASE_MODEL_REQUIRED',
   'VEHICLE_PURCHASE_YEAR_INVALID',
+  // Pickerl dialog shows these at the date / month field.
+  'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE',
+  'INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION',
   'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
@@ -115,6 +121,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_ODOMETER_IN_INVALID',
   'LOANER_PERIOD_END_IN_PAST',
   'LOANER_ODOMETER_OUT_BELOW_LAST',
+  'LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED',
   'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED',
   'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
@@ -155,6 +162,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REVENUE_GROUP_FIELD_BLANK',
   'REVENUE_GROUP_FIELD_TOO_LONG',
   'REVENUE_GROUP_NAME_TAKEN',
+  // AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED).
+  'LOCATION_VALIDATION_FAILED',
+  'LOCATION_FIELD_BLANK',
+  'LOCATION_FIELD_TOO_LONG',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -278,6 +289,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE',
   'WORKSHOP_BOARD_BAY_NOT_FOUND',
   'WORKSHOP_BOARD_BAY_INACTIVE',
+  'WORKSHOP_DATE_OUT_OF_RANGE',
   'NOT_A_CATALOG_LINE',
   // ADR-0037 guarded parts price (AUT-929).
   'GUARDED_REQUEST_INVALID',
@@ -315,6 +327,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_SITE_INACTIVE',
   'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
+  'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
   'STOCK_ADJUST_ZERO_QUANTITY',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
@@ -325,6 +338,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-1686: stock transfer quantity cap (Decimal(10,3)). The create dialog shows the message at the field.
+  'STOCK_TRANSFER_QTY_TOO_LARGE',
+  // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
+  'VEHICLE_PRICE_TOO_LARGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
@@ -425,6 +442,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
   'ESTIMATE_CUSTOMER_INCOMPLETE',
+  'ESTIMATE_CUSTOMER_PROOF_INCOMPLETE',
+  'ESTIMATE_CUSTOMER_PROOF_CHANNEL',
+  'ESTIMATE_NOTE_REQUIRED',
   'SELLER_IDENTITY_INCOMPLETE',
   'WORKSHOP_ORDER_NOT_ESTIMATABLE',
   'WORKSHOP_ESTIMATE_NOT_APPROVED',
@@ -732,8 +752,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_RECEIPT_SIGNATURE_INVALID',
   'TYRE_SET_CODE_AMBIGUOUS',
   'TYRE_SET_IDEMPOTENCY_CONFLICT',
+  'TYRE_SET_LABEL_REQUIRED',
   'TYRE_SET_NOT_FOUND',
   'TYRE_SET_STATE_CHANGED',
+  'TYRE_SET_SWAP_DATE_PAST',
+  'TYRE_SWAP_DAY_INVALID',
   'TYRE_THRESHOLDS_INVALID',
   'TYRE_TREAD_INVALID',
   'VEHICLE_LISTING_ID_CONFLICT',
@@ -783,6 +806,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it.
   'BRAND_NAME_EXISTS',
+  // Bay name / location code duplicates (AUT-2152).
+  'BAY_NAME_EXISTS',
+  'LOCATION_CODE_EXISTS',
   'BRAND_IN_USE_CATALOG_ITEMS',
   'BRAND_IN_USE_VENDORS',
   'BRAND_IN_USE_MARGIN_RULES',
@@ -790,6 +816,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BRAND_IN_USE_VEHICLES',
   'BRAND_IN_USE_MAKE_ALIASES',
   'BRAND_IN_USE_OEM_CONCERNS',
+  // Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day.
+  'WORKSHOP_HOLIDAY_DATE_TAKEN',
   'BRAND_IN_USE_PARTS_REQUISITIONS',
   // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
   'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -810,6 +838,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
+  // Stocktake Stichtag outside today -1 year .. +3 months (AUT-2127).
+  'INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
   // Stocktake differences are valued like manual corrections (AUT-2113).
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
@@ -828,6 +858,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IDENTITY_INCOMPLETE',
   'CUSTOMER_NO_CHANGES',
   'CUSTOMER_VAT_ID_INVALID',
+  'WORKSHOP_HOLIDAY_REGION_INVALID',
+  'PUSH_QUIET_HOURS_EQUAL',
   'DUNNING_BLOCK_REASON_REQUIRED',
   'DUPLICATE_CUSTOMER',
   'DUPLICATE_VEHICLE',
@@ -991,6 +1023,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  LOCATION_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -1002,6 +1035,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  ONLINE_BOOKING_REQUEST_ACCEPTED: ['orderId', 'orderNumber'],
   SCHEDULED_ORDER_DECISION_REQUIRED: [
     'orderId',
     'orderNumber',
@@ -1027,6 +1061,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BRAND_IN_USE_VEHICLES: ['brandName', 'count'],
   BRAND_IN_USE_MAKE_ALIASES: ['brandName', 'count'],
   BRAND_IN_USE_OEM_CONCERNS: ['brandName', 'count'],
+  // Workshop holiday dialog (AUT-2158).
+  WORKSHOP_HOLIDAY_DATE_TAKEN: ['existingName', 'existingDate'],
   BRAND_IN_USE_PARTS_REQUISITIONS: ['brandName', 'count'],
   // AUT-1895: names the online request that holds the bay, so the client can link it.
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
@@ -1091,6 +1127,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
@@ -1120,6 +1157,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
+  LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
@@ -1157,6 +1195,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Allowed Stichtag range (YYYY-MM-DD), so the client can show it.
+  INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE: ['minDate', 'maxDate'],
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],

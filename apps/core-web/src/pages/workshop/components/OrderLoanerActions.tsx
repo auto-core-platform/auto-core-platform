@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLoanerBooking } from '@/api/loaner-vehicles'
 import type { WorkshopOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { LoanerHandOverBlockedNote } from './LoanerHandOverBlockedNote'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   createLoanerBookingActions,
@@ -73,6 +74,7 @@ function BookedLoanerRow({
         </span>
         <StatusBadge status={loaner.status} />
       </Link>
+      <LoanerHandOverBlockedNote booking={loaner} />
       {buttons.map((button) => (
         <RegistryActionByIdButton
           key={button.id}
@@ -114,7 +116,7 @@ function LoanerDialogs({
   return (
     <>
       <OrderLoanerBookDialog target={target} onClose={onClose} />
-      <LoanerHandOverDialog booking={dialog?.kind === 'handOver' && order.loanerBooking ? { id: dialog.bookingId, loanerVehicleId: order.loanerBooking.loanerVehicleId } : null} onClose={onClose} />
+      <LoanerHandOverDialog booking={dialog?.kind === 'handOver' && order.loanerBooking ? { id: dialog.bookingId, loanerVehicleId: order.loanerBooking.loanerVehicleId, plannedFrom: order.loanerBooking.plannedFrom } : null} onClose={onClose} />
       {dialog?.kind === 'extend' ? <ExtendHost bookingId={dialog.bookingId} onClose={onClose} /> : null}
     </>
   )

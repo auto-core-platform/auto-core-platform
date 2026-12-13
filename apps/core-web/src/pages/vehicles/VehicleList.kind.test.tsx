@@ -28,6 +28,7 @@ const stockVehicle = { id: 'veh-s1', make: 'Fiat', model: '500 Hybrid', year: 20
 
 let requests: string[]
 let failList = false
+let listRows: unknown[] | null = null
 
 function LocationProbe() {
   const location = useLocation()
@@ -56,6 +57,7 @@ let restoreLayout: () => void
 beforeEach(() => {
   requests = []
   failList = false
+  listRows = null
   access.role = 'ADMIN'
   restoreLayout = mockListLayout()
   vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
@@ -67,7 +69,7 @@ beforeEach(() => {
     if (failList) return httpResponse(500, { message: 'boom' })
     const kind = params.get('vehicleKind')
     const rows = kind === 'stock' ? [stockVehicle] : kind === 'customer' ? [customerVehicle] : [customerVehicle, stockVehicle]
-    return httpResponse(200, { data: rows, meta: { hasNextPage: false, nextCursor: null } })
+    return httpResponse(200, { data: listRows ?? rows, meta: { hasNextPage: false, nextCursor: null } })
   })
 })
 
@@ -87,6 +89,17 @@ describe('VehicleList kind filter (AUT-1758)', () => {
     const row = (await screen.findByText('Fiat 500 Hybrid')).closest('tr')!
     expect(within(row).getByText(deVehiclesJson.list.stockBadge)).toBeInTheDocument()
     expect(within(row).queryByRole('link', { name: /Bestandsfahrzeug/ })).not.toBeInTheDocument()
+  })
+
+  it('WHEN VIN, plate and customer are empty THEN each shows one muted dash and no "k. A." (AUT-1763)', async () => {
+    listRows = [{ ...stockVehicle, id: 'veh-e1', make: 'Fiat', model: 'Panda', inventory_role: 'CUSTOMER' }]
+    renderList('/vehicles?kind=customer')
+
+    const row = (await screen.findByText('Fiat Panda')).closest('tr')!
+    const dashes = within(row).getAllByText('—')
+    expect(dashes).toHaveLength(3)
+    dashes.forEach((dash) => expect(dash).toHaveClass('text-muted-foreground'))
+    expect(within(row).queryByText('k. A.')).not.toBeInTheDocument()
   })
 
   it('does not break the filter when the list request fails', async () => {

@@ -49,6 +49,19 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty({ type: String, nullable: true }) mechanic_name!: string | null;
   @ApiProperty() mechanic_inactive!: boolean;
   @ApiProperty() period!: string;
+  @ApiProperty({
+    description:
+      'First day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_start!: string;
+  @ApiProperty({
+    description: 'Last day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_end!: string;
+  @ApiProperty({
+    description: 'True when the report range cuts the week or month short.',
+  })
+  period_partial!: boolean;
   @ApiProperty() available_hours!: string;
   @ApiProperty({
     type: String,
@@ -123,6 +136,19 @@ export class WorkshopKpiPartsTurnoverDto {
 export class WorkshopKpiThroughputPeriodDto {
   @ApiProperty() period!: string;
   @ApiProperty({
+    description:
+      'First day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_start!: string;
+  @ApiProperty({
+    description: 'Last day (YYYY-MM-DD) of the period inside the report range.',
+  })
+  period_end!: string;
+  @ApiProperty({
+    description: 'True when the report range cuts the week or month short.',
+  })
+  period_partial!: boolean;
+  @ApiProperty({
     description: 'Orders whose last labor entry ended in the period.',
   })
   completed_orders!: number;
@@ -172,6 +198,11 @@ export class WorkshopKpiUnassignedOrderDto {
   @ApiProperty() order_number!: string;
 }
 
+export class WorkshopKpiUnassignedMechanicDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
 export class WorkshopKpiReportMetaDto {
   @ApiProperty({ format: 'date' }) from!: string;
   @ApiProperty({ format: 'date' }) to!: string;
@@ -185,6 +216,12 @@ export class WorkshopKpiReportMetaDto {
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
   @ApiPropertyOptional({ enum: ['range', 'week', 'month'] }) period?: string;
   @ApiProperty() unassigned_mechanic_count!: number;
+  @ApiProperty({
+    type: [WorkshopKpiUnassignedMechanicDto],
+    description:
+      'Active mechanics without a site in their work schedule: their hours are missing from available hours.',
+  })
+  unassigned_mechanics!: WorkshopKpiUnassignedMechanicDto[];
   @ApiProperty({
     type: [WorkshopKpiUnassignedOrderDto],
     description:

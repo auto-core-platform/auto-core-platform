@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import GewaehrleistungDueList from './GewaehrleistungDueList'
@@ -8,6 +8,14 @@ import { deVehicles } from '@/test/de-vehicles'
 import { accessForRole } from '@/access/test-access'
 
 vi.mock('@/api/gewaehrleistung-due-list')
+const mySites = vi.hoisted(() => ({
+  data: [
+    { id: 'site-wien', code: 'WIE', name: 'Wien', legalEntityId: 'le-1' },
+    { id: 'site-graz', code: 'GRZ', name: 'Graz', legalEntityId: 'le-1' },
+  ] as { id: string; code: string; name: string; legalEntityId: string }[],
+}))
+vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: mySites.data }) }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('@/api/follow-up', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/follow-up')>()),
@@ -49,6 +57,25 @@ describe('GewaehrleistungDueList', () => {
     await waitFor(() => expect(screen.getByText('1', { selector: 'span' })).toBeInTheDocument())
     expect(screen.getByText('AB-0')).toBeInTheDocument()
     expect(screen.getAllByText('Example Car · 2020')[0]).toBeInTheDocument()
+  })
+
+  it('reads the due window from ?days= and falls back to 30 for invalid values', () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+    const view = (url: string) => (
+      <MemoryRouter initialEntries={[url]}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>
+    )
+    const { unmount } = render(view('/vehicles/gewaehrleistung-due?days=90'))
+    expect(screen.getByLabelText('Zeitraum')).toHaveValue('90')
+    unmount()
+    render(view('/vehicles/gewaehrleistung-due?days=45'))
+    expect(screen.getByLabelText('Zeitraum')).toHaveValue('30')
   })
 
   it('uses the same Basisfrist and Vermutungsfrist terms as the vehicle card', () => {
@@ -133,10 +160,10 @@ describe('GewaehrleistungDueList', () => {
     it('hides finished cases by default and asks the list for the chosen stand', () => {
       mockRows([baseRow('a')])
       renderList()
-      expect(dueListApi.useGewaehrleistungDueListState).toHaveBeenLastCalledWith(30, 'ACTIVE', expect.anything())
+      expect(dueListApi.useGewaehrleistungDueListState).toHaveBeenLastCalledWith(30, 'ACTIVE', expect.anything(), undefined)
 
       fireEvent.change(screen.getByLabelText(deVehicles.followUp.filterAria), { target: { value: 'DONE' } })
-      expect(dueListApi.useGewaehrleistungDueListState).toHaveBeenLastCalledWith(30, 'DONE', expect.anything())
+      expect(dueListApi.useGewaehrleistungDueListState).toHaveBeenLastCalledWith(30, 'DONE', expect.anything(), undefined)
     })
 
     it('opens the follow-up dialog from the row without leaving the list', async () => {
@@ -223,6 +250,7 @@ describe('GewaehrleistungDueList Restlaufzeit (AUT-1771)', () => {
       30,
       'ACTIVE',
       expect.objectContaining({ sortField: 'warrantyEnds', sortDirection: 'asc' }),
+      undefined,
     )
   })
 })
@@ -279,5 +307,71 @@ describe('GewaehrleistungDueList load error (AUT-1774)', () => {
     expect(screen.queryByText(deVehicles.gewaehrleistungDue.empty)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.loading.retry }))
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('GewaehrleistungDueList site scope (AUT-1781)', () => {
+  const emptyState = {
+    infinite: false,
+    rows: [],
+    isLoading: false,
+    isError: false,
+  } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>
+
+  const renderList = () =>
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+  it('names the active site in the page header and asks for the active site by default', () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue(emptyState)
+    renderList()
+    expect(screen.getByText(/Standort: Wien/)).toBeInTheDocument()
+    expect(vi.mocked(dueListApi.useGewaehrleistungDueListState).mock.calls.at(-1)?.[3]).toBeUndefined()
+    expect(screen.queryByRole('columnheader', { name: 'Standort' })).not.toBeInTheDocument()
+  })
+
+  it('shows all sites with a site column when "Alle Standorte" is chosen', async () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      ...emptyState,
+      rows: [
+        {
+          id: 'sale-graz',
+          sale_number: 'V-1',
+          site: { id: 'site-graz', name: 'Graz' },
+          handed_over_at: null,
+          gewaehrleistung_ends_on: '2026-12-26',
+          presumption_ends_on: null,
+          customer: { company_name: null, first_name: 'Anna', last_name: 'Alpin' },
+          vehicle: { id: 'veh-1', plate: 'G-GW20', make: 'Seat', model: 'Leon', year: 2022 },
+        },
+      ],
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+    renderList()
+    fireEvent.change(screen.getByLabelText('Standort'), { target: { value: 'ALL' } })
+
+    await waitFor(() => expect(screen.getByText(/Standort: Alle Standorte/)).toBeInTheDocument())
+    expect(vi.mocked(dueListApi.useGewaehrleistungDueListState).mock.calls.at(-1)?.[3]).toBe('ALL')
+    expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
+    const grazRow = screen.getByText('G-GW20').closest('tr')
+    expect(grazRow).not.toBeNull()
+    expect(within(grazRow as HTMLElement).getByText('Graz')).toBeInTheDocument()
+  })
+
+  it('offers no site filter to a user with one site', () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue(emptyState)
+    mySites.data = [mySites.data[0]]
+    try {
+      renderList()
+      expect(screen.queryByLabelText('Standort')).not.toBeInTheDocument()
+      expect(screen.getByText(/Standort: Wien/)).toBeInTheDocument()
+    } finally {
+      mySites.data = [
+        mySites.data[0],
+        { id: 'site-graz', code: 'GRZ', name: 'Graz', legalEntityId: 'le-1' },
+      ]
+    }
   })
 })

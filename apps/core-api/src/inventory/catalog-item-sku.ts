@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 
 export const CATALOG_ITEM_SKU_TAKEN_CODE = 'CATALOG_ITEM_SKU_TAKEN';
 
@@ -18,11 +19,6 @@ export function skuTakenError(sku: string): ConflictException {
     code: CATALOG_ITEM_SKU_TAKEN_CODE,
     message: `Catalog item with SKU ${sku} already exists`,
   });
-}
-
-/** Prisma binds the value into ILIKE as is, so `%` and `_` would act as wildcards. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
 }
 
 /**

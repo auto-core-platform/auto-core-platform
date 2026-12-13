@@ -54,10 +54,12 @@ type TenantApiKeyRow = {
   revoked_at: Date | null;
   replaced_by_key_id: string | null;
   created_by: { email: string } | null;
+  revoked_by: { email: string } | null;
 };
 
 const CREATOR_INCLUDE = {
   created_by: { select: { email: true } },
+  revoked_by: { select: { email: true } },
 } as const;
 
 /**
@@ -525,6 +527,7 @@ function toResponse(row: TenantApiKeyRow, now: Date): TenantApiKeyResponseDto {
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
+    revokedByEmail: row.revoked_by?.email ?? null,
     replacedByKeyId: row.replaced_by_key_id,
   };
 }

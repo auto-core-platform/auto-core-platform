@@ -373,6 +373,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Location code already exists at this site"
           }
         },
         "tags": [
@@ -413,6 +416,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Location code already exists at this site"
           }
         },
         "tags": [
@@ -9058,6 +9064,14 @@
         "operationId": "BrandController_findAll",
         "parameters": [
           {
+            "name": "includeInactive",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "isPartManufacturer",
             "required": true,
             "in": "query",
@@ -9176,6 +9190,46 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "Brand"
+        ]
+      }
+    },
+    "/api/brands/{id}/merge": {
+      "post": {
+        "operationId": "BrandController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeBrandDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -13666,7 +13720,76 @@
     "/api/workshop/loaner-bookings": {
       "get": {
         "operationId": "LoanerBookingsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only bookings that end at or after this time.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size; without it the whole matching list is returned.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "loanerVehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Only bookings of this loaner vehicle.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma separated statuses.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "RESERVED",
+                  "HANDED_OVER",
+                  "RETURNED",
+                  "CANCELLED",
+                  "NO_SHOW"
+                ]
+              }
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Only bookings that start at or before this time.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -14665,7 +14788,8 @@
                 "61_90",
                 "91_180",
                 "over_180",
-                "over_90"
+                "over_90",
+                "missing_date"
               ]
             }
           },
@@ -14805,6 +14929,16 @@
               "maximum": 90071992547410,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "sellerEmployeeId",
+            "required": false,
+            "in": "query",
+            "description": "Only sales of this salesperson (employee).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -14956,6 +15090,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sortDirection",
             "required": false,
             "in": "query",
@@ -15098,6 +15241,15 @@
                 "offset",
                 "cursor"
               ]
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19194,6 +19346,19 @@
             }
           },
           {
+            "name": "phoneConsent",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with (yes) or without (no) active phone consent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -19309,6 +19474,19 @@
               "type": "string",
               "enum": [
                 "only"
+              ]
+            }
+          },
+          {
+            "name": "phoneConsent",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with (yes) or without (no) active phone consent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
               ]
             }
           },
@@ -20323,6 +20501,15 @@
             }
           },
           {
+            "name": "ownership",
+            "required": false,
+            "in": "query",
+            "description": "CUSTOMER = customer vehicles, STOCK = dealer stock (new, used, demo). Omitted = both.",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeOwnership"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -21113,11 +21300,17 @@
         ],
         "responses": {
           "200": {
-            "description": "",
+            "description": "The listing, or JSON null when the vehicle has no listing in the current stock cycle. 404 only for unknown vehicles.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleListingDto"
+                  "nullable": true,
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/VehicleListingDto"
+                    }
+                  ]
                 }
               }
             }
@@ -22871,6 +23064,46 @@
         ]
       }
     },
+    "/api/stock-transfers/{id}/document/{kind}": {
+      "get": {
+        "operationId": "StockTransferController_document",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Packing slip (pick list by bin, APPROVED/SHIPPED, from-site membership) or delivery note (SHIPPED/COMPLETED) as PDF with Code 128 of the transfer number",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
     "/api/stock-transfers/{id}/approve": {
       "post": {
         "operationId": "StockTransferController_approve",
@@ -23117,26 +23350,293 @@
         ]
       }
     },
-    "/api/inventory-counts": {
+    "/api/inventory-counts/capped-count": {
       "get": {
-        "operationId": "InventoryCountController_list",
-        "parameters": [],
+        "operationId": "InventoryCountController_cappedCount",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) from, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveTo",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) to, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Free text: stocktake number or description.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryCountStatus"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InventoryCountResponseDto"
-                  }
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
                 }
               }
             }
           }
         },
-        "summary": "List stocktakes of the active site",
+        "summary": "Bounded match count for the stocktake list (ADR-0035)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts": {
+      "get": {
+        "operationId": "InventoryCountController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveFrom",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) from, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "effectiveTo",
+            "required": false,
+            "in": "query",
+            "description": "Stocktake date (Stichtag) to, inclusive.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not allowed in cursor mode.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Free text: stocktake number or description.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryCountStatus"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InventoryCountResponseDto"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/InventoryCountCursorPageResponseDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "List stocktakes of the active site (newest 200 unpaged; `pagination=cursor` pages all, with search and filters)",
         "tags": [
           "inventory-counts"
         ]
@@ -30971,6 +31471,10 @@
           },
           "stocks": {
             "type": "number"
+          },
+          "countableStocks": {
+            "type": "number",
+            "description": "Positions with stock on hand above 0 in countable location types (list endpoints only)."
           }
         },
         "required": [
@@ -32759,6 +33263,9 @@
           "isPartManufacturer": {
             "type": "boolean"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "logoUrl": {
             "type": "string",
             "nullable": true
@@ -32777,6 +33284,7 @@
           "name",
           "isVehicleMake",
           "isPartManufacturer",
+          "isActive",
           "createdAt",
           "updatedAt"
         ]
@@ -32801,6 +33309,11 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "own_customer_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Our customer number at this supplier (AUT-1831)"
           },
           "contacts": {
             "type": "array",
@@ -37548,6 +38061,10 @@
             "type": "string",
             "nullable": true
           },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
           "description": {
             "type": "string"
           },
@@ -39061,13 +39578,18 @@
           "plate": {
             "type": "string",
             "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "make",
           "model",
-          "plate"
+          "plate",
+          "vin"
         ]
       },
       "CustomerVehiclePartyDto": {
@@ -39818,6 +40340,12 @@
           "archived": {
             "type": "boolean"
           },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
+          },
           "sort_order": {
             "type": "number"
           },
@@ -39840,6 +40368,8 @@
           "personal_data",
           "retention_class",
           "archived",
+          "searchable",
+          "show_as_column",
           "sort_order",
           "createdAt",
           "updatedAt"
@@ -39891,6 +40421,12 @@
             "maxLength": 64,
             "default": "PARENT_OBJECT"
           },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
+          },
           "confirmNoArt9": {
             "type": "boolean",
             "description": "Explicit confirmation that no GDPR Art. 9 special-category data will be stored."
@@ -39934,6 +40470,12 @@
           "sort_order": {
             "type": "number",
             "minimum": 0
+          },
+          "searchable": {
+            "type": "boolean"
+          },
+          "show_as_column": {
+            "type": "boolean"
           },
           "confirmNoArt9": {
             "type": "boolean"
@@ -42673,10 +43215,25 @@
           "isPartManufacturer": {
             "type": "boolean"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "logoUrl": {
             "type": "string"
           }
         }
+      },
+      "MergeBrandDto": {
+        "type": "object",
+        "properties": {
+          "targetBrandId": {
+            "type": "number",
+            "description": "Brand that receives all links and the old name as alias"
+          }
+        },
+        "required": [
+          "targetBrandId"
+        ]
       },
       "CreateSalesOrderItemDto": {
         "type": "object",
@@ -44159,6 +44716,26 @@
             "type": "string",
             "nullable": true
           },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "VW Golf"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "taskTitles": {
+            "description": "Task titles of the order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
@@ -44200,6 +44777,10 @@
           "orderNumber",
           "status",
           "occupancyKind",
+          "vehicleLabel",
+          "customerName",
+          "mechanicName",
+          "taskTitles",
           "plannedLaborHours",
           "plannedHoursSource",
           "dayIndex",
@@ -44747,6 +45328,23 @@
           "updated_at"
         ]
       },
+      "WorkshopSearchLastVisitDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "odometer"
+        ]
+      },
       "WorkshopSearchVehicleDto": {
         "type": "object",
         "properties": {
@@ -44981,6 +45579,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -44989,7 +45596,8 @@
           "model",
           "year",
           "customer",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerVehicleDto": {
@@ -45226,6 +45834,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45233,7 +45850,8 @@
           "make",
           "model",
           "year",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerDto": {
@@ -45806,6 +46424,12 @@
               "WAITING",
               "NO_PARTS"
             ]
+          },
+          "partsAffectedLineItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "estimateState": {
             "type": "string",
@@ -46482,6 +47106,16 @@
           "vehiclePlate": {
             "type": "string",
             "nullable": true
+          },
+          "loanerVehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
           }
         },
         "required": [
@@ -46493,7 +47127,8 @@
           "displayName",
           "vehicleMake",
           "vehicleModel",
-          "vehiclePlate"
+          "vehiclePlate",
+          "loanerVehicleStatus"
         ]
       },
       "WorkshopLaborSummaryLineDto": {
@@ -46664,7 +47299,7 @@
               "DEVIATES"
             ],
             "nullable": true,
-            "description": "KVA state of the newest estimate version; only set on list rows (AUT-1927)."
+            "description": "KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035)."
           },
           "customer_id": {
             "type": "string",
@@ -46708,7 +47343,7 @@
           "mechanic_name": {
             "type": "string",
             "nullable": true,
-            "description": "Assigned mechanic name; only set on list rows (AUT-2049)."
+            "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
           },
           "scheduled_start_at": {
             "type": "string",
@@ -47716,6 +48351,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "available_hours": {
             "type": "string"
           },
@@ -47784,6 +48431,9 @@
           "mechanic_name",
           "mechanic_inactive",
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "available_hours",
           "attended_hours",
           "clocked_hours",
@@ -47800,6 +48450,21 @@
           "effective_hourly_rate",
           "revenue_per_clocked_hour",
           "open_labor_entry_count"
+        ]
+      },
+      "WorkshopKpiUnassignedMechanicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "WorkshopKpiUnassignedOrderDto": {
@@ -47855,6 +48520,13 @@
           "unassigned_mechanic_count": {
             "type": "number"
           },
+          "unassigned_mechanics": {
+            "description": "Active mechanics without a site in their work schedule: their hours are missing from available hours.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiUnassignedMechanicDto"
+            }
+          },
           "unassigned_orders": {
             "description": "Invoiced orders without a mechanic (mechanic grouping): shown as the \"unassigned\" row.",
             "type": "array",
@@ -47870,6 +48542,7 @@
           "timezone",
           "groupBy",
           "unassigned_mechanic_count",
+          "unassigned_mechanics",
           "unassigned_orders"
         ]
       },
@@ -47956,6 +48629,18 @@
           "period": {
             "type": "string"
           },
+          "period_start": {
+            "type": "string",
+            "description": "First day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_end": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) of the period inside the report range."
+          },
+          "period_partial": {
+            "type": "boolean",
+            "description": "True when the report range cuts the week or month short."
+          },
           "completed_orders": {
             "type": "number",
             "description": "Orders whose last labor entry ended in the period."
@@ -47973,6 +48658,9 @@
         },
         "required": [
           "period",
+          "period_start",
+          "period_end",
+          "period_partial",
           "completed_orders",
           "avg_lead_time_hours",
           "avg_ready_to_invoice_days"
@@ -48708,6 +49396,11 @@
             "type": "string",
             "nullable": true,
             "description": "Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown."
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name the customer typed on the device at the counter. Set for an in-person approval only."
           }
         },
         "required": [
@@ -49211,6 +49904,10 @@
             "type": "string",
             "nullable": true
           },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "sent_at": {
             "type": "string",
             "format": "date-time",
@@ -49241,6 +49938,14 @@
           "deviates": {
             "type": "boolean"
           },
+          "draft_preview_total_gross": {
+            "type": "string",
+            "nullable": true
+          },
+          "draft_line_count": {
+            "type": "number",
+            "nullable": true
+          },
           "customer_phone": {
             "type": "string",
             "nullable": true
@@ -49268,6 +49973,7 @@
           "customer_id",
           "customer_name",
           "vehicle_plate",
+          "created_at",
           "sent_at",
           "valid_until",
           "decided_at",
@@ -49275,6 +49981,8 @@
           "current_total_gross",
           "deviation_pct",
           "deviates",
+          "draft_preview_total_gross",
+          "draft_line_count",
           "customer_phone",
           "phone_consent_allowed",
           "follow_up"
@@ -49392,7 +50100,18 @@
           "note": {
             "type": "string",
             "minLength": 3,
-            "maxLength": 500
+            "maxLength": 500,
+            "description": "Required unless the customer confirmed in person on the device (customer_name and customer_confirmed)."
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "Name the customer typed on the device at the counter. Only for the IN_PERSON channel, together with customer_confirmed."
+          },
+          "customer_confirmed": {
+            "type": "boolean",
+            "description": "The customer confirmed the decision on the device at the counter. Only for the IN_PERSON channel, together with customer_name."
           },
           "customer_reaction": {
             "type": "string",
@@ -49413,8 +50132,7 @@
         "required": [
           "decision",
           "channel",
-          "amount_quoted_gross",
-          "note"
+          "amount_quoted_gross"
         ]
       },
       "RecordWorkshopOverrunNoticeDto": {
@@ -50627,7 +51345,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -50639,6 +51358,9 @@
             "nullable": true
           },
           "active": {
+            "type": "boolean"
+          },
+          "prepareAfterReturn": {
             "type": "boolean"
           },
           "createdAt": {
@@ -50659,6 +51381,7 @@
           "dailyRateCents",
           "insuranceNote",
           "active",
+          "prepareAfterReturn",
           "createdAt",
           "updatedAt"
         ]
@@ -50820,7 +51543,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -50850,7 +51574,8 @@
               "AVAILABLE",
               "ON_LOAN",
               "MAINTENANCE",
-              "RETIRED"
+              "RETIRED",
+              "PREPARATION"
             ]
           },
           "dailyRateCents": {
@@ -50863,6 +51588,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "prepareAfterReturn": {
+            "type": "boolean",
+            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
           }
         }
       },
@@ -51160,6 +51889,17 @@
             "type": "number",
             "description": "Set on return: number of new damages recorded."
           },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ],
+            "description": "Set on return: status of the vehicle after the return."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -51202,6 +51942,11 @@
             "items": {
               "$ref": "#/components/schemas/LoanerBookingResponseDto"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor of the next page; null on the last page."
           }
         },
         "required": [
@@ -51311,6 +52056,10 @@
           "confirmOdometerJump": {
             "type": "boolean",
             "description": "Confirms a reading far above the last known odometer of the vehicle."
+          },
+          "confirmEarlyHandover": {
+            "type": "boolean",
+            "description": "Confirms a hand-over well before the planned start; the start moves to now."
           },
           "fuelOut": {
             "type": "number",
@@ -51590,6 +52339,12 @@
           "customer_id": {
             "type": "string"
           },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson."
+          },
           "sale_price": {
             "type": "number"
           },
@@ -51651,6 +52406,12 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Null clears it."
           },
           "contract_concluded_at": {
             "type": "string",
@@ -51819,6 +52580,21 @@
           "days_to_sell_average"
         ]
       },
+      "GewaehrleistungDueSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "GewaehrleistungDueVehicleDto": {
         "type": "object",
         "properties": {
@@ -51858,6 +52634,13 @@
           "id": {
             "type": "string"
           },
+          "type": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "PRIVATE"
+            ]
+          },
           "first_name": {
             "type": "string",
             "nullable": true
@@ -51881,6 +52664,7 @@
         },
         "required": [
           "id",
+          "type",
           "first_name",
           "last_name",
           "company_name",
@@ -51923,6 +52707,15 @@
           "id": {
             "type": "string"
           },
+          "site": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GewaehrleistungDueSiteDto"
+              }
+            ]
+          },
           "sale_number": {
             "type": "string"
           },
@@ -51949,6 +52742,11 @@
           "gewaehrleistung_rule_version": {
             "type": "string",
             "nullable": true
+          },
+          "garantie_months": {
+            "type": "number",
+            "nullable": true,
+            "description": "Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none."
           },
           "vehicle": {
             "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
@@ -51981,6 +52779,7 @@
         },
         "required": [
           "id",
+          "site",
           "sale_number",
           "vehicle_id",
           "customer_id",
@@ -51988,6 +52787,7 @@
           "gewaehrleistung_ends_on",
           "presumption_ends_on",
           "gewaehrleistung_rule_version",
+          "garantie_months",
           "vehicle",
           "customer",
           "follow_up",
@@ -52326,6 +53126,14 @@
           "site_id": {
             "type": "string",
             "nullable": true
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -52346,7 +53154,42 @@
           "gross_margin_percent",
           "days_to_sell",
           "margin_taxed",
-          "site_id"
+          "site_id",
+          "seller_employee_id",
+          "seller_name"
+        ]
+      },
+      "VehicleStockMarginSellerTotalsDto": {
+        "type": "object",
+        "properties": {
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "gross_margin_known_count": {
+            "type": "number"
+          },
+          "gross_margin_total": {
+            "type": "string"
+          },
+          "sale_price_total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_employee_id",
+          "seller_name",
+          "count",
+          "gross_margin_known_count",
+          "gross_margin_total",
+          "sale_price_total"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -52395,6 +53238,12 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/VehicleStockMarginRoleTotalsDto"
             }
+          },
+          "by_seller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockMarginSellerTotalsDto"
+            }
           }
         },
         "required": [
@@ -52409,7 +53258,8 @@
           "cost_basis_total",
           "cost_basis_average",
           "days_to_sell_average",
-          "by_inventory_role"
+          "by_inventory_role",
+          "by_seller"
         ]
       },
       "VehicleStockMarginReportResponseDto": {
@@ -57998,6 +58848,13 @@
           "RECALL"
         ]
       },
+      "OpenVehicleNoticeOwnership": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "STOCK"
+        ]
+      },
       "OpenVehicleNoticeState": {
         "type": "string",
         "enum": [
@@ -58026,6 +58883,15 @@
         ],
         "description": "Why the notice was closed without a workshop order."
       },
+      "VehicleInventoryRole": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "USED",
+          "NEW",
+          "DEMO"
+        ]
+      },
       "OpenVehicleNoticeVehicleDto": {
         "type": "object",
         "properties": {
@@ -58045,6 +58911,17 @@
           "vin": {
             "type": "string",
             "nullable": true
+          },
+          "inventory_role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInventoryRole"
+              }
+            ]
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -58052,7 +58929,9 @@
           "make",
           "model",
           "plate",
-          "vin"
+          "vin",
+          "inventory_role",
+          "customer_id"
         ]
       },
       "OpenVehicleNoticeOrderDto": {
@@ -61603,6 +62482,25 @@
             ],
             "nullable": true
           },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "neededBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-15",
+            "description": "Needed-by date (YYYY-MM-DD)."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "WO-1001"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -61635,6 +62533,10 @@
           "rejectReason",
           "cancelReason",
           "returnReason",
+          "note",
+          "neededBy",
+          "workshopOrderId",
+          "workshopOrderNumber",
           "createdAt",
           "updatedAt",
           "lines"
@@ -61757,6 +62659,20 @@
             "items": {
               "$ref": "#/components/schemas/CreateStockTransferLineDto"
             }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the part is requested."
+          },
+          "neededBy": {
+            "type": "string",
+            "example": "2026-12-15",
+            "description": "Date the parts are needed by (YYYY-MM-DD)."
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Workshop order of the same tenant the parts are for."
           }
         },
         "required": [
@@ -61951,6 +62867,17 @@
           "lines"
         ]
       },
+      "InventoryCountStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "OPEN",
+          "COUNTING",
+          "COMPLETED",
+          "POSTED",
+          "CANCELLED"
+        ]
+      },
       "InventoryCountEntryResponseDto": {
         "type": "object",
         "properties": {
@@ -62105,6 +63032,10 @@
             "type": "string",
             "nullable": true
           },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
           "itemIds": {
             "type": "array",
             "items": {
@@ -62210,6 +63141,24 @@
           "lines"
         ]
       },
+      "InventoryCountCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "CreateInventoryCountDto": {
         "type": "object",
         "properties": {
@@ -62240,7 +63189,7 @@
           "effectiveDate": {
             "type": "string",
             "example": "2027-01-31",
-            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now."
+            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
           },
           "blindCount": {
             "type": "boolean",
@@ -67167,6 +68116,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",
@@ -67253,6 +68203,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "inventory_count",
               "vehicle_notice",
               "employee",
               "user",
@@ -67842,6 +68793,11 @@
             "type": "number",
             "description": "Requests in HELD or PENDING_VERIFICATION; switching off closes them"
           },
+          "slotMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Slot grid of the site in minutes; customers see durations rounded up to it. Null while online booking is off"
+          },
           "publicSlug": {
             "type": "string",
             "nullable": true
@@ -67879,6 +68835,7 @@
         "required": [
           "enabled",
           "openRequestCount",
+          "slotMinutes",
           "publicSlug",
           "siteId",
           "siteName",
@@ -68340,6 +69297,11 @@
           "orderNumber": {
             "type": "string",
             "nullable": true
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff user who accepted or rejected; null for lapsed holds."
           }
         },
         "required": [
@@ -68354,7 +69316,8 @@
           "reason",
           "decidedAt",
           "orderId",
-          "orderNumber"
+          "orderNumber",
+          "decidedByName"
         ]
       },
       "BookingRequestHistoryResponseDto": {
@@ -68399,6 +69362,10 @@
           "createCustomer": {
             "type": "boolean",
             "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
+          },
+          "newCustomerCompany": {
+            "type": "boolean",
+            "description": "A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set."
           },
           "bayId": {
             "type": "string",
@@ -68457,6 +69424,11 @@
               "CONTACT_US",
               "OTHER"
             ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Message to the customer, trimmed. Required when reason is OTHER."
           }
         },
         "required": [
@@ -69578,6 +70550,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "revokedByEmail": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "Who revoked the key. Null while the key is not revoked or when the user no longer exists."
+          },
           "replacedByKeyId": {
             "type": "string",
             "format": "uuid",
@@ -69703,6 +70681,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "revokedByEmail": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "Who revoked the key. Null while the key is not revoked or when the user no longer exists."
           },
           "replacedByKeyId": {
             "type": "string",

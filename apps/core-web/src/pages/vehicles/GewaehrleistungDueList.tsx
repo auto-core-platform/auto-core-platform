@@ -11,7 +11,15 @@ import { canAll } from '@/access/access'
 import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
-import { dueEmptyKey, FollowUpRowDialog, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
+import {
+  dueEmptyKey,
+  DueScopeLine,
+  useDueSiteScope,
+  FollowUpRowDialog,
+  SiteFilter,
+  useDueWindowParam,
+  WindowSelect,
+} from './gewaehrleistung-due-controls'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
 // The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
@@ -23,23 +31,27 @@ export default function GewaehrleistungDueList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const navigate = useNavigate()
-  const [windowDays, setWindowDays] = useState<DueWindow>(30)
+  const [windowDays, setWindowDays] = useDueWindowParam()
   const [stand, setStand] = useState<GewaehrleistungFollowUpStand>('ACTIVE')
+  const scope = useDueSiteScope()
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
   const canFollowUp = canAll(useAccess(), ['vehicle.update'])
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
   const { search } = queryParams
-  const listState = useGewaehrleistungDueListState(windowDays, stand, queryParams)
-  useResetPageOnChange([windowDays, stand, search], setPagination)
+  const listState = useGewaehrleistungDueListState(windowDays, stand, queryParams, scope.siteParam)
+  useResetPageOnChange([windowDays, stand, search, scope.siteParam], setPagination)
 
   const { filteredRows, pageRows } = useDueTableRows(listState, queryParams, tableState.pagination)
 
-  const columns = useDueColumns(canFollowUp, setFollowUpRow)
+  const columns = useDueColumns(canFollowUp, setFollowUpRow, scope.showSiteColumn)
 
   return (
     <div className="space-y-6">
-      <PageHeader className="mb-0" title={t('gewaehrleistungDue.title')} description={t('gewaehrleistungDue.description')} />
+      <PageHeader className="mb-0" title={t('gewaehrleistungDue.title')} description={t('gewaehrleistungDue.description')}>
+        <DueScopeLine name={scope.scopeName} />
+      </PageHeader>
+      <SiteFilter sites={scope.sites} activeSiteId={scope.activeSiteId} value={scope.siteFilter} onChange={scope.setSiteFilter} />
       <WindowSelect value={windowDays} onChange={setWindowDays} />
       <FollowUpStandFilter value={stand} onChange={setStand} />
       <DataTable

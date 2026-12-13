@@ -1,3 +1,4 @@
+import { normalizeLocationCode } from '../../../inventory/location-mutation.helpers.js';
 import { Injectable } from '@nestjs/common';
 import type { Prisma, TyreWheelPosition } from '@prisma/client';
 import {
@@ -159,7 +160,7 @@ export class ScannerDepotReadService {
     const location = await this.prisma.storageLocation.findFirst({
       where: {
         site_id: target.siteId,
-        code,
+        code: normalizeLocationCode(code),
         deletedAt: null,
         type: { in: [...DEPOT_STORAGE_TYPES] },
       },

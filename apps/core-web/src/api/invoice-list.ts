@@ -14,10 +14,11 @@ const OVERDUE_BASE_STATUSES = new Set(['FINALIZED', 'ISSUED'])
 /** Splits the `filter_status` URL value into supported values (applied, shown as chips) and unknown ones. */
 export function splitInvoiceStatusFilter(filters: { field: string; value: string }[]) {
   const values = parseStatusFilterValues(filters.find((filter) => filter.field === 'status')?.value)
-  const known = values.filter((value) => INVOICE_LIST_STATUS_FILTERS.has(value))
+  // Case-insensitive: `draft` is the same filter as `DRAFT`; unknown values are listed as typed.
+  const known = [...new Set(values.map((value) => value.toUpperCase()).filter((value) => INVOICE_LIST_STATUS_FILTERS.has(value)))]
   return {
     known,
-    unknown: values.filter((value) => !INVOICE_LIST_STATUS_FILTERS.has(value)),
+    unknown: values.filter((value) => !INVOICE_LIST_STATUS_FILTERS.has(value.toUpperCase())),
     /** Value for the chips: only supported statuses. */
     chipValue: known.join(',') || undefined,
     single: known.length === 1 ? known[0] : undefined,
@@ -73,7 +74,7 @@ function matchesOrderOrAmount(invoice: Invoice, search: string) {
 
 function matchesSearch(invoice: Invoice, search: string) {
   return (
-    [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice), invoice.status].join(' ').toLowerCase().includes(search) ||
+    [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice)].join(' ').toLowerCase().includes(search) ||
     matchesVehicle(invoice, search) || matchesOrderOrAmount(invoice, search)
   )
 }

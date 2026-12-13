@@ -6,6 +6,8 @@ import {
   buildMemberSiteIdSet,
   canApproveOrRejectTransfer,
   canCancelTransfer,
+  canPrintDeliveryNote,
+  canPrintPackingSlip,
   canReceiveTransfer,
   canReturnTransfer,
   canShipTransfer,
@@ -35,6 +37,10 @@ const baseTransfer: StockTransfer = {
   rejectReason: null,
   cancelReason: null,
   returnReason: null,
+  note: null,
+  neededBy: null,
+  workshopOrderId: null,
+  workshopOrderNumber: null,
   createdAt: '2026-09-17T10:00:00.000Z',
   updatedAt: '2026-09-17T10:00:00.000Z',
   lines: [
@@ -170,5 +176,26 @@ describe('stock transfer admin permission parity with the legacy OWNER/ADMIN rol
     const access = accessForRole(null)
     expect(canApproveOrRejectTransfer(baseTransfer, fromSiteMember, access)).toBe(false)
     expect(canCancelTransfer(baseTransfer, fromSiteMember, access)).toBe(false)
+  })
+})
+
+describe('document print permissions (AUT-1684)', () => {
+  const from = new Set(['site-from'])
+  const to = new Set(['site-to'])
+  const t = (status: StockTransfer['status']): StockTransfer => ({ ...baseTransfer, status })
+
+  it('allows the packing slip from approval for source-site members only', () => {
+    expect(canPrintPackingSlip(t('REQUESTED'), from)).toBe(false)
+    expect(canPrintPackingSlip(t('APPROVED'), from)).toBe(true)
+    expect(canPrintPackingSlip(t('SHIPPED'), from)).toBe(true)
+    expect(canPrintPackingSlip(t('COMPLETED'), from)).toBe(false)
+    expect(canPrintPackingSlip(t('APPROVED'), to)).toBe(false)
+  })
+
+  it('allows the delivery note once shipped for members of either site', () => {
+    expect(canPrintDeliveryNote(t('APPROVED'), from)).toBe(false)
+    expect(canPrintDeliveryNote(t('SHIPPED'), to)).toBe(true)
+    expect(canPrintDeliveryNote(t('COMPLETED'), from)).toBe(true)
+    expect(canPrintDeliveryNote(t('SHIPPED'), new Set(['other']))).toBe(false)
   })
 })

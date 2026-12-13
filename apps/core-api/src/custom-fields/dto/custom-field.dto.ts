@@ -99,6 +99,16 @@ export class CreateCustomFieldDefinitionDto {
   @MaxLength(64)
   retention_class?: string;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  searchable?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  show_as_column?: boolean;
+
   @ApiPropertyOptional({
     description:
       'Explicit confirmation that no GDPR Art. 9 special-category data will be stored.',
@@ -161,6 +171,16 @@ export class UpdateCustomFieldDefinitionDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
+  searchable?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  show_as_column?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
   confirmNoArt9?: boolean;
 }
 
@@ -208,6 +228,12 @@ export class CustomFieldDefinitionResponseDto {
 
   @ApiProperty()
   archived!: boolean;
+
+  @ApiProperty()
+  searchable!: boolean;
+
+  @ApiProperty()
+  show_as_column!: boolean;
 
   @ApiProperty()
   sort_order!: number;

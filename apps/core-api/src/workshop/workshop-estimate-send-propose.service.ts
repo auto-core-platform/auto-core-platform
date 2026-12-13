@@ -31,6 +31,7 @@ import {
   proposeEstimateSendInputSchema,
   type ProposeEstimateSendInput,
 } from './workshop-estimate-send-propose.schema.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export type EstimateSendProposeLinePreview = {
   description: string;
@@ -75,7 +76,7 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
     orderBy: { sequence: 'asc' },
     select: {
       line_items: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: WORKSHOP_LINE_ITEM_ORDER,
         select: {
           id: true,
           type: true,
