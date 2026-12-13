@@ -91,6 +91,14 @@ type BoardPartLine = {
   part_execution_status: string | null;
 };
 
+function partLinesOf<L extends { type: string }>(order: {
+  tasks: Array<{ line_items: L[] }>;
+}): L[] {
+  return order.tasks.flatMap((t) =>
+    t.line_items.filter((li) => li.type === 'PART'),
+  );
+}
+
 /**
  * Parts state of an order (AUT-1873). WAITING: no staging location yet, so nothing is picked.
  * SHORTAGE: a catalog line exceeds the stock at the staging location. Free lines without a
@@ -309,15 +317,7 @@ export class WorkshopBoardService {
 
     // We also need catalog items to map SKU -> catalogItemId for line items
     const allSkus = [
-      ...new Set(
-        orders.flatMap((o) =>
-          o.tasks.flatMap((t) =>
-            t.line_items
-              .filter((li) => li.type === 'PART')
-              .map((li) => li.item_no),
-          ),
-        ),
-      ),
+      ...new Set(orders.flatMap((o) => partLinesOf(o).map((li) => li.item_no))),
     ];
 
     const catalogItems =
@@ -391,12 +391,8 @@ export class WorkshopBoardService {
 
     // Compute partsStatus in-memory
     const data = orders.map((order) => {
-      const partLineItems = order.tasks.flatMap((t) =>
-        t.line_items.filter((li) => li.type === 'PART'),
-      );
-
       const { partsStatus, partsAffectedLineItemIds } = computeBoardPartsStatus(
-        partLineItems,
+        partLinesOf(order),
         order.staging_location_id,
         catalogIdBySku,
         stockMap,

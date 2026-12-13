@@ -25,7 +25,7 @@ import {
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { EstimateStateBadge } from './EstimateStateBadge'
-import { PartsStatusBadge, usePartsStatusLabel } from './PartsStatusBadge'
+import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -324,7 +324,6 @@ export function WorkshopOrderCardContent({
 }: WorkshopOrderCardContentProps) {
   const { t } = useTranslation('workshop')
   const borderColor = partsStatusBorder[order.partsStatus]
-  const partsLabel = usePartsStatusLabel(order)
 
   return (
     <div
@@ -340,7 +339,7 @@ export function WorkshopOrderCardContent({
       )}
       {...dragListeners}
     >
-      {partsLabel ? <span className="sr-only">{t('orderCard.parts.borderAria', { label: partsLabel })}</span> : null}
+      <PartsBorderText order={order} />
       <DragGrip
         orderNumber={order.orderNumber}
         activatorRef={setActivatorNodeRef}

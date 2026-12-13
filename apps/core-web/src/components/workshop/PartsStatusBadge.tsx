@@ -89,3 +89,11 @@ export function PartsStatusBadge({ order }: { order: BoardOrder }) {
     </Popover>
   )
 }
+
+/** Screen-reader text for the coloured card border. */
+export function PartsBorderText({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  const label = usePartsStatusLabel(order)
+  if (!label) return null
+  return <span className="sr-only">{t('orderCard.parts.borderAria', { label })}</span>
+}
