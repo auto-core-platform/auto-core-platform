@@ -3991,6 +3991,13 @@
         "estimateStatus"
       ]
     },
+    "WORKSHOP_HOLIDAY_DATE_TAKEN": {
+      "public": true,
+      "params": [
+        "existingName",
+        "existingDate"
+      ]
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [

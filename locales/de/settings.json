@@ -1002,6 +1002,8 @@
       "saving": "Wird gespeichert…",
       "save": "Speichern",
       "create": "Anlegen",
+      "pastWarning": "Datum liegt in der Vergangenheit. Prüfen oder trotzdem speichern.",
+      "saveAnyway": "Trotzdem speichern",
       "toast": {
         "nameRequired": "Der Name des Feiertags ist erforderlich",
         "dateRequired": "Das Datum ist erforderlich",
