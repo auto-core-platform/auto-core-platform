@@ -3,6 +3,9 @@ import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Button } from '@/components/ui/button'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { useAuthSession } from '@/api/auth-session'
@@ -177,11 +180,23 @@ function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatri
   const exportStock = useCallback(() => {
     if (report) downloadCsv(serializeWorkshopKpiStockCsv(report, t), kpiCsvFileName('stock', siteCode, report))
   }, [report, siteCode, t])
+  const { t: reportsT } = useTranslation('reports')
+  const access = useActionAccess()
+  const actions = createWorkshopKpiExportActions(reportsT)
+  // Cmd+K opens the page with `?action=<id>`; wait for access and the report, then run it with the page button's gate.
+  useActionParamDispatch((actionId) => {
+    const action = [actions.exportWork, actions.exportStock].find((item) => item.id === actionId)
+    if (!action) return false
+    if (!access.ready || !report) return false
+    if (action.isAllowed(access)) (action === actions.exportWork ? exportWork : exportStock)()
+    return true
+  })
   return { exportWork, exportStock }
 }
 
 function KpiExportMenu({ disabled, onExportWork, onExportStock }: { disabled: boolean; onExportWork: () => void; onExportStock: () => void }) {
   const { t } = useTranslation('reports')
+  const actions = createWorkshopKpiExportActions(t)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -191,10 +206,10 @@ function KpiExportMenu({ disabled, onExportWork, onExportStock }: { disabled: bo
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem className="min-h-11" onSelect={onExportWork}>
+        <DropdownMenuItem className="min-h-11" data-action-id={actions.exportWork.id} onSelect={onExportWork}>
           {t('workshopKpi.exportWork')}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" onSelect={onExportStock}>
+        <DropdownMenuItem className="min-h-11" data-action-id={actions.exportStock.id} onSelect={onExportStock}>
           {t('workshopKpi.exportStock')}
         </DropdownMenuItem>
       </DropdownMenuContent>

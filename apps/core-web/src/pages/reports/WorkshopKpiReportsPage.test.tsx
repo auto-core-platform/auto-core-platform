@@ -13,6 +13,11 @@ import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  const access = accessForRole('ADMIN')
+  return { useAccess: () => access }
+})
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
@@ -256,9 +261,9 @@ describe('WorkshopKpiReportsPage', () => {
   })
 
   it('WHEN the export labels are looked up THEN DE and EN have both CSV buttons and the shared headers', () => {
+    expect([deReports.workshopKpi.exportWork, deReports.workshopKpi.exportStock]).toEqual(['Arbeitsleistung (CSV)', 'Lager (CSV)'])
+    expect([enReports.workshopKpi.exportWork, enReports.workshopKpi.exportStock]).toEqual(['Labor performance (CSV)', 'Stock (CSV)'])
     for (const locale of [deReports, enReports]) {
-      expect(locale.workshopKpi.exportWork).toBeTruthy()
-      expect(locale.workshopKpi.exportStock).toBeTruthy()
       expect(Object.keys(locale.workshopKpi.csv.headers)).toEqual(Object.keys(deReports.workshopKpi.csv.headers))
     }
   })

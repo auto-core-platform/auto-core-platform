@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import seeded from './fixtures/workshop-kpi-ui-audit-seed.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { collectBrowserErrors } from './fixtures/workshop-kpi'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 /** AUT-1981: mechanic x week/month matrix for one metric, with row/column sums and cell details. */
@@ -131,6 +132,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
 
   test('WHEN the matrix is exported THEN the CSV has one column per week and the sums', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
+    const errors = collectBrowserErrors(page)
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
@@ -143,11 +145,13 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     expect(lines[0]).toContain('Mechaniker;2026-W44;2026-W45;2026-W46;Summe')
     expect(lines[1].startsWith('Grok Bot;')).toBe(true)
     expect(lines[3].startsWith('Summe;')).toBe(true)
+    expect(errors).toEqual([])
     await testInfo.attach('aut1981-kpi-matrix-csv-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN the stock export is chosen THEN the file has only stock columns and its own name', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
     await choose(page, 'Perioden', 'Woche')
@@ -163,6 +167,7 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     expect(lines[0]).toContain('Abgangskosten (EUR);Durchschnittlicher Lagerwert (EUR);Lagerumschlag')
     expect(lines.join('\n')).not.toContain('Auslastung')
     expect(lines.join('\n')).not.toContain('Datentyp')
+    expect(errors).toEqual([])
     await testInfo.attach('aut1989-kpi-stock-export-done-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
