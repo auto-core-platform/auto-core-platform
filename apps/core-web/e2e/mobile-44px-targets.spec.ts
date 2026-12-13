@@ -833,6 +833,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/settings/data-import')
+      await page.getByRole('button', { name: deSettings.dataImport.source.manageSources }).click()
       const checkbox = page.getByRole('checkbox').first()
       await expect(checkbox).toBeVisible()
       const hit = await box(await hitArea(checkbox))
