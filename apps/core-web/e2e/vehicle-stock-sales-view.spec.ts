@@ -4,6 +4,7 @@ import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-
 import { pageOverflow } from './utils/phone-layout';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
+import { mockNoEmployees } from './utils/mock-employees';
 
 /** AUT-1696: no dead "Verkauft" filter; sold vehicles of a period are reachable from the stock list. */
 
@@ -22,6 +23,7 @@ async function mockApis(page: Page, rows: unknown[]) {
   const json = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await ensureDefaultScopeContextHandshake(page);
+  await mockNoEmployees(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), json([]));
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), json([]));
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), json({

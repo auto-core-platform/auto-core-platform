@@ -329,6 +329,7 @@ describe('VehicleStockReportsService', () => {
         sale_number: `VS-${index}`,
         vehicle_id: `vehicle-${index}`,
         inventory_role_snapshot: f.role,
+        seller_employee_id: null,
         cost_basis_snapshot: dec(f.cost),
         days_to_sell_snapshot: f.days ?? null,
         invoice: {
@@ -433,6 +434,41 @@ describe('VehicleStockReportsService', () => {
     for (const [{ where }] of prisma.vehicleSale.count.mock.calls) {
       expect(where).toMatchObject({ tenant_id: 'tenant-1' });
     }
+  });
+
+  it('filters rows, totals and credits by seller and groups totals per seller', async () => {
+    mockSales([{ role: 'USED', net: '10000', cost: '8000', days: 10 }]);
+
+    const report = await service.margin({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      sellerEmployeeId: 'employee-1',
+    });
+
+    const scoped = { tenant_id: 'tenant-1', seller_employee_id: 'employee-1' };
+    expect(prisma.vehicleSale.findMany.mock.calls[0][0].where).toMatchObject(
+      scoped,
+    );
+    for (const [{ where }] of prisma.vehicleSale.count.mock.calls) {
+      expect(where).toMatchObject({ seller_employee_id: 'employee-1' });
+    }
+    expect(
+      prisma.invoice.findMany.mock.calls[0][0].where.vehicle_sale.is,
+    ).toMatchObject({ seller_employee_id: 'employee-1' });
+    expect(report.totals.by_seller).toEqual([
+      {
+        seller_employee_id: null,
+        seller_name: null,
+        count: 1,
+        gross_margin_known_count: 1,
+        gross_margin_total: '2000.00',
+        sale_price_total: '10000.00',
+      },
+    ]);
+    expect(report.data[0]).toMatchObject({
+      seller_employee_id: null,
+      seller_name: null,
+    });
   });
 
   it('reports the role snapshot per row and sums totals per role for USED, NEW, DEMO and unknown sales', async () => {

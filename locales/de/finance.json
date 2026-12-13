@@ -734,7 +734,13 @@
       "notFound": "Lieferant nicht gefunden (evtl. gelöscht).",
       "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
-      "idLabel": "ID: {{idShort}}",
+      "header": {
+        "account": "Kreditorennr. {{number}}",
+        "openOrders_one": "{{count}} offene Bestellung",
+        "openOrders_other": "{{count}} offene Bestellungen",
+        "openBills_one": "{{count}} offene Rechnung",
+        "openBills_other": "{{count}} offene Rechnungen"
+      },
       "importPriceList": "+ Preisliste importieren",
       "purchaseOrder": "Bestellung",
       "purchaseBill": "Eingangsrechnung",

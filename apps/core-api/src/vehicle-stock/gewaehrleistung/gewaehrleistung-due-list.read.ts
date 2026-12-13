@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { SiteContextService } from '../../common/services/site-context.service.js';
+import { SiteContextService } from '../../site/site-context.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { GewaehrleistungDueListQueryDto } from '../dto/gewaehrleistung-due-list.dto.js';
@@ -33,24 +34,31 @@ export class GewaehrleistungDueListReadService {
       viennaIsoDay(new Date()),
       query,
     );
+    const siteIds = resolveGewaehrleistungDueSiteIds(
+      query.siteId,
+      siteId,
+      query.siteId === undefined
+        ? []
+        : await this.siteContext.listAuthorizedSiteIds(),
+    );
 
     const data = await this.prisma.vehicleSale.findMany({
       where: {
         ...gewaehrleistungDueWhere(
           tenantId,
-          siteId,
+          siteIds,
           { windowStart, windowEnd },
           query.followUpStand,
         ),
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: siteIds },
       },
       select: gewaehrleistungDueRowSelect,
       orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
     });
 
     return {
-      data: await attachFollowUpState(this.prisma, { tenantId, siteId }, data),
+      data: await attachFollowUpState(this.prisma, { tenantId, siteIds }, data),
       meta: gewaehrleistungDueUnpagedMeta(data.length),
     };
   }

@@ -389,6 +389,8 @@
     "IMPORT_VIN_REQUIRED": "The VIN is missing. Enter it or enable “Allow missing VIN”.",
     "IMPORT_YEAR_INVALID": "The model year is invalid. Enter a year between 1900 and 2100.",
     "INACTIVE_SITE_BLOCKED": "Site is inactive.",
+    "INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE": "The inspection date cannot be in the future.",
+    "INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION": "The sticker month cannot be before the inspection month.",
     "INSUFFICIENT_STOCK": "Insufficient stock to reserve the planned part line",
     "INTENT_INCOMPLETE": "The command is not complete yet. Please answer the clarification question.",
     "INVALID_ASSESSMENT_TIMESTAMP": "Invalid assessment timestamp.",

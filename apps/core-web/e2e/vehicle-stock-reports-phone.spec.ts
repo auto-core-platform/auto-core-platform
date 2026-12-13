@@ -27,6 +27,7 @@ async function mockApi(page: Page, opts: { empty?: boolean } = {}) {
   await ensureDefaultScopeContextHandshake(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => json(route, []));
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => json(route, []));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => json(route, { data: [], meta: { total: 0, page: 1, limit: 100, pageSize: 100, totalPages: 0, pageCount: 0 } }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     json(route, { data: opts.empty ? [] : [AGE_ROW], meta: META, summary: AGE_SUMMARY }),
   );

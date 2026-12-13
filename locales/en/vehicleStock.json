@@ -214,6 +214,15 @@
       "cancel": "Cancel"
     }
   },
+  "seller": {
+    "label": "Salesperson",
+    "none": "No salesperson",
+    "all": "All salespeople",
+    "unknown": "Unknown salesperson",
+    "totalsTitle": "By salesperson",
+    "totalsLine_one": "{{count}} sale · Gross margin {{margin}} · Net {{net}}",
+    "totalsLine_other": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
+  },
   "sale": {
     "title": "Vehicle sale",
     "backAria": "Back to vehicle stock",
@@ -409,6 +418,7 @@
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
       "buyer": "Buyer",
+      "seller": "Salesperson",
       "vehicle": "Vehicle",
       "invoiceNumber": "Invoice number",
       "role": "Role",
@@ -444,6 +454,7 @@
       "make": "Make",
       "model": "Model",
       "year": "Year",
+      "seller": "Salesperson",
       "role": "Inventory role",
       "netSaleEur": "Net sale price (EUR)",
       "costBasisEur": "Cost basis (EUR)",

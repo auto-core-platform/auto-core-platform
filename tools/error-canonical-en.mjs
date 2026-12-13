@@ -98,6 +98,10 @@ export const CANONICAL_EN_MESSAGES = {
     'A later time entry already exists. Please inform your supervisor.',
   VEHICLE_PURCHASE_VIN_INVALID:
     'The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).',
+  INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE:
+    'The inspection date cannot be in the future.',
+  INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION:
+    'The sticker month cannot be before the inspection month.',
   VEHICLE_PURCHASE_MAKE_REQUIRED: 'Please enter the make.',
   VEHICLE_PURCHASE_MODEL_REQUIRED: 'Please enter the model.',
   VEHICLE_PURCHASE_YEAR_INVALID: 'The year must not be later than {{maxYear}}.',

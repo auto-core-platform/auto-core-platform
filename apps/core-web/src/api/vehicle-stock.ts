@@ -69,8 +69,10 @@ export type GewaehrleistungFollowUpStand = 'ALL' | 'ACTIVE' | 'OPEN' | 'IN_PROGR
 
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,
-  due: (days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand) =>
-    ['vehicle-gewaehrleistung', 'due', days, stand] as const,
+  due: (days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand, siteId?: string) =>
+    siteId
+      ? (['vehicle-gewaehrleistung', 'due', days, stand, siteId] as const)
+      : (['vehicle-gewaehrleistung', 'due', days, stand] as const),
   /** Cursor chain, separate from the unpaged list so one mode never restarts the other. */
   cursorLists: () => [...vehicleGewaehrleistungKeys.all, 'cursor'] as const,
   cursorList: (params: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.cursorLists(), params] as const,
@@ -93,14 +95,14 @@ export function gewaehrleistungDueRangeParam(window: GewaehrleistungDueWindow): 
 export function useGewaehrleistungDueList(
   days: GewaehrleistungDueWindow,
   stand: GewaehrleistungFollowUpStand,
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, siteId }: { enabled?: boolean; siteId?: string } = {},
 ) {
   return useQuery<GewaehrleistungDueResponse>({
-    queryKey: vehicleGewaehrleistungKeys.due(days, stand),
+    queryKey: vehicleGewaehrleistungKeys.due(days, stand, siteId),
     enabled,
     queryFn: async () => {
       const response = await fetchWithAuth(
-        `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ ...gewaehrleistungDueRangeParam(days), followUpStand: stand })}`,
+        `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ ...gewaehrleistungDueRangeParam(days), followUpStand: stand, ...(siteId ? { siteId } : {}) })}`,
       )
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')
       return response.json() as Promise<GewaehrleistungDueResponse>
@@ -127,6 +129,8 @@ export type VehicleStockMarginReportFilters = {
   from: string
   to: string
   siteId?: string
+  /** Only sales of this salesperson (employee id). */
+  sellerEmployeeId?: string
   sort?: string
   page?: number
   limit?: number
@@ -390,6 +394,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   vehicle_id: string
   customer_id: string
   sale_price: string | number
+  /** Responsible salesperson (employee); null for sales without one. */
+  seller_employee_id?: string | null
   cost_basis_preview?: string | number
   margin_vat_preview?: string | number
   amount_due_preview?: string | number

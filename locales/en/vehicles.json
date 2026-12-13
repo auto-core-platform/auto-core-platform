@@ -166,6 +166,11 @@
     "contactedDeclined": "Declined",
     "contactedDaysAria": "Days since last contact",
     "noPhoneConsentHint": "No phone consent – do not call for marketing purposes",
+    "noConsentBadge": "No consent",
+    "phoneConsentAria": "Filter phone consent",
+    "phoneConsentAll": "Consent: All",
+    "phoneConsentYes": "Consent: yes",
+    "phoneConsentNo": "Consent: no",
     "obtainConsentHint": "Obtain consent at next contact",
     "statusOk": "OK",
     "statusDueSoon": "Due soon",
@@ -294,8 +299,18 @@
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
       "presumptionEnds": "Presumption period ends",
-      "remaining": "Time left"
-    }
+      "remaining": "Time left",
+      "garantie": "Dealer guarantee until",
+      "garantieUntil": "Guarantee until {{date}}",
+      "garantieNone": "No guarantee",
+      "garantieMonths_one": "Guarantee {{count}} month",
+      "garantieMonths_other": "Guarantee {{count}} months",
+      "site": "Site"
+    },
+    "scope": "Site: {{site}}",
+    "siteLabel": "Site",
+    "siteAria": "Site",
+    "allSites": "All sites"
   },
   "novaPreview": {
     "title": "NoVA preview",
@@ -399,7 +414,7 @@
     "title": "Record Pickerl",
     "inspectedOn": "Inspected on",
     "dueYear": "Sticker due year",
-    "dueMonth": "Month (1–12)",
+    "dueMonth": "Month",
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
@@ -412,6 +427,13 @@
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"
+    },
+    "dueMonthPlaceholder": "Select month",
+    "dueYearPlaceholder": "Select year",
+    "errors": {
+      "inspectedOnRequired": "Please enter the inspection date.",
+      "dueYearRequired": "Please select a year.",
+      "dueMonthRequired": "Please select a month."
     }
   },
   "inspectionImport": {
@@ -542,6 +564,12 @@
       "allMakes": "All makes",
       "state": "Status",
       "ownership": "Vehicle type"
+    },
+    "typeFilter": {
+      "label": "Type",
+      "ALL": "All",
+      "RECALL": "Recalls",
+      "CAMPAIGN": "Campaigns"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",

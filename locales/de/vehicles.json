@@ -166,6 +166,11 @@
     "contactedDeclined": "Abgelehnt",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
+    "noConsentBadge": "Keine Einwilligung",
+    "phoneConsentAria": "Telefon-Einwilligung filtern",
+    "phoneConsentAll": "Einwilligung: Alle",
+    "phoneConsentYes": "Einwilligung: ja",
+    "phoneConsentNo": "Einwilligung: nein",
     "obtainConsentHint": "Einwilligung beim nächsten Kontakt einholen",
     "statusOk": "OK",
     "statusDueSoon": "Bald fällig",
@@ -294,8 +299,18 @@
       "handover": "Übergabe",
       "warrantyEnds": "Basisfrist bis",
       "presumptionEnds": "Vermutungsfrist bis",
-      "remaining": "Restlaufzeit"
-    }
+      "remaining": "Restlaufzeit",
+      "garantie": "Händlergarantie bis",
+      "garantieUntil": "Garantie bis {{date}}",
+      "garantieNone": "Keine Garantie",
+      "garantieMonths_one": "Garantie {{count}} Monat",
+      "garantieMonths_other": "Garantie {{count}} Monate",
+      "site": "Standort"
+    },
+    "scope": "Standort: {{site}}",
+    "siteLabel": "Standort",
+    "siteAria": "Standort",
+    "allSites": "Alle Standorte"
   },
   "novaPreview": {
     "title": "NoVA-Vorschau",
@@ -399,7 +414,7 @@
     "title": "Pickerl erfasst",
     "inspectedOn": "Begutachtet am",
     "dueYear": "Plakette Fälligkeit Jahr",
-    "dueMonth": "Monat (1–12)",
+    "dueMonth": "Monat",
     "stationOptional": "Prüfstelle (optional)",
     "notesOptional": "Notiz (optional)",
     "saved": "Pickerl erfasst",
@@ -412,6 +427,13 @@
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
+    },
+    "dueMonthPlaceholder": "Monat wählen",
+    "dueYearPlaceholder": "Jahr wählen",
+    "errors": {
+      "inspectedOnRequired": "Bitte das Begutachtungsdatum angeben.",
+      "dueYearRequired": "Bitte ein Jahr wählen.",
+      "dueMonthRequired": "Bitte einen Monat wählen."
     }
   },
   "inspectionImport": {
@@ -542,6 +564,12 @@
       "allMakes": "Alle Marken",
       "state": "Status",
       "ownership": "Fahrzeugart"
+    },
+    "typeFilter": {
+      "label": "Typ",
+      "ALL": "Alle",
+      "RECALL": "Rückrufe",
+      "CAMPAIGN": "Kampagnen"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
