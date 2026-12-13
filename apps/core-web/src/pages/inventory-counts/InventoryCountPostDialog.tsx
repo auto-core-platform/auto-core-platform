@@ -69,8 +69,10 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
   const post = async () => {
     setPending(true)
     try {
+      const booked = preview.data?.positionCount ?? 0
       await onPost()
       close(false)
+      toast.success(t('inventory:inventoryCounts.post.success', { count: booked }))
     } catch (error: unknown) {
       const code = getErrorCode(error)
       const blockedLines = code === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' || code === 'INVENTORY_COUNT_POSTING_NO_VALUATION'
