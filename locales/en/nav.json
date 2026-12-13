@@ -67,6 +67,7 @@
     "salesOrders": "Sales Orders",
     "salesInvoices": "Invoices",
     "workshopPick": "Parts Picking",
+    "workshopIntake": "Intake",
     "workshopOrders": "Workshop Orders",
     "workshopBoard": "Workshop Board",
     "workshopPlanner": "Workshop Planner",
@@ -214,7 +215,7 @@
       "create": "Create",
       "createKeywords": "new create add make",
       "createWorkOrder": {
-        "label": "Create workshop order",
+        "label": "Start intake",
         "description": "Open intake for a new workshop order."
       },
       "createCustomer": {
@@ -294,7 +295,7 @@
     "hrEmployees": "Employees",
     "hrClock": "Time clock",
     "hrLeave": "Leave",
-    "workshopIntake": "Workshop intake",
+    "workshopIntake": "Intake",
     "workshopPick": "Parts pick queue",
     "workshopLoanerBookingPrint": "Loaner vehicle protocol",
     "workshopOrderWarrantyClaims": "Warranty and goodwill",

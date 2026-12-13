@@ -613,7 +613,7 @@ describe('GlobalSearch context actions', () => {
 
     renderOnRoute('/vehicles/veh-1')
     fireEvent.change(screen.getByPlaceholderText(PLACEHOLDER), { target: { value: 'workshop' } })
-    fireEvent.click(screen.getByText('Create workshop order'))
+    fireEvent.click(screen.getByText('Start intake'))
 
     expect(mockNavigate).toHaveBeenCalledWith(
       '/workshop/intake?vehicleId=veh-1&customerId=cust-1',

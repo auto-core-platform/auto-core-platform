@@ -139,7 +139,7 @@ test.describe('AUT-663: global search palette', () => {
 
   for (const [query, slug, label, selected = label] of [
     ['Neuer Kundenauftrag', 'sales-order-neuer-kundenauftrag', /Kundenauftrag anlegen/],
-    ['Auftrag anlegen', 'sales-order-auftrag-anlegen', /Kundenauftrag anlegen/, /Werkstattauftrag anlegen/],
+    ['Auftrag anlegen', 'sales-order-auftrag-anlegen', /Kundenauftrag anlegen/, /Annahme starten/],
     ['neu Kundenauftrag', 'sales-order-neu-kundenauftrag', /Kundenauftrag anlegen/],
     ['Kunde anlegen', 'kunde-anlegen', /Kunde anlegen/],
     ['Fahrzeug anlegen', 'fahrzeug-anlegen', /Fahrzeug anlegen/],
@@ -313,7 +313,7 @@ test.describe('AUT-663: global search palette', () => {
 
       const input = await openPalette(page);
       await input.fill('Werkstatt');
-      await page.getByRole('option', { name: /Werkstattauftrag anlegen/ }).click();
+      await page.getByRole('option', { name: /Annahme starten/ }).click();
 
       await expect(page).toHaveURL(
         new RegExp(`/workshop/intake\\?customerId=${customerId}`),
@@ -376,7 +376,7 @@ test.describe('AUT-663: global search palette', () => {
 
       const input = await openPalette(page);
       await input.fill('Werkstatt');
-      await page.getByRole('option', { name: /Werkstattauftrag anlegen/ }).click();
+      await page.getByRole('option', { name: /Annahme starten/ }).click();
 
       await expect(page).toHaveURL(
         new RegExp(`/workshop/intake\\?vehicleId=${vehicleId}&customerId=${customerId}`),

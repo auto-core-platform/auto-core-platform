@@ -183,7 +183,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
 
   test('WHEN the member lacks planner access THEN no day list is shown', async ({ page }, testInfo) => {
     await open(page, DAY, { width: 1280, height: 900 }, ['customer.read', 'workshop.order.read'])
-    await expect(page.getByRole('heading', { name: 'Werkstatt-Annahme' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Annahme', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: /Heute erwartet/ })).toHaveCount(0)
     await testInfo.attach('aut-1956-intake-today-no-planner-access-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

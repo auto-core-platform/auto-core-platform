@@ -67,6 +67,7 @@
     "salesOrders": "Kundenaufträge",
     "salesInvoices": "Rechnungen",
     "workshopPick": "Teile-Kommissionierung",
+    "workshopIntake": "Annahme",
     "workshopOrders": "Werkstattaufträge",
     "workshopBoard": "Werkstattboard",
     "workshopPlanner": "Werkstattplaner",
@@ -214,7 +215,7 @@
       "create": "Anlegen",
       "createKeywords": "neu neue neuer neues neuen anlegen erstellen erfassen hinzufügen",
       "createWorkOrder": {
-        "label": "Werkstattauftrag anlegen",
+        "label": "Annahme starten",
         "description": "Annahme für einen neuen Werkstattauftrag öffnen."
       },
       "createCustomer": {
@@ -294,7 +295,7 @@
     "hrEmployees": "Mitarbeiter",
     "hrClock": "Zeiterfassung",
     "hrLeave": "Urlaub",
-    "workshopIntake": "Fahrzeugannahme",
+    "workshopIntake": "Annahme",
     "workshopPick": "Teile-Kommissionierung",
     "workshopLoanerBookingPrint": "Ersatzwagen Protokoll",
     "workshopOrderWarrantyClaims": "Garantie/Kulanz",

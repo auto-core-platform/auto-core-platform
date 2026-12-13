@@ -1490,7 +1490,7 @@
     "conflictFallback": "Failed to create workshop order"
   },
   "intakeDashboard": {
-    "title": "Workshop intake",
+    "title": "Intake",
     "quickRegister": "Quick register",
     "searchTitle": "Intake search",
     "searchPlaceholder": "VIN, plate, customer",
@@ -1498,7 +1498,7 @@
     "vehicleMeta": "VIN: {{vin}} | Plate: {{plate}}",
     "vehicles": "Vehicles",
     "owner": "Owner: {{name}}",
-    "startService": "Start service",
+    "startService": "Accept",
     "customers": "Customers",
     "vehiclesLabel": "Vehicles:",
     "service": "Service",

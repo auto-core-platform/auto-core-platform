@@ -1490,7 +1490,7 @@
     "conflictFallback": "Werkstattauftrag konnte nicht erstellt werden"
   },
   "intakeDashboard": {
-    "title": "Werkstatt-Annahme",
+    "title": "Annahme",
     "quickRegister": "Schnellanlage",
     "searchTitle": "Annahme-Suche",
     "searchPlaceholder": "FIN, Kennzeichen, Kunde",
@@ -1498,7 +1498,7 @@
     "vehicleMeta": "FIN: {{vin}} | Kennzeichen: {{plate}}",
     "vehicles": "Fahrzeuge",
     "owner": "Halter: {{name}}",
-    "startService": "Service starten",
+    "startService": "Annehmen",
     "customers": "Kunden",
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
