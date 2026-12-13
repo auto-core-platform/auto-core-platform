@@ -2432,7 +2432,7 @@
       "from": "From",
       "to": "To",
       "saved": "Quiet hours saved.",
-      "sameTimes": "Start and end must differ. Choose different times.",
+      "sameTimes": "Start and end must differ.",
       "saveFailed": "Quiet hours could not be saved."
     },
     "test": {

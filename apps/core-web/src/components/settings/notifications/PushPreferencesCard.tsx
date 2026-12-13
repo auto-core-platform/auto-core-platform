@@ -128,13 +128,22 @@ export function PushPreferencesCard() {
             <div className="flex flex-wrap items-end gap-3">
               <div className="grid gap-1">
                 <Label htmlFor="push-quiet-start">{t('notifications.quietHours.from')}</Label>
-                <TimeField id="push-quiet-start" value={start} onChange={(time) => void changeStart(time)} className="min-h-11 w-28" />
+                <TimeField
+                  id="push-quiet-start"
+                  value={start}
+                  disabled={update.isPending}
+                  onChange={(time) => void changeStart(time)}
+                  className="min-h-11 w-28"
+                />
               </div>
               <div className="grid gap-1">
                 <Label htmlFor="push-quiet-end">{t('notifications.quietHours.to')}</Label>
                 <TimeField
                   id="push-quiet-end"
                   value={end}
+                  disabled={update.isPending}
+                  invalid={sameTimes}
+                  aria-describedby={sameTimes ? 'push-quiet-error' : undefined}
                   onChange={(time) => void changeEnd(time)}
                   className={cn('min-h-11 w-28', sameTimes && 'border-destructive')}
                 />
@@ -142,7 +151,7 @@ export function PushPreferencesCard() {
             </div>
           ) : null}
           {quietOn && sameTimes ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p id="push-quiet-error" role="alert" className="text-sm text-destructive">
               {t('notifications.quietHours.sameTimes')}
             </p>
           ) : null}

@@ -2432,7 +2432,7 @@
       "from": "Von",
       "to": "Bis",
       "saved": "Ruhezeiten gespeichert.",
-      "sameTimes": "Beginn und Ende dürfen nicht gleich sein. Wählen Sie unterschiedliche Zeiten.",
+      "sameTimes": "Beginn und Ende dürfen nicht gleich sein.",
       "saveFailed": "Ruhezeiten konnten nicht gespeichert werden."
     },
     "test": {
