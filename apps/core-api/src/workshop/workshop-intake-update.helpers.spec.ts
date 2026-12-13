@@ -3,7 +3,11 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  WorkshopOrderPriority,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import {
   assertActiveSiteMatch,
   assertExpectedSiteMatch,
@@ -124,10 +128,14 @@ describe('hasScheduleUpdateFields', () => {
     },
   );
 
-  it('ignores note and issue edits', () => {
-    expect(hasScheduleUpdateFields({ notes: 'x', reportedIssue: 'y' })).toBe(
-      false,
-    );
+  it('ignores note, issue and priority edits', () => {
+    expect(
+      hasScheduleUpdateFields({
+        notes: 'x',
+        reportedIssue: 'y',
+        priority: WorkshopOrderPriority.HIGH,
+      }),
+    ).toBe(false);
   });
 });
 
@@ -169,6 +177,25 @@ describe('executeUpdateOrder', () => {
     expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith({
       where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
       data: { reported_issue: undefined, notes: 'Check tyres' },
+    });
+    expect(services.scheduleService.rescheduleOrder).not.toHaveBeenCalled();
+  });
+
+  it('sets and clears the order priority without touching the schedule (AUT-1938)', async () => {
+    const { services, prisma } = buildServices(persistedOrder);
+
+    await executeUpdateOrder(services, 'wo-1', {
+      priority: WorkshopOrderPriority.HIGH,
+    });
+    expect(prisma.workshopOrder.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      data: expect.objectContaining({ priority: WorkshopOrderPriority.HIGH }),
+    });
+
+    await executeUpdateOrder(services, 'wo-1', { priority: null });
+    expect(prisma.workshopOrder.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      data: expect.objectContaining({ priority: null }),
     });
     expect(services.scheduleService.rescheduleOrder).not.toHaveBeenCalled();
   });

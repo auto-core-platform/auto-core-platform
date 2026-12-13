@@ -1,7 +1,11 @@
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
-import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  WorkshopOrderPriority,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import {
   WORKSHOP_ORDER_ESTIMATE_STATES,
   type WorkshopOrderEstimateState,
@@ -74,6 +78,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedIssue?: string | null;
+
+  @ApiProperty({
+    enum: WorkshopOrderPriority,
+    enumName: 'WorkshopOrderPriority',
+    required: false,
+    nullable: true,
+  })
+  priority?: WorkshopOrderPriority | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;

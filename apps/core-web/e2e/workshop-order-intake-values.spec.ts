@@ -80,4 +80,32 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
       contentType: 'image/png',
     })
   })
+  test('AUT-1938: an advisor sets a priority on an order and it is shown', async ({ page }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
+    await openOrder(page, { odometer: null, fuel_level: null })
+    const patches: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback()
+      patches.push(route.request().postDataJSON())
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-1815' }), priority: 'HIGH' }),
+      })
+    })
+
+    const picker = page.getByRole('combobox', { name: deWorkshopLocale.taskList.priorityAria })
+    await expect(picker).toContainText(deWorkshopLocale.taskList.priority.none)
+    await picker.click()
+    await page.getByRole('option', { name: deWorkshopLocale.taskList.priority.HIGH }).click()
+
+    await expect.poll(() => patches).toEqual([{ priority: 'HIGH' }])
+    await expect(picker).toContainText(deWorkshopLocale.taskList.priority.HIGH)
+    await picker.scrollIntoViewIfNeeded()
+    expect(browserErrors).toEqual([])
+    await testInfo.attach('aut1938-priority-set-high-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

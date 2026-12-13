@@ -1,6 +1,13 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsISO8601, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsEnum,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+import { WorkshopOrderPriority } from '@prisma/client';
 
 export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional()
@@ -12,6 +19,16 @@ export class UpdateWorkshopOrderDto {
   @IsString()
   @IsOptional()
   notes?: string;
+
+  @ApiPropertyOptional({
+    enum: WorkshopOrderPriority,
+    enumName: 'WorkshopOrderPriority',
+    nullable: true,
+    description: 'Order priority; null clears it (no badge).',
+  })
+  @IsEnum(WorkshopOrderPriority)
+  @IsOptional()
+  priority?: WorkshopOrderPriority | null;
 
   @ApiPropertyOptional({
     nullable: true,

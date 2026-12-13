@@ -2398,6 +2398,35 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
     });
 
+    it("shows a deliberately set priority and nothing else", () => {
+      setupDefaultMocks({ ...baseOrder, priority: "HIGH" });
+      renderComponent();
+
+      expect(
+        screen.getAllByRole("combobox", { name: "Priorität" })[0],
+      ).toHaveTextContent("Hohe Priorität");
+    });
+
+    it("saves a chosen priority and clears it again (AUT-1938)", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({});
+      asMock(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue(
+        createMutationMock({ mutateAsync }),
+      );
+      renderComponent();
+
+      const trigger = screen.getAllByRole("combobox", { name: "Priorität" })[0];
+      expect(trigger).toHaveTextContent("Keine Priorität");
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+      fireEvent.click(await screen.findByRole("option", { name: "Dringend" }));
+
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: baseOrder.id,
+          priority: "URGENT",
+        }),
+      );
+    });
+
     it("offers estimate creation to SALES on an open order", async () => {
       renderComponent();
 
@@ -2926,7 +2955,10 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         await waitFor(() => expect(screen.getByRole("option", { name: "Alex Tech" })).toHaveAttribute("aria-selected", "true"));
         expect(screen.getByRole("option", { name: "Nicht zugewiesen" })).toHaveAttribute("aria-selected", "false");
-        fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+        const pickerInput = screen
+          .getAllByRole("combobox")
+          .find((element) => element.tagName === "INPUT") as HTMLElement;
+        fireEvent.keyDown(pickerInput, { key: "Enter" });
         expect(assign).not.toHaveBeenCalled();
         expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
       });

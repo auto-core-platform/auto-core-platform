@@ -52,5 +52,16 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     await saveField('reportedIssue', nextIssue)
   }
 
-  return { saveNotes, saveReportedIssue, runNotesUndo, failures, retry, dismiss }
+  /** AUT-1938: a deliberate choice; null clears it so the order shows no badge again. */
+  const savePriority = async (next: WorkshopOrder['priority']) => {
+    if (isLocked || next === (order.priority ?? null)) return
+    try {
+      await updateOrder.mutateAsync({ id: order.id, priority: next })
+      toast.success(t('orderDetail.toast.prioritySaved'))
+    } catch {
+      toast.error(t('orderDetail.toast.prioritySaveFailed'))
+    }
+  }
+
+  return { saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss }
 }
