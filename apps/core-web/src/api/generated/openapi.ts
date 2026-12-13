@@ -9610,6 +9610,8 @@ export interface components {
         LocationCountsDto: {
             children: number;
             stocks: number;
+            /** @description Positions with stock on hand above 0 in countable location types (list endpoints only). */
+            countableStocks?: number;
         };
         LocationTreeNodeDto: {
             id: string;
