@@ -158,6 +158,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
       '/settings/voice-translation',
       '/settings/data-import',
       '/settings/api-keys',
+      '/settings/webhooks',
       '/settings/scanner',
       '/settings/audit-logs',
       '/settings/notifications',

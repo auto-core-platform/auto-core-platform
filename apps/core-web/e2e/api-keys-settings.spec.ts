@@ -173,6 +173,27 @@ async function mockApiKeys(page: Page, initial: MockKey[]) {
 }
 
 test.describe("Blueprint: API keys settings", () => {
+  test("without public_api_write the write scope is shown disabled with the reason", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockSettingsBootstrap(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
+    await mockApiKeys(page, [seededKey]);
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate("/settings/api-keys");
+    await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+    const createDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createDialog.title });
+    await expect(createDialog).toBeVisible();
+
+    const writeScope = createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.appointments_write.label });
+    await expect(writeScope).toBeDisabled();
+    await expect(createDialog.getByText(DE_SETTINGS.apiKeys.createDialog.scopeLocked)).toBeVisible();
+    await expect(createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label })).toBeEnabled();
+    expect(errors).toEqual([]);
+    await testInfo.attach("api-keys-write-scope-locked-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
   test("OWNER/ADMIN creates a key, sees the token once, then revokes it", async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockSettingsBootstrap(page);

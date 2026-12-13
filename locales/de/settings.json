@@ -506,6 +506,7 @@
       "description": "Wählen Sie einen Namen und die Lesebereiche, die dieser Schlüssel nutzen darf.",
       "name": "Name",
       "namePlaceholder": "Lager-Dashboard",
+      "scopeLocked": "Nicht freigeschaltet. Support kontaktieren.",
       "scopesLegend": "Bereiche",
       "creating": "Wird angelegt…",
       "submit": "Schlüssel anlegen",
@@ -2644,6 +2645,10 @@
     }
   },
   "webhooks": {
+    "notEnabled": {
+      "title": "Webhooks nicht freigeschaltet",
+      "description": "Webhooks und Schreibzugriff sind für Ihren Betrieb nicht freigeschaltet. Wenden Sie sich an den Support."
+    },
     "createButton": "+ Webhook",
     "loadFailed": "Webhooks konnten nicht geladen werden",
     "retry": "Erneut versuchen",
