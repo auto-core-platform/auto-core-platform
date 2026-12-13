@@ -972,7 +972,7 @@
         "hours": "Hours",
         "source": "Source"
       },
-      "sourceImported": "Imported (AT)",
+      "sourceImported": "Imported ({{country}})",
       "sourceManual": "Manual",
       "coveredUntil": "Holidays stored until {{date}}. Import again afterwards.",
       "empty": "No holidays stored yet.",

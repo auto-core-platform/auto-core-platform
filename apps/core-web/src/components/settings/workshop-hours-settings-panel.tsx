@@ -7,18 +7,16 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import {
   type UpdateWorkshopSettingsPayload,
+  type WorkshopHoliday,
   type WorkshopSettingsResponse,
+  useDeleteWorkshopHoliday,
+  useImportWorkshopHolidays,
   useUpdateWorkshopSettings,
+  useWorkshopHolidays,
   useWorkshopSettings,
 } from '@/api/workshop'
 import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
 import { WorkshopCopyFromSite } from '@/components/settings/workshop-copy-from-site'
-import {
-  type WorkshopHoliday,
-  useDeleteWorkshopHoliday,
-  useImportWorkshopHolidays,
-  useWorkshopHolidays,
-} from '@/api/workshop'
 import { DataTable } from '@/components/data-table/DataTable'
 import { WorkshopHolidayDialog } from '@/components/settings/WorkshopHolidayDialog'
 import { useHolidayRows } from '@/components/settings/workshop-holiday-rows'
@@ -28,6 +26,7 @@ import {
 } from '@/components/settings/workshop-hours-holiday-columns'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnlyLocalized } from '@/lib/format/display'
 import {
   commitSettingsTabMutation,
   SettingsLoadFailedState,
@@ -121,12 +120,10 @@ export function WorkshopHoursSettingsPanel() {
   const [formState, setFormState] = React.useState<SettingsFormState | null>(null)
   const impactGuard = useCalendarImpactGuard(settings)
 
-
   React.useEffect(() => {
     if (!settings || formState) return
     setFormState(settingsToFormState(settings))
   }, [formState, settings])
-
 
   const updateOpeningHour = (
     weekday: number,
@@ -194,8 +191,6 @@ export function WorkshopHoursSettingsPanel() {
 
     await impactGuard.run({ openingHours: payload.openingHours }, persistSettings(payload))
   }
-
-
 
   if (isSettingsError) {
     return (
@@ -381,7 +376,11 @@ export function WorkshopHoursSettingsPanel() {
         </SettingsTabPanel>
       </form>
 
-      <WorkshopHolidaysSection canManage={canManage} timezone={formState.timezone} />
+      <WorkshopHolidaysSection
+        canManage={canManage}
+        timezone={formState.timezone}
+        countryIso={settings?.holidayCountryIso ?? formState.holidayCountryIso}
+      />
       {impactGuard.dialog}
     </div>
   )
@@ -414,8 +413,16 @@ function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
   return { importPending: importHolidaysMutation.isPending, handleImportHolidays, handleDeleteHoliday }
 }
 
-function WorkshopHolidaysSection({ canManage, timezone }: { canManage: boolean; timezone: string }) {
-  const { t } = useTranslation('settings')
+function WorkshopHolidaysSection({
+  canManage,
+  timezone,
+  countryIso,
+}: {
+  canManage: boolean
+  timezone: string
+  countryIso: string
+}) {
+  const { t, i18n } = useTranslation('settings')
   const { data: holidaysResponse, isLoading: isLoadingHolidays } = useWorkshopHolidays()
   const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
   const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
@@ -427,7 +434,7 @@ function WorkshopHolidaysSection({ canManage, timezone }: { canManage: boolean; 
     (pageIndex: number) => setPagination((previous) => ({ ...previous, pageIndex })),
     [setPagination],
   )
-  const { rows, pageCount, closedLabel } = useHolidayRows(holidays, queryParams, t, onPageOverflow)
+  const { rows, pageCount, closedLabel } = useHolidayRows(holidays, queryParams, t, countryIso, onPageOverflow)
   const showEmptyImport = !isLoadingHolidays && holidays.length === 0
   const coveredUntilYear = importedHolidaysCoveredUntilYear(holidays)
 
@@ -442,8 +449,8 @@ function WorkshopHolidaysSection({ canManage, timezone }: { canManage: boolean; 
     setHolidayDialogOpen(true)
   }
   const holidayColumns = React.useMemo(
-    () => buildWorkshopHolidayColumns(t, closedLabel),
-    [closedLabel, t],
+    () => buildWorkshopHolidayColumns(t, closedLabel, countryIso),
+    [closedLabel, countryIso, t],
   )
 
   const importButton = (
@@ -480,7 +487,7 @@ function WorkshopHolidaysSection({ canManage, timezone }: { canManage: boolean; 
       >
         {coveredUntilYear !== null ? (
           <p className='mb-3 text-sm text-muted-foreground' data-testid='holidays-covered-until'>
-            {t('workshopHours.holidays.coveredUntil', { date: `31.12.${coveredUntilYear}` })}
+            {t('workshopHours.holidays.coveredUntil', { date: formatIsoDateOnlyLocalized(`${coveredUntilYear}-12-31`, i18n.language) })}
           </p>
         ) : null}
         <DataTable

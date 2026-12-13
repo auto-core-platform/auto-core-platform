@@ -7,12 +7,12 @@ import type { useDataTableQuery } from '@/hooks/useDataTableQuery'
 
 type HolidayQuery = ReturnType<typeof useDataTableQuery>['queryParams']
 
-function holidaySearchValues(holiday: WorkshopHoliday, t: TFunction<'settings'>): string[] {
+function holidaySearchValues(holiday: WorkshopHoliday, t: TFunction<'settings'>, countryIso: string): string[] {
   const sourceKey = holiday.source === 'IMPORTED' ? 'sourceImported' : 'sourceManual'
   return [
     holiday.name,
     holiday.observedOn,
-    t(`workshopHours.holidays.${sourceKey}`),
+    t(`workshopHours.holidays.${sourceKey}`, { country: countryIso }),
     holiday.repeatsAnnually ? t('workshopHours.holidays.yes') : t('workshopHours.holidays.no'),
     formatHolidayHours(holiday, t('workshopHours.holidays.closedLabel')),
   ]
@@ -37,6 +37,7 @@ export function useHolidayRows(
   holidays: WorkshopHoliday[],
   query: HolidayQuery,
   t: TFunction<'settings'>,
+  countryIso: string,
   onPageOverflow: (lastPageIndex: number) => void,
 ) {
   const closedLabel = t('workshopHours.holidays.closedLabel')
@@ -45,11 +46,11 @@ export function useHolidayRows(
 
   const sorted = React.useMemo(() => {
     const matching = term
-      ? holidays.filter((holiday) => holidaySearchValues(holiday, t).some((value) => value.toLowerCase().includes(term)))
+      ? holidays.filter((holiday) => holidaySearchValues(holiday, t, countryIso).some((value) => value.toLowerCase().includes(term)))
       : holidays
     if (!sortField) return matching
     return [...matching].sort(compareHolidays(sortField, sortDirection === 'desc' ? -1 : 1, closedLabel))
-  }, [closedLabel, holidays, sortDirection, sortField, t, term])
+  }, [closedLabel, holidays, sortDirection, sortField, t, term, countryIso])
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize))
   const start = (Math.min(page, pageCount) - 1) * pageSize

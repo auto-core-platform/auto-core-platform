@@ -28,6 +28,7 @@ export function importedHolidaysCoveredUntilYear(holidays: WorkshopHoliday[]): n
 export function buildWorkshopHolidayColumns(
   t: TFunction<'settings'>,
   closedLabel: string,
+  countryIso: string,
 ): ColumnDef<WorkshopHoliday>[] {
   return [
     {
@@ -67,7 +68,7 @@ export function buildWorkshopHolidayColumns(
       ),
       cell: ({ row }) => <Badge variant="outline">
           {row.original.source === 'IMPORTED'
-            ? t('workshopHours.holidays.sourceImported')
+            ? t('workshopHours.holidays.sourceImported', { country: countryIso })
             : t('workshopHours.holidays.sourceManual')}
         </Badge>,
     },

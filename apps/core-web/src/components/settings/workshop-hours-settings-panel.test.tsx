@@ -3,6 +3,7 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
+import type { WorkshopHoliday } from '@/api/workshop'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/components/settings/workshop-hours-settings-panel')
@@ -36,7 +37,7 @@ const { mocks, defaultSettings, sampleHoliday } = vi.hoisted(() => {
     isClosed: true,
     openTime: null,
     closeTime: null,
-    source: 'MANUAL' as const,
+    source: 'MANUAL' as WorkshopHoliday['source'],
   }
 
   const mocks = {
@@ -308,16 +309,26 @@ describe('WorkshopHoursSettingsPanel', () => {
   it('shows translated sources and the covered-until hint (AUT-2157)', () => {
     mocks.holidays = [
       sampleHoliday,
-      { ...sampleHoliday, id: 'h2', name: 'Neujahr', observedOn: '2027-01-01', source: 'IMPORTED' as never },
+      { ...sampleHoliday, id: 'h2', name: 'Neujahr', observedOn: '2027-01-01', source: 'IMPORTED' },
     ]
     renderTab()
 
-    expect(screen.getByText(deSettings.workshopHours.holidays.sourceImported)).toBeInTheDocument()
+    expect(screen.getByText('Importiert (AT)')).toBeInTheDocument()
     expect(screen.getByText(deSettings.workshopHours.holidays.sourceManual)).toBeInTheDocument()
     expect(screen.queryByText('IMPORTED')).not.toBeInTheDocument()
     expect(screen.queryByText('MANUAL')).not.toBeInTheDocument()
     expect(screen.getByTestId('holidays-covered-until')).toHaveTextContent('31.12.2027')
-    mocks.holidays = []
+  })
+
+  it.each([
+    ['AT', 'Importiert (AT)'],
+    ['DE', 'Importiert (DE)'],
+  ])('labels imported holidays with the configured country %s', (country, label) => {
+    mocks.settings = { ...defaultSettings, holidayCountryIso: country }
+    mocks.holidays = [{ ...sampleHoliday, source: 'IMPORTED' }]
+    renderTab()
+
+    expect(screen.getByText(label)).toBeInTheDocument()
   })
 
   it('offers the import in the empty state (AUT-2157)', async () => {
