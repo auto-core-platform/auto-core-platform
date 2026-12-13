@@ -165,7 +165,11 @@ describe('Workshop planner next free slots (e2e)', () => {
       .expect(400);
   });
 
-  it.each(['9999-12-31', '1900-01-01'])(
+  it.each(
+    [100, -100].map(
+      (offset) => `${new Date().getUTCFullYear() + offset}-06-15`,
+    ),
+  )(
     'AUT-1914: fromDate %s is outside the allowed range and gives 400 with a code',
     async (fromDate) => {
       const res = await request(app.getHttpServer())
