@@ -535,6 +535,9 @@ describe('Tyre storage (e2e)', () => {
       locationId: storageLocationId,
       season: 'WINTER',
     };
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const post = (body: object) =>
       request(app.getHttpServer())
         .post('/api/tyre-sets')
@@ -543,7 +546,7 @@ describe('Tyre storage (e2e)', () => {
 
     const blank = await post({ label: '   ' }).expect(400);
     expect(blank.body.code).toBe('TYRE_SET_LABEL_REQUIRED');
-    const past = await post({ label: 'x', plannedSwapOn: '2019-01-01' }).expect(
+    const past = await post({ label: 'x', plannedSwapOn: twoDaysAgo }).expect(
       400,
     );
     expect(past.body.code).toBe('TYRE_SET_SWAP_DATE_PAST');
@@ -563,7 +566,7 @@ describe('Tyre storage (e2e)', () => {
       'TYRE_SET_LABEL_REQUIRED',
     );
     expect(
-      (await patch({ plannedSwapOn: '2019-01-01' }).expect(400)).body.code,
+      (await patch({ plannedSwapOn: twoDaysAgo }).expect(400)).body.code,
     ).toBe('TYRE_SET_SWAP_DATE_PAST');
     expect((await patch({ dotCodes: ['xx'] }).expect(400)).body.code).toBe(
       'TYRE_DOT_INVALID_FORMAT',
