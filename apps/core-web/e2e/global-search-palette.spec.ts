@@ -270,8 +270,7 @@ test.describe('AUT-663: global search palette', () => {
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${orderId}/check-in$`));
     });
 
-    test('opens intake prefilled from a customer detail page', async ({ page }) => {
-      await mockSearch(page);
+    async function mockCustomerDetail(page: Page) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customerId}/communication-preferences`), (route) =>
         route.fulfill({
           status: 200,
@@ -309,6 +308,11 @@ test.describe('AUT-663: global search palette', () => {
           ),
         }),
       );
+    }
+
+    test('opens intake prefilled from a customer detail page', async ({ page }) => {
+      await mockSearch(page);
+      await mockCustomerDetail(page);
       await page.goto(`/customers/${customerId}`);
 
       const input = await openPalette(page);
@@ -319,6 +323,26 @@ test.describe('AUT-663: global search palette', () => {
         new RegExp(`/workshop/intake\\?customerId=${customerId}`),
       );
     });
+
+    for (const term of ['Fahrzeug anlegen', 'neues Fahrzeug']) {
+      test(`finds the add vehicle action first for "${term}"`, async ({ page }, testInfo) => {
+        await mockSearch(page);
+        await mockCustomerDetail(page);
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.goto(`/customers/${customerId}`);
+
+        const input = await openPalette(page);
+        await input.fill(term);
+
+        const items = page.locator('[cmdk-item]');
+        await expect(items.first()).toHaveAttribute('data-action-id', 'customer.addVehicle');
+        await expect(items.first()).toContainText('Fahrzeug anlegen');
+        await testInfo.attach(`palette-add-vehicle-${term.replace(' ', '-')}-de-375`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+    }
 
     test('opens the existing vehicle edit dialog from Cmd+K', async ({ page }, testInfo) => {
       await mockSearch(page);
