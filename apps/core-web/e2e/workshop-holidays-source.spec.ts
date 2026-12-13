@@ -45,6 +45,8 @@ const holiday = (id: string, name: string, observedOn: string, source: 'IMPORTED
 test.describe('AUT-2157 Feiertage: Quelle und Abdeckung', () => {
   for (const width of [1280, 375]) {
     test(`WHEN holidays are listed THEN sources are translated and the coverage date is shown (${width}px)`, async ({ page }, testInfo) => {
+      // Fixed clock: the list starts at the next holiday, so both dates must lie after "today".
+      await page.clock.setFixedTime(new Date('2026-06-01T08:00:00.000Z'))
       await mockPage(page, [
         holiday('1', 'Neujahr', '2027-01-01', 'IMPORTED'),
         holiday('2', 'Betriebsurlaub', '2026-08-14', 'MANUAL'),
