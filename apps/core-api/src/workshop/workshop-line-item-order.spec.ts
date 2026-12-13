@@ -1,16 +1,19 @@
 import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
 import { ORDER_FOR_ESTIMATE_SELECT } from './workshop-estimate-order.select.js';
-import { ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
+import { buildOrderDetailInclude, ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 describe('workshop line item capture order (AUT-1934)', () => {
-  it('estimate snapshot and order detail load lines in the shared capture order', () => {
+  it('estimate snapshot, order detail (editor) and intake loads use the shared capture order', () => {
     expect(ORDER_FOR_ESTIMATE_SELECT.tasks.select.line_items.orderBy).toBe(
       WORKSHOP_LINE_ITEM_ORDER,
     );
     expect(ORDER_WITH_RELATIONS.tasks.include.line_items.orderBy).toBe(
       WORKSHOP_LINE_ITEM_ORDER,
     );
+    expect(
+      buildOrderDetailInclude('tenant-1').tasks.include.line_items.orderBy,
+    ).toBe(WORKSHOP_LINE_ITEM_ORDER);
   });
 
   it('stamps strictly increasing createdAt in submitted order', async () => {
