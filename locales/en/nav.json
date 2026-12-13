@@ -97,6 +97,7 @@
     "margin": "Open gross margin report"
   },
   "navKeywords": {
+    "inventoryCounts": "Inventory count stocktake stock count Inventur",
     "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code",
     "vehicleStockReports": "stock age days in stock long-term stock gross margin profit inventory value Standzeit Rohertrag Langsteher Marge",
@@ -180,6 +181,7 @@
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
       "stockTransfer": "Stock transfers",
+      "inventoryCount": "Stocktakes",
       "vehicleNotice": "Campaigns",
       "employee": "Employees",
       "user": "Users",

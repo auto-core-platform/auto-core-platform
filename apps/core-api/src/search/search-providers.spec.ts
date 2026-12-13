@@ -331,6 +331,17 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       to_site: { name: 'Graz' },
     },
   },
+  inventory_count: {
+    model: 'inventoryCount',
+    q: 'IV-2026-0002',
+    row: {
+      id: 'ic1',
+      count_number: 'IV-2026-0002',
+      status: 'COUNTING',
+      site_id: 'site-a',
+      site: { name: 'Wien' },
+    },
+  },
   vehicle_notice: {
     model: 'vehicleNotice',
     q: 'UIA-RC-77',
@@ -1689,6 +1700,49 @@ describe('tyre set provider', () => {
     );
     expect(emptyHits).toEqual([]);
     expect(emptyFind).not.toHaveBeenCalled();
+  });
+});
+
+describe('inventory count provider', () => {
+  const row = PROVIDER_FIXTURES.inventory_count.row;
+
+  it('WHEN searching "IV-2026-0002" THEN the stocktake is a hit that opens its detail page', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ inventoryCount: { findMany } } as never),
+      'inventory_count',
+    ).search(ctx('IV-2026-0002'));
+
+    expect(hits[0]).toMatchObject({
+      type: 'inventory_count',
+      id: 'ic1',
+      title: 'IV-2026-0002',
+      subtitle: 'COUNTING · Wien',
+      href: '/inventory-counts/ic1',
+    });
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-a',
+      site_id: { in: expect.any(Array) },
+    });
+  });
+
+  it('WHEN the query is a plain name THEN nothing is queried', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ inventoryCount: { findMany } } as never),
+      'inventory_count',
+    ).search(ctx('Inventur'));
+
+    expect(hits).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('is limited to roles with stock.count.read, so TECH and DEMO get no group', () => {
+    const roles = provider(
+      createSearchProviders({} as never),
+      'inventory_count',
+    ).allowedRoles;
+    expect(roles).toEqual(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING']);
   });
 });
 

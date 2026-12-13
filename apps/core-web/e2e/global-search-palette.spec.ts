@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockCustomerDetailResponse, createMockStockTransfer, createMockWorkshopOrder } from './utils/mock-factories';
+import { createMockCustomerDetailResponse, createMockInventoryCount, createMockStockTransfer, createMockWorkshopOrder } from './utils/mock-factories';
 
 /**
  * The Cmd+K palette answers from one POST /api/search/stream. The API is mocked; the session is the
@@ -469,6 +469,58 @@ test.describe('AUT-663: global search palette', () => {
       contentType: 'image/png',
     });
   });
+
+  test('AUT-2132: WHEN Cmd+K searches IV-2026-0002 THEN the stocktake hit opens its detail', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = []
+    const id = 'a0000000-0000-4000-8000-0000000000b2'
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory-counts/${id}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockInventoryCount({ id, countNumber: 'IV-2026-0002', status: 'OPEN', lines: [], lineCount: 0 })),
+      }),
+    )
+    await mockSearch(page, requests, async () => [
+      {
+        type: 'inventory_count',
+        results: [{ type: 'inventory_count', id, title: 'IV-2026-0002', subtitle: 'OPEN · Wien', href: `/inventory-counts/${id}`, score: 1 }],
+      },
+    ])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('IV-2026-0002')
+    const option = page.getByRole('option', { name: /IV-2026-0002/ })
+    await expect(option).toBeVisible()
+    expect(requests.at(-1)?.q).toBe('IV-2026-0002')
+    for (const [width, height] of [[1280, 812], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(option).toBeInViewport()
+      await testInfo.attach(`inventory-count-hit-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    }
+    await input.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/inventory-counts/${id}$`))
+    await expect(page.getByText('IV-2026-0002').first()).toBeVisible()
+    // Dashboard widget requests still in flight are aborted by the navigation: they are not part of this flow.
+    expect(errors.filter((error) => !/vehicle-stock|workshop-kpis/.test(error))).toEqual([])
+    await testInfo.attach('inventory-count-detail-after-palette-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2132: WHEN Cmd+K searches "Inventur" THEN the page Inventuren is offered', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockSearch(page, [], async () => [])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('Inventur')
+    const option = page.getByRole('option', { name: /Inventuren/ })
+    await expect(option).toBeVisible()
+    await testInfo.attach('inventory-counts-page-palette-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await input.press('Enter')
+    await expect(page).toHaveURL(/\/inventory-counts$/)
+    expect(errors).toEqual([])
+  })
 
   test('AUT-1685: WHEN Cmd+K searches TR-2026-0006 THEN the transfer hit opens its detail', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = []
