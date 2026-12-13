@@ -286,6 +286,22 @@ describe('TyreStorageService', () => {
       ).toBeGreaterThanOrEqual(Date.now() - 24 * 3600 * 1000);
     });
 
+    it('re-check-in of an on-vehicle set derives the next swap day', async () => {
+      await service.create({
+        customerId,
+        label: 'Set 1',
+        season: 'SUMMER',
+        locationId,
+        plannedSwapOn: '2000-01-01',
+      });
+      await service.checkOut(setId, {});
+
+      const result = await service.checkIn(setId, { locationId });
+
+      expect(result.plannedSwapOn).not.toBe('2000-01-01');
+      expect(result.plannedSwapOn).not.toBeNull();
+    });
+
     it('checks out an IN_STORAGE tyre set resulting in ON_VEHICLE status', async () => {
       await service.create({
         customerId,
