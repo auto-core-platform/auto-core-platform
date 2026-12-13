@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { Plus } from 'lucide-react'
 import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { LOANER_VEHICLE_SEARCH_PARAM } from '@/features/actions/loaner-actions'
+import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
 import { useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
@@ -36,7 +36,6 @@ import { LoanerReturnDialog } from './LoanerReturnDialog'
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
-  const [searchParams] = useSearchParams()
   const { ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
   })
@@ -46,23 +45,17 @@ export default function LoanerVehiclesPage() {
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
   const [addVehicleOpen, setAddVehicleOpen] = useState(false)
   const [bookingTarget, setBookingTarget] = useState<LoanerBookingFormTarget | null>(null)
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
   const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
 
+  const { selectedVehicleId, selectVehicle, bookingsCardRef } = useLoanerSelectedVehicle()
   const cancelBooking = useCancelLoanerBooking()
   const noShowBooking = useNoShowLoanerBooking()
 
-  useEffect(() => {
-    const vehicleFromQuery = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
-    if (vehicleFromQuery) {
-      setSelectedVehicleId(vehicleFromQuery)
-    }
-  }, [searchParams])
-
+  const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
   const overdueCount = overdueData?.data?.length ?? 0
 
   const vehicleBookings = useMemo(() => {
@@ -142,11 +135,10 @@ export default function LoanerVehiclesPage() {
   }
 
   function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
-    setSelectedVehicleId(vehicleId)
+    selectVehicle(vehicleId)
     setBookingTarget({ kind: 'create', vehicleId, range })
   }
 
-  const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
 
   const { fleetButtonProps, bookingButtonProps, getFleetRowActions } = useLoanerPageActions({
     bookingsData,
@@ -204,14 +196,16 @@ export default function LoanerVehiclesPage() {
         rowBehaviour={{
           getRowContextActions: (row) => getFleetRowActions(row),
           getRowAccessibleName: (row) => t('loaner.rowAria', { name: row.displayName }),
-          onRowClick: (row) =>
-            setSelectedVehicleId((current) => (current === row.id ? null : row.id)),
+          onRowClick: (row) => selectVehicle(row.id, { toggle: true }),
+          isRowSelected: (row) => row.id === selectedVehicleId,
         }}
         {...tableState}
       />
 
       {selectedVehicleId && selectedVehicle ? (
+        <div key={selectedVehicleId} ref={bookingsCardRef} tabIndex={-1} className='scroll-mt-4 outline-none'>
         <LoanerVehicleBookingsCard
+          key={selectedVehicle.id}
           vehicle={selectedVehicle}
           vehicleLabel={fleetVehicleLabel(selectedVehicle)}
           bookings={vehicleBookings}
@@ -226,6 +220,7 @@ export default function LoanerVehiclesPage() {
             />
           }
         />
+        </div>
       ) : null}
 
       <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />

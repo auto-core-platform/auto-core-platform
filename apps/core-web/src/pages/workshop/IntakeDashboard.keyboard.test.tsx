@@ -38,7 +38,9 @@ describe('resolveKeyAction (AUT-1965)', () => {
 
 const mocks = vi.hoisted(() => ({ dialog: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ACCOUNTING') }))
-vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => undefined }))
+vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<typeof import('@tanstack/react-query')>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))
+vi.mock('@/api/vehicles', () => ({ useUpdateVehicle: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
+vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => ({ ownerlessVehicle: null }) }))
 vi.mock('@/api/workshop', () => ({
   useWorkshopSearch: () => ({ isLoading: false, data: { data: { vehicles: [v('a')], customers: [] } } }),
 }))

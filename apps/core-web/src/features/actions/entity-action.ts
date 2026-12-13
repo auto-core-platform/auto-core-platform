@@ -172,6 +172,8 @@ export const ENTITY_ACTION_IDS = {
   stockTransferSwitchSite: 'stockTransfer.switchSite',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
   receivablesExportCsv: 'receivables.exportCsv',
+  workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
+  workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
   importJobResume: 'importJob.resume',

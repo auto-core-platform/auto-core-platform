@@ -637,11 +637,11 @@
       "closed": "Closed",
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
-      "bookSlot": "Book {{label}}",
+      "bookSlot": "Create appointment at {{label}}",
       "past": "Past",
       "pastSlot": "{{label}} passed",
       "breakSlot": "{{label}} break",
-      "bookSlotAria": "Book slot",
+      "bookSlotAria": "Create appointment",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
       "inactiveBay": "inactive",
@@ -693,11 +693,11 @@
     },
     "createSheet": {
       "title": "Schedule workshop order",
-      "description": "Search for a customer vehicle and book a bay slot.",
+      "description": "Search for a vehicle and enter an appointment on a lift.",
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",
-      "createButton": "+ Workshop Order",
+      "createButton": "Create appointment",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
@@ -712,11 +712,11 @@
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",
-      "outsideHoursDescription": "This slot is outside effective opening hours. Booking is still allowed.",
+      "outsideHoursDescription": "This appointment is outside effective opening hours. Booking is still allowed.",
       "mechanicDoubleBookedTitle": "Mechanic double-booked",
       "mechanicDoubleBookedDescription": "This mechanic already has {{orderNumber}} in this window. You can still schedule.",
       "bayOccupiedTitle": "Bay occupied",
-      "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another slot.",
+      "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
       "vehicleNoCustomer": "No customer linked.",
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
@@ -844,8 +844,9 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
       "description": "Select an order row to open the pick drawer and stage required parts.",
-      "workshopOrders": "Workshop Orders",
-      "intake": "Intake",
+      "openRequests": "Requests ({{count}})",
+      "orderShortages": "Shortages",
+      "manageContainers": "Containers",
       "saveViewTitle": "Parts pick queue",
       "searchPlaceholder": "Search parts pick queue...",
       "columns": {
@@ -979,6 +980,15 @@
       "emptyFiltered": "No orders in this view."
     },
     "peek": {
+      "mechanic": "Mechanic",
+      "plate": "Plate",
+      "appointment": "Appointment",
+      "pickup": "Pickup",
+      "estimate": "Estimate",
+      "total": "Total (net)",
+      "readyNotice": "Pickup email",
+      "tasks": "Tasks",
+      "tasksEmpty": "No tasks",
       "titleFallback": "Workshop order",
       "notFound": "Order not found."
     }
@@ -1531,7 +1541,14 @@
         "overdue": "Overdue",
         "accepted": "Accepted"
       }
-    }
+    },
+    "noOwner": "No owner on file",
+    "assignOwner": "Assign customer",
+    "assignOwnerTitle": "Assign customer",
+    "assignAndStart": "Assign",
+    "cancel": "Cancel",
+    "ownerAssigned": "Owner assigned",
+    "ownerAssignFailed": "Could not assign owner"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1570,7 +1587,7 @@
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
-    "reopenTask": "Reopen task",
+    "reopenTask": "Edit items",
     "taskDiscount": "Discount whole task (%)",
     "noDiscount": "No discount",
     "discountNone": "None",
@@ -1818,6 +1835,7 @@
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
+    "bookingHistoryFailed": "Could not load older bookings.",
     "workshopOrderLabel": "Workshop order:",
     "workshopOrderOpen": "Open order",
     "handOver": "Hand over",
@@ -1897,7 +1915,18 @@
     "odometerLastOn": "Last {{km}} km on {{date}}",
     "earlyHandoverConfirm": "Reservation starts on {{date}} – set start to now",
     "odometerJumpConfirm": "Over 1,000 km more than last time – reading is correct",
-    "fuel": "Fuel level (%)",
+    "fuel": "Fuel level",
+    "fuelStep": {
+      "empty": "Empty",
+      "eighth": "⅛",
+      "quarter": "¼",
+      "threeEighths": "⅜",
+      "half": "½",
+      "fiveEighths": "⅝",
+      "threeQuarters": "¾",
+      "sevenEighths": "⅞",
+      "full": "Full"
+    },
     "licenceChecked": "Driver licence checked",
     "damageOut": "Damage / notes (out)",
     "damageIn": "Damage / notes (return)",
@@ -2652,6 +2681,11 @@
       "followUp": "Follow-up",
       "total": "Gross",
       "deviation": "Current / deviation"
+    },
+    "draft": {
+      "preview": "Preview",
+      "empty": "No lines",
+      "createdOn": "Created {{date}}"
     },
     "filters": {
       "statusAria": "Status",

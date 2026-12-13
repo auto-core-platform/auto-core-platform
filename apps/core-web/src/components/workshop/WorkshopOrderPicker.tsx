@@ -19,7 +19,8 @@ export type WorkshopOrderPickerProps = {
   vehicleId?: string | null
   customerId?: string | null
   value: string
-  onChange: (orderId: string) => void
+  /** `order` is the picked order (absent when the selection is cleared). */
+  onChange: (orderId: string, order?: WorkshopOrder) => void
   preselectToday?: boolean
   disabled?: boolean
   id?: string
@@ -58,7 +59,7 @@ function usePreselectTodayOrder(params: {
   value: string
   orders: WorkshopOrder[]
   scopeKey: string
-  onChange: (orderId: string) => void
+  onChange: (orderId: string, order?: WorkshopOrder) => void
 }) {
   const { preselectToday, value, orders, scopeKey, onChange } = params
   const didAutoSelectRef = useRef(false)
@@ -70,13 +71,13 @@ function usePreselectTodayOrder(params: {
     const todayOrder = findTodayOrder(orders)
     if (todayOrder) {
       didAutoSelectRef.current = true
-      onChange(todayOrder.id)
+      onChange(todayOrder.id, todayOrder)
     }
   }, [preselectToday, value, orders, onChange])
 
   return (nextValue: string) => {
     didAutoSelectRef.current = true
-    onChange(nextValue)
+    onChange(nextValue, orders.find((order) => order.id === nextValue))
   }
 }
 

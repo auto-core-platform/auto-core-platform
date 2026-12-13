@@ -50,7 +50,6 @@
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::navigate(-1)",
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::removeLine(index)",
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::setIsImportModalOpen(true)",
-  "pages/reports/WorkshopKpiReportsPage.tsx::Button::exportCsv",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::handleDone",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::navigate('/sales-orders')",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::remove(index)",
@@ -58,8 +57,6 @@
   "pages/workshop/WorkshopOrderList.tsx::Button::navigate('/workshop/pick-list')",
   "pages/workshop/WorkshopOrderList.tsx::Button::setCreateOpen(true)",
   "pages/workshop/WorkshopOrderList.tsx::Button::setCreateOpen(true)",
-  "pages/workshop/WorkshopPickList.tsx::Button::navigate('/workshop/intake')",
-  "pages/workshop/WorkshopPickList.tsx::Button::navigate('/workshop/orders')",
   "pages/workshop/WorkshopPlannerPage.tsx::Button::onGoToSettings",
   "pages/workshop/WorkshopPlannerPage.tsx::Button::{ setCreatePrefill(null) setCreateOpen(true) }"
 ]

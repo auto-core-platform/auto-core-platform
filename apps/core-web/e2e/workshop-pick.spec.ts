@@ -307,6 +307,42 @@ test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => 
   });
 });
 
+test.describe('Parts pick queue — read-only role (AUT-2055, mocked)', () => {
+  async function openAs(page: Page, permissions: string[]) {
+    await mockPickQueueBaseRoutes(page)
+    await page.addInitScript((p) => {
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p))
+    }, permissions)
+    const errors = collectWorkshopFlowErrors(page)
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText('WO-2026-0099', { exact: true }).first()).toBeVisible()
+    return errors
+  }
+
+  test('ACCOUNTING sees the queue, rows do nothing and no pick drawer opens', async ({ page }, testInfo) => {
+    const errors = await openAs(page, ['workshop.order.read'])
+    const row = page.locator('[data-table-row="true"]').first()
+    await row.click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(row).not.toHaveAttribute('tabindex', '0')
+    expect(errors).toEqual([])
+    await testInfo.attach('pick-queue-read-only-no-drawer-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('a role with workshop.task.update still opens the pick drawer', async ({ page }, testInfo) => {
+    await openAs(page, ['workshop.order.read', 'workshop.task.update'])
+    await page.locator('[data-table-row="true"]').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('pick-queue-writer-drawer-open-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Parts pick queue — Menu and Cmd+K (AUT-2053, mocked)', () => {
   test('marks its own menu entry active and is found by Kommission and Teile bereitstellen', async ({
     page,
@@ -388,6 +424,59 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       contentType: 'image/png',
     })
   })
+
+  for (const viewport of [{ name: '375', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 800 }]) {
+    // AUT-2056: parts-staff header actions replace "Werkstattaufträge" and "Annahme".
+    test(`shows parts-staff header actions without intake at ${viewport.name}`, async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockPickQueueBaseRoutes(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                lineItemId: 'li-req-1',
+                orderId: 'ws-123',
+                orderNumber: 'WO-2026-0099',
+                itemNo: 'X-1',
+                description: 'Bremsbelag',
+                qty: 1,
+                mechanicName: 'Max',
+                requestedAt: '2026-12-10T08:00:00.000Z',
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto('/workshop/pick-list');
+
+      const requests = page.getByRole('link', { name: 'Anforderungen (1)' });
+      const shortages = page.getByRole('link', { name: PICK.queue.orderShortages });
+      const containers = page.getByRole('link', { name: PICK.queue.manageContainers });
+      await expect(requests).toBeVisible();
+      await expect(shortages).toBeVisible();
+      await expect(containers).toBeVisible();
+      await expect(page.getByRole('main').getByRole('link', { name: 'Annahme' })).toHaveCount(0);
+      await expect(page.getByRole('main').getByRole('link', { name: 'Werkstattaufträge' })).toHaveCount(0);
+
+      const boxes = await Promise.all([requests, shortages, containers].map((button) => button.boundingBox()));
+      const tops = boxes.map((box) => Math.round(box?.y ?? -1));
+      expect(new Set(tops).size, 'header actions share one row').toBe(1);
+      for (const box of boxes) {
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 32);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+      }
+      expect(flowErrors, 'no console, page or /api/ response errors').toEqual([]);
+      await testInfo.attach(`pick-header-actions-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 
   test('lists the order with an open line in the queue at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });

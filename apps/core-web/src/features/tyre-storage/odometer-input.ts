@@ -15,3 +15,10 @@ export function parseOdometer(raw: string): { valid: boolean; value?: number } {
 export function formatOdometer(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
+
+/** Prefill text from a workshop order's recorded km ("112.400"); empty when the order has none. */
+export function orderOdometerText(order?: { odometer?: number | null }, grouped = true): string {
+  const km = order?.odometer
+  if (typeof km !== 'number' || km < 0) return ''
+  return grouped ? formatOdometer(String(km)) : String(km)
+}

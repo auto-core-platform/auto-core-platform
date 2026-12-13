@@ -292,12 +292,19 @@ export async function seedUiAuditTyreSets(
             dotCodes: [set.dot],
             wheels: tyreSetWheels(set),
             binLabel: `${set.shelf}-${set.key.slice(-2)}`,
-            plannedSwapOn: viennaDate(set.swapInDays),
+            // The API rejects past swap dates; overdue sets are backdated below.
+            plannedSwapOn: viennaDate(Math.max(0, set.swapInDays)),
           },
           set.key,
         ),
       );
       id = response.response.id;
+      if (set.swapInDays < 0) {
+        await ctx.prisma.tyreSet.update({
+          where: { id },
+          data: { planned_swap_on: new Date(viennaDate(set.swapInDays)) },
+        });
+      }
       created += 1;
     }
     if (

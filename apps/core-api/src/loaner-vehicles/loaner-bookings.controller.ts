@@ -21,6 +21,7 @@ import { MechanicAccessible } from '../common/decorators/mechanic-accessible.dec
 import {
   CreateLoanerBookingDto,
   HandOverLoanerBookingDto,
+  LoanerBookingListQueryDto,
   LoanerBookingListResponseDto,
   LoanerBookingResponseDto,
   LoanerOverdueQueryDto,
@@ -39,8 +40,10 @@ export class LoanerBookingsController {
   @Get()
   @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
-  list() {
-    return this.loanerService.listBookings();
+  list(@Query() query: LoanerBookingListQueryDto) {
+    const { status, ...rest } = query;
+    // No limit: the current list (reserved, handed over) is returned whole; only the history pages.
+    return this.loanerService.listBookings({ ...rest, statuses: status });
   }
 
   @Get('overdue')

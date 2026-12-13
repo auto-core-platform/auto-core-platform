@@ -637,11 +637,11 @@
       "closed": "Geschlossen",
       "closedWithHoliday": "Geschlossen — {{name}}",
       "bay": "Arbeitsplatz",
-      "bookSlot": "{{label}} buchen",
+      "bookSlot": "Termin um {{label}} anlegen",
       "past": "Vergangen",
       "pastSlot": "{{label}} vergangen",
       "breakSlot": "{{label}} Pause",
-      "bookSlotAria": "Slot buchen",
+      "bookSlotAria": "Termin anlegen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
       "inactiveBay": "inaktiv",
@@ -693,11 +693,11 @@
     },
     "createSheet": {
       "title": "Werkstattauftrag planen",
-      "description": "Fahrzeug suchen und einen Arbeitsplatz-Slot buchen.",
+      "description": "Fahrzeug suchen und einen Termin auf einer Hebebühne eintragen.",
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
-      "createButton": "+ Werkstattauftrag",
+      "createButton": "Termin anlegen",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
@@ -712,11 +712,11 @@
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",
-      "outsideHoursDescription": "Dieser Slot liegt außerhalb der effektiven Öffnungszeiten. Buchung ist trotzdem möglich.",
+      "outsideHoursDescription": "Dieser Termin liegt außerhalb der effektiven Öffnungszeiten. Buchung ist trotzdem möglich.",
       "mechanicDoubleBookedTitle": "Mechaniker doppelt gebucht",
       "mechanicDoubleBookedDescription": "Dieser Mechaniker ist in diesem Zeitraum bereits für {{orderNumber}} eingeplant. Sie können trotzdem planen.",
       "bayOccupiedTitle": "Arbeitsplatz belegt",
-      "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Slot wählen.",
+      "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
       "vehicleNoCustomer": "Kein Kunde verknüpft.",
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
@@ -844,8 +844,9 @@
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
       "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
-      "workshopOrders": "Werkstattaufträge",
-      "intake": "Annahme",
+      "openRequests": "Anforderungen ({{count}})",
+      "orderShortages": "Fehlteile",
+      "manageContainers": "Behälter",
       "saveViewTitle": "Teile-Kommissionierung",
       "searchPlaceholder": "Kommissionierung durchsuchen…",
       "columns": {
@@ -979,6 +980,15 @@
       "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
+      "mechanic": "Mechaniker",
+      "plate": "Kennzeichen",
+      "appointment": "Termin",
+      "pickup": "Abholung",
+      "estimate": "KVA",
+      "total": "Summe (netto)",
+      "readyNotice": "Abholmail",
+      "tasks": "Aufgaben",
+      "tasksEmpty": "Keine Aufgaben",
       "titleFallback": "Werkstattauftrag",
       "notFound": "Auftrag nicht gefunden."
     }
@@ -1531,7 +1541,14 @@
         "overdue": "Überfällig",
         "accepted": "Angenommen"
       }
-    }
+    },
+    "noOwner": "Kein Halter hinterlegt",
+    "assignOwner": "Kunde zuordnen",
+    "assignOwnerTitle": "Kunde zuordnen",
+    "assignAndStart": "Zuordnen",
+    "cancel": "Abbrechen",
+    "ownerAssigned": "Halter zugeordnet",
+    "ownerAssignFailed": "Halter konnte nicht zugeordnet werden"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
@@ -1570,7 +1587,7 @@
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
-    "reopenTask": "Aufgabe wieder öffnen",
+    "reopenTask": "Positionen bearbeiten",
     "taskDiscount": "Gesamtrabatt Aufgabe (%)",
     "noDiscount": "Kein Rabatt",
     "discountNone": "Keiner",
@@ -1818,6 +1835,7 @@
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
     "noBookings": "Keine Buchungen für dieses Fahrzeug.",
+    "bookingHistoryFailed": "Ältere Buchungen konnten nicht geladen werden.",
     "workshopOrderLabel": "Werkstattauftrag:",
     "workshopOrderOpen": "Auftrag öffnen",
     "handOver": "Übergabe",
@@ -1897,7 +1915,18 @@
     "odometerLastOn": "Zuletzt {{km}} km am {{date}}",
     "earlyHandoverConfirm": "Reservierung beginnt erst am {{date}} – Beginn auf jetzt setzen",
     "odometerJumpConfirm": "Über 1.000 km mehr als zuletzt – Stand stimmt",
-    "fuel": "Tankfüllung (%)",
+    "fuel": "Tankfüllung",
+    "fuelStep": {
+      "empty": "Leer",
+      "eighth": "⅛",
+      "quarter": "¼",
+      "threeEighths": "⅜",
+      "half": "½",
+      "fiveEighths": "⅝",
+      "threeQuarters": "¾",
+      "sevenEighths": "⅞",
+      "full": "Voll"
+    },
     "licenceChecked": "Führerschein geprüft",
     "damageOut": "Schäden / Notizen (Ausgabe)",
     "damageIn": "Schäden / Notizen (Rückgabe)",
@@ -2652,6 +2681,11 @@
       "followUp": "Nachfassen",
       "total": "Brutto",
       "deviation": "Aktuell / Abweichung"
+    },
+    "draft": {
+      "preview": "Vorschau",
+      "empty": "Ohne Positionen",
+      "createdOn": "Angelegt {{date}}"
     },
     "filters": {
       "statusAria": "Status",

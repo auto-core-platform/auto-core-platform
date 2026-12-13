@@ -7,11 +7,18 @@ import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
-import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
+import enReports from '../../../../../locales/en/reports.json'
+import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv, serializeWorkshopKpiStockCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
+import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  const access = accessForRole('ADMIN')
+  return { useAccess: () => access }
+})
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
@@ -28,7 +35,7 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
-  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
   throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
@@ -233,11 +240,33 @@ describe('WorkshopKpiReportsPage', () => {
     })
   })
 
-  it('exports parts turnover and slow movers with the work performance rows', () => {
-    const csv = serializeWorkshopKpiCsv(reportData, reportsT)
+  it('WHEN the work CSV is built THEN it has only the work columns and no stock or report-info rows', () => {
+    const lines = serializeWorkshopKpiCsv(reportData, reportsT).split('\r\n')
 
-    expect(csv).toContain('40.00;200.00;0.20;0')
-    expect(csv).toContain('FILTER-1;"Filter; Öl";2.000;40.00;120')
+    expect(lines[0].split(';')).toHaveLength(17)
+    expect(lines[0]).toMatch(/^Mechaniker;Zeitraum;Periodenbeginn;Periodenende;Verfügbare Stunden;/)
+    expect(lines.every((line) => line.split(';').length === 17)).toBe(true)
+    const csv = lines.join('\n')
+    for (const stockOnly of ['Datentyp', 'Lagerumschlag', 'Langsamläufer', 'Berichtsinfo', 'FILTER-1', 'Standortzeitzone']) expect(csv).not.toContain(stockOnly)
+  })
+
+  it('WHEN the stock CSV is built THEN it has turnover and slow movers and no work columns', () => {
+    const lines = serializeWorkshopKpiStockCsv(reportData, reportsT).split('\r\n')
+
+    expect(lines[0]).toBe('Abgangskosten (EUR);Durchschnittlicher Lagerwert (EUR);Lagerumschlag;Nicht bewertete Lagerpositionen')
+    expect(lines[1]).toContain('40.00;200.00;0.20;0')
+    expect(lines[2]).toBe('')
+    expect(lines[3]).toBe('Artikel-SKU;Artikel;Menge;Lagerwert (EUR);Tage seit Abgang')
+    expect(lines[4]).toBe('FILTER-1;"Filter; Öl";2.000;40.00;120')
+    expect(lines.join('\n')).not.toContain('Auslastung')
+  })
+
+  it('WHEN the export labels are looked up THEN DE and EN have both CSV buttons and the shared headers', () => {
+    expect([deReports.workshopKpi.exportWork, deReports.workshopKpi.exportStock]).toEqual(['Arbeitsleistung (CSV)', 'Lager (CSV)'])
+    expect([enReports.workshopKpi.exportWork, enReports.workshopKpi.exportStock]).toEqual(['Labor performance (CSV)', 'Stock (CSV)'])
+    for (const locale of [deReports, enReports]) {
+      expect(Object.keys(locale.workshopKpi.csv.headers)).toEqual(Object.keys(deReports.workshopKpi.csv.headers))
+    }
   })
 })
 
@@ -429,14 +458,26 @@ describe('KPI period on screen', () => {
     expect(deReports.workshopKpi.pageTitle).toBe('Werkstatt-KPIs')
   })
 
-  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and KPI footnote is compact', () => {
+  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and no footer is shown', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
     expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
-    expect(screen.getByText('Zeitzone: Europe/Vienna · 0 ohne Standort')).toBeInTheDocument()
+    expect(screen.queryByText(/Europe\/Vienna/)).not.toBeInTheDocument()
+  })
+
+  it('UnassignedMechanicsNotice uses the singular text for one mechanic and caps long name lists', () => {
+    const noticeFor = (names: string[]) => ({
+      ...reportData,
+      meta: { ...reportData.meta, unassigned_mechanics: names.map((name, index) => ({ id: `e${index}`, name })) },
+    })
+    const { rerender } = render(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['Lukas Hofer'])} /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('1 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer. Seine Stunden fehlen')
+
+    rerender(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['A', 'B', 'C', 'D', 'E'])} /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('5 Mechaniker ohne Standort im Arbeitszeitmodell: A, B, C und 2 weitere.')
   })
 })
 

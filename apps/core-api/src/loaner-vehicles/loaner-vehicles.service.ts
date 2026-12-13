@@ -1,4 +1,9 @@
 import {
+  buildLoanerBookingListWhere,
+  encodeLoanerBookingCursor,
+  type LoanerBookingListFilters,
+} from './loaner-booking-list.helpers.js';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -361,23 +366,30 @@ export class LoanerVehiclesService {
     };
   }
 
-  async listBookings() {
+  async listBookings(filters: LoanerBookingListFilters = {}) {
     this.authorization.assertReadAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
+    const limit = filters.limit;
     const rows = await this.prisma.loanerBooking.findMany({
-      where: {
-        tenant_id: tenantId,
-        loaner_vehicle: { site_id: siteId },
-      },
+      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
       include: LOANER_BOOKING_INCLUDE,
-      orderBy: [{ planned_from: 'desc' }],
+      orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
+      ...(limit ? { take: limit + 1 } : {}),
     });
 
-    return { data: rows.map((row) => mapLoanerBooking(row)) };
+    const page = limit ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
+    return {
+      data: page.map((row) => mapLoanerBooking(row)),
+      nextCursor:
+        limit && rows.length > limit && last
+          ? encodeLoanerBookingCursor(last)
+          : null,
+    };
   }
 
   async getBooking(id: string) {

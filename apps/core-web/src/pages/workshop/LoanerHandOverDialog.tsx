@@ -10,7 +10,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
-import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
+import { LoanerFuelField } from './LoanerFuelField'
+import { LoanerLicenceField } from './LoanerProtocolFields'
 import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
@@ -82,7 +83,7 @@ function LoanerHandOverDialogContent({
         <div className='space-y-4'>
           <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
           <LoanerHandOverOdometerField odometer={odometer} error={errors.odometer} />
-          <LoanerNumberField id='handover-fuel' label={t('loaner.fuel')} value={fuel} error={errors.fuel} onChange={setFuel} />
+          <LoanerFuelField id='handover-fuel' value={fuel} error={errors.fuel} onChange={setFuel} />
           <LoanerLicenceField
             checked={licenceChecked}
             label={t('loaner.licenceChecked')}
