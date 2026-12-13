@@ -205,6 +205,7 @@ export default function LoanerVehiclesPage() {
       {selectedVehicleId && selectedVehicle ? (
         <div key={selectedVehicleId} ref={bookingsCardRef} tabIndex={-1} className='scroll-mt-4 outline-none'>
         <LoanerVehicleBookingsCard
+          key={selectedVehicle.id}
           vehicle={selectedVehicle}
           vehicleLabel={fleetVehicleLabel(selectedVehicle)}
           bookings={vehicleBookings}

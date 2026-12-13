@@ -15514,6 +15514,8 @@ export interface components {
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
+            /** @description Cursor of the next page; null on the last page. */
+            nextCursor?: string | null;
         };
         CreateLoanerBookingDto: {
             loanerVehicleId: string;
@@ -29814,7 +29816,20 @@ export interface operations {
     };
     LoanerBookingsController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description nextCursor of the previous page. */
+                cursor?: string;
+                /** @description Only bookings that end at or after this time. */
+                from?: string;
+                /** @description Page size; without it the whole matching list is returned. */
+                limit?: number;
+                /** @description Only bookings of this loaner vehicle. */
+                loanerVehicleId?: string;
+                /** @description Comma separated statuses. */
+                status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
+                /** @description Only bookings that start at or before this time. */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
