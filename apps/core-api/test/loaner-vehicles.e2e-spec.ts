@@ -465,6 +465,7 @@ describe('Loaner vehicles (e2e)', () => {
         .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
         .send({ fuelOut: 80, driverLicenceChecked: true, ...body });
+    moveClockToStart(first);
     await handOver(first.id, { odometerOut: 18000 }).expect(201);
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${first.id}/return`)
