@@ -598,7 +598,7 @@ describe('Global search (e2e)', () => {
         site_id: mainSiteId,
         count_number: `IV-SRCH-${SUFFIX}`,
         scope: 'WAREHOUSE',
-        effective_date: new Date('2026-01-15'),
+        effective_date: new Date(),
       },
     });
     ids.inventory_count = inventoryCount.id;
@@ -1006,7 +1006,7 @@ describe('Global search (e2e)', () => {
         count_number: `IV-UML-${SUFFIX}`,
         description: `Müller${SUFFIX} Lager`,
         scope: 'WAREHOUSE',
-        effective_date: new Date('2026-01-15'),
+        effective_date: new Date(),
       },
     });
     umlautIds.inventory_count = umlautCount.id;
