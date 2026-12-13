@@ -285,6 +285,10 @@ export function canReceivePurchaseOrder(access: Access | null | undefined): bool
 }
 
 /** "Create bill" on an order opens the bill form, which needs the bill permission (not the order one). */
+export function canCreatePurchaseBill(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.invoice.create')
+}
+
 export function canCreateBillFromPurchaseOrder(access: Access | null | undefined): boolean {
   return can(access, 'purchase.invoice.create')
 }

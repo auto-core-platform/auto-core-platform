@@ -141,6 +141,17 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
+  it.each([
+    ['OWNER', true],
+    ['SALES', true],
+    ['ACCOUNTING', false],
+    ['DEMO', false],
+    ['TECH', false],
+  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521)', (role, offered) => {
+    const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+    expect(items.includes('/purchase-bills/new')).toBe(offered)
+  })
+
   it('offers the free slot search to roles that may plan appointments and not to TECH (AUT-1906)', () => {
     const href = '/workshop/capacity?hours=3&action=find-slot'
     for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import * as purchaseInvoicesApi from '@/api/usePurchaseInvoices'
+import { toast } from 'sonner'
 import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
 
@@ -327,11 +328,49 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
-  it('WHEN ACCOUNTING opens a posted bill THEN Zahlung erfassen is offered and no post button', () => {
+  it('WHEN ACCOUNTING opens a posted bill THEN Als bezahlt markieren is offered and no post button', () => {
     role = 'ACCOUNTING'
     mockQuery({ data: postedBill })
     renderPage()
     expect(screen.getByRole('button', { name: deFinance.actions.markAsPaid })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deFinance.actions.postBill })).not.toBeInTheDocument()
+  })
+
+  describe('posting a draft from the read-only view (AUT-1521)', () => {
+    const draft = { ...postedBill, status: 'DRAFT' }
+    const postMutate = vi.fn()
+
+    async function confirmPost(label: string) {
+      role = 'ACCOUNTING'
+      vi.mocked(purchaseInvoicesApi.usePostPurchaseInvoice).mockReturnValue(
+        { mutateAsync: postMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePostPurchaseInvoice>,
+      )
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.postBill }))
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: label }))
+    }
+
+    it('WHEN the totals match THEN the post is sent without acknowledgement and a success toast is shown', async () => {
+      postMutate.mockResolvedValue({})
+      mockQuery({ data: { ...draft, document_total: postedBill.total_amount } })
+      await confirmPost(deFinance.actions.postBill)
+      await waitFor(() => expect(postMutate).toHaveBeenCalledWith({ id: 'pb-1', acknowledgeTotalDifference: false }))
+      expect(toast.success).toHaveBeenCalledWith(deFinance.purchaseBills.form.toast.billPosted)
+    })
+
+    it('WHEN the document total differs THEN the dialog names the difference and the post acknowledges it', async () => {
+      postMutate.mockResolvedValue({})
+      mockQuery({ data: { ...draft, document_total: '300.00' } })
+      await confirmPost(deFinance.purchaseBills.form.postAnyway)
+      await waitFor(() => expect(postMutate).toHaveBeenCalledWith({ id: 'pb-1', acknowledgeTotalDifference: true }))
+      expect(toast.success).toHaveBeenCalled()
+    })
+
+    it('WHEN the server rejects the post THEN the error toast is shown', async () => {
+      postMutate.mockRejectedValue(new Error('boom'))
+      mockQuery({ data: draft })
+      await confirmPost(deFinance.actions.postBill)
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    })
   })
 })

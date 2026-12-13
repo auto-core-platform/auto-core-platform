@@ -66,7 +66,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`purchase-bills-sales-list-create-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('ACCOUNTING marks a posted bill as paid from the detail', async ({ page }, testInfo) => {
+    test('ACCOUNTING is offered Als bezahlt markieren on a posted bill', async ({ page }, testInfo) => {
       await mockDetail(page, 'POSTED')
       const result = await openAs(page, 'ACCOUNTING', '/purchase-bills/bill-POSTED')
       await expect(page.getByRole('button', { name: 'Als bezahlt markieren' })).toBeVisible()
@@ -75,7 +75,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`purchase-bills-accounting-posted-detail-pay-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('ACCOUNTING posts a draft from a read-only detail', async ({ page }, testInfo) => {
+    test('ACCOUNTING is offered Rechnung buchen on a read-only draft', async ({ page }, testInfo) => {
       await mockDetail(page, 'DRAFT')
       const result = await openAs(page, 'ACCOUNTING', '/purchase-bills/bill-DRAFT')
       await expect(page.getByRole('button', { name: 'Rechnung buchen' })).toBeVisible()
