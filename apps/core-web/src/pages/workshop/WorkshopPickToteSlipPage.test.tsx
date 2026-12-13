@@ -1,0 +1,63 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as workshopApi from '@/api/workshop'
+import WorkshopPickToteSlipPage from './WorkshopPickToteSlipPage'
+
+vi.mock('@/api/workshop')
+
+const order = {
+  id: 'order-1',
+  order_number: 'WO-2026-0003',
+  vehicle: { plate: 'W-12345A' },
+  tasks: [
+    {
+      id: 'task-1',
+      title: 'Service',
+      lineItems: [
+        { id: 'l1', type: 'PART', catalogItemId: 'c', itemNo: 'P-1', description: 'Ölfilter', qty: 2, pickedQty: 2 },
+        { id: 'l2', type: 'PART', catalogItemId: 'c', itemNo: 'P-2', description: 'Zündkerze', qty: 4, pickedQty: 0 },
+      ],
+    },
+  ],
+}
+
+function renderSlip(query = '?mechanic=Max&tote=ZZ-TOTE-W1') {
+  render(
+    <MemoryRouter initialEntries={[`/workshop/pick-list/order-1/tote-slip${query}`]}>
+      <Routes>
+        <Route path='/workshop/pick-list/:orderId/tote-slip' element={<WorkshopPickToteSlipPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('WorkshopPickToteSlipPage', () => {
+  afterEach(cleanup)
+
+  it('shows order, plate, mechanic, tote and only the staged parts', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false, isError: false } as never)
+    renderSlip()
+    expect(screen.getByText('WO-2026-0003')).toBeInTheDocument()
+    expect(screen.getByText('W-12345A')).toBeInTheDocument()
+    expect(screen.getByText('Max')).toBeInTheDocument()
+    expect(screen.getByText('ZZ-TOTE-W1')).toBeInTheDocument()
+    expect(screen.getByText('Ölfilter')).toBeInTheDocument()
+    expect(screen.queryByText('Zündkerze')).not.toBeInTheDocument()
+  })
+
+  it('shows dashes without mechanic and tote, and the empty state without staged parts', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { ...order, tasks: [] }, isLoading: false, isError: false,
+    } as never)
+    renderSlip('')
+    expect(screen.getAllByText('–')).toHaveLength(2)
+    expect(screen.getByText('Keine bereitgestellten Teile.')).toBeInTheDocument()
+  })
+
+  it('shows the not-found state on error', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: undefined, isLoading: false, isError: true } as never)
+    renderSlip()
+    expect(screen.getByText('Auftrag nicht gefunden.')).toBeInTheDocument()
+  })
+})
