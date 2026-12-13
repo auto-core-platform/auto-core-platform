@@ -568,7 +568,7 @@ describe('WorkshopEstimateCard', () => {
     expect(estimateApi.fetchWorkshopEstimatePdfError).toHaveBeenNthCalledWith(2, 'v1')
   })
 
-  it('shows a failed render with its safe message and still allows a retry', () => {
+  it('shows a translated failed-render message with a retry button', () => {
     store.versions = [
       sentVersion('v1', 1, {
         pdf_generated_at: null,

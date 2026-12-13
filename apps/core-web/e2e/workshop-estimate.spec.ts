@@ -249,10 +249,13 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     const failedRow = page.getByTestId('estimate-version-2')
     await expect(failedRow.getByRole('alert')).toContainText('PDF konnte nicht erstellt werden (PDF_GENERATION_FAILED).')
     await expect(failedRow).not.toContainText('PDF generation failed')
-    await testInfo.attach('estimate-pdf-error-retry-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await failedRow.scrollIntoViewIfNeeded()
+    await expect(failedRow.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
+    await testInfo.attach('estimate-pdf-error-retry-de', { body: await failedRow.screenshot(), contentType: 'image/png' })
     const retryDownload = page.waitForEvent('download')
     await failedRow.getByRole('button', { name: 'Erneut versuchen' }).click()
     expect((await retryDownload).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
+    await expect(failedRow.getByRole('alert')).toHaveCount(0)
 
     // No console, page or API errors in the whole flow.
     expect(flowErrors).toEqual([])
