@@ -483,7 +483,7 @@ describe('LoanerVehiclesPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+    fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
     expect(screen.getByText('Führerschein muss bestätigt werden')).toBeInTheDocument()
@@ -514,7 +514,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
     expect(screen.getByTestId('loaner-damage-known')).toHaveTextContent('Kratzer Stoßstange')
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+    fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
@@ -543,7 +543,7 @@ describe('LoanerVehiclesPage', () => {
     openReturnDialog()
 
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1100' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     addNewDamage('Hinten rechts', 'Kratzer Stoßstange')
     expect(screen.getByTestId('loaner-damage-drafts')).toHaveTextContent('Kratzer Stoßstange')
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
@@ -577,7 +577,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+    fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
     expect(screen.getByText('Schäden konnten nicht geladen werden')).toBeInTheDocument()
@@ -589,7 +589,7 @@ describe('LoanerVehiclesPage', () => {
     createOrderMutate.mockResolvedValue({ id: 'order-77' })
     openReturnDialog()
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1100' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     addNewDamage('Hinten rechts', 'Kratzer Stoßstange')
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
@@ -600,7 +600,7 @@ describe('LoanerVehiclesPage', () => {
         vehicleId: 'veh-1',
         customerId: 'cust-1',
         odometer: 1100,
-        fuelLevel: 60,
+        fuelLevel: 63,
         reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
       }),
     )
@@ -626,7 +626,7 @@ describe('LoanerVehiclesPage', () => {
     function openHandOver() {
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
-      fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+      fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
     }
 
@@ -681,6 +681,27 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(3)
   })
 
+  it('WHEN the return dialog opens THEN the hand-over fuel is preselected and sent unchanged', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...handedOverBooking, fuelOut: 75 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
+    expect(screen.getAllByRole('radio')).toHaveLength(9)
+    expect(screen.getByRole('radio', { name: '¾' })).toBeChecked()
+
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    await waitFor(() => {
+      expect(returnMutate).toHaveBeenCalledWith({
+        id: 'booking-handed',
+        data: expect.objectContaining({ odometerIn: 1100, fuelIn: 75 }),
+      })
+    })
+  })
+
   it('submits return with odometer and fuel payload', async () => {
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
       data: { data: [handedOverBooking] },
@@ -691,7 +712,7 @@ describe('LoanerVehiclesPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
     await waitFor(() => {
@@ -699,7 +720,7 @@ describe('LoanerVehiclesPage', () => {
         id: 'booking-handed',
         data: expect.objectContaining({
           odometerIn: 12100,
-          fuelIn: 60,
+          fuelIn: 63,
         }),
       })
     })
@@ -794,7 +815,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('radio', { name: '¼' }))
   }
 
   it('WHEN a loaner is returned THEN the cost proposal by actual duration is sent', async () => {
@@ -802,7 +823,7 @@ describe('LoanerVehiclesPage', () => {
 
     const breakdown = screen.getByTestId('loaner-cost-breakdown')
     expect(breakdown).toHaveTextContent('3 / 2')
-    expect(breakdown).toHaveTextContent('80 % → 20 %')
+    expect(breakdown).toHaveTextContent('80 % → 25 %')
     expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117.00')
     expect(screen.queryByLabelText('Grund')).not.toBeInTheDocument()
 
@@ -823,12 +844,12 @@ describe('LoanerVehiclesPage', () => {
     const summary = screen.getByTestId('loaner-handover-summary')
     expect(summary).toHaveTextContent('1.000 km · 80 % · keine Schäden')
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1262' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('radio', { name: '¼' }))
     fireEvent.change(screen.getByLabelText('Schäden / Notizen (Rückgabe)'), { target: { value: 'Kratzer' } })
 
     expect(screen.getByTestId('loaner-return-diff')).toHaveTextContent('Gefahren: 262 km')
     expect(screen.getByTestId('loaner-return-diff')).toHaveTextContent('Verspätung: 1 Tag(e)')
-    expect(screen.getByText('Tank 60 % weniger')).toBeInTheDocument()
+    expect(screen.getByText('Tank 55 % weniger')).toBeInTheDocument()
     expect(screen.getByText('Neuer Schaden: Text weicht von der Ausgabe ab')).toBeInTheDocument()
   })
 
@@ -836,7 +857,7 @@ describe('LoanerVehiclesPage', () => {
     openReturnDialog()
 
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '900' } })
-    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
     expect(screen.getByText('Kleiner als der Stand bei Ausgabe')).toBeInTheDocument()

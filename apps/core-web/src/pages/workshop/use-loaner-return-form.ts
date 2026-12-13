@@ -11,7 +11,7 @@ import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-retur
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
   const { t } = useTranslation('workshop')
   const [odometer, setOdometer] = useState('')
-  const [fuel, setFuel] = useState('')
+  const [fuel, setFuel] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
   const [damageNotes, setDamageNotes] = useState('')
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
