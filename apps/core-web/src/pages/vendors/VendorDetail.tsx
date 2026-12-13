@@ -18,6 +18,7 @@ import { VendorMoreMenu } from './VendorMoreMenu'
 import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorHeaderSummary } from './VendorHeaderSummary'
 import { VendorInactiveBadge } from './VendorStatusControls'
 import {
   VendorArticlesTab,
@@ -85,7 +86,7 @@ export default function VendorDetail() {
         title={vendor.name}
         description={
           <span className='inline-flex flex-wrap items-center gap-2'>
-            {t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+            <VendorHeaderSummary vendor={vendor} />
             <VendorInactiveBadge isInactive={isInactive} />
           </span>
         }

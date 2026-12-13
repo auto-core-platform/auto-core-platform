@@ -15670,6 +15670,10 @@ export interface components {
             cost_basis_average: string | null;
             days_to_sell_average: string | null;
         };
+        GewaehrleistungDueSiteDto: {
+            id: string;
+            name: string;
+        };
         GewaehrleistungDueVehicleDto: {
             id: string;
             make: string;
@@ -15697,6 +15701,7 @@ export interface components {
         };
         GewaehrleistungDueListItemDto: {
             id: string;
+            site: components["schemas"]["GewaehrleistungDueSiteDto"] | null;
             sale_number: string;
             vehicle_id: string;
             customer_id: string;
@@ -30504,6 +30509,8 @@ export interface operations {
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "gewaehrleistung_ends_on";
             };
@@ -30544,6 +30551,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "gewaehrleistung_ends_on";
             };
@@ -32948,6 +32957,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Only customers with (yes) or without (no) active phone consent. */
+                phoneConsent?: "yes" | "no";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
@@ -32979,6 +32990,8 @@ export interface operations {
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
+                /** @description Only customers with (yes) or without (no) active phone consent. */
+                phoneConsent?: "yes" | "no";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";

@@ -50,6 +50,7 @@ function PickerlExportButton({
     if (queryParams.exclude_unknown) searchParams.set('exclude_unknown', queryParams.exclude_unknown)
     if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
     if (queryParams.followUp) searchParams.set('followUp', queryParams.followUp)
+    if (queryParams.phoneConsent) searchParams.set('phoneConsent', queryParams.phoneConsent)
     if (queryParams.search) searchParams.set('search', queryParams.search)
     if (queryParams.contactedDays) {
       searchParams.set('contactedDays', queryParams.contactedDays.toString())
@@ -282,6 +283,7 @@ export default function PickerlDueList() {
         contacted={queryParams.contacted}
         contactedDays={queryParams.contactedDays}
         followUp={queryParams.followUp}
+        phoneConsent={queryParams.phoneConsent}
         hidden={hiddenView}
         setColumnFilters={setColumnFilters}
         resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}

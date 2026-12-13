@@ -1,0 +1,62 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockVendor } from './utils/mock-factories'
+import { mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { collectFlowErrors } from './helpers/flow-errors'
+
+/** AUT-1846: the supplier header shows account number, brands and open counts, never a UUID fragment. */
+const VENDOR_ID = 'c2447829-1846-4000-8000-000000001846'
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function mockVendor(page: Page, opts: { bare?: boolean } = {}) {
+  const vendor = createMockVendor({
+    id: VENDOR_ID,
+    name: 'Bosch Parts Direct',
+    account_number: opts.bare ? null : 'VEND-BOS',
+    supportedBrands: opts.bare ? [] : ([{ id: 1, name: 'Bosch' }] as never),
+  })
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill(json([])))
+  const total = opts.bare ? 0 : 1
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
+    route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: total, pageCount: total, hasMore: false } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/payables`), (route) =>
+    route.fulfill(json({ open_amount: String(total * 10), overdue_amount: '0.00', open_count: total, overdue_count: 0 })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/invoices`), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) =>
+    route.fulfill(json({ ...vendor, purchase_orders: [], purchase_invoices: [] })),
+  )
+}
+
+test.describe('Vendor detail header (AUT-1846)', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px DE: header shows account number, brand and open counts, no UUID`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      await mockVendor(page)
+      await page.goto(`/vendors/${VENDOR_ID}`)
+      const header = page.getByTestId('vendor-header-summary')
+      await expect(header).toHaveText('Kreditorennr. VEND-BOS · Bosch · 1 offene Bestellung · 1 offene Rechnung')
+      await expect(page.getByText('c2447829')).toHaveCount(0)
+      await testInfo.attach(`vendor-header-summary-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('1280px DE: vendor without account number, brands and open items has no header line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockVendor(page, { bare: true })
+    await page.goto(`/vendors/${VENDOR_ID}`)
+    await expect(page.getByRole('heading', { name: 'Bosch Parts Direct' })).toBeVisible()
+    await expect(page.getByTestId('vendor-header-summary')).toHaveCount(0)
+    await expect(page.getByText('c2447829')).toHaveCount(0)
+    await testInfo.attach('vendor-header-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

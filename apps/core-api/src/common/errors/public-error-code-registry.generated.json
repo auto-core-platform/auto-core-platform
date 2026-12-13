@@ -1596,6 +1596,14 @@
       "public": false,
       "params": []
     },
+    "INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION": {
+      "public": true,
+      "params": []
+    },
     "INSUFFICIENT_STOCK": {
       "public": true,
       "params": []

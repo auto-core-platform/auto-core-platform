@@ -734,7 +734,13 @@
       "notFound": "Vendor not found (maybe deleted).",
       "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
-      "idLabel": "ID: {{idShort}}",
+      "header": {
+        "account": "Account no. {{number}}",
+        "openOrders_one": "{{count}} open order",
+        "openOrders_other": "{{count}} open orders",
+        "openBills_one": "{{count}} open bill",
+        "openBills_other": "{{count}} open bills"
+      },
       "importPriceList": "+ Import price list",
       "purchaseOrder": "Purchase order",
       "purchaseBill": "Purchase bill",
