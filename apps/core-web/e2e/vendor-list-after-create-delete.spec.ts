@@ -27,7 +27,7 @@ async function mockVendors(page: Page, rows: Vendor[]) {
     if (route.request().method() !== 'POST') return route.fallback()
     const body = route.request().postDataJSON() as { name: string; email: string; accountNumber: string; brandIds: number[] }
     const created = createMockVendor({
-      id: 'vendor-new',
+      id: rows.some((row) => row.id === 'vendor-new') ? 'vendor-second' : 'vendor-new',
       name: body.name,
       email: body.email,
       account_number: body.accountNumber,
@@ -95,6 +95,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       const problems = watchForErrors(page)
       await mockVendors(page, [createMockVendor({ id: 'vendor-1', name: 'Alt Lieferant', account_number: 'K-1' })])
       await mockJson(page, '/api/vendors/vendor-new', createMockVendor({ id: 'vendor-new', name: 'Autoteile Berger GmbH' }))
+      await mockJson(page, '/api/vendors/vendor-second', createMockVendor({ id: 'vendor-second', name: 'Zweiter Lieferant' }))
+      await mockJson(page, '/api/vendors/vendor-second/articles', [])
+      await mockJson(page, '/api/vendors/vendor-second/bank-history', [])
+      await mockJson(page, '/api/vendors/vendor-second/payables', { open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 })
+      await mockJson(page, '/api/vendors/vendor-second/open-orders', { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })
       await new AutoCorePage(page, 'Lieferanten').navigate('/vendors')
       await expect(page.getByText('Alt Lieferant').first()).toBeVisible()
 
@@ -104,12 +109,15 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await dialog.getByRole('button', { name: 'Lieferant speichern' }).click()
 
       const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' })
+      await expect(toast).toHaveAttribute('data-mounted', 'true')
       await expect(toast.getByRole('button', { name: 'Öffnen' })).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Bestellung anlegen' })).toBeVisible()
       await testInfo.attach(`vendor-created-toast-actions-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await toast.getByRole('button', { name: 'Bestellung anlegen' }).click()
       await expect(page).toHaveURL(/\/purchase-orders\/new\?vendorId=vendor-new$/)
+      await expect(page.getByRole('option', { name: /Autoteile Berger GmbH/ })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Bestellung anlegen' })).toBeEnabled()
       await testInfo.attach(`vendor-created-toast-order-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.goBack()
@@ -117,7 +125,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.getByRole('dialog').locator('#name').fill('Zweiter Lieferant')
       await page.getByRole('dialog').getByRole('button', { name: 'Lieferant speichern' }).click()
       await page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant angelegt' }).getByRole('button', { name: 'Öffnen' }).click()
-      await expect(page).toHaveURL(/\/vendors\/vendor-new$/)
+      await expect(page).toHaveURL(/\/vendors\/vendor-second$/)
+      await expect(page.getByRole('heading', { name: 'Zweiter Lieferant' })).toBeVisible()
       await testInfo.attach(`vendor-created-toast-open-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })

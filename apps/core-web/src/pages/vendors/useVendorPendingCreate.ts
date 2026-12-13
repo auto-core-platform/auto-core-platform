@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
 import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { useCreateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
+import { toastSuccessWithOpen, toastSuccessWithOpenAnd } from '@/lib/toast-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseAccountNumberTaken } from './vendor-duplicate'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
@@ -52,16 +52,18 @@ export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: numb
             unconfirmed: t('vendors.dialog.createUnconfirmed'),
             failed: t('vendors.dialog.createFailed'),
           }),
-    onCreated: (created) =>
-      toast.success(t('vendors.dialog.created'), {
-        duration: CREATED_TOAST_MS,
-        action: { label: t('vendors.dialog.openCreated'), onClick: () => navigate(`/vendors/${created.id}`) },
-        cancel: canCreatePurchaseOrder(access)
-          ? {
-              label: t('vendors.dialog.orderForCreated'),
-              onClick: () => navigate(`/purchase-orders/new?vendorId=${created.id}`),
-            }
-          : undefined,
-      }),
+    onCreated: (created) => {
+      const open = () => navigate(`/vendors/${created.id}`)
+      if (canCreatePurchaseOrder(access)) {
+        toastSuccessWithOpenAnd(
+          t('vendors.dialog.created'),
+          open,
+          { label: t('vendors.dialog.orderForCreated'), onClick: () => navigate(`/purchase-orders/new?vendorId=${created.id}`) },
+          CREATED_TOAST_MS,
+        )
+      } else {
+        toastSuccessWithOpen(t('vendors.dialog.created'), open, CREATED_TOAST_MS)
+      }
+    },
   })
 }
