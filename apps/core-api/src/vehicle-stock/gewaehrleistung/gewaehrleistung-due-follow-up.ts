@@ -21,7 +21,7 @@ export async function attachFollowUpState<
   TRow extends { id: string; vehicle_id: string },
 >(
   db: FollowUpReadClient,
-  scope: { tenantId: string; siteId: string },
+  scope: { tenantId: string; siteIds: readonly string[] },
   rows: TRow[],
 ) {
   if (rows.length === 0) {
@@ -55,7 +55,7 @@ export async function attachFollowUpState<
     db.workshopOrder.findMany({
       where: {
         tenant_id: scope.tenantId,
-        site_id: scope.siteId,
+        site_id: { in: [...scope.siteIds] },
         vehicle_id: { in: rows.map((row) => row.vehicle_id) },
         status: { in: OPEN_WORK_ORDER_STATUSES },
       },

@@ -102,6 +102,10 @@ export class VehiclePickerlDueService {
             toViennaDayString(today),
           )
         : undefined;
+    const phoneConsentCustomerIds = await this.findPhoneConsentCustomerIds(
+      query,
+      scope.tenantId,
+    );
     const hiddenVehicles = await this.persistence.findPickerlHiddenRows(
       scope.tenantId,
     );
@@ -122,6 +126,8 @@ export class VehiclePickerlDueService {
         contactedOutcomeMatches,
         followUpDue: query.followUp === 'due' ? true : undefined,
         followUpDueMatches,
+        phoneConsent: query.phoneConsent,
+        phoneConsentCustomerIds,
         hiddenVehicles,
         onlyHidden: 'hidden' in query && query.hidden === 'only',
       },
@@ -129,6 +135,24 @@ export class VehiclePickerlDueService {
     );
     const rows = await this.enrichDueRows(ranked.ids, query, scope, today);
     return { rows, total: ranked.total };
+  }
+
+  /** Customers with active phone consent: ledger candidates, checked by the consent rules. */
+  private async findPhoneConsentCustomerIds(
+    query: VehiclePickerlQuery,
+    tenantId: string,
+  ): Promise<string[] | undefined> {
+    if (!query.phoneConsent) {
+      return undefined;
+    }
+    const candidates =
+      await this.persistence.findPhoneConsentCandidateIds(tenantId);
+    const consent =
+      await this.customerConsent.loadPhonePickerlConsentByCustomerIds(
+        tenantId,
+        candidates,
+      );
+    return candidates.filter((id) => consent.get(id) === true);
   }
 
   /** Every matching row for the CSV export, loaded in id batches. */

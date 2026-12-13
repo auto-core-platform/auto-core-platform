@@ -24,6 +24,18 @@ export class CreateVehicleSaleDto {
   @IsUUID()
   customer_id!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value != null)
+  @IsUUID()
+  seller_employee_id?: string | null;
+
   @ApiProperty()
   @Type(() => Number)
   @IsNumber()

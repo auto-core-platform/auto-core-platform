@@ -417,6 +417,20 @@ export class VehiclePersistenceService {
       .map((row) => ({ vehicleId: row.vehicle_id, dueMonth: row.due_month }));
   }
 
+  /** Customers with a phone consent ledger entry for the Pickerl/service purposes. */
+  async findPhoneConsentCandidateIds(tenantId: string): Promise<string[]> {
+    const rows = await this.prisma.customerConsent.findMany({
+      where: {
+        tenant_id: tenantId,
+        channel: 'PHONE',
+        purpose: { in: ['PICKERL_REMINDER', 'SERVICE_REMINDER'] },
+      },
+      distinct: ['customer_id'],
+      select: { customer_id: true },
+    });
+    return rows.map((row) => row.customer_id);
+  }
+
   /**
    * Vehicle/due month pairs whose latest contact carries a follow-up day up to `day` (Vienna day,
    * YYYY-MM-DD) (AUT-1813).

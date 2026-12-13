@@ -489,7 +489,7 @@ describe("PickerlDueList", () => {
     expect(telLink).toHaveAttribute("href", "tel:+43660111222");
   });
 
-  it("greys out phone and hides tel: link when phone consent is missing", async () => {
+  it("shows a compact no-consent badge and no tel: link when phone consent is missing", async () => {
     vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
       data: {
         data: [
@@ -516,8 +516,9 @@ describe("PickerlDueList", () => {
     renderList();
 
     expect(
-      await screen.findByText(deVehicles.pickerlDue.noPhoneConsentHint),
+      await screen.findByText(deVehicles.pickerlDue.noConsentBadge),
     ).toBeInTheDocument();
+    expect(screen.getByText("+43660333444")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "+43660333444" })).not.toBeInTheDocument();
   });
 

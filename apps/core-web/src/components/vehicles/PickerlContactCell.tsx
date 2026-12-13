@@ -1,7 +1,8 @@
 import { Mail, MessageSquare, Phone, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 export type PickerlContactOutcome = 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
 export type PickerlContactChannel = 'PHONE' | 'EMAIL' | 'SMS' | 'IN_PERSON' | 'POST'
@@ -30,7 +31,6 @@ export function PickerlContactCell({
   followUpOn,
   outcome,
   emDash,
-  dimmed,
 }: {
   contactedAt: string | null
   channel: PickerlContactChannel | null
@@ -39,21 +39,15 @@ export function PickerlContactCell({
   followUpOn?: string | null
   outcome?: PickerlContactOutcome | null
   emDash: string
-  dimmed?: boolean
 }) {
   const { t } = useTranslation('vehicles')
   if (!contactedAt || !channel) {
-    return <span className={cn(dimmed && 'text-muted-foreground opacity-60')}>{emDash}</span>
+    return <span>{emDash}</span>
   }
   const channelLabel = t(`pickerlDue.contactDialog.channels.${channel}`)
   const dateLabel = formatDate(contactedAt)
   return (
-    <div
-      className={cn(
-        'flex items-start gap-1.5 text-sm max-sm:whitespace-normal',
-        dimmed && 'text-muted-foreground opacity-60',
-      )}
-    >
+    <div className="flex items-start gap-1.5 text-sm max-sm:whitespace-normal">
       <span className="mt-0.5 shrink-0">
         <ChannelIcon channel={channel} />
       </span>
@@ -110,10 +104,21 @@ export function PickerlPhoneCell({
   }
 
   return (
-    <div className="space-y-0.5 text-muted-foreground opacity-70">
-      <div>{phone || emDash}</div>
-      <div className="text-xs">{t('pickerlDue.noPhoneConsentHint')}</div>
-      <div className="text-xs">{t('pickerlDue.obtainConsentHint')}</div>
+    <div className="flex items-center gap-2 whitespace-nowrap">
+      <span className="text-muted-foreground">{phone || emDash}</span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="rounded-md max-sm:min-h-11" onClick={(e) => e.stopPropagation()}>
+            <Badge variant="outline" data-testid="pickerl-no-consent-badge">
+              {t('pickerlDue.noConsentBadge')}
+            </Badge>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs space-y-1">
+          <p>{t('pickerlDue.noPhoneConsentHint')}</p>
+          <p>{t('pickerlDue.obtainConsentHint')}</p>
+        </TooltipContent>
+      </Tooltip>
     </div>
   )
 }

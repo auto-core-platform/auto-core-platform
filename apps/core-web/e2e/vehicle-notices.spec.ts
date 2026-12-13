@@ -229,6 +229,92 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
   })
 
+  test('375px: "Offene Aktionen" names the filter in the empty state and resets it', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'SKODA', label: 'Skoda', count: 3 }] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      const hasCode = new URL(route.request().url()).searchParams.has('external_ref')
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: hasCode ? [] : [{ ...campaign, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }], total: hasCode ? 0 : 1, page: 1, limit: 25 }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+    await expect(page.getByText(campaign.title)).toBeVisible()
+    await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+    await page.getByRole('option', { name: 'Skoda (3)' }).click()
+    await page.getByLabel(deVehicles.openCampaigns.filters.code).fill('NOPE-1')
+
+    await expect(page.getByText('Marke ‚Skoda‘ / Code ‚NOPE-1‘', { exact: false })).toBeVisible()
+    await expect(page.getByText(deVehicles.openCampaigns.empty)).toHaveCount(0)
+    await attach(page, testInfo, 'open-campaigns-filtered-empty-de-375')
+
+    await page.getByRole('button', { name: deVehicles.openCampaigns.resetFilters }).click()
+    await expect(page.getByLabel(deVehicles.openCampaigns.filters.code)).toHaveValue('')
+    await expect(page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make })).toHaveText(
+      deVehicles.openCampaigns.filters.allMakes,
+    )
+    await expect(page.getByText(campaign.title)).toBeVisible()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-filter-reset-de-375')
+  })
+
+  test('375px: "Offene Aktionen" switches to recalls with counts and keeps it after reload', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    const seen: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      const url = route.request().url()
+      seen.push(url)
+      const type = new URL(url).searchParams.get('type')
+      const total = type === 'RECALL' ? 4 : type === 'CAMPAIGN' ? 6 : 10
+      const title = type === 'RECALL' ? 'Recall brake line' : campaign.title
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...campaign, type: type ?? 'CAMPAIGN', title, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+          total,
+          page: 1,
+          limit: 25,
+          actions: [],
+          actions_total: 0,
+        }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const group = page.getByRole('group', { name: deVehicles.openCampaigns.typeFilter.label })
+    await expect(group.getByRole('button', { name: 'Alle (10)' })).toBeVisible()
+    await expect(group.getByRole('button', { name: 'Kampagnen (6)' })).toBeVisible()
+    await group.getByRole('button', { name: 'Rückrufe (4)' }).click()
+    await expect(page).toHaveURL(/type=RECALL/)
+    await expect(page.getByText('Recall brake line')).toBeVisible()
+    await expect(group.getByRole('button', { name: /Rückrufe/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(seen.some((url) => url.includes('type=RECALL') && url.includes('limit=25'))).toBe(true)
+    expect(await controlsShorterThan44(group)).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-type-recalls-de-375')
+
+    await page.reload()
+    await expect(group.getByRole('button', { name: /Rückrufe/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('Recall brake line')).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-type-recalls-reloaded-de-375')
+    expect(errors).toEqual([])
+
+    // Leave the list through the vehicle link, then go back: the type stays in the URL.
+    await mockVehicle(page)
+    await page.getByRole('link', { name: /Skoda Octavia/ }).first().click()
+    await expect(page).toHaveURL(new RegExp(`/vehicles/${vehicle.id}`))
+    await page.goBack()
+    await expect(page).toHaveURL(/type=RECALL/)
+    await expect(group.getByRole('button', { name: /Rückrufe/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('Recall brake line')).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-type-recalls-back-de-375')
+  })
+
   test('375px: "Offene Aktionen" shows the open order and adds the campaign to it', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockPageChrome(page)
@@ -444,7 +530,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-bulk-reason-de-375')
     await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
-    await expect(page.getByText(deVehicles.openCampaigns.emptyState)).toBeVisible()
+    await expect(page.getByText('Code ‚SYN-CAMP‘', { exact: false })).toBeVisible()
     expect(resolved.map((entry) => entry.id).sort()).toEqual([campaign.id, second.id, third.id, fourth.id].sort())
     await attach(page, testInfo, 'open-campaigns-bulk-resolved-de-375')
   })

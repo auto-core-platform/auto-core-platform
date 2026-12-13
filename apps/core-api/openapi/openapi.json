@@ -14809,6 +14809,16 @@
             }
           },
           {
+            "name": "sellerEmployeeId",
+            "required": false,
+            "in": "query",
+            "description": "Only sales of this salesperson (employee).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -14957,6 +14967,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sortDirection",
             "required": false,
             "in": "query",
@@ -15099,6 +15118,15 @@
                 "offset",
                 "cursor"
               ]
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19195,6 +19223,19 @@
             }
           },
           {
+            "name": "phoneConsent",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with (yes) or without (no) active phone consent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -19310,6 +19351,19 @@
               "type": "string",
               "enum": [
                 "only"
+              ]
+            }
+          },
+          {
+            "name": "phoneConsent",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with (yes) or without (no) active phone consent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
               ]
             }
           },
@@ -51655,6 +51709,12 @@
           "customer_id": {
             "type": "string"
           },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson."
+          },
           "sale_price": {
             "type": "number"
           },
@@ -51716,6 +51776,12 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Responsible salesperson (employee). Null clears it."
           },
           "contract_concluded_at": {
             "type": "string",
@@ -51884,6 +51950,21 @@
           "days_to_sell_average"
         ]
       },
+      "GewaehrleistungDueSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "GewaehrleistungDueVehicleDto": {
         "type": "object",
         "properties": {
@@ -51996,6 +52077,15 @@
           "id": {
             "type": "string"
           },
+          "site": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GewaehrleistungDueSiteDto"
+              }
+            ]
+          },
           "sale_number": {
             "type": "string"
           },
@@ -52022,6 +52112,11 @@
           "gewaehrleistung_rule_version": {
             "type": "string",
             "nullable": true
+          },
+          "garantie_months": {
+            "type": "number",
+            "nullable": true,
+            "description": "Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none."
           },
           "vehicle": {
             "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
@@ -52054,6 +52149,7 @@
         },
         "required": [
           "id",
+          "site",
           "sale_number",
           "vehicle_id",
           "customer_id",
@@ -52061,6 +52157,7 @@
           "gewaehrleistung_ends_on",
           "presumption_ends_on",
           "gewaehrleistung_rule_version",
+          "garantie_months",
           "vehicle",
           "customer",
           "follow_up",
@@ -52399,6 +52496,14 @@
           "site_id": {
             "type": "string",
             "nullable": true
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -52419,7 +52524,42 @@
           "gross_margin_percent",
           "days_to_sell",
           "margin_taxed",
-          "site_id"
+          "site_id",
+          "seller_employee_id",
+          "seller_name"
+        ]
+      },
+      "VehicleStockMarginSellerTotalsDto": {
+        "type": "object",
+        "properties": {
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "gross_margin_known_count": {
+            "type": "number"
+          },
+          "gross_margin_total": {
+            "type": "string"
+          },
+          "sale_price_total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_employee_id",
+          "seller_name",
+          "count",
+          "gross_margin_known_count",
+          "gross_margin_total",
+          "sale_price_total"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -52468,6 +52608,12 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/VehicleStockMarginRoleTotalsDto"
             }
+          },
+          "by_seller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleStockMarginSellerTotalsDto"
+            }
           }
         },
         "required": [
@@ -52482,7 +52628,8 @@
           "cost_basis_total",
           "cost_basis_average",
           "days_to_sell_average",
-          "by_inventory_role"
+          "by_inventory_role",
+          "by_seller"
         ]
       },
       "VehicleStockMarginReportResponseDto": {

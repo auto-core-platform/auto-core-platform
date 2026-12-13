@@ -43,6 +43,10 @@ describe('VehicleSaleService characterization', () => {
   const year = new Date().getFullYear();
 
   const makePrisma = () => ({
+    employee: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      count: jest.fn().mockResolvedValue(1),
+    },
     vehicleSale: {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
@@ -417,6 +421,52 @@ describe('VehicleSaleService characterization', () => {
       expect(created).not.toHaveProperty('kaufvertrag_snapshot');
       expect(created).not.toHaveProperty('kaufvertrag_archive_key');
     });
+
+    it('defaults the seller to the employee of the signed-in user', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture());
+      prisma.customer.findFirst.mockResolvedValue(customerFixture());
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.employee.findFirst.mockResolvedValue({ id: 'employee-own' });
+      prisma.vehicleSale.create.mockImplementation(async ({ data }) => data);
+
+      await service.create(createDto());
+
+      expect(prisma.employee.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: tenantId, user_id: 'fb-user-1', is_active: true },
+        select: { id: true },
+      });
+      expect(prisma.vehicleSale.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ seller_employee_id: 'employee-own' }),
+      });
+    });
+
+    it('stores an explicitly chosen seller of the tenant', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture());
+      prisma.customer.findFirst.mockResolvedValue(customerFixture());
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.vehicleSale.create.mockImplementation(async ({ data }) => data);
+
+      await service.create({ ...createDto(), seller_employee_id: 'employee-2' });
+
+      expect(prisma.employee.count).toHaveBeenCalledWith({
+        where: { id: 'employee-2', tenant_id: tenantId, is_active: true },
+      });
+      expect(prisma.vehicleSale.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ seller_employee_id: 'employee-2' }),
+      });
+    });
+
+    it('rejects a seller outside the tenant', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture());
+      prisma.customer.findFirst.mockResolvedValue(customerFixture());
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.employee.count.mockResolvedValue(0);
+
+      await expect(
+        service.create({ ...createDto(), seller_employee_id: 'foreign' }),
+      ).rejects.toThrow('Seller must be an active employee of this tenant');
+      expect(prisma.vehicleSale.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('findOne', () => {
@@ -491,6 +541,50 @@ describe('VehicleSaleService characterization', () => {
         }),
       });
       expect(detail).toMatchObject({ id: saleId });
+    });
+
+    it('AUT-1737: saves an unchanged seller without checking that the employee is still active', async () => {
+      prisma.vehicleSale.findFirst.mockResolvedValue({
+        ...saleFixture(),
+        seller_employee_id: 'employee-left',
+      });
+      prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
+      prisma.employee.count.mockResolvedValue(0);
+
+      await transitions.updateDraft(saleId, {
+        sale_price: 12000,
+        seller_employee_id: 'employee-left',
+      });
+
+      expect(prisma.employee.count).not.toHaveBeenCalled();
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalled();
+    });
+
+    it('AUT-1737: refuses a newly chosen seller that is foreign or inactive', async () => {
+      prisma.vehicleSale.findFirst.mockResolvedValue(saleFixture());
+      prisma.employee.count.mockResolvedValue(0);
+
+      await expect(
+        transitions.updateDraft(saleId, { seller_employee_id: 'foreign' }),
+      ).rejects.toThrow('Seller must be an active employee of this tenant');
+      expect(prisma.vehicleSale.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-1737: clears the seller with null', async () => {
+      prisma.vehicleSale.findFirst.mockResolvedValue({
+        ...saleFixture(),
+        seller_employee_id: 'employee-1',
+      });
+      prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
+
+      await transitions.updateDraft(saleId, { seller_employee_id: null });
+
+      expect(prisma.employee.count).not.toHaveBeenCalled();
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ seller_employee_id: null }),
+        }),
+      );
     });
 
     it('conflicts when the guarded draft update matches no row', async () => {
