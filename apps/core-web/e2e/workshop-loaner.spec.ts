@@ -508,7 +508,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       vehicleId: 'veh-loaner-1',
       customerId: 'cust-pilot',
       odometer: 15100,
-      fuelLevel: 20,
+      fuelLevel: 25,
       reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
     })
     await expect(page).toHaveURL(/\/workshop\/orders\/order-77$/)
@@ -540,7 +540,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(summary).toContainText('15.000 km · 80 % · keine Schäden')
     await expect(page.getByTestId('loaner-return-diff')).toContainText('Gefahren: 100 km')
     await expect(page.getByTestId('loaner-return-diff')).toContainText('Verspätung: 1 Tag(e)')
-    await expect(page.getByText('Tank 60 % weniger')).toBeVisible()
+    await expect(page.getByText('Tank 55 % weniger')).toBeVisible()
     await page.getByLabel('Schäden / Notizen (Rückgabe)').fill('Kratzer Stoßstange')
     await expect(page.getByText('Neuer Schaden: Text weicht von der Ausgabe ab')).toBeVisible()
     await summary.scrollIntoViewIfNeeded()
