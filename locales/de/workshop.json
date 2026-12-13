@@ -591,6 +591,15 @@
       "WAITING_CUSTOMER": "Wartet auf Kunde",
       "PAUSED": "Pausiert",
       "DONE": "Erledigt"
+    },
+    "parts": {
+      "READY": "Teile: bereit",
+      "WAITING": "Teile: nicht kommissioniert ({{count}})",
+      "SHORTAGE": "Teile: fehlen ({{count}})",
+      "detailsAria": "{{label}}, Positionen anzeigen",
+      "borderAria": "Kartenrand: {{label}}",
+      "legend": "Linker Kartenrand: grün = Teile bereit, orange = nicht kommissioniert, rot = Teile fehlen, grau = keine Teile.",
+      "legendLabel": "Legende Kartenrand"
     }
   },
   "planner": {

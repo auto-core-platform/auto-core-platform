@@ -591,6 +591,15 @@
       "WAITING_CUSTOMER": "Waiting for customer",
       "PAUSED": "Paused",
       "DONE": "Done"
+    },
+    "parts": {
+      "READY": "Parts: ready",
+      "WAITING": "Parts: not picked ({{count}})",
+      "SHORTAGE": "Parts: missing ({{count}})",
+      "detailsAria": "{{label}}, show lines",
+      "borderAria": "Card border: {{label}}",
+      "legend": "Left card border: green = parts ready, orange = not picked, red = parts missing, grey = no parts.",
+      "legendLabel": "Card border legend"
     }
   },
   "planner": {

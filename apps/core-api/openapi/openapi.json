@@ -45882,6 +45882,12 @@
               "NO_PARTS"
             ]
           },
+          "partsAffectedLineItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "estimateState": {
             "type": "string",
             "enum": [

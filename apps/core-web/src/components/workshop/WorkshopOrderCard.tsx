@@ -25,6 +25,7 @@ import {
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { EstimateStateBadge } from './EstimateStateBadge'
+import { PartsStatusBadge, usePartsStatusLabel } from './PartsStatusBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -291,9 +292,7 @@ function OrderBadgesRow({
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
       <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-      {order.partsStatus !== 'NO_PARTS' ? (
-        <StatusBadge status={order.partsStatus} label={formatStatusLabel(order.partsStatus)} />
-      ) : null}
+      <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
@@ -325,6 +324,7 @@ export function WorkshopOrderCardContent({
 }: WorkshopOrderCardContentProps) {
   const { t } = useTranslation('workshop')
   const borderColor = partsStatusBorder[order.partsStatus]
+  const partsLabel = usePartsStatusLabel(order)
 
   return (
     <div
@@ -340,6 +340,7 @@ export function WorkshopOrderCardContent({
       )}
       {...dragListeners}
     >
+      {partsLabel ? <span className="sr-only">{t('orderCard.parts.borderAria', { label: partsLabel })}</span> : null}
       <DragGrip
         orderNumber={order.orderNumber}
         activatorRef={setActivatorNodeRef}

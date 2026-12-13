@@ -84,6 +84,50 @@ function endOfBoardDayUtc(isoDate: string): Date {
   return zonedWallClockToUtc(BOARD_TIME_ZONE, year, month, day, 0, 0);
 }
 
+type BoardPartLine = {
+  id: string;
+  item_no: string;
+  quantity: unknown;
+  part_execution_status: string | null;
+};
+
+/**
+ * Parts state of an order (AUT-1873). WAITING: no staging location yet, so nothing is picked.
+ * SHORTAGE: a catalog line exceeds the stock at the staging location. Free lines without a
+ * catalog article cannot be checked and are no shortage. Cancelled and consumed lines are ignored.
+ */
+function computeBoardPartsStatus(
+  partLines: BoardPartLine[],
+  stagingLocationId: string | null,
+  catalogIdBySku: Map<string, string>,
+  stockMap: Map<string, number>,
+): { partsStatus: PartsStatus; partsAffectedLineItemIds: string[] } {
+  if (partLines.length === 0) {
+    return { partsStatus: PartsStatus.NO_PARTS, partsAffectedLineItemIds: [] };
+  }
+  const open = partLines.filter(
+    (li) =>
+      li.part_execution_status !== 'CANCELLED' &&
+      li.part_execution_status !== 'CONSUMED',
+  );
+  if (!stagingLocationId) {
+    return {
+      partsStatus: PartsStatus.WAITING,
+      partsAffectedLineItemIds: open.map((li) => li.id),
+    };
+  }
+  const short = open.filter((li) => {
+    const catalogItemId = catalogIdBySku.get(li.item_no);
+    if (!catalogItemId) return false;
+    const qty = stockMap.get(`${stagingLocationId}:${catalogItemId}`) ?? 0;
+    return qty < Number(li.quantity);
+  });
+  return {
+    partsStatus: short.length > 0 ? PartsStatus.SHORTAGE : PartsStatus.READY,
+    partsAffectedLineItemIds: short.map((li) => li.id),
+  };
+}
+
 @Injectable()
 export class WorkshopBoardService {
   constructor(
@@ -351,21 +395,12 @@ export class WorkshopBoardService {
         t.line_items.filter((li) => li.type === 'PART'),
       );
 
-      let partsStatus: PartsStatus;
-      if (partLineItems.length === 0) {
-        partsStatus = PartsStatus.NO_PARTS;
-      } else if (!order.staging_location_id) {
-        partsStatus = PartsStatus.WAITING;
-      } else {
-        const hasShortage = partLineItems.some((li) => {
-          const catalogItemId = catalogIdBySku.get(li.item_no);
-          if (!catalogItemId) return true; // item missing → shortage
-          const key = `${order.staging_location_id}:${catalogItemId}`;
-          const qty = stockMap.get(key) ?? 0;
-          return qty < Number(li.quantity);
-        });
-        partsStatus = hasShortage ? PartsStatus.SHORTAGE : PartsStatus.READY;
-      }
+      const { partsStatus, partsAffectedLineItemIds } = computeBoardPartsStatus(
+        partLineItems,
+        order.staging_location_id,
+        catalogIdBySku,
+        stockMap,
+      );
 
       return {
         id: order.id,
@@ -391,6 +426,7 @@ export class WorkshopBoardService {
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
+        partsAffectedLineItemIds,
         estimateState: orderEstimateState(order),
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
         plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
