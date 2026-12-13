@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useWhatToDoTexts } from './accounting-export-readiness-actions'
+import { useCanOpenExportProfile, useWhatToDoTexts } from './accounting-export-readiness-actions'
 
 const ALL_FILTER_VALUE = 'all'
 
@@ -325,6 +325,7 @@ type ProfileGapField =
 
 function ReadinessProfileNotice({ response }: { response: AccountingExportReadinessResponse }) {
   const { t } = useTranslation('finance')
+  const canOpenProfile = useCanOpenExportProfile()
   const { configured, canGenerate, gaps } = response.exportProfile
   if (canGenerate && gaps.length === 0) return null
 
@@ -356,13 +357,15 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
               </ul>
             ) : null}
           </div>
-          <Button variant="outline" className="min-h-11 shrink-0" asChild>
-            <Link
-              to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${response.legalEntityId}`}
-            >
-              {t('accountingExportReadiness.profileGaps.editProfile')}
-            </Link>
-          </Button>
+          {canOpenProfile ? (
+            <Button variant="outline" className="min-h-11 shrink-0" asChild>
+              <Link
+                to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${response.legalEntityId}`}
+              >
+                {t('accountingExportReadiness.profileGaps.editProfile')}
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </AlertDescription>
     </Alert>
@@ -371,16 +374,19 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
 
 function ProfileCountryMismatchNotice() {
   const { t } = useTranslation('finance')
+  const canOpenProfile = useCanOpenExportProfile()
   return (
     <Alert className="mb-6">
       <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>{t('accountingExportReadiness.profileCountryMismatch')}</span>
-        <Link
-          className="inline-flex min-h-11 items-center font-medium underline"
-          to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}
-        >
-          {t('accountingExportReadiness.profileCountryMismatchLink')}
-        </Link>
+        {canOpenProfile ? (
+          <Link
+            className="inline-flex min-h-11 items-center font-medium underline"
+            to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}
+          >
+            {t('accountingExportReadiness.profileCountryMismatchLink')}
+          </Link>
+        ) : null}
       </AlertDescription>
     </Alert>
   )

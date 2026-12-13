@@ -44,6 +44,11 @@ vi.mock('@/api/useFinance', () => ({
 vi.mock('@/components/settings/inventory-count-four-eyes-settings', () => ({
   InventoryCountFourEyesSettings: () => <div data-testid="inventory-count-four-eyes-settings" />,
 }))
+vi.mock('@/components/settings/accounting-export-settings-panel', () => ({
+  AccountingExportSettingsPanel: ({ hideProfile }: { hideProfile?: boolean }) => (
+    <div data-testid="accounting-export-panel" data-hide-profile={String(hideProfile)} />
+  ),
+}))
 vi.mock('@/components/settings/split-invoicing-settings', () => ({
   SplitInvoicingSettings: () => <div data-testid="split-invoicing-settings" />,
 }))
@@ -59,6 +64,40 @@ function FinanceTabHarness({ canEdit }: { canEdit: boolean }) {
     </>
   )
 }
+
+function ExportTabHarness({ canManageExports, canSeeExportProfile }: { canManageExports: boolean; canSeeExportProfile?: boolean }) {
+  const form = useFinanceSettingsForm()
+  return (
+    <FinanceSettingsTab
+      form={form}
+      canManageExports={canManageExports}
+      canSeeExportProfile={canSeeExportProfile}
+      canEdit={false}
+      openExportProfile={canManageExports}
+    />
+  )
+}
+
+describe('FinanceSettingsTab export tab visibility (AUT-2297)', () => {
+  afterEach(() => cleanup())
+
+  // ACCOUNTING: export rights without member.update and without profile rights
+  it('shows the export tab and panel read-only for a role with export rights but no edit rights', () => {
+    render(<ExportTabHarness canManageExports={true} canSeeExportProfile={false} />)
+
+    expect(screen.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeInTheDocument()
+    expect(screen.getByTestId('accounting-export-panel')).toHaveAttribute('data-hide-profile', 'true')
+  })
+
+  // TECH / SALES: no accounting_export.*
+  it('hides the export tab for a role without export rights', () => {
+    render(<ExportTabHarness canManageExports={false} />)
+
+    expect(screen.getByRole('tab', { name: deSettings.finance.subTabs.fiscal })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('accounting-export-panel')).not.toBeInTheDocument()
+  })
+})
 
 describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
   beforeEach(() => {
