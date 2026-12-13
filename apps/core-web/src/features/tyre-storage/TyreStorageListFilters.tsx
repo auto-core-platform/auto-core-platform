@@ -59,7 +59,7 @@ function MobileFilterToggleButton({
 }) {
   return (
     <CollapsibleTrigger asChild>
-      <Button type="button" variant="outline" data-testid="tyre-filters-toggle" aria-controls={panelId} className="min-h-11 shrink-0 gap-2 md:hidden">
+      <Button type="button" variant="outline" data-testid="tyre-filters-toggle" aria-controls={panelId} className="min-h-11 shrink-0 gap-2 xl:hidden">
         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         <span>{label}</span>
         {activeCount > 0 ? (
@@ -73,7 +73,7 @@ function MobileFilterToggleButton({
 }
 
 function filterPanelClass(open: boolean): string {
-  return open ? 'col-span-2 grid grid-cols-2 gap-3 md:contents' : 'hidden md:contents'
+  return open ? 'col-span-2 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:contents' : 'hidden xl:contents'
 }
 
 function customerLockClassFor(locked: boolean): string {
@@ -86,7 +86,7 @@ function FeeFilterField({ fee, onFeeChange, disabled }: { fee: string; onFeeChan
     <div className="col-span-2 space-y-1 sm:col-span-1">
       <Label>{t('tyreStorage.list.filters.fee')}</Label>
       <Select value={fee} onValueChange={onFeeChange} disabled={disabled}>
-        <SelectTrigger className="min-h-11 w-full md:w-44" data-testid="tyre-fee-filter">
+        <SelectTrigger className="min-h-11 w-full xl:w-44" data-testid="tyre-fee-filter">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -128,14 +128,14 @@ function CollapsibleFilterFields({
 
   return (
     <div id={panelId} className={containerClass}>
-      <div className={`col-span-2 min-w-0 space-y-1 md:col-span-1 md:min-w-[16rem] ${customerLockClass}`}>
+      <div className={`col-span-2 min-w-0 space-y-1 xl:col-span-1 xl:min-w-[16rem] ${customerLockClass}`}>
         <Label>{t('tyreStorage.list.filters.customer')}</Label>
         <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} />
       </div>
       <div className="space-y-1">
         <Label>{t('tyreStorage.list.filters.season')}</Label>
         <Select value={season} onValueChange={onSeasonChange} disabled={filtersLocked}>
-          <SelectTrigger className="min-h-11 w-full md:w-40">
+          <SelectTrigger className="min-h-11 w-full xl:w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -149,7 +149,7 @@ function CollapsibleFilterFields({
       <div className="space-y-1">
         <Label>{t('tyreStorage.list.filters.status')}</Label>
         <Select value={status} onValueChange={onStatusChange} disabled={filtersLocked}>
-          <SelectTrigger className="min-h-11 w-full md:w-44">
+          <SelectTrigger className="min-h-11 w-full xl:w-44">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -161,10 +161,10 @@ function CollapsibleFilterFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="col-span-2 space-y-1 md:col-span-1">
+      <div className="col-span-2 space-y-1 sm:col-span-1">
         <Label>{t('tyreStorage.list.filters.location')}</Label>
         <Select value={locationId} onValueChange={onLocationIdChange} disabled={filtersLocked}>
-          <SelectTrigger className="min-h-11 w-full md:w-56">
+          <SelectTrigger className="min-h-11 w-full xl:w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -177,25 +177,27 @@ function CollapsibleFilterFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="col-span-2 w-full space-y-1 sm:col-span-1 sm:min-w-[10.5rem]">
-        <Label>{t('tyreStorage.list.filters.dueFrom')}</Label>
-        <DateField
-          aria-label={t('tyreStorage.list.filters.dueFrom')}
-          className="min-h-11"
-          value={dueFrom}
-          onChange={onDueFromChange}
-          disabled={filtersLocked}
-        />
-      </div>
-      <div className="col-span-2 w-full space-y-1 sm:col-span-1 sm:min-w-[10.5rem]">
-        <Label>{t('tyreStorage.list.filters.dueTo')}</Label>
-        <DateField
-          aria-label={t('tyreStorage.list.filters.dueTo')}
-          className="min-h-11"
-          value={dueTo}
-          onChange={onDueToChange}
-          disabled={filtersLocked}
-        />
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-2" role="group" aria-label={t('tyreStorage.list.filters.dueRange')} data-testid="tyre-due-range">
+        <div className="min-w-0 space-y-1 xl:min-w-[10.5rem]">
+          <Label>{t('tyreStorage.list.filters.dueFrom')}</Label>
+          <DateField
+            aria-label={t('tyreStorage.list.filters.dueFrom')}
+            className="min-h-11"
+            value={dueFrom}
+            onChange={onDueFromChange}
+            disabled={filtersLocked}
+          />
+        </div>
+        <div className="min-w-0 space-y-1 xl:min-w-[10.5rem]">
+          <Label>{t('tyreStorage.list.filters.dueTo')}</Label>
+          <DateField
+            aria-label={t('tyreStorage.list.filters.dueTo')}
+            className="min-h-11"
+            value={dueTo}
+            onChange={onDueToChange}
+            disabled={filtersLocked}
+          />
+        </div>
       </div>
       {children}
     </div>
@@ -223,10 +225,10 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
     <Collapsible
       open={filtersOpen}
       onOpenChange={setFiltersOpen}
-      className="grid grid-cols-2 gap-3 md:flex md:flex-row md:flex-wrap md:items-end"
+      className="grid grid-cols-2 gap-3 xl:flex xl:flex-row xl:flex-wrap xl:items-end"
     >
-      <div className="col-span-2 flex items-end gap-2 md:col-span-1">
-        <div className="min-w-0 flex-1 space-y-1 md:flex-none">
+      <div className="col-span-2 flex items-end gap-2 xl:col-span-1">
+        <div className="min-w-0 flex-1 space-y-1 xl:flex-none">
           <Label>{t('tyreStorage.list.filters.plateVin')}</Label>
           <Input
             className="max-w-md min-h-11 text-base"
