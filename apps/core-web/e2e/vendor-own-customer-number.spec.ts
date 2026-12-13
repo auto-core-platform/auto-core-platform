@@ -55,7 +55,7 @@ for (const viewport of viewports) {
       await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
 
       await expect(page.getByText(labels.label)).toBeVisible();
-      await expect(page.getByText("VEND-BOS")).toBeVisible();
+      await expect(page.getByRole("button", { name: "VEND-BOS" })).toBeVisible();
       await expect(page.getByRole("button", { name: labels.copy })).toHaveCount(0);
       await testInfo.attach(`vendor-own-customer-number-empty-de-${viewport.name}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 
