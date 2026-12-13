@@ -54,6 +54,23 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo">
+
+// CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
+function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
+  if (!editor.customer) return null
+  return {
+    customerId: editor.customer.id,
+    items: editor.items.map((item) => ({
+      ...invoiceEditorLineToPayloadItem(item),
+      taxRate: item.tax_rate,
+    })),
+    ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
+    notes,
+    ...(internalNotes ? { internalNotes } : {}),
+  }
+}
+
 /** The finalize dialog may be opened by URL param only for a valid, unblocked editable draft. */
 function canOpenInvoiceFinalize(state: {
   isEditable: boolean
@@ -81,19 +98,11 @@ export default function InvoiceDraftEditPage() {
     internalNotesRef.current = invoiceInternalNote(record.invoice)
   })
   // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const buildPayload = React.useCallback(() => {
-    if (!editor.customer) return null
-    return {
-      customerId: editor.customer.id,
-      items: editor.items.map((item) => ({
-        ...invoiceEditorLineToPayloadItem(item),
-        taxRate: item.tax_rate,
-      })),
-      ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
-      notes: draftNotesRef.current,
-      ...(internalNotesRef.current ? { internalNotes: internalNotesRef.current } : {}),
-    }
-  }, [editor.customer, editor.items, editor.supplyDate, editor.supplyDateTo])
+  const { customer, items, supplyDate, supplyDateTo } = editor
+  const buildPayload = React.useCallback(
+    () => draftPayload({ customer, items, supplyDate, supplyDateTo }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, supplyDate, supplyDateTo],
+  )
   const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
