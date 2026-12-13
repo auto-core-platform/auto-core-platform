@@ -2,13 +2,12 @@ import type { components } from '@/api/generated/openapi'
 import type { PickerlHideReason } from '@/api/vehicles'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { format } from 'date-fns'
 import type { TFunction } from 'i18next'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
 import { PickerlStatusBadge } from './PickerlStatusBadge'
-import { formatIsoDateOnly } from '@/lib/format/display'
+import { formatIsoDateOnly, formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import {
@@ -160,6 +159,7 @@ function mapHiddenInfo(
 export function mapPickerlDueRow(
   vehicle: components['schemas']['VehicleResponseDto'],
   emDash: string,
+  language = 'de',
 ): PickerlDueRow {
   const pickerlDue = (vehicle.pickerl_due ?? {}) as Record<string, unknown>
   const lastInspectedOn = pickerlDue.last_inspected_on as string | null | undefined
@@ -172,13 +172,11 @@ export function mapPickerlDueRow(
     plate: vehicle.plate || '',
     vehicle: `${vehicle.make} ${vehicle.model}`,
     customer: formatCustomerName(vehicle.customer),
-    dueMonth: dueMonthRaw ? String(dueMonthRaw) : emDash,
+    dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
     status: (pickerlDue.status as string) || 'UNKNOWN',
     latestValidUntil: latestValidUntil ?? null,
     daysRemaining: daysRemaining ?? null,
-    lastInspection: lastInspectedOn
-      ? format(new Date(`${lastInspectedOn}T00:00:00.000Z`), 'PP')
-      : null,
+    lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
     ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
@@ -263,10 +261,11 @@ export function buildPickerlDueColumns({
     {
       accessorKey: 'dueMonth',
       enableSorting: false,
+      meta: { mobile: 'subtitle' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.dueMonth')} />
       ),
-      cell: ({ row }) => <span>{row.original.dueMonth}</span>,
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{row.original.dueMonth}</span>,
     },
     {
       accessorKey: 'latestValidUntil',

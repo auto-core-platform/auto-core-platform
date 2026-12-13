@@ -80,6 +80,24 @@ export function formatIsoDateOnly(
   return formatDate(new Date(utc), options)
 }
 
+/** Calendar month (`YYYY-MM`) as printed on the Pickerl sticker: `MM/YYYY`. */
+export function formatIsoMonth(value: string | null | undefined): string {
+  const match = value ? /^(\d{4})-(\d{2})/.exec(value) : null
+  return match ? `${match[2]}/${match[1]}` : (value ?? missingPlaceholder())
+}
+
+/** Calendar ISO date in the UI language: `05.03.2018` (de-AT) or `05/03/2018` (en-GB). */
+export function formatIsoDateOnlyLocalized(value: string | null | undefined, language: string = 'de'): string {
+  if (!value || !language.startsWith('en')) return formatIsoDateOnly(value)
+  const { year, month, day } = parseIsoDateOnly(value.slice(0, 10))
+  return formatWithIntlDateTimeInLocale(new Date(Date.UTC(year, month - 1, day, 12)), 'en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 export function formatDate(
   value: Date | string | null | undefined,
   options?: { timeZone?: string },
