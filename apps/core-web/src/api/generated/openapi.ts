@@ -13675,6 +13675,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        WorkshopSearchLastVisitDto: {
+            /** Format: date-time */
+            date: string;
+            odometer: number | null;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -13743,6 +13748,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
             /**
@@ -13812,6 +13818,7 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**

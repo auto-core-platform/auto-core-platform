@@ -44895,6 +44895,23 @@
           "updated_at"
         ]
       },
+      "WorkshopSearchLastVisitDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "odometer"
+        ]
+      },
       "WorkshopSearchVehicleDto": {
         "type": "object",
         "properties": {
@@ -45129,6 +45146,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45137,7 +45163,8 @@
           "model",
           "year",
           "customer",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerVehicleDto": {
@@ -45374,6 +45401,15 @@
                 "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
               }
             ]
+          },
+          "last_visit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchLastVisitDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45381,7 +45417,8 @@
           "make",
           "model",
           "year",
-          "active_order"
+          "active_order",
+          "last_visit"
         ]
       },
       "WorkshopSearchCustomerDto": {
