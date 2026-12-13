@@ -3,19 +3,14 @@ import { Link } from 'react-router-dom'
 import { FileText } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
-import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { latestVersionOf } from '@/components/workshop/WorkshopEstimateCard'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { formatDate } from '@/lib/format/display'
-
-/** The newest version is last: the backend returns versions oldest first. */
-function latestVersion(versions: WorkshopEstimateVersionSummary[] | undefined): WorkshopEstimateVersionSummary | null {
-  return versions && versions.length > 0 ? versions[versions.length - 1] : null
-}
 
 function EstimateHeadBadgeLink({ orderId }: { orderId: string }) {
   const { t } = useTranslation('workshop')
   const { data } = useWorkshopOrderEstimate(orderId)
-  const latest = latestVersion(data?.versions)
+  const latest = latestVersionOf(data ?? null)
   if (!latest) return null
 
   const status = t(`estimateDecision.badge.${latest.status}`)
@@ -33,7 +28,7 @@ function EstimateHeadBadgeLink({ orderId }: { orderId: string }) {
     <Link
       to={{ hash: `#${anchor}` }}
       data-testid="order-estimate-head-badge"
-      aria-label={t('orderHeader.estimateBadge.jump', { label })}
+      aria-label={t('orderHeader.estimateBadge.jump', { number: data?.estimate_number, label })}
       onClick={() => document.getElementById(anchor)?.scrollIntoView?.({ block: 'center' })}
       className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-md text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >

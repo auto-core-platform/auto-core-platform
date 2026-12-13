@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
 
 /** AUT-1939: the order header shows the estimate number, version and state and jumps to the estimate card. */
 const ORDER_ID = 'order-est-head'
@@ -72,8 +73,7 @@ test.describe('AUT-1939: KVA state in the order header', () => {
   ]) {
     test(`WHEN an estimate exists THEN the header shows number, version, state and validity and the click jumps to the card (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      const errors: string[] = []
-      page.on('pageerror', (error) => errors.push(error.message))
+      const errors = trackErrors(page)
       await mockOrder(page, [estimate([version(1, 'SENT'), version(2, 'SENT')])])
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
@@ -93,10 +93,12 @@ test.describe('AUT-1939: KVA state in the order header', () => {
   }
 
   test('WHEN no estimate exists THEN the header shows no estimate badge', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await mockOrder(page, [])
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
     await expect(page.getByRole('heading', { name: 'WO-2026-0003' })).toBeVisible()
     await expect(page.getByTestId('order-estimate-head-badge')).toHaveCount(0)
     await testInfo.attach('aut1939-estimate-head-badge-none-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })

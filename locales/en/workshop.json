@@ -1122,7 +1122,7 @@
     "estimateBadge": {
       "plain": "Estimate v{{version}} · {{status}}",
       "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
-      "jump": "Go to card: {{label}}"
+      "jump": "Go to card: {{number}} · {{label}}"
     }
   },
   "orderDetail": {

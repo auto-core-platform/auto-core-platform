@@ -1122,7 +1122,7 @@
     "estimateBadge": {
       "plain": "KVA v{{version}} · {{status}}",
       "withValidity": "KVA v{{version}} · {{status}} · gültig bis {{validUntil}}",
-      "jump": "Zur Karte: {{label}}"
+      "jump": "Zur Karte: {{number}} · {{label}}"
     }
   },
   "orderDetail": {
