@@ -1375,7 +1375,16 @@
       "overdueSince": "Overdue since {{date}}",
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
-      "noLaborTime": "No labour time set"
+      "noLaborTime": "No labour time set",
+      "details": {
+        "open": "Details for {{order}}",
+        "start": "Start",
+        "customer": "Customer",
+        "vehicle": "Vehicle",
+        "mechanic": "Mechanic",
+        "tasks": "Tasks",
+        "noTasks": "No tasks"
+      }
     },
     "page": {
       "title": "Workshop Capacity",

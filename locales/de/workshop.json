@@ -1375,7 +1375,16 @@
       "overdueSince": "Überfällig seit {{date}}",
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
-      "noLaborTime": "Keine Vorgabezeit"
+      "noLaborTime": "Keine Vorgabezeit",
+      "details": {
+        "open": "Details zu {{order}}",
+        "start": "Start",
+        "customer": "Kunde",
+        "vehicle": "Fahrzeug",
+        "mechanic": "Mechaniker",
+        "tasks": "Aufgaben",
+        "noTasks": "Keine Aufgaben"
+      }
     },
     "page": {
       "title": "Werkstattkapazität",

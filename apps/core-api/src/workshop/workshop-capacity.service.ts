@@ -157,10 +157,16 @@ export class WorkshopCapacityService {
           mechanic_id: true,
           scheduled_start_at: true,
           scheduled_end_at: true,
-          vehicle: { select: { plate: true } },
+          vehicle: { select: { plate: true, make: true, model: true } },
+          customer: {
+            select: { first_name: true, last_name: true, company_name: true },
+          },
+          mechanic: { select: { name: true } },
           tasks: {
             where: { tenant_id: tenantId },
+            orderBy: { createdAt: 'asc' },
             select: {
+              title: true,
               line_items: {
                 where: {
                   tenant_id: tenantId,
