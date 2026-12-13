@@ -15565,6 +15565,8 @@ export interface components {
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
+            /** @description Confirms a hand-over well before the planned start; the start moves to now. */
+            confirmEarlyHandover?: boolean;
             fuelOut: number;
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
@@ -18899,7 +18901,7 @@ export interface components {
             /** @description Catalog items of an ITEM_LIST scope. */
             itemIds?: string[];
             /**
-             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now.
+             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.
              * @example 2027-01-31
              */
             effectiveDate: string;

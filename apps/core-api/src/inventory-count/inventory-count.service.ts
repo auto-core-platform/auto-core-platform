@@ -37,6 +37,7 @@ import {
   recordZeroEntries,
 } from './inventory-count-entry.js';
 import { loadLineProgress } from './inventory-count-line-progress.js';
+import { assertEffectiveDateInRange } from './inventory-count-effective-date.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
 import {
@@ -128,6 +129,7 @@ export class InventoryCountService {
   ): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     const userId = await this.resolveUserId();
+    assertEffectiveDateInRange(dto.effectiveDate);
     await this.assertScopeInputs(access, dto);
     const id = await this.prisma.$transaction(async (tx) => {
       const countNumber = await allocateInventoryCountNumber(

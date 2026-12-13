@@ -424,10 +424,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'inventory counts list',
     path: A11Y_SMOKE_PATHS_BY_NAME['inventory counts list'],
     mock: async (page) => {
-      await mockCursorList(page, {
-        path: '/api/inventory-counts',
-        rows: [createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 })],
-      });
+      const rows = [createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 })];
+      await mockCursorList(page, { path: '/api/inventory-counts', rows });
     },
     ready: titleReady(inventoryDe.inventoryCounts.list.title),
   },

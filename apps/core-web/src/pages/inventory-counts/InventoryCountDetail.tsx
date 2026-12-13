@@ -196,7 +196,7 @@ export default function InventoryCountDetail() {
         onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
-      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
+      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
       <InventoryCountPrintSheet count={count} />
     </div>

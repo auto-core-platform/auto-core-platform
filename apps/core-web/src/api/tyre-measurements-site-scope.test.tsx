@@ -82,6 +82,7 @@ beforeEach(() => {
     if (url === '/api/auth/me') return jsonResponse(currentSession)
     if (url === '/api/me/permissions') return jsonResponse(techPermissions)
     if (url === '/api/me/active-site') return jsonResponse({ activeSiteId: currentSession.activeSiteId })
+    if (String(url).startsWith('/api/tyre-sets/by-vehicle/')) return jsonResponse({ data: [] })
     if (String(url).endsWith('/tyre-measurements/media')) return jsonResponse({ data: [] })
     if (String(url).endsWith('/tyre-measurements')) return reportRequest()
     throw new Error(`Unexpected request: ${String(url)}`)
@@ -107,7 +108,7 @@ async function mount(parent: TyreMeasurementParent) {
     </RemountOnClientSessionReset>
   </QueryClientProvider>)
   await waitFor(() => expect(screen.getAllByText('Old evidence')).toHaveLength(1))
-  expect(screen.getByLabelText('Vorderachse Marke')).toHaveValue('Old evidence')
+  expect(await screen.findByLabelText('Vorderachse Marke')).toHaveValue('Old evidence')
   await waitFor(() => expect(mocks.socket.on).toHaveBeenCalledWith(SITE_CONTEXT_UPDATED_EVENT, expect.any(Function)))
 }
 
@@ -141,7 +142,7 @@ describe.each(['order', 'check-in'] as const)('%s mounted tyre evidence', (kind)
     currentSession = { ...session, activeSiteId: 'site-2' }
     await switchContext(transport)
     await waitFor(() => expect(screen.getAllByText('Cached evidence')).toHaveLength(1))
-    expect(screen.getByLabelText('Vorderachse Marke')).toHaveValue('Cached evidence')
+    expect(await screen.findByLabelText('Vorderachse Marke')).toHaveValue('Cached evidence')
     expect(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)')).toHaveValue('')
   })
 

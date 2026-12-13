@@ -268,6 +268,65 @@ describe('TyreStorageService', () => {
       expect(persisted?.status).toBe('IN_STORAGE');
     });
 
+    describe('next swap day (summer 15.04., winter 15.10.)', () => {
+      beforeEach(() => clock.setOverride(new Date('2026-11-20T10:00:00Z')));
+      afterEach(() => clock.setOverride(null));
+
+      it.each([
+        ['SUMMER', '2027-10-15'],
+        ['WINTER', '2027-04-15'],
+      ] as const)(
+        'replaces the stored plannedSwapOn on check-out of a %s set with %s',
+        async (season, expected) => {
+          await service.create({
+            customerId,
+            label: 'Set 1',
+            season,
+            locationId,
+            plannedSwapOn: '2026-11-20',
+          });
+
+          const result = await service.checkOut(setId, {});
+
+          expect(result.plannedSwapOn).toBe(expected);
+        },
+      );
+
+      it('derives the next swap day again on re-check-in of an on-vehicle set', async () => {
+        await service.create({
+          customerId,
+          label: 'Set 1',
+          season: 'SUMMER',
+          locationId,
+        });
+        await service.checkOut(setId, {});
+        expect(
+          (await mockPrisma.tyreSet.findFirst({ where: { id: setId } }))
+            ?.planned_swap_on,
+        ).toEqual(new Date('2027-10-15T00:00:00Z'));
+
+        clock.setOverride(new Date('2027-10-20T10:00:00Z'));
+        const result = await service.checkIn(setId, { locationId });
+
+        expect(result.plannedSwapOn).toBe('2028-10-15');
+      });
+
+      it('never derives a past day from a backdated occurredAt', async () => {
+        await service.create({
+          customerId,
+          label: 'Set 1',
+          season: 'SUMMER',
+          locationId,
+        });
+
+        const result = await service.checkOut(setId, {
+          occurredAt: '2026-01-10T10:00:00Z',
+        });
+
+        expect(result.plannedSwapOn).toBe('2027-10-15');
+      });
+    });
+
     it('checks out an IN_STORAGE tyre set resulting in ON_VEHICLE status', async () => {
       await service.create({
         customerId,
