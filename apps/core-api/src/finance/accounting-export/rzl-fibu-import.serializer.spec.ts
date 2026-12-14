@@ -191,6 +191,35 @@ describe('rzl-fibu-import serializer', () => {
     ).toThrow('RZL credit rows require the original invoice number');
   });
 
+  it('writes an incoming bill as an ER credit on the creditor with the Steuercode of its rate (AUT-2430)', () => {
+    const result = serialize([
+      row({
+        documentKind: 'PURCHASE_INVOICE',
+        documentNumber: 'ER-2026-0001',
+        polarity: 'H',
+        debtorAccount: '70001',
+        revenueAccount: '3400',
+        bookingText: 'ER ER-2026-0001',
+      }),
+    ]);
+    const booking = result.csvText.split('\r\n')[2].split(';');
+    expect(booking).toEqual([
+      'B',
+      'ER',
+      '10.01.2026',
+      '"ER-2026-0001"',
+      'H',
+      '120,00',
+      '"70001"',
+      '"3400"',
+      '20',
+      '"ER ER-2026-0001"',
+      '"ER-2026-0001"',
+      'E',
+      '',
+    ]);
+  });
+
   it('builds the legacy-free RZL run filename from server identifiers', () => {
     expect(
       buildRzlAccountingExportFilename({

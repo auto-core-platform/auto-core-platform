@@ -181,7 +181,7 @@ export class AccountingProfileSerializerParamsDto {
     type: String,
     nullable: true,
     description:
-      'Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits.',
+      'Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits.',
   })
   @IsOptional()
   @IsString()

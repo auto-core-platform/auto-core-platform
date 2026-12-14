@@ -8305,7 +8305,9 @@
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
-                "MISSING_CREDITOR_ACCOUNT"
+                "MISSING_CREDITOR_ACCOUNT",
+                "PURCHASE_PROFILE_UNSUPPORTED",
+                "PURCHASE_TAX_RATE_UNSUPPORTED"
               ]
             }
           },
@@ -35860,7 +35862,7 @@
           "purchaseExpenseAccount": {
             "type": "string",
             "nullable": true,
-            "description": "Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits."
+            "description": "Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
@@ -42599,7 +42601,9 @@
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
-              "MISSING_CREDITOR_ACCOUNT"
+              "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_PROFILE_UNSUPPORTED",
+              "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
           },
           "documentCount": {
@@ -42691,7 +42695,9 @@
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
-              "MISSING_CREDITOR_ACCOUNT"
+              "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_PROFILE_UNSUPPORTED",
+              "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
           },
           "message": {

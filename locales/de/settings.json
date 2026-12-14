@@ -1768,6 +1768,11 @@
         "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
       },
+      "purchaseExpenseAccount": {
+        "infoAria": "Hinweis zum Aufwandskonto",
+        "label": "Aufwandskonto Eingangsrechnungen",
+        "info": "Nur Ziffern (1–9). Ohne dieses Konto werden Eingangsrechnungen im Export als blockiert angezeigt."
+      },
       "datev": {
         "title": "DATEV-Export aktiviert",
         "description": "Steuert nur den CSV-Export. Blockiert die Rechnungsausstellung nicht."

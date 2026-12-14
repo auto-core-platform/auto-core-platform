@@ -1768,6 +1768,11 @@
         "formatVersion": "Format version",
         "system": "Accounting system"
       },
+      "purchaseExpenseAccount": {
+        "infoAria": "Note on the expense account",
+        "label": "Expense account for incoming bills",
+        "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
+      },
       "datev": {
         "title": "DATEV export enabled",
         "description": "Gates CSV export only. Does not block invoice issuance."
