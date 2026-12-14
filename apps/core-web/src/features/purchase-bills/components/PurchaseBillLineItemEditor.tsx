@@ -16,6 +16,7 @@ import { PurchaseBillTaxCells } from './PurchaseBillTaxCells'
 import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
+import { useSuggestionKeyboard } from '../hooks/useSuggestionKeyboard'
 import { formatCurrency } from '@/lib/utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
@@ -36,6 +37,18 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
 
   const suggestionsOpen = form.showSuggestions && Boolean(form.debouncedSearchQuery)
   useQuickEntryDismiss(form, quickEntryRef, suggestionsOpen)
+  const focusQty = () => {
+    requestAnimationFrame(() => {
+      qtyInputRef.current?.focus()
+      qtyInputRef.current?.select()
+    })
+  }
+  const keyboard = useSuggestionKeyboard(form, suggestionsOpen, focusQty)
+  const addStaged = () => {
+    if (form.confirmAddItem()) {
+      requestAnimationFrame(() => itemInputRef.current?.focus())
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -61,11 +74,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                 form.setShowSuggestions(true)
               }}
               onFocus={() => form.setShowSuggestions(true)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                if (form.freeTextCandidate) form.addFreeTextLine(form.freeTextCandidate)
-              }}
+              onKeyDown={keyboard.onKeyDown}
               placeholder={
                 form.vendorId
                   ? t('purchaseBills.form.searchPartsPlaceholder')
@@ -76,12 +85,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             {suggestionsOpen && (
               <PurchaseBillSuggestionList
                 form={form}
-                onStaged={() => {
-                  requestAnimationFrame(() => {
-                    qtyInputRef.current?.focus()
-                    qtyInputRef.current?.select()
-                  })
-                }}
+                active={keyboard.active}
+                onActiveChange={keyboard.setActive}
+                onStaged={focusQty}
               />
             )}
           </div>
@@ -89,6 +95,11 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             ref={qtyInputRef}
             value={form.newQty}
             onChange={(event) => form.setNewQty(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              addStaged()
+            }}
             placeholder={t('purchaseOrders.detail.qtyPlaceholder')}
             className="h-8 text-xs text-right"
             disabled={!form.stagedItem}
