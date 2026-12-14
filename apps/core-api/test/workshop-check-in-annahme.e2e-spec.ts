@@ -327,29 +327,63 @@ describe('Workshop check-in Annahme checklist (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
+    const completeBody = (revision: number) => ({
+      expected_revision: revision,
+      signature_media_id: signatureMediaId,
+      signed_by_name: 'Signer Example',
+      acknowledgement_version: 'check-in-signature-v1',
+      acknowledgement_locale: 'de',
+      acknowledged: true,
+    });
+
+    // AUT-2481: required checklist items need a verdict before completion.
     await request(app.getHttpServer())
       .post(`/api/workshop/orders/${orderId}/check-in/complete`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        expected_revision: afterSignature.body.revision,
-        signature_media_id: signatureMediaId,
-        signed_by_name: 'Signer Example',
-        acknowledgement_version: 'check-in-signature-v1',
-        acknowledgement_locale: 'de',
-        acknowledged: true,
-      })
-      .expect(200);
+      .send(completeBody(afterSignature.body.revision))
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.code).toBe('CHECK_IN_CHECKLIST_INCOMPLETE');
+      });
 
     const inspection = await request(app.getHttpServer())
       .get(`/api/workshop/orders/${orderId}/check-in/inspection`)
       .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(
+      inspection.body.items.every(
+        (item: { is_required: boolean }) => item.is_required,
+      ),
+    ).toBe(true);
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}/check-in/inspection`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: afterSignature.body.revision,
+        items: inspection.body.items.map((item: { id: string }) => ({
+          id: item.id,
+          passed: true,
+        })),
+      })
+      .expect(200);
+
+    const beforeComplete = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${orderId}/check-in`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/check-in/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(completeBody(beforeComplete.body.revision))
       .expect(200);
 
     await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${orderId}/check-in/inspection`)
       .set('Authorization', `Bearer ${authToken}`)
       .send({
-        expected_revision: checkIn.body.revision + 1,
+        expected_revision: beforeComplete.body.revision + 1,
         items: [{ id: inspection.body.items[0].id, passed: false }],
       })
       .expect(409)
