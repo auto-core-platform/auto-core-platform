@@ -24,7 +24,11 @@ type ApprovalState = {
   posted: boolean
 }
 
-const requested = () => ({ ...leaveBooking('team', isoDaysFromNow(14), 'REQUESTED'), id: BOOKING_ID })
+/** A two-day request starting in 14 days (end after start, unlike the default team fixture). */
+const requested = () => {
+  const startOn = isoDaysFromNow(14)
+  return { ...leaveBooking('team', startOn, 'REQUESTED'), id: BOOKING_ID, endOn: isoDaysFromNow(15) }
+}
 
 async function setup(page: Page, kind: 'own' | 'team', overrides: Partial<ApprovalState> = {}): Promise<ApprovalState> {
   const state: ApprovalState = {
@@ -81,7 +85,8 @@ for (const width of [1280, 375]) {
 
       await approve.click()
       await expect.poll(() => state.decided?.decision).toBe('approve')
-      await expect(section.getByTestId('leave-pending-empty')).toHaveText('Keine offenen Anträge.')
+      await expect(section.getByTestId(`leave-pending-${BOOKING_ID}`)).toHaveCount(0)
+      await expect(section.getByRole('heading')).toHaveCount(0)
       await testInfo.attach(`leave-pending-approved-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
@@ -92,7 +97,7 @@ for (const width of [1280, 375]) {
       await new AutoCorePage(page, '').navigate('/hr/leave')
 
       await page.getByTestId('leave-pending-section').getByRole('button', { name: 'Ablehnen' }).click()
-      const dialog = page.getByRole('dialog')
+      const dialog = page.getByRole('alertdialog')
       const confirm = dialog.getByRole('button', { name: 'Ablehnen' })
       await expect(confirm).toBeDisabled()
       await testInfo.attach(`leave-reject-reason-required-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -100,7 +105,7 @@ for (const width of [1280, 375]) {
       await dialog.getByLabel('Grund').fill('Besetzung Werkstatt')
       await confirm.click()
       await expect.poll(() => state.decided).toEqual({ decision: 'reject', reason: 'Besetzung Werkstatt' })
-      await expect(page.getByTestId('leave-pending-empty')).toBeVisible()
+      await expect(page.getByTestId(`leave-pending-${BOOKING_ID}`)).toHaveCount(0)
       expect(errors).toEqual([])
     })
   })
@@ -152,7 +157,7 @@ test.describe('Selbstbuchung als Antrag', () => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 900 })
     const state = await setup(page, 'own')
-    const start = isoDaysFromNow(30)
+    const start = `${new Date().getUTCFullYear()}-12-31`
     const own = { ...leaveBooking('own', start, 'REQUESTED'), endOn: start, id: BOOKING_ID, employeeId: ME_ID, minutesCharged: 1030 }
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
       route.request().method() === 'POST'
@@ -194,7 +199,7 @@ test.describe('Selbstbuchung als Antrag', () => {
 
   test('WHEN a request was rejected THEN the employee sees "Abgelehnt" with the reason', async ({ page }, testInfo) => {
     await setup(page, 'own')
-    const start = isoDaysFromNow(30)
+    const start = `${new Date().getUTCFullYear()}-12-31`
     const rejected = {
       ...leaveBooking('own', start, 'REJECTED'),
       endOn: start,

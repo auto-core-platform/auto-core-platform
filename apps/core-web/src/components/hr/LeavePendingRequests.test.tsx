@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
+import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { LeavePendingRequests } from './LeavePendingRequests'
 
 registerGermanUiForTests()
@@ -15,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/hr', () => mocks)
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const request = {
@@ -44,7 +47,7 @@ describe('LeavePendingRequests', () => {
   afterEach(cleanup)
 
   it('lists open requests with a count and approves one', async () => {
-    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    render(<><LeavePendingRequests averageWorkdayMinutes={() => 480} /><EntityActionConfirmHost /></>)
     expect(screen.getByRole('heading', { name: '1 offener Antrag' })).toBeTruthy()
     const row = screen.getByTestId('leave-pending-leave-1')
     expect(within(row).getByText('Sabine Verkauf')).toBeTruthy()
@@ -54,11 +57,12 @@ describe('LeavePendingRequests', () => {
   })
 
   it('requires a reason to reject and sends it', async () => {
-    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    render(<><LeavePendingRequests averageWorkdayMinutes={() => 480} /><EntityActionConfirmHost /></>)
     fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
-    const confirm = screen.getAllByRole('button', { name: 'Ablehnen' }).at(-1) as HTMLButtonElement
+    const dialog = await screen.findByRole('alertdialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Ablehnen' }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: '  Besetzung Werkstatt ' } })
+    fireEvent.change(within(dialog).getByLabelText('Grund'), { target: { value: '  Besetzung Werkstatt ' } })
     expect(confirm.disabled).toBe(false)
     fireEvent.click(confirm)
     await waitFor(() =>
@@ -66,21 +70,23 @@ describe('LeavePendingRequests', () => {
     )
   })
 
-  it('shows an empty state without open requests', () => {
+  it('shows neither count nor empty sentence without open requests, only the setting', () => {
     mocks.usePendingLeave.mockReturnValue({ data: [] })
     render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
-    expect(screen.getByTestId('leave-pending-empty').textContent).toBe('Keine offenen Anträge.')
+    expect(screen.queryByTestId('leave-pending-list')).toBeNull()
+    expect(screen.queryByText(/offene/)).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Urlaub braucht Freigabe' })).toBeTruthy()
   })
 
   it('toasts the server message when the decision fails', async () => {
     decide.mockRejectedValue(new Error('boom'))
-    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    render(<><LeavePendingRequests averageWorkdayMinutes={() => 480} /><EntityActionConfirmHost /></>)
     fireEvent.click(screen.getByRole('button', { name: 'Genehmigen' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Entscheidung fehlgeschlagen'))
   })
 
   it('saves the tenant setting from the checkbox', async () => {
-    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    render(<><LeavePendingRequests averageWorkdayMinutes={() => 480} /><EntityActionConfirmHost /></>)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Urlaub braucht Freigabe' }))
     await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ requiresApproval: false }))
   })

@@ -321,7 +321,6 @@
       "title_one": "{{count}} offener Antrag",
       "title_other": "{{count}} offene Anträge",
       "requireApproval": "Urlaub braucht Freigabe",
-      "empty": "Keine offenen Anträge.",
       "approve": "Genehmigen",
       "reject": "Ablehnen",
       "approved": "Antrag genehmigt",
@@ -331,7 +330,8 @@
       "rejectTitle": "Antrag ablehnen",
       "rejectReasonLabel": "Grund",
       "rejectReasonPlaceholder": "z. B. Besetzung Werkstatt",
-      "rejectBack": "Zurück",
+      "palette": "Urlaubsantrag",
+      "sectionLabel": "Urlaubsfreigabe",
       "reserved": "Vorgemerkt: {{amount}}"
     },
     "bookLeave": "+ Urlaub",

@@ -321,7 +321,6 @@
       "title_one": "{{count}} open request",
       "title_other": "{{count}} open requests",
       "requireApproval": "Leave needs approval",
-      "empty": "No open requests.",
       "approve": "Approve",
       "reject": "Reject",
       "approved": "Request approved",
@@ -331,7 +330,8 @@
       "rejectTitle": "Reject request",
       "rejectReasonLabel": "Reason",
       "rejectReasonPlaceholder": "e.g. workshop staffing",
-      "rejectBack": "Back",
+      "palette": "Leave request",
+      "sectionLabel": "Leave approval",
       "reserved": "Reserved: {{amount}}"
     },
     "bookLeave": "+ Leave",

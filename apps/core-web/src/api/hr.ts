@@ -263,6 +263,8 @@ export function useDecideLeave() {
       return parseHrResponse<LeaveRequest>(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
+    // A request decided elsewhere (409) must disappear from the open list.
+    onError: () => queryClient.invalidateQueries({ queryKey: hrKeys.pendingLeave() }),
   })
 }
 
