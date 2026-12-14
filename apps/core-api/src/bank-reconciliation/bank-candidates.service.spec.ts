@@ -33,4 +33,21 @@ describe('candidateSearch', () => {
       true,
     );
   });
+
+  it.each(['2.196,48', '€ 2.196,48', '2 196,48', '2196,48', '2196.48'])(
+    'finds the same invoice for "%s"',
+    (q) => {
+      const { filter, matches } = candidateSearch(q);
+      expect(filter).toBeUndefined();
+      expect(matches(invoice('RE-2026-0033', '2196.48'))).toBe(true);
+      expect(matches(invoice('RE-2026-0034', '2196.40'))).toBe(false);
+    },
+  );
+
+  it('treats "1.152" as amount 1152 and as invoice-number text without error', () => {
+    const { matches } = candidateSearch('1.152');
+    expect(matches(invoice('RE-1', '1152.00'))).toBe(true);
+    expect(matches(invoice('RE-1.152', '5'))).toBe(true);
+    expect(matches(invoice('RE-2', '5'))).toBe(false);
+  });
 });

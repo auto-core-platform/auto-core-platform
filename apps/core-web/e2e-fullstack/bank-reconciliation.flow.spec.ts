@@ -315,3 +315,47 @@ test.describe('Bank reconciliation free-form invoice reference (AUT-1318)', () =
     })
   })
 })
+
+test.describe('Bank reconciliation partial allocation hint (AUT-2302)', () => {
+  test('after confirming only the first of two named invoices, no overpayment notice shows for it', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixture = loadE2eFullstackFixture()
+    const scenario = await seedBankReconciliationScenario(request, fixture, { secondInvoice: true })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('response', (response) => {
+      if (response.url().includes('/api/bank-reconciliation') && response.status() >= 400) {
+        errors.push(`${response.status()} ${response.url()}`)
+      }
+    })
+
+    const confirmRes = await request.post(
+      `${scenario.apiBase}/bank-reconciliation/transactions/${scenario.transactionId}/confirm`,
+      {
+        headers: scenario.headers,
+        data: {
+          transactionVersion: 1,
+          allocations: [{ invoiceId: scenario.invoiceId, amount: scenario.invoiceTotalGross }],
+        },
+      },
+    )
+    expect(confirmRes.ok(), `POST /confirm failed: ${confirmRes.status()} ${await confirmRes.text()}`).toBeTruthy()
+
+    await gotoWithReadySession(page, `/finance/bank-reconciliation?q=${encodeURIComponent(scenario.invoiceNumber)}`)
+    await page.locator(`[data-row-id="${scenario.transactionId}"]`).click()
+    await expect(page.getByText(scenario.secondInvoiceNumber!).first()).toBeVisible()
+    await expect(page.locator('[data-referenced-invoices]')).toHaveCount(0)
+    await expect(page.locator(`[data-referenced-invoice="${scenario.invoiceNumber}"]`)).toHaveCount(0)
+    // Show the allocated invoice row and the space below it, where the notice would render.
+    const allocatedRow = page.getByText(scenario.invoiceNumber, { exact: true }).last()
+    await expect(allocatedRow).toBeVisible()
+    await allocatedRow.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('bank-reconciliation-partial-no-overpayment-hint-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+})

@@ -5,6 +5,7 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import { toListRowWithPaymentSummary } from './purchase-invoice-payment.helpers.js';
+import { assertValidPurchaseInvoiceDue } from './purchase-invoice-due.js';
 import {
   PURCHASE_INVOICE_CURSOR_ENDPOINT,
   assertValidPurchaseInvoiceStatus,
@@ -33,6 +34,7 @@ export class PurchaseInvoiceListService {
       { id: 'PurchaseInvoiceController.findAll' },
       ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertValidPurchaseInvoiceStatus(query.status);
+        assertValidPurchaseInvoiceDue(query.due);
         const { field, direction, config } = resolvePurchaseInvoiceCursorSort(
           query.sortField,
           query.sortDirection,
@@ -81,6 +83,7 @@ export class PurchaseInvoiceListService {
       { id: 'PurchaseInvoiceController.cappedCount' },
       ({ tx, tenantId }) => {
         assertValidPurchaseInvoiceStatus(query.status);
+        assertValidPurchaseInvoiceDue(query.due);
         return cappedPurchaseInvoiceListCount(
           tx,
           buildPurchaseInvoiceListWhere(tenantId, query),

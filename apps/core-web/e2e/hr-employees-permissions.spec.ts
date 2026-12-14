@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_SETTINGS } from './helpers/de-settings'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 
 /**
@@ -7,7 +8,7 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const employee = (id: string, name: string, isActive: boolean) => ({
-  id, name, role: 'MECHANIC', isActive, sortOrder: 3, userId: null, motherLanguageCode: null, hiredOn: null,
+  id, name, role: 'MECHANIC', isActive, sortOrder: 3, userId: null, motherLanguageCode: null, hiredOn: '2024-03-01',
   annualLeaveMinutes: 0, carryoverMinutes: 0, leaveBalanceYear: 2026, remainingLeaveMinutes: 0,
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 })
@@ -111,12 +112,73 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(errors.consoleErrors).toEqual([])
     })
 
-    test('settings: ACCOUNTING without employee.read sees a hint and no link', async ({ page }, testInfo) => {
+    test('settings: ACCOUNTING without employee.read is sent to the overview with a no-access hint (AUT-2275)', async ({ page }, testInfo) => {
       const errors = await openAs(page, 'ACCOUNTING', '/settings/employees')
-      await expect(page.getByTestId('employee-settings-link')).toBeVisible()
+      await expect(page).toHaveURL(/\/settings\/?$/)
+      await expect(page.getByText(DE_SETTINGS.page.sectionRestricted).first()).toBeVisible()
+      await expect(page.getByTestId('employee-settings-link')).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Zu Personal' })).toHaveCount(0)
       expect(errors.employeeRequests).toBe(0)
-      await testInfo.attach(`settings-employees-link-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`settings-employees-no-access-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors.consoleErrors).toEqual([])
+    })
+
+    test('SALES (employee.update) changes name and role in the detail and saves, hire date and leave stay read-only', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'SALES', '/hr/employees')
+      const patches: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees/e1'), (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        patches.push(route.request().postDataJSON())
+        return route.fulfill(json({ ...employee('e1', 'Anna Neu', true), role: 'SALES' }))
+      })
+      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Details').click()
+      await expect(page.locator('#employee-edit-active')).toBeEnabled()
+      await expect(page.locator('input#employee-edit-hired-on')).toHaveCount(0)
+      await expect(page.locator('p#employee-edit-hired-on')).toContainText('2024')
+
+      await page.locator('#employee-edit-name').fill('Anna Neu')
+      await page.locator('#employee-edit-role').click()
+      await page.getByRole('option', { name: 'Verkauf', exact: true }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
+      await expect.poll(() => patches).toEqual([{ name: 'Anna Neu', role: 'SALES' }])
+      await expect(page.getByText('Mitarbeiter aktualisiert').first()).toBeVisible()
+      await testInfo.attach(`hr-employees-sales-detail-saved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: 'Urlaub', exact: true }).click()
+      const carryover = page.getByLabel('Übertrag dieses Jahr')
+      await expect(carryover).toBeDisabled()
+      await carryover.scrollIntoViewIfNeeded()
+      await testInfo.attach(`hr-employees-sales-detail-leave-readonly-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors.consoleErrors).toEqual([])
+    })
+
+    test('SALES (employee.update) links a login account in the detail and saves', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'SALES', '/hr/employees')
+      const patches: unknown[] = []
+      const memberRow = {
+        id: 'm-u1', tenantId: 'tenant-1', userId: 'u-1', email: 'markus.huber@example.com', firstName: 'Markus', lastName: 'Huber',
+        role: 'TECH', isActive: true, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+        route.fulfill(json({ data: [memberRow], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees/e1'), (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        patches.push(route.request().postDataJSON())
+        return route.fulfill(json({ ...employee('e1', 'Anna Aktiv', true), userId: 'u-1' }))
+      })
+      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Details').click()
+
+      await page.getByLabel('Benutzerkonto').click()
+      await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
+      await expect.poll(() => patches).toEqual([{ userId: 'u-1' }])
+      await expect(page.getByText('Benutzerkonto verknüpft').first()).toBeVisible()
+      await testInfo.attach(`hr-employees-sales-account-linked-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
     })
 

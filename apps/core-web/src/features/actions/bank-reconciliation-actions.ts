@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
+import { Check, EyeOff, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -10,6 +10,7 @@ export type BankReconciliationActionRecord = {
 
 export type BankReconciliationActionContext = {
   uploadStatement?: () => void | Promise<void>
+  openAccounting?: () => void | Promise<void>
   confirmTransaction?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
@@ -30,6 +31,17 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.uploadStatement?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankAccountingOpen,
+      kind: 'run',
+      label: t('bankReconciliation.accounting.open'),
+      icon: FileSpreadsheet,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.openAccounting?.()
       },
     },
     {

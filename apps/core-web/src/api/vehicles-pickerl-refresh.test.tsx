@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from './client'
-import { usePickerlDueList } from './vehicles'
+import { parseOpenPickerlOrderBody, useOpenPickerlWorkshopOrder, usePickerlDueList } from './vehicles'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
 
@@ -69,5 +69,26 @@ describe('Pickerl due list refresh (AUT-807)', () => {
     refocus()
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('Open Pickerl order lookup (AUT-2494)', () => {
+  it('maps an empty body to "no open order" without throwing', () => {
+    expect(parseOpenPickerlOrderBody('')).toBeNull()
+    expect(parseOpenPickerlOrderBody('  \n')).toBeNull()
+    expect(parseOpenPickerlOrderBody('null')).toBeNull()
+  })
+
+  it('parses an open order', () => {
+    expect(parseOpenPickerlOrderBody('{"id":"o1","order_number":"WO-1"}')).toEqual({ id: 'o1', order_number: 'WO-1' })
+  })
+
+  it('WHEN the API answers 200 with an empty body THEN the query succeeds with null, not an error', async () => {
+    fetchMock.mockImplementation(async () => new Response('', { status: 200 }))
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = renderHook(() => useOpenPickerlWorkshopOrder('veh-1'), { wrapper: wrapperFor(queryClient) })
+    await waitFor(() => expect(view.result.current.isSuccess).toBe(true))
+    expect(view.result.current.data).toBeNull()
+    expect(view.result.current.isError).toBe(false)
   })
 })

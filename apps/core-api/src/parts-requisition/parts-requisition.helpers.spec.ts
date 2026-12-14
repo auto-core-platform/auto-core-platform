@@ -7,7 +7,7 @@ import {
 import {
   allocateStagedConsumption,
   deriveRequisitionStatus,
-  isCatalogPartLineBlockingCompletion,
+  isPartLineBlockingCompletion,
   isTaskBlockedByParts,
   listBlockingPartLineIds,
   recomputeRequisitionStatus,
@@ -139,10 +139,10 @@ describe('allocateStagedConsumption', () => {
   });
 });
 
-describe('isCatalogPartLineBlockingCompletion', () => {
+describe('isPartLineBlockingCompletion', () => {
   it('ignores free-text lines stuck at PENDING_PICK', () => {
     expect(
-      isCatalogPartLineBlockingCompletion({
+      isPartLineBlockingCompletion({
         catalog_item_id: null,
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       }),
@@ -151,13 +151,13 @@ describe('isCatalogPartLineBlockingCompletion', () => {
 
   it('blocks catalog-backed PENDING_PICK and STAGED lines', () => {
     expect(
-      isCatalogPartLineBlockingCompletion({
+      isPartLineBlockingCompletion({
         catalog_item_id: 'catalog-1',
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       }),
     ).toBe(true);
     expect(
-      isCatalogPartLineBlockingCompletion({
+      isPartLineBlockingCompletion({
         catalog_item_id: 'catalog-1',
         part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
       }),

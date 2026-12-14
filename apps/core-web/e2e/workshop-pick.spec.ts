@@ -1417,6 +1417,90 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  // AUT-2307: a line with Fehlmenge is prefilled with the bookable quantity and confirms in one request.
+  test('prefills the available quantity for a Fehlmenge line and confirms without a 422 at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { qty: 39 });
+    const unexpectedErrors = trackUnexpectedErrors(page);
+    const requestBodies: Array<Record<string, unknown>> = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            lines: [
+              {
+                workshopTaskLineItemId: 'line-1',
+                remaining: '39',
+                shortage: '1',
+                reserved: '38',
+                available: '0',
+                location: { id: 'loc-bin-001', code: 'BIN-001', name: 'Fach 01', parentName: 'Regal A' },
+              },
+            ],
+          }),
+        });
+      },
+    );
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: mockedOrder.id,
+            stagingLocationId: 'loc-tote-001',
+            transferGroupId: 'WO-PICK-MOCK-SHORT',
+            movedLines: [],
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await dialog.locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+    await expect(page.getByTestId('pick-line-blocked')).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ })).toHaveValue('38');
+    await testInfo.attach('pick-drawer-fehlmenge-prefilled-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    // "Alles kommissionieren" resets an over-typed value to the bookable quantity, not the open one.
+    const quantityInput = dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ });
+    await quantityInput.fill('39');
+    await dialog.getByRole('button', { name: PICK.drawer.pickAll, exact: true }).click();
+    await expect(quantityInput).toHaveValue('38');
+    await testInfo.attach('pick-drawer-fehlmenge-pick-all-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+    await expect(page.locator('[data-sonner-toast]', { hasText: PICK.drawer.success })).toBeVisible();
+    expect(requestBodies).toHaveLength(1);
+    expect(requestBodies[0]).toMatchObject({ items: [{ workshopTaskLineItemId: 'line-1', quantity: 38 }] });
+    expect(unexpectedErrors).toEqual([]);
+    await testInfo.attach('pick-drawer-fehlmenge-confirmed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('picks without a prior reservation and confirms success at 375px', async ({
     page,
   }, testInfo) => {
@@ -1831,6 +1915,63 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
         destinationLocationId: 'loc-tote-001',
         items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
       });
+      expect(unexpectedErrors).toEqual([]);
+    });
+  }
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 812 },
+  ]) {
+    test(`stops more than the open quantity in the row before sending (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const unexpectedErrors = trackUnexpectedErrors(page);
+      let pickRequests = 0;
+      await page.route(
+        new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+        async (route) => {
+          pickRequests += 1;
+          await route.abort();
+        },
+      );
+
+      await page.goto('/workshop/pick-list');
+      await page.waitForLoadState('networkidle');
+      await page.getByText(mockedOrder.order_number).first().click();
+      await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+      const quantityInput = page.getByLabel(
+        PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+      );
+      const open = await quantityInput.inputValue();
+      await expect(quantityInput).toHaveAttribute('max', open);
+      await quantityInput.fill('99');
+      await page
+        .locator('[data-pick-drawer-header="true"]')
+        .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+        .click();
+
+      const rowAlert = page
+        .getByRole('alert')
+        .filter({ hasText: `06J-115-403-Q: 99 eingegeben, max. ${open} offen.` });
+      await expect(rowAlert).toBeVisible();
+      await expect(quantityInput).toHaveAttribute('aria-invalid', 'true');
+      expect(pickRequests).toBe(0);
+      await expect(page.getByText(PICK.drawer.conflict)).toHaveCount(0);
+      await testInfo.attach(`pick-quantity-over-open-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      const useOpen = rowAlert.getByRole('button', { name: PICK.drawer.useAvailable.replace('{{available}}', open) });
+      const box = await useOpen.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 32);
+      await useOpen.click();
+      await expect(quantityInput).toHaveValue(open);
       expect(unexpectedErrors).toEqual([]);
     });
   }

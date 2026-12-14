@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  WorkshopTaskStatus,
   PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
@@ -12,6 +13,7 @@ import {
 } from '@prisma/client';
 import {
   assertLineQuantityDemand,
+  assertTaskNotBlockedByParts,
   buildNewTaskLineItemRecord,
   buildTaskUpdateFieldData,
   classifyDeletedLineItems,
@@ -28,13 +30,111 @@ import {
   lockWorkshopRows,
   releaseDeletedLineReservations,
   resolveDefaultTaskScheduledDate,
+  recalculateAndApplyOrderStatus,
   resolveOrderStatusConflict,
+  executeApplyDerivedOrderStatus,
   updateExistingTaskLineItems,
   validateCatalogItemIds,
 } from './workshop-task.helpers.js';
 import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
 
 describe('workshop-task.helpers', () => {
+  describe('assertTaskNotBlockedByParts', () => {
+    const txWith = (
+      lines: Array<Record<string, unknown>>,
+      reservations: Array<Record<string, unknown>> = [],
+    ) =>
+      ({
+        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue(lines) },
+        partsReservation: {
+          findMany: jest.fn().mockResolvedValue(reservations),
+        },
+      }) as never;
+    const brake = {
+      id: 'li-1',
+      item_no: 'BP-1014-ZF',
+      description: 'Bremsbelag',
+      quantity: new Prisma.Decimal(2),
+      catalog_item_id: 'cat-1',
+    };
+
+    it.each([
+      WorkshopPartLineExecutionStatus.PENDING_PICK,
+      WorkshopPartLineExecutionStatus.STAGED,
+    ])(
+      'answers 409 WORKSHOP_TASK_PARTS_INCOMPLETE with the part for %s',
+      async (status) => {
+        const tx = txWith([{ ...brake, part_execution_status: status }]);
+        const error = await assertTaskNotBlockedByParts(tx, 't', 'task').catch(
+          (e: unknown) => e,
+        );
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'WORKSHOP_TASK_PARTS_INCOMPLETE',
+          parts: 'BP-1014-ZF Bremsbelag ×2',
+        });
+      },
+    );
+
+    it('answers 409 TASK_HAS_OPEN_PART_REQUEST for an open free-text request', async () => {
+      const tx = txWith([
+        {
+          ...brake,
+          catalog_item_id: null,
+          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+        },
+      ]);
+      const error = await assertTaskNotBlockedByParts(tx, 't', 'task').catch(
+        (e: unknown) => e,
+      );
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'TASK_HAS_OPEN_PART_REQUEST',
+      });
+    });
+
+    it('stays blocked after picking only: staged quantity keeps the 409 until issued', async () => {
+      const tx = txWith(
+        [
+          {
+            ...brake,
+            part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
+          },
+        ],
+        [
+          {
+            workshop_task_line_item_id: 'li-1',
+            status: PartsReservationStatus.FULFILLED,
+            quantity: new Prisma.Decimal(2),
+            quantity_consumed: new Prisma.Decimal(0),
+            quantity_returned: new Prisma.Decimal(0),
+            quantity_staged: new Prisma.Decimal(2),
+          },
+        ],
+      );
+      await expect(
+        assertTaskNotBlockedByParts(tx, 't', 'task'),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('passes once the part is issued (CONSUMED) and a request is cancelled', async () => {
+      const tx = txWith([
+        {
+          ...brake,
+          part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
+        },
+        {
+          ...brake,
+          id: 'li-2',
+          catalog_item_id: null,
+          part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+        },
+      ]);
+      await expect(
+        assertTaskNotBlockedByParts(tx, 't', 'task'),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('computeFieldNameText', () => {
     it('returns string field name as-is', () => {
       expect(computeFieldNameText('labor_operation_id')).toBe(
@@ -290,6 +390,18 @@ describe('workshop-task.helpers', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('answers an unknown catalogItemId with its own error code instead of HTTP_400', async () => {
+      const count = jest.fn().mockResolvedValue(0);
+      const error = await validateCatalogItemIds(
+        { catalogItem: { count } } as never,
+        'ten-1',
+        [partItem],
+      ).catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_INVALID_CATALOG_ITEM',
+      });
+    });
+
     it('skips the lookup for free-text parts', async () => {
       const count = jest.fn();
       await validateCatalogItemIds(
@@ -365,6 +477,70 @@ describe('workshop-task.helpers', () => {
       expect(result.hardDeleteIds).toEqual([]);
       expect(result.cancelIds).toEqual([]);
       expect(result.consumedIds).toEqual(['item-2']);
+    });
+  });
+
+  describe('recalculateAndApplyOrderStatus', () => {
+    it('reads the order status in tenant/site scope and keeps SCHEDULED', async () => {
+      const tx = {
+        workshopTask: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ status: WorkshopTaskStatus.NOT_STARTED }]),
+        },
+        workshopOrder: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: WorkshopOrderStatus.SCHEDULED }),
+        },
+      } as any;
+      const apply = jest.fn().mockResolvedValue(false);
+
+      await recalculateAndApplyOrderStatus({
+        tx,
+        tenantId: 't1',
+        orderId: 'o1',
+        siteId: 's1',
+        applyDerivedStatus: apply,
+      });
+
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith({
+        where: { id: 'o1', tenant_id: 't1', site_id: 's1' },
+        select: { status: true },
+      });
+      expect(apply).toHaveBeenCalledWith(
+        tx,
+        't1',
+        'o1',
+        WorkshopOrderStatus.SCHEDULED,
+      );
+    });
+  });
+
+  describe('executeApplyDerivedOrderStatus', () => {
+    it('does not revert an accepted order (INTAKE) back to SCHEDULED', async () => {
+      const tx = {
+        workshopOrder: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: WorkshopOrderStatus.INTAKE }),
+          updateMany: jest.fn(),
+        },
+      } as any;
+      const domainEventStore = { append: jest.fn() } as any;
+
+      const result = await executeApplyDerivedOrderStatus({
+        tx,
+        tenantId: 't1',
+        siteId: 's1',
+        orderId: 'o1',
+        nextOrderStatus: WorkshopOrderStatus.SCHEDULED,
+        domainEventStore,
+      });
+
+      expect(result).toBe(false);
+      expect(tx.workshopOrder.updateMany).not.toHaveBeenCalled();
+      expect(domainEventStore.append).not.toHaveBeenCalled();
     });
   });
 

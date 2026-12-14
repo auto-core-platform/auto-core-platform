@@ -11,6 +11,7 @@ import {
   Put,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConsumes,
@@ -27,8 +28,10 @@ import {
   VehicleMediaDto,
 } from './dto/vehicle-media.dto.js';
 import { VEHICLE_MEDIA_MAX_UPLOAD_BYTES } from './vehicle-media-upload.rules.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 @ApiTags('vehicle-stock')
+@UseGuards(PermissionGuard)
 @Controller('vehicle-stock/:vehicleId/photos')
 export class VehicleMediaController {
   constructor(private readonly photos: VehicleMediaService) {}

@@ -13,6 +13,8 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { partRequestLabel } from './part-request-label'
+import { formatQuantity } from '@/lib/format/display'
 import { getErrorMessage } from '@/lib/error-utils'
 
 export function WorkshopPartRequestAssignDialog({
@@ -20,7 +22,7 @@ export function WorkshopPartRequestAssignDialog({
   open,
   onOpenChange,
 }: {
-  request: WorkshopPartRequest
+  request: Pick<WorkshopPartRequest, 'lineItemId' | 'itemNo' | 'description'>
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -49,7 +51,7 @@ export function WorkshopPartRequestAssignDialog({
         <DialogHeader>
           <DialogTitle>{t('pick.requests.assign')}</DialogTitle>
           <p className='text-sm text-muted-foreground'>
-            {request.itemNo} · {request.description}
+            {partRequestLabel(request.itemNo, request.description)}
           </p>
         </DialogHeader>
         <Command shouldFilter={false}>
@@ -71,6 +73,20 @@ export function WorkshopPartRequestAssignDialog({
                   <div className='flex flex-col'>
                     <span className='font-medium'>{item.sku}</span>
                     <span className='text-xs text-muted-foreground'>{item.name}</span>
+                    <span
+                      data-stock-state={item.quantity_available > 0 ? 'in-stock' : 'out-of-stock'}
+                      className={
+                        item.quantity_available > 0
+                          ? 'text-xs font-medium text-success'
+                          : 'text-xs font-medium text-destructive'
+                      }
+                    >
+                      {item.quantity_available > 0
+                        ? t('pick.requests.stockLine', { count: formatQuantity(item.quantity_available) })
+                        : t('pick.requests.noStock')}
+                      {(item.default_location ?? item.warehouse_location) &&
+                        ` · ${t('pick.requests.location', { location: item.default_location ?? item.warehouse_location })}`}
+                    </span>
                   </div>
                 </CommandItem>
               ))}

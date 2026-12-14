@@ -4,9 +4,9 @@ const MAX_TERMS = 5;
 const PLAIN_AMOUNT = /^\d+(?:[.,]\d{1,2})?$/;
 const DE_AMOUNT = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/;
 
-/** "250", "250,00", "250.5" and "2.326,80" -> decimal string, otherwise null. */
+/** "250", "250,00", "250.5", "2.326,80", "€ 2.326,80" and "2 326,80" -> decimal string, otherwise null. */
 export function parseSearchAmount(term: string): string | null {
-  const compact = term.replace(/\s/g, '');
+  const compact = term.replace(/[\s€]/g, '');
   if (DE_AMOUNT.test(compact))
     return compact.replace(/\./g, '').replace(',', '.');
   if (PLAIN_AMOUNT.test(compact)) return compact.replace(',', '.');

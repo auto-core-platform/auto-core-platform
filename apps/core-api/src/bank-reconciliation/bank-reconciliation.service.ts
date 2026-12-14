@@ -27,10 +27,12 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
+import { assertBankReconciliationRole } from './bank-access.js';
 import {
-  assertTenantAdmin,
-  resolveCurrentUser,
-} from '../site/site.authorization.js';
+  BANK_USER_NAME_SELECT,
+  userDisplayName,
+} from './bank-user-display-name.js';
 import {
   bankTransactionSearchWhere,
   bookingDateWhere,
@@ -42,6 +44,7 @@ import type {
   BankTransactionSummaryDto,
   ListBankTransactionsQueryDto,
 } from './bank-reconciliation.dto.js';
+import { BANK_FOLLOW_UP_WHERE } from './bank-follow-up.service.js';
 import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
 import {
   normalizeIban,
@@ -61,6 +64,7 @@ function listFilterHashInput(
 ) {
   return {
     status: query.status ?? null,
+    followUp: query.followUp === true,
     includePartial,
     direction: query.direction ?? null,
     legal_entity_id: query.legal_entity_id ?? null,
@@ -113,7 +117,7 @@ const BANK_PAYMENT_SELECT = {
   amount: true,
   bank_confirm_version: true,
   createdAt: true,
-  recorded_by_user: { select: { firstName: true, lastName: true } },
+  recorded_by_user: { select: BANK_USER_NAME_SELECT },
   invoice: {
     select: {
       invoice_number: true,
@@ -146,12 +150,7 @@ function toAllocationDto(payment: BankPaymentRow) {
       customer.company_name?.trim() ||
       joinName([customer.first_name, customer.last_name]),
     amount: payment.amount.toFixed(2),
-    confirmed_by_name: payment.recorded_by_user
-      ? joinName([
-          payment.recorded_by_user.firstName,
-          payment.recorded_by_user.lastName,
-        ])
-      : null,
+    confirmed_by_name: userDisplayName(payment.recorded_by_user),
     confirmed_at: payment.createdAt.toISOString(),
   };
 }
@@ -260,7 +259,7 @@ export class BankReconciliationService {
   async importStatement(
     file: Express.Multer.File | undefined,
   ): Promise<BankStatementImportResponseDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     if (!file?.buffer || file.buffer.length === 0) {
       throw bankStatementEmpty();
@@ -390,7 +389,7 @@ export class BankReconciliationService {
   }
 
   async listTransactions(query: ListBankTransactionsQueryDto) {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = (await this.siteContext.findSiteId()) ?? '';
     const limit = Math.min(
@@ -401,12 +400,12 @@ export class BankReconciliationService {
     const includePartial =
       query.includePartial === true &&
       query.status === BankTransactionStatus.UNMATCHED;
+    const statusWhere =
+      query.followUp === true
+        ? { ...BANK_FOLLOW_UP_WHERE }
+        : this.statusWhere(query, includePartial);
     const baseWhere = {
-      ...this.listWhere(
-        tenantId,
-        query,
-        this.statusWhere(query, includePartial),
-      ),
+      ...this.listWhere(tenantId, query, statusWhere),
       ...directionWhere(query.direction),
     };
 
@@ -441,52 +440,61 @@ export class BankReconciliationService {
   async transactionSummary(
     query: BankTransactionFilterQueryDto,
   ): Promise<BankTransactionSummaryDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const openWhere = this.listWhere(
       tenantId,
       query,
       this.statusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
     );
-    const [unmatchedCount, matchedCount, ignoredCount, untouched, partial] =
-      await Promise.all([
-        this.prisma.bankTransaction.count({ where: openWhere }),
-        this.prisma.bankTransaction.count({
-          where: this.listWhere(tenantId, query, {
-            status: BankTransactionStatus.MATCHED,
-          }),
+    const [
+      unmatchedCount,
+      matchedCount,
+      ignoredCount,
+      untouched,
+      partial,
+      followUpCount,
+    ] = await Promise.all([
+      this.prisma.bankTransaction.count({ where: openWhere }),
+      this.prisma.bankTransaction.count({
+        where: this.listWhere(tenantId, query, {
+          status: BankTransactionStatus.MATCHED,
         }),
-        this.prisma.bankTransaction.count({
-          // The Ignored tab lists manually ignored credits only.
-          where: this.listWhere(tenantId, query, {
-            status: BankTransactionStatus.IGNORED,
-            is_credit: true,
-          }),
+      }),
+      this.prisma.bankTransaction.count({
+        // The Ignored tab lists manually ignored credits only.
+        where: this.listWhere(tenantId, query, {
+          status: BankTransactionStatus.IGNORED,
+          is_credit: true,
         }),
-        this.prisma.bankTransaction.aggregate({
-          where: this.listWhere(tenantId, query, {
-            status: BankTransactionStatus.UNMATCHED,
-            is_credit: true,
-            // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
-            non_eur: false,
-          }),
-          _sum: { amount: true },
+      }),
+      this.prisma.bankTransaction.aggregate({
+        where: this.listWhere(tenantId, query, {
+          status: BankTransactionStatus.UNMATCHED,
+          is_credit: true,
+          // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
+          non_eur: false,
         }),
-        this.prisma.bankTransaction.findMany({
-          where: this.listWhere(tenantId, query, {
-            status: BankTransactionStatus.MATCHED,
-            has_open_remainder: true,
-            non_eur: false,
-          }),
-          select: {
-            amount: true,
-            payments: {
-              where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
-              select: { amount: true },
-            },
+        _sum: { amount: true },
+      }),
+      this.prisma.bankTransaction.findMany({
+        where: this.listWhere(tenantId, query, {
+          status: BankTransactionStatus.MATCHED,
+          has_open_remainder: true,
+          non_eur: false,
+        }),
+        select: {
+          amount: true,
+          payments: {
+            where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+            select: { amount: true },
           },
-        }),
-      ]);
+        },
+      }),
+      this.prisma.bankTransaction.count({
+        where: this.listWhere(tenantId, query, { ...BANK_FOLLOW_UP_WHERE }),
+      }),
+    ]);
     const remainder = partial.reduce(
       (sum, row) =>
         sum.plus(
@@ -501,6 +509,7 @@ export class BankReconciliationService {
         .toFixed(2),
       matchedCount,
       ignoredCount,
+      followUpCount,
     };
   }
 

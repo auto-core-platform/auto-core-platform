@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
@@ -118,6 +119,8 @@ export class WorkshopEstimateListService {
                 { tenantId, siteId },
                 found.map((row) => mapEstimateVersionListRow(row, now)),
                 thresholdPct,
+                await loadShopSuppliesSettings(this.prisma, tenantId, siteId),
+                tx.workshopEstimateVersion,
               );
               for (const [id, deviation] of pageDeviations) {
                 deviations.set(id, deviation);

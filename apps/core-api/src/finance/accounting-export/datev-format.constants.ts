@@ -156,3 +156,11 @@ if (
 ) {
   throw new Error('Pinned DATEV Buchungsstapel column count mismatch');
 }
+
+/** DATEV Vorsteuer keys for the German standard rates; a 0 % bill carries none (AUT-1541). */
+export const DATEV_INPUT_TAX_KEY_BY_RATE: ReadonlyMap<string, string | null> =
+  new Map([
+    ['19.00', '9'],
+    ['7.00', '8'],
+    ['0.00', null],
+  ]);

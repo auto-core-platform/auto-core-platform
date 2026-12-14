@@ -16,6 +16,7 @@ import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, numb
 import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
+import { KpiRowTargetBadge } from './workshop-kpi-targets'
 import type { KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
 
@@ -39,6 +40,7 @@ export function KpiFilters({
   from,
   to,
   groupBy,
+  canGroupByMechanic,
   period,
   compare,
   onSiteChange,
@@ -53,6 +55,7 @@ export function KpiFilters({
   from: string
   to: string
   groupBy: KpiGroupBy
+  canGroupByMechanic: boolean
   period: KpiPeriodMode
   compare: KpiCompareMode
   onSiteChange: (id: string) => void
@@ -94,7 +97,7 @@ export function KpiFilters({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="mechanic">{t('workshopKpi.groupByOptions.mechanic')}</SelectItem>
+            {canGroupByMechanic && <SelectItem value="mechanic">{t('workshopKpi.groupByOptions.mechanic')}</SelectItem>}
             <SelectItem value="week">{t('workshopKpi.groupByOptions.week')}</SelectItem>
             <SelectItem value="month">{t('workshopKpi.groupByOptions.month')}</SelectItem>
           </SelectContent>
@@ -171,8 +174,8 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
         )}
       </FirstCell>
       {!periodGrouped && <TableCell>{period}</TableCell>}
-      <TableCell>{number(row.utilisation_percent, ' %', missing)}{delta('utilisation')}</TableCell>
-      <TableCell>{number(row.productivity_percent, ' %', missing)}{delta('productivity')}</TableCell>
+      <TableCell>{number(row.utilisation_percent, ' %', missing)}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} />{delta('utilisation')}</TableCell>
+      <TableCell>{number(row.productivity_percent, ' %', missing)}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} />{delta('productivity')}</TableCell>
       <TableCell>{number(row.sold_hours, '', missing)}{delta('sold')}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}{delta('laborNet')}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>

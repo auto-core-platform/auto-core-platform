@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { usePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
@@ -19,6 +21,7 @@ export default function PurchaseBillDetailPage() {
 
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const canUpdate = can(useAccess(), 'purchase.invoice.update')
     const { data: invoice, isLoading, error } = usePurchaseInvoice(id || '')
     useDocumentTitle(invoice?.vendor_invoice_number)
     if (isLoading) {
@@ -39,7 +42,7 @@ export default function PurchaseBillDetailPage() {
         )
     }
 
-    if (invoice.status === 'DRAFT') {
+    if (invoice.status === 'DRAFT' && canUpdate) {
         return (
             <PurchaseBillForm 
                 initialData={invoice} 

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
+import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
 import { parseBlockedLines, uncountedLineCount, unvaluedDifferingLines } from './inventory-count-logic'
 
 type PostDialogProps = {
@@ -19,7 +20,44 @@ type PostDialogProps = {
 
 type BlockedCode = 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' | 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
-function PostSummary({ preview }: { preview: UseQueryResult<InventoryCountPostingPreview> }) {
+/** Surplus and shortage apart from the balance, then the largest deviations, so a +/− that nets to zero is still visible. */
+function PostBalance({ data, count }: { data: InventoryCountPostingPreview; count: InventoryCount }) {
+  const { t } = useTranslation('inventory')
+  const names = new Map(count.lines.map((line) => [line.id, `${line.sku} @ ${line.locationCode}`]))
+  return (
+    <div className="space-y-2" data-testid="inventory-count-post-balance">
+      <dl className="grid grid-cols-3 gap-2 text-sm">
+        <div>
+          <dt className="text-xs text-muted-foreground">{t('inventoryCounts.post.surplus', { count: data.surplusCount })}</dt>
+          <dd className="font-medium tabular-nums" data-testid="inventory-count-post-surplus">{formatSignedCurrency(data.surplusValue)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t('inventoryCounts.post.shortage', { count: data.shortageCount })}</dt>
+          <dd className="font-medium tabular-nums" data-testid="inventory-count-post-shortage">{formatSignedCurrency(data.shortageValue)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t('inventoryCounts.summary.balance')}</dt>
+          <dd className="font-medium tabular-nums" data-testid="inventory-count-post-balance-value">{formatSignedCurrency(data.totalValue)}</dd>
+        </div>
+      </dl>
+      {data.topDeviations.length > 0 ? (
+        <div>
+          <p className="text-xs text-muted-foreground">{t('inventoryCounts.post.topDeviations')}</p>
+          <ul className="space-y-0.5 text-sm" data-testid="inventory-count-post-top">
+            {data.topDeviations.map((row) => (
+              <li key={row.lineId} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">{names.get(row.lineId) ?? row.lineId}</span>
+                <span className="tabular-nums">{formatSignedCurrency(row.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function PostSummary({ preview, count }: { preview: UseQueryResult<InventoryCountPostingPreview>; count: InventoryCount }) {
   const { t } = useTranslation(['inventory', 'common'])
   if (preview.data) {
     const today = viennaToday()
@@ -32,6 +70,7 @@ function PostSummary({ preview }: { preview: UseQueryResult<InventoryCountPostin
             value: formatCurrency(Number(preview.data.totalValue)),
           })}
         </p>
+        <PostBalance data={preview.data} count={count} />
         <p className="text-sm" data-testid="inventory-count-post-booking-date">
           {t('inventory:inventoryCounts.post.bookingDate', { date: formatIsoDateOnly(today) })}
         </p>
@@ -107,7 +146,7 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
             </ul>
           </div>
         ) : (
-          <PostSummary preview={preview} />
+          <PostSummary preview={preview} count={count} />
         )}
         {shownBlocked.length === 0 && uncountedLineCount(count.lines) > 0 ? (
           <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">

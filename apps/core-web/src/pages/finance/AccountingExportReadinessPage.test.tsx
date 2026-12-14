@@ -9,12 +9,16 @@ import * as siteAdminApi from '@/api/site-admin'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import AccountingExportReadinessPage from './AccountingExportReadinessPage'
 
 registerGermanUiForTests()
 
 vi.mock('@/api/useAccountingExportReadiness')
 vi.mock('@/api/site-admin')
+const accessState: { role: FixtureRole } = { role: 'ADMIN' }
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessState.role) }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
@@ -128,6 +132,7 @@ function renderPage(initialPath: string = APP_ROUTE_PATHS.accountingExportReadin
 
 describe('AccountingExportReadinessPage', () => {
   beforeEach(() => {
+    accessState.role = 'ADMIN'
     asMock(siteAdminApi.useLegalEntities).mockReturnValue({
       data: [berlin],
       isLoading: false,
@@ -668,6 +673,70 @@ describe('AccountingExportReadinessPage', () => {
     ).not.toBeInTheDocument()
   })
 
+  describe('profile links by role (AUT-2297)', () => {
+    const profileLinks = () => screen.queryAllByRole('link', { name: /Exportprofil öffnen|Profil bearbeiten/ })
+
+    it.each([
+      ['ADMIN', 'inactive profile', 1],
+      ['ACCOUNTING', 'inactive profile', 0],
+    ] as const)('WHEN %s sees an %s THEN %i profile link(s) are offered', (role, _label, expected) => {
+      accessState.role = role
+      mockReadiness({
+        data: { ...readinessResponse, data: [], exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } },
+      })
+      renderPage()
+
+      expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileDisabled)).toBeInTheDocument()
+      expect(profileLinks()).toHaveLength(expected)
+    })
+
+    it.each([
+      ['ADMIN', 1],
+      ['ACCOUNTING', 0],
+    ] as const)('WHEN %s sees the profile-country notice THEN %i link(s) to the profile', (role, expected) => {
+      accessState.role = role
+      mockReadiness({
+        data: {
+          ...readinessResponse,
+          data: [],
+          tenantWideBlockers: [{ code: 'EXPORT_PROFILE_COUNTRY_MISMATCH', message: 'mismatch' }],
+        },
+      })
+      renderPage()
+
+      expect(screen.getByText(deFinance.accountingExportReadiness.profileCountryMismatch)).toBeInTheDocument()
+      expect(profileLinks()).toHaveLength(expected)
+    })
+
+    it.each([
+      ['ADMIN', 1],
+      ['ACCOUNTING', 0],
+    ] as const)('WHEN %s sees a mapping blocker THEN %i settings link(s) on the row', (role, expected) => {
+      accessState.role = role
+      mockReadiness({
+        data: {
+          ...readinessResponse,
+          data: [
+            {
+              id: 'doc',
+              kind: 'INVOICE',
+              number: 'RE-doc',
+              date: '2026-03-12',
+              site: null,
+              status: 'BLOCKED',
+              blockers: [{ code: 'ACCOUNTING_MAPPING_INCOMPLETE', message: 'x' }],
+              href: '/sales/invoices/doc',
+            },
+          ],
+        },
+      })
+      renderPage()
+
+      expect(screen.getByText(deFinance.accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE)).toBeInTheDocument()
+      expect(profileLinks()).toHaveLength(expected)
+    })
+  })
+
   describe('what to do per blocker (AUT-1296)', () => {
     const texts = deFinance.accountingExportReadiness.whatToDo
 
@@ -689,6 +758,8 @@ describe('AccountingExportReadinessPage', () => {
       ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
+      ['PURCHASE_PROFILE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['PURCHASE_TAX_RATE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['CANCELLED_DOCUMENT', null, null],
     ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
       mockReadiness({ data: { ...readinessResponse, data: [blockedDoc('doc', code)] } })

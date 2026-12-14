@@ -14,6 +14,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 const candidateIds = (body: { data: { invoiceId: string }[] }) =>
   body.data.map(({ invoiceId }) => invoiceId);
@@ -25,6 +26,9 @@ describe('Bank reconciliation matching (e2e)', () => {
   let fixture: Awaited<ReturnType<typeof bankFixture>>;
   let admin: string;
   let sales: string;
+  let accounting: string;
+  let tenantId: string;
+  let tech: string;
   const path = (id: string) => `/api/bank-reconciliation/transactions/${id}`;
 
   beforeAll(async () => {
@@ -35,6 +39,7 @@ describe('Bank reconciliation matching (e2e)', () => {
     await app.init();
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'bank-matching');
+    tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(base, tenant.tenantId);
     fixture = await bankFixture(prisma, tenant.tenantId);
     admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
@@ -44,6 +49,25 @@ describe('Bank reconciliation matching (e2e)', () => {
       tenant,
       'SALES',
     );
+    accounting = await createMemberBearer(
+      base,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
+    );
+    tech = await createMemberBearer(base, app.get(AuthService), tenant, 'TECH');
+    // Like an admin, an accounting member sees invoices of the sites they belong to.
+    const accountingUser = await base.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-accounting-${tenant.tenantId}` },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: accountingUser.id,
+        site_id: fixture.site.id,
+      },
+    });
     await fixture.enable(true);
   });
 
@@ -130,6 +154,75 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  it('lets ACCOUNTING suggest, search, confirm, undo and ignore, and keeps TECH out (AUT-1328)', async () => {
+    const number = `RE-ROLE-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const invoice = await fixture.invoice(number);
+    const transfer = await fixture.transfer(number);
+    const withAuth = (req: request.Test, header: string) =>
+      req.set('Authorization', header);
+    const get = (url: string, header: string) =>
+      withAuth(request(app.getHttpServer()).get(url), header);
+    const post = (url: string, header: string, body: object) =>
+      withAuth(request(app.getHttpServer()).post(url), header).send(body);
+
+    for (const header of [tech, sales]) {
+      await get(`${path(transfer.id)}/suggestions`, header).expect(403);
+      await get(`${path(transfer.id)}/candidates?q=RE`, header).expect(403);
+      await get('/api/bank-reconciliation/transactions', header).expect(403);
+      await get('/api/bank-reconciliation/transactions/summary', header).expect(
+        403,
+      );
+      await post(`${path(transfer.id)}/confirm`, header, {
+        invoiceId: invoice.id,
+        transactionVersion: 1,
+      }).expect(403);
+    }
+
+    const suggestions = await get(
+      `${path(transfer.id)}/suggestions`,
+      accounting,
+    ).expect(200);
+    expect(candidateIds(suggestions.body)).toContain(invoice.id);
+    await get(`${path(transfer.id)}/candidates?q=RE-ROLE`, accounting).expect(
+      200,
+    );
+    await get('/api/bank-reconciliation/transactions', accounting).expect(200);
+    await get(
+      '/api/bank-reconciliation/transactions/summary',
+      accounting,
+    ).expect(200);
+
+    const confirmed = await post(`${path(transfer.id)}/confirm`, accounting, {
+      invoiceId: invoice.id,
+      transactionVersion: 1,
+    }).expect(200);
+    expect(confirmed.body).toMatchObject({ status: 'MATCHED', version: 2 });
+    // Invited accounts have no first/last name: the allocation shows the e-mail.
+    const accountingEmail = (
+      await base.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-accounting-${tenantId}` },
+        select: { email: true },
+      })
+    ).email;
+    const matched = await get(
+      '/api/bank-reconciliation/transactions?status=MATCHED',
+      accounting,
+    ).expect(200);
+    const matchedRow = matched.body.data.find(
+      (row: { id: string }) => row.id === transfer.id,
+    );
+    expect(matchedRow.allocations[0].confirmed_by_name).toBe(accountingEmail);
+    const undone = await post(`${path(transfer.id)}/undo`, accounting, {
+      expectedVersion: 2,
+    }).expect(200);
+    expect(undone.body).toMatchObject({ status: 'UNMATCHED', version: 3 });
+    const ignored = await post(`${path(transfer.id)}/ignore`, accounting, {
+      expectedVersion: 3,
+      reason: 'Unrelated transfer',
+    }).expect(200);
+    expect(ignored.body).toMatchObject({ status: 'IGNORED', version: 4 });
+  });
+
   it.each(['confirm', 'undo'] as const)(
     'rejects %s in a closed fiscal period without changing the allocation',
     async (operation) => {
@@ -153,10 +246,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       const previous = await state();
       const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
       const where = { tenant_id: fixture.ownership.tenant_id };
-      await prisma.financeSettings.update({
-        where,
-        data: { lock_date: lockDate },
-      });
+      await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {
         const attempt =
           operation === 'confirm'
@@ -166,10 +256,7 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect(result.body.code).toBe('FISCAL_PERIOD_LOCKED');
         expect(await state()).toEqual(previous);
       } finally {
-        await prisma.financeSettings.update({
-          where,
-          data: { lock_date: null },
-        });
+        await seedTenantLockDate(prisma, where.tenant_id, null);
       }
     },
   );
@@ -428,6 +515,8 @@ describe('Bank reconciliation matching (e2e)', () => {
       ignored_reason: 'Private Einzahlung',
       ignored_by: expect.any(String),
     });
+    // Test users have no first/last name: the actor is shown by e-mail.
+    expect(row.ignored_by).toContain('@');
     expect(new Date(row.ignored_at).getTime()).not.toBeNaN();
     const debits = await list('DEBIT').expect(200);
     const debitRow = debits.body.data.find(
@@ -482,7 +571,10 @@ describe('Bank reconciliation matching (e2e)', () => {
         action: 'UPDATE',
         actor_type: 'USER',
         actor_email: 'foreign@example.com',
-        after: { event: 'bank_reconciliation.ignore', reason: 'Foreign reason' },
+        after: {
+          event: 'bank_reconciliation.ignore',
+          reason: 'Foreign reason',
+        },
       },
     });
 
@@ -497,7 +589,9 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(ids).not.toContain(foreignCredit.id);
       expect(ids).not.toContain(foreignDebit.id);
       expect(JSON.stringify(response.body)).not.toContain('Foreign reason');
-      expect(JSON.stringify(response.body)).not.toContain('foreign@example.com');
+      expect(JSON.stringify(response.body)).not.toContain(
+        'foreign@example.com',
+      );
     }
     const credits = await request(app.getHttpServer())
       .get(
@@ -697,7 +791,11 @@ describe('Bank reconciliation matching (e2e)', () => {
       };
       expect(row.allocations).toMatchObject([
         { invoice_id: first.id, invoice_number: 'RE-ALLOC-A', amount: '80.00' },
-        { invoice_id: second.id, invoice_number: 'RE-ALLOC-B', amount: '40.00' },
+        {
+          invoice_id: second.id,
+          invoice_number: 'RE-ALLOC-B',
+          amount: '40.00',
+        },
       ]);
       expect(row.allocations[0].confirmed_at).toEqual(expect.any(String));
     });
@@ -941,6 +1039,55 @@ describe('Bank reconciliation matching (e2e)', () => {
         },
       ]);
       expect(JSON.stringify(body)).not.toContain(foreign.id);
+    });
+
+    it('does not flag the invoice a partial allocation just paid; the other one stays a candidate (AUT-2302)', async () => {
+      const paidHere = await fixture.invoice('RE-2026-7041', 60);
+      const rest = await fixture.invoice('RE-2026-7042', 40);
+      const transfer = await fixture.transfer(
+        'RE-2026-7041 und RE-2026-7042',
+        100,
+      );
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: paidHere.id, amount: '60.00' }],
+        })
+        .expect(200);
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
+      expect(candidateIds(body)).toContain(rest.id);
+    });
+
+    it('does not flag a partly credited invoice settled by this transfer (AUT-2302)', async () => {
+      const invoice = await fixture.invoice('RE-2026-7051', 100);
+      await prisma.creditNote.create({
+        data: {
+          ...fixture.ownership,
+          site_id: fixture.site.id,
+          original_invoice_id: invoice.id,
+          status: 'FINALIZED',
+          credit_number: 'CN-2026-7051',
+          date: fixture.date,
+          reason: 'Fixture',
+          total_net: 20,
+          total_tax: '0.00',
+          total_gross: 20,
+        },
+      });
+      const transfer = await fixture.transfer('RE-2026-7051 RE-2026-7052', 80);
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: invoice.id, amount: '80.00' }],
+        })
+        .expect(200);
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
     });
 
     it('rejects a non-admin member', async () => {

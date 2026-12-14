@@ -81,12 +81,28 @@ describe('workshop-pickerl.helpers', () => {
   });
 
   it('returns the existing open §57a order scoped to the active tenant and site', async () => {
-    const existingOrder = { id: 'order-1', tasks: [{ title: '§57a Begutachtung' }] };
+    const existingOrder = {
+      id: 'order-1',
+      tasks: [{ title: '§57a Begutachtung' }],
+    };
     const findFirst = jest.fn().mockResolvedValue(existingOrder);
     const services: any = {
       prisma: {
-        vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }) },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'customer-1' }) },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
+        },
+        customer: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'customer-1',
+            type: 'PRIVATE',
+            first_name: 'Max',
+            last_name: 'Muster',
+            address_street: 'Hauptstraße 1',
+            address_zip: '1010',
+            address_city: 'Wien',
+            address_country: 'AT',
+          }),
+        },
         workshopOrder: { findFirst },
       },
       tenantContext: {

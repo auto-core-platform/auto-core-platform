@@ -9,6 +9,7 @@ import {
 } from './SettingsPage.test.support.test'
 
 import type { FixtureRole } from '@/access/role-permissions'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -36,6 +37,7 @@ function LocationProbe() {
 
 function renderSettings(path = '') {
   return render(
+    <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[`/settings${path}`]}>
       <Routes>
         <Route
@@ -57,7 +59,8 @@ function renderSettings(path = '') {
           }
         />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -171,8 +174,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
 
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
-      ...(tyreTile ? ['/settings/brands'] : []),
-      '/settings/employees',
+      ...(tyreTile ? ['/settings/brands', '/settings/employees'] : []),
       ...(tyreTile ? ['/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations', '/settings/tyre-storage'] : []),
       '/settings/finance',
       '/settings/revenue-groups',
@@ -259,7 +261,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
       })
       expect(screen.queryByText(content)).not.toBeInTheDocument()
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
-      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted, { id: 'settings-section-restricted' })
+      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestrictedAdmin, { id: 'settings-section-restricted' })
     },
   )
 
@@ -358,6 +360,31 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
   })
 })
 
+describe('SettingsPage characterization: finance export tab by role (AUT-2297)', () => {
+  it.each(['ACCOUNTING', 'ADMIN'] as const)('WHEN role %s opens finance THEN the export tab is visible', (role) => {
+    setRole(role)
+    renderSettings('/finance')
+
+    expect(screen.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens the export deep link THEN the export panel is shown, not the fiscal tab', () => {
+    setRole('ACCOUNTING')
+    renderSettings('/finance?subtab=accounting-export&preview=1')
+
+    expect(screen.getByText('Accounting export tab content')).toBeInTheDocument()
+    expect(screen.queryByLabelText(deSettings.finance.fiscal.lockDate)).not.toBeInTheDocument()
+  })
+
+  it.each(['TECH', 'SALES'] as const)('WHEN role %s has no accounting_export rights THEN no export tab is offered', (role) => {
+    setRole(role)
+    renderSettings('/finance')
+
+    expect(screen.queryByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).not.toBeInTheDocument()
+    expect(screen.queryByText('Accounting export tab content')).not.toBeInTheDocument()
+  })
+})
+
 describe('SettingsPage characterization: finance tab', () => {
   it('WHEN the finance settings load THEN a Skeleton is shown instead of the form and a spinner', () => {
     financeSettingsResult.isLoading = true
@@ -404,6 +431,20 @@ describe('SettingsPage characterization: finance tab', () => {
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toBeDisabled()
     expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toBeDisabled()
     expect(screen.queryByRole('button', { name: deSettings.finance.saveChanges })).not.toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens finance THEN the locked fiscal fields say who may change them', () => {
+    setRole('ACCOUNTING')
+    renderSettings('/finance')
+
+    expect(lockDateInput()).toBeDisabled()
+    expect(screen.getByTestId('finance-admin-only-hint')).toHaveTextContent(deSettings.finance.fiscal.adminOnlyHint)
+  })
+
+  it('WHEN an admin opens finance THEN no admin-only hint is shown', () => {
+    renderSettings('/finance')
+
+    expect(screen.queryByTestId('finance-admin-only-hint')).not.toBeInTheDocument()
   })
 
   it('saves edited values after confirming the lock dialog when setting a lock date for the first time', async () => {

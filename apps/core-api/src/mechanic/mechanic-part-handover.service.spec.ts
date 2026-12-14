@@ -1,15 +1,18 @@
 import { jest } from '@jest/globals';
-import { ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma, WorkshopTaskStatus } from '@prisma/client';
 
-const executeConsumeReservation = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const executeConsumeReservation =
+  jest.fn<(...args: unknown[]) => Promise<unknown>>();
 jest.unstable_mockModule(
   '../parts-requisition/parts-requisition-lifecycle.helpers.js',
   () => ({ executeConsumeReservation }),
 );
-const { MechanicPartHandoverService } = await import(
-  './mechanic-part-handover.service.js'
-);
+const { MechanicPartHandoverService } =
+  await import('./mechanic-part-handover.service.js');
 
 const TENANT_ID = 'tenant-1';
 const SITE_ID = 'site-1';
@@ -19,8 +22,18 @@ const LINE_ID = 'line-1';
 
 describe('MechanicPartHandoverService', () => {
   const tx = {
-    workshopTask: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
-    partsReservation: { findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    workshopTask: {
+      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    },
+    workshopTaskLineItem: {
+      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    },
+    auditLog: { create: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    partsReservation: {
+      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    },
   };
   const prisma = {
     $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
@@ -28,8 +41,14 @@ describe('MechanicPartHandoverService', () => {
   const ledger = {};
   const service = new MechanicPartHandoverService(
     prisma as never,
-    { getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue(TENANT_ID) } as never,
-    { getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE_ID) } as never,
+    {
+      getTenantId: jest
+        .fn<() => Promise<string>>()
+        .mockResolvedValue(TENANT_ID),
+    } as never,
+    {
+      getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE_ID),
+    } as never,
     ledger as never,
   );
 
@@ -101,5 +120,41 @@ describe('MechanicPartHandoverService', () => {
     await expect(
       service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  describe('cancelPartRequest', () => {
+    it('cancels the open request of the assigned mechanic and audits it', async () => {
+      tx.workshopTaskLineItem.findFirst.mockResolvedValue({
+        id: LINE_ID,
+        description: 'Wischerblatt',
+        quantity: 1,
+        catalog_item_id: null,
+        part_execution_status: 'REQUESTED',
+        workshop_task_id: TASK_ID,
+        workshop_task: { workshop_order_id: 'wo-1' },
+      });
+      tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.cancelPartRequest(MECHANIC_ID, TASK_ID, LINE_ID);
+
+      expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { part_execution_status: 'CANCELLED' },
+        }),
+      );
+      expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a mechanic the task is not assigned to (403) and cancels nothing', async () => {
+      tx.workshopTask.findFirst.mockResolvedValue(
+        assignedTask({ mechanic_id: 'someone-else' }),
+      );
+
+      await expect(
+        service.cancelPartRequest(MECHANIC_ID, TASK_ID, LINE_ID),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
+    });
   });
 });

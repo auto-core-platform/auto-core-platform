@@ -27,6 +27,14 @@ const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The warehouse list keeps cancelled requests visible for this long (AUT-2506). */
+const CANCELLED_WINDOW_DAYS = 7;
+
+function cancelled(status: WorkshopPartLineExecutionStatus | null): boolean {
+  return status === WorkshopPartLineExecutionStatus.CANCELLED;
+}
+
 /**
  * Part requests of mechanics that matched no catalog article (status REQUESTED, AUT-1483): parts staff see them
  * here and link each to a catalog article, which makes the line pickable (AUT-2048).
@@ -40,7 +48,9 @@ export class WorkshopPartRequestsService {
     private readonly atp: AtpService,
   ) {}
 
-  async list(): Promise<{ data: WorkshopPartRequestDto[] }> {
+  async list(
+    status: 'open' | 'cancelled' = 'open',
+  ): Promise<{ data: WorkshopPartRequestDto[] }> {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Listing part requests');
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -48,14 +58,24 @@ export class WorkshopPartRequestsService {
       where: {
         tenant_id: tenantId,
         type: WorkshopLineItemType.PART,
-        part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
         catalog_item_id: null,
-        workshop_task: {
-          workshop_order: {
-            site_id: siteId,
-            status: { in: OPEN_ORDER_STATUSES },
-          },
-        },
+        ...(status === 'cancelled'
+          ? {
+              part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+              updatedAt: {
+                gte: new Date(Date.now() - CANCELLED_WINDOW_DAYS * DAY_MS),
+              },
+              workshop_task: { workshop_order: { site_id: siteId } },
+            }
+          : {
+              part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+              workshop_task: {
+                workshop_order: {
+                  site_id: siteId,
+                  status: { in: OPEN_ORDER_STATUSES },
+                },
+              },
+            }),
       },
       orderBy: { createdAt: 'asc' },
       take: 200,
@@ -65,6 +85,8 @@ export class WorkshopPartRequestsService {
         description: true,
         quantity: true,
         createdAt: true,
+        updatedAt: true,
+        part_execution_status: true,
         workshop_task: {
           select: {
             id: true,
@@ -96,6 +118,12 @@ export class WorkshopPartRequestsService {
           row.workshop_task.workshop_order.mechanic?.name ??
           null,
         requestedAt: row.createdAt.toISOString(),
+        status: cancelled(row.part_execution_status)
+          ? 'CANCELLED'
+          : 'REQUESTED',
+        cancelledAt: cancelled(row.part_execution_status)
+          ? row.updatedAt.toISOString()
+          : null,
       })),
     };
   }
@@ -122,6 +150,8 @@ export class WorkshopPartRequestsService {
         select: {
           id: true,
           workshop_task_id: true,
+          description: true,
+          requested_text: true,
           part_execution_status: true,
           catalog_item_id: true,
           workshop_task: {
@@ -173,6 +203,8 @@ export class WorkshopPartRequestsService {
           catalog_item_id: catalogItem.id,
           item_no: catalogItem.sku,
           description: catalogItem.name,
+          // The mechanic's words stay on the line (AUT-2309).
+          requested_text: line.requested_text ?? line.description,
           unit_price: catalogItem.retail_price ?? new Prisma.Decimal(0),
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
         },

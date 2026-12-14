@@ -111,6 +111,42 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     })
   })
 
+  it('AUT-2430: saves the expense account for incoming bills and keeps other stored serializer keys', async () => {
+    profileFixture = rzlProfile({
+      serializer_params: {
+        roundingAccount: '4900',
+        rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', vat13: null, vat10: null } },
+      },
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    const label = deSettings.legalEntities.profile.purchaseExpenseAccount.label
+    expect(screen.getByLabelText(label)).toHaveValue('')
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '5000' } })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams).toMatchObject({
+      purchaseExpenseAccount: '5000',
+      roundingAccount: '4900',
+      rzl: { firmNumber: 'FN-1' },
+    })
+  })
+
+  it('AUT-2430: shows a stored expense account and does not drop it when another field changes', async () => {
+    profileFixture = rzlProfile({
+      serializer_params: { purchaseExpenseAccount: '5000', rzl: { firmNumber: 'FN-1' } },
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    expect(screen.getByLabelText(deSettings.legalEntities.profile.purchaseExpenseAccount.label)).toHaveValue('5000')
+    fireEvent.click(screen.getByRole('button', { name: rzl.useSuggested }))
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams.purchaseExpenseAccount).toBe('5000')
+  })
+
   it('AUT-1310: shows the accounting system as a selection and the codes only read-only under technical details', () => {
     const profile = deSettings.legalEntities.profile
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)

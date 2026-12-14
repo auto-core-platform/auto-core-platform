@@ -29,7 +29,7 @@ export function PurchaseBillTaxCells({ line, onChange }: Props) {
           value={line.taxRate}
           onChange={(event) => onChange({ taxRate: Number(event.target.value) })}
         >
-          {taxRateOptions(line.taxRate).map((rate) => (
+          {taxRateOptions(line.taxRate, line.taxCode).map((rate) => (
             <option key={rate} value={rate}>
               {rate} %
             </option>

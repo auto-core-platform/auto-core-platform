@@ -71,6 +71,8 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskState: 'workOrder.taskState',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workshopPartRequestAssign: 'workshopPartRequest.assign',
+  workshopPartRequestCancel: 'workshopPartRequest.cancel',
+  workshopPartLineIssue: 'workshopPartLine.issue',
   workOrderReschedule: 'workOrder.reschedule',
   workOrderPlanAppointment: 'workOrder.planAppointment',
   workOrderUndoNotes: 'workOrder.undoNotes',
@@ -158,6 +160,7 @@ export const ENTITY_ACTION_IDS = {
   inventoryCountFinish: 'inventoryCount.finish',
   inventoryCountPost: 'inventoryCount.post',
   inventoryCountPrint: 'inventoryCount.print',
+  inventoryCountExport: 'inventoryCount.export',
   inventoryCountCancel: 'inventoryCount.cancel',
   inventoryCountAddLine: 'inventoryCount.addLine',
   inventoryCountCancelCompleted: 'inventoryCount.cancelCompleted',
@@ -213,6 +216,7 @@ export const ENTITY_ACTION_IDS = {
   purchaseInvoiceRecordPayment: 'purchaseInvoice.recordPayment',
   purchaseInvoiceCancelPayment: 'purchaseInvoice.cancelPayment',
   purchaseInvoiceCancel: 'purchaseInvoice.cancel',
+  purchaseInvoicePostDraft: 'purchaseInvoice.postDraft',
   purchaseInvoiceCopyAsDraft: 'purchaseInvoice.copyAsDraft',
   savedViewOpen: 'savedView.open',
   savedViewRename: 'savedView.rename',
@@ -235,6 +239,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceBacklogRetry: 'invoiceBacklog.retry',
   salesOrderLineReleasePicks: 'salesOrder.line.releasePicks',
   bankStatementUpload: 'bankStatement.upload',
+  bankAccountingOpen: 'bankAccounting.open',
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
@@ -248,6 +253,8 @@ export const ENTITY_ACTION_IDS = {
   hrLeavePreviousYear: 'hrLeave.previousYear',
   hrLeaveNextYear: 'hrLeave.nextYear',
   hrLeaveCancel: 'hrLeave.cancel',
+  hrLeaveApprove: 'hrLeave.approve',
+  hrLeaveReject: 'hrLeave.reject',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -337,6 +344,8 @@ export type EntityActionConfirmReason = {
   label: string
   placeholder?: string
   maxLength: number
+  /** The confirm button stays disabled until the field has text. */
+  required?: boolean
 }
 
 export type EntityActionRunInput = { reason?: string }

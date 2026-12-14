@@ -39,11 +39,21 @@ export function plannerBayFilter(
 export function plannerOrderFilter(
   range: PlannerRange,
   bayId?: string,
+  /** Pass "now" to also load floor orders whose planned end has passed; they hold their bay until closing (AUT-2409). */
+  overdueAt?: Date,
 ): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'bay_id' | 'OR'> {
   return {
     status: { in: ACTIVE_STATUSES },
     bay_id: bayId ? bayId : { not: null },
     OR: [
+      ...(overdueAt
+        ? [
+            {
+              scheduled_end_at: { lte: overdueAt },
+              status: { in: FLOOR_STATUSES },
+            },
+          ]
+        : []),
       {
         scheduled_start_at: { lt: range.to },
         scheduled_end_at: { gt: range.from },

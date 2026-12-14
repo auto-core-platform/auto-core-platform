@@ -1340,6 +1340,51 @@ describe('VehicleSalePage reserved vehicle', () => {
   })
 })
 
+describe('VehicleSalePage new and demo vehicles', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  function renderDirectLink(inventoryRole: string) {
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: { ...stockVehicle, inventory_role: inventoryRole } })
+    return render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/new?vehicleId=vehicle-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each(['NEW', 'DEMO'])('WHEN a %s vehicle is opened by direct link THEN the sale page explains it and never autosaves', async (role) => {
+    renderDirectLink(role)
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.salePriceGross), { target: { value: '15000' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750)
+    })
+
+    expect(screen.getByTestId('sale-unsupported-role')).toHaveTextContent(deVehicleStock.sale.unsupportedRole.title)
+    expect(screen.getByTestId('sale-unsupported-role')).toHaveTextContent(deVehicleStock.sale.unsupportedRole.body)
+    expect(createSale).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a used vehicle is opened THEN no notice is shown', () => {
+    renderDirectLink('USED')
+
+    expect(screen.queryByTestId('sale-unsupported-role')).not.toBeInTheDocument()
+  })
+})
+
 describe('VehicleSalePage listing price prefill', () => {
   const listing = { price_display: { price_gross_eur: 24990 } }
 

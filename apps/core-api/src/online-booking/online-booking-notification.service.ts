@@ -61,7 +61,7 @@ type RequestRow = Prisma.WorkshopBookingRequestGetPayload<{
   select: typeof REQUEST_SELECT;
 }>;
 
-function joinAddress(parts: Array<string | null>): string | null {
+export function joinAddress(parts: Array<string | null>): string | null {
   const [street, zip, city] = parts.map((part) => part?.trim() ?? '');
   const place = [zip, city].filter(Boolean).join(' ');
   const line = [street, place].filter(Boolean).join(', ');

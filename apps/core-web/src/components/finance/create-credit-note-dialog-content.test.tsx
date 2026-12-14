@@ -139,3 +139,67 @@ describe('CreateCreditNoteDialog required reason and quantities (AUT-1346)', () 
     expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
 })
+
+describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  const amountInvoice = {
+    ...invoice,
+    items: [{ id: 'item-1', description: 'Anhängerkupplung', unit_price: '890.00', tax_rate: 20 }],
+  } as unknown as Invoice
+  const context = {
+    remainingLines: [
+      {
+        originalItemId: 'item-1',
+        remainingQuantity: '1.000',
+        remainingNet: '890.00',
+        remainingTax: '178.00',
+        remainingGross: '1068.00',
+      },
+    ],
+  }
+
+  async function openAmountMode() {
+    mocks.creditContext = context
+    renderDialog(amountInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Kulanz Montage' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
+    return screen.findByRole('textbox', { name: /Anhängerkupplung/ })
+  }
+
+  it('WHEN no amount is entered THEN an inline alert is shown and nothing is sent', async () => {
+    await openAmountMode()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    expect((await screen.findAllByText(deFinance.creditNotes.createDialog.toast.amountRequired)).length).toBeGreaterThan(0)
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN no line has an open amount THEN the empty state is shown', async () => {
+    mocks.creditContext = {
+      remainingLines: [{ ...context.remainingLines[0], remainingNet: '0.00', remainingQuantity: '0.000' }],
+    }
+    renderDialog(amountInvoice)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
+
+    expect(await screen.findByText(deFinance.creditNotes.createDialog.noAmountLines)).toBeVisible()
+  })
+
+  it('WHEN a line was reduced by 100 percent THEN quantity mode no longer lists it', async () => {
+    mocks.creditContext = {
+      remainingLines: [{ ...context.remainingLines[0], remainingNet: '0.00', remainingTax: '0.00', remainingGross: '0.00' }],
+    }
+    renderDialog(amountInvoice)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }))
+
+    expect(await screen.findByText(deFinance.creditNotes.createDialog.noPartialLines)).toBeVisible()
+  })
+})

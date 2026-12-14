@@ -122,12 +122,18 @@ export class WorkshopIntakeService {
     return normalizeWorkshopOrder(order);
   }
 
-  async createAtSite(dto: CreateWorkshopOrderDto, siteId: string) {
+  async createAtSite(
+    dto: CreateWorkshopOrderDto,
+    siteId: string,
+    requireCompleteCustomer = true,
+  ) {
     const order = await executeCreateWorkshopOrder(
       this.getServices(),
       dto,
       (tx) => this.generateOrderNumber(tx),
       siteId,
+      false,
+      requireCompleteCustomer,
     );
     return normalizeWorkshopOrder(order);
   }

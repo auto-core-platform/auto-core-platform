@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -46,6 +45,10 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import {
+  lastClockedDatesByEmployee,
+  targetDatesFor,
+} from './workshop-kpi-target-dates.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
@@ -452,6 +455,7 @@ function addAvailableMinutes(
   >,
   dates: string[],
   attendance: KpiAttendanceIndex | null,
+  lastClockedDates: ReadonlyMap<string, string>,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -460,9 +464,9 @@ function addAvailableMinutes(
   );
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
-    // Inactive mechanics have no target hours; they appear only via bookings/revenue.
-    if (!employee.is_active) continue;
-    for (const date of dates) {
+    // Inactive mechanics keep target hours only up to their last clocked day, so target and booked hours cover the same days.
+    const lastClocked = lastClockedDates.get(employee.id);
+    for (const date of targetDatesFor(employee, dates, lastClocked)) {
       const schedule = resolveSchedule(data.schedules, employee.id, date);
       if (!schedule || !schedule.site_id) {
         employeesMissingSite.add(employee.id);
@@ -994,8 +998,13 @@ export class WorkshopKpiReportsService {
     private readonly siteContext: SiteContextService,
   ) {}
 
+  /**
+   * `mechanicDetail` is decided by the caller's permission (route table): without it the report keeps totals
+   * and period rows but carries no per-employee rows, names or running time entries.
+   */
   async getReport(
     query: WorkshopKpiReportQueryDto,
+    options: { mechanicDetail: boolean },
   ): Promise<WorkshopKpiReportResponseDto> {
     const { tenantId, site } = await this.authorizeReportSite(query);
     const dates = enumerateDates(query.from, query.to);
@@ -1026,6 +1035,12 @@ export class WorkshopKpiReportsService {
       canReadAttendance
         ? buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date())
         : null,
+      lastClockedDatesByEmployee(
+        data.closedEntries,
+        rangeStart,
+        rangeEnd,
+        site.timezone,
+      ),
     );
     addClockedHours(
       buckets,
@@ -1066,7 +1081,10 @@ export class WorkshopKpiReportsService {
     const unbilled = loadUnbilledWork(this.prisma, tenantId, query, rangeEnd);
 
     return {
-      data: entries.map((entry) =>
+      data: (options.mechanicDetail || query.groupBy !== 'mechanic'
+        ? entries
+        : []
+      ).map((entry) =>
         withAttendanceAccess(
           rowFromAccumulator(entry, query),
           canReadAttendance,
@@ -1082,10 +1100,9 @@ export class WorkshopKpiReportsService {
           ? { period: periodUnit(query) as string }
           : {}),
         unassigned_mechanic_count: employeesMissingSite.size,
-        unassigned_mechanics: unassignedMechanics(
-          data.employees,
-          employeesMissingSite,
-        ),
+        unassigned_mechanics: options.mechanicDetail
+          ? unassignedMechanics(data.employees, employeesMissingSite)
+          : [],
         unassigned_orders: [...buckets.unassignedOrders.entries()].map(
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
         ),
@@ -1097,17 +1114,11 @@ export class WorkshopKpiReportsService {
       parts_turnover: partsTurnover,
       throughput: await loadThroughput(this.prisma, tenantId, query, site),
       unbilled_work: await unbilled,
-      open_labor_entries: openLaborEntries,
+      open_labor_entries: options.mechanicDetail ? openLaborEntries : [],
     };
   }
 
   private async authorizeReportSite(query: WorkshopKpiReportQueryDto) {
-    const role = this.tenantContext.getAuthenticatedUser()?.role?.toUpperCase();
-    if (!role || !['OWNER', 'ADMIN', 'SALES'].includes(role)) {
-      throw new ForbiddenException(
-        'Workshop KPI reports are not available for this role',
-      );
-    }
     if (query.from > query.to) {
       throw new BadRequestException('from must be on or before to');
     }

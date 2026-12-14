@@ -710,15 +710,61 @@ describe('PurchaseOrderDetail behavior', () => {
       },
     )
 
-    it('does not autosave on a non-draft order', async () => {
-      setPo({ ...draftPurchaseOrder, status: 'SENT' })
-      renderPage()
-      unlockOrder()
-      openEditor()
-      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
-      await advance(1000)
-      expect(updateMutateAsync).not.toHaveBeenCalled()
-    })
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the unlocked order is %s and the quantity changes THEN it is saved with a toast',
+      async (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        unlockOrder()
+        openEditor()
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+        await advance(0)
+        expect(updateMutateAsync).toHaveBeenCalledWith({
+          orderId: 'po-1',
+          itemId: 'item-1',
+          updates: { quantity: 4 },
+        })
+        expect(toast.success).toHaveBeenCalledWith('Menge auf 4 aktualisiert')
+      },
+    )
+
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the unlocked order is %s and the value is typed but not committed THEN nothing is saved',
+      async (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        unlockOrder()
+        openEditor()
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+        await advance(1000)
+        expect(updateMutateAsync).not.toHaveBeenCalled()
+        expect(toast.success).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the unlocked order is %s and the quantity goes below the received amount THEN it is rejected with a hint',
+      async (status) => {
+        setPo({
+          ...draftPurchaseOrder,
+          status,
+          items: [{ ...draftPurchaseOrder.items[0], quantity: 10, quantity_received: 5 }],
+        })
+        renderPage()
+        unlockOrder()
+        fireEvent.click(screen.getByRole('button', { name: '10' }))
+        fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
+        await advance(1000)
+        fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' })
+        await advance(1000)
+        expect(toast.error).toHaveBeenCalledTimes(1)
+        expect(toast.error).toHaveBeenCalledWith(detail.toast.invalidQuantity, {
+          description: 'Menge kann nicht unter 5 (bereits empfangen) reduziert werden',
+        })
+        expect(updateMutateAsync).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('locked after sending', () => {
@@ -1251,22 +1297,51 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     describe('two warehouses at the site', () => {
-      beforeEach(() =>
+      beforeEach(() => {
+        window.localStorage.clear()
         setLocations([
           warehouse('wh-tire', 'WH-TIRE-01', 'Reifenhotel'),
           warehouse('wh-parts', 'WH-VIE-01', 'Teilelager'),
           { id: 'bin-1', code: 'WH-VIE-01-A01', name: 'Bin', type: 'bin' },
-        ]),
-      )
+        ])
+      })
 
-      it('shows an unselected warehouse picker and blocks the receipt until one is chosen', () => {
+      it('ignores a remembered tire hotel and still preselects the general warehouse', () => {
+        window.localStorage.setItem('receive-warehouse:last', 'wh-tire')
+        const dialog = openDialog()
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-VIE-01/)
+      })
+
+      it('preselects the general warehouse, not the tire hotel, and sends it', () => {
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-VIE-01/)
+        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({ warehouseRootId: 'wh-parts' })
+      })
+
+      it('blocks the receipt with a reason while several general warehouses stay unchosen', () => {
+        setLocations([
+          warehouse('wh-a', 'WH-VIE-01', 'Teilelager'),
+          warehouse('wh-b', 'WH-VIE-02', 'Zentrallager'),
+        ])
         const dialog = openDialog()
         expect(dialog.getByText(detail.receiveDialog.warehousePlaceholder)).toBeInTheDocument()
         fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
         const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
         expect(confirm).toBeDisabled()
+        expect(dialog.getByText(detail.receiveDialog.warehouseRequired)).toBeInTheDocument()
         fireEvent.click(confirm)
         expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('marks the tire hotel as special warehouse and keeps it selectable', async () => {
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        fireEvent.click(dialog.getByRole('combobox'))
+        fireEvent.click(await screen.findByRole('option', { name: /WH-TIRE-01.*Spezial-Lager/ }))
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-TIRE-01/)
       })
 
       it('sends the chosen warehouse with the receipt', async () => {

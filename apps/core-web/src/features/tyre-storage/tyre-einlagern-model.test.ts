@@ -81,6 +81,17 @@ describe('firstInvalidStep', () => {
   })
 })
 
+describe('odometer text (AUT-2311)', () => {
+  it.each(['45.3', '1.234,5', 'abc'])('rejects "%s" as storage step input', (odometer) => {
+    expect(firstInvalidStep({ ...draft, odometer }, false)).toBe('storage')
+  })
+
+  it.each(['45.300', '45,300', '45 300', '45300'])('sends 45300 for "%s"', (odometer) => {
+    expect(firstInvalidStep({ ...draft, odometer }, false)).toBeNull()
+    expect(buildCheckInBody({ ...draft, odometer }, { wheels, weightClass: 'UP_TO_3500_KG' }).odometer).toBe(45300)
+  })
+})
+
 describe('request bodies', () => {
   it('builds one create body with the measurement, trimmed text and numeric odometer', () => {
     expect(buildCreateBody(draft, { wheels, weightClass: 'UP_TO_3500_KG' })).toEqual({

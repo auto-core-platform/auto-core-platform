@@ -70,16 +70,16 @@ describe('InvoiceBacklogPanel (AUT-1594)', () => {
   })
 
   it.each([
-    ['sales order', 'SO-2026-4', '/api/sales-orders/so-1/create-invoice', 'inv-9'],
-    ['workshop order', 'WO-2026-0005', '/api/workshop/orders/wo-1/create-invoice', 'inv-7'],
-  ])('creates the invoice for a %s, opens the draft and refreshes the backlog', async (_kind, number, url, invoiceId) => {
+    ['sales order', 'SO-2026-4', '/api/sales-orders/so-1/create-invoice', 'inv-9', '/sales/invoices/inv-9/edit'],
+    ['workshop order', 'WO-2026-0005', '/api/workshop/orders/wo-1/create-invoice', 'inv-7', '/workshop/orders/wo-1'],
+  ])('creates the invoice for a %s, opens its usable page and refreshes the backlog', async (_kind, number, url, invoiceId, target) => {
     fetchMock.mockImplementation((requested) =>
       String(requested).includes('create-invoice') ? json({ id: invoiceId }) : json(backlog),
     )
     renderPanel()
     const row = await screen.findByTestId(`invoice-backlog-row-${number}`)
     fireEvent.click(row.querySelector('button') as HTMLElement)
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(`/sales/invoices/${invoiceId}/edit`))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(target))
     const urls = fetchMock.mock.calls.map(([requested]) => String(requested))
     expect(urls).toContain(url)
     await waitFor(() =>

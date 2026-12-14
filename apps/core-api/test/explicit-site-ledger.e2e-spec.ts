@@ -121,6 +121,10 @@ describe('runWithExplicitSite and ledger principal (AUT-1185)', () => {
 
     const customer = await tenantPrisma().customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Max',
         last_name: 'Mustermann',

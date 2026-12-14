@@ -23,7 +23,7 @@ import {
   hasOverDelivery,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
-  calculateBillTotals,
+  serverBillTotals,
   DEFAULT_TAX_CODE,
   taxDefaultsForVendor,
   type LineTaxDefaults,
@@ -683,6 +683,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [documentTotal, setDocumentTotal] = useState(() =>
     formatDocumentTotalInput(initialData?.document_total),
   )
+  // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
+  const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFile, setDocumentFile] = useState<File | null>(null)
   const [isPosting, setIsPosting] = useState(false)
@@ -706,7 +708,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
       enabled: isEdit,
       save: async (snapshot) => {
         if (!initialData) return
-        await updateMutation.mutateAsync({
+        const saved = (await updateMutation.mutateAsync({
           id: initialData.id,
           payload: buildPurchaseInvoiceMutationPayload(
             snapshot.vendorId,
@@ -718,7 +720,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
             vendorData.selectedVendor,
           ),
           signal: snapshot.signal,
-        })
+        })) as PurchaseInvoice | undefined
+        if (saved?.total_amount != null) setServerInvoice(saved)
       },
     })
 
@@ -774,13 +777,13 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
-  const totalDifference = calculateTotalDifference(documentTotal, totals.grandTotal)
+  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+  const totalDifference = totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     invoiceDate,
     vendor: vendorData.selectedVendor,
-    grossTotal: totals.grandTotal,
+    grossTotal: totals?.grandTotal ?? 0,
   })
 
   const handleVendorChange = (nextVendorId: string) => {

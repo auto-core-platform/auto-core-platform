@@ -139,23 +139,27 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
-  'CreditNotesController.updateDraft': op('credit_note.edit', ADMINS, 'site', [
-    'document_site',
-    'business_state',
-  ]),
-  'CreditNotesController.finalize': op('credit_note.finalize', ADMINS, 'site', [
-    'document_site',
-    'fiscal_lock',
-    'business_state',
-  ]),
-  'CreditNotesController.void': op('credit_note.void', ADMINS, 'site', [
-    'document_site',
-    'fiscal_lock',
-    'business_state',
-  ]),
+  'CreditNotesController.updateDraft': op(
+    'credit_note.edit',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'CreditNotesController.finalize': op(
+    'credit_note.finalize',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'CreditNotesController.void': op(
+    'credit_note.void',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'CreditNotesController.generatePdf': op(
     'credit_note.pdf.generate',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -167,7 +171,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'InvoiceCreditNotesController.createFromInvoice': op(
     'credit_note.create',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
@@ -239,6 +243,11 @@ export const SALES_OPERATIONS: OperationTable = {
   'FinanceController.getRevenueGroups': op(
     'finance.revenue_group.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'FinanceController.getRevenueGroupTaxRates': op(
+    'finance.revenue_group.create',
+    BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.createRevenueGroup': op(
@@ -320,6 +329,11 @@ export const SALES_OPERATIONS: OperationTable = {
   'LegacyOpenItemController.customerSummary': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOverdueFlag': op(
+    'legacy_open_item.flag.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
   'LegacyOpenItemController.exportCsv': op(
@@ -471,55 +485,77 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'BankReconciliationController.listSuggestions': op(
     'bank_reconciliation.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'BankReconciliationController.searchCandidates': op(
     'bank_reconciliation.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'BankReconciliationController.confirm': op(
     'bank_reconciliation.manage',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'BankReconciliationController.undo': op(
     'bank_reconciliation.manage',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
     'bank_reconciliation.manage',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'BankReconciliationController.importStatement': op(
     'bank_reconciliation.import',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'BankReconciliationController.listTransactions': op(
     'bank_reconciliation.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'BankReconciliationController.transactionSummary': op(
     'bank_reconciliation.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'BankReconciliationController.listImports': op(
     'bank_reconciliation.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'BankReconciliationController.listImportAccounts': op(
     'bank_reconciliation.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.markHandled': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.createExport': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.listExports': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.downloadExport': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
 };

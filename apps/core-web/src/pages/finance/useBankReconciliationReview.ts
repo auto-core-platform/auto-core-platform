@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
+import { Check, EyeOff, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -360,6 +360,7 @@ function useBankReconciliationPalette(params: {
   onUndo: () => void
   onUndoAllocation: (allocation: BankTransactionAllocation) => void
   onUpload: () => void
+  onOpenAccounting: () => void
 }) {
   const { t } = useTranslation('finance')
   const {
@@ -374,6 +375,7 @@ function useBankReconciliationPalette(params: {
     onUndo,
     onUndoAllocation,
     onUpload,
+    onOpenAccounting,
   } = params
 
   useEffect(() => {
@@ -401,10 +403,13 @@ function useBankReconciliationPalette(params: {
         onSelect: () => onUndoAllocation(allocation),
       })),
       { id: ENTITY_ACTION_IDS.bankStatementUpload, label: t('bankReconciliation.uploadStatement'), description: '', icon: Upload, onSelect: onUpload },
+      ...(canManageReconciliation
+        ? [{ id: ENTITY_ACTION_IDS.bankAccountingOpen, label: t('bankReconciliation.accounting.open'), description: '', icon: FileSpreadsheet, onSelect: onOpenAccounting }]
+        : []),
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -817,7 +822,7 @@ function useDetailSheetState(
   return { detailOpen, detailHidden: compact && !detailOpen, selectTx, closeDetail }
 }
 
-export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean) {
+export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
   const { statusFilter, setStatusFilter } = useBankStatusFilter(resetSelection)
@@ -898,6 +903,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     onIgnore: mutations.requestIgnore,
     onUndo: requestUndoConfirmation,
     onUpload: onTriggerUpload,
+    onOpenAccounting,
   })
 
   return {

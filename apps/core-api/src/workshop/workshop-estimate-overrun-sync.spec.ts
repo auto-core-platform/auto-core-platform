@@ -3,12 +3,14 @@ import {
   AuditActorType,
   AuditLogAction,
   Prisma,
+  ShopSuppliesBase,
   WorkshopLineItemType,
 } from '@prisma/client';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import {
+  evaluateOverrun,
   recordFirstDetection,
   syncWorkshopEstimateOverrunAfterWrite,
 } from './workshop-estimate-overrun-sync.js';
@@ -59,6 +61,7 @@ function prismaStub() {
     },
     workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
     $transaction: jest.fn(
       async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
@@ -476,5 +479,153 @@ describe('recordFirstDetection', () => {
       recordFirstDetection(prisma, 'tenant-1', 'version-1', WARNING),
     ).rejects.toThrow('not readable');
     expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528)', () => {
+  const SUPPLIES = {
+    percent: new Prisma.Decimal('5'),
+    base: ShopSuppliesBase.BOTH,
+    cap_net: null,
+    revenue_group: null,
+  };
+  const order = {
+    tasks: [
+      {
+        id: 't',
+        line_items: [
+          { ...LABOR_LINE, gross_unit_price: null, package_version_id: null },
+        ],
+      },
+    ],
+  } as never;
+  const baseline = (
+    lines: Array<{ source_line_id: string }>,
+    total: string,
+    documentAmounts = true,
+  ) => ({
+    snapshot: {
+      totals: {
+        total_gross: total,
+        ...(documentAmounts ? { document_amounts: true } : {}),
+      },
+      lines,
+    },
+  });
+
+  it('adds no warning and no extra total when the approved version has no shop supplies line', () => {
+    const { warning, currentGross } = evaluateOverrun(
+      baseline([{ source_line_id: 'line-1' }], '120.00'),
+      order,
+      '15',
+      SUPPLIES,
+    );
+    expect(warning).toBeNull();
+    expect(currentGross.toFixed(2)).toBe('120.00');
+  });
+
+  it('keeps the unchanged approved total at deviation 0: current equals approved', () => {
+    const { currentGross } = evaluateOverrun(
+      baseline([{ source_line_id: 'line-1' }], '120.00'),
+      order,
+      '15',
+      null,
+    );
+    expect(currentGross.toFixed(2)).toBe('120.00');
+  });
+
+  it('includes shop supplies when the approved version has them', () => {
+    const { warning, currentGross } = evaluateOverrun(
+      baseline(
+        [{ source_line_id: 'line-1' }, { source_line_id: 'shop-supplies' }],
+        '126.00',
+      ),
+      order,
+      '15',
+      SUPPLIES,
+    );
+    expect(warning).toBeNull();
+    expect(currentGross.toFixed(2)).toBe('126.00');
+  });
+
+  it('counts the rounding row in the current total like the approved total does', () => {
+    const grossOrder = {
+      tasks: [
+        {
+          id: 't',
+          line_items: [
+            {
+              ...LABOR_LINE,
+              id: 'a',
+              quantity: new Prisma.Decimal('2'),
+              unit_price: new Prisma.Decimal('89.99'),
+              gross_unit_price: null,
+              package_version_id: null,
+            },
+            {
+              ...LABOR_LINE,
+              id: 'b',
+              type: WorkshopLineItemType.PART,
+              quantity: new Prisma.Decimal('3'),
+              unit_price: new Prisma.Decimal('12.35'),
+              gross_unit_price: null,
+              package_version_id: null,
+            },
+            {
+              ...LABOR_LINE,
+              id: 'c',
+              type: WorkshopLineItemType.FEE,
+              unit_price: new Prisma.Decimal('8.33'),
+              gross_unit_price: new Prisma.Decimal('9.99'),
+              package_version_id: null,
+            },
+          ],
+        },
+      ],
+    } as never;
+    const { warning, currentGross } = evaluateOverrun(
+      baseline(
+        [
+          { source_line_id: 'a' },
+          { source_line_id: 'b' },
+          { source_line_id: 'c' },
+        ],
+        '270.42',
+      ),
+      grossOrder,
+      '15',
+      null,
+    );
+    expect(warning).toBeNull();
+    expect(currentGross.toFixed(2)).toBe('270.42');
+  });
+
+  it('compares a version from before the shared calculation with the old line sum, so a settled overrun stays settled', () => {
+    const grossOrder = {
+      tasks: [
+        {
+          id: 't',
+          line_items: [
+            {
+              ...LABOR_LINE,
+              id: 'fee',
+              type: WorkshopLineItemType.FEE,
+              unit_price: new Prisma.Decimal('8.33'),
+              gross_unit_price: new Prisma.Decimal('9.99'),
+              package_version_id: null,
+            },
+          ],
+        },
+      ],
+    } as never;
+    // Old sum: 8,33 + 1,67 = 10,00 (the amount stored as "notified" back then), not the new 9,99 / 9,98 total.
+    const { warning, currentGross } = evaluateOverrun(
+      baseline([{ source_line_id: 'fee' }], '10.00', false),
+      grossOrder,
+      '15',
+      SUPPLIES,
+    );
+    expect(warning).toBeNull();
+    expect(currentGross.toFixed(2)).toBe('10.00');
   });
 });

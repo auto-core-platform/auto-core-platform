@@ -44,6 +44,7 @@ const all: [string, Handler][] = [
   ['getSettings', proto.getSettings],
   ['listCostBearerPayers', proto.listCostBearerPayers],
   ['getRevenueGroups', proto.getRevenueGroups],
+  ['getRevenueGroupTaxRates', proto.getRevenueGroupTaxRates],
   ['getRevenueAnalytics', proto.getRevenueAnalytics],
 ];
 
@@ -86,6 +87,24 @@ describe('FinanceController role matrix (AUT-2173)', () => {
       ForbiddenException,
     );
   });
+
+  it.each(['ACCOUNTING', 'SALES', 'ADMIN'])(
+    '%s may read the allowed revenue group tax rates (AUT-2277)',
+    async (role) => {
+      const { guard, context } = guardFor(role, proto.getRevenueGroupTaxRates);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    },
+  );
+
+  it.each(['TECH', 'DEMO'])(
+    '%s is denied the allowed revenue group tax rates (AUT-2277)',
+    async (role) => {
+      const { guard, context } = guardFor(role, proto.getRevenueGroupTaxRates);
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 
   it('ACCOUNTING may read revenue groups', async () => {
     const { guard, context } = guardFor('ACCOUNTING', proto.getRevenueGroups);
