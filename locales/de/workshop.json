@@ -2684,6 +2684,7 @@
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",
+    "rounding": "Rundung",
     "totalGross": "Summe brutto",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",

@@ -15257,7 +15257,7 @@ export interface components {
             description: string;
             quantity: string;
             unit_price: string;
-            gross_unit_price?: Record<string, never> | null;
+            gross_unit_price?: string | null;
             tax_rate: string;
             net: string;
             tax: string;

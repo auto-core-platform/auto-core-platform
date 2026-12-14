@@ -163,6 +163,31 @@ export function buildWorkshopEstimateLines(
   });
 }
 
+/**
+ * The lines of the order now, to compare with an approved baseline. A baseline from before the shop supplies line
+ * existed (ADR-0025: sent versions stay unchanged) has none, so the surcharge is left out then: like with like,
+ * otherwise every approved estimate of such a tenant would look as if it had new work.
+ */
+export function buildWorkshopEstimateLinesForBaseline(
+  sources: EstimateSourceLine[],
+  baselineLines: ReadonlyArray<{ source_line_id: string }>,
+  shopSupplies: ShopSuppliesSettings | null,
+): WorkshopEstimateLine[] {
+  return buildWorkshopEstimateLines(
+    sources,
+    undefined,
+    baselineHasShopSupplies(baselineLines) ? shopSupplies : null,
+  );
+}
+
+export function baselineHasShopSupplies(
+  baselineLines: ReadonlyArray<{ source_line_id: string }>,
+): boolean {
+  return baselineLines.some(
+    (line) => line.source_line_id === ESTIMATE_SHOP_SUPPLIES_LINE_ID,
+  );
+}
+
 function isPackageTextLine(line: EstimateSourceLine): boolean {
   return (
     line.type === WorkshopLineItemType.FEE &&

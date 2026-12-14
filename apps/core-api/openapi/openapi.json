@@ -50464,7 +50464,7 @@
             "type": "string"
           },
           "gross_unit_price": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "tax_rate": {

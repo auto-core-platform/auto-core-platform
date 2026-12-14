@@ -177,6 +177,12 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
           <dt>{t('publicEstimateApproval.tax')}</dt>
           <dd className='tabular-nums'>{formatMoney(totals.total_tax)}</dd>
         </div>
+        {showGross && totals.rounding_amount && (
+          <div className='flex justify-between gap-3'>
+            <dt>{t('publicEstimateApproval.rounding')}</dt>
+            <dd className='tabular-nums'>{formatMoney(totals.rounding_amount)}</dd>
+          </div>
+        )}
         <div className='flex justify-between gap-3 text-base font-semibold'>
           <dt>{t('publicEstimateApproval.totalGross')}</dt>
           <dd className='tabular-nums'>{formatMoney(totals.total_gross)}</dd>

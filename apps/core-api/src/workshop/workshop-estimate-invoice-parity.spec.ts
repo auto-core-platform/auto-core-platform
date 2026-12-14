@@ -1,6 +1,7 @@
 import { Prisma, ShopSuppliesBase, WorkshopLineItemType } from '@prisma/client';
 import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import { calculateInvoiceTotals } from '../invoices/invoice-creation.helpers.js';
+import { computeStandardInvoiceBilledLineAmounts } from '../invoices/invoice-snapshot-v2.js';
 import { withShopSupplies } from '../invoices/shop-supplies.helpers.js';
 import {
   buildWorkshopEstimateLines,
@@ -75,6 +76,41 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
     expect(totals.total_tax).toBe(invoice.totalTax.toFixed(2));
     expect(totals.total_gross).toBe(invoice.totalGross.toFixed(2));
     expect(totals.total_gross).toBe('270.42');
+  });
+
+  it('gives every line the same net as the invoice line, and the same tax where no gross price is set', () => {
+    const lines = buildWorkshopEstimateLines(QA_LINES);
+    const invoiceLines = computeStandardInvoiceBilledLineAmounts(
+      QA_LINES.map((line) => ({
+        id: line.id,
+        quantity: line.quantity,
+        unitPrice: line.unit_price,
+        grossUnitPrice: line.gross_unit_price ?? null,
+        taxRate: D('20'),
+        lineDiscountType: null,
+        lineDiscountValue: null,
+      })),
+      null,
+      null,
+    );
+    for (const line of lines) {
+      const onInvoice = invoiceLines.get(line.source_line_id);
+      expect(line.net).toBe(onInvoice?.net.toFixed(2));
+      if (!line.gross_unit_price) {
+        expect(line.tax).toBe(onInvoice?.tax.toFixed(2));
+        expect(line.gross).toBe(onInvoice?.net.add(onInvoice.tax).toFixed(2));
+      }
+    }
+    // A gross-priced line shows its gross price (AUT-2528 scenario 1); the invoice's net + VAT of that line is 10,00,
+    // and the document rounding row carries the difference on both documents.
+    const fee = lines[2];
+    expect(fee.gross).toBe('9.99');
+    expect(
+      invoiceLines
+        .get('fee')
+        ?.net.add(invoiceLines.get('fee')?.tax ?? 0)
+        .toFixed(2),
+    ).toBe('10.00');
   });
 
   it('shown lines plus the rounding row add up to the total (270,43 vs 270,44 case)', () => {

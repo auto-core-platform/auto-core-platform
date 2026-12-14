@@ -263,7 +263,7 @@ export class WorkshopEstimateLineDto {
   @ApiProperty()
   unit_price!: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   gross_unit_price?: string | null;
 
   @ApiProperty()

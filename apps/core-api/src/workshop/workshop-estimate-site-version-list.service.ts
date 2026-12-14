@@ -56,6 +56,7 @@ export class WorkshopEstimateSiteVersionListService {
       page.rows,
       await readOverrunThresholdPct(this.prisma, scope.tenantId),
       await loadShopSuppliesSettings(this.prisma, scope.tenantId, scope.siteId),
+      this.prisma.workshopEstimateVersion,
     );
     return { ...page, deviations };
   }

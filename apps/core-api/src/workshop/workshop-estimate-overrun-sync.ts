@@ -5,22 +5,22 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
 import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
 import {
-  buildWorkshopEstimateLines,
+  buildWorkshopEstimateLinesForBaseline,
+  buildWorkshopEstimateTotals,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
-
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
 
 const logger = new Logger('WorkshopEstimateOverrunSync');
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
@@ -119,20 +119,23 @@ export function evaluateOverrun(
   currentGross: Prisma.Decimal;
 } {
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
-  const currentLines = buildWorkshopEstimateLines(
+  const currentLines = buildWorkshopEstimateLinesForBaseline(
     collectEstimateSourceLines(order.tasks),
-    undefined,
+    snapshot.lines,
     shopSupplies,
   );
+  const currentTotalGross =
+    buildWorkshopEstimateTotals(currentLines).total_gross;
   const warning = computeWorkshopEstimateOverrun({
     approved: {
       total_gross: snapshot.totals.total_gross,
       lines: snapshot.lines,
     },
     currentLines,
+    currentTotalGross,
     thresholdPct,
   });
-  return { warning, currentGross: sumGross(currentLines) };
+  return { warning, currentGross: new Prisma.Decimal(currentTotalGross) };
 }
 
 /**
@@ -171,13 +174,6 @@ export async function readOverrunThresholdPct(
   return (
     settings?.estimate_overrun_threshold_pct.toFixed(2) ??
     DEFAULT_OVERRUN_THRESHOLD_PCT
-  );
-}
-
-function sumGross(lines: Array<{ gross: string }>): Prisma.Decimal {
-  return lines.reduce(
-    (sum, line) => sum.add(new Prisma.Decimal(line.gross)),
-    new Prisma.Decimal(0),
   );
 }
 

@@ -120,6 +120,7 @@ export class WorkshopEstimateListService {
                 found.map((row) => mapEstimateVersionListRow(row, now)),
                 thresholdPct,
                 await loadShopSuppliesSettings(this.prisma, tenantId, siteId),
+                tx.workshopEstimateVersion,
               );
               for (const [id, deviation] of pageDeviations) {
                 deviations.set(id, deviation);

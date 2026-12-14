@@ -9,6 +9,7 @@ import type {
 import { isCustomerEstimateSendEnabled } from './workshop-estimate.constants.js';
 import {
   buildWorkshopEstimateLines,
+  buildWorkshopEstimateLinesForBaseline,
   buildWorkshopEstimateTotals,
   collectEstimateCustomerSendBlockers,
   collectEstimateSourceLines,
@@ -89,17 +90,22 @@ export async function readWorkshopEstimate(
     DEFAULT_OVERRUN_THRESHOLD_PCT;
   const approvedSnapshot = approved?.snapshot as unknown as
     WorkshopEstimateSnapshot | null | undefined;
+  const currentLines = approvedSnapshot
+    ? buildWorkshopEstimateLinesForBaseline(
+        collectEstimateSourceLines(order.tasks),
+        approvedSnapshot.lines,
+        shopSupplies,
+      )
+    : [];
   const warning: WorkshopEstimateOverrunWarning | null = approvedSnapshot
     ? computeWorkshopEstimateOverrun({
         approved: {
           total_gross: approvedSnapshot.totals.total_gross,
           lines: approvedSnapshot.lines,
         },
-        currentLines: buildWorkshopEstimateLines(
-          collectEstimateSourceLines(order.tasks),
-          undefined,
-          shopSupplies,
-        ),
+        currentLines,
+        currentTotalGross:
+          buildWorkshopEstimateTotals(currentLines).total_gross,
         thresholdPct,
       })
     : null;

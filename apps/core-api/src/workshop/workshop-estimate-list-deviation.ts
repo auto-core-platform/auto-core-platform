@@ -6,6 +6,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildWorkshopEstimateLines,
+  buildWorkshopEstimateLinesForBaseline,
   buildWorkshopEstimateTotals,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
@@ -113,6 +114,33 @@ export function computeEstimateDeviation(params: {
   };
 }
 
+/** Reads the snapshot lines of the approved versions of a page. */
+export type VersionSnapshotReader = {
+  findMany: (args: {
+    where: { id: { in: string[] } };
+    select: { id: true; snapshot: true };
+  }) => Promise<Array<{ id: string; snapshot: Prisma.JsonValue }>>;
+};
+
+async function loadBaselineLines(
+  versions: VersionSnapshotReader | undefined,
+  approved: SiteEstimateVersionListRow[],
+): Promise<Map<string, Array<{ source_line_id: string }>>> {
+  const result = new Map<string, Array<{ source_line_id: string }>>();
+  if (!versions || approved.length === 0) return result;
+  const found = await versions.findMany({
+    where: { id: { in: approved.map((row) => row.id) } },
+    select: { id: true, snapshot: true },
+  });
+  for (const version of found) {
+    const lines = (
+      version.snapshot as { lines?: Array<{ source_line_id: string }> } | null
+    )?.lines;
+    if (lines) result.set(version.id, lines);
+  }
+  return result;
+}
+
 /**
  * Deviation per approved row of one page: one order read for the page, in the tenant and site of the list.
  * Rows that are not approved get no entry.
@@ -123,6 +151,7 @@ export async function loadEstimateDeviations(
   rows: SiteEstimateVersionListRow[],
   thresholdPct: string,
   shopSupplies: ShopSuppliesSettings | null = null,
+  versions?: VersionSnapshotReader,
 ): Promise<Map<string, EstimateListDeviation>> {
   const approved = rows.filter(
     (row) => row.status === WorkshopEstimateStatus.APPROVED && row.total_gross,
@@ -135,6 +164,7 @@ export async function loadEstimateDeviations(
   if (relevant.length === 0) {
     return result;
   }
+  const baselineLines = await loadBaselineLines(versions, approved);
   const orderRows = await orders.findMany({
     where: {
       tenant_id: scope.tenantId,
@@ -167,13 +197,15 @@ export async function loadEstimateDeviations(
       order.status === WorkshopOrderStatus.INVOICED
     )
       continue;
-    const currentGross = buildWorkshopEstimateLines(
-      collectEstimateSourceLines(order.tasks),
-      undefined,
-      shopSupplies,
-    ).reduce(
-      (sum, line) => sum.add(toMoney(line.gross)),
-      new Prisma.Decimal(0),
+    // Like with like: a baseline from before the shop supplies line has none (ADR-0025), so none is added now.
+    const currentGross = toMoney(
+      buildWorkshopEstimateTotals(
+        buildWorkshopEstimateLinesForBaseline(
+          collectEstimateSourceLines(order.tasks),
+          baselineLines.get(row.id) ?? [],
+          shopSupplies,
+        ),
+      ).total_gross,
     );
     result.set(
       row.id,
