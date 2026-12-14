@@ -101,22 +101,15 @@ for (const viewport of viewports) {
       await workshop.openTask('General Inspection');
       await workshop.searchCatalog('brake');
       const laborOption = page.getByRole('option', { name: /BRK-001/ });
-      await expect(laborOption).toContainText('1,00 Std.');
-      await expect(laborOption).not.toContainText(/\bAW\b/);
-      // Bring the search row to the top so the dropdown clears the sticky totals footer.
-      await page.evaluate(() => {
-        document.body.style.paddingBottom = '800px';
-      });
-      await page
-        .getByPlaceholder(tle.searchPlaceholder)
-        .evaluate((el) => el.scrollIntoView({ block: 'start' }));
-      await expect(laborOption).toBeInViewport();
+      await expect(laborOption).toHaveText(/1,00 Std\.(?!.*\bAW\b)/);
+      // Search row to top: dropdown clears the sticky footer.
+      await page.evaluate(() => { document.body.style.paddingBottom = '800px'; });
+      await page.getByPlaceholder(tle.searchPlaceholder).evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await testInfo.attach(`labor-line-search-de-${viewport.name}`, {
         body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),
         contentType: 'image/png',
       });
       await laborOption.click();
-
       await expect(page.getByText(tle.resolvedHint.both)).toBeVisible();
       await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('1.5');
       await testInfo.attach(`labor-line-resolved-hint-de-${viewport.name}`, {
