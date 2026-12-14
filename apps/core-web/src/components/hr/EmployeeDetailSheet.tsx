@@ -26,8 +26,6 @@ type EmployeeDetailSheetProps = {
   canEdit: boolean
   /** Name, role, language, active and order need `employee.update`; hire date and leave need HR edit access. */
   canEditMaster: boolean
-  /** Login account also needs the member list (`member.read`). */
-  canEditAccount: boolean
   accounts: ReturnType<typeof useEmployeeAccounts>
   accountError: string | null
   masterSaving: boolean
@@ -74,7 +72,6 @@ function EmployeeDetailSections({
   employee,
   canEdit,
   canEditMaster,
-  canEditAccount,
   accounts,
   accountError,
   masterSaving,
@@ -109,7 +106,6 @@ function EmployeeDetailSections({
           employee={employee}
           canEdit={canEditMaster}
           canEditHiredOn={canEdit}
-          canEditAccount={canEditAccount}
           saving={masterSaving}
           accounts={accounts}
           accountError={accountError}
@@ -184,7 +180,7 @@ export function EmployeeDetailSheet({ open, onOpenChange, employee, showSetup = 
             <SheetTitle>{t('employees.detailSheet.title')}</SheetTitle>
           </SheetHeader>
 
-          {employee && showSetup ? <EmployeeSetupChecklist canLinkAccount={sectionProps.canEditAccount} /> : null}
+          {employee && showSetup ? <EmployeeSetupChecklist canLinkAccount={sectionProps.canEditMaster && sectionProps.accounts.canRead} /> : null}
 
           {employee ? (
             <EmployeeDetailSections

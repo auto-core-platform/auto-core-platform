@@ -46,5 +46,5 @@ export function useEmployeeAccounts(enabled: boolean) {
   const query = useTenantMembers({ limit: 100, includeInactive: true }, { enabled })
   const members = query.data?.data
   const labels = React.useMemo(() => buildMemberLabelMap(members), [members])
-  return { members, labels, isLoading: query.isLoading, isError: query.isError }
+  return { members, labels, isLoading: query.isLoading, isError: query.isError, canRead: enabled }
 }

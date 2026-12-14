@@ -38,7 +38,7 @@ const employee: Employee = {
   updatedAt: '2024-03-01T00:00:00.000Z',
 }
 
-const accounts = { members: [], labels: new Map(), isLoading: false, isError: false } as never
+const accounts = { members: [], labels: new Map(), isLoading: false, isError: false, canRead: true } as never
 
 function renderSheet(overrides: Partial<Parameters<typeof EmployeeDetailSheet>[0]> = {}) {
   const props = {
@@ -47,7 +47,6 @@ function renderSheet(overrides: Partial<Parameters<typeof EmployeeDetailSheet>[0
     employee,
     canEdit: true,
     canEditMaster: true,
-    canEditAccount: true,
     accounts,
     accountError: null,
     masterSaving: false,
@@ -126,7 +125,7 @@ describe('EmployeeDetailSheet', () => {
   })
 
   it('keeps master data read-only without employee.update but leave stays editable', () => {
-    renderSheet({ canEditMaster: false, canEditAccount: false })
+    renderSheet({ canEditMaster: false })
 
     expect(screen.getByLabelText(deHr.employees.columns.name)).toBeDisabled()
     expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
@@ -134,7 +133,7 @@ describe('EmployeeDetailSheet', () => {
   })
 
   it('lets employee.update without HR edit access change name and role but shows hire date as text', async () => {
-    const { onSaveMaster } = renderSheet({ canEdit: false, canEditMaster: true, canEditAccount: false })
+    const { onSaveMaster } = renderSheet({ canEdit: false, canEditMaster: true })
 
     expect(screen.getByLabelText(deHr.employees.columns.name)).toBeEnabled()
     expect(screen.getByRole('combobox', { name: deHr.employees.columns.role })).toBeEnabled()
@@ -149,7 +148,7 @@ describe('EmployeeDetailSheet', () => {
   })
 
   it('shows master data read-only without edit access', () => {
-    renderSheet({ canEdit: false, canEditMaster: false, canEditAccount: false })
+    renderSheet({ canEdit: false, canEditMaster: false })
 
     expect(screen.getByLabelText(deHr.employees.columns.name)).toBeDisabled()
     expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()

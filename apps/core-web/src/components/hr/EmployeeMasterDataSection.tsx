@@ -48,7 +48,6 @@ type EmployeeMasterDataSectionProps = {
   canEdit: boolean
   /** Hire date is HR data: needs HR edit access on top of `canEdit`. */
   canEditHiredOn: boolean
-  canEditAccount: boolean
   saving: boolean
   accounts: ReturnType<typeof useEmployeeAccounts>
   accountError: string | null
@@ -60,12 +59,35 @@ function languageLabel(code: string, defaultLabel: string): string {
   return code ? formatSourceLanguage(code) : defaultLabel
 }
 
+type HiredOnFieldProps = { canEdit: boolean; value: string; disabled: boolean; onChange: (value: string) => void }
+
+/** Hire date is HR data: an input with HR edit access, plain text otherwise. */
+function HiredOnField({ canEdit, value, disabled, onChange }: HiredOnFieldProps) {
+  if (!canEdit) {
+    return (
+      <p id='employee-edit-hired-on' className='flex min-h-11 items-center text-sm'>
+        {formatDate(value || null)}
+      </p>
+    )
+  }
+  return <DateField id='employee-edit-hired-on' value={value} disabled={disabled} className='h-11' onChange={onChange} />
+}
+
+function MasterSaveButton({ visible, disabled, saving }: { visible: boolean; disabled: boolean; saving: boolean }) {
+  const { t } = useTranslation('hr')
+  if (!visible) return null
+  return (
+    <Button type='submit' disabled={disabled} className='min-h-11'>
+      {saving ? t('employees.createDialog.saving') : t('employees.detailSheet.saveMaster')}
+    </Button>
+  )
+}
+
 /** Name, role, hire date, language and login account: edited as a draft, stored by one button. */
 export function EmployeeMasterDataSection({
   employee,
   canEdit,
   canEditHiredOn,
-  canEditAccount,
   saving,
   accounts,
   accountError,
@@ -120,19 +142,12 @@ export function EmployeeMasterDataSection({
         </div>
         <div className='space-y-1'>
           <Label htmlFor='employee-edit-hired-on'>{t('employees.detailSheet.hireDate')}</Label>
-          {canEditHiredOn ? (
-            <DateField
-              id='employee-edit-hired-on'
-              value={draft.hiredOn}
-              disabled={disabled}
-              className='h-11'
-              onChange={(hiredOn) => patch({ hiredOn })}
-            />
-          ) : (
-            <p id='employee-edit-hired-on' className='flex min-h-11 items-center text-sm'>
-              {formatDate(draft.hiredOn || null)}
-            </p>
-          )}
+          <HiredOnField
+            canEdit={canEditHiredOn}
+            value={draft.hiredOn}
+            disabled={disabled}
+            onChange={(hiredOn) => patch({ hiredOn })}
+          />
         </div>
         <div className='space-y-1 sm:col-span-2'>
           <Label htmlFor='employee-edit-language'>{t('employees.columns.motherLanguage')}</Label>
@@ -201,17 +216,13 @@ export function EmployeeMasterDataSection({
           membersLoading={accounts.isLoading}
           membersFailed={accounts.isError}
           accountLabels={accounts.labels}
-          canEdit={canEditAccount}
+          canEdit={canEdit && accounts.canRead}
           disabled={saving}
           error={accountError}
           onChange={(userId) => patch({ userId })}
         />
       </div>
-      {canEdit ? (
-        <Button type='submit' disabled={!dirty || !sortOrderValid || saving} className='min-h-11'>
-          {saving ? t('employees.createDialog.saving') : t('employees.detailSheet.saveMaster')}
-        </Button>
-      ) : null}
+      <MasterSaveButton visible={canEdit} disabled={!dirty || !sortOrderValid || saving} saving={saving} />
     </form>
   )
 }

@@ -259,8 +259,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const access = useAccess()
   const canUpdateEmployee = can(access, 'employee.update')
   const canDeleteEmployee = can(access, 'employee.delete')
-  const canReadMembers = can(access, 'member.read')
-  const accounts = useEmployeeAccounts(canReadMembers)
+  const accounts = useEmployeeAccounts(can(access, 'member.read'))
   const accountLabels = accounts.labels
   const employees = React.useMemo(
     () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
@@ -732,7 +731,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={canUpdateEmployee}
-        canEditAccount={canUpdateEmployee && canReadMembers}
         accounts={accounts}
         accountError={accountError}
         masterSaving={updateMutation.isPending}
