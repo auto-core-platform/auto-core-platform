@@ -81,6 +81,10 @@ describe('Workshop command (e2e)', () => {
 
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Alex',
         last_name: 'Huber',
@@ -414,6 +418,10 @@ describe('Workshop command (e2e)', () => {
   it('answers customer and vehicle ambiguity inside the same command', async () => {
     const secondCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Birgit',
         last_name: 'Huber',
@@ -694,6 +702,10 @@ describe('Workshop command (e2e)', () => {
     await enableBookingPolicy();
     const secondCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Max',
         last_name: 'Huber',

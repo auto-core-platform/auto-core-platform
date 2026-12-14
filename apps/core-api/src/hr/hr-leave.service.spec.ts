@@ -825,11 +825,16 @@ describe('HrLeaveService', () => {
       const result = await service.cancelLeave('leave-1', dto);
 
       expect(mockPrisma.leaveRequest.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ tenant_id: expect.any(String) }) }),
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: expect.any(String) }),
+        }),
       );
       expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: { status: LeaveRequestStatus.CANCELLED, cancel_reason: expected },
+          data: {
+            status: LeaveRequestStatus.CANCELLED,
+            cancel_reason: expected,
+          },
         }),
       );
       expect(result.cancelReason).toBe(expected);

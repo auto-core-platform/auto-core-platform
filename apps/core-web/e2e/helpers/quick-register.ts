@@ -11,6 +11,9 @@ type OrderIntakeCopy = {
   lastName: string
   email: string
   phone: string
+  street: string
+  zip: string
+  city: string
   odometerPlaceholder: string
   fuelPlaceholder: string
 }
@@ -52,8 +55,11 @@ export async function openIntakeNewVehicleDialog(
   await new AutoCorePage(page, '').navigate('/workshop/intake')
   await page.getByRole('button', { name: openButtonName }).click()
   const dialog = page.getByRole('dialog')
-  for (const [placeholder, value] of Object.entries(values)) {
-    await dialog.getByPlaceholder(placeholder, { exact: true }).fill(value)
+  for (const [name, value] of Object.entries(values)) {
+    // Required customer fields (AUT-2479) carry a visible label; the other fields a placeholder.
+    const byPlaceholder = dialog.getByPlaceholder(name, { exact: true })
+    const field = (await byPlaceholder.count()) > 0 ? byPlaceholder : dialog.getByLabel(name, { exact: true })
+    await field.fill(value)
   }
   return dialog
 }
@@ -67,6 +73,9 @@ export function shopFormValues(copy: OrderIntakeCopy, withEmail: boolean) {
     [copy.yearPlaceholder]: '2012',
     [copy.firstName]: 'Susanne',
     [copy.lastName]: 'Andere',
+    [copy.street]: 'Hauptstraße 1',
+    [copy.zip]: '1010',
+    [copy.city]: 'Wien',
     ...(withEmail ? { [copy.email]: 'max@example.at' } : {}),
     [copy.phone]: '0699 1111111',
     [copy.odometerPlaceholder]: '12000',

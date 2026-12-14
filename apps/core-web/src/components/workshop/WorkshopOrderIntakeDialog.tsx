@@ -46,6 +46,8 @@ import {
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { IntakeBlockedReason, IntakeCustomerCompletion } from './IntakeCustomerCompletion'
+import { useIntakeCustomerIdentity } from './use-intake-customer-identity'
 import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
@@ -146,6 +148,12 @@ export function WorkshopOrderIntakeDialog({
     vehicleCustomer: selectedVehicle?.customer,
     selectedCustomer,
   })
+  const identity = useIntakeCustomerIdentity({
+    activeTab,
+    customerMode,
+    activeCustomer: blockOverride.activeCustomer,
+    newCustomer,
+  })
   // Counts attempts and resets, so a request that finishes after the dialog was reset cannot store its conflict.
   const attemptRef = useRef(0)
   const initialVehicleQuery = useVehicle<ExistingVehicle>(initialVehicleId ?? '')
@@ -207,6 +215,7 @@ export function WorkshopOrderIntakeDialog({
     setNotes('')
     setInternalNote('')
     blockOverride.reset()
+    identity.reset()
     noticeTasks.reset()
     loaner.setRequested(false)
     commitments.reset()
@@ -344,6 +353,7 @@ export function WorkshopOrderIntakeDialog({
     odometer,
     fuelLevel,
     pickerlMode,
+    customerIncomplete: identity.incomplete,
   })
   const pending = createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending
   const submitDisabled = !canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'
@@ -424,6 +434,8 @@ export function WorkshopOrderIntakeDialog({
             </TabsContent>
           </Tabs>
 
+          <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+
           <IntakeOrderFields
             t={t}
             odometerField={
@@ -499,6 +511,7 @@ export function WorkshopOrderIntakeDialog({
             onClick={() => handleCreateOrder(undefined, false, false)}
           />
         </DialogFooter>
+        <IntakeBlockedReason reason={identity.blockedReason} />
           </>
         )}
       </DialogContent>

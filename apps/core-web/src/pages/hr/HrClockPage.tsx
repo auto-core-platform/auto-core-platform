@@ -310,10 +310,10 @@ function ManagerAttendanceSection({
       {
         id: 'actions',
         header: () => <span className='sr-only'>{t('clock.actions')}</span>,
-        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} onAction={setEntryTarget} />,
+        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={selectedEmployeeEvents} onAction={setEntryTarget} />,
       },
     ],
-    [t],
+    [t, selectedEmployeeEvents],
   )
 
   return (
@@ -381,7 +381,7 @@ function ManagerAttendanceSection({
         {...tableState}
       />
 
-      <AttendanceEntryDialog target={entryTarget} timezone={timezone} onClose={() => setEntryTarget(null)} />
+      <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
     </section>
   )
 }

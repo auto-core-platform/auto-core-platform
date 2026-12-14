@@ -63,8 +63,11 @@ export const workshopKeys = {
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.all, 'orders-capped-count', filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
+  partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
-  detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
+  /** Every order detail; an issue or cancel of a part line refreshes them all. */
+  details: () => [...workshopKeys.all, 'order'] as const,
+  detail: (id: string) => [...workshopKeys.details(), id] as const,
   /** Under `pickList()`: every pick, conflict and part-request assignment that invalidates the queue refreshes the Fehlmenge badges too. */
   pickShortages: (orderIds: string[]) => [...workshopKeys.pickList(), 'shortages', ...orderIds] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
@@ -1179,6 +1182,7 @@ export function useAssignBoard() {
 export type RegistrationIntakeDetail = {
   id: string
   state: string
+  appliedCustomerId?: string | null
   failureCode?: string | null
   evidence?: {
     documentKind: string

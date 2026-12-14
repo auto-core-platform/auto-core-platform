@@ -1,4 +1,5 @@
 import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
@@ -14,8 +15,6 @@ const EXPORTABLE_STATUSES: PurchaseInvoiceStatus[] = [
   PurchaseInvoiceStatus.POSTED,
   PurchaseInvoiceStatus.PAID,
 ];
-
-const ACCOUNT_PATTERN = /^[0-9]{1,9}$/;
 
 type PurchaseInvoiceLineFacts = {
   id: string;
@@ -186,7 +185,9 @@ export function collectBlockersForPurchaseInvoice(
       );
     }
   }
-  if (!ACCOUNT_PATTERN.test((invoice.vendor.account_number ?? '').trim())) {
+  if (
+    !ACCOUNT_NUMBER_PATTERN.test((invoice.vendor.account_number ?? '').trim())
+  ) {
     blockers.push(
       blocker(
         invoice,

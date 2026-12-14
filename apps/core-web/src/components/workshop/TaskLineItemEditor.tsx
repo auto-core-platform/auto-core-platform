@@ -23,6 +23,7 @@ import type {
 } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
@@ -55,6 +56,9 @@ export interface TaskLineItem {
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** Part state of the server; with `blocksCompletion` the row offers the next step (issue, cancel, pick). */
+  partExecutionStatus?: string | null
+  blocksCompletion?: boolean
 }
 
 export interface TaskLineItemEditorProps {
@@ -108,6 +112,16 @@ function getEfficiencyBadgeClass(ratio: number) {
     return 'border-success/30 bg-success/15 text-success'
   }
   return 'border-warning/30 bg-warning/15 text-warning'
+}
+
+/** Next step of a part that blocks completing the task (issue, cancel the request, pick). */
+function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
+  if (readOnly || item.type !== 'PART' || !item.blocksCompletion) return null
+  return (
+    <div className='text-xs'>
+      <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+    </div>
+  )
 }
 
 function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string }) {
@@ -505,6 +519,7 @@ export function TaskLineItemEditor({
                       <div className='space-y-1'>
                         <div className='text-muted-foreground'>{item.description}</div>
                         <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+                        <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>
                             <Badge variant='outline' className='text-xs'>

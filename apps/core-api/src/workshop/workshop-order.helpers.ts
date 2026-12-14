@@ -3,10 +3,16 @@ import {
   CostBearer,
   InvoiceStatus,
   Prisma,
+  WorkshopLineItemType,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
+  WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import {
+  listBlockingPartLineIds,
+  type BlockingPartReservationInput,
+} from '../parts-requisition/parts-requisition.helpers.js';
 import { mapWorkshopOrderLoanerBookingSummary } from '../loaner-vehicles/loaner.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
@@ -118,10 +124,9 @@ export function assertOrderEditable(order: {
 }
 
 type LineWithReservations = {
-  parts_reservations?: {
-    quantity_staged: Prisma.Decimal;
+  parts_reservations?: (BlockingPartReservationInput & {
     quantity_consumed: Prisma.Decimal;
-  }[];
+  })[];
 };
 
 type LineWithCatalogItem = {
@@ -133,6 +138,29 @@ function catalogItemFields(line: LineWithCatalogItem) {
   return line.catalog_item
     ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
     : {};
+}
+
+/**
+ * AUT-2404: whether the line keeps its task from being completed. Same predicate as the server gate
+ * (`listBlockingPartLineIds`), so the dialog and the 409 never disagree. Only for part lines with loaded reservations.
+ */
+function blocksCompletionField(
+  line: LineWithReservations & {
+    id: string;
+    type: WorkshopLineItemType;
+    catalog_item_id: string | null;
+    part_execution_status: WorkshopPartLineExecutionStatus | null;
+  },
+) {
+  if (!line.parts_reservations || line.type !== WorkshopLineItemType.PART) {
+    return {};
+  }
+  return {
+    blocksCompletion: listBlockingPartLineIds(
+      [line],
+      line.parts_reservations,
+    ).has(line.id),
+  };
 }
 
 /** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
@@ -180,6 +208,9 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             description: line.description,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
+            ...blocksCompletionField(
+              line as Parameters<typeof blocksCompletionField>[0],
+            ),
             unitPrice: Number(line.unit_price),
             ...(line.gross_unit_price != null
               ? { grossUnitPrice: Number(line.gross_unit_price) }

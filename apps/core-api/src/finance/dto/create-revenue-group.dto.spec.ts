@@ -98,3 +98,61 @@ describe('UpdateRevenueGroupDto (AUT-2169)', () => {
     },
   );
 });
+
+describe('CreateRevenueGroupDto own error codes (AUT-2277)', () => {
+  const issues = async (body: Record<string, unknown>) => {
+    const error = await transform({ ...valid, ...body }).catch(
+      (e: unknown) => e,
+    );
+    return (error as BadRequestException).getResponse?.();
+  };
+
+  it.each([-5, 150, 20.555, 12345, '20,5'])(
+    'rejects tax_rate %s with REVENUE_GROUP_TAX_RATE_INVALID',
+    async (rate) => {
+      expect(await issues({ tax_rate: rate })).toMatchObject({
+        code: 'REVENUE_GROUP_TAX_RATE_INVALID',
+        field_issues: [
+          { field: 'tax_rate', code: 'REVENUE_GROUP_TAX_RATE_INVALID' },
+        ],
+      });
+    },
+  );
+
+  it.each(['ABC%_', 'abc-1', '1234567890', '40 10'])(
+    'rejects account %s with ACCOUNTING_ACCOUNT_NUMBER_INVALID',
+    async (account) => {
+      expect(await issues({ account_number: account })).toMatchObject({
+        code: 'REVENUE_GROUP_VALIDATION_FAILED',
+        field_issues: [
+          {
+            field: 'account_number',
+            code: 'ACCOUNTING_ACCOUNT_NUMBER_INVALID',
+          },
+        ],
+      });
+    },
+  );
+
+  it.each(['4110', '4', '123456789'])('accepts account %s', async (account) => {
+    await expect(
+      transform({ ...valid, account_number: account }),
+    ).resolves.toMatchObject({
+      account_number: account,
+    });
+  });
+
+  it('rejects an invalid account on update with the same code', async () => {
+    const error = await pipe
+      .transform(
+        { account_number: 'abc' },
+        { type: 'body', metatype: UpdateRevenueGroupDto },
+      )
+      .catch((e: unknown) => e);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      field_issues: [
+        { field: 'account_number', code: 'ACCOUNTING_ACCOUNT_NUMBER_INVALID' },
+      ],
+    });
+  });
+});

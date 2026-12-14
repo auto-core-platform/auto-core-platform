@@ -311,6 +311,21 @@ export class MechanicController {
     return this.execution.getMechanicTaskDetail(mechanicId, taskId);
   }
 
+  @Post('tasks/:taskId/parts/:lineItemId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cancel an open free-text part request of the task',
+  })
+  @ApiOkResponse({ type: MechanicTaskDetailDto })
+  async cancelPartRequest(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('lineItemId', ParseUUIDPipe) lineItemId: string,
+  ): Promise<MechanicTaskDetailDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    await this.partHandover.cancelPartRequest(mechanicId, taskId, lineItemId);
+    return this.execution.getMechanicTaskDetail(mechanicId, taskId);
+  }
+
   /**
    * Create a presigned POST upload policy for direct-to-storage file upload.
    *
