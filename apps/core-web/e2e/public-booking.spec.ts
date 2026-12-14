@@ -43,9 +43,15 @@ type MockOptions = {
   /** How many verify calls answer 409 ONLINE_BOOKING_SLOT_TAKEN before one succeeds. */
   slotTakenCount?: number
   verifyError?: { status: number; code: string }
+  resendError?: { status: number; code: string }
 }
 
-type MockState = { verifyCalls: Array<{ slotStartAt: string; key: string | undefined }>; forbidden: string[] }
+type MockState = {
+  verifyCalls: Array<{ slotStartAt: string; key: string | undefined }>
+  resendCalls: number
+  submitCalls: number
+  forbidden: string[]
+}
 
 function slotsFrom(from: string, count: number) {
   const base = new Date(from).getTime()
@@ -59,7 +65,7 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<MockState> {
-  const state: MockState = { verifyCalls: [], forbidden: [] }
+  const state: MockState = { verifyCalls: [], resendCalls: 0, submitCalls: 0, forbidden: [] }
   let slotTakenLeft = options.slotTakenCount ?? 0
   let slotsRequests = 0
   const guard = (request: Request) => {
@@ -96,7 +102,15 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
       const challenge = createHash('sha256').update(`${ALTCHA_SALT}${ALTCHA_NUMBER}`).digest('hex')
       return json(route, 200, { algorithm: 'SHA-256', challenge, maxnumber: 50, salt: ALTCHA_SALT, signature: 'sig' })
     }
-    if (path === '/requests') return json(route, 202, { requestId: REQUEST_ID })
+    if (path === '/requests') {
+      state.submitCalls += 1
+      return json(route, 202, { requestId: REQUEST_ID })
+    }
+    if (path === `/requests/${REQUEST_ID}/resend-code`) {
+      state.resendCalls += 1
+      if (options.resendError) return json(route, options.resendError.status, { code: options.resendError.code })
+      return route.fulfill({ status: 204 })
+    }
     if (path === `/requests/${REQUEST_ID}/verify`) {
       const body = request.postDataJSON() as { slotStartAt: string }
       state.verifyCalls.push({ slotStartAt: body.slotStartAt, key: request.headers()['idempotency-key'] })
@@ -340,6 +354,64 @@ test.describe('Public booking page /book/<slug>', () => {
     expect(state.verifyCalls).toHaveLength(2)
     expect(state.verifyCalls[1].slotStartAt).not.toBe(state.verifyCalls[0].slotStartAt)
     expect(state.verifyCalls[1].key).not.toBe(state.verifyCalls[0].key)
+  })
+
+  test('"Resend code" sends one new code for the same request and keeps the slot', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = watchBrowserErrors(page)
+    const state = await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    await completeBooking(page, deWorkshop.publicBooking)
+    const copy = deWorkshop.publicBooking
+    await expect(page.getByText(copy.codeSpamHint)).toBeVisible()
+    await page.getByRole('button', { name: copy.resendCode, exact: true }).click()
+    await expect(page.getByTestId('booking-code-resent')).toHaveText(copy.resendDone)
+    expect(state.resendCalls).toBe(1)
+    expect(state.submitCalls).toBe(1)
+    await expect(page.getByLabel(copy.fields.code, { exact: true })).toHaveValue('')
+    await expectTargetsAtLeast44(page, 'main button')
+    await expectNoHorizontalOverflow(page)
+    await attach(page, testInfo, 'booking-code-resent-de-375')
+
+    await page.getByLabel(copy.fields.code, { exact: true }).fill('654321')
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+    await expect(page.getByTestId('booking-done')).toBeVisible()
+    expect(errors.filter((message) => !message.includes('429'))).toEqual([])
+  })
+
+  test('"Resend code" too early shows the throttle message', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockBookingApi(page, { resendError: { status: 429, code: 'ONLINE_BOOKING_OTP_RESEND_THROTTLED' } })
+    await page.goto(`/book/${SLUG}`)
+    await completeBooking(page, deWorkshop.publicBooking)
+    await page.getByRole('button', { name: deWorkshop.publicBooking.resendCode, exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('Bitte warten Sie kurz')
+    await expect(page.getByTestId('booking-code-resent')).toHaveCount(0)
+    await attach(page, testInfo, 'booking-code-resend-throttled-de-375')
+  })
+
+  test('"Change email address" goes back with all inputs and the slot kept', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await useEnglish(page)
+    const state = await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = enWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+    await page.getByRole('button', { name: copy.changeEmail, exact: true }).click()
+
+    await expect(page.getByLabel(copy.fields.email, { exact: true })).toHaveValue('erika@example.com')
+    await expect(page.getByLabel(copy.fields.name, { exact: true })).toHaveValue('Erika Muster')
+    await expect(page.getByLabel(copy.fields.plate, { exact: true })).toHaveValue('W-12345X')
+    await expect(page.getByRole('radio', { name: /Reifenwechsel/ })).toBeChecked()
+    await expect(page.locator('[data-testid="booking-slots"] button[aria-pressed="true"]')).toHaveCount(1)
+    await attach(page, testInfo, 'booking-change-email-back-en-375')
+
+    await page.getByLabel(copy.fields.email, { exact: true }).fill('erika.neu@example.com')
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+    await expect(page.getByText('Code sent to erika.neu@example.com.')).toBeVisible()
+    expect(state.submitCalls).toBe(2)
   })
 
   test('a wrong code shows the API error and keeps the form', async ({ page }, testInfo) => {

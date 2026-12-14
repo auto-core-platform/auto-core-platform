@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { fetchAltchaChallenge, submitBookingRequest, verifyBookingRequest } from '@/api/public-online-booking'
+import { fetchAltchaChallenge, resendBookingCode, submitBookingRequest, verifyBookingRequest } from '@/api/public-online-booking'
 import type { PublicBookingHold, PublicBookingProfile } from '@/api/public-online-booking'
 import { i18n } from '@/lib/i18n'
 import { solveAltcha } from './altcha-solver'
@@ -25,6 +25,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [slotTaken, setSlotTaken] = useState(false)
+  const [resent, setResent] = useState(false)
   const keyRef = useRef<{ signature: string; key: string } | null>(null)
   const slots = useBookingSlots(slug, profile, typeId, page, now)
 
@@ -98,6 +99,30 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     }
   }
 
+  const resendCode = async () => {
+    if (!requestId) return
+    setBusy(true)
+    setError(null)
+    setResent(false)
+    try {
+      await resendBookingCode(slug, requestId)
+      setCode('')
+      setResent(true)
+    } catch (caught) {
+      setError(bookingErrorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Back to the data step: every input and the chosen slot stay, a new submit sends a code to the new address. */
+  const changeEmail = () => {
+    setStage('form')
+    setCode('')
+    setError(null)
+    setResent(false)
+  }
+
   const changePage = (delta: -1 | 1) => {
     setPage((current) => Math.max(0, current + delta))
     setSlotStart(null)
@@ -118,6 +143,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     busy,
     error,
     slotTaken,
+    resent,
     slots,
     chooseType,
     chooseSlot,
@@ -126,5 +152,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     setCode,
     submit,
     verify,
+    resendCode,
+    changeEmail,
   }
 }

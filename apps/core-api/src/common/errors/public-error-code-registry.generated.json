@@ -2512,6 +2512,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_OTP_RESEND_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_RESEND_THROTTLED": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": {
       "public": true,
       "params": []

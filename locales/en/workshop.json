@@ -2939,6 +2939,11 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "codeSpamHint": "No email? Check your spam folder.",
+    "resendCode": "Resend code",
+    "resending": "Sending …",
+    "resendDone": "New code sent.",
+    "changeEmail": "Change email address",
     "emailUnavailable": {
       "title": "Online booking unavailable",
       "body": "Confirmation codes cannot be sent right now. Please call us."

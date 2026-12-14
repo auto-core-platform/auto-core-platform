@@ -69,6 +69,16 @@ describe('OutboxOnlineBookingOtpDelivery', () => {
     });
   });
 
+  it('AUT-2331: a resend uses its own occurrence, so it writes a new row', async () => {
+    const { delivery, outbox } = setup();
+    await delivery.deliver({ ...MESSAGE, sequence: 2 });
+    const [, input] = outbox.enqueueInTx.mock.calls[0] as [
+      unknown,
+      Record<string, unknown>,
+    ];
+    expect(input.occurrenceId).toBe('request-1:2');
+  });
+
   it('is idempotent: a repeated delivery finds the first row and wakes nobody', async () => {
     const { delivery, wakeUps } = setup({ created: false });
     await delivery.deliver(MESSAGE);

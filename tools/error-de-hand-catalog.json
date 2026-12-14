@@ -922,6 +922,8 @@
   "ONLINE_BOOKING_NOT_FOUND": "Diese Seite ist nicht verfügbar.",
   "ONLINE_BOOKING_OTP_EXPIRED": "Der Code ist abgelaufen. Bitte fordern Sie einen neuen an.",
   "ONLINE_BOOKING_OTP_INVALID": "Der Code ist nicht korrekt.",
+  "ONLINE_BOOKING_OTP_RESEND_LIMIT": "Es kann kein weiterer Code gesendet werden. Bitte beginnen Sie die Buchung neu.",
+  "ONLINE_BOOKING_OTP_RESEND_THROTTLED": "Bitte warten Sie kurz, bevor Sie einen neuen Code anfordern.",
   "ONLINE_BOOKING_REQUEST_GONE": "Diese Anfrage ist nicht mehr verfügbar.",
   "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Diese Buchungsanfrage wurde nicht gefunden.",
   "ONLINE_BOOKING_REQUEST_ACCEPTED": "Bereits von Kollegen angenommen ({{orderNumber}}).",

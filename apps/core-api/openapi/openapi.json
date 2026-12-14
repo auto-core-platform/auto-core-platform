@@ -29769,6 +29769,48 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}/requests/{requestId}/resend-code": {
+      "post": {
+        "description": "The old code stops working. At most once per minute and 3 times per request.",
+        "operationId": "OnlineBookingPublicController_resendCode",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "A new code was sent."
+          },
+          "404": {
+            "description": "Unknown slug or online booking off."
+          },
+          "410": {
+            "description": "Request expired."
+          },
+          "429": {
+            "description": "Too soon, or the resend limit is reached."
+          }
+        },
+        "summary": "Send a new confirmation code",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",

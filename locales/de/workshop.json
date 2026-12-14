@@ -2939,6 +2939,11 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "codeSpamHint": "Keine Mail? Spam-Ordner prüfen.",
+    "resendCode": "Code erneut senden",
+    "resending": "Wird gesendet …",
+    "resendDone": "Neuer Code gesendet.",
+    "changeEmail": "E-Mail-Adresse ändern",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",
       "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."

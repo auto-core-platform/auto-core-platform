@@ -600,6 +600,8 @@
     "ONLINE_BOOKING_NOT_FOUND": "Online booking is not available here.",
     "ONLINE_BOOKING_OTP_EXPIRED": "The code has expired. Please request a new one.",
     "ONLINE_BOOKING_OTP_INVALID": "The code is not correct.",
+    "ONLINE_BOOKING_OTP_RESEND_LIMIT": "No more codes can be sent. Please start the booking again.",
+    "ONLINE_BOOKING_OTP_RESEND_THROTTLED": "Please wait a moment before requesting a new code.",
     "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": "Online booking reject note required.",
     "ONLINE_BOOKING_REQUEST_ACCEPTED": "Already accepted by a colleague ({{orderNumber}}).",
     "ONLINE_BOOKING_REQUEST_EXPIRED": "The reservation for this request has expired.",

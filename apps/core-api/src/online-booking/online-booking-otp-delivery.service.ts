@@ -15,8 +15,8 @@ import {
 import { OTP_VALIDITY_MS } from './online-booking.constants.js';
 
 /**
- * Mails the confirmation code through the notification outbox (AUT-1876, ADR-0041 §4.2). One row per request: the
- * occurrence is the request id, so a repeated delivery finds the first row. The code lives only in the mail text of
+ * Mails the confirmation code through the notification outbox (AUT-1876, ADR-0041 §4.2). One row per mail: the
+ * occurrence is the request id (plus the resend number from AUT-2331), so a repeated delivery finds its row. The code lives only in the mail text of
  * that row; the payload carries the request id and nothing is logged.
  */
 @Injectable()
@@ -57,7 +57,9 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
       this.outbox.enqueueInTx(tx, {
         tenantId: message.tenantId,
         eventType: NotificationEventType.ONLINE_BOOKING_OTP,
-        occurrenceId: message.requestId,
+        occurrenceId: message.sequence
+          ? `${message.requestId}:${message.sequence}`
+          : message.requestId,
         channel: NotificationChannel.EMAIL,
         recipientKind: NotificationRecipientKind.CUSTOMER,
         recipientKey: `online-booking-request:${message.requestId}`,
