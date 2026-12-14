@@ -527,7 +527,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
       isLoading: false,
     } as never)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
     expect(document.body.textContent).not.toMatch(/settlement\.fiscalOff/)
     expect(await screen.findByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
   })
