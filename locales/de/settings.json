@@ -937,6 +937,17 @@
       "WorkshopOrder": "Werkstattauftrag",
       "WorkshopTask": "Werkstattaufgabe",
       "WorkshopTaskLineItem": "Aufgabenposition"
+    },
+    "integrity": {
+      "title": "Integrität des Protokolls",
+      "checking": "Integrität wird geprüft …",
+      "unavailable": "Integritätsprüfung nicht verfügbar",
+      "ok": "Integrität geprüft: OK, {{count}} Einträge",
+      "broken": "Integrität verletzt ab Eintrag {{index}}",
+      "checkedAt": "Geprüft: {{time}}",
+      "retention": "Aufbewahrung: mind. {{years}} Jahre",
+      "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
+      "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
     }
   },
   "vehicleData": {

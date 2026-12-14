@@ -563,6 +563,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the last audit log integrity result
+         * @description Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.
+         */
+        get: operations["AuditController_getIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-logs/integrity/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the audit log integrity check
+         * @description Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.
+         */
+        post: operations["AuditController_runIntegrityCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -10319,6 +10359,21 @@ export interface components {
         AuditEntityTypeListResponseDto: {
             /** @description Entity types that have audit entries in this tenant */
             data: string[];
+        };
+        AuditIntegrityResponseDto: {
+            /**
+             * @description OK when every entry of the hash chain verifies; UNCHECKED when no check ran yet
+             * @enum {string}
+             */
+            status: "OK" | "BROKEN" | "UNCHECKED";
+            /** @description Entries verified before the check ended */
+            checkedEntries: number;
+            /** @description When the last check ran (ISO 8601), null when none ran yet */
+            checkedAt: string | null;
+            /** @description Chain position of the first broken entry, null when OK */
+            firstBrokenIndex?: number | null;
+            /** @description Minimum retention of audit entries in years */
+            retentionYears: number;
         };
         PurchaseOrderItemDto: {
             /**
@@ -23354,6 +23409,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntityTypeListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_getIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_runIntegrityCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
                 };
             };
         };
