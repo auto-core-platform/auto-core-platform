@@ -42,6 +42,7 @@ import {
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import {
   canReadBoardAttendance,
   loadBoardPresence,
@@ -152,6 +153,8 @@ export class WorkshopBoardService {
     private readonly domainEventStore: DomainEventStoreService,
     @Inject(WorkshopSettingsService)
     private readonly settingsService: WorkshopSettingsService,
+    @Inject(WorkshopScheduleService)
+    private readonly scheduleService: WorkshopScheduleService,
   ) {}
 
   async getBoardResources(date?: string) {
@@ -585,6 +588,13 @@ export class WorkshopBoardService {
           handover: dto.handover,
           running,
           previousMechanicId: order.mechanic_id,
+        });
+      }
+      if (dto.bayId && dto.bayId !== order.bay_id) {
+        await this.scheduleService.assertBayFreeForOrder({
+          tx,
+          orderId: order.id,
+          bayId: dto.bayId,
         });
       }
       // Single-row update — last-write-wins (per ADR-0013)
