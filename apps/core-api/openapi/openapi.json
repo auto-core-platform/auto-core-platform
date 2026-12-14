@@ -1619,6 +1619,52 @@
         ]
       }
     },
+    "/api/audit-logs/integrity": {
+      "get": {
+        "description": "Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.",
+        "operationId": "AuditController_getIntegrity",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Stored integrity check result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditIntegrityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the last audit log integrity result",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
+    "/api/audit-logs/integrity/check": {
+      "post": {
+        "description": "Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.",
+        "operationId": "AuditController_runIntegrityCheck",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Integrity check result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditIntegrityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Run the audit log integrity check",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
     "/api/purchase-orders": {
       "post": {
         "operationId": "PurchaseController_createPurchaseOrder",
@@ -8259,7 +8305,9 @@
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
-                "MISSING_CREDITOR_ACCOUNT"
+                "MISSING_CREDITOR_ACCOUNT",
+                "PURCHASE_PROFILE_UNSUPPORTED",
+                "PURCHASE_TAX_RATE_UNSUPPORTED"
               ]
             }
           },
@@ -33733,6 +33781,44 @@
           "data"
         ]
       },
+      "AuditIntegrityResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "BROKEN",
+              "UNCHECKED"
+            ],
+            "description": "OK when every entry of the hash chain verifies; UNCHECKED when no check ran yet"
+          },
+          "checkedEntries": {
+            "type": "number",
+            "description": "Entries verified before the check ended"
+          },
+          "checkedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the last check ran (ISO 8601), null when none ran yet"
+          },
+          "firstBrokenIndex": {
+            "type": "number",
+            "nullable": true,
+            "description": "Chain position of the first broken entry, null when OK"
+          },
+          "retentionYears": {
+            "type": "number",
+            "description": "Minimum retention of audit entries in years"
+          }
+        },
+        "required": [
+          "status",
+          "checkedEntries",
+          "checkedAt",
+          "retentionYears"
+        ]
+      },
       "PurchaseOrderItemDto": {
         "type": "object",
         "properties": {
@@ -35776,7 +35862,7 @@
           "purchaseExpenseAccount": {
             "type": "string",
             "nullable": true,
-            "description": "Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits."
+            "description": "Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
@@ -42515,7 +42601,9 @@
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
-              "MISSING_CREDITOR_ACCOUNT"
+              "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_PROFILE_UNSUPPORTED",
+              "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
           },
           "documentCount": {
@@ -42607,7 +42695,9 @@
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
-              "MISSING_CREDITOR_ACCOUNT"
+              "MISSING_CREDITOR_ACCOUNT",
+              "PURCHASE_PROFILE_UNSUPPORTED",
+              "PURCHASE_TAX_RATE_UNSUPPORTED"
             ]
           },
           "message": {
@@ -45075,8 +45165,17 @@
             "type": "string",
             "enum": [
               "BOOKING",
-              "UNSCHEDULED_ON_FLOOR"
+              "UNSCHEDULED_ON_FLOOR",
+              "OVERDUE_ON_FLOOR"
             ]
+          },
+          "overdueSince": {
+            "type": "string",
+            "description": "Planned end that has passed while the order is still on the floor; set for OVERDUE_ON_FLOOR."
+          },
+          "plannedStartAt": {
+            "type": "string",
+            "description": "Stored planned start of an OVERDUE_ON_FLOOR order (the card start may be today's opening); extending the end must send this start."
           },
           "bayId": {
             "type": "string"
@@ -47481,6 +47580,14 @@
           "vehicleId"
         ]
       },
+      "WorkshopOrderPriority": {
+        "type": "string",
+        "enum": [
+          "NORMAL",
+          "HIGH",
+          "URGENT"
+        ]
+      },
       "WorkshopCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -48111,6 +48218,14 @@
             "type": "string",
             "nullable": true
           },
+          "priority": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderPriority"
+              }
+            ]
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -48308,6 +48423,15 @@
           },
           "notes": {
             "type": "string"
+          },
+          "priority": {
+            "nullable": true,
+            "description": "Order priority; null clears it (no badge).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderPriority"
+              }
+            ]
           },
           "pickupPromisedAt": {
             "type": "string",

@@ -61,6 +61,8 @@ export type PlannerGridInput = {
   /** Verified online holds in the range; shown as "online request" blocks. */
   holds: BookingHoldWindow[];
   todayWindow: TimeWindow;
+  /** Request time; decides which floor orders are overdue. */
+  now?: Date;
   /** Stored tyre sets by vehicle id; undefined when the caller may not read tyre sets. */
   tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>;
 };
@@ -85,10 +87,20 @@ export function buildPlannerGrid(
       settings.openingHours,
     ),
     employeesAway: input.leaveRequests.map(toEmployeeAway),
+    // Overdue floor orders are loaded without a range filter; only those that touch the range are shown.
     bookings: buildPlannerBookings(
       input.orders,
       unscheduledWindow,
       input.tyreSetsByVehicle,
+      input.now,
+    ).filter((booking) =>
+      windowOverlaps(
+        {
+          start: new Date(booking.scheduledStartAt),
+          end: new Date(booking.scheduledEndAt),
+        },
+        range,
+      ),
     ),
     onlineRequests: input.holds.map(toOnlineRequest),
     unassignedOrders: buildUnassignedOrders(input.unassignedOrders ?? []),

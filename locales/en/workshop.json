@@ -654,6 +654,7 @@
       "filterAll": "Show all",
       "awayRegion": "Absences",
       "conflict": "Outside hours",
+      "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
       "lockedRunning": "Already running – extend the end",
@@ -1188,6 +1189,8 @@
       "notesUndoSuccess": "Internal notes restored",
       "notesUndoFailed": "Undo unavailable",
       "reportedIssueSaved": "Reported issue saved",
+      "prioritySaved": "Priority saved",
+      "prioritySaveFailed": "Failed to save priority",
       "reportedIssueSaveFailed": "Failed to save reported issue",
       "taskCreated": "Task created",
       "taskCreateFailed": "Failed to create task",
@@ -2090,9 +2093,15 @@
   },
   "taskList": {
     "reportedIssue": "Reported issue",
-    "highPriority": "High priority",
     "reportedIssuePlaceholder": "Customer reported issue...",
     "reportedIssueEmpty": "Add reported issue",
+    "priorityAria": "Order priority",
+    "priority": {
+      "none": "No priority",
+      "NORMAL": "Normal",
+      "HIGH": "High priority",
+      "URGENT": "Urgent"
+    },
     "reportedIssueAria": "Workshop order reported issue",
     "repairTasks": "Repair tasks",
     "newTaskPlaceholder": "New task title...",

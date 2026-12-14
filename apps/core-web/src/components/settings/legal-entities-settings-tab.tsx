@@ -252,10 +252,19 @@ type ProfileFormState = {
   rzlSteuercodeVat20: string
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
+  purchaseExpenseAccount: string
+  /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
+  serializerParamsRest: AccountingSerializerParams
 }
 
 function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState {
+  const serializerParamsRest = { ...profile.serializer_params }
+  delete serializerParamsRest.rzl
+  delete serializerParamsRest.purchaseExpenseAccount
+  const purchaseExpenseAccount = profile.serializer_params.purchaseExpenseAccount
   return {
+    purchaseExpenseAccount: purchaseExpenseAccount ?? '',
+    serializerParamsRest,
     advisorNumber: profile.advisor_number ?? '',
     clientNumber: profile.client_number ?? '',
     accountLength:
@@ -358,12 +367,18 @@ function blankToNull(value: string): string | null {
   return trimmed === '' ? null : trimmed
 }
 
-function buildRzlSerializerParams(form: ProfileFormState): AccountingSerializerParams {
+function buildSerializerParams(form: ProfileFormState, isRzl: boolean): AccountingSerializerParams {
+  const base: AccountingSerializerParams = {
+    ...form.serializerParamsRest,
+    purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
+  }
+  if (!isRzl) return base
   const costCenterLength =
     form.rzlCostCenterLength.trim() === ''
       ? null
       : Number.parseInt(form.rzlCostCenterLength, 10)
   return {
+    ...base,
     rzl: {
       firmNumber: blankToNull(form.rzlFirmNumber),
       costCenterLength,
@@ -374,6 +389,43 @@ function buildRzlSerializerParams(form: ProfileFormState): AccountingSerializerP
       },
     },
   }
+}
+
+function supportsPurchaseExpenseAccount(profileCode: string, countryIso: string): boolean {
+  return (
+    (profileCode === DATEV_PROFILE_CODE && countryIso === 'DE') ||
+    (profileCode === RZL_PROFILE_CODE && countryIso === 'AT')
+  )
+}
+
+function PurchaseExpenseAccountField({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid max-w-sm gap-2">
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor="profile-purchase-expense-account">
+          {t('legalEntities.profile.purchaseExpenseAccount.label')}
+        </Label>
+        <InfoHint label={t('legalEntities.profile.purchaseExpenseAccount.infoAria')}>
+          {t('legalEntities.profile.purchaseExpenseAccount.info')}
+        </InfoHint>
+      </div>
+      <Input
+        id="profile-purchase-expense-account"
+        inputMode="numeric"
+        pattern="[0-9]{1,9}"
+        maxLength={9}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
 }
 
 function findMappingRule(
@@ -445,7 +497,9 @@ function buildProfileUpdatePayload(
     mappingRules: form.mappingRules.filter(
       (rule) => rule.revenueAccount.trim().length > 0,
     ),
-    ...(isRzl ? { serializerParams: buildRzlSerializerParams(form) } : {}),
+    ...(isRzl || form.profileCode === DATEV_PROFILE_CODE
+      ? { serializerParams: buildSerializerParams(form, isRzl) }
+      : {}),
   }
 }
 
@@ -858,6 +912,15 @@ export function LegalEntityAccountingProfileForm({
           })}
         </p>
       )}
+
+      {supportsPurchaseExpenseAccount(form.profileCode, entity.country_iso) ? (
+        <PurchaseExpenseAccountField
+          value={form.purchaseExpenseAccount}
+          onChange={(purchaseExpenseAccount) =>
+            updateForm((current) => ({ ...current, purchaseExpenseAccount }))
+          }
+        />
+      ) : null}
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">

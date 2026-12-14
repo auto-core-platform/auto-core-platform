@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_SETTINGS } from './helpers/de-settings'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 
 /**
@@ -111,12 +112,14 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(errors.consoleErrors).toEqual([])
     })
 
-    test('settings: ACCOUNTING without employee.read sees a hint and no link', async ({ page }, testInfo) => {
+    test('settings: ACCOUNTING without employee.read is sent to the overview with a no-access hint (AUT-2275)', async ({ page }, testInfo) => {
       const errors = await openAs(page, 'ACCOUNTING', '/settings/employees')
-      await expect(page.getByTestId('employee-settings-link')).toBeVisible()
+      await expect(page).toHaveURL(/\/settings\/?$/)
+      await expect(page.getByText(DE_SETTINGS.page.sectionRestricted).first()).toBeVisible()
+      await expect(page.getByTestId('employee-settings-link')).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Zu Personal' })).toHaveCount(0)
       expect(errors.employeeRequests).toBe(0)
-      await testInfo.attach(`settings-employees-link-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`settings-employees-no-access-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
     })
 

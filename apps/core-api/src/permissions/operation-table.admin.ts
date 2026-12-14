@@ -469,6 +469,8 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'AuditController.findAll': op('audit.read', ADMINS, 'tenant'),
   'AuditController.findEntityTypes': op('audit.read', ADMINS, 'tenant'),
+  'AuditController.getIntegrity': op('audit.read', ADMINS, 'tenant'),
+  'AuditController.runIntegrityCheck': op('audit.read', ADMINS, 'tenant'),
   'PushDefaultsController.getRoleDefaults': op(
     'notification.defaults.manage',
     ADMINS,

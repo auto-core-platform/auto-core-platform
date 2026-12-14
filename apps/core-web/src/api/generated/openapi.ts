@@ -563,6 +563,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the last audit log integrity result
+         * @description Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.
+         */
+        get: operations["AuditController_getIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-logs/integrity/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the audit log integrity check
+         * @description Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.
+         */
+        post: operations["AuditController_runIntegrityCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -10320,6 +10360,21 @@ export interface components {
             /** @description Entity types that have audit entries in this tenant */
             data: string[];
         };
+        AuditIntegrityResponseDto: {
+            /**
+             * @description OK when every entry of the hash chain verifies; UNCHECKED when no check ran yet
+             * @enum {string}
+             */
+            status: "OK" | "BROKEN" | "UNCHECKED";
+            /** @description Entries verified before the check ended */
+            checkedEntries: number;
+            /** @description When the last check ran (ISO 8601), null when none ran yet */
+            checkedAt: string | null;
+            /** @description Chain position of the first broken entry, null when OK */
+            firstBrokenIndex?: number | null;
+            /** @description Minimum retention of audit entries in years */
+            retentionYears: number;
+        };
         PurchaseOrderItemDto: {
             /**
              * @description Catalog item ID
@@ -10980,7 +11035,7 @@ export interface components {
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
             stockAdjustmentAccount?: string | null;
-            /** @description Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits. */
+            /** @description Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits. */
             purchaseExpenseAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
@@ -12886,7 +12941,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -12915,7 +12970,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -13641,7 +13696,11 @@ export interface components {
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
-            occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
+            occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR" | "OVERDUE_ON_FLOOR";
+            /** @description Planned end that has passed while the order is still on the floor; set for OVERDUE_ON_FLOOR. */
+            overdueSince?: string;
+            /** @description Stored planned start of an OVERDUE_ON_FLOOR order (the card start may be today's opening); extending the end must send this start. */
+            plannedStartAt?: string;
             bayId: string;
             mechanicId?: string | null;
             mechanicName?: string | null;
@@ -14381,6 +14440,8 @@ export interface components {
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
+        /** @enum {string} */
+        WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopCustomerSummaryDto: {
             id: string;
             /** @enum {string} */
@@ -14545,6 +14606,7 @@ export interface components {
             fuel_level: number | null;
             reported_issue?: string | null;
             reportedIssue?: string | null;
+            priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
             mechanic_id?: string | null;
@@ -14592,6 +14654,8 @@ export interface components {
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
             notes?: string;
+            /** @description Order priority; null clears it (no badge). */
+            priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
             pickupPromisedAt?: string | null;
             /** Format: uuid */
@@ -23358,6 +23422,46 @@ export interface operations {
             };
         };
     };
+    AuditController_getIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_runIntegrityCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseController_findAll: {
         parameters: {
             query?: {
@@ -27052,7 +27156,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";

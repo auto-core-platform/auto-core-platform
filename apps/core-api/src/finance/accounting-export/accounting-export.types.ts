@@ -10,7 +10,9 @@ export type AccountingExportBlockerCode =
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
   | 'INACTIVE_SITE_BLOCKED'
-  | 'MISSING_CREDITOR_ACCOUNT';
+  | 'MISSING_CREDITOR_ACCOUNT'
+  | 'PURCHASE_PROFILE_UNSUPPORTED'
+  | 'PURCHASE_TAX_RATE_UNSUPPORTED';
 
 export type AccountingExportBlocker = {
   code: AccountingExportBlockerCode;

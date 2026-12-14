@@ -1,10 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { InvoiceStatus, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  DATEV_ALLOCATION_RULES,
-  type AccountingExportAllocationRules,
-} from './accounting-export-allocation-rules.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { listPurchaseInvoiceSiteIds } from './accounting-export-purchase-invoices.js';
 
@@ -21,7 +17,6 @@ export async function listAccountingExportSites(
   legalEntityId: string,
   dateFrom: Date,
   dateTo: Date,
-  rules: AccountingExportAllocationRules = DATEV_ALLOCATION_RULES,
 ): Promise<AccountingExportSite[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
   const entitySites = await prisma.site.findMany({
@@ -73,15 +68,13 @@ export async function listAccountingExportSites(
             distinct: ['site_id'],
           })
         : Promise.resolve([]),
-      rules.supportsPurchaseInvoices
-        ? listPurchaseInvoiceSiteIds(
-            prisma,
-            tenantId,
-            legalEntityId,
-            dateFrom,
-            dateTo,
-          )
-        : Promise.resolve([]),
+      listPurchaseInvoiceSiteIds(
+        prisma,
+        tenantId,
+        legalEntityId,
+        dateFrom,
+        dateTo,
+      ),
     ]);
 
   const siteIds = [

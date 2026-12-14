@@ -7,6 +7,7 @@ import {
   QueryAuditLogsDto,
   AuditLogListResponseDto,
   AuditEntityTypeListResponseDto,
+  AuditIntegrityResponseDto,
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -30,6 +31,9 @@ export type RecordTenantAuditParams = {
   after?: unknown;
   diff?: unknown;
 };
+
+/** Minimum retention shown to users; nothing in the app purges audit entries (ADR-0048). */
+export const AUDIT_RETENTION_YEARS = 7;
 
 @Injectable()
 export class AuditService {
@@ -182,6 +186,29 @@ export class AuditService {
     };
   }
 
+  /** Stored result of the last integrity check; reads only, never walks the chain. */
+  async getIntegrity(): Promise<AuditIntegrityResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const check = await this.prisma.auditIntegrityCheck.findFirst({
+      where: { tenant_id: tenantId },
+    });
+    return toIntegrityResponse(check);
+  }
+
+  /**
+   * Runs the integrity job for the tenant: the trigger on audit_integrity_checks chains pending rows and verifies
+   * incrementally from the stored head (full re-walk once a day), so the chain hash is defined in SQL only.
+   */
+  async runIntegrityCheck(): Promise<AuditIntegrityResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const check = await this.prisma.auditIntegrityCheck.upsert({
+      where: { tenant_id: tenantId },
+      create: { tenant_id: tenantId },
+      update: { checked_at: new Date() },
+    });
+    return toIntegrityResponse(check);
+  }
+
   async recordTenantMutation(
     params: RecordTenantAuditParams,
     client: Pick<PrismaService, 'auditLog'> = this.prisma,
@@ -208,6 +235,34 @@ export class AuditService {
       },
     });
   }
+}
+
+type IntegrityRow = {
+  status: string;
+  checked_entries: number;
+  first_broken_index: number | null;
+  checked_at: Date;
+};
+
+function toIntegrityResponse(
+  check: IntegrityRow | null,
+): AuditIntegrityResponseDto {
+  if (!check) {
+    return {
+      status: 'UNCHECKED',
+      checkedEntries: 0,
+      checkedAt: null,
+      firstBrokenIndex: null,
+      retentionYears: AUDIT_RETENTION_YEARS,
+    };
+  }
+  return {
+    status: check.status === 'OK' ? 'OK' : 'BROKEN',
+    checkedEntries: check.checked_entries,
+    checkedAt: check.checked_at.toISOString(),
+    firstBrokenIndex: check.first_broken_index,
+    retentionYears: AUDIT_RETENTION_YEARS,
+  };
 }
 
 /** An explicit value (even null) wins; otherwise the authenticated user for USER writes, else null. */

@@ -9,7 +9,7 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
+import { createVehicleSaleActions, isVehicleSaleUnsupportedRole, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -62,12 +62,14 @@ export function VehicleSaleTitle({
         <h1 className="text-2xl font-semibold tracking-tight">{t('sale.title')}</h1>
         <p className="text-muted-foreground">
           {vehicle
-            ? t('sale.vehicleSummary', {
-                year: vehicle.year,
-                make: vehicle.make,
-                model: vehicle.model,
-                taxMode: t('sale.subtitleMargin'),
-              })
+            ? isVehicleSaleUnsupportedRole(vehicle)
+              ? t('sale.vehicleSummaryPlain', { year: vehicle.year, make: vehicle.make, model: vehicle.model })
+              : t('sale.vehicleSummary', {
+                  year: vehicle.year,
+                  make: vehicle.make,
+                  model: vehicle.model,
+                  taxMode: t('sale.subtitleMargin'),
+                })
             : t('sale.subtitleFallback')}
         </p>
       </div>

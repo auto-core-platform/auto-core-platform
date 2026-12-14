@@ -116,13 +116,13 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: 'v-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'OLD-1',
       })
       .mockResolvedValueOnce({ customer_id: null })
       .mockResolvedValueOnce({
         id: 'v-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'NEW-1',
         customer: { id: 'c-1' },
       });
@@ -131,7 +131,7 @@ describe('WorkshopIntakeService', () => {
     await service.register({
       confirmOwnerChange: true,
       customerId: 'c-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       plate: 'NEW-1',
       make: 'Volkswagen',
       model: 'Golf',
@@ -141,7 +141,7 @@ describe('WorkshopIntakeService', () => {
     expect(mockPrisma.vehicle.findFirst).toHaveBeenNthCalledWith(1, {
       where: {
         tenant_id: '00000000-0000-0000-0000-000000000001',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
       },
       select: {
         id: true,
@@ -155,7 +155,7 @@ describe('WorkshopIntakeService', () => {
       where: {
         id: 'v-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'OLD-1',
         identity_resolution_generation: null,
         identity_resolution_token: null,
@@ -195,7 +195,7 @@ describe('WorkshopIntakeService', () => {
     await expect(
       service.register({
         customerId: 'c-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'NEW-1',
         make: 'Opel',
         model: 'Astra',
@@ -214,7 +214,7 @@ describe('WorkshopIntakeService', () => {
       .mockResolvedValueOnce(null);
     mockPrisma.vehicle.create.mockResolvedValue({
       id: 'v-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       plate: 'PL-1',
       identity_resolution_generation: 'generation-1',
       identity_resolution_token: 'token-1',
@@ -222,7 +222,7 @@ describe('WorkshopIntakeService', () => {
     });
     mockPrisma.vehicle.findFirst.mockResolvedValue({
       id: 'v-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       plate: 'PL-1',
       identity_resolution_generation: 'generation-1',
       identity_resolution_token: 'token-1',
@@ -231,7 +231,7 @@ describe('WorkshopIntakeService', () => {
 
     const result = await service.register({
       customerId: 'c-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       plate: 'PL-1',
       make: 'Volkswagen',
       model: 'Golf',
@@ -251,7 +251,7 @@ describe('WorkshopIntakeService', () => {
       })
       .mockResolvedValueOnce({
         id: 'v-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'PL-1',
         customer: { id: 'c-1' },
       });
@@ -260,7 +260,7 @@ describe('WorkshopIntakeService', () => {
     await service.register({
       confirmOwnerChange: true,
       customerId: 'c-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       plate: 'PL-1',
       make: 'Volkswagen',
       model: 'Golf',
@@ -281,7 +281,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst.mockResolvedValue({
       id: 'v-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       plate: 'OLD-1',
       identity_resolution_generation: 'generation-1',
       identity_resolution_token: null,
@@ -292,7 +292,7 @@ describe('WorkshopIntakeService', () => {
       service.register({
         confirmOwnerChange: true,
         customerId: 'c-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'NEW-1',
         make: 'Volkswagen',
         model: 'Golf',
@@ -304,7 +304,7 @@ describe('WorkshopIntakeService', () => {
       where: {
         id: 'v-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'OLD-1',
         identity_resolution_generation: 'generation-1',
         identity_resolution_token: null,
@@ -318,27 +318,27 @@ describe('WorkshopIntakeService', () => {
     expect(mockPrisma.vehicle.upsert).not.toHaveBeenCalled();
   });
 
-  it('canonicalizes the VIN when looking up and creating a registered vehicle', async () => {
+  it('strips spaces and hyphens and upper-cases the VIN when looking up and creating a registered vehicle', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
     mockPrisma.vehicle.create.mockResolvedValue({
       id: 'v-1',
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12345678901',
       plate: 'PL-1',
       customer: { id: 'c-1' },
     });
     mockPrisma.vehicle.findFirst.mockResolvedValue({
       id: 'v-1',
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12345678901',
       plate: 'PL-1',
       customer: { id: 'c-1' },
     });
 
     await service.register({
       customerId: 'c-1',
-      vin: ' vf1abc123 ',
+      vin: ' vf1 abc-1234 5678 901 ',
       plate: 'PL-1',
       make: 'Peugeot',
       model: '308',
@@ -348,7 +348,7 @@ describe('WorkshopIntakeService', () => {
     expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith({
       where: {
         tenant_id: '00000000-0000-0000-0000-000000000001',
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12345678901',
       },
       select: {
         id: true,
@@ -361,7 +361,7 @@ describe('WorkshopIntakeService', () => {
     expect(mockPrisma.vehicle.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          vin: 'VF1ABC123',
+          vin: 'VF1ABC12345678901',
           plate: 'PL-1',
           plate_normalized: 'PL1',
         }),
@@ -605,17 +605,21 @@ describe('WorkshopIntakeService', () => {
       })
       .mockResolvedValueOnce({
         id: 'v-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'OLD-1',
         identity_resolution_generation: null,
         identity_resolution_token: null,
       })
-      .mockResolvedValue({ id: 'v-1', vin: 'VIN-1', plate: 'OLD-1' });
+      .mockResolvedValue({
+        id: 'v-1',
+        vin: 'WVWZZZ1KZAW000001',
+        plate: 'OLD-1',
+      });
     mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
 
     const result = await service.register({
       customerId: 'c-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       make: 'Opel',
       model: 'Astra',
       year: 2015,
@@ -626,7 +630,7 @@ describe('WorkshopIntakeService', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           id: 'v-1',
-          vin: 'VIN-1',
+          vin: 'WVWZZZ1KZAW000001',
           plate: 'OLD-1',
         }),
       }),
@@ -638,18 +642,22 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: 'v-1',
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZAW000001',
         plate: 'OLD-1',
         identity_resolution_generation: null,
         identity_resolution_token: null,
       })
-      .mockResolvedValue({ id: 'v-1', vin: 'VIN-1', plate: 'OLD-1' });
+      .mockResolvedValue({
+        id: 'v-1',
+        vin: 'WVWZZZ1KZAW000001',
+        plate: 'OLD-1',
+      });
     mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
 
     await service.register({
       confirmOwnerChange: true,
       customerId: 'c-1',
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZAW000001',
       make: 'Opel',
       model: 'Astra',
       year: 2015,
@@ -673,7 +681,7 @@ describe('WorkshopIntakeService', () => {
     await expect(
       service.register({
         customerId: 'c-1',
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12345678901 ',
         plate: 'STALE-PLATE',
         make: 'Peugeot',
         model: '308',

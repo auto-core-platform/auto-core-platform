@@ -94,6 +94,7 @@ export function buildWorkshopOrderScheduleUpdateData(
 ): Prisma.WorkshopOrderUncheckedUpdateManyInput {
   return {
     reported_issue: dto.reportedIssue,
+    priority: dto.priority,
     notes: dto.notes,
     ...pickupPromisedData(dto),
     ...(dto.billToCustomerId !== undefined
@@ -180,6 +181,7 @@ export async function executeBasicOrderUpdate(
     where: { id, tenant_id: tenantId, site_id: siteId },
     data: {
       reported_issue: dto.reportedIssue,
+      priority: dto.priority,
       notes: dto.notes,
       ...pickupPromisedData(dto),
       ...(dto.billToCustomerId !== undefined
