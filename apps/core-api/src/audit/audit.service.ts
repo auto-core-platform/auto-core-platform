@@ -77,7 +77,10 @@ export class AuditService {
 
   /**
    * Resolves a document number, plate or name to record ids from the live tables, so older log rows without a stored
-   * label (and the draft entry of an invoice that got its number later) are found too. Tenant-scoped, capped per type.
+   * label (and the draft entry of an invoice that got its number later) are found too. Tenant-scoped, capped per type
+   * (a broad term stops resolving after SEARCH_RESOLVE_LIMIT records per type). Workshop orders are resolved only in the
+   * caller's authorized sites (the order access rule); invoices, vehicles and customers are tenant-wide like the log.
+   * A multi-word term ("Anna Huber") must have every word in the customer's company, first or last name.
    */
   private async findEntityIdsByDisplayName(
     tenantId: string,
@@ -115,11 +118,19 @@ export class AuditService {
       this.prisma.customer.findMany({
         where: {
           tenant_id: tenantId,
-          OR: [
-            { company_name: contains },
-            { first_name: contains },
-            { last_name: contains },
-          ],
+          AND: term.split(/\s+/).map((word) => {
+            const wordContains = {
+              contains: word,
+              mode: 'insensitive' as const,
+            };
+            return {
+              OR: [
+                { company_name: wordContains },
+                { first_name: wordContains },
+                { last_name: wordContains },
+              ],
+            };
+          }),
         },
         select,
         take,

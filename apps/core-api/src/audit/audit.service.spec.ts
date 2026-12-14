@@ -6,6 +6,8 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { AuditActorType, AuditLogAction } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 
+const ci = (value: string) => ({ contains: value, mode: 'insensitive' });
+
 describe('AuditService', () => {
   let service: AuditService;
   let prisma: {
@@ -291,6 +293,60 @@ describe('AuditService', () => {
     );
     expect(where.tenant_id).toBe('tenant-123');
     expect(where.OR).toContainEqual({ entity_id: { in: ['inv-7'] } });
+  });
+
+  it.each([
+    ['workshopOrder', 'A-2026-0042', { order_number: ci('A-2026-0042') }],
+    ['vehicle', 'W 12345X', { plate: ci('W 12345X') }],
+    [
+      'customer',
+      'Huber',
+      {
+        AND: [
+          {
+            OR: [
+              { company_name: ci('Huber') },
+              { first_name: ci('Huber') },
+              { last_name: ci('Huber') },
+            ],
+          },
+        ],
+      },
+    ],
+  ] as const)(
+    'finds log rows of a %s by its number or name',
+    async (model, term, expected) => {
+      prisma[model].findMany.mockResolvedValue([{ id: 'rec-1' }]);
+
+      await service.findAll({ search: term });
+
+      expect(prisma[model].findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-123',
+            ...expected,
+          }),
+        }),
+      );
+      const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+      expect(where.OR).toContainEqual({ entity_id: { in: ['rec-1'] } });
+    },
+  );
+
+  it('requires every word of a full customer name to match', async () => {
+    await service.findAll({ search: 'Anna  Huber' });
+
+    const where = prisma.customer.findMany.mock.calls[0][0].where;
+    expect(where.AND).toHaveLength(2);
+    expect(where.AND[0].OR[0]).toEqual({ company_name: ci('Anna') });
+    expect(where.AND[1].OR[2]).toEqual({ last_name: ci('Huber') });
+  });
+
+  it('does not look up records for a whitespace-only search term', async () => {
+    await service.findAll({ search: '   ' });
+
+    expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+    expect(prisma.workshopOrder.findMany).not.toHaveBeenCalled();
   });
 
   it('does not look up records without a search term', async () => {
