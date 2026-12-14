@@ -19111,6 +19111,14 @@ export interface components {
             /** @description Count lines to count again. */
             lineIds: string[];
         };
+        InventoryCountPostingDeviationDto: {
+            /** @description Count line the posting books a difference for. */
+            lineId: string;
+            /** @description Difference that is booked (negative = shortage). */
+            difference: string;
+            /** @description Value of the difference at the booking cost. */
+            value: string;
+        };
         InventoryCountPostingPreviewDto: {
             /** @description Lines posting would book an adjustment for. */
             positionCount: number;
@@ -19120,6 +19128,16 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+            /** @description Lines with a surplus (counted above on-hand). */
+            surplusCount: number;
+            /** @description Value of all surpluses (positive). */
+            surplusValue: string;
+            /** @description Lines with a shortage (counted below on-hand). */
+            shortageCount: number;
+            /** @description Value of all shortages (negative). */
+            shortageValue: string;
+            /** @description Up to five lines with the largest absolute value. */
+            topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };
         CancelInventoryCountDto: {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */

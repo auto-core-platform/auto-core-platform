@@ -50,7 +50,7 @@ type Mock = {
   completeBodies: unknown[]
   blockPost: boolean
   forceUncounted: boolean
-  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number } | 'fail'
+  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[] } | 'fail'
   recounts: string[][]
   cancelBodies: unknown[]
 }
@@ -121,7 +121,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `GET /${COUNT_ID}/posting-preview`) {
-      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json(mock.preview))
+      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], ...mock.preview }))
     }
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) {
@@ -495,6 +495,53 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toBeDisabled()
     await attach(page, testInfo, 'inventory-count-post-preview-error-de-375')
+  })
+
+  test('AUT-2125: surplus and shortage are shown apart from the balance in the detail and the post dialog, differences sort by value', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = trackErrors(page)
+    const small = createMockInventoryCountLine({ id: 'line-small', sku: 'SMALL-01', expectedQtySnapshot: '10', countedQty: '11', unitCost: '1', entries: ENTRIES })
+    const over = createMockInventoryCountLine({ id: 'line-over', sku: 'OVER-02', expectedQtySnapshot: '0', countedQty: '80', unitCost: '10', entries: ENTRIES })
+    const short = createMockInventoryCountLine({ id: 'line-short', sku: 'SHORT-03', expectedQtySnapshot: '80', countedQty: '0', unitCost: '10', entries: ENTRIES })
+    await mockCounts(page, countIn('COMPLETED', { lines: [small, over, short], lineCount: 3, countedLineCount: 3 }), {
+      preview: {
+        positionCount: 3,
+        totalValue: '1',
+        effectiveDate: '2026-12-05',
+        movementsSinceEffectiveDate: 0,
+        surplusCount: 2,
+        surplusValue: '801',
+        shortageCount: 1,
+        shortageValue: '-800',
+        topDeviations: [
+          { lineId: 'line-over', difference: '80', value: '800' },
+          { lineId: 'line-short', difference: '-80', value: '-800' },
+          { lineId: 'line-small', difference: '1', value: '1' },
+        ],
+      },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByTestId('inventory-count-summary-surplus')).toHaveText(/^\+.*801,00$/)
+    await expect(page.getByTestId('inventory-count-summary-shortage')).toHaveText(/^[-−].*800,00$/)
+    await expect(page.getByTestId('inventory-count-summary-balance')).toHaveText(/^\+.*1,00$/)
+    await expect(page.getByTestId('inventory-count-summary-differences')).toHaveText('3')
+    await expect(page.getByTestId('inventory-count-summary-uncounted')).toHaveText('0')
+    await expect(page.getByTestId('inventory-count-line').first()).toContainText('SMALL-01')
+
+    await page.getByTestId('inventory-count-sort').click()
+    await page.getByRole('option', { name: T.detail.sorts.value }).click()
+    await expect(page.getByTestId('inventory-count-line').first()).toContainText('OVER-02')
+    await expect(page.getByTestId('inventory-count-line').last()).toContainText('SMALL-01')
+    await attach(page, testInfo, 'inventory-count-summary-sorted-de-375')
+
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByTestId('inventory-count-post-surplus')).toHaveText(/^\+.*801,00$/)
+    await expect(page.getByTestId('inventory-count-post-shortage')).toHaveText(/^[-−].*800,00$/)
+    await expect(page.getByTestId('inventory-count-post-top').getByRole('listitem')).toHaveCount(3)
+    await expect(page.getByTestId('inventory-count-post-top').getByRole('listitem').first()).toContainText('OVER-02')
+    await attach(page, testInfo, 'inventory-count-post-balance-de-375')
+    expect(errors).toEqual([])
   })
 
   test('AUT-2133: posting confirms the number of corrections and posted lines link to the item ledger', async ({ page }, testInfo) => {
