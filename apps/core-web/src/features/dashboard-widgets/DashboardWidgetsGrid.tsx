@@ -34,7 +34,8 @@ import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/das
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
-import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
+import { retryScopeHandshake } from '@/auth/scope-context-client'
+import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
 
@@ -65,7 +66,9 @@ function useWidgetRows(widget: DashboardWidget) {
   const quarantined = useScopeContextQuarantined()
   const scopeReady = handshakeDone && !quarantined
 
-  return useQuery({
+  const handshakeBlocking = useScopeHandshakeBlocking()
+
+  const query = useQuery({
     queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
     // Scoped reads wait for the handshake: without the header the API answers 428.
     enabled: !scoped || scopeReady,
@@ -78,6 +81,13 @@ function useWidgetRows(widget: DashboardWidget) {
     refetchOnWindowFocus: (query) =>
       widget.sourceKey === PICKERL_DUE_SOURCE_KEY && hasUtcDayChanged(query.state.dataUpdatedAt) ? 'always' : false,
   })
+
+  // A scoped read held back by the gate is "loading", never "no data"; a failed handshake is an error with a retry.
+  const waitingForScope = scoped && !scopeReady && query.data === undefined
+  if (waitingForScope && handshakeBlocking) {
+    return { data: undefined, isLoading: false, error: new Error('Scope context unavailable'), refetch: retryScopeHandshake }
+  }
+  return { data: query.data, isLoading: query.isLoading || waitingForScope, error: query.error, refetch: query.refetch }
 }
 
 type WidgetCardState = {

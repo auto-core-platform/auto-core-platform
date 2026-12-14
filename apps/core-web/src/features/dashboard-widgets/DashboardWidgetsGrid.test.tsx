@@ -16,7 +16,8 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   fetchCursorPageWithCount: vi.fn(),
-  scope: { ready: true, quarantined: false, digest: 'digest-a' as string | undefined },
+  scope: { ready: true, quarantined: false, blocking: false, digest: 'digest-a' as string | undefined },
+  retryScopeHandshake: vi.fn(),
   widgets: [] as DashboardWidget[],
   store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
   access: null as unknown as Access,
@@ -37,6 +38,11 @@ vi.mock('@/auth/use-scope-context-digest', () => ({
   useScopeContextReady: () => mocks.scope.ready,
   useScopeContextQuarantined: () => mocks.scope.quarantined,
   useScopeContextDigest: () => mocks.scope.digest,
+  useScopeHandshakeBlocking: () => mocks.scope.blocking,
+}))
+vi.mock('@/auth/scope-context-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/scope-context-client')>()),
+  retryScopeHandshake: mocks.retryScopeHandshake,
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access }))
 vi.mock('./DashboardWidgetsProvider', () => ({
@@ -100,7 +106,7 @@ function requestedUrls() {
 
 beforeEach(() => {
   mocks.store = {}
-  mocks.scope = { ready: true, quarantined: false, digest: 'digest-a' }
+  mocks.scope = { ready: true, quarantined: false, blocking: false, digest: 'digest-a' }
   mocks.fetchCursorPageWithCount.mockResolvedValue({ rows: [{ id: 'i1', invoice_number: 'RE-1', status: 'ISSUED' }], count: 1 })
   mocks.access = NO_ACCESS
   mocks.addWidget.mockReset()
@@ -612,12 +618,14 @@ describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () 
   const invoiceWidget = () => widget('inv', '/sales/invoices?filter_status=OVERDUE', { sourceKey: 'invoices' })
 
   it('WHEN the scope handshake is not ready THEN the invoice widget sends no request, and reads once it is', async () => {
-    mocks.scope = { ready: false, quarantined: false, digest: undefined }
+    mocks.scope = { ready: false, quarantined: false, blocking: false, digest: undefined }
     mocks.widgets = [invoiceWidget()]
     const { rerender } = renderGridWithRerender()
     expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+    expect(screen.getByText('Widget wird geladen…')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
 
-    mocks.scope = { ready: true, quarantined: false, digest: 'digest-a' }
+    mocks.scope = { ready: true, quarantined: false, blocking: false, digest: 'digest-a' }
     rerender()
     await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(1))
     const [listUrl, countUrl, , expectedDigest] = mocks.fetchCursorPageWithCount.mock.calls[0]
@@ -628,10 +636,20 @@ describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () 
   })
 
   it('WHEN the scope is quarantined THEN no read is sent', () => {
-    mocks.scope = { ready: true, quarantined: true, digest: 'digest-a' }
+    mocks.scope = { ready: true, quarantined: true, blocking: false, digest: 'digest-a' }
     mocks.widgets = [invoiceWidget()]
     renderGrid()
     expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the handshake failed THEN the card shows the load error and "Erneut versuchen" restarts the handshake, never "Keine Daten"', () => {
+    mocks.scope = { ready: false, quarantined: false, blocking: true, digest: undefined }
+    mocks.widgets = [invoiceWidget()]
+    renderGrid()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(mocks.retryScopeHandshake).toHaveBeenCalledTimes(1)
   })
 
   it('WHEN the scope digest changes THEN the widget reads again under the new scope', async () => {
@@ -639,7 +657,7 @@ describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () 
     const { rerender } = renderGridWithRerender()
     await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(1))
 
-    mocks.scope = { ready: true, quarantined: false, digest: 'digest-b' }
+    mocks.scope = { ready: true, quarantined: false, blocking: false, digest: 'digest-b' }
     rerender()
     await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(2))
     expect(mocks.fetchCursorPageWithCount.mock.calls[1][3]).toBe('digest-b')
