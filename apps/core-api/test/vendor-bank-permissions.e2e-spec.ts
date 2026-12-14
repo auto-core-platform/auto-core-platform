@@ -81,10 +81,20 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     await teardownTestApp(app);
   });
 
-  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it('refuses the bank history with 403', async () => {
-      await history(bearers[role]).expect(403);
-    });
+  it('refuses TECH the bank history with 403', async () => {
+    await history(bearers.TECH).expect(403);
+  });
+
+  it('refuses ACCOUNTING to create or delete a vendor with 403', async () => {
+    await request(app.getHttpServer())
+      .post('/api/vendors')
+      .set('Authorization', bearers.ACCOUNTING)
+      .send({ name: 'Nope' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .delete(`/api/vendors/${vendorId}`)
+      .set('Authorization', bearers.ACCOUNTING)
+      .expect(403);
   });
 
   it('refuses TECH to change the IBAN and leaves it untouched', async () => {
@@ -105,7 +115,7 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     });
   });
 
-  describe.each(['OWNER', 'ADMIN', 'SALES'] as const)('role %s', (role) => {
+  describe.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'] as const)('role %s', (role) => {
     it('stores a normalized IBAN and lists the masked change with the actor', async () => {
       const auth = bearers[role];
       const updated = await putBank(auth, {
