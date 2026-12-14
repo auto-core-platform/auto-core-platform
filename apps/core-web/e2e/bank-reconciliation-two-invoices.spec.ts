@@ -4,7 +4,12 @@ import { bankSuggestion, bankTransaction, mockBankReconciliationApis, watchBankE
 
 const fin = deFinance.bankReconciliation
 
-async function open(page: Page, referenceText: string, onConfirm?: (url: string, body: unknown) => void) {
+async function open(
+  page: Page,
+  referenceText: string,
+  onConfirm?: (url: string, body: unknown) => void,
+  suggestedNamed = true,
+) {
   await page.addInitScript(() => {
     window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
   })
@@ -15,7 +20,18 @@ async function open(page: Page, referenceText: string, onConfirm?: (url: string,
       reference_text: referenceText,
       bank_ref: 'REF-TWO-1',
     }),
-    suggestions: [bankSuggestion('inv-21', 'RE-2026-0021', '1689.60')],
+    suggestions: [
+      {
+        ...bankSuggestion('inv-21', 'RE-2026-0021', '1689.60'),
+        // The backend only sets INVOICE_NO_IN_REFERENCE when the suggested invoice is named.
+        reasons: suggestedNamed
+          ? [{ code: 'INVOICE_NO_IN_REFERENCE', value: 'RE-2026-0021' }]
+          : [
+              { code: 'AMOUNT_EXACT', value: '1689.60' },
+              { code: 'NAME_SIMILAR', value: 'Max Mustermann' },
+            ],
+      },
+    ],
     onConfirm,
   })
   await page.goto('/finance/bank-reconciliation')
@@ -43,7 +59,7 @@ test.describe('Bank reconciliation reference naming two invoices (AUT-2303)', ()
 
   test('reference naming only other invoices keeps the weak warning', async ({ page }, testInfo) => {
     const errors = watchBankErrors(page)
-    await open(page, 'RE-2026-0048 und RE-2026-0049')
+    await open(page, 'RE-2026-0048 und RE-2026-0049', undefined, false)
     await expect(page.getByText(fin.confidence.weak)).toBeVisible()
     await expect(page.locator('[data-reference-conflict]')).toContainText('RE-2026-0048')
     await testInfo.attach('two-invoices-only-others-weak-de-1280', {
