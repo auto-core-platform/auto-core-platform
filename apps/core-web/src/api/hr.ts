@@ -328,6 +328,7 @@ export function useCreateAttendanceShift() {
   const queryClient = useQueryClient()
 
   return useMutation<PunchResponse, HrApiError, CreateAttendanceShiftPayload>({
+    mutationKey: ['hr', 'attendance-shift'],
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance/shift`, {
         method: 'POST',
