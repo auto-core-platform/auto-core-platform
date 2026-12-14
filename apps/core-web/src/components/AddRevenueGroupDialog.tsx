@@ -37,7 +37,7 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
     const fieldError = (code?: string) => (code ? getErrorMessage({ data: { code } }) : null)
     const nameError = fieldError(fieldErrors.name)
     const accountError = fieldError(fieldErrors.account_number)
-    const { data: allowedRates } = useRevenueGroupTaxRates()
+    const { data: allowedRates } = useRevenueGroupTaxRates({ enabled: open })
     const rates = sortedRateOptions(allowedRates)
     const [rateChoice, setRateChoice] = React.useState<string | null>(null)
     const chosenRate = rateChoice !== null && rates.includes(rateChoice) ? rateChoice : rates[0]

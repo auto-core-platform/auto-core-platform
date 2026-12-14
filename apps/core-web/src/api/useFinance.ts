@@ -61,9 +61,10 @@ export function useRevenueGroups(options: { enabled?: boolean } = {}) {
     })
 }
 
-/** VAT rates a new revenue group may use for this tenant; undefined until loaded. */
-export function useRevenueGroupTaxRates() {
+/** VAT rates a new revenue group may use for this tenant; undefined until loaded (fetched only while the dialog is open). */
+export function useRevenueGroupTaxRates(options: { enabled?: boolean } = {}) {
     return useQuery<number[]>({
+        enabled: options.enabled ?? true,
         queryKey: financeKeys.revenueGroupTaxRates(),
         queryFn: async () => {
             const response = await fetchWithAuth('/api/finance/revenue-groups/tax-rates')
