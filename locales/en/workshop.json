@@ -2664,7 +2664,6 @@
       "signatureSectionAria": "Customer signature",
       "signatureTitle": "Customer signature",
       "signatureSimpleEsignNotice": "Simple electronic signature for evidence only — not a qualified electronic signature (QES).",
-      "signatureAcknowledgementLegal": "TODO(legal-review): Placeholder acknowledgement text. Counsel must approve before customer-facing use.",
       "signatureAcknowledgementLabel": "I confirm the vehicle condition and handed-over items documented above were recorded together. This is not approval of repairs or a cost estimate.",
       "signatureAcknowledgementAria": "Acknowledgement checkbox",
       "signedByName": "Signer name",
