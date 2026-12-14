@@ -76,8 +76,20 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
       contentType: 'image/png',
     })
     // The task row sits below the fold: scroll it into view for the second image.
-    await page.getByText('Kupplung').first().scrollIntoViewIfNeeded()
-    await expect(page.getByText('Kupplung').first()).toBeInViewport()
+    // scrollIntoViewIfNeeded is a no-op when the row is only hidden behind the sticky footer: force a centred scroll.
+    const taskRow = page.getByText('Kupplung').first()
+    await taskRow.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(taskRow).toBeInViewport()
+    // Fail instead of attaching a misleading image when something (sticky footer) covers the row.
+    await expect
+      .poll(() =>
+        taskRow.evaluate((el) => {
+          const rect = el.getBoundingClientRect()
+          const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+          return !!top && el.contains(top)
+        }),
+      )
+      .toBe(true)
     await testInfo.attach('aut-2408-order-detail-scheduled-after-task-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
