@@ -250,11 +250,13 @@ export function useDecideLeave() {
   const queryClient = useQueryClient()
   return useMutation<LeaveRequest, HrApiError, { id: string; decision: 'approve' } | { id: string; decision: 'reject'; reason: string }>({
     mutationFn: async (input) => {
-      const response = await fetchWithAuth(`${HR_API}/leave/${input.id}/${input.decision}`, {
+      if (input.decision === 'approve') {
+        return parseHrResponse<LeaveRequest>(await fetchWithAuth(`${HR_API}/leave/${input.id}/approve`, { method: 'POST' }))
+      }
+      const response = await fetchWithAuth(`${HR_API}/leave/${input.id}/reject`, {
         method: 'POST',
-        ...(input.decision === 'reject'
-          ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: input.reason }) }
-          : {}),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: input.reason }),
       })
       return parseHrResponse<LeaveRequest>(response)
     },
