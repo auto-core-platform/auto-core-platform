@@ -30,6 +30,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { assertBankReconciliationRole } from './bank-access.js';
 import {
+  BANK_USER_NAME_SELECT,
+  userDisplayName,
+} from './bank-user-display-name.js';
+import {
   bankTransactionSearchWhere,
   bookingDateWhere,
 } from './bank-transaction-search.js';
@@ -113,7 +117,7 @@ const BANK_PAYMENT_SELECT = {
   amount: true,
   bank_confirm_version: true,
   createdAt: true,
-  recorded_by_user: { select: { firstName: true, lastName: true } },
+  recorded_by_user: { select: BANK_USER_NAME_SELECT },
   invoice: {
     select: {
       invoice_number: true,
@@ -146,12 +150,7 @@ function toAllocationDto(payment: BankPaymentRow) {
       customer.company_name?.trim() ||
       joinName([customer.first_name, customer.last_name]),
     amount: payment.amount.toFixed(2),
-    confirmed_by_name: payment.recorded_by_user
-      ? joinName([
-          payment.recorded_by_user.firstName,
-          payment.recorded_by_user.lastName,
-        ])
-      : null,
+    confirmed_by_name: userDisplayName(payment.recorded_by_user),
     confirmed_at: payment.createdAt.toISOString(),
   };
 }
