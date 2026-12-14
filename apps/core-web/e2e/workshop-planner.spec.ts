@@ -2101,6 +2101,73 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  const runningOrder = { ...unassignedOrder, orderId: 'wo-0010', orderNumber: 'WO-2026-0010', status: 'IN_PROGRESS' }
+
+  async function openRunningOrderSheet(page: import('@playwright/test').Page, width: number) {
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width, height: 812 })
+    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [runningOrder], unassignedTotal: 1 } as typeof mockPlanner)
+    await mockJson(page, '/api/workshop/orders/wo-0010', {
+      id: 'wo-0010',
+      order_number: 'WO-2026-0010',
+      status: 'IN_PROGRESS',
+      mechanicId: 'mech-1',
+      bayId: null,
+      scheduledStartAt: runningOrder.scheduledStartAt,
+      scheduledEndAt: runningOrder.scheduledEndAt,
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    const list = page.getByTestId('planner-unassigned')
+    await expect(list.getByRole('button', { name: 'Bühne für WO-2026-0010 zuweisen' })).toBeVisible()
+    await expect(list.getByRole('button', { name: 'WO-2026-0010 einplanen' })).toHaveCount(0)
+    return list
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2521: WHEN a running order has no bay THEN the planner offers "Bühne zuweisen" with the time locked and a reason (${width}px)`, async ({ page }, testInfo) => {
+      const list = await openRunningOrderSheet(page, width)
+      const assign = list.getByRole('button', { name: 'Bühne für WO-2026-0010 zuweisen' })
+      expect((await visibleBox(assign)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
+      await testInfo.attach(`aut-2521-assign-bay-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await assign.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText(P.createSheet.assignBayTitle)
+      await expect(page.locator('#planner-start')).toBeDisabled()
+      await expect(page.locator('#planner-end')).toBeDisabled()
+      await expect(page.getByTestId('planner-time-locked')).toHaveText(P.createSheet.timeLocked)
+      await expect(page.getByTestId('planner-submit-reason')).toHaveText(P.createSheet.needBay)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2521-assign-bay-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2521: WHEN the server refuses a bay for a running order THEN the reason shows in the open sheet', async ({ page }, testInfo) => {
+    const runningRejected = async () => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-0010'), async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        return route.fulfill({
+          status: 400,
+          json: {
+            statusCode: 400,
+            code: 'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
+            message: 'Only the end of an IN_PROGRESS order can be changed',
+          },
+        })
+      })
+    }
+    const list = await openRunningOrderSheet(page, 1280)
+    await runningRejected()
+    await list.getByRole('button', { name: 'Bühne für WO-2026-0010 zuweisen' }).click()
+    await page.getByRole('dialog').getByRole('combobox').first().click()
+    await page.getByRole('option').first().click()
+    await page.getByRole('dialog').getByRole('button', { name: P.createSheet.assignBayButton }).click()
+
+    await expect(page.getByTestId('planner-schedule-error')).toHaveText('Laufender Auftrag: nur das Ende lässt sich verlängern.')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('aut-2521-locked-error-inline-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2072: WHEN no order lacks a bay THEN the unassigned list is absent', async ({ page }, testInfo) => {
     await mockShellRoutes(page)
     await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [], unassignedTotal: 0 } as typeof mockPlanner)

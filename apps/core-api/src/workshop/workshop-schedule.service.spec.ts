@@ -668,4 +668,190 @@ describe('WorkshopScheduleService', () => {
       );
     });
   });
+
+  describe('IN_PROGRESS order without a bay (AUT-2521)', () => {
+    const noBay = {
+      vehicle_id: 'v-1',
+      bay_id: null,
+      mechanic_id: null,
+      scheduled_start_at: new Date('2026-08-21T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-08-21T09:00:00.000Z'),
+      status: WorkshopOrderStatus.IN_PROGRESS,
+    };
+
+    it('sets a bay and keeps the window', async () => {
+      const booked = await service.rescheduleOrder('order-1', noBay, {
+        bayId: 'bay-1',
+      });
+
+      expect(booked).toMatchObject({
+        bayId: 'bay-1',
+        start: noBay.scheduled_start_at,
+        end: noBay.scheduled_end_at,
+      });
+    });
+
+    it('checks the new bay for conflicts (409)', async () => {
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        {
+          id: 'wo-other',
+          order_number: 'WO-2026-0012',
+          status: WorkshopOrderStatus.SCHEDULED,
+          scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
+          scheduled_end_at: new Date('2026-08-21T09:30:00.000Z'),
+        },
+      ]);
+
+      await expect(
+        service.rescheduleOrder('order-1', noBay, { bayId: 'bay-1' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it.each([
+      [
+        'a moved start',
+        { bayId: 'bay-1', scheduledStartAt: '2026-08-21T07:00:00.000Z' },
+      ],
+      ['a mechanic change', { bayId: 'bay-1', mechanicId: 'm-9' }],
+      [
+        'an earlier end',
+        { bayId: 'bay-1', scheduledEndAt: '2026-08-21T08:30:00.000Z' },
+      ],
+    ])(
+      'rejects %s with WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
+      async (_label, dto) => {
+        const error: unknown = await service
+          .rescheduleOrder('order-1', noBay, dto)
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
+        });
+      },
+    );
+
+    it('answers a changed bay of a running order with the locked code', async () => {
+      const error: unknown = await service
+        .rescheduleOrder(
+          'order-1',
+          { ...noBay, bay_id: 'bay-1' },
+          { bayId: 'bay-2' },
+        )
+        .catch((e: unknown) => e);
+
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
+      });
+    });
+  });
+
+  describe('assertBayFreeForOrder (AUT-2511)', () => {
+    const tx = mockPrisma as never;
+    const ownWindow = {
+      scheduled_start_at: new Date('2026-08-21T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-08-21T10:00:00.000Z'),
+    };
+    const other = {
+      id: 'wo-other',
+      order_number: 'WO-2026-0074',
+      status: WorkshopOrderStatus.SCHEDULED,
+      scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
+      scheduled_end_at: new Date('2026-08-21T09:30:00.000Z'),
+    };
+    const run = () =>
+      service.assertBayFreeForOrder({ tx, orderId: 'order-1', bayId: 'bay-1' });
+
+    beforeEach(() => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue(ownWindow);
+    });
+
+    it('accepts a free bay and locks the bay row', async () => {
+      await expect(run()).resolves.toBeUndefined();
+      expect(mockPrisma.bay.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 'bay-1' }),
+        }),
+      );
+    });
+
+    it('rejects an overlapping order with WORKSHOP_BAY_OCCUPIED and ignores the order itself', async () => {
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([other]);
+
+      const error: unknown = await run().catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_BAY_OCCUPIED',
+        orderNumber: 'WO-2026-0074',
+      });
+      expect(
+        mockPrisma.workshopOrder.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        id: { not: 'order-1' },
+      });
+    });
+
+    it('rejects a verified online hold with WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([
+        {
+          id: 'req-1',
+          customer_name: 'Klaus Kombi',
+          bay_id: 'bay-1',
+          scheduled_start_at: new Date('2026-08-21T07:00:00.000Z'),
+          scheduled_end_at: new Date('2026-08-21T08:30:00.000Z'),
+        },
+      ]);
+
+      const error: unknown = await run().catch((e: unknown) => e);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+      });
+    });
+
+    it('answers the same conflict as the order update path (same function)', async () => {
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([other]);
+      const assign: unknown = await run().catch((e: unknown) => e);
+      const update: unknown = await service
+        .rescheduleOrder(
+          'order-1',
+          {
+            vehicle_id: 'v-1',
+            bay_id: null,
+            mechanic_id: null,
+            status: WorkshopOrderStatus.SCHEDULED,
+            ...ownWindow,
+          },
+          { bayId: 'bay-1' },
+        )
+        .catch((e: unknown) => e);
+
+      expect((assign as ConflictException).getResponse()).toEqual(
+        (update as ConflictException).getResponse(),
+      );
+    });
+
+    it("checks today's opening hours for an order without a window", async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        scheduled_start_at: null,
+        scheduled_end_at: null,
+      });
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        {
+          ...other,
+          scheduled_start_at: new Date('2026-08-21T09:00:00.000Z'),
+          scheduled_end_at: new Date('2026-08-21T10:00:00.000Z'),
+        },
+      ]);
+
+      await expect(run()).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('answers 404 for a bay of another site', async () => {
+      mockPrisma.bay.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(run()).rejects.toThrow('Bay bay-1 not found');
+    });
+  });
 });

@@ -552,4 +552,180 @@ describe('Workshop Board Assign (e2e)', () => {
       }
     });
   });
+
+  describe('bay conflicts (AUT-2511)', () => {
+    let siteId: string;
+    const day = new Date();
+    day.setUTCDate(day.getUTCDate() + 3);
+    day.setUTCHours(0, 0, 0, 0);
+    const at = (hour: number, minute = 0) =>
+      new Date(day.getTime() + (hour * 60 + minute) * 60_000);
+    let counter = 0;
+
+    const assign = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch('/api/workshop/board/assign')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    const createBay = (name: string) =>
+      prisma.bay.create({
+        data: { tenant_id: tenantId, site_id: siteId, name: `${name}-${Date.now()}-${(counter += 1)}` },
+      });
+
+    const createOrder = (bayId: string | null, start: Date, end: Date) =>
+      prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          order_number: `WO-E2E-BAY-${Date.now()}-${(counter += 1)}`,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          site_id: siteId,
+          odometer: 1,
+          fuel_level: 1,
+          status: 'SCHEDULED',
+          bay_id: bayId,
+          scheduled_start_at: start,
+          scheduled_end_at: end,
+        },
+      });
+
+    const bayOf = async (id: string) =>
+      (await prisma.workshopOrder.findFirstOrThrow({ where: { id, tenant_id: tenantId } })).bay_id;
+
+    beforeAll(async () => {
+      siteId = await resolveTestMainSiteId(app.get<PrismaService>(PrismaService), tenantId);
+    });
+
+    it('rejects an overlapping order with 409 WORKSHOP_BAY_OCCUPIED, saves nothing and answers like PATCH /workshop/orders/:id', async () => {
+      const [taken, own] = await Promise.all([createBay('taken'), createBay('own')]);
+      const blocker = await createOrder(taken.id, at(8), at(10));
+      const moving = await createOrder(own.id, at(8, 30), at(9, 30));
+
+      const board = await assign({ orderId: moving.id, bayId: taken.id }).expect(409);
+      const update = await request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${moving.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ bayId: taken.id })
+        .expect(409);
+
+      expect(board.body.code).toBe('WORKSHOP_BAY_OCCUPIED');
+      expect(board.body.orderNumber).toBe(blocker.order_number);
+      expect(board.body.code).toBe(update.body.code);
+      expect(board.body.orderNumber).toBe(update.body.orderNumber);
+      expect(board.body.startAt).toBe(update.body.startAt);
+      expect(await bayOf(moving.id)).toBe(own.id);
+    });
+
+    it('rejects a bay held by a verified online request with 409 and saves nothing', async () => {
+      const [held, own] = await Promise.all([createBay('held'), createBay('own')]);
+      const type = await prisma.workshopAppointmentType.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Hold type ${Date.now()}-${(counter += 1)}`,
+          default_duration_minutes: 60,
+        },
+      });
+      await prisma.workshopBookingRequest.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          status: 'HELD',
+          appointment_type_id: type.id,
+          customer_name: 'Klaus Kombi',
+          email: 'klaus@example.com',
+          email_normalized: 'klaus@example.com',
+          plate: 'W-QA24',
+          plate_normalized: 'WQA24',
+          bay_id: held.id,
+          scheduled_start_at: at(11),
+          scheduled_end_at: at(12),
+          hold_expires_at: new Date(Date.now() + 60 * 60_000),
+          pending_expires_at: new Date(Date.now() + 60 * 60_000),
+        },
+      });
+      const moving = await createOrder(own.id, at(11, 30), at(12, 30));
+
+      const res = await assign({ orderId: moving.id, bayId: held.id }).expect(409);
+
+      expect(res.body.code).toMatch(/^WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST/);
+      expect(await bayOf(moving.id)).toBe(own.id);
+    });
+
+    it('assigns a free bay with 200 as before, also next to a non-overlapping order', async () => {
+      const [target, own] = await Promise.all([createBay('target'), createBay('own')]);
+      await createOrder(target.id, at(8), at(9));
+      const moving = await createOrder(own.id, at(9), at(10));
+
+      const res = await assign({ orderId: moving.id, bayId: target.id }).expect(200);
+
+      expect(res.body.bayId).toBe(target.id);
+    });
+
+    it('does not check the bay again when the order already sits on it', async () => {
+      const bay = await createBay('same');
+      const order = await createOrder(bay.id, at(8), at(9));
+
+      await assign({ orderId: order.id, bayId: bay.id }).expect(200);
+    });
+
+    describe('running order without a bay (AUT-2521)', () => {
+      const createRunning = async (bayId: string | null) => {
+        const order = await createOrder(bayId, at(16), at(17));
+        await prisma.workshopOrder.update({
+          where: { id: order.id },
+          data: { status: 'IN_PROGRESS' },
+        });
+        return order;
+      };
+      const patchOrder = (id: string, body: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/orders/${id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body);
+
+      it('sets a bay and keeps the window', async () => {
+        const bay = await createBay('running');
+        const order = await createRunning(null);
+
+        const res = await patchOrder(order.id, { bayId: bay.id }).expect(200);
+
+        expect(res.body.bayId ?? res.body.bay_id).toBe(bay.id);
+      });
+
+      it('answers a changed start with 400 WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED', async () => {
+        const bay = await createBay('running');
+        const order = await createRunning(null);
+
+        const res = await patchOrder(order.id, {
+          bayId: bay.id,
+          scheduledStartAt: at(15).toISOString(),
+        }).expect(400);
+
+        expect(res.body.code).toBe('WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED');
+      });
+
+      it('answers another bay for a running order that has one with the same code', async () => {
+        const [current, other] = await Promise.all([createBay('current'), createBay('other')]);
+        const order = await createRunning(current.id);
+
+        const res = await patchOrder(order.id, { bayId: other.id }).expect(400);
+
+        expect(res.body.code).toBe('WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED');
+      });
+    });
+
+    it('lets only one of two parallel assignments with overlapping windows take the bay', async () => {
+      const [target, bayA, bayB] = await Promise.all([createBay('target'), createBay('a'), createBay('b')]);
+      const first = await createOrder(bayA.id, at(14), at(15));
+      const second = await createOrder(bayB.id, at(14, 30), at(15, 30));
+
+      const results = await Promise.all([
+        assign({ orderId: first.id, bayId: target.id }),
+        assign({ orderId: second.id, bayId: target.id }),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+    });
+  });
 });

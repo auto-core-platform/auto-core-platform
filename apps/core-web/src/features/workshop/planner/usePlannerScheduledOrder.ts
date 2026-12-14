@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -40,6 +40,16 @@ export function usePlannerScheduledOrder(scheduledOrderId: string | undefined, s
   return { order, mechanicId }
 }
 
+/** A running order keeps its time window; only a bay can be set on it (AUT-2521). */
+export function isTimeLockedOrder(order: { status?: string } | undefined): boolean {
+  return order?.status === 'IN_PROGRESS'
+}
+
+/** Reason of the last failed save in the schedule sheet; cleared with null. */
+export function useScheduleError() {
+  return useState<string | null>(null)
+}
+
 /** Order number of the first booking that overlaps the window and matches, ignoring the order being scheduled. */
 export function findOverlappingBooking(
   bookings: PlannerBooking[],
@@ -58,13 +68,25 @@ export function findOverlappingBooking(
 }
 
 /** Title, description and submit label of the create sheet: "Termin planen" for an existing order, else a new one. */
-export function usePlannerSheetLabels(scheduledOrderId: string | undefined, orderNumber: string | undefined) {
+export function usePlannerSheetLabels(
+  scheduledOrderId: string | undefined,
+  orderNumber: string | undefined,
+  /** A running order only gets a bay: "Bühne zuweisen" instead of "Termin planen" (AUT-2521). */
+  bayOnly = false,
+) {
   const { t } = useTranslation('workshop')
   if (!scheduledOrderId) {
     return {
       title: t('planner.createSheet.title'),
       description: t('planner.createSheet.description'),
       submit: t('planner.createSheet.createButton'),
+    }
+  }
+  if (bayOnly) {
+    return {
+      title: t('planner.createSheet.assignBayTitle'),
+      description: t('planner.createSheet.assignBayDescription', { orderNumber: orderNumber ?? '…' }),
+      submit: t('planner.createSheet.assignBayButton'),
     }
   }
   return {
@@ -77,11 +99,17 @@ export function usePlannerSheetLabels(scheduledOrderId: string | undefined, orde
 type ScheduleValues = { bayId: string; mechanicId: string | null; startAt: string; endAt: string }
 
 /** Saves bay, times and (only if the advisor changed it) the mechanic on the existing order, then opens it. */
-export function useScheduleExistingOrder(orderMechanicId: string | null, onDone: () => void) {
+export function useScheduleExistingOrder(
+  orderMechanicId: string | null,
+  onDone: () => void,
+  /** Gets the reason of a failed save (null when a new save starts), so the sheet can show it inline. */
+  onError: (message: string | null) => void,
+) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const updateOrder = useUpdateWorkshopOrder()
   const schedule = async (orderId: string, values: ScheduleValues) => {
+    onError(null)
     try {
       await updateOrder.mutateAsync({
         id: orderId,
@@ -93,8 +121,8 @@ export function useScheduleExistingOrder(orderMechanicId: string | null, onDone:
       toast.success(t('planner.createSheet.toastScheduled'))
       onDone()
       navigate(`/workshop/orders/${orderId}`)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('planner.createSheet.toastCreateFailed')))
+    } catch (caught) {
+      onError(getErrorMessage(caught, t('planner.createSheet.toastCreateFailed')))
     }
   }
   return { schedule, isPending: updateOrder.isPending }
