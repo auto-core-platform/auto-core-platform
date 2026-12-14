@@ -1927,7 +1927,12 @@
     "bookingForm": {
       "invalidRange": "Ende muss nach dem Start liegen",
       "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
-      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht"
+      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht",
+      "checking": "Prüfe Verfügbarkeit…",
+      "busyRange": "Belegt: {{customer}} {{from}} – {{to}}",
+      "freeVehicles": "Freie Wagen in diesem Zeitraum",
+      "noneFree": "Kein Wagen frei in diesem Zeitraum",
+      "switchTo": "Auf {{name}} wechseln"
     },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {

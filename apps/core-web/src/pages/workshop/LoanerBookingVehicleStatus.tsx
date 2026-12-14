@@ -1,0 +1,84 @@
+import { useTranslation } from 'react-i18next'
+
+import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import { Button } from '@/components/ui/button'
+import { formatDateTime } from '@/lib/format'
+import type { BookingVehicleCheck } from './loaner-booking-vehicle'
+
+type Alternative = { id: string; label: string }
+
+function useStatusText() {
+  const { t } = useTranslation('workshop')
+  return ({ kind, blocker }: BookingVehicleCheck) => {
+    const customer = blocker ? getLoanerBookingCustomerLabel(blocker) : ''
+    const texts: Record<BookingVehicleCheck['kind'], string> = {
+      checking: t('loaner.bookingForm.checking'),
+      unknown: '',
+      free: t('loaner.availability.free'),
+      reserved: blocker
+        ? t('loaner.bookingForm.busyRange', {
+            customer,
+            from: formatDateTime(blocker.plannedFrom),
+            to: formatDateTime(blocker.plannedTo),
+          })
+        : t('loaner.availability.busy'),
+      overdue: t('loaner.availability.overdueAt', { customer, date: blocker ? formatDateTime(blocker.plannedTo) : '' }),
+      maintenance: t('loaner.availability.maintenance'),
+      busy: t('loaner.availability.busy'),
+    }
+    return texts[kind]
+  }
+}
+
+/** Names the vehicle the dialog books and whether it is free in the chosen period; offers free ones when it is not. */
+export function LoanerBookingVehicleStatus({
+  label,
+  check,
+  alternatives,
+  onSwitch,
+}: {
+  label: string
+  check: BookingVehicleCheck
+  alternatives: Alternative[]
+  onSwitch: (vehicleId: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  const statusText = useStatusText()
+  const text = statusText(check)
+  const blocked = check.kind !== 'free' && check.kind !== 'checking' && check.kind !== 'unknown'
+  return (
+    <div className='space-y-2' data-testid='booking-vehicle'>
+      <p className='text-base font-medium md:text-sm'>{label}</p>
+      {text ? (
+        <p
+          data-testid='booking-vehicle-status'
+          role={blocked ? 'alert' : 'status'}
+          className={blocked ? 'text-base text-destructive md:text-sm' : 'text-base text-muted-foreground md:text-sm'}
+        >
+          {text}
+        </p>
+      ) : null}
+      {blocked ? (
+        <div className='space-y-2'>
+          <p className='text-base text-muted-foreground md:text-sm'>
+            {alternatives.length > 0 ? t('loaner.bookingForm.freeVehicles') : t('loaner.bookingForm.noneFree')}
+          </p>
+          <div className='flex flex-wrap gap-2'>
+            {alternatives.map((vehicle) => (
+              <Button
+                key={vehicle.id}
+                type='button'
+                variant='outline'
+                className='h-11'
+                aria-label={t('loaner.bookingForm.switchTo', { name: vehicle.label })}
+                onClick={() => onSwitch(vehicle.id)}
+              >
+                {vehicle.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
