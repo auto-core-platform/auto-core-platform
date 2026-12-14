@@ -19,8 +19,8 @@ export function parsePickQuantity(raw: string, unit: string | null | undefined):
 }
 
 /** Input attributes of the quantity field: a text field with decimal keypad for l/m, a whole-number field otherwise. */
-export function getPickQuantityInputProps(unit: string | null | undefined) {
+export function getPickQuantityInputProps(unit: string | null | undefined, max?: number) {
   return isFractionalUnit(unit)
     ? ({ type: 'text', inputMode: 'decimal' } as const)
-    : ({ type: 'number', min: '0', step: '1', inputMode: 'numeric' } as const)
+    : ({ type: 'number', min: '0', step: '1', inputMode: 'numeric', max: max === undefined ? undefined : String(max) } as const)
 }

@@ -855,9 +855,12 @@ describe('WorkshopPickPartsService', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce(all);
 
-    await expect(pickLine1(2)).rejects.toThrow(
-      'Reservation quantity exceeds the workshop line quantity.',
-    );
+    await expect(pickLine1(2)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
+        requested: '2',
+      }),
+    });
 
     expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
     expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
