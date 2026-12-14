@@ -60,12 +60,10 @@ export class McpReportReadService {
 
   async getWorkshopKpiReport(input: WorkshopKpiInput) {
     const siteId = input.site_id ?? (await this.siteContext.getSiteId());
-    const report = await this.workshopKpis.getReport({
-      siteId,
-      from: input.from,
-      to: input.to,
-      groupBy: 'mechanic',
-    });
+    const report = await this.workshopKpis.getReport(
+      { siteId, from: input.from, to: input.to, groupBy: 'mechanic' },
+      { mechanicDetail: false },
+    );
     return toMcpWorkshopKpiReport(report, siteId);
   }
 

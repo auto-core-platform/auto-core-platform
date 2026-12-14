@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import { purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
 
 const filters = (...pairs: [string, string][]) => ({ filters: pairs.map(([field, value]) => ({ field, value })) })
 
@@ -17,5 +17,14 @@ describe('purchase invoice list filters (AUT-1529)', () => {
     expect(purchaseInvoiceVendorFilter(filters(['vendorId', 'v-1']))).toBe('v-1')
     expect(purchaseInvoiceVendorFilter(filters(['vendorId', '  ']))).toBeUndefined()
     expect(purchaseInvoiceVendorFilter(filters())).toBeUndefined()
+  })
+})
+
+describe('purchaseInvoiceDueFilter (AUT-1531)', () => {
+  it('WHEN filter_due is overdue or due_soon THEN it is applied, any other value is ignored', () => {
+    expect(purchaseInvoiceDueFilter(filters(['due', 'overdue']))).toBe('overdue')
+    expect(purchaseInvoiceDueFilter(filters(['due', 'due_soon']))).toBe('due_soon')
+    expect(purchaseInvoiceDueFilter(filters(['due', 'later']))).toBeUndefined()
+    expect(purchaseInvoiceDueFilter(filters())).toBeUndefined()
   })
 })

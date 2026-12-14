@@ -21,6 +21,7 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 describe('FinanceModule (e2e)', () => {
   let app: INestApplication;
@@ -75,15 +76,16 @@ describe('FinanceModule (e2e)', () => {
           role,
         });
         if (role === 'DEMO') {
-          const accessRequest = await systemPrisma.landingDemoAccessRequest.create({
-            data: {
-              email,
-              name: 'Finance Demo Viewer',
-              betrieb: 'E2E',
-              consent_recorded_at: new Date(),
-            },
-            select: { id: true },
-          });
+          const accessRequest =
+            await systemPrisma.landingDemoAccessRequest.create({
+              data: {
+                email,
+                name: 'Finance Demo Viewer',
+                betrieb: 'E2E',
+                consent_recorded_at: new Date(),
+              },
+              select: { id: true },
+            });
           await systemPrisma.landingDemoSignInGrant.create({
             data: {
               access_request_id: accessRequest.id,
@@ -316,10 +318,7 @@ describe('FinanceModule (e2e)', () => {
     'rejects %s on PATCH /finance/settings with 403 and leaves DB row unchanged',
     async (role) => {
       const fixtureLockDate = new Date('2025-11-30T00:00:00.000Z');
-      await prisma.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(prisma, tenantId, null);
       await request(app.getHttpServer())
         .patch('/finance/settings')
         .set('Authorization', roleHeaders.OWNER!)
@@ -352,10 +351,7 @@ describe('FinanceModule (e2e)', () => {
   // AUT-1007 Scenario 3 & Anti-criterion 2: PATCH without lock_date preserves existing lock_date and keeps other settings editable
   it('keeps lock_date unchanged when OWNER patches fiscal_year_start_month only', async () => {
     const fixtureLockDate = new Date('2025-10-31T00:00:00.000Z');
-    await prisma.financeSettings.update({
-      where: { tenant_id: tenantId },
-      data: { lock_date: null },
-    });
+    await seedTenantLockDate(prisma, tenantId, null);
     await request(app.getHttpServer())
       .patch('/finance/settings')
       .set('Authorization', roleHeaders.OWNER!)
@@ -390,10 +386,7 @@ describe('FinanceModule (e2e)', () => {
     'rejects $label on PATCH /finance/settings with 422 FISCAL_LOCK_DATE_CANNOT_REWIND when lock_date is 2026-10-31',
     async ({ payload }) => {
       const fixtureLockDate = new Date('2026-10-31T00:00:00.000Z');
-      await prisma.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: { lock_date: fixtureLockDate },
-      });
+      await seedTenantLockDate(prisma, tenantId, fixtureLockDate);
 
       const response = await request(app.getHttpServer())
         .patch('/finance/settings')
@@ -406,16 +399,15 @@ describe('FinanceModule (e2e)', () => {
       const saved = await prisma.financeSettings.findFirst({
         where: { tenant_id: tenantId },
       });
-      expect(saved?.lock_date?.toISOString()).toBe(fixtureLockDate.toISOString());
+      expect(saved?.lock_date?.toISOString()).toBe(
+        fixtureLockDate.toISOString(),
+      );
     },
   );
 
   // AUT-1067 Scenario 3 & 4: first set and forward move succeed with 200 and record audit entries
   it('allows first set from null and forward move of lock_date with 200 and writes audit entry', async () => {
-    await prisma.financeSettings.update({
-      where: { tenant_id: tenantId },
-      data: { lock_date: null },
-    });
+    await seedTenantLockDate(prisma, tenantId, null);
 
     const firstDate = new Date('2026-10-31T00:00:00.000Z');
     const firstRes = await request(app.getHttpServer())
@@ -453,10 +445,7 @@ describe('FinanceModule (e2e)', () => {
       (auditEntry?.after as { lock_date?: string | null } | null)?.lock_date,
     ).toBe(laterDate.toISOString());
 
-    await prisma.financeSettings.update({
-      where: { tenant_id: tenantId },
-      data: { lock_date: null },
-    });
+    await seedTenantLockDate(prisma, tenantId, null);
   });
 
   // AUT-1002 Scenario 5: non-OWNER rejected (403, no audit entry); allowed change writes AuditLog with old/new values
@@ -828,7 +817,9 @@ describe('FinanceModule (e2e)', () => {
 
       const vehicleInvoiceNumber = vehicleFinalized.body.invoice
         .invoice_number as string;
-      expect(vehicleInvoiceNumber).toBe(`INV-${salesInvoice.invoice_number.split('-')[1]}-${String(salesSeq + 1).padStart(4, '0')}`);
+      expect(vehicleInvoiceNumber).toBe(
+        `INV-${salesInvoice.invoice_number.split('-')[1]}-${String(salesSeq + 1).padStart(4, '0')}`,
+      );
     });
   });
 });

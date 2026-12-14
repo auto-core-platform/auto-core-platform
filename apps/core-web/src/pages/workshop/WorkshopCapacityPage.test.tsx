@@ -91,6 +91,10 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays(), today = '2026-10-1
       freeHours: day.capacityHours * 2,
       utilizationPercent: day.capacityHours > 0 ? 0 : null,
       holidayName: null,
+      isOverbooked: false,
+      mechanicCount: null,
+      presentMechanicCount: null,
+      absentMechanicNames: [],
     })),
     totals: {
       availableHours: 95,
@@ -319,6 +323,76 @@ describe('WorkshopCapacityPage', () => {
     fireEvent.change(input, { target: { value: '10.12.2026' } })
 
     expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-12-07')
+  })
+
+  describe('AUT-1903: staffing in the day header', () => {
+    function staffedWeek(): WorkshopCapacityWeek {
+      const week = buildWeek()
+      week.days = week.days.map((day) => {
+        if (day.date === '2026-10-14') {
+          return {
+            ...day,
+            mechanicCount: 3,
+            presentMechanicCount: 1,
+            availableHours: 8,
+            bookedHours: 11,
+            freeHours: 0,
+            utilizationPercent: 137.5,
+            isOverbooked: true,
+            absentMechanicNames: ['Florian Brandl', 'Lukas Hofer'],
+          }
+        }
+        if (day.date === '2026-10-17') {
+          return {
+            ...day,
+            mechanicCount: 3,
+            presentMechanicCount: 0,
+            availableHours: 0,
+            bookedHours: 1.5,
+            freeHours: 0,
+            utilizationPercent: null,
+            isOverbooked: true,
+          }
+        }
+        return day
+      })
+      return week
+    }
+
+    it('WHEN mechanics are away THEN the header shows present of all, hours and absent names in the tooltip', () => {
+      mockCapacity({ data: staffedWeek() })
+      renderPage()
+
+      const lines = screen.getAllByTestId('capacity-day-staffing')
+      expect(lines).toHaveLength(2)
+      expect(lines[0]).toHaveTextContent('1 von 3 Mechanikern · 8 h verfügbar')
+      expect(lines[0]).toHaveAttribute('title', 'Abwesend: Florian Brandl, Lukas Hofer')
+    })
+
+    it('WHEN nobody works THEN the header says no mechanics and 0 h', () => {
+      mockCapacity({ data: staffedWeek() })
+      renderPage()
+
+      const lines = screen.getAllByTestId('capacity-day-staffing')
+      expect(lines[1]).toHaveTextContent('Keine Mechaniker · 0 h verfügbar')
+      expect(lines[1]).not.toHaveAttribute('title')
+    })
+
+    it('WHEN hours exceed the mechanic hours, also with none working, THEN the day total is flagged over', () => {
+      mockCapacity({ data: staffedWeek() })
+      renderPage()
+
+      const cells = screen.getAllByTestId('capacity-totals-row')[0].querySelectorAll('td')
+      expect(cells[2]).toHaveAttribute('data-utilization', 'over')
+      expect(cells[5]).toHaveAttribute('data-utilization', 'over')
+      expect(cells[5]).toHaveTextContent(cap.cell.overbooked.replace('{{hours}}', '1,5 h'))
+    })
+
+    it('WHEN the site has no mechanics THEN no staffing line shows', () => {
+      renderPage()
+
+      expect(screen.queryByTestId('capacity-day-staffing')).not.toBeInTheDocument()
+    })
   })
 
   it('renders bays as rows and all seven days as columns', () => {

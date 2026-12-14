@@ -310,7 +310,8 @@
     "scope": "Site: {{site}}",
     "siteLabel": "Site",
     "siteAria": "Site",
-    "allSites": "All sites"
+    "allSites": "All sites",
+    "rowReason": "Warranty check before expiry {{date}}"
   },
   "novaPreview": {
     "title": "NoVA preview",
@@ -696,5 +697,10 @@
   },
   "customerContact": {
     "noCall": "Do not call"
+  },
+  "dueRowActions": {
+    "plan": "Schedule appointment",
+    "call": "Call",
+    "openCustomer": "Open customer"
   }
 }

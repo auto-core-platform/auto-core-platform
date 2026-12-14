@@ -128,6 +128,19 @@ export class InventoryCountCursorPageResponseDto {
   meta!: ListCursorPageMetaDto;
 }
 
+export class InventoryCountPostingDeviationDto {
+  @ApiProperty({
+    description: 'Count line the posting books a difference for.',
+  })
+  lineId!: string;
+  @ApiProperty({
+    description: 'Difference that is booked (negative = shortage).',
+  })
+  difference!: string;
+  @ApiProperty({ description: 'Value of the difference at the booking cost.' })
+  value!: string;
+}
+
 export class InventoryCountPostingPreviewDto {
   @ApiProperty({ description: 'Lines posting would book an adjustment for.' })
   positionCount!: number;
@@ -140,4 +153,19 @@ export class InventoryCountPostingPreviewDto {
       'Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag.',
   })
   movementsSinceEffectiveDate!: number;
+  @ApiProperty({ description: 'Lines with a surplus (counted above on-hand).' })
+  surplusCount!: number;
+  @ApiProperty({ description: 'Value of all surpluses (positive).' })
+  surplusValue!: string;
+  @ApiProperty({
+    description: 'Lines with a shortage (counted below on-hand).',
+  })
+  shortageCount!: number;
+  @ApiProperty({ description: 'Value of all shortages (negative).' })
+  shortageValue!: string;
+  @ApiProperty({
+    type: () => [InventoryCountPostingDeviationDto],
+    description: 'Up to five lines with the largest absolute value.',
+  })
+  topDeviations!: InventoryCountPostingDeviationDto[];
 }

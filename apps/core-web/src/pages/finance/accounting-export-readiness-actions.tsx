@@ -1,7 +1,14 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+
+/** Profile and mapping forms need legal_entity.accounting_profile.read; other roles get no link to them. */
+export function useCanOpenExportProfile(): boolean {
+  return can(useAccess(), 'legal_entity.accounting_profile.read')
+}
 
 type BlockerTarget = 'settings' | 'document' | 'none'
 
@@ -52,8 +59,9 @@ export function BlockerActionLink({
   legalEntityId: string
 }) {
   const { t } = useTranslation('finance')
+  const canOpenProfile = useCanOpenExportProfile()
   const target = BLOCKER_TARGETS[code]
-  if (target === 'none') return null
+  if (target === 'none' || (target === 'settings' && !canOpenProfile)) return null
   return (
     <Link
       to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}

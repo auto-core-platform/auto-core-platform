@@ -21,6 +21,7 @@ import { AuditLogAction } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-listing-push.service.js';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 const passThrough = <T>(): T => ({}) as T; // pass-through value, not asserted.
 
@@ -51,7 +52,13 @@ describe('VehicleSaleService', () => {
     tenantMember: { findFirst: jest.Mock };
     siteMembership: { findFirst: jest.Mock };
     site: { findFirst: jest.Mock };
-    financeSettings: { upsert: jest.Mock; update: jest.Mock };
+    financeSettings: {
+      upsert: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    legalEntity: { findFirst: jest.Mock };
+    legalEntityFinanceSettings: { findFirst: jest.Mock; update: jest.Mock };
     vehiclePurchase: { findFirst: jest.Mock };
     vehicleListing: { findFirst: jest.Mock };
     vehicleListingChannel: { update: jest.Mock };
@@ -109,9 +116,11 @@ describe('VehicleSaleService', () => {
       tenantMember: { findFirst: jest.fn() },
       siteMembership: { findFirst: jest.fn() },
       site: { findFirst: jest.fn() },
+      ...invoiceNumberTableMocks(),
       financeSettings: {
         upsert: jest.fn(),
         update: jest.fn().mockResolvedValue({ next_vehicle_sale_number: 2 }),
+        updateMany: jest.fn(),
       },
       $queryRaw: jest
         .fn()
