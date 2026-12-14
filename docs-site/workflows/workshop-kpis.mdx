@@ -3,28 +3,28 @@ title: "Werkstatt-KPIs"
 description: "Arbeitsauslastung und Teileumschlag für einen Werkstattstandort vergleichen."
 ---
 
-**Werkstatt-KPIs** berichtet, wie viel Werkstattzeit verfügbar, gebucht und fakturiert war und wie sich der Teilebestand in einem Datumsbereich bewegt hat.
+**Werkstatt-KPIs** berichtet, wie viel Werkstattzeit verfügbar, gestempelt und fakturiert war und wie sich der Teilebestand in einem Datumsbereich bewegt hat.
 
-Rollen **OWNER**, **ADMIN** und **SALES** sehen den Seitenleisten-Eintrag. Andere Rollen nicht.
+Rollen **OWNER**, **ADMIN** und **SALES** sehen den Seitenleisten-Eintrag. Andere Rollen nicht. Die Gruppierung **Mechaniker** und die Matrix **Mechaniker × Periode** sehen nur **OWNER** und **ADMIN**. **SALES** bleibt bei **Woche** oder **Monat**.
 
 <Steps>
   <Step title="Werkstatt-KPIs öffnen">
     Seitenleiste → **Werkstatt-KPIs**.
   </Step>
   <Step title="Standort und Zeitraum">
-    **Standort**, **Von**, **Bis** und **Gruppierung** wählen (Mechaniker, Woche oder Monat).
+    **Standort**, **Von**, **Bis** und **Gruppierung** wählen (**Mechaniker**, **Woche** oder **Monat**). **Vergleich**: **Vorperiode**, **Vorjahr** oder **Aus**.
   </Step>
   <Step title="CSV exportieren">
-    **CSV exportieren** lädt Arbeitsleistung, Lagerumschlag und langsame Teile herunter.
+    **CSV exportieren** öffnet **Arbeitsleistung (CSV)** und **Lager (CSV)**.
   </Step>
 </Steps>
 
 <CardGroup cols={2}>
   <Card title="Arbeitsleistung" icon="wrench">
-    **Verfügbar** — Stunden aus Plänen abzüglich Abwesenheiten und ganztägiger Feiertage. **Auslastung** ist gebucht ÷ verfügbar. **Leistungsgrad** ist fakturierte Stunden aus abgeschlossenen Rechnungszeilen ÷ gebuchte Stunden. **Ø Netto/Auftrag** teilt Nettoerlös auf abgeschlossenen Werkstattrechnungen durch geschlossene Aufträge.
+    **Verfügbar** ist die Soll-Zeit laut Arbeitszeitmodell minus Urlaub, Feiertage und Schließtage. **Gestempelt (Aufträge)** ist die Stempeluhr auf Aufträgen, nicht die Terminbuchung. **Auslastung** ist gestempelt ÷ verfügbar. **Leistungsgrad** ist fakturierte Stunden ÷ gestempelte Zeit. **Anwesend** kommt aus Kommen/Gehen. **Gebühren netto** steht neben **Arbeit netto** und **Teile netto**. **Ø Stundensatz** ist Arbeit netto ÷ fakturierte Stunden, **Erlös/Std. gestempelt** ist Arbeit netto ÷ gestempelte Stunden.
   </Card>
   <Card title="Lagerumschlag" icon="package">
-    **Verbrauchskosten** aus Werkstattverbrauch im Zeitraum. **Ø Lagerwert** mittelt den täglich bewerteten Bestand. **Umschlag** ist Verbrauchskosten ÷ durchschnittlicher Lagerwert. Bis zu zehn Teile ohne Verbrauch in 90 Tagen erscheinen als langsame Teile.
+    **Abgangskosten** teilen sich in Werkstatt und Theke. **Ø Lagerwert** mittelt den täglich bewerteten Bestand. **Umschlag** ist Verbrauchskosten ÷ durchschnittlicher Lagerwert. **Teile ohne Abgang, länger als 90 Tage am Lager** listet die Langsamläufer.
   </Card>
 </CardGroup>
 
@@ -34,18 +34,24 @@ Sie sehen nur Standorte mit aktiver Standort-Mitgliedschaft. Datumsgrenzen nutze
 
 <AccordionGroup>
   <Accordion title="Offene Arbeitszeiteinträge">
-    Zeiteinträge ohne Endzeit zählen nicht zu gebuchten Stunden. Der Bericht listet offene Einträge separat.
+    Zeiteinträge ohne Stempel-Ende zählen nicht zur gestempelten Zeit. Der Bericht listet sie unter **Offene Zeiten**.
   </Accordion>
   <Accordion title="Änderungen am Dienstplan">
     Jeder Tag nutzt die Planversion, die an diesem Datum beginnt. Der Standort dieser Version bestimmt, welcher Standort verfügbare Stunden erhält.
   </Accordion>
   <Accordion title="Leere Prozente oder Lagerwert">
-    Sind verfügbare oder gebuchte Stunden null, bleiben Auslastung und Leistungsgrad leer. Unbewerteter Bestand wird nicht geschätzt; der Bericht listet unbewertete Positionen separat.
+    Sind verfügbare oder gestempelte Stunden null, bleiben Auslastung und Leistungsgrad leer. Unbewerteter Bestand wird nicht geschätzt; der Bericht listet unbewertete Positionen separat.
   </Accordion>
   <Accordion title="CSV-Format">
-    Der Export nutzt Semikolon als Trennzeichen und Punkt als Dezimaltrennzeichen. Enthalten sind Arbeitszeilen, eine Summenzeile, Lagerumschlag-Zusammenfassung, Langsamläufer-Zeilen und Metadaten (Zeitzone, Gruppierung, nicht zugewiesene Mechaniker).
+    Jede Datei nutzt Semikolon als Trennzeichen und Punkt als Dezimaltrennzeichen. **Arbeitsleistung (CSV)** enthält die Arbeitszeilen und die Summe. **Lager (CSV)** enthält Umschlag und Langsamläufer.
   </Accordion>
   <Accordion title="Bis heute und ohne inaktive Mechaniker">
-    Die Überschrift lautet **Kennzahlen bis heute**. **Verfügbar** zählt nur bis heute. Inaktive Mechaniker sind mit **inaktiv** markiert und zählen nicht in die Verfügbarkeit. Gutschriften mindern Umsatz und fakturierte Stunden in diesen Kennzahlen.
+    Die Überschrift lautet **Kennzahlen bis heute**. **Verfügbar** zählt nur bis heute. Inaktive Mechaniker sind mit **inaktiv** markiert und zählen nicht in die Verfügbarkeit. Gutschriften mindern Umsatz und fakturierte Stunden in diesen Kennzahlen. Die Zeile **Ohne Mechaniker** verlinkt Aufträge ohne Zuordnung.
+  </Accordion>
+  <Accordion title="Zielwerte und Ampel">
+    Unter **Einstellungen → Arbeit** stehen **Werkstatt-Zielwerte** je Standort: **Ziel Auslastung (%)** und **Ziel Leistungsgrad (%)**. Ohne Zielwert gibt es keine Ampel; der Bericht zeigt **Kein Ziel hinterlegt.** und **Ziel festlegen**. Mit Ziel: **Ziel erreicht**, **Knapp unter Ziel** (ab 90 % des Ziels) oder **Unter Ziel**. Dieselbe Ampel gilt für die Werkstatt-Kachel am Dashboard. **Speichern** bestätigt mit **Zielwerte gespeichert.**
+  </Accordion>
+  <Accordion title="Fertig, nicht fakturiert und Durchlaufzeit">
+    **Fertig, nicht fakturiert** zählt abgeschlossene Aufträge ohne Rechnung und verlinkt **Zu den abzurechnenden Aufträgen**. **Durchlaufzeit** zeigt **Ø Annahme → Fertig** und **Ø Fertig → Rechnung** sowie **Längste Durchläufe**.
   </Accordion>
 </AccordionGroup>

@@ -5,26 +5,26 @@ description: "Compare labor utilisation and parts turnover for one workshop site
 
 **Workshop KPIs** reports how much workshop time was available, clocked, and sold, and how parts inventory moved in a date range.
 
-**OWNER**, **ADMIN**, and **SALES** roles see the sidebar entry. Other roles do not.
+**OWNER**, **ADMIN**, and **SALES** roles see the sidebar entry. Other roles do not. Grouping **Mechanic** and the matrix **Mechanic × period** are **OWNER** and **ADMIN** only. **SALES** stays on **Week** or **Month**.
 
 <Steps>
   <Step title="Open Workshop KPIs">
     Sidebar → **Workshop KPIs**.
   </Step>
   <Step title="Choose site and period">
-    Pick **Site**, **From**, **To**, and **Group by** (mechanic, week, or month).
+    Pick **Site**, **From**, **To**, and **Group by** (**Mechanic**, **Week** or **Month**). **Comparison**: **Previous period**, **Previous year** or **Off**.
   </Step>
   <Step title="Export CSV">
-    Click **Export CSV** to download labor performance, parts turnover, and slow-moving parts.
+    **Export CSV** opens **Labor performance (CSV)** and **Stock (CSV)**.
   </Step>
 </Steps>
 
 <CardGroup cols={2}>
   <Card title="Labor performance" icon="wrench">
-    **Available** hours from schedules minus absences and full-day holidays. **Utilisation** is clocked ÷ available. **Productivity** is sold hours from finalized invoice lines ÷ clocked hours. **Avg. net/order** divides net revenue on finalized workshop invoices by closed orders.
+    **Available** is scheduled time minus leave, holidays and closed days. **Clocked (orders)** is the time clock on orders, not the appointment. **Utilisation** is clocked ÷ available. **Productivity** is invoiced hours ÷ clocked time. **Present** comes from clock-in and clock-out. **Fees net** sits beside **Labor net** and **Parts net**. **Avg. hourly rate** is net labor ÷ invoiced hours, **Revenue/clocked hr** is net labor ÷ clocked hours.
   </Card>
   <Card title="Parts turnover" icon="package">
-    **Issued cost** from workshop consumption in the period. **Avg. stock value** averages daily valued stock. **Turnover** is issued cost ÷ average stock. Up to ten parts with no consumption in 90 days appear as slow movers.
+    **Issue cost** splits into workshop and counter. **Avg. stock value** averages daily valued stock. **Turnover** is issued cost ÷ average stock value. **Parts in stock over 90 days without issue** lists the slow movers.
   </Card>
 </CardGroup>
 
@@ -34,7 +34,7 @@ You only see sites where you have an active site membership. Date boundaries use
 
 <AccordionGroup>
   <Accordion title="Open labor time entries">
-    Time entries without an end time do not count toward clocked hours. The report shows open entry counts separately.
+    Time entries without a clock-out do not count as clocked time. The report lists them under **Open time entries**.
   </Accordion>
   <Accordion title="Schedule version changes">
     Each day uses the schedule version that starts on that date. The site on that version decides which site receives available hours.
@@ -43,9 +43,15 @@ You only see sites where you have an active site membership. Date boundaries use
     When available or clocked hours are zero, utilisation and productivity stay empty. Unvalued stock is not guessed; the report lists unvalued items separately.
   </Accordion>
   <Accordion title="CSV format">
-    The export uses semicolon separators and dot decimals. It includes labor rows, a total row, parts turnover summary, slow-mover lines, and metadata (time zone, grouping, unassigned mechanics).
+    Each file uses semicolon separators and dot decimals. **Labor performance (CSV)** holds the labor rows and the total. **Stock (CSV)** holds turnover and slow movers.
   </Accordion>
   <Accordion title="Through today, without inactive mechanics">
-    The heading is **KPIs up to today**. **Available** counts only through today. Inactive mechanics are marked **inactive** and are left out of availability. Credit notes reduce revenue and billed hours in these figures.
+    The heading is **KPIs up to today**. **Available** counts only through today. Inactive mechanics are marked **inactive** and are left out of availability. Credit notes reduce revenue and billed hours in these figures. The row **No mechanic** links orders without an assignment.
+  </Accordion>
+  <Accordion title="Targets and traffic light">
+    **Settings → Labor** has **Workshop targets** per site: **Utilisation target (%)** and **Productivity target (%)**. Without a target there is no traffic light; the report shows **No target set.** and **Set target**. With a target: **Target met**, **Slightly below target** (from 90 % of the target) or **Below target**. The same light is on the workshop tile of the dashboard. **Save** confirms with **Targets saved.**
+  </Accordion>
+  <Accordion title="Done, not invoiced, and lead time">
+    **Done, not invoiced** counts completed orders without an invoice and links **Go to orders to invoice**. **Lead time** shows **Avg. intake → ready** and **Avg. ready → invoice**, plus **Longest lead times**.
   </Accordion>
 </AccordionGroup>

@@ -44,6 +44,8 @@ interface PendingHandover {
 /** A rejected move names its reason when the server sent a domain code (order closed, mechanic inactive, ...); a 403 gets the permission copy. */
 export function getBoardAssignErrorMessage(error: unknown, fallback: string, orderNumber: string | undefined) {
   const code = getErrorCode(error)
+  // Bay conflicts name the order or request that holds the bay (from the error body), not the order being moved (AUT-2511).
+  if (code?.startsWith('WORKSHOP_BAY_')) return getErrorMessage(error, fallback)
   const hasDomainCode = code !== undefined && !code.startsWith('HTTP_')
   if (getErrorStatus(error) !== 403 && !hasDomainCode) return fallback
   if (hasDomainCode && !orderNumber) return fallback
