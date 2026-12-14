@@ -522,4 +522,26 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'BankReconciliationController.markHandled': op(
+    'bank_reconciliation.manage',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.createExport': op(
+    'bank_reconciliation.manage',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.listExports': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
+  'BankReconciliationController.downloadExport': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
 };

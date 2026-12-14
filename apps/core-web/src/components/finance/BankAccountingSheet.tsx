@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Download, Loader2 } from 'lucide-react'
+import { Download, FileSpreadsheet, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   type BankExportBatch,
@@ -9,7 +9,14 @@ import {
   useBankExportBatches,
   useCreateBankExport,
 } from '@/api/useBankAccounting'
-import { type BankImportAccount, useBankImportAccounts } from '@/api/useBankReconciliation'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import {
+  type BankImportAccount,
+  type BankTransactionSummary,
+  useBankImportAccounts,
+} from '@/api/useBankReconciliation'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -155,5 +162,38 @@ export function BankAccountingSheet({ open, onOpenChange }: { open: boolean; onO
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Open state of the accounting sheet; only members who manage reconciliation can open it. */
+export function useBankAccountingSheet() {
+  const canExport = can(useAccess(), 'bank_reconciliation.manage')
+  const [requested, setOpen] = useState(false)
+  const openAccounting = useCallback(() => setOpen(true), [])
+  return { canExport, open: requested && canExport, setOpen, openAccounting }
+}
+
+export function BankAccountingButton({
+  enabled,
+  summary,
+  onOpen,
+}: {
+  enabled: boolean
+  summary: BankTransactionSummary | undefined
+  onOpen: () => void
+}) {
+  const { t } = useTranslation('finance')
+  if (!enabled) return null
+  const followUpCount = summary?.followUpCount ?? 0
+  return (
+    <Button variant="outline" className="max-sm:min-h-11" data-action-id={ENTITY_ACTION_IDS.bankAccountingOpen} onClick={onOpen}>
+      <FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />
+      {t('bankReconciliation.accounting.open')}
+      {followUpCount > 0 ? (
+        <span className="ml-1.5 tabular-nums text-muted-foreground" data-testid="bank-follow-up-count">
+          {followUpCount}
+        </span>
+      ) : null}
+    </Button>
   )
 }

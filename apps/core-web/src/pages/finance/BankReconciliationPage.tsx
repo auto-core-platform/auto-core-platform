@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FileSpreadsheet, Loader2, Upload } from 'lucide-react'
+import { Loader2, Upload } from 'lucide-react'
 import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
@@ -9,7 +9,7 @@ import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-
 import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { BankAccountingSheet } from '@/components/finance/BankAccountingSheet'
+import { BankAccountingButton, BankAccountingSheet, useBankAccountingSheet } from '@/components/finance/BankAccountingSheet'
 import { BankImportStatus } from '@/components/finance/BankImportStatus'
 import {
   TransactionDetailPane,
@@ -17,8 +17,6 @@ import {
   UndoBankTransactionDialog,
 } from '@/components/finance/bank-reconciliation-parts'
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
@@ -97,13 +95,10 @@ export default function BankReconciliationPage() {
     fileInputRef.current?.click()
   }, [])
 
-  const [accountingOpen, setAccountingOpen] = useState(false)
-  const openAccounting = useCallback(() => setAccountingOpen(true), [])
+  const accounting = useBankAccountingSheet()
 
   const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
-  const review = useBankReconciliationReview(triggerUpload, compact, openAccounting)
-  const canExport = can(useAccess(), 'bank_reconciliation.manage')
-  const followUpCount = review.summary?.followUpCount ?? 0
+  const review = useBankReconciliationReview(triggerUpload, compact, accounting.openAccounting)
 
   const listLoading = review.transactionsQuery.isLoading || review.transactionsQuery.isPlaceholderData
   const suggestionsLoading =
@@ -132,22 +127,7 @@ export default function BankReconciliationPage() {
                 }
               }}
             />
-            {canExport ? (
-            <Button
-              variant="outline"
-              className="max-sm:min-h-11"
-              data-action-id={ENTITY_ACTION_IDS.bankAccountingOpen}
-              onClick={openAccounting}
-            >
-              <FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />
-              {t('bankReconciliation.accounting.open')}
-              {followUpCount > 0 ? (
-                <span className="ml-1.5 tabular-nums text-muted-foreground" data-testid="bank-follow-up-count">
-                  {followUpCount}
-                </span>
-              ) : null}
-            </Button>
-            ) : null}
+            <BankAccountingButton enabled={accounting.canExport} summary={review.summary} onOpen={accounting.openAccounting} />
             <Button
               variant="outline"
               className="max-sm:min-h-11"
@@ -251,7 +231,7 @@ export default function BankReconciliationPage() {
         ))}
       </Tabs>
 
-      <BankAccountingSheet open={accountingOpen && canExport} onOpenChange={setAccountingOpen} />
+      <BankAccountingSheet open={accounting.open} onOpenChange={accounting.setOpen} />
 
       <BankIgnoreReasonDialog
         open={review.ignoreDialogOpen}

@@ -68,7 +68,7 @@ export class BankReconciliationController {
     private readonly allocations: BankAllocationService,
     private readonly candidates: BankCandidatesService,
     private readonly importHistory: BankImportHistoryService,
-    private readonly exports: BankExportService,
+    private readonly exportService: BankExportService,
     private readonly followUp: BankFollowUpService,
   ) {}
 
@@ -119,7 +119,7 @@ export class BankReconciliationController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: BankExportBatchDto })
   createExport(@Body() dto: CreateBankExportDto): Promise<BankExportBatchDto> {
-    return this.exports.createBatch(dto.legal_entity_id);
+    return this.exportService.createBatch(dto.legal_entity_id);
   }
 
   @Get('exports')
@@ -127,13 +127,13 @@ export class BankReconciliationController {
   listExports(
     @Query() query: ListBankExportsQueryDto,
   ): Promise<ListBankExportBatchesResponseDto> {
-    return this.exports.listBatches(query.legal_entity_id);
+    return this.exportService.listBatches(query.legal_entity_id);
   }
 
   @Get('exports/:id/download')
   @ApiProduces('text/csv')
   async downloadExport(@Param('id') id: string): Promise<StreamableFile> {
-    const file = await this.exports.download(id);
+    const file = await this.exportService.download(id);
     return new StreamableFile(Buffer.from(file.content, 'utf8'), {
       type: 'text/csv; charset=utf-8',
       disposition: `attachment; filename="${file.fileName}"`,

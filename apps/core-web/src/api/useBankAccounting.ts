@@ -10,6 +10,7 @@ export type BankExportBatch = components['schemas']['BankExportBatchDto']
 type BankExportBatchList = components['schemas']['ListBankExportBatchesResponseDto']
 
 const accountingKeys = {
+  exportsAll: () => [...bankReconciliationKeys.all, 'exports'] as const,
   exports: (scopeDigest: string | undefined, legalEntityId: string | null) =>
     [...bankReconciliationKeys.all, 'exports', legalEntityId ?? 'none', scopeDigest ?? 'default'] as const,
   followUp: (scopeDigest: string | undefined) =>
@@ -50,7 +51,7 @@ export function useCreateBankExport() {
       return (await response.json()) as BankExportBatch
     },
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: [...bankReconciliationKeys.all, 'exports'] }),
+      queryClient.invalidateQueries({ queryKey: accountingKeys.exportsAll() }),
   })
 }
 
