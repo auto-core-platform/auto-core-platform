@@ -695,6 +695,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopAltchaChallenge.deleteMany(),
   },
   {
+    table: 'workshop_kpi_targets',
+    clean: (p) => p.workshopKpiTarget.deleteMany(),
+  },
+  {
     table: 'workshop_online_booking_settings',
     clean: (p) => p.workshopOnlineBookingSettings.deleteMany(),
   },

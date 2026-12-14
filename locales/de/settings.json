@@ -2945,6 +2945,21 @@
       "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
     }
   },
+  "kpiTargets": {
+    "title": "Werkstatt-Zielwerte",
+    "infoLabel": "Ampel erklären",
+    "info": "Ohne Zielwert gibt es keine Ampel. Grün ab Ziel, gelb ab 90 % vom Ziel, rot darunter. Gilt für KPI-Bericht und Dashboard.",
+    "site": "Gilt nur für den Standort: {{site}}",
+    "utilisation": "Ziel Auslastung (%)",
+    "productivity": "Ziel Leistungsgrad (%)",
+    "placeholder": "z. B. 85",
+    "invalid": "Zahl von 1 bis 200 eingeben.",
+    "save": "Speichern",
+    "saved": "Zielwerte gespeichert.",
+    "saveFailed": "Zielwerte konnten nicht gespeichert werden.",
+    "loadFailed": "Zielwerte konnten nicht geladen werden.",
+    "siteSwitch": "Standort wechseln"
+  },
   "leaveGuard": {
     "title": "Seite verlassen?",
     "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
