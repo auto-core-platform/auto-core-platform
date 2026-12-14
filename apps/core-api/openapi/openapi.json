@@ -2442,6 +2442,14 @@
             }
           },
           {
+            "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -2649,6 +2657,14 @@
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
           {
+            "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -2694,6 +2710,45 @@
           }
         },
         "summary": "Bounded match count for the incoming bill list (ADR-0035)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/summary": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_summary",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -34542,6 +34597,42 @@
           "open_amount",
           "lines",
           "createdAt"
+        ]
+      },
+      "PurchaseInvoiceSummaryBucketDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "amount": {
+            "type": "string",
+            "example": "763.20"
+          }
+        },
+        "required": [
+          "count",
+          "amount"
+        ]
+      },
+      "PurchaseInvoiceSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "due_soon": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          }
+        },
+        "required": [
+          "open",
+          "overdue",
+          "due_soon"
         ]
       },
       "PurchaseInvoicePaginatedResponseDto": {

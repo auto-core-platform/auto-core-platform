@@ -549,7 +549,16 @@
       "statusUnpaid": "Offen",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
-      "vendorFilterAll": "Alle Lieferanten"
+      "vendorFilterAll": "Alle Lieferanten",
+      "summary": {
+        "title": "Summen",
+        "open": "Offen",
+        "overdue": "Überfällig",
+        "due_soon": "Fällig in 7 Tagen",
+        "count_one": "{{count}} Rechnung",
+        "count_other": "{{count}} Rechnungen",
+        "loadFailed": "Summen konnten nicht geladen werden"
+      }
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
