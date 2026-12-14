@@ -28,12 +28,12 @@ import { CheckInConditionStep } from './CheckInConditionStep'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
-import { CheckInFooter } from './CheckInFooter'
+import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
-import { checkInCompleteBlocker, checkInFooterReason, checkInMissingFields } from './check-in-complete-blocker'
+import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -617,28 +617,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     setStep(next)
   }
 
-  const missingFields = checkInMissingFields({
+  const { missingFields, nextBlockedByChecklist, reason } = checkInCompletionGate({
     draft,
     requiredChecksOpen,
     acknowledged,
     signedByName,
     hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
+    step,
+    readOnly,
   })
-  const nextBlockedByChecklist = step === 'vehicle' && !readOnly && requiredChecksOpen > 0
-  const reason = checkInFooterReason({
-    nextBlockedByChecklist,
-    requiredChecksOpen,
-    reviewing: step === 'review' && !readOnly,
-    missingFields,
-  })
-  const footerReason =
-    reason?.kind === 'next'
-      ? t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
-      : reason
-        ? t('checkIn.complete.missing', {
-            fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
-          })
-        : null
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -828,16 +815,55 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         show={step === 'review' && !readOnly && tyreMeasurementPending}
         message={t('tyreReport.unsavedCheckIn')}
       />
-      <CheckInFooter
-        onExit={() => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))}
-        onBack={stepIndex > 0 ? () => void goToStep(STEPS[stepIndex - 1]) : undefined}
-        onNext={stepIndex < STEPS.length - 1 ? () => void goToStep(STEPS[stepIndex + 1]) : undefined}
-        nextDisabled={nextBlockedByChecklist}
-        onComplete={step === 'review' && !readOnly ? () => void handleComplete() : undefined}
-        completeDisabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
-        completePending={completeCheckIn.isPending}
-        reason={footerReason}
-      />
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))}
+        >
+          {t('checkIn.actions.exit')}
+        </Button>
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {stepIndex > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void goToStep(STEPS[stepIndex - 1])}
+              >
+                {t('checkIn.actions.back')}
+              </Button>
+            )}
+            {stepIndex < STEPS.length - 1 && (
+              <Button
+                type="button"
+                className="min-h-11"
+                data-testid="check-in-next"
+                disabled={nextBlockedByChecklist}
+                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
+                onClick={() => void goToStep(STEPS[stepIndex + 1])}
+              >
+                {t('checkIn.actions.next')}
+              </Button>
+            )}
+            {step === 'review' && !readOnly && (
+              <Button
+                type="button"
+                className="min-h-11"
+                data-testid="check-in-complete"
+                disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
+                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
+                onClick={() => void handleComplete()}
+              >
+                {completeCheckIn.isPending ? t('checkIn.complete.pending') : t('checkIn.complete.action')}
+              </Button>
+            )}
+          </div>
+          <CheckInFooterReasonLine reason={reason} />
+        </div>
+      </footer>
 
       <CheckInConflictDialogHost
         open={conflictOpen}
