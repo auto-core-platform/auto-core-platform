@@ -347,6 +347,11 @@ test.describe('Bank reconciliation partial allocation hint (AUT-2302)', () => {
     await page.locator(`[data-row-id="${scenario.transactionId}"]`).click()
     await expect(page.getByText(scenario.secondInvoiceNumber!).first()).toBeVisible()
     await expect(page.locator('[data-referenced-invoices]')).toHaveCount(0)
+    await expect(page.locator(`[data-referenced-invoice="${scenario.invoiceNumber}"]`)).toHaveCount(0)
+    // Show the allocated invoice row and the space below it, where the notice would render.
+    const allocatedRow = page.getByText(scenario.invoiceNumber, { exact: true }).last()
+    await expect(allocatedRow).toBeVisible()
+    await allocatedRow.evaluate((node) => node.scrollIntoView({ block: 'center' }))
     await testInfo.attach('bank-reconciliation-partial-no-overpayment-hint-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

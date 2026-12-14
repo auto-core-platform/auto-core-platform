@@ -1022,7 +1022,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(JSON.stringify(body)).not.toContain(foreign.id);
     });
 
-    it('does not flag the invoice a partial allocation just paid, but still the other one (AUT-2302)', async () => {
+    it('does not flag the invoice a partial allocation just paid; the other one stays a candidate (AUT-2302)', async () => {
       const paidHere = await fixture.invoice('RE-2026-7041', 60);
       const rest = await fixture.invoice('RE-2026-7042', 40);
       const transfer = await fixture.transfer(
