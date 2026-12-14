@@ -1,5 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class CreateBankExportDto {
   @ApiProperty({ format: 'uuid' })
@@ -33,9 +43,17 @@ export class BankExportBatchDto {
   createdAt!: string;
 }
 
+class BankExportPageMetaDto {
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+}
+
 export class ListBankExportBatchesResponseDto {
   @ApiProperty({ type: [BankExportBatchDto] })
   data!: BankExportBatchDto[];
+
+  @ApiProperty({ type: BankExportPageMetaDto })
+  meta!: BankExportPageMetaDto;
 }
 
 export class HandleBankFollowUpDto {
@@ -58,4 +76,19 @@ export class ListBankExportsQueryDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   legal_entity_id!: string;
+
+  @ApiPropertyOptional({ description: 'Sequence of the last batch seen.' })
+  @IsOptional()
+  @Matches(/^\d{1,9}$/)
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined || value === '' ? undefined : Number(value),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
 }

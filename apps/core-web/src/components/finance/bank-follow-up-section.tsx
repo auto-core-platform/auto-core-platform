@@ -101,7 +101,7 @@ export function BankFollowUpSection({ open }: { open: boolean }) {
   const { t } = useTranslation('finance')
   const followUp = useBankFollowUp(open)
   const [target, setTarget] = useState<BankTransactionItem | null>(null)
-  const items = followUp.data?.data ?? []
+  const items = followUp.data?.pages.flatMap((page) => page.data) ?? []
   return (
     <div className="space-y-3" data-testid="bank-follow-up">
       <div className="flex items-center gap-2">
@@ -120,6 +120,16 @@ export function BankFollowUpSection({ open }: { open: boolean }) {
           <FollowUpRow key={tx.id} tx={tx} onHandle={() => setTarget(tx)} />
         ))}
       </ul>
+      {followUp.hasNextPage ? (
+        <Button
+          variant="outline"
+          className="min-h-11 w-full sm:min-h-9"
+          disabled={followUp.isFetchingNextPage}
+          onClick={() => void followUp.fetchNextPage()}
+        >
+          {t('bankReconciliation.accounting.loadMore')}
+        </Button>
+      ) : null}
       <HandledDialog key={target?.id ?? 'none'} target={target} onClose={() => setTarget(null)} />
     </div>
   )

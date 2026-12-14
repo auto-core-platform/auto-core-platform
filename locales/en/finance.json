@@ -1176,7 +1176,6 @@
       "download": "Download",
       "downloadAria": "Download export {{number}}",
       "batch": "Export {{number}}",
-      "batchCounts": "{{allocations}} allocations, {{reversals}} reversals",
       "historyEmpty": "No export created yet.",
       "noAccounts": "No account with a bank statement yet.",
       "loadFailed": "The data could not be loaded.",
@@ -1192,7 +1191,12 @@
       "handledConfirm": "Mark as handled",
       "handledDone": "Marked as handled",
       "handledFailed": "Could not mark as handled.",
-      "readinessLink": "Go to export readiness"
+      "readinessLink": "Go to export readiness",
+      "batchAllocations_one": "{{count}} allocation",
+      "batchAllocations_other": "{{count}} allocations",
+      "batchReversals_one": "{{count}} reversal",
+      "batchReversals_other": "{{count}} reversals",
+      "loadMore": "Load more"
     }
   },
   "legacyOpenItems": {

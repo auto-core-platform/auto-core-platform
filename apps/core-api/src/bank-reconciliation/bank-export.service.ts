@@ -23,7 +23,7 @@ import type {
 import { bankExportNothingNew } from './bank-matching.errors.js';
 import { loadBankAccess } from './bank-matching.query.js';
 
-const HISTORY_LIMIT = 100;
+const DEFAULT_HISTORY_LIMIT = 20;
 
 const PAYMENT_SELECT = {
   id: true,
@@ -74,16 +74,14 @@ function toBatchDto(
   };
 }
 
-/** The exportable state of one legal entity: never exported allocations, and reversals of exported ones. */
+/** The exportable state of one legal entity (all its sites, whoever exports): never exported allocations, and reversals of exported ones. */
 function pendingWhere(
   tenantId: string,
   legalEntityId: string,
-  siteIds: string[],
 ): Prisma.PaymentWhereInput {
   return {
     tenant_id: tenantId,
     legal_entity_id: legalEntityId,
-    site_id: { in: siteIds },
     method: PaymentMethod.BANK_TRANSFER,
     bank_transaction_id: { not: null },
     OR: [
@@ -140,10 +138,9 @@ async function loadPendingLines(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId: string,
-  siteIds: string[],
 ) {
   const pending = await tx.payment.findMany({
-    where: pendingWhere(tenantId, legalEntityId, siteIds),
+    where: pendingWhere(tenantId, legalEntityId),
     select: PAYMENT_SELECT,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
@@ -235,7 +232,6 @@ export class BankExportService {
         tx,
         tenantId,
         legalEntityId,
-        access.siteIds,
       );
 
       const last = await tx.bankExportBatch.aggregate({
@@ -327,16 +323,29 @@ export class BankExportService {
 
   async listBatches(
     legalEntityId: string,
+    cursor: string | undefined,
+    limit = DEFAULT_HISTORY_LIMIT,
   ): Promise<ListBankExportBatchesResponseDto> {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.bankExportBatch.findMany({
-      where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        ...(cursor ? { sequence: { lt: Number(cursor) } } : {}),
+      },
       orderBy: [{ sequence: 'desc' }],
-      take: HISTORY_LIMIT,
+      take: limit + 1,
       select: BATCH_SELECT,
     });
-    return { data: rows.map(toBatchDto) };
+    const page = rows.slice(0, limit);
+    return {
+      data: page.map(toBatchDto),
+      meta: {
+        nextCursor:
+          rows.length > limit ? String(page[page.length - 1].sequence) : null,
+      },
+    };
   }
 
   /** The stored file of a batch, byte for byte. */

@@ -12977,8 +12977,12 @@ export interface components {
             created_by: string | null;
             createdAt: string;
         };
+        BankExportPageMetaDto: {
+            nextCursor: string | null;
+        };
         ListBankExportBatchesResponseDto: {
             data: components["schemas"]["BankExportBatchDto"][];
+            meta: components["schemas"]["BankExportPageMetaDto"];
         };
         BankStatementImportResponseDto: {
             /** Format: uuid */
@@ -27035,7 +27039,10 @@ export interface operations {
     BankReconciliationController_listExports: {
         parameters: {
             query: {
+                /** @description Sequence of the last batch seen. */
+                cursor?: string;
                 legal_entity_id: string;
+                limit?: number;
             };
             header?: never;
             path?: never;

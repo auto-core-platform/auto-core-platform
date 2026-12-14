@@ -48,6 +48,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
 
   afterAll(async () => teardownTestApp(app, base));
 
+  const created: string[] = [];
   const entity = () => fixture.ownership.legal_entity_id;
   const post = (path: string, body: object, header = admin) =>
     request(app.getHttpServer())
@@ -60,6 +61,80 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     post(`/transactions/${id}/undo`, { expectedVersion, allocationId });
   const exportBatch = (header = admin) =>
     post('/exports', { legal_entity_id: entity() }, header);
+  /** Creates a batch for the default legal entity and remembers it for the history test. */
+  const exportOk = async () => {
+    const response = await exportBatch().expect(200);
+    created.push(response.body.id);
+    return response;
+  };
+  const history = (legalEntityId: string, query = '', header = admin) =>
+    request(app.getHttpServer())
+      .get(`${api}/exports?legal_entity_id=${legalEntityId}${query}`)
+      .set('Authorization', header);
+  /** A settled bank allocation written directly, so it can sit at any site or legal entity. */
+  const seedAllocation = async (
+    legalEntityId: string,
+    siteId: string,
+    ref: string,
+  ) => {
+    const { tenant_id } = fixture.ownership;
+    const invoice = await prisma.invoice.create({
+      data: {
+        tenant_id,
+        legal_entity_id: legalEntityId,
+        site_id: siteId,
+        customer_id: (
+          await prisma.customer.findFirstOrThrow({ where: { tenant_id } })
+        ).id,
+        invoice_number: ref,
+        status: 'PAID',
+        date: new Date(),
+        due_date: new Date(),
+        total_gross: 50,
+        total_net: 40,
+        total_tax: 10,
+      },
+    });
+    const statement = await prisma.bankStatementImport.create({
+      data: {
+        tenant_id,
+        legal_entity_id: legalEntityId,
+        receiving_iban: fixture.receivingIban,
+        file_name: 'seed.xml',
+        file_sha256: ref,
+      },
+    });
+    const transfer = await prisma.bankTransaction.create({
+      data: {
+        tenant_id,
+        legal_entity_id: legalEntityId,
+        import_id: statement.id,
+        receiving_iban: fixture.receivingIban,
+        booking_date: new Date(),
+        amount: 50,
+        currency: 'EUR',
+        is_credit: true,
+        bank_ref: ref,
+        status: 'MATCHED',
+      },
+    });
+    await prisma.payment.create({
+      data: {
+        tenant_id,
+        legal_entity_id: legalEntityId,
+        site_id: siteId,
+        invoice_id: invoice.id,
+        bank_transaction_id: transfer.id,
+        status: 'SETTLED',
+        method: 'BANK_TRANSFER',
+        currency: 'EUR',
+        amount: 50,
+        idempotency_key: `seed:${ref}`,
+        request_hash: ref,
+        bank_confirm_version: 2,
+      },
+    });
+  };
   const download = (id: string, header = admin) =>
     request(app.getHttpServer())
       .get(`${api}/exports/${id}/download`)
@@ -85,7 +160,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const confirmed = await confirm(transfer.id, invoice.id).expect(200);
     const allocationId = confirmed.body.allocations[0].id;
 
-    const created = await exportBatch().expect(200);
+    const created = await exportOk();
     expect(created.body).toMatchObject({
       allocation_count: 1,
       reversal_count: 0,
@@ -118,10 +193,10 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const transfer = await fixture.transfer('RE-EXP-2');
     const confirmed = await confirm(transfer.id, invoice.id).expect(200);
     const allocationId = confirmed.body.allocations[0].id;
-    const first = await exportBatch().expect(200);
+    const first = await exportOk();
     await undo(transfer.id, 2, allocationId).expect(200);
 
-    const second = await exportBatch().expect(200);
+    const second = await exportOk();
     expect(second.body).toMatchObject({
       allocation_count: 0,
       reversal_count: 1,
@@ -148,23 +223,92 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     const other = await fixture.transfer('RE-EXP-4');
     await confirm(other.id, kept.id).expect(200);
 
-    const batch = await exportBatch().expect(200);
+    const batch = await exportOk();
     const file = await download(batch.body.id).expect(200);
     const lines = rows(file.body as Buffer);
     expect(lines).toHaveLength(1);
     expect(lines[0][6]).toBe('RE-EXP-4');
   });
 
-  it('lists the export history and keeps tenants and roles apart', async () => {
-    const history = await request(app.getHttpServer())
-      .get(`${api}/exports?legal_entity_id=${entity()}`)
-      .set('Authorization', admin)
-      .expect(200);
-    expect(
-      history.body.data.map((b: { sequence: number }) => b.sequence),
-    ).toEqual([4, 3, 2, 1]);
+  it('includes allocations of every site of the legal entity, whoever exports', async () => {
+    const { tenant_id, legal_entity_id } = fixture.ownership;
+    const otherSite = await prisma.site.create({
+      data: { tenant_id, legal_entity_id, name: 'Second site', code: 'SITE2' },
+    });
+    await seedAllocation(legal_entity_id, otherSite.id, 'RE-EXP-SITE2');
+    const batch = await exportOk();
+    const file = await download(batch.body.id).expect(200);
+    expect(rows(file.body as Buffer).map((line) => line[6])).toEqual([
+      'RE-EXP-SITE2',
+    ]);
+  });
 
-    const id = history.body.data[0].id;
+  it('keeps legal entities apart in export, history and download', async () => {
+    const { tenant_id } = fixture.ownership;
+    const entityB = await prisma.legalEntity.create({
+      data: { tenant_id, name: 'Synthetic Entity B', country_iso: 'AT' },
+    });
+    const siteB = await prisma.site.create({
+      data: {
+        tenant_id,
+        legal_entity_id: entityB.id,
+        name: 'Site B',
+        code: 'SITEB',
+      },
+    });
+    await seedAllocation(entityB.id, siteB.id, 'RE-EXP-ENTITY-B');
+    const invoice = await fixture.invoice('RE-EXP-ENTITY-A');
+    const transfer = await fixture.transfer('RE-EXP-ENTITY-A');
+    await confirm(transfer.id, invoice.id).expect(200);
+
+    const a = await exportOk();
+    const fileA = await download(a.body.id).expect(200);
+    expect(rows(fileA.body as Buffer).map((line) => line[6])).toEqual([
+      'RE-EXP-ENTITY-A',
+    ]);
+
+    const b = await post('/exports', { legal_entity_id: entityB.id }).expect(
+      200,
+    );
+    expect(b.body).toMatchObject({ sequence: 1, allocation_count: 1 });
+    const fileB = await download(b.body.id).expect(200);
+    expect(rows(fileB.body as Buffer).map((line) => line[6])).toEqual([
+      'RE-EXP-ENTITY-B',
+    ]);
+
+    const listB = await history(entityB.id).expect(200);
+    expect(listB.body.data.map((row: { id: string }) => row.id)).toEqual([
+      b.body.id,
+    ]);
+    const listA = await history(entity()).expect(200);
+    expect(listA.body.data.map((row: { id: string }) => row.id)).not.toContain(
+      b.body.id,
+    );
+  });
+
+  it('lists the export history with a cursor and keeps tenants and roles apart', async () => {
+    const newestFirst = [...created].reverse();
+    const first = await history(entity(), '&limit=2').expect(200);
+    expect(first.body.data.map((row: { id: string }) => row.id)).toEqual(
+      newestFirst.slice(0, 2),
+    );
+    expect(first.body.meta.nextCursor).not.toBeNull();
+    const rest: string[] = [];
+    let cursor: string | null = first.body.meta.nextCursor;
+    while (cursor) {
+      const page = await history(entity(), `&limit=2&cursor=${cursor}`).expect(
+        200,
+      );
+      rest.push(...page.body.data.map((row: { id: string }) => row.id));
+      cursor = page.body.meta.nextCursor;
+    }
+    expect(rest).toEqual(newestFirst.slice(2));
+
+    await history(entity(), '', sales).expect(403);
+    const foreign = await history(entity(), '', otherTenantAdmin).expect(200);
+    expect(foreign.body.data).toEqual([]);
+
+    const id = newestFirst[0];
     await download(id, otherTenantAdmin).expect(404);
     await download(id, sales).expect(403);
     await exportBatch(sales).expect(403);

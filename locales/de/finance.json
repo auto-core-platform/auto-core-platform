@@ -1176,7 +1176,6 @@
       "download": "Herunterladen",
       "downloadAria": "Export {{number}} herunterladen",
       "batch": "Export {{number}}",
-      "batchCounts": "{{allocations}} Zuordnungen, {{reversals}} Rücknahmen",
       "historyEmpty": "Noch kein Export erstellt.",
       "noAccounts": "Noch kein Konto mit Kontoauszug.",
       "loadFailed": "Daten konnten nicht geladen werden.",
@@ -1192,7 +1191,12 @@
       "handledConfirm": "Als erledigt markieren",
       "handledDone": "Als erledigt markiert",
       "handledFailed": "Konnte nicht als erledigt markiert werden.",
-      "readinessLink": "Zur Exportbereitschaft"
+      "readinessLink": "Zur Exportbereitschaft",
+      "batchAllocations_one": "{{count}} Zuordnung",
+      "batchAllocations_other": "{{count}} Zuordnungen",
+      "batchReversals_one": "{{count}} Rücknahme",
+      "batchReversals_other": "{{count}} Rücknahmen",
+      "loadMore": "Mehr laden"
     }
   },
   "legacyOpenItems": {

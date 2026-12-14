@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Download, FileSpreadsheet, Loader2 } from 'lucide-react'
@@ -41,6 +42,16 @@ function groupByEntity(accounts: BankImportAccount[]): EntityAccount[] {
   return [...byEntity].map(([legalEntityId, ibans]) => ({ legalEntityId, label: ibans.join(', ') }))
 }
 
+/** Allocations and reversals of a batch; a part with zero entries is left out. */
+function batchCounts(batch: BankExportBatch, t: TFunction<'finance'>): string {
+  return [
+    batch.allocation_count > 0 ? t('bankReconciliation.accounting.batchAllocations', { count: batch.allocation_count }) : null,
+    batch.reversal_count > 0 ? t('bankReconciliation.accounting.batchReversals', { count: batch.reversal_count }) : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 function BatchRow({ batch }: { batch: BankExportBatch }) {
   const { t } = useTranslation('finance')
   const [busy, setBusy] = useState(false)
@@ -58,12 +69,7 @@ function BatchRow({ batch }: { batch: BankExportBatch }) {
     <li className="flex items-center justify-between gap-2 py-2 text-sm" data-testid="bank-export-batch">
       <div className="min-w-0">
         <p className="font-medium">{t('bankReconciliation.accounting.batch', { number: batch.sequence })}</p>
-        <p className="text-muted-foreground">
-          {t('bankReconciliation.accounting.batchCounts', {
-            allocations: batch.allocation_count,
-            reversals: batch.reversal_count,
-          })}
-        </p>
+        <p className="text-muted-foreground">{batchCounts(batch, t)}</p>
         <p className="truncate text-xs text-muted-foreground">
           {[batch.created_by, formatDateTime(batch.createdAt)].filter(Boolean).join(' · ')}
         </p>
@@ -87,15 +93,22 @@ function EntityExport({ account, enabled }: { account: EntityAccount; enabled: b
   const { t } = useTranslation('finance')
   const batches = useBankExportBatches(account.legalEntityId, enabled)
   const create = useCreateBankExport()
-  const items = batches.data?.data ?? []
+  const items = batches.data?.pages.flatMap((page) => page.data) ?? []
 
   const createExport = async () => {
+    let batch: BankExportBatch
     try {
-      const batch = await create.mutateAsync(account.legalEntityId)
-      toast.success(t('bankReconciliation.accounting.exported', { number: batch.sequence }))
-      await downloadBankExportBatch(batch)
+      batch = await create.mutateAsync(account.legalEntityId)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('bankReconciliation.accounting.exportFailed')))
+      return
+    }
+    toast.success(t('bankReconciliation.accounting.exported', { number: batch.sequence }))
+    try {
+      await downloadBankExportBatch(batch)
+    } catch (error: unknown) {
+      // The batch exists; only the file is missing, so point to the history instead of a second export.
+      toast.error(getErrorMessage(error, t('bankReconciliation.accounting.downloadFailed')))
     }
   }
 
@@ -118,6 +131,16 @@ function EntityExport({ account, enabled }: { account: EntityAccount; enabled: b
           <BatchRow key={batch.id} batch={batch} />
         ))}
       </ul>
+      {batches.hasNextPage ? (
+        <Button
+          variant="outline"
+          className="min-h-11 w-full sm:min-h-9"
+          disabled={batches.isFetchingNextPage}
+          onClick={() => void batches.fetchNextPage()}
+        >
+          {t('bankReconciliation.accounting.loadMore')}
+        </Button>
+      ) : null}
     </section>
   )
 }

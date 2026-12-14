@@ -127,7 +127,11 @@ export class BankReconciliationController {
   listExports(
     @Query() query: ListBankExportsQueryDto,
   ): Promise<ListBankExportBatchesResponseDto> {
-    return this.exportService.listBatches(query.legal_entity_id);
+    return this.exportService.listBatches(
+      query.legal_entity_id,
+      query.cursor,
+      query.limit,
+    );
   }
 
   @Get('exports/:id/download')

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
 import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -24,16 +24,17 @@ async function readJson<T>(response: Response, fallback: string): Promise<T> {
 
 export function useBankExportBatches(legalEntityId: string | null, enabled: boolean) {
   const scopeDigest = useScopeContextDigest()
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: accountingKeys.exports(scopeDigest, legalEntityId),
     enabled: enabled && Boolean(legalEntityId),
-    queryFn: async ({ signal }) => {
-      const response = await fetchWithAuth(
-        `/api/bank-reconciliation/exports?legal_entity_id=${encodeURIComponent(legalEntityId ?? '')}`,
-        { signal },
-      )
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ legal_entity_id: legalEntityId ?? '', limit: '20' })
+      if (pageParam) params.set('cursor', pageParam)
+      const response = await fetchWithAuth(`/api/bank-reconciliation/exports?${params.toString()}`, { signal })
       return readJson<BankExportBatchList>(response, i18n.t('finance:bankReconciliation.accounting.loadFailed'))
     },
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
   })
 }
 
@@ -64,18 +65,23 @@ export async function downloadBankExportBatch(batch: Pick<BankExportBatch, 'id' 
   link.href = url
   link.download = batch.file_name
   link.click()
-  URL.revokeObjectURL(url)
+  // Revoking right away can cancel the download in Firefox and Safari.
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 export function useBankFollowUp(enabled: boolean) {
   const scopeDigest = useScopeContextDigest()
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: accountingKeys.followUp(scopeDigest),
     enabled,
-    queryFn: async ({ signal }) => {
-      const response = await fetchWithAuth('/api/bank-reconciliation/transactions?followUp=true&limit=100', { signal })
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ followUp: 'true', limit: '50' })
+      if (pageParam) params.set('cursor', pageParam)
+      const response = await fetchWithAuth(`/api/bank-reconciliation/transactions?${params.toString()}`, { signal })
       return readJson<ListBankTransactionsResponse>(response, i18n.t('finance:bankReconciliation.accounting.loadFailed'))
     },
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
   })
 }
 

@@ -27,14 +27,37 @@ const PARTIAL = bankTransaction({
   bank_ref: 'REF-FU-1',
   allocated_amount: '80.00',
   unallocated_amount: '47.40',
+  latest_allocation_amount: '80.00',
+  latest_allocation_invoice_number: 'RE-2026-0006',
+  allocations: [
+    {
+      id: 'al-1',
+      invoice_id: 'inv-1',
+      invoice_number: 'RE-2026-0006',
+      customer_name: 'Moser Karosserie',
+      amount: '80.00',
+      confirmed_by_name: 'Anna Buchhalterin',
+      confirmed_at: '2026-12-09T09:00:00.000Z',
+    },
+  ],
 })
 
 type Handlers = {
   batches: ReturnType<typeof batch>[]
   followUp: unknown[]
   createStatus?: number
+  /** Batch the next export returns; defaults to one new allocation. */
+  nextBatch?: ReturnType<typeof batch>
+  /** Serve the history in pages of two, like the API with `limit=2`. */
+  paged?: boolean
+  openSheet?: boolean
   handledBodies?: Array<{ note?: string }>
   downloads?: string[]
+}
+
+async function openSheet(page: Page) {
+  await page.getByRole('button', { name: new RegExp(`^${A.open}`) }).click()
+  await expect(page.getByTestId('bank-accounting-sheet')).toBeVisible()
 }
 
 async function open(page: Page, handlers: Handlers) {
@@ -85,11 +108,16 @@ async function open(page: Page, handlers: Handlers) {
       if (handlers.createStatus && handlers.createStatus !== 200) {
         return route.fulfill(json({ statusCode: 409, code: 'BANK_EXPORT_NOTHING_NEW' }, handlers.createStatus))
       }
-      const created = batch(handlers.batches.length + 1, 1, 0)
+      const created = handlers.nextBatch ?? batch(handlers.batches.length + 1, 1, 0)
       handlers.batches.unshift(created)
       return route.fulfill(json(created))
     }
-    return route.fulfill(json({ data: handlers.batches }))
+    const cursor = new URL(route.request().url()).searchParams.get('cursor')
+    if (!handlers.paged) return route.fulfill(json({ data: handlers.batches, meta: { nextCursor: null } }))
+    const older = handlers.batches.filter((b) => !cursor || b.sequence < Number(cursor))
+    const pageItems = older.slice(0, 2)
+    const nextCursor = older.length > 2 ? String(pageItems[1].sequence) : null
+    return route.fulfill(json({ data: pageItems, meta: { nextCursor } }))
   })
   await page.route(/\/api\/bank-reconciliation\/exports\/[^/]+\/download$/, (route) => {
     handlers.downloads?.push(route.request().url())
@@ -111,8 +139,7 @@ async function open(page: Page, handlers: Handlers) {
     return route.fulfill(json({ id: 'tx-fu-1', accounting_handled_at: '2026-12-10T10:00:00.000Z' }))
   })
   await page.goto('/finance/bank-reconciliation')
-  await page.getByRole('button', { name: new RegExp(`^${A.open}`) }).click()
-  await expect(page.getByTestId('bank-accounting-sheet')).toBeVisible()
+  if (handlers.openSheet !== false) await openSheet(page)
   return errors
 }
 
@@ -129,6 +156,8 @@ test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
     await page.getByRole('button', { name: A.export }).click()
     await expect(page.getByTestId('bank-export-batch')).toHaveCount(1)
     await expect(page.getByText('Export 1', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('bank-export-batch')).toContainText('1 Zuordnung')
+    await expect(page.getByTestId('bank-export-batch')).not.toContainText('Rücknahme')
     await expect.poll(() => handlers.downloads?.length).toBe(1)
     await testInfo.attach('accounting-export-created-de-1280', {
       body: await page.screenshot(),
@@ -137,16 +166,52 @@ test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
     expect(errors).toEqual([])
   })
 
-  test('second export lists only the reversal and re-download fetches the stored file (de, 1280)', async ({ page }, testInfo) => {
-    const handlers: Handlers = { batches: [batch(1, 1, 0)], followUp: [], downloads: [] }
+  test('undo, then the second export holds only the reversal and the first file stays downloadable (de, 1280)', async ({ page }, testInfo) => {
+    const handlers: Handlers = {
+      batches: [batch(1, 1, 0)],
+      followUp: [],
+      downloads: [],
+      nextBatch: batch(2, 0, 1),
+      openSheet: false,
+    }
     await open(page, handlers)
+    await page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }).click()
+    await page.getByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }).click()
+    await expect(page.getByText(deFinance.bankReconciliation.toast.undone)).toBeVisible()
+
+    await openSheet(page)
     await page.getByRole('button', { name: A.export }).click()
-    await expect(page.getByTestId('bank-export-batch')).toHaveCount(2)
+    const rows = page.getByTestId('bank-export-batch')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first()).toContainText('Export 2')
+    await expect(rows.first()).toContainText('1 Rücknahme')
+    await expect(rows.first()).not.toContainText('Zuordnung')
+    await testInfo.attach('accounting-export-reversal-only-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
     handlers.downloads = []
     await page.getByRole('button', { name: 'Export 1 herunterladen' }).click()
     await expect.poll(() => handlers.downloads?.length).toBe(1)
     expect(handlers.downloads?.[0]).toContain('/exports/batch-1/download')
-    await testInfo.attach('accounting-export-history-redownload-de-1280', {
+  })
+
+  test('loads older exports page by page (de, 1280)', async ({ page }, testInfo) => {
+    const handlers: Handlers = {
+      batches: [batch(5, 1, 0), batch(4, 1, 0), batch(3, 1, 1), batch(2, 0, 1), batch(1, 1, 0)],
+      followUp: [],
+      paged: true,
+    }
+    await open(page, handlers)
+    await expect(page.getByTestId('bank-export-batch')).toHaveCount(2)
+    await page.getByRole('button', { name: A.loadMore }).click()
+    await expect(page.getByTestId('bank-export-batch')).toHaveCount(4)
+    await page.getByRole('button', { name: A.loadMore }).click()
+    await expect(page.getByTestId('bank-export-batch')).toHaveCount(5)
+    await expect(page.getByRole('button', { name: A.loadMore })).toHaveCount(0)
+    await expect(page.getByTestId('bank-export-batch').nth(2)).toContainText('1 Zuordnung, 1 Rücknahme')
+    await testInfo.attach('accounting-export-history-paged-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
