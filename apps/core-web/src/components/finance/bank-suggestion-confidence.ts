@@ -16,7 +16,7 @@ function hasReason(suggestion: BankSuggestion, code: string): boolean {
 
 /**
  * A token only conflicts when it has the same number prefix as the suggested invoice
- * (e.g. RE-); other documents (work order, vehicle sale, ...) use their own prefixes.
+ * (e.g. RE-) and the suggested invoice itself is not named in the text; other documents (work order, vehicle sale, ...) use their own prefixes.
  */
 export function findOtherInvoiceNumber(
   referenceText: string | null | undefined,
@@ -25,10 +25,12 @@ export function findOtherInvoiceNumber(
   const ownPrefix = new RegExp(DOCUMENT_NUMBER_PATTERN.source, 'iu').exec(invoiceNumber)?.[1]
   if (!ownPrefix) return null
   const own = invoiceNumber.toLowerCase()
-  const other = Array.from(referenceText?.matchAll(DOCUMENT_NUMBER_PATTERN) ?? []).find(
-    ([number, prefix]) =>
-      number.toLowerCase() !== own && prefix.toUpperCase() === ownPrefix.toUpperCase(),
+  const samePrefix = Array.from(referenceText?.matchAll(DOCUMENT_NUMBER_PATTERN) ?? []).filter(
+    ([, prefix]) => prefix.toUpperCase() === ownPrefix.toUpperCase(),
   )
+  // The suggested invoice is named too: other numbers are additional, not contradicting.
+  if (samePrefix.some(([number]) => number.toLowerCase() === own)) return null
+  const other = samePrefix[0]
   return other?.[0] ?? null
 }
 
