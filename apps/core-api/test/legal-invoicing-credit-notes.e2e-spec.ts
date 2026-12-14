@@ -216,11 +216,12 @@ describe('Legal invoicing credit notes (e2e)', () => {
     creditNoteId: string,
     idempotencyKey: string,
     bearer = `Bearer ${authToken}`,
+    expectedVersion = 1,
   ) {
     return request(app.getHttpServer())
       .post(`/api/credit-notes/${creditNoteId}/finalize`)
       .set('Authorization', bearer)
-      .send({ expectedVersion: 1, idempotencyKey });
+      .send({ expectedVersion, idempotencyKey });
   }
 
   /**
@@ -539,6 +540,86 @@ describe('Legal invoicing credit notes (e2e)', () => {
       mode: 'PARTIAL',
       lines: [{ originalItemId: invoice.items[0].id, quantity: '0.001' }],
     }).expect(409);
+  });
+
+  it('AUT-1348: amount credit (Kulanz) credits a net amount, keeps the quantity and the rest closes exactly', async () => {
+    const invoice = await finalizeSalesInvoice(3, 33.33);
+    const lineId = invoice.items[0].id;
+
+    const draft = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Kulanz',
+      mode: 'PARTIAL',
+      lines: [{ originalItemId: lineId, netAmount: '10.00' }],
+    }).expect(201);
+    expect(draft.body.totalNet).toBe('10.00');
+    expect(draft.body.items[0].quantity).toBe('0.000');
+    expect(draft.body.items[0].snapshot).toMatchObject({
+      quantity: '1.000',
+      unit_price: '10.00',
+      credit_amount_net: '10.00',
+    });
+    expect(draft.body.items[0].snapshot.description).toMatch(
+      /^Preisnachlass: /,
+    );
+
+    // Updating the reason alone must keep the amount line.
+    const updated = await request(app.getHttpServer())
+      .patch(`/api/credit-notes/${draft.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ expectedVersion: draft.body.version, reason: 'Kulanz Montage' })
+      .expect(200);
+    expect(updated.body.totalNet).toBe('10.00');
+
+    const first = await finalizeCredit(
+      draft.body.id,
+      'amount-1',
+      `Bearer ${authToken}`,
+      updated.body.version,
+    ).expect(201);
+    const remaining = first.body.remainingLines.find(
+      (line: { originalItemId: string }) => line.originalItemId === lineId,
+    );
+    expect(remaining.remainingQuantity).toBe('3.000');
+
+    const rest = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Rest',
+      mode: 'PARTIAL',
+      lines: [{ originalItemId: lineId, quantity: '3.000' }],
+    }).expect(201);
+    const restFinal = await finalizeCredit(rest.body.id, 'amount-2').expect(
+      201,
+    );
+
+    const original = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id },
+    });
+    const originalGross = (original.snapshot as { total_gross: string })
+      .total_gross;
+    expect(
+      (
+        Number(first.body.totalGross) + Number(restFinal.body.totalGross)
+      ).toFixed(2),
+    ).toBe(originalGross);
+  });
+
+  it('AUT-1348: amount credit rejects an amount above the remaining net, a missing kind and both kinds', async () => {
+    const invoice = await finalizeSalesInvoice(1, 50);
+    const lineId = invoice.items[0].id;
+    const draftWith = (line: Record<string, string>) =>
+      createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Kulanz',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: lineId, ...line }],
+      });
+
+    await draftWith({ netAmount: '50.01' }).expect(409);
+    await draftWith({ netAmount: '0.00' }).expect(400);
+    await draftWith({ netAmount: '1,5' }).expect(400);
+    await draftWith({}).expect(400);
+    await draftWith({ netAmount: '5.00', quantity: '1.000' }).expect(400);
   });
 
   it('LI-08: sequential penny partials never exceed remaining net', async () => {

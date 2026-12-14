@@ -418,7 +418,7 @@ export class BankAllocationService {
         id: { in: ids },
         status: PaymentStatus.SETTLED,
       },
-      data: { status: PaymentStatus.REVERSED },
+      data: { status: PaymentStatus.REVERSED, bank_reversed_at: new Date() },
     });
     if (reversed.count !== selected.length) throw bankMatchConflict();
 
@@ -456,6 +456,10 @@ export class BankAllocationService {
       data: {
         status,
         version,
+        // A changed allocation is a new follow-up situation: an earlier accounting note no longer applies.
+        accounting_handled_at: null,
+        accounting_handled_by: null,
+        accounting_handled_note: null,
         has_open_remainder:
           status === BankTransactionStatus.MATCHED &&
           unallocatedAmount(transfer, context.payments).gt(0),

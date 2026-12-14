@@ -39,7 +39,13 @@
     "lineCountPendingMixed_one": "{{count}} line",
     "lineCountPendingMixed_other": "{{count}} lines",
     "quantityWithUnit": "{{qty}} {{unit}}",
-    "unitShort": { "pcs": "pcs", "l": "l", "m": "m", "kg": "kg", "set": "set" },
+    "unitShort": {
+      "pcs": "pcs",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "set"
+    },
     "stock": "Stock: {{count}}",
     "notAvailable": "N/A",
     "unknownItem": "Unknown item",
@@ -212,6 +218,7 @@
       "create": "Create credit note"
     },
     "detail": {
+      "priceReduction": "Price reduction: {{description}}",
       "loading": "Loading credit note…",
       "notFound": "Credit note not found",
       "creditInfo": "Credit info",
@@ -275,14 +282,28 @@
         "partialRequired": "Enter at least one credited quantity for a partial credit.",
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
-        "createFailed": "Failed to create credit note"
+        "createFailed": "Failed to create credit note",
+        "amountRequired": "Enter a reduction for at least one line.",
+        "fixAmounts": "Fix invalid reductions before creating the draft."
       },
       "lineGross": "Gross",
-      "previewGross": "Credit note approx. {{amount}} gross"
+      "previewGross": "Credit note approx. {{amount}} gross",
+      "lineItem": "Line",
+      "modeAmount": "Price reduction (amount or %)",
+      "amountUnit": "Input",
+      "unitEur": "Amount (€ net)",
+      "unitPercent": "Percent (of remaining net)",
+      "noAmountLines": "No line with an open amount.",
+      "remainingNet": "Remaining net",
+      "discountAmount": "Reduction net",
+      "discountPercent": "Reduction in %"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
-      "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}})."
+      "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}}).",
+      "invalidAmount": "Enter a value greater than zero.",
+      "invalidPercent": "The percentage cannot exceed 100.",
+      "exceedsRemainingAmount": "The reduction cannot exceed the remaining amount ({{remaining}})."
     },
     "quantityInputAria": "Credited quantity for {{description}}",
     "picker": {
@@ -293,12 +314,15 @@
       "error": "Invoices could not be loaded",
       "fullyCredited": "Fully credited",
       "loadFailed": "Invoice could not be loaded"
-    }
+    },
+    "amountInputAria": "Reduction for {{description}}"
   },
   "settlement": {
     "title": "Settlement",
-    "fiscalOff": "Fiscal settlement disabled.",
+    "fiscalOff": "Payment can't be recorded (fiscal off)",
     "adminOnly": "Payment by cashier/admin",
+    "fiscalOffNext": "Book via bank reconciliation",
+    "fiscalOffSettings": "Enable fiscalisation",
     "outstanding": "Outstanding: {{amount}}",
     "nothingOutstanding": "Nothing outstanding",
     "openReceiptHint": "The same provider receipt id is read with GET before any new sign. Use Reconcile to finish this attempt.",
@@ -1156,6 +1180,42 @@
       "loadMore": "Load more",
       "unknownUser": "Unknown",
       "account": "Account {{iban}}"
+    },
+    "accounting": {
+      "open": "Accounting",
+      "title": "Accounting",
+      "exportHeading": "Reconciliation export",
+      "exportHintLabel": "About the reconciliation export",
+      "exportHint": "Each export contains all new allocations and reversals since the last export of this legal entity. An entry is exported exactly once. Earlier files stay available unchanged.",
+      "account": "Account {{iban}}",
+      "export": "Export reconciliation",
+      "exported": "Export {{number}} created",
+      "exportFailed": "The export could not be created.",
+      "downloadFailed": "The file could not be loaded.",
+      "download": "Download",
+      "downloadAria": "Download export {{number}}",
+      "batch": "Export {{number}}",
+      "historyEmpty": "No export created yet.",
+      "noAccounts": "No account with a bank statement yet.",
+      "loadFailed": "The data could not be loaded.",
+      "followUpHeading": "Follow-up",
+      "followUpHintLabel": "About follow-up",
+      "followUpHint": "Transfers with a remainder not allocated to any invoice. Mark them as handled once accounting has cleared them; the note is required and logged. Allocations stay unchanged.",
+      "followUpEmpty": "No transfers in follow-up.",
+      "remainder": "Remainder: {{amount}}",
+      "handled": "Handled in accounting",
+      "handledTitle": "Handled in accounting",
+      "noteLabel": "Note",
+      "notePlaceholder": "Note (required), e.g. remainder booked as deposit",
+      "handledConfirm": "Mark as handled",
+      "handledDone": "Marked as handled",
+      "handledFailed": "Could not mark as handled.",
+      "readinessLink": "Go to export readiness",
+      "batchAllocations_one": "{{count}} allocation",
+      "batchAllocations_other": "{{count}} allocations",
+      "batchReversals_one": "{{count}} reversal",
+      "batchReversals_other": "{{count}} reversals",
+      "loadMore": "Load more"
     }
   },
   "legacyOpenItems": {

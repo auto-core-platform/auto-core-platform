@@ -59,3 +59,33 @@ export function useDaySelection(today: string) {
   )
   return { selectedDay, setSelectedDay, selectEmployeeAndDay }
 }
+
+export type AttendanceView = 'day' | 'month'
+
+/** Day or month view (`?view=month`, default day); `openDay` jumps from a month row to that employee's day in ONE navigation. */
+export function useAttendanceView() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view: AttendanceView = searchParams.get('view') === 'month' ? 'month' : 'day'
+  const setView = useCallback(
+    (next: AttendanceView) =>
+      setSearchParams((prev) => {
+        const params = new URLSearchParams(prev)
+        if (next === 'month') params.set('view', 'month')
+        else params.delete('view')
+        return params
+      }),
+    [setSearchParams],
+  )
+  const openDay = useCallback(
+    (employeeId: string, day: string) =>
+      setSearchParams((prev) => {
+        const params = new URLSearchParams(prev)
+        params.delete('view')
+        params.set('employee', employeeId)
+        params.set('day', day)
+        return params
+      }),
+    [setSearchParams],
+  )
+  return { view, setView, openDay }
+}

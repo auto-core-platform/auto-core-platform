@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can, type Access } from '@/access/access'
 import {
@@ -10,6 +11,7 @@ import type { ComponentProps } from 'react'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { getSettingsSectionPath } from '@/pages/settings-page-tabs'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -169,9 +171,22 @@ function CancelReceiptButton({
   )
 }
 
-function SettlementFiscalOffNotice() {
+function SettlementFiscalOffNotice({ canOpenSettings }: { canOpenSettings: boolean }) {
   const { t } = useTranslation('finance')
-  return <p className="max-w-sm text-right text-xs text-muted-foreground">{t('settlement.fiscalOff')}</p>
+  return (
+    <div className="flex max-w-sm flex-col items-end gap-1 text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:items-stretch max-sm:text-left">
+      <p>{t('settlement.fiscalOff')}</p>
+      <p>{t('settlement.fiscalOffNext')}</p>
+      {canOpenSettings ? (
+        <Link
+          to={getSettingsSectionPath('legal-entities')}
+          className="inline-flex min-h-11 items-center justify-end font-medium text-primary underline-offset-4 hover:underline max-sm:justify-start"
+        >
+          {t('settlement.fiscalOffSettings')}
+        </Link>
+      ) : null}
+    </div>
+  )
 }
 
 function SettlementAdminOnlyNotice() {
@@ -268,7 +283,7 @@ function InvoiceSettlementActionsLoaded({
   )
   if (visibility === 'hidden') return null
   if (visibility === 'adminOnly') return <SettlementAdminOnlyNotice />
-  if (visibility === 'fiscalOff') return <SettlementFiscalOffNotice />
+  if (visibility === 'fiscalOff') return <SettlementFiscalOffNotice canOpenSettings={can(access, 'member.update')} />
 
   return (
     <InvoiceSettlementActionsBody

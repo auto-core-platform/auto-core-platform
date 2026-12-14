@@ -236,6 +236,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceBacklogRetry: 'invoiceBacklog.retry',
   salesOrderLineReleasePicks: 'salesOrder.line.releasePicks',
   bankStatementUpload: 'bankStatement.upload',
+  bankAccountingOpen: 'bankAccounting.open',
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
