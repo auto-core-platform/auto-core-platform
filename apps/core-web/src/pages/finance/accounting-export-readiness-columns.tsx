@@ -50,13 +50,13 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
                     }}
                   >
                   <details className="text-xs text-muted-foreground">
-                    <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0">
+                    <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0 sm:pointer-coarse:min-h-11">
                       {t('accountingExportReadiness.whatToDoLabel')}
                     </summary>
                     <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
                   </details>
                   </div>
-                  <span data-csv-skip>
+                  <span data-csv-skip className="mt-2 block">
                     <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
                   </span>
                 </li>
