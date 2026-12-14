@@ -72,7 +72,7 @@ test('WHEN a pending proposal carries a stored conflict THEN the card keeps the 
   const note = page.getByTestId('proposal-reason-conflict-prop')
   await expect(note).toContainText(reasons.AGENT_PROPOSAL_TARGET_CHANGED)
   await expect(page.getByTestId('reject-btn-conflict-prop')).toBeEnabled()
-  await note.scrollIntoViewIfNeeded()
+  await note.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await expectNoPageScroll(page)
   await testInfo.attach('proposal-pending-conflict-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
@@ -89,7 +89,7 @@ for (const [label, width] of [['phone-375', 375], ['desktop-1280', 1280]] as con
     await expect(card.getByTestId('select-locked-prop')).toHaveCount(0)
     await expect(card.getByTestId('approve-btn-locked-prop')).toBeDisabled()
     await expect(card.getByTestId('reject-btn-locked-prop')).toBeEnabled()
-    await card.getByTestId('reject-btn-locked-prop').scrollIntoViewIfNeeded()
+    await card.getByTestId('reject-btn-locked-prop').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await expectNoPageScroll(page)
     if (width < 640) expect(await controlsShorterThan44(card), 'controls under 44px').toEqual([])
     await testInfo.attach(`proposal-locked-order-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -99,6 +99,7 @@ for (const [label, width] of [['phone-375', 375], ['desktop-1280', 1280]] as con
 
 test('WHEN a single approval of an invoiced order is refused THEN the toast names the plain-language reason', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
+  const errors = watchErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals/single-prop/approve'), (route) =>
     route.fulfill({
       status: 400,
@@ -112,5 +113,8 @@ test('WHEN a single approval of an invoiced order is refused THEN the toast name
 
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: reasons.AGENT_PROPOSAL_ORDER_INVOICED })
   await expect(toast).toBeVisible()
-  await testInfo.attach('proposal-invoiced-reason-single-approve-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await expect(toast).toHaveAttribute('data-visible', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+  await testInfo.attach('proposal-invoiced-reason-single-approve-de-375', { body: await toast.screenshot(), contentType: 'image/png' })
+  expect(errors.filter((error) => !error.includes('400')), 'unexpected console or network errors').toEqual([])
 })
