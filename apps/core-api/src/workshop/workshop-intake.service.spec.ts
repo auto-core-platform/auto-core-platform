@@ -318,7 +318,7 @@ describe('WorkshopIntakeService', () => {
     expect(mockPrisma.vehicle.upsert).not.toHaveBeenCalled();
   });
 
-  it('canonicalizes the VIN when looking up and creating a registered vehicle', async () => {
+  it('strips spaces and hyphens and upper-cases the VIN when looking up and creating a registered vehicle', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
@@ -338,7 +338,7 @@ describe('WorkshopIntakeService', () => {
 
     await service.register({
       customerId: 'c-1',
-      vin: ' vf1abc12345678901 ',
+      vin: ' vf1 abc-1234 5678 901 ',
       plate: 'PL-1',
       make: 'Peugeot',
       model: '308',
