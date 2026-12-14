@@ -2573,6 +2573,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/customers/{customerId}/overdue-flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOverdueFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
         parameters: {
             query?: never;
@@ -2647,6 +2663,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_ignore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/accounting-handled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_markHandled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listExports"];
+        put?: never;
+        post: operations["BankReconciliationController_createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_downloadExport"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12816,6 +12880,10 @@ export interface components {
             net_open_amount: string;
             currency: string;
         };
+        LegacyOpenItemOverdueFlagDto: {
+            customer_id: string;
+            has_overdue: boolean;
+        };
         BankMatchReasonDto: {
             /** @enum {string} */
             code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
@@ -12903,6 +12971,39 @@ export interface components {
             expectedVersion: number;
             reason: string;
         };
+        HandleBankFollowUpDto: {
+            /** @description Required accounting note. */
+            note: string;
+        };
+        BankFollowUpHandledDto: {
+            /** Format: uuid */
+            id: string;
+            accounting_handled_at: string;
+        };
+        CreateBankExportDto: {
+            /** Format: uuid */
+            legal_entity_id: string;
+        };
+        BankExportBatchDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legal_entity_id: string;
+            /** @description Running number per legal entity. */
+            sequence: number;
+            file_name: string;
+            allocation_count: number;
+            reversal_count: number;
+            created_by: string | null;
+            createdAt: string;
+        };
+        BankExportPageMetaDto: {
+            nextCursor: string | null;
+        };
+        ListBankExportBatchesResponseDto: {
+            data: components["schemas"]["BankExportBatchDto"][];
+            meta: components["schemas"]["BankExportPageMetaDto"];
+        };
         BankStatementImportResponseDto: {
             /** Format: uuid */
             importId: string;
@@ -12929,6 +13030,8 @@ export interface components {
             unmatchedOpenAmount: string;
             matchedCount: number;
             ignoredCount: number;
+            /** @description Matched credits with an open remainder not yet handled in accounting (follow-up). */
+            followUpCount: number;
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
@@ -16779,6 +16882,12 @@ export interface components {
         };
         CreditNoteRemainingLineDto: {
             originalItemId: string;
+            /** @description Original line quantity from the invoice snapshot. */
+            originalQuantity: string;
+            /** @description Original line net (incl. discount shares). */
+            originalNet: string;
+            /** @description Original line VAT from the invoice snapshot. */
+            originalTax: string;
             remainingQuantity: string;
             remainingNet: string;
             remainingTax: string;
@@ -16808,8 +16917,16 @@ export interface components {
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
-            /** @example 1.000 */
-            quantity: string;
+            /**
+             * @description Quantity to credit. Send either quantity or netAmount.
+             * @example 1.000
+             */
+            quantity?: string;
+            /**
+             * @description Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.
+             * @example 200.00
+             */
+            netAmount?: string;
         };
         UpdateCreditNoteDto: {
             expectedVersion: number;
@@ -26809,6 +26926,27 @@ export interface operations {
             };
         };
     };
+    LegacyOpenItemController_customerOverdueFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemOverdueFlagDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listSuggestions: {
         parameters: {
             query?: never;
@@ -26928,6 +27066,97 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_markHandled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandleBankFollowUpDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankFollowUpHandledDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listExports: {
+        parameters: {
+            query: {
+                /** @description Sequence of the last batch seen. */
+                cursor?: string;
+                legal_entity_id: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBankExportBatchesResponseDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBankExportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankExportBatchDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     BankReconciliationController_listImports: {
         parameters: {
             query?: {
@@ -27011,6 +27240,8 @@ export interface operations {
                 dateTo?: string;
                 /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
                 direction?: "CREDIT" | "DEBIT";
+                /** @description Follow-up filter: matched credits with an open remainder not yet handled in accounting. */
+                followUp?: boolean;
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;

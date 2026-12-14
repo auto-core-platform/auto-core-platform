@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { resolveEmployeeParam, useSearchParamValue, useDaySelection } from './clock-url-state'
+import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +31,8 @@ import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
+import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
@@ -384,6 +386,20 @@ function ManagerAttendanceSection({
   )
 }
 
+function ManagerAttendanceView(props: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
+  const { view, setView, openDay } = useAttendanceView()
+  return (
+    <div className='space-y-4'>
+      <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
+      {view === 'month' ? (
+        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={props.employeeNames} onOpenDay={openDay} />
+      ) : (
+        <ManagerAttendanceSection {...props} />
+      )}
+    </div>
+  )
+}
+
 type ClockQuery = Pick<UseQueryResult<HrClockResponse, HrApiError>, 'data' | 'error' | 'isLoading' | 'isFetching'>
 type MeQuery = Pick<UseQueryResult<HrMeResponse, HrApiError>, 'data' | 'error' | 'isLoading'>
 type ClockView = 'missing' | 'loading' | 'error' | 'content'
@@ -676,7 +692,7 @@ function ClockPageBody({
       {hasOwnClock && !managerEmployeeId ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
 
       {managerEmployeeId ? (
-        <ManagerAttendanceSection
+        <ManagerAttendanceView
           t={t}
           selectedEmployeeId={managerEmployeeId}
           today={getTenantLocalToday(todayEvents, timezone)}
