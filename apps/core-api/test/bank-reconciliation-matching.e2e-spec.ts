@@ -195,6 +195,21 @@ describe('Bank reconciliation matching (e2e)', () => {
       transactionVersion: 1,
     }).expect(200);
     expect(confirmed.body).toMatchObject({ status: 'MATCHED', version: 2 });
+    // Invited accounts have no first/last name: the allocation shows the e-mail.
+    const accountingEmail = (
+      await base.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-accounting-${tenant.tenantId}` },
+        select: { email: true },
+      })
+    ).email;
+    const matched = await get(
+      '/api/bank-reconciliation/transactions?status=MATCHED',
+      accounting,
+    ).expect(200);
+    const matchedRow = matched.body.data.find(
+      (row: { id: string }) => row.id === transfer.id,
+    );
+    expect(matchedRow.allocations[0].confirmed_by_name).toBe(accountingEmail);
     const undone = await post(`${path(transfer.id)}/undo`, accounting, {
       expectedVersion: 2,
     }).expect(200);
