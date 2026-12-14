@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { formatNumber } from '@/lib/format'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
 
@@ -24,15 +25,15 @@ export function TyreOutboundWarningNotice({ warning }: { warning?: TyreOutboundW
   const { t } = useTranslation(['inventory'])
   if (!warning) return null
   return (
-    <div role="alert" data-testid="tyre-outbound-warning" className="flex gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
-      <div className="space-y-1">
-        <p className="font-medium text-destructive">{t('inventory:tyreStorage.actionDialog.outboundWarning.title')}</p>
+    <Alert variant="destructive" data-testid="tyre-outbound-warning">
+      <TriangleAlert className="h-4 w-4" aria-hidden />
+      <AlertTitle as="h3">{t('inventory:tyreStorage.actionDialog.outboundWarning.title')}</AlertTitle>
+      <AlertDescription className="space-y-1">
         <ul className="list-disc pl-4">
           {findings(warning, t).map((line) => <li key={line}>{line}</li>)}
         </ul>
-        <p className="text-muted-foreground">{t('inventory:tyreStorage.actionDialog.outboundWarning.customer')}</p>
-      </div>
-    </div>
+        <p>{t('inventory:tyreStorage.actionDialog.outboundWarning.customer')}</p>
+      </AlertDescription>
+    </Alert>
   )
 }
