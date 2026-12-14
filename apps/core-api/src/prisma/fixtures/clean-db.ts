@@ -250,6 +250,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
   {
+    table: 'bank_export_batches',
+    clean: (p) => p.bankExportBatch.deleteMany(),
+  },
+  {
     table: 'bank_transactions',
     clean: (p) => p.bankTransaction.deleteMany(),
   },
