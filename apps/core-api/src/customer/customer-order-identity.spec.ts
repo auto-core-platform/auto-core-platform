@@ -34,7 +34,6 @@ describe('customer identity for a workshop order (AUT-2479)', () => {
     ['no street', { address_street: null }, ['address_street']],
     ['a blank zip', { address_zip: '  ' }, ['address_zip']],
     ['no city', { address_city: '' }, ['address_city']],
-    ['no country', { address_country: null }, ['address_country']],
     ['only a first name', { last_name: '' }, ['last_name']],
     ['only a last name', { first_name: ' ' }, ['first_name']],
     [
@@ -46,6 +45,15 @@ describe('customer identity for a workshop order (AUT-2479)', () => {
     expect(
       collectOrderCustomerMissingFields({ ...complete, ...patch }),
     ).toEqual(missing);
+  });
+
+  it('treats a blank or missing country as AT, not as a missing field', () => {
+    expect(
+      collectOrderCustomerMissingFields({ ...complete, address_country: '' }),
+    ).toEqual([]);
+    expect(
+      collectOrderCustomerMissingFields({ ...complete, address_country: null }),
+    ).toEqual([]);
   });
 
   it('rejects with a stable code and the missing field keys', () => {

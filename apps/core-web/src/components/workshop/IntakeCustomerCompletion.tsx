@@ -10,7 +10,7 @@ import { RequiredField } from './IntakeRequiredField'
 
 /**
  * AUT-2479: an existing customer without full names or address cannot get an order. The missing fields are asked
- * inline ("Adresse ergänzen"); saving updates the customer and the order can then be created.
+ * inline ("Kundendaten ergänzen"); saving updates the customer and the order can then be created.
  */
 export function IntakeCustomerCompletion({
   customer,
@@ -22,7 +22,7 @@ export function IntakeCustomerCompletion({
   onCompleted: (id: string, patch: Partial<Customer>) => void
 }) {
   if (!customer || missing.length === 0) return null
-  return <CompletionForm customer={customer} missing={missing} onCompleted={(patch) => onCompleted(customer.id, patch)} />
+  return <CompletionForm key={customer.id} customer={customer} missing={missing} onCompleted={(patch) => onCompleted(customer.id, patch)} />
 }
 
 /** The visible line under the disabled create button that names the missing customer fields. */

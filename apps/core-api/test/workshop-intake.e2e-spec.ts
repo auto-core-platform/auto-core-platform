@@ -396,25 +396,33 @@ describe('Workshop Intake Module (e2e)', () => {
     }
   });
 
-  it('/api/customers - AUT-2479: a legacy customer without address stays readable and keeps editable notes', async () => {
-    const legacy = await prisma.customer.create({
-      data: {
-        tenant_id: tenantId,
-        first_name: 'Pilot',
-        last_name: '',
-        type: 'PRIVATE',
-      },
-    });
-    await request(app.getHttpServer())
-      .get(`/api/customers/${legacy.id}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-    await request(app.getHttpServer())
-      .patch(`/api/customers/${legacy.id}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ phone: '+43 660 1234567' })
-      .expect(200);
-  });
+  it.each([
+    ['no address', { first_name: 'Pilot', last_name: 'Customer' }],
+    ['only one name', { first_name: 'Pilot', last_name: '' }],
+  ])(
+    '/api/customers - AUT-2479: a legacy customer with %s stays readable and keeps editable notes',
+    async (_label, names) => {
+      const legacy = await prisma.customer.create({
+        data: { tenant_id: tenantId, type: 'PRIVATE', ...names },
+      });
+      await request(app.getHttpServer())
+        .get(`/api/customers/${legacy.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const created = await request(app.getHttpServer())
+        .post(`/api/customers/${legacy.id}/notes`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ body: 'Legacy note' })
+        .expect(201);
+      const list = await request(app.getHttpServer())
+        .get(`/api/customers/${legacy.id}/notes`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data.map((note: { id: string }) => note.id)).toContain(
+        created.body.id,
+      );
+    },
+  );
 
   it('/api/customers (POST) - AUT-2479: a private customer needs both names', async () => {
     const res = await request(app.getHttpServer())

@@ -101,14 +101,11 @@ export class WorkshopIntakeService {
     return executeRegisterIntake(services.prisma, tenantId, dto);
   }
 
-  async create(dto: CreateWorkshopOrderDto, requireCompleteCustomer = true) {
+  async create(dto: CreateWorkshopOrderDto) {
     const order = await executeCreateWorkshopOrder(
       this.getServices(),
       dto,
       (tx) => this.generateOrderNumber(tx),
-      undefined,
-      false,
-      requireCompleteCustomer,
     );
     return normalizeWorkshopOrder(order);
   }

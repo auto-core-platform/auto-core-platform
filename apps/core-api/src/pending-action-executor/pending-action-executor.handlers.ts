@@ -67,8 +67,8 @@ export async function createWorkshopOrder(
   };
   const siteId = context?.site_id;
   return typeof siteId === 'string'
-    ? deps.workshopIntake.createAtSite(dto, siteId, false)
-    : deps.workshopIntake.create(dto, false);
+    ? deps.workshopIntake.createAtSite(dto, siteId)
+    : deps.workshopIntake.create(dto);
 }
 
 export async function reservePolicyContext(

@@ -2367,7 +2367,7 @@
     "zip": "PLZ",
     "city": "Ort",
     "completeCustomer": {
-      "title": "Adresse ergänzen",
+      "title": "Kundendaten ergänzen",
       "save": "Speichern",
       "saveFailed": "Kunde konnte nicht gespeichert werden"
     },

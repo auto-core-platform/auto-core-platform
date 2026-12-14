@@ -19,7 +19,7 @@ const blank = (value: string | null | undefined): boolean => !value?.trim();
 
 /**
  * AUT-2479: the customer fields still missing before a workshop order may be created: names (company name for a
- * company, first and last name for a private customer) and Straße, PLZ, Ort, Land. Same set the invoice needs.
+ * company, first and last name for a private customer) and Straße, PLZ, Ort. A blank Land counts as AT (ticket: Land defaults to AT).
  */
 export function collectOrderCustomerMissingFields(
   customer: OrderIdentityFields,
@@ -36,7 +36,6 @@ export function collectOrderCustomerMissingFields(
   if (blank(customer.address_street)) missing.push('address_street');
   if (blank(customer.address_zip)) missing.push('address_zip');
   if (blank(customer.address_city)) missing.push('address_city');
-  if (blank(customer.address_country)) missing.push('address_country');
   return missing;
 }
 

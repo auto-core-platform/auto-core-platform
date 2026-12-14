@@ -2367,7 +2367,7 @@
     "zip": "ZIP",
     "city": "City",
     "completeCustomer": {
-      "title": "Complete address",
+      "title": "Complete customer data",
       "save": "Save",
       "saveFailed": "Failed to save customer"
     },

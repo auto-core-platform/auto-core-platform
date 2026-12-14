@@ -81,7 +81,7 @@ export async function validateCreatePrerequisites(
   dto: CreateWorkshopOrderDto,
   purpose: WorkshopOrderPurpose,
   /** AUT-2479: no order for a customer with an incomplete invoice identity (names, Straße, PLZ, Ort). */
-  requireCompleteCustomer = false,
+  requireCompleteCustomer = true,
 ) {
   const vehicle = await prisma.vehicle.findFirst({
     where: { id: dto.vehicleId, tenant_id: tenantId },
@@ -310,7 +310,6 @@ export async function executeCreateWorkshopOrder(
     tenantId,
     dto,
     purpose,
-    // Partner/MCP proposals pass false: a public booking brings no address.
     requireCompleteCustomer,
   );
 

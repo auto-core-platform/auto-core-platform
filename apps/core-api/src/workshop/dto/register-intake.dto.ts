@@ -5,6 +5,7 @@ import {
   ValidateIf,
   IsEmail,
   IsBoolean,
+  MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -102,6 +103,7 @@ export class RegisterIntakeDto {
     typeof value === 'string' ? value.trim().toUpperCase() || undefined : value,
   )
   @IsString()
+  @MaxLength(100)
   @IsOptional()
   addressCountry?: string;
 
