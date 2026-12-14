@@ -17356,6 +17356,8 @@ export interface components {
             code: string;
             description: string;
             standardAw: number;
+            /** @description Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines */
+            standardHours: number;
             hourlyRate: number;
             categoryName: string | null;
         };
@@ -17411,6 +17413,7 @@ export interface components {
         };
         ResolvedLaborOperationResponseDto: {
             standardAw: number;
+            standardHours: number;
             hourlyRate: number;
             /** @enum {string} */
             timeSource: "FITMENT" | "OPERATION";
@@ -17785,6 +17788,8 @@ export interface components {
             code: string;
             description: string;
             standardAw: number;
+            /** @description Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines */
+            standardHours: number;
             hourlyRate: number;
             categoryName: string | null;
         };

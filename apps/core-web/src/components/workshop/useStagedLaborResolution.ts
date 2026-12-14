@@ -13,7 +13,7 @@ type ResolvableDraft = ResolvableLaborDraft & {
 
 interface LaborOperationRef {
   id: string;
-  standardAw: number;
+  standardHours: number;
 }
 
 /**
@@ -49,7 +49,7 @@ function useStagedLaborResolution<T extends ResolvableDraft>(
     });
     if (!resolved || stagedIdRef.current !== operation.id) return;
     setQty((qty) =>
-      qty === String(operation.standardAw) ? String(resolved.standardAw) : qty,
+      qty === String(operation.standardHours) ? String(resolved.standardHours) : qty,
     );
   };
 }

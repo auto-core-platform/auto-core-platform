@@ -47,7 +47,7 @@ test.describe('Labor line: rate of the service date (AUT-2144)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            labor: [{ id: LABOR_ID, code: 'BRK-001', description: 'Brake pad replacement', standardAw: 1, hourlyRate: 100, categoryName: null }],
+            labor: [{ id: LABOR_ID, code: 'BRK-001', description: 'Brake pad replacement', standardAw: 1, standardHours: 1, hourlyRate: 100, categoryName: null }],
             parts: [],
             meta: { laborCount: 1, partCount: 0, limit: 20 },
           }),
@@ -60,7 +60,7 @@ test.describe('Labor line: rate of the service date (AUT-2144)', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ standardAw: 1, hourlyRate, timeSource: 'OPERATION', rateSource: 'PRICE_GROUP' }),
+          body: JSON.stringify({ standardAw: 1, standardHours: 1, hourlyRate, timeSource: 'OPERATION', rateSource: 'PRICE_GROUP' }),
         });
       });
       await page.route(AutoCorePage.apiRouteMatcher(`/api/labor/operations/${LABOR_ID}`), (route) =>
