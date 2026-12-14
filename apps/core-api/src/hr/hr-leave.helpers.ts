@@ -178,8 +178,8 @@ export function deductsFromBalance(leaveType: LeaveType): boolean {
 }
 
 /**
- * Sick leave is health data: everyone but OWNER/ADMIN (and the employee
- * themselves) sees only "ABSENT" without the note.
+ * Sick leave is health data: with `maskSick` (team list for everyone but
+ * OWNER/ADMIN) it shows only "ABSENT" without the note.
  */
 export function toLeaveRequestDto(
   booking: LeaveRequest & {

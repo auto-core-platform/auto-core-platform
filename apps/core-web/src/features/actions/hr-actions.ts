@@ -103,6 +103,11 @@ function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
   return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
 }
 
+/** Dialog title: type-neutral for bookings that never reduced the balance. */
+export function leaveCancelTitle(t: TFunction<'hr'>, summary: Pick<HrLeaveCancelSummary, 'leaveType'>): string {
+  return t(summary.leaveType && !deductsLeave(summary.leaveType) ? 'leave.cancelConfirmTitleOther' : 'leave.cancelConfirmTitle')
+}
+
 /** The cancel question naming employee, period and days (registry dialog and mechanic dialog). */
 export function leaveCancelDescription(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
   if (summary.leaveType && !deductsLeave(summary.leaveType)) {
@@ -323,7 +328,7 @@ export function createHrLeaveCancelAction(
     label: t('leave.cancel'),
     destructive: true,
     confirm: ({ summary }) => ({
-      title: summary.leaveType && !deductsLeave(summary.leaveType) ? t('leave.cancelConfirmTitleOther') : t('leave.cancelConfirmTitle'),
+      title: leaveCancelTitle(t, summary),
       description: leaveCancelDescription(t, summary),
       confirmLabel: t('leave.cancel'),
       reason: { label: t('leave.cancelReasonLabel'), placeholder: t('leave.cancelReasonPlaceholder'), maxLength: 500 },
