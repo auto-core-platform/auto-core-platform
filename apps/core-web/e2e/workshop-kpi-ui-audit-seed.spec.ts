@@ -17,6 +17,7 @@ const MECHANICS = seeded.report.data.map((row) => row.mechanic_name)
 async function mockSeededApi(page: Page) {
   await page.clock.setFixedTime(CAPTURE_TIME)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: { siteId: 'site-1', utilisationTargetPercent: null, productivityTargetPercent: null } }))
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) => {
     const from = new URL(route.request().url()).searchParams.get('from')
     const body =
