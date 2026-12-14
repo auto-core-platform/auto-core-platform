@@ -240,6 +240,7 @@ describe('invoice-pdf.layout golden text', () => {
     );
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.plateLabel'));
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.notesTitle'));
+    expect(text).toContain('Please pay within 14 days.');
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.taxBreakdownTitle'));
   });
 

@@ -548,7 +548,6 @@ describe('SalesOrderService', () => {
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
-        notes: 'INTERNAL-ONLY-sales-order-note',
         items: [
           {
             id: 'item-1',
@@ -589,6 +588,7 @@ describe('SalesOrderService', () => {
   it('confirms DRAFT sales order in the same transaction as invoice creation', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
+        notes: 'INTERNAL-ONLY-sales-order-note',
         items: [
           {
             id: 'item-1',
