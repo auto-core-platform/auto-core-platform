@@ -45,6 +45,12 @@ export class MechanicPartLineDto {
     nullable: true,
   })
   partExecutionStatus?: WorkshopPartLineExecutionStatus | null;
+
+  @ApiProperty({
+    description:
+      'True while this part line blocks completing the task (same rule as the task detail).',
+  })
+  blocksCompletion!: boolean;
 }
 
 export class MechanicQueueItemDto {

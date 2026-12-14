@@ -21,6 +21,17 @@ function toQuantity(value: Prisma.Decimal): number {
   return Number(value);
 }
 
+/** Decimal subtraction, rounded to 3 places (avoids 0.3 - 0.1 float drift). */
+function subtractQuantity(
+  onHand: Prisma.Decimal,
+  reserved: Prisma.Decimal | number,
+): number {
+  return new Prisma.Decimal(onHand)
+    .minus(reserved)
+    .toDecimalPlaces(3)
+    .toNumber();
+}
+
 function toBinLevel(stock: StockRow): McpStockBinLevel {
   const onHand = toQuantity(stock.quantity_on_hand);
   const reserved =
@@ -33,7 +44,10 @@ function toBinLevel(stock: StockRow): McpStockBinLevel {
     code: stock.location.code,
     quantity_on_hand: onHand,
     quantity_reserved: reserved,
-    quantity_available: onHand - reserved,
+    quantity_available: subtractQuantity(
+      stock.quantity_on_hand,
+      stock.quantity_reserved ?? 0,
+    ),
   };
 }
 

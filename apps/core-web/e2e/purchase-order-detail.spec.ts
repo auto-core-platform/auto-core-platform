@@ -496,6 +496,21 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     test(`AUT-1284: WHEN the site has two warehouses THEN the receipt names the chosen warehouse (de-${viewport.name})`, async ({
       page,
     }, testInfo) => {
+      await testReceiveWarehouse(page, testInfo, viewport, "preselected");
+    });
+    test(`AUT-2329: WHEN two general warehouses exist THEN the locked confirm button names the reason (de-${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await testReceiveWarehouse(page, testInfo, viewport, "blocked");
+    });
+  }
+  async function testReceiveWarehouse(
+    page: import("@playwright/test").Page,
+    testInfo: import("@playwright/test").TestInfo,
+    viewport: { name: string; width: number; height: number },
+    mode: "preselected" | "blocked",
+  ) {
+    {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
       const order = createMockPurchaseOrder({
@@ -544,6 +559,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
         json([
           createMockStorageLocation({ id: "wh-tire", code: "WH-TIRE-01", name: "Reifenhotel", type: "warehouse" }),
           createMockStorageLocation({ id: "wh-parts", code: "WH-VIE-01", name: "Teilelager", type: "warehouse" }),
+          ...(mode === "blocked"
+            ? [createMockStorageLocation({ id: "wh-central", code: "WH-VIE-02", name: "Zentrallager", type: "warehouse" })]
+            : []),
         ]),
       );
 
@@ -552,16 +570,30 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("spinbutton").fill("10");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
-      await expect(confirm).toBeDisabled();
-      await expect(dialog.getByText(DE_FINANCE.purchaseOrders.detail.receiveDialog.warehousePlaceholder)).toBeVisible();
-      await testInfo.attach(`receipt-warehouse-required-de-${viewport.name}`, {
+      if (mode === "blocked") {
+        await expect(confirm).toBeDisabled();
+        await expect(dialog.getByText(DE_FINANCE.purchaseOrders.detail.receiveDialog.warehouseRequired)).toBeVisible();
+        await testInfo.attach(`receipt-warehouse-blocked-reason-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+        expect(flowErrors).toEqual([]);
+        return;
+      }
+      await expect(dialog.getByRole("combobox")).toContainText("WH-VIE-01");
+      await expect(confirm).toBeEnabled();
+      await testInfo.attach(`receipt-warehouse-preselected-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
       });
 
       await dialog.getByRole("combobox").click();
+      await expect(page.getByRole("option", { name: /WH-TIRE-01.*Spezial-Lager/ })).toBeVisible();
+      await testInfo.attach(`receipt-warehouse-tire-special-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
       await page.getByRole("option", { name: /WH-VIE-01/ }).click();
-      await expect(confirm).toBeEnabled();
       const box = await confirm.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
       await testInfo.attach(`receipt-warehouse-chosen-de-${viewport.name}`, {
@@ -572,7 +604,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
       expect(receiveBody).toMatchObject({ warehouseRootId: "wh-parts" });
       expect(flowErrors).toEqual([]);
-    });
+    }
   }
 
   // AUT-707: Cmd+K parity, ?action= dialog handoff, and registry confirm dialog at 1280px and 375px.

@@ -81,6 +81,7 @@ export class WorkshopBookingPackageService {
   async applyPackage(
     input: unknown,
     executionContext?: Record<string, unknown>,
+    requireCompleteCustomer = true,
   ): Promise<WorkshopBookingPackageResult> {
     const packageInput = normalizeWorkshopBookingPackage(input);
     if (packageInput.loanerCharge && !packageInput.loaner) {
@@ -164,7 +165,13 @@ export class WorkshopBookingPackageService {
 
     const purpose = dto.purpose ?? WorkshopOrderPurpose.CUSTOMER_REPAIR;
     validateCreateOrderInput(dto, true);
-    await validateCreatePrerequisites(this.prisma, tenantId, dto, purpose);
+    await validateCreatePrerequisites(
+      this.prisma,
+      tenantId,
+      dto,
+      purpose,
+      requireCompleteCustomer,
+    );
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       const order = await executeCreateOrder({

@@ -22,6 +22,9 @@ for (const [language, copy] of LANGUAGES) {
     [oi.modelPlaceholder]: 'Astra',
     [oi.firstName]: 'Erika',
     [oi.lastName]: 'Neukundin',
+    [oi.street]: 'Hauptstraße 1',
+    [oi.zip]: '1010',
+    [oi.city]: 'Wien',
     [oi.odometerPlaceholder]: '12000',
     [oi.fuelPlaceholder]: '50',
   }

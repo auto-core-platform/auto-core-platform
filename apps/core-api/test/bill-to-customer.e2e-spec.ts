@@ -33,7 +33,15 @@ describe('Bill-to customer (AUT-638, e2e)', () => {
 
   async function createCustomer(name: string, extra: Record<string, unknown> = {}) {
     const res = await asAdmin(api().post('/api/customers'))
-      .send({ first_name: name, last_name: 'Fixture', ...extra })
+      .send({
+        first_name: name,
+        last_name: 'Fixture',
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        ...extra,
+      })
       .expect(201);
     return res.body.id as string;
   }

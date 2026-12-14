@@ -109,6 +109,9 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_order_id?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_sale_id?: string | null;
+
   @ApiProperty({
     type: () => InvoiceOrderRefDto,
     required: false,

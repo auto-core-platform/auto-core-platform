@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
-import { BellRing, TriangleAlert, UserX } from 'lucide-react'
+import { BellRing, Hourglass, TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
@@ -10,7 +10,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
-import { formatTimeInZone } from '@/lib/format'
+import { formatIsoDateOnly, formatIsoDateTimeInZone, formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PlannerBookingMenu } from './PlannerBookingMenu'
 import { PlannerBookingPeek } from './PlannerBookingPeek'
@@ -107,6 +107,19 @@ function CustomerNotInformedMarker({ show }: { show: boolean }) {
   )
 }
 
+/** Running order past its planned end: it still holds its bay today (AUT-2409). */
+function OverdueMarker({ booking, timezone }: { booking: PlannerBooking; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  if (booking.occupancyKind !== 'OVERDUE_ON_FLOOR' || !booking.overdueSince) return null
+  const date = formatIsoDateOnly(formatIsoDateTimeInZone(booking.overdueSince, timezone)?.slice(0, 10))
+  return (
+    <p data-testid="planner-booking-overdue" className="flex max-w-full items-center gap-1 font-medium text-warning">
+      <Hourglass className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">{t('planner.grid.overdueSince', { date })}</span>
+    </p>
+  )
+}
+
 function MechanicLine({ name, isAway }: { name?: string | null; isAway: boolean }) {
   if (isAway) return <MechanicAwayMarker />
   return name ? <p className="max-w-full truncate text-muted-foreground">{name}</p> : null
@@ -184,7 +197,7 @@ function DayStatusRow({
 
 function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: boolean) {
   if (isMechanicAway) return 'border-destructive bg-card text-foreground'
-  if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
+  if (booking.occupancyKind !== 'BOOKING') return 'border-warning/40 bg-warning/10 text-warning'
   if (isConflict) return 'border-destructive/50 bg-destructive/10 text-foreground'
   if (booking.warnings?.length) return 'border-warning/50 bg-card text-foreground'
   return 'border-border bg-card text-foreground'
@@ -243,8 +256,10 @@ function BookingDetails({
   week,
   reserveTrigger,
   showMenu,
+  timezone,
 }: {
   booking: PlannerBooking
+  timezone: string
   isMoving: boolean
   isMechanicAway: boolean
   isConflict: boolean
@@ -261,6 +276,7 @@ function BookingDetails({
         <BookingHeader {...header}>
           <WeekTimeRow booking={booking} timezone={week.timezone} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
         </BookingHeader>
+        <OverdueMarker booking={booking} timezone={timezone} />
         {isMechanicAway && <MechanicAwayMarker />}
         {chip}
       </>
@@ -272,6 +288,7 @@ function BookingDetails({
       <BookingHeader {...header}>
         <DayStatusRow status={status} chip={chip} isMechanicAway={isMechanicAway} />
       </BookingHeader>
+      <OverdueMarker booking={booking} timezone={timezone} />
       {chip}
       {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
     </>
@@ -428,7 +445,7 @@ export function PlannerBookingBlock({
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
+      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel isDragging={isDragging} label={targetLabel} blockedLabel={blockedLabel} />
     </button>
   )

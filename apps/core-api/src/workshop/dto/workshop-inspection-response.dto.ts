@@ -13,6 +13,12 @@ export class WorkshopInspectionItemResponseDto {
   @ApiProperty({ type: String, nullable: true })
   notes!: string | null;
 
+  @ApiProperty({
+    description:
+      'Template flag: a required item needs an OK/Mangel verdict before the check-in can complete.',
+  })
+  is_required!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   unit!: string | null;
 }

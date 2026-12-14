@@ -29,6 +29,10 @@ export interface NewCustomerForm {
   lastName: string
   email: string
   phone: string
+  /** AUT-2479: a new customer needs the full address. */
+  addressStreet: string
+  addressZip: string
+  addressCity: string
 }
 
 /** A §57a order already open at another site: creating one more needs the advisor's confirmation. */
@@ -64,7 +68,7 @@ export function emptyVehicleForm(): NewVehicleForm {
 }
 
 export function emptyCustomerForm(): NewCustomerForm {
-  return { firstName: '', lastName: '', email: '', phone: '' }
+  return { firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
 }
 
 function isCapturedNumber(value: string): boolean {
@@ -85,6 +89,13 @@ export function buildIntakeValuesPayload(
   }
 }
 
+/** The required fields of a new quick-intake customer that are still blank (names and Straße, PLZ, Ort). */
+export function missingNewCustomerFields(customer: NewCustomerForm): (keyof NewCustomerForm)[] {
+  return (['firstName', 'lastName', 'addressStreet', 'addressZip', 'addressCity'] as const).filter(
+    (field) => customer[field].trim() === '',
+  )
+}
+
 export function canSubmitOrder(input: {
   tab: IntakeTab
   selectedVehicleCustomerId?: string
@@ -96,10 +107,12 @@ export function canSubmitOrder(input: {
   fuelLevel: string
   /** §57a from the list: km and fuel are not known on the phone, the real intake records them. */
   pickerlMode?: boolean
+  /** The picked existing customer still lacks names or address (AUT-2479): completed inline first. */
+  customerIncomplete?: boolean
 }): boolean {
   const intakeValid = input.pickerlMode || (parseOdometer(input.odometer).value !== undefined && isCapturedNumber(input.fuelLevel))
   if (input.tab === 'existing') {
-    return Boolean(input.selectedVehicleCustomerId) && intakeValid
+    return Boolean(input.selectedVehicleCustomerId) && intakeValid && !input.customerIncomplete
   }
 
   const { newVehicle, newCustomer } = input
@@ -110,9 +123,9 @@ export function canSubmitOrder(input: {
     return false
   }
   if (input.customerMode === 'existing') {
-    return Boolean(input.selectedCustomerId)
+    return Boolean(input.selectedCustomerId) && !input.customerIncomplete
   }
-  return Boolean(newCustomer.firstName.trim() && newCustomer.lastName.trim())
+  return missingNewCustomerFields(newCustomer).length === 0
 }
 
 export function buildRegisterPayload(
@@ -137,6 +150,9 @@ export function buildRegisterPayload(
   payload.lastName = newCustomer.lastName.trim()
   payload.email = newCustomer.email.trim() || undefined
   payload.phone = newCustomer.phone.trim() || undefined
+  payload.addressStreet = newCustomer.addressStreet.trim()
+  payload.addressZip = newCustomer.addressZip.trim()
+  payload.addressCity = newCustomer.addressCity.trim()
   return payload
 }
 

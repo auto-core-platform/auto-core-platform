@@ -26,8 +26,8 @@ import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
-  assertCustomerNameOnUpdate,
-  assertCustomerNamePresent,
+  assertCustomerFullNameOnUpdate,
+  assertCustomerFullNamePresent,
 } from './customer-name.validation.js';
 import {
   assertCustomerVatIdFormat,
@@ -237,7 +237,7 @@ export class CustomerService {
         this.tenantContext.getAuthenticatedUser()?.role,
       );
     }
-    assertCustomerNamePresent(createCustomerDto);
+    assertCustomerFullNamePresent(createCustomerDto);
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -392,7 +392,7 @@ export class CustomerService {
       throw new NotFoundException(`Customer with ID ${id} not found`);
     }
 
-    assertCustomerNameOnUpdate(existing, updateCustomerDto);
+    assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
     const mergedCountry =
       updateCustomerDto.address_country ?? existing.address_country;

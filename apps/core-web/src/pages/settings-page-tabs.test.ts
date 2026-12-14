@@ -42,7 +42,7 @@ describe('tyre storage settings tab visibility', () => {
 })
 
 describe('read and write permission of workshop settings tabs (AUT-2142)', () => {
-  const GATED = ['brands', 'bays', 'hours', 'labor', 'locations'] as const
+  const GATED = ['brands', 'employees', 'bays', 'hours', 'labor', 'locations'] as const
 
   it('ACCOUNTING sees none of the gated tabs', () => {
     const visible = getVisibleTabsForSession({}, accessForRole('ACCOUNTING'), false)

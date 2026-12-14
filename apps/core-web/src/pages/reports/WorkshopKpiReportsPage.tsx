@@ -26,6 +26,7 @@ import { KpiLaborSection } from './workshop-kpi-matrix-card'
 import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
 import { KpiTiles } from './workshop-kpi-summary'
+import { KpiTargetsProvider, ReportTargetMissingHint } from './workshop-kpi-targets'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 type ReportsTranslate = TFunction<'reports'>
@@ -242,6 +243,7 @@ export default function WorkshopKpiReportsPage() {
   const { exportWork, exportStock } = useKpiCsvExport(report.data, matrixMetric, siteCode)
 
   return (
+    <KpiTargetsProvider siteId={selectedSiteId}>
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <PageHeader
         className="mb-0"
@@ -280,6 +282,7 @@ export default function WorkshopKpiReportsPage() {
       <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
       <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
+      {report.data && <ReportTargetMissingHint siteId={selectedSiteId} />}
       <KpiLaborSection
         groupBy={groupBy}
         period={period}
@@ -294,5 +297,6 @@ export default function WorkshopKpiReportsPage() {
       <UnbilledWorkCard report={report.data} missing={missingValue} showLink={state.isActiveSite} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
+    </KpiTargetsProvider>
   )
 }

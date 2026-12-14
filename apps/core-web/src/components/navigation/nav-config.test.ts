@@ -51,13 +51,16 @@ const UNGATED_ROUTES = [
   '/workshop/intake',
   '/workshop/orders',
   '/workshop/planner',
-  '/workshop/loaner-vehicles',
   '/workshop/tyre-storage',
   '/inventory',
   '/stock-transfers',
   '/settings',
   '/settings/finance',
 ]
+
+/** Loaner vehicles follow `loaner.vehicle.read`: TECH does not hold it (AUT-2493). */
+const LOANER_ROUTE = '/workshop/loaner-vehicles'
+const LOANER_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING']
 
 /** Teile-Kommissionierung follows `workshop.order.read`: TECH does not hold it (AUT-2053). */
 const PICK_LIST = '/workshop/pick-list'
@@ -241,6 +244,7 @@ describe('nav config: visibility per role (ticket table)', () => {
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
     })
 
+    const loaner = LOANER_ROLES.includes(roleCase.role) ? [LOANER_ROUTE] : []
     const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
     const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
@@ -248,7 +252,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...roleCase.gated].sort(),
     )
   })
 

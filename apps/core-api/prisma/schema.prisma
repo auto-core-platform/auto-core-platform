@@ -66,6 +66,7 @@ model Tenant {
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
+  workshopKpiTargets               WorkshopKpiTarget[]
   bookingRequests                  WorkshopBookingRequest[]
   bookingRequestKeys               WorkshopBookingRequestIdempotency[]
   altchaChallenges                 WorkshopAltchaChallenge[]
@@ -187,6 +188,7 @@ model Tenant {
   catalogOemConcernMakes           CatalogOemConcernMake[]
   vehicleMakeAliases               VehicleMakeAlias[]
   auditLogs                        AuditLog[]
+  auditIntegrityCheck              AuditIntegrityCheck?
   customerNotes                    CustomerNote[]
   invoiceDunningStates             InvoiceDunningState[]
   customerDunningBlocks            CustomerDunningBlock[]
@@ -1174,6 +1176,7 @@ model Site {
   memberships                    SiteMembership[]
   openingHours                   WorkshopOpeningHour[]
   onlineBookingSettings          WorkshopOnlineBookingSettings?
+  workshopKpiTarget              WorkshopKpiTarget?
   bookingRequests                WorkshopBookingRequest[]
   holidays                       WorkshopHoliday[]
   employeeWorkSchedules          EmployeeWorkSchedule[]
@@ -1956,11 +1959,32 @@ model AuditLog {
   changed_fields  Json?
   redacted_fields Json?
   occurred_at     DateTime       @default(now())
+  /// AUT-2197 per-tenant hash chain, set by the integrity job audit_logs_chain_pending (never by the app).
+  chain_index     Int?
+  prev_hash       String?
+  hash            String?
 
+  @@unique([tenant_id, chain_index])
   @@index([tenant_id, occurred_at])
   @@index([tenant_id, entity_type, entity_id, occurred_at])
   @@index([request_id])
   @@map("audit_logs")
+}
+
+/// AUT-2197 last integrity check per tenant; the trigger on each write chains pending audit rows and verifies incrementally from the stored head (audit_logs_verify_chain).
+model AuditIntegrityCheck {
+  tenant_id          String   @id
+  tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  status             String   @default("PENDING")
+  checked_entries    Int      @default(0)
+  first_broken_index Int?
+  broken_reason      String?
+  verified_index     Int      @default(0)
+  verified_hash      String?
+  full_checked_at    DateTime?
+  checked_at         DateTime @default(now())
+
+  @@map("audit_integrity_checks")
 }
 
 enum AgentActionLogActorType {
@@ -3280,6 +3304,13 @@ enum InvoiceTaxMode {
 enum WorkshopOrderPurpose {
   CUSTOMER_REPAIR
   STOCK_PREP
+}
+
+/// AUT-1938: priority an advisor sets on purpose; null = not set, which shows no badge.
+enum WorkshopOrderPriority {
+  NORMAL
+  HIGH
+  URGENT
 }
 
 model VehiclePurchase {
@@ -5141,6 +5172,8 @@ model WorkshopOrder {
   odometer                        Int?
   fuel_level                      Int? // 0-100
   reported_issue                  String?
+  /// AUT-1938: null = nobody set a priority (no badge).
+  priority                        WorkshopOrderPriority?
   notes                           String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
@@ -6218,6 +6251,8 @@ model WorkshopTaskLineItem {
   /// Generated: item_no without separators (AUT-2050); never written by the app.
   item_no_search            String?                          @default(dbgenerated())
   description               String
+  /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
+  requested_text            String?
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)
@@ -7573,6 +7608,23 @@ model WorkshopOnlineBookingSettings {
   @@unique([tenant_id, public_slug])
   @@index([tenant_id])
   @@map("workshop_online_booking_settings")
+}
+
+/// AUT-1979: per-site target values of the workshop KPI report (traffic light); null = no target maintained.
+model WorkshopKpiTarget {
+  id                          String   @id @default(uuid())
+  tenant_id                   String
+  tenant                      Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id                     String
+  site                        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  utilisation_target_percent  Decimal? @db.Decimal(5, 2)
+  productivity_target_percent Decimal? @db.Decimal(5, 2)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  @@unique([tenant_id, site_id])
+  @@index([tenant_id])
+  @@map("workshop_kpi_targets")
 }
 
 enum WorkshopBookingRequestStatus {

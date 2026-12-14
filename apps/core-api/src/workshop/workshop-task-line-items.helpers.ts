@@ -124,9 +124,11 @@ export async function validateCatalogItemIds(
   });
 
   if (foundCount !== catalogItemIds.length) {
-    throw new BadRequestException(
-      'Invalid catalogItemId: one or more stock items were not found within this tenant scope',
-    );
+    throw new BadRequestException({
+      code: 'WORKSHOP_INVALID_CATALOG_ITEM',
+      message:
+        'Invalid catalogItemId: one or more stock items were not found within this tenant scope',
+    });
   }
 }
 

@@ -92,6 +92,10 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
       },
       rows,
     )
+    // The created item is loaded once so it stays visible wherever the sort puts it (AUT-2289).
+    await page.route(/\/api\/inventory\/new-item-1$/, (route) =>
+      route.fulfill({ json: { ...createMockInventoryItem({ id: 'new-item-1', sku: 'UIA-INV-0001', name: 'Bremsscheibe vorne' }), cost_price: 42 } }),
+    )
     await page.goto('/inventory')
     await page.locator('[data-table-row="true"]').first().waitFor()
 
@@ -190,5 +194,36 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  test('WHEN the new part number is not in the reloaded list THEN the real row stays on top, clickable, and opens (AUT-2289, de, 375)', async ({
+    page,
+  }, testInfo) => {
+    const problems = collectProblems(page)
+    await mockInventoryPage(page, () => ({ status: 201, json: { id: 'new-item-9' } }))
+    await page.route(/\/api\/inventory\/new-item-9$/, (route) =>
+      route.fulfill({ json: { ...createMockInventoryItem({ id: 'new-item-9', sku: 'ZZZ-TEST-01', name: 'Zeitfenster-Test' }), cost_price: 42 } }),
+    )
+    await page.goto('/inventory')
+    await page.locator('[data-table-row="true"]').first().waitFor()
+
+    const dialog = await fillItem(page)
+    await dialog.getByLabel(copy.sku).fill('ZZZ-TEST-01')
+    await dialog.getByLabel(copy.name).fill('Zeitfenster-Test')
+    await dialog.getByRole('button', { name: copy.submit }).click()
+
+    const row = page.locator('[data-table-row="true"]', { hasText: 'ZZZ-TEST-01' })
+    await expect(row).toBeVisible({ timeout: 2000 })
+    await expect(row).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(page.locator('[data-table-row="true"]').first()).toContainText('ZZZ-TEST-01')
+    await expect(page.getByRole('button', { name: copy.open })).toBeVisible()
+    // Stays beyond the old five-second bound of the placeholder.
+    await page.waitForTimeout(5500)
+    await expect(row).toBeVisible()
+    await testInfo.attach('aut-2289-created-row-pinned-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await row.click()
+    await expect(page).toHaveURL(/\/inventory\/new-item-9\/ledger\?sku=ZZZ-TEST-01/)
+    expect(problems).toEqual([])
   })
 })

@@ -70,6 +70,10 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     });
     const customer = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Pilot',
         last_name: 'Customer',

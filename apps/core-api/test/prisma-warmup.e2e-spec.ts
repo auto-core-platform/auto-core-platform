@@ -61,7 +61,14 @@ describe('Prisma warm-up on boot (AUT-1268, e2e)', () => {
     const customer = await request(app.getHttpServer())
       .post('/api/customers')
       .set('Authorization', `Bearer ${token}`)
-      .send({ first_name: 'Warmup', last_name: 'Fixture' })
+      .send({
+        first_name: 'Warmup',
+        last_name: 'Fixture',
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+      })
       .expect(201);
     const vehicle = await createTenantAwarePrisma(prisma, tenantId).vehicle.create({
       data: {

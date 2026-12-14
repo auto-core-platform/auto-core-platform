@@ -52,6 +52,7 @@ vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
 }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: () => ({ data: undefined }) }))
 vi.mock('@/api/tyre-storage', () => ({
   useDueTyreSets: vi.fn(),
   useTyreSet: vi.fn(),

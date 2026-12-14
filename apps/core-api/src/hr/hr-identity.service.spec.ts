@@ -58,10 +58,7 @@ describe('HrIdentityService', () => {
           tenant_id: 'tenant-1',
           is_active: true,
           user: {
-            OR: [
-              { firebaseUid: 'fb-user-123' },
-              { email: 'ada@example.com' },
-            ],
+            OR: [{ firebaseUid: 'fb-user-123' }, { email: 'ada@example.com' }],
           },
         },
         select: {

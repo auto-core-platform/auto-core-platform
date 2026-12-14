@@ -110,6 +110,10 @@ export type WorkshopEstimateSnapshot = {
     total_net: string;
     total_tax: string;
     total_gross: string;
+    /** AUT-2528: the invoice's gross-price rounding (net + VAT + this = total); absent when zero. */
+    rounding_amount?: string;
+    /** AUT-2528: priced with the shared document calculation; older versions never have it. */
+    document_amounts?: true;
     tax_breakdown: InvoiceSnapshotV2TaxBucket[];
   };
   branding: WorkshopEstimateBranding;
@@ -231,7 +235,7 @@ export function buildWorkshopEstimateSnapshot(
     vehicle: input.vehicle,
     order: input.order,
     lines: input.lines,
-    totals: input.totals,
+    totals: { ...input.totals, document_amounts: true },
     branding: toWorkshopEstimateBranding(input.branding),
     legal: buildWorkshopEstimateLegalBlock({
       freeOfCharge: input.freeOfCharge,

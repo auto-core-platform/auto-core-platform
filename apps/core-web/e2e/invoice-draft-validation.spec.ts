@@ -42,7 +42,7 @@ async function openDraft(
   page: Page,
   lang: 'de' | 'en',
   width: number,
-  items: typeof draft.items = draft.items,
+  items: Array<(typeof draft.items)[number] & Record<string, string>> = draft.items,
   allowedTaxRates: number[] = [20, 13, 10, 0],
 ) {
   const patches: string[] = []
@@ -183,5 +183,56 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
         })
       })
     }
+  }
+
+  for (const { lang, copy, width } of [{ lang: 'de', copy: deSales, width: 375 }, { lang: 'en', copy: enSales, width: 1280 }] as const) {
+    test(`${lang} ${width}px: removing a line offers Undo, which restores it, and the last line cannot be removed (AUT-1611)`, async ({ page }, testInfo) => {
+      const two = [
+        draft.items[0],
+        { id: 'line-2', description: 'Brake disc', quantity: '2', unit_price: '30', tax_rate: '20', line_total: '60', catalog_item_id: 'cat-2', line_discount_type: 'PERCENTAGE', line_discount_value: '10' },
+      ]
+      const { patches, problems } = await openDraft(page, lang, width, two)
+      const lines = copy.invoiceEditor.lineItemsTable
+      const descriptions = page.getByPlaceholder(lines.descriptionPlaceholder)
+      await expect(descriptions).toHaveCount(2)
+      await expect(page.getByText(lines.lastLineHint)).toHaveCount(0)
+
+      await page.getByRole('button', { name: lines.removeLineAria.replace('{{index}}', '2') }).click()
+      await expect(descriptions).toHaveCount(1)
+      await expect(page.getByText(lines.lineRemoved)).toBeVisible()
+      await expect(page.getByText(lines.lastLineHint)).toBeVisible()
+      await expect(page.getByRole('button', { name: lines.removeLineAria.replace('{{index}}', '1') })).toBeDisabled()
+      await testInfo.attach(`invoice-draft-line-removed-undo-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      // The autosave is held back while Undo is possible, so the server still has the discounted line.
+      await page.waitForTimeout(1500)
+      expect(patches).toHaveLength(0)
+
+      await page.getByRole('button', { name: lines.undoRemoveLine }).click()
+      await expect(descriptions).toHaveCount(2)
+      await expect(descriptions.nth(1)).toHaveValue('Brake disc')
+      await expect(page.locator('input[type="number"]').nth(2)).toHaveValue('2')
+      await expect(page.getByTestId('invoice-line-discount-1')).toContainText('10 %')
+      await expect(page.getByText(lines.lastLineHint)).toHaveCount(0)
+      await testInfo.attach(`invoice-draft-line-restored-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      // The restored draft equals the saved one: nothing is sent, so no discount can be lost.
+      await page.waitForTimeout(1500)
+      expect(patches).toHaveLength(0)
+
+      // Without Undo the removal is saved once the toast has closed (sonner keeps a hovered toast open).
+      await page.mouse.move(0, 0)
+      await page.getByRole('button', { name: lines.removeLineAria.replace('{{index}}', '2') }).click()
+      await expect(descriptions).toHaveCount(1)
+      await expect.poll(() => patches.length, { timeout: 15_000 }).toBe(1)
+      const saved = JSON.parse(patches[0])
+      expect(saved.items).toHaveLength(1)
+      expect(saved.items[0].description).toBe('Brake pads')
+      expect(problems).toEqual([])
+    })
   }
 })

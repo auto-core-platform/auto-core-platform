@@ -879,7 +879,17 @@ describe('workshop-intake.helpers', () => {
     it('returns vehicle when customer is valid', async () => {
       const prisma = {
         vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
+        customer: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'c-1',
+            type: 'PRIVATE',
+            first_name: 'Pilot',
+            last_name: 'Customer',
+            address_street: 'Teststraße 1',
+            address_zip: '1010',
+            address_city: 'Wien',
+          }),
+        },
       } as any;
 
       const result = await validateCreatePrerequisites(
@@ -937,7 +947,9 @@ describe('workshop-intake.helpers', () => {
             'tenant-1',
             asFake<RegisterIntakeDto>({ ...names, createNewCustomer: true }),
           ),
-        ).rejects.toMatchObject({ response: { code: 'CUSTOMER_NAME_REQUIRED' } });
+        ).rejects.toMatchObject({
+          response: { code: 'CUSTOMER_NAME_REQUIRED' },
+        });
         expect(prisma.customer.create).not.toHaveBeenCalled();
       },
     );
@@ -1298,7 +1310,7 @@ describe('workshop-intake.helpers', () => {
         },
         dto: asFake<RegisterIntakeDto>({ plate: 'NEW-PLATE' }),
         customerId: 'c-1',
-        vin: 'VIN123',
+        vin: 'WVWZZZ1KZAW000123',
       });
 
       expect(tx.vehicle.updateMany.mock.calls[0][0].data).not.toHaveProperty(
@@ -1337,7 +1349,7 @@ describe('workshop-intake.helpers', () => {
           },
           dto: asFake<RegisterIntakeDto>({ plate: 'NEW-PLATE' }),
           customerId: 'c-1',
-          vin: 'VIN123',
+          vin: 'WVWZZZ1KZAW000123',
         }),
       ).rejects.toThrow(ConflictException);
     });
@@ -1366,7 +1378,7 @@ describe('workshop-intake.helpers', () => {
           year: 2020,
         }),
         customerId: 'c-1',
-        vin: 'VIN999',
+        vin: 'WVWZZZ1KZAW000999',
       });
 
       expect(result.id).toBe('v-new');
@@ -1407,7 +1419,7 @@ describe('workshop-intake.helpers', () => {
       const result = await resolveIntakeVehicle(
         tx,
         'tenant-1',
-        asFake<RegisterIntakeDto>({ plate: 'NEW', vin: 'VIN123' }),
+        asFake<RegisterIntakeDto>({ plate: 'NEW', vin: 'WVWZZZ1KZAW000123' }),
         'c-1',
       );
       expect(result.id).toBe('v-exist');
@@ -1455,7 +1467,7 @@ describe('workshop-intake.helpers', () => {
       };
       const intake = (extra: Partial<RegisterIntakeDto> = {}) =>
         asFake<RegisterIntakeDto>({
-          vin: 'VWZZZ12345678901',
+          vin: 'VWZZZ123456789012',
           plate: 'W-NEU1',
           make: 'Fiat',
           model: 'Panda',
@@ -1500,6 +1512,44 @@ describe('workshop-intake.helpers', () => {
         return { prisma, tx };
       };
 
+      it('treats a VIN with spaces and lower case as the existing VIN (409)', async () => {
+        const { prisma } = build(golf);
+        const error = await executeRegisterIntake(
+          prisma,
+          'tenant-1',
+          intake({ vin: 'vwzzz 1234 5678 9012' }),
+        ).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'VEHICLE_ALREADY_EXISTS',
+          vehicleId: 'v-golf',
+          ownerName: 'Max Mustermann',
+        });
+        expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: 'tenant-1', vin: 'VWZZZ123456789012' },
+          }),
+        );
+      });
+
+      it.each(['VWZZZ1234567890', 'VWZZZ1234567890I1'])(
+        'rejects the invalid VIN %s with VEHICLE_VIN_INVALID and writes nothing',
+        async (vin) => {
+          const { prisma } = build(null);
+          const error = await executeRegisterIntake(
+            prisma,
+            'tenant-1',
+            intake({ vin }),
+          ).catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(BadRequestException);
+          expect((error as BadRequestException).getResponse()).toMatchObject({
+            code: 'VEHICLE_VIN_INVALID',
+            field: 'vin',
+          });
+          expect(prisma.$transaction).not.toHaveBeenCalled();
+        },
+      );
+
       it.each([
         [
           false,
@@ -1528,7 +1578,7 @@ describe('workshop-intake.helpers', () => {
           });
           expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
             expect.objectContaining({
-              where: { tenant_id: 'tenant-1', vin: 'VWZZZ12345678901' },
+              where: { tenant_id: 'tenant-1', vin: 'VWZZZ123456789012' },
             }),
           );
           expect(prisma.customer.create).not.toHaveBeenCalled();
@@ -1691,8 +1741,22 @@ describe('workshop-intake.helpers', () => {
             id: 't-1',
             status: 'NOT_STARTED',
             line_items: [
-              { id: 'l-1', type: 'PART', quantity: 1, unit_price: 1, catalog_item: { ean: '4006381333931' }, parts_reservations: [] },
-              { id: 'l-2', type: 'PART', quantity: 1, unit_price: 1, catalog_item: null, parts_reservations: [] },
+              {
+                id: 'l-1',
+                type: 'PART',
+                quantity: 1,
+                unit_price: 1,
+                catalog_item: { ean: '4006381333931' },
+                parts_reservations: [],
+              },
+              {
+                id: 'l-2',
+                type: 'PART',
+                quantity: 1,
+                unit_price: 1,
+                catalog_item: null,
+                parts_reservations: [],
+              },
             ],
           },
         ],
@@ -1709,7 +1773,8 @@ describe('workshop-intake.helpers', () => {
       expect(lines[0].ean).toBe('4006381333931');
       expect(lines[1]).not.toHaveProperty('ean');
       expect(
-        findFirst.mock.calls[0][0].include.tasks.include.line_items.include.catalog_item,
+        findFirst.mock.calls[0][0].include.tasks.include.line_items.include
+          .catalog_item,
       ).toEqual({ select: { ean: true, unit: true } });
     });
 
@@ -1731,7 +1796,9 @@ describe('workshop-intake.helpers', () => {
 
       expect(result.mechanic_name).toBe('Max Mechaniker');
       expect(result.estimateState).toBeNull();
-      expect(findFirst.mock.calls[0][0].include.mechanic).toEqual({ select: { name: true } });
+      expect(findFirst.mock.calls[0][0].include.mechanic).toEqual({
+        select: { name: true },
+      });
       expect(findFirst.mock.calls[0][0].include.estimates).toEqual(
         ORDER_ESTIMATE_STATE_INCLUDE.estimates,
       );
@@ -1855,7 +1922,11 @@ describe('workshop-intake.helpers', () => {
         [],
         [
           { vehicle_id: 'v-1', updatedAt: newest, odometer: 120500 },
-          { vehicle_id: 'v-1', updatedAt: new Date('2025-01-01'), odometer: 90000 },
+          {
+            vehicle_id: 'v-1',
+            updatedAt: new Date('2025-01-01'),
+            odometer: 90000,
+          },
         ],
       );
       const result = await executeSearchWorkshop(prisma, 't1', 's', 'x');

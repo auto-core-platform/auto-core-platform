@@ -173,6 +173,7 @@ describe('PublicOnlineBookingService', () => {
         address_street: 'Hauptstrasse 1',
         address_zip: '1010',
         address_city: 'Wien',
+        legal_entity: { phone: ' +43 1 234567 ' },
       });
       prisma.workshopAppointmentType.findMany.mockResolvedValue([
         { id: TYPE_ID, name: 'Inspection', default_duration_minutes: 45 },
@@ -183,6 +184,23 @@ describe('PublicOnlineBookingService', () => {
       });
     });
 
+    it('answers phone null when the legal entity has none', async () => {
+      prisma.site.findFirst.mockResolvedValue({
+        name: 'Werkstatt Nord',
+        address_street: null,
+        address_zip: null,
+        address_city: null,
+        legal_entity: { phone: '  ' },
+      });
+      const result = await service.getProfile('my-shop');
+      expect(result.phone).toBeNull();
+      expect(prisma.site.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: SITE_ID, tenant_id: TENANT_ID },
+        }),
+      );
+    });
+
     it('returns name, address, limits and bookable types only', async () => {
       const result = await service.getProfile('my-shop');
       expect(result).toEqual({
@@ -190,6 +208,7 @@ describe('PublicOnlineBookingService', () => {
         addressStreet: 'Hauptstrasse 1',
         addressZip: '1010',
         addressCity: 'Wien',
+        phone: '+43 1 234567',
         timezone: 'Europe/Vienna',
         maxDaysAhead: 42,
         minLeadHours: 24,

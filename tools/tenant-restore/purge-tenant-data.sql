@@ -23,6 +23,7 @@ VALUES
   ('agent_action_logs'),
   ('agent_policy_rules'),
   ('agent_proposals'),
+  ('audit_integrity_checks'),
   ('audit_logs'),
   ('brands'),
   ('catalog_oem_concerns'),
@@ -133,6 +134,7 @@ VALUES
   ('tyre_storage_media'),
   ('vendor_articles'),
   ('workshop_holidays'),
+  ('workshop_kpi_targets'),
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
   ('catalog_item_default_locations'),
@@ -277,6 +279,7 @@ VALUES
   ('attendance_events', 'attendance_events', 'tenant_id,corrects_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('audit_integrity_checks', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('audit_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -871,6 +874,8 @@ VALUES
   ('workshop_inspections', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_inspections', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_inspections', 'workshop_tasks', 'tenant_id,workshop_task_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('workshop_kpi_targets', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_kpi_targets', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_media', 'employees', 'tenant_id,uploaded_by_employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_media', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_media', 'workshop_check_ins', 'tenant_id,check_in_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1305,6 +1310,8 @@ DELETE FROM public."workshop_opening_hours"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_online_booking_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_kpi_targets"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_holidays"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vendor_articles"
@@ -1525,6 +1532,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."brands"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."audit_logs"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."audit_integrity_checks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."agent_proposals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

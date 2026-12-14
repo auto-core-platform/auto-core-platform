@@ -41,6 +41,9 @@ function auditRecord(overrides: Partial<AuditLog> = {}): AuditLog {
     changed_fields: null,
     redacted_fields: null,
     occurred_at: new Date('2026-10-10T08:00:00.000Z'),
+    chain_index: null,
+    prev_hash: null,
+    hash: null,
     ...overrides,
   };
 }

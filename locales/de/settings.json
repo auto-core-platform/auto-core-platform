@@ -116,7 +116,6 @@
   },
   "employees": {
     "movedHint": "Mitarbeiter pflegst du unter Personal.",
-    "movedHintNoAccess": "Mitarbeiter werden unter Personal gepflegt.",
     "openHr": "Zu Personal"
   },
   "finance": {
@@ -205,11 +204,7 @@
       "defaultCheckbox": "Als Standard für neue Artikel setzen",
       "creating": "Wird angelegt…",
       "create": "Gruppe anlegen",
-      "accountInUse": "Wird auch von „{{name}}“ verwendet",
-      "taxRateOther": "Anderer Satz …",
-      "taxRateCustom": "Eigener Satz (%)",
-      "taxRateConfirm": "Abweichenden Satz bestätigen",
-      "taxRateError": "Satz zwischen 0 und 100, höchstens 2 Nachkommastellen."
+      "accountInUse": "Wird auch von „{{name}}“ verwendet"
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
@@ -219,7 +214,8 @@
       "updated": "Erlösgruppe gespeichert",
       "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
       "deactivated": "Erlösgruppe deaktiviert",
-      "activated": "Erlösgruppe aktiviert"
+      "activated": "Erlösgruppe aktiviert",
+      "accountShared": "Gleiches Konto mit anderem Satz: {{names}}"
     },
     "table": {
       "name": "Name",
@@ -937,6 +933,17 @@
       "WorkshopOrder": "Werkstattauftrag",
       "WorkshopTask": "Werkstattaufgabe",
       "WorkshopTaskLineItem": "Aufgabenposition"
+    },
+    "integrity": {
+      "title": "Integrität des Protokolls",
+      "checking": "Integrität wird geprüft …",
+      "unavailable": "Integritätsprüfung nicht verfügbar",
+      "ok": "Integrität geprüft: OK, {{count}} Einträge",
+      "broken": "Integrität verletzt ab Eintrag {{index}}",
+      "checkedAt": "Geprüft: {{time}}",
+      "retention": "Aufbewahrung: mind. {{years}} Jahre",
+      "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
+      "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
     }
   },
   "vehicleData": {
@@ -1756,6 +1763,11 @@
         "profileCode": "Profilcode",
         "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
+      },
+      "purchaseExpenseAccount": {
+        "infoAria": "Hinweis zum Aufwandskonto",
+        "label": "Aufwandskonto Eingangsrechnungen",
+        "info": "Nur Ziffern (1–9). Ohne dieses Konto werden Eingangsrechnungen im Export als blockiert angezeigt."
       },
       "datev": {
         "title": "DATEV-Export aktiviert",
@@ -2944,5 +2956,26 @@
       "provider_rejected": "Google lehnt die Zugangsdaten ab.",
       "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
     }
+  },
+  "kpiTargets": {
+    "title": "Werkstatt-Zielwerte",
+    "infoLabel": "Ampel erklären",
+    "info": "Ohne Zielwert gibt es keine Ampel. Grün ab Ziel, gelb ab 90 % vom Ziel, rot darunter. Gilt für KPI-Bericht und Dashboard.",
+    "site": "Gilt nur für den Standort: {{site}}",
+    "utilisation": "Ziel Auslastung (%)",
+    "productivity": "Ziel Leistungsgrad (%)",
+    "placeholder": "z. B. 85",
+    "invalid": "Zahl von 1 bis 200 eingeben.",
+    "save": "Speichern",
+    "saved": "Zielwerte gespeichert.",
+    "saveFailed": "Zielwerte konnten nicht gespeichert werden.",
+    "loadFailed": "Zielwerte konnten nicht geladen werden.",
+    "siteSwitch": "Standort wechseln"
+  },
+  "leaveGuard": {
+    "title": "Seite verlassen?",
+    "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
+    "stay": "Hier bleiben",
+    "discard": "Verlassen"
   }
 }

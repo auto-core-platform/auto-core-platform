@@ -11,12 +11,16 @@ import {
 import { PACKAGE_TEXT_ITEM_NO } from '../labor/package/labor-package-expand.js';
 import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import {
-  buildTotalsSnapshot,
   halfUpTax,
   moneyString,
   quantityString,
   toMoney,
 } from '../invoices/invoice-snapshot-v2.helpers.js';
+import { computeDocumentAmounts } from '../invoices/document-amounts.js';
+import {
+  withShopSupplies,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 
 /** One priced line as it appears on the estimate. Money fields are strings with two decimals. */
 export type WorkshopEstimateLine = {
@@ -26,6 +30,8 @@ export type WorkshopEstimateLine = {
   description: string;
   quantity: string;
   unit_price: string;
+  /** Present when the line is priced gross (the invoice then shows this price, AUT-2528). */
+  gross_unit_price?: string | null;
   tax_rate: string;
   net: string;
   tax: string;
@@ -39,6 +45,7 @@ export type EstimateSourceLine = {
   description: string;
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
+  gross_unit_price?: Prisma.Decimal | null;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
   package_version_id: string | null;
@@ -95,15 +102,126 @@ export function collectEstimateSourceLines(
     );
 }
 
+const ZERO = new Prisma.Decimal(0);
+
+const ESTIMATE_SHOP_SUPPLIES_LINE_ID = 'shop-supplies';
+
+/** The shop supplies surcharge as its own line, exactly as the invoice adds it. */
+function withEstimateShopSupplies(
+  sources: EstimateSourceLine[],
+  shopSupplies: ShopSuppliesSettings | null,
+): EstimateSourceLine[] {
+  return withShopSupplies(sources, shopSupplies).map((line) =>
+    'id' in line
+      ? line
+      : {
+          id: ESTIMATE_SHOP_SUPPLIES_LINE_ID,
+          type: WorkshopLineItemType.FEE,
+          item_no: '',
+          description: line.description,
+          quantity: toMoney(line.quantity),
+          unit_price: toMoney(line.unit_price ?? 0),
+          part_execution_status: null,
+          package_version_id: null,
+        },
+  );
+}
+
+/** AUT-2528: same calculation as the invoice (`computeDocumentAmounts`); gross price wins. */
 export function buildWorkshopEstimateLines(
   sources: EstimateSourceLine[],
   taxRate: Prisma.Decimal = DEFAULT_VAT_RATE,
+  shopSupplies: ShopSuppliesSettings | null = null,
+): WorkshopEstimateLine[] {
+  const all = withEstimateShopSupplies(sources, shopSupplies);
+  const amounts = computeDocumentAmounts(
+    all.map((line) => ({
+      id: line.id,
+      quantity: toMoney(line.quantity),
+      unitPrice: toMoney(line.unit_price),
+      grossUnitPrice: line.gross_unit_price ?? null,
+      taxRate,
+    })),
+  );
+  return all.map((line) => {
+    const quantity = toMoney(line.quantity);
+    const lineAmounts = amounts.lines.get(line.id);
+    return {
+      source_line_id: line.id,
+      type: line.type,
+      item_no: line.item_no,
+      description: line.description,
+      quantity: quantityString(quantity),
+      unit_price: moneyString(toMoney(line.unit_price)),
+      ...(line.gross_unit_price != null
+        ? { gross_unit_price: moneyString(toMoney(line.gross_unit_price)) }
+        : {}),
+      tax_rate: moneyString(taxRate),
+      net: moneyString(lineAmounts?.net ?? ZERO),
+      tax: moneyString(lineAmounts?.tax ?? ZERO),
+      gross: moneyString(lineAmounts?.gross ?? ZERO),
+    };
+  });
+}
+
+/** What an approved baseline needs to be compared with the order now. */
+export type EstimateBaseline = {
+  lines: ReadonlyArray<{ source_line_id: string }>;
+  totals: { document_amounts?: boolean };
+};
+
+/**
+ * The order now, priced the way the approved baseline was priced, so an unchanged order compares equal (like with
+ * like, ADR-0025: sent versions stay unchanged):
+ * - A baseline from before AUT-2528 (no `document_amounts` marker) was priced as the sum of net + per-line VAT, no
+ *   gross price, no shop supplies; its stored notice amounts use that sum too.
+ * - A newer baseline uses the shared calculation; shop supplies are added only when the baseline has that line.
+ */
+export function buildCurrentEstimateForBaseline(
+  sources: EstimateSourceLine[],
+  baseline: EstimateBaseline,
+  shopSupplies: ShopSuppliesSettings | null,
+): { lines: WorkshopEstimateLine[]; totalGross: string } {
+  if (!baseline.totals.document_amounts) {
+    const lines = sources.map((line) => ({
+      ...line,
+      gross_unit_price: null,
+    }));
+    const legacyLines = legacyEstimateLines(lines);
+    return {
+      lines: legacyLines,
+      totalGross: moneyString(
+        legacyLines.reduce(
+          (sum, line) => sum.add(line.gross),
+          new Prisma.Decimal(0),
+        ),
+      ),
+    };
+  }
+  const lines = buildWorkshopEstimateLines(
+    sources,
+    undefined,
+    baseline.lines.some(
+      (line) => line.source_line_id === ESTIMATE_SHOP_SUPPLIES_LINE_ID,
+    )
+      ? shopSupplies
+      : null,
+  );
+  return {
+    lines,
+    totalGross: buildWorkshopEstimateTotals(lines).total_gross,
+  };
+}
+
+/** The pre-AUT-2528 line calculation: net = quantity × unit price, VAT half-up per line. */
+function legacyEstimateLines(
+  sources: EstimateSourceLine[],
 ): WorkshopEstimateLine[] {
   return sources.map((line) => {
     const quantity = toMoney(line.quantity);
     const unitPrice = toMoney(line.unit_price);
     const net = quantity.mul(unitPrice);
-    const tax = halfUpTax(net, taxRate);
+    const tax = halfUpTax(net, DEFAULT_VAT_RATE);
     return {
       source_line_id: line.id,
       type: line.type,
@@ -111,7 +229,7 @@ export function buildWorkshopEstimateLines(
       description: line.description,
       quantity: quantityString(quantity),
       unit_price: moneyString(unitPrice),
-      tax_rate: moneyString(taxRate),
+      tax_rate: moneyString(DEFAULT_VAT_RATE),
       net: moneyString(net),
       tax: moneyString(tax),
       gross: moneyString(net.add(tax)),
@@ -155,12 +273,23 @@ export function collectEstimateCustomerSendBlockers(
 }
 
 export function buildWorkshopEstimateTotals(lines: WorkshopEstimateLine[]) {
-  return buildTotalsSnapshot(
+  const amounts = computeDocumentAmounts(
     lines.map((line) => ({
-      net: line.net,
-      tax: line.tax,
-      gross: line.gross,
-      tax_rate: line.tax_rate,
+      id: line.source_line_id,
+      quantity: toMoney(line.quantity),
+      unitPrice: toMoney(line.unit_price),
+      grossUnitPrice:
+        line.gross_unit_price != null ? toMoney(line.gross_unit_price) : null,
+      taxRate: toMoney(line.tax_rate),
     })),
   );
+  return {
+    total_net: moneyString(amounts.totalNet),
+    total_tax: moneyString(amounts.totalTax),
+    total_gross: moneyString(amounts.totalGross),
+    ...(amounts.roundingAmount.isZero()
+      ? {}
+      : { rounding_amount: moneyString(amounts.roundingAmount) }),
+    tax_breakdown: amounts.taxBreakdown,
+  };
 }

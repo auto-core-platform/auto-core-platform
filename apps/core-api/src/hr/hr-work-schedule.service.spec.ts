@@ -172,9 +172,9 @@ describe('HrWorkScheduleService', () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest.fn().mockResolvedValue([
-            { id: 'site-1', is_active: true },
-          ]),
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
             findFirst: jest.fn().mockResolvedValue(undefined),
             create: jest.fn().mockRejectedValue({
@@ -192,9 +192,9 @@ describe('HrWorkScheduleService', () => {
     it('stores the selected site on an effective-dated mechanic schedule', async () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       const create = jest.fn().mockResolvedValue(createSchedule());
-      const lockSite = jest.fn().mockResolvedValue([
-        { id: 'site-1', is_active: true },
-      ]);
+      const lockSite = jest
+        .fn()
+        .mockResolvedValue([{ id: 'site-1', is_active: true }]);
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
           $queryRaw: lockSite,
@@ -212,7 +212,9 @@ describe('HrWorkScheduleService', () => {
       expect(lockSite).toHaveBeenCalled();
       expect(prisma.site.findFirst).not.toHaveBeenCalled();
       expect(create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ site_id: 'site-1' }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ site_id: 'site-1' }),
+        }),
       );
     });
 
@@ -244,9 +246,9 @@ describe('HrWorkScheduleService', () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest.fn().mockResolvedValue([
-            { id: 'site-1', is_active: true },
-          ]),
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
             findFirst: jest.fn().mockResolvedValue({
               effective_from: new Date('2026-09-01T00:00:00.000Z'),
@@ -266,9 +268,9 @@ describe('HrWorkScheduleService', () => {
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(existing);
       const update = jest.fn().mockResolvedValue(existing);
       const findFirst = jest.fn().mockResolvedValue(existing);
-      const lockSite = jest.fn().mockResolvedValue([
-        { id: 'site-1', is_active: true },
-      ]);
+      const lockSite = jest
+        .fn()
+        .mockResolvedValue([{ id: 'site-1', is_active: true }]);
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
           $queryRaw: lockSite,
@@ -309,9 +311,9 @@ describe('HrWorkScheduleService', () => {
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest.fn().mockResolvedValue([
-            { id: 'site-1', is_active: true },
-          ]),
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
             findFirst: jest.fn().mockResolvedValue(undefined),
             create: jest.fn().mockResolvedValue(createSchedule()),
@@ -325,9 +327,9 @@ describe('HrWorkScheduleService', () => {
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(createSchedule());
       prisma.$transaction.mockImplementation(async (callback) =>
         callback({
-          $queryRaw: jest.fn().mockResolvedValue([
-            { id: 'site-1', is_active: true },
-          ]),
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: 'site-1', is_active: true }]),
           employeeWorkSchedule: {
             update: jest.fn().mockResolvedValue(createSchedule()),
             findFirst: jest.fn().mockResolvedValue(createSchedule()),
@@ -348,9 +350,9 @@ describe('HrWorkScheduleService', () => {
     it('allows schedule reads only for OWNER, ADMIN, and SALES', async () => {
       tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'TECH' });
 
-      await expect(service.findForEmployee('employee-1')).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        service.findForEmployee('employee-1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });

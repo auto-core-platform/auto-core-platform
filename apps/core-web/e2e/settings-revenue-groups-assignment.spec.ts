@@ -7,6 +7,7 @@ import {
   createMockLegalEntity,
   createMockListResponse,
 } from './utils/mock-factories';
+import { mockRevenueGroupTaxRates } from './utils/settings-api-mocks';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 
@@ -33,6 +34,7 @@ async function open(page: Page, initiallyUnmapped: string[]) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
   }
+  await mockRevenueGroupTaxRates(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) =>
     {
       if (route.request().method() !== 'POST') return route.fulfill(json(groups));

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockCustomerDetailResponse, createMockInvoiceCreditContext, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -49,6 +49,9 @@ async function installApi(page: Page, role: 'ADMIN' | 'ACCOUNTING', auditRequest
   )
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
     route.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } })),
+  )
+  await page.route(/\/api\/audit-logs\/integrity$/, (route) =>
+    route.fulfill(json({ status: 'OK', checkedEntries: 2, checkedAt: new Date().toISOString(), firstBrokenIndex: null, retentionYears: 7 })),
   )
   await page.route(/\/api\/audit-logs\/entity-types$/, (route) => route.fulfill(json({ data: ['Customer'] })))
   await page.route(/\/api\/audit-logs(\?.*)?$/, (route) => {
@@ -224,5 +227,31 @@ for (const width of [375, 1280] as const) {
         await testInfo.attach(`audit-history-${record.key}-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
     }
+
+    test('AUT-2279: WHEN an admin follows "Änderungsverlauf" on the invoice page THEN the log opens filtered to this invoice', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const auditRequests: URL[] = []
+      const invoice = recordPages.find((record) => record.key === 'invoice')!
+      await installApi(page, 'ADMIN', auditRequests)
+      await invoice.mock(page)
+      await mockGet(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        outstanding: '120.00',
+        payment: null,
+      })
+      await mockGet(page, `/api/invoices/${INVOICE_ID}/credit-notes`, createMockInvoiceCreditContext())
+      await page.goto(invoice.path)
+
+      await page.getByTestId('audit-history-link').click()
+
+      await expect(page).toHaveURL(/\/settings\/audit-logs/)
+      await expect.poll(() => auditRequests.some((url) => url.searchParams.get('entityType') === 'Invoice' && url.searchParams.get('entityId') === INVOICE_ID)).toBe(true)
+      await expect(page.getByTestId('audit-log-filters')).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-history-invoice-filtered-log-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
   })
 }

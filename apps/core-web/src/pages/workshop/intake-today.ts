@@ -31,7 +31,9 @@ export function buildIntakeTodayRows(
   return bookings
     .filter((booking) => {
       const start = Date.parse(booking.scheduledStartAt)
-      return booking.occupancyKind === 'BOOKING' && start >= range.fromMs && start < range.toMs
+      // An overdue running order planned today stays listed as accepted; one that ended on an earlier day has a synthetic start.
+      const isToday = booking.occupancyKind === 'BOOKING' || (booking.occupancyKind === 'OVERDUE_ON_FLOOR' && Date.parse(booking.overdueSince ?? '') >= range.fromMs)
+      return isToday && start >= range.fromMs && start < range.toMs
     })
     .sort((a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt))
     .map((booking) => ({

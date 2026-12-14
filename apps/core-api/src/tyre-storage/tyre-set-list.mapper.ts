@@ -17,11 +17,14 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
 }>;
 
 /** List-row mapping aligned with {@link TyreStorageService} list responses (no events). */
-export function toTyreSetListRowDto(row: TyreSetListRow): TyreSetResponseDto {
+export function toTyreSetListRowDto(
+  row: TyreSetListRow,
+  canReadCustomer: boolean,
+): TyreSetResponseDto {
   return {
     id: row.id,
     number: row.number,
-    customerId: row.customer_id,
+    ...(canReadCustomer ? { customerId: row.customer_id } : {}),
     vehicleId: row.vehicle_id,
     siteId: row.site_id,
     locationId: row.location_id,
@@ -42,9 +45,13 @@ export function toTyreSetListRowDto(row: TyreSetListRow): TyreSetResponseDto {
     swapRemindedAt: row.swap_reminded_at?.toISOString() ?? null,
     binLabel: row.bin_label,
     storageFeePeriod: row.storage_fee_period,
-    customerName: `${row.customer.first_name} ${row.customer.last_name}`,
-    customerPhone: row.customer.phone,
-    customerEmail: row.customer.email,
+    ...(canReadCustomer
+      ? {
+          customerName: `${row.customer.first_name} ${row.customer.last_name}`,
+          customerPhone: row.customer.phone,
+          customerEmail: row.customer.email,
+        }
+      : {}),
     vehiclePlate: row.vehicle?.plate ?? null,
   };
 }

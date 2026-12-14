@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { PlannerExtendContext, extendEndByMinutes, hasExtendTrigger } from './planner-extend'
+import { PlannerExtendContext, extendBaseIso, extendEndByMinutes, hasExtendTrigger } from './planner-extend'
 
 const STEPS = [
   { key: 'plus30', minutes: 30 },
@@ -31,7 +31,7 @@ export function PlannerExtendMenu({
   if (!extend || !hasExtendTrigger(booking)) {
     return null
   }
-  const canReachClose = dayEnd !== null && Date.parse(booking.scheduledEndAt) < dayEnd.getTime()
+  const canReachClose = dayEnd !== null && Date.parse(extendBaseIso(booking)) < dayEnd.getTime()
 
   return (
     <div className="pointer-events-none absolute z-20 h-22" style={style}>
@@ -53,7 +53,7 @@ export function PlannerExtendMenu({
           <DropdownMenuItem
             key={key}
             className="min-h-11"
-            onSelect={() => extend(booking, extendEndByMinutes(booking.scheduledEndAt, minutes))}
+            onSelect={() => extend(booking, extendEndByMinutes(extendBaseIso(booking), minutes))}
           >
             {t(`planner.extend.${key}`)}
           </DropdownMenuItem>

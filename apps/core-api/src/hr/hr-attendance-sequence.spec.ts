@@ -1,7 +1,9 @@
 import { AttendanceEventType as T } from '@prisma/client';
 import {
   assertNotInFuture,
+  findCancelPartner,
   findSequenceViolation,
+  sequenceInvalid,
   requireNote,
 } from './hr-attendance-sequence.js';
 
@@ -32,7 +34,7 @@ describe('findSequenceViolation', () => {
   it('rejects a CLOCK_OUT before any CLOCK_IN', () => {
     expect(
       findSequenceViolation([{ type: T.CLOCK_OUT, occurredAt: at('07:00') }]),
-    ).toBe(T.CLOCK_OUT);
+    ).toMatchObject({ type: T.CLOCK_OUT });
   });
 
   it('rejects two events at the same instant', () => {
@@ -41,7 +43,7 @@ describe('findSequenceViolation', () => {
         { type: T.CLOCK_IN, occurredAt: at('07:00') },
         { type: T.CLOCK_OUT, occurredAt: at('07:00') },
       ]),
-    ).toBe(T.CLOCK_OUT);
+    ).toMatchObject({ type: T.CLOCK_OUT });
   });
 
   it('rejects a double CLOCK_IN', () => {
@@ -50,7 +52,7 @@ describe('findSequenceViolation', () => {
         { type: T.CLOCK_IN, occurredAt: at('07:00') },
         { type: T.CLOCK_IN, occurredAt: at('08:00') },
       ]),
-    ).toBe(T.CLOCK_IN);
+    ).toMatchObject({ type: T.CLOCK_IN });
   });
 });
 
@@ -88,5 +90,54 @@ describe('assertNotInFuture', () => {
         }),
       }),
     );
+  });
+});
+
+describe('findCancelPartner', () => {
+  const day = [
+    { id: 'in-1', type: T.CLOCK_IN },
+    { id: 'pause', type: T.PAUSE },
+    { id: 'in-2', type: T.CLOCK_IN },
+    { id: 'out', type: T.CLOCK_OUT },
+  ];
+
+  it.each([
+    ['pause', 'in-2'],
+    ['out', 'in-2'],
+    ['in-2', 'pause'],
+  ])('pairs %s with %s', (id, partner) => {
+    expect(findCancelPartner(day, id)?.id).toBe(partner);
+  });
+
+  it('pairs a lone shift Kommen with its Gehen', () => {
+    expect(
+      findCancelPartner(
+        [
+          { id: 'a', type: T.CLOCK_IN },
+          { id: 'b', type: T.CLOCK_OUT },
+        ],
+        'a',
+      )?.id,
+    ).toBe('b');
+  });
+
+  it('has no partner for a Kommen followed by a Pause or for an unknown id', () => {
+    expect(findCancelPartner(day, 'in-1')).toBeNull();
+    expect(findCancelPartner(day, 'nope')).toBeNull();
+  });
+});
+
+describe('sequenceInvalid', () => {
+  it('names the conflicting entry with id, type and local time', () => {
+    const error = sequenceInvalid(
+      { id: 'evt-1', type: T.CLOCK_IN, occurredAt: at('12:30', '2026-12-08') },
+      'Europe/Vienna',
+    );
+    expect(error.getResponse()).toMatchObject({
+      code: 'ATTENDANCE_SEQUENCE_INVALID',
+      conflictingEventId: 'evt-1',
+      conflictingType: T.CLOCK_IN,
+      conflictingAt: '08.12. 13:30',
+    });
   });
 });

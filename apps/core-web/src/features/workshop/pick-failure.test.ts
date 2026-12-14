@@ -47,6 +47,25 @@ describe('handlePickFailure', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('marks the row and offers the open quantity when more than open was entered', () => {
+    const context = setup(
+      apiError(422, { code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE', lineId: 'line-1', itemNo: 'OIL-1', requested: '5', open: '2' }),
+    )
+    expect(context.onLineError).toHaveBeenCalledWith(expect.objectContaining({ lineId: 'line-1', available: 2 }))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('names a coded conflict instead of blaming another user', () => {
+    setup(apiError(409, { code: 'WORKSHOP_PICK_TOTE_MISMATCH', message: 'x' }))
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith('Auftrag nutzt andere Box.')
+  })
+
+  it('blames another user only for the real version conflict', () => {
+    setup(apiError(409, { code: 'WORKSHOP_PICK_CHANGED_CONCURRENTLY', message: 'x' }))
+    expect(toast.error).toHaveBeenCalledWith('conflict')
+  })
+
   it('toasts other failures', () => {
     const context = setup(apiError(422, { code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE' }))
     expect(context.onLineError).not.toHaveBeenCalled()

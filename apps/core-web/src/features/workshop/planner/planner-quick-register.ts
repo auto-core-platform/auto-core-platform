@@ -1,6 +1,7 @@
 import {
   emptyCustomerForm,
   emptyVehicleForm,
+  missingNewCustomerFields,
   type NewCustomerForm,
   type NewVehicleForm,
 } from '@/features/workshop/intake-form'
@@ -31,11 +32,10 @@ export function quickRegisterPrefill(term: string): PlannerQuickRegisterForm {
   return { customer, vehicle }
 }
 
-/** Name, plate or VIN, make, model and a valid year: what the register endpoint requires for a new customer. */
+/** Both names, Straße, PLZ, Ort, plate or VIN, make, model and a valid year: what the register endpoint requires for a new customer. */
 export function canSubmitQuickRegister({ customer, vehicle }: PlannerQuickRegisterForm): boolean {
   return Boolean(
-    customer.firstName.trim() &&
-      customer.lastName.trim() &&
+    missingNewCustomerFields(customer).length === 0 &&
       (vehicle.vin.trim() || vehicle.plate.trim()) &&
       vehicle.make.trim() &&
       vehicle.model.trim() &&

@@ -5,7 +5,10 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
+import {
+  BUNDLED_DEMO_BRANDING_BUCKET,
+  DocumentBrandingAssetStorage,
+} from '../document-branding/document-branding-asset-storage.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
@@ -91,10 +94,16 @@ export function installInMemoryInvoicePdfStorage(
     renderer.render = () => Promise.resolve(fixturePdf);
   }
 
+  // Only the seed fixture writes the bundled bucket (key demo-workshop-logo.png, generation 1);
+  // other keys there fall through to the real implementation.
+  // Seed branding (bundled demo logo) must keep resolving to the real bytes,
+  // otherwise the frozen snapshot hash mismatches (BRAND_RENDER_INPUT_UNAVAILABLE).
+  const readBundledOrRealGeneration =
+    brandingStorage.readGeneration.bind(brandingStorage);
   brandingStorage.readGeneration = (bucket, key, generation) => {
-    void bucket;
-    void key;
-    void generation;
+    if (bucket === BUNDLED_DEMO_BRANDING_BUCKET) {
+      return readBundledOrRealGeneration(bucket, key, generation);
+    }
     return Promise.resolve(Buffer.from(TEST_LOGO_BYTES));
   };
 

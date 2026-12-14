@@ -55,6 +55,7 @@ import {
 import {
   buildFrozenSnapshot,
   requireCheckInVehicleValues,
+  requireCheckInChecklistAnswered,
   writeFrozenCheckIn,
 } from './workshop-check-in-complete-write.js';
 
@@ -407,6 +408,8 @@ export class WorkshopCheckInService {
           message: 'Check-in revision is stale. Reload and retry.',
         });
       }
+
+      await requireCheckInChecklistAnswered(tx, { tenantId, existing });
 
       const { snapshot, contentSha256 } = await buildFrozenSnapshot(tx, {
         tenantId,

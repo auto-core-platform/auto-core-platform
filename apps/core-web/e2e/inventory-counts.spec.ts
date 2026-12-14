@@ -861,6 +861,40 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-blind-hidden-expected-de-1280')
   })
 
+  test('AUT-2134 scenario 1: a manager with stock.adjust sees the blind-count hint, a non-blind count shows none', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('COUNTING', { blindCount: true }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const hint = page.getByTestId('inventory-count-blind-hint')
+    await expect(hint).toBeVisible()
+    await hint.click()
+    await expect(page.getByText(T.detail.blindScopeHint)).toBeVisible()
+    await expect(page.getByText(T.detail.blindScopeHint)).toContainText('Teileliste')
+    await expect(page.getByText(T.detail.blindScopeHint)).toContainText('Suche')
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-blind-hint-de-375')
+
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await expect(page.getByTestId('inventory-count-blind-hint')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-no-blind-hint-de-375')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-2134 role matrix: a user without stock.adjust sees no blind-count hint', async ({ page }, testInfo) => {
+    await setRole(page, 'SALES')
+    const flow = collectFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING', { blindCount: true }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await expect(page.getByTestId('inventory-count-blind-hint')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-blind-no-hint-sales-de-1280')
+    expect(flow.errors).toEqual([])
+  })
+
   test('cancel: a count is cancelled after confirmation', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const mock = await mockCounts(page, countIn('COUNTING'))

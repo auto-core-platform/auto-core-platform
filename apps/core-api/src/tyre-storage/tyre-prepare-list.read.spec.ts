@@ -1,4 +1,8 @@
-import { localMidnightUtc, mountedSeasonOn } from './tyre-prepare-list.read.js';
+import {
+  loadPrepareRows,
+  localMidnightUtc,
+  mountedSeasonOn,
+} from './tyre-prepare-list.read.js';
 
 const SWAP = {
   summer_swap_month: 3,
@@ -27,5 +31,81 @@ describe('localMidnightUtc', () => {
     expect(localMidnightUtc('Europe/Vienna', '2026-07-07').toISOString()).toBe(
       '2026-07-06T22:00:00.000Z',
     );
+  });
+});
+
+describe('loadPrepareRows customer name (AUT-2493)', () => {
+  const prisma = {
+    workshopOrder: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'order-1',
+          order_number: 'WO-1',
+          vehicle_id: 'veh-1',
+          scheduled_start_at: new Date('2030-03-05T08:00:00Z'),
+          bay: { name: 'Bay 1' },
+          customer: {
+            first_name: 'Test',
+            last_name: 'Kunde',
+            company_name: null,
+          },
+          vehicle: { plate: 'W-TEST1' },
+        },
+      ]),
+    },
+    tyreSet: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'set-1',
+          vehicle_id: 'veh-1',
+          label: 'Winter',
+          season: 'WINTER',
+          bin_label: 'A1',
+          location: { code: 'R1' },
+        },
+      ]),
+    },
+    tyreSetEvent: { findMany: jest.fn().mockResolvedValue([]) },
+    tyreSetPreparation: { findMany: jest.fn().mockResolvedValue([]) },
+    tyreMeasurement: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+  };
+  const swap = {
+    summer_swap_month: 3,
+    summer_swap_day: 15,
+    winter_swap_month: 10,
+    winter_swap_day: 15,
+  };
+
+  function load(canReadCustomer: boolean) {
+    return loadPrepareRows(
+      prisma as never,
+      { tenantId: 't1', siteId: 's1' },
+      {
+        targetDate: '2030-03-05',
+        timeZone: 'Europe/Vienna',
+        swap: swap,
+        canReadCustomer,
+      },
+    );
+  }
+
+  it('keeps the customer name for readers', async () => {
+    const rows = await load(true);
+    expect(rows.items[0]).toMatchObject({ customerName: 'Test Kunde' });
+  });
+
+  it('omits the customer name (key absent) without customer.read and keeps plate, order and set label', async () => {
+    const rows = await load(false);
+    expect(rows.items).toHaveLength(1);
+    expect(Object.hasOwn(rows.items[0], 'customerName')).toBe(false);
+    expect(JSON.stringify(rows)).not.toContain('Kunde');
+    expect(rows.items[0]).toMatchObject({
+      plate: 'W-TEST1',
+      orderNumber: 'WO-1',
+      setLabel: 'Winter',
+    });
   });
 });

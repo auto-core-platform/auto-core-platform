@@ -9,7 +9,8 @@ const SMALL_LIMITS = { maxCsvBytes: 100, maxDocumentsPerRun: 2 };
 const mockSerialize = jest.fn<(input: unknown) => unknown>();
 const mockFlatten = jest.fn<(candidates: unknown[]) => unknown[]>();
 const mockCollectBlockers = jest.fn<(candidates: unknown[]) => unknown[]>();
-const mockLoadCandidates = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
+const mockLoadCandidates =
+  jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
 
 jest.unstable_mockModule('../../site/site.authorization.js', () => ({
   requireActiveCurrentUser: async () => ({ id: 'user-1' }),
@@ -48,9 +49,8 @@ jest.unstable_mockModule('./accounting-export-serializer.registry.js', () => ({
   }),
 }));
 
-const { AccountingExportService } = await import(
-  './accounting-export.service.js'
-);
+const { AccountingExportService } =
+  await import('./accounting-export.service.js');
 
 const profile = {
   version: 3,
@@ -88,7 +88,6 @@ const existingRow = {
   profile_snapshot: { profileCode: 'ACP-DATEV-DE-SKR03-1' },
   request_hash: 'request-hash',
 };
-
 
 function p2002() {
   return new Prisma.PrismaClientKnownRequestError('dup', {
@@ -135,7 +134,7 @@ describe('AccountingExportService.generate (characterisation)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     mockCollectBlockers.mockReturnValue([]);
-    mockLoadCandidates.mockResolvedValue([{}]);
+    mockLoadCandidates.mockResolvedValue([{ blockers: [] }]);
     mockFlatten.mockReturnValue([{}]);
     mockSerialize.mockReturnValue({
       bytes: Buffer.from('x'),
@@ -192,7 +191,11 @@ describe('AccountingExportService.generate (characterisation)', () => {
     [
       'document count above maxDocumentsPerRun',
       () => {
-        mockLoadCandidates.mockResolvedValue([{}, {}, {}]);
+        mockLoadCandidates.mockResolvedValue([
+          { blockers: [] },
+          { blockers: [] },
+          { blockers: [] },
+        ]);
       },
       'Export range exceeds the maximum document count.',
     ],
@@ -208,18 +211,21 @@ describe('AccountingExportService.generate (characterisation)', () => {
       },
       'Encoded CSV exceeds the maximum export size.',
     ],
-  ])('rejects %s with EXPORT_RANGE_TOO_LARGE', async (_name, arrange, message) => {
-    const { service, accountingExport, tx } = buildService();
-    accountingExport.findFirst.mockResolvedValue(null);
-    arrange();
+  ])(
+    'rejects %s with EXPORT_RANGE_TOO_LARGE',
+    async (_name, arrange, message) => {
+      const { service, accountingExport, tx } = buildService();
+      accountingExport.findFirst.mockResolvedValue(null);
+      arrange();
 
-    const error = await service.generate(dto as never).catch((e) => e);
-    expect((error as { getResponse(): unknown }).getResponse()).toEqual({
-      code: 'EXPORT_RANGE_TOO_LARGE',
-      message,
-    });
-    expect(tx.accountingExport.create).not.toHaveBeenCalled();
-  });
+      const error = await service.generate(dto as never).catch((e) => e);
+      expect((error as { getResponse(): unknown }).getResponse()).toEqual({
+        code: 'EXPORT_RANGE_TOO_LARGE',
+        message,
+      });
+      expect(tx.accountingExport.create).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('AccountingExportService.list (characterisation)', () => {
@@ -275,8 +281,7 @@ describe('AccountingExportService.list (characterisation)', () => {
       getAuthenticatedUser: () => null,
     } as never,
   );
-  const list = (query: Record<string, unknown>) =>
-    listService.list(query);
+  const list = (query: Record<string, unknown>) => listService.list(query);
 
   it('drops runs with inactive or uncovered sites', async () => {
     const result = await list({});

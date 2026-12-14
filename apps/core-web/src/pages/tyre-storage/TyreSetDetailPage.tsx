@@ -26,6 +26,7 @@ import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
+import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
@@ -77,14 +78,18 @@ function TyreSetLinkedRecords({ tyreSet }: { tyreSet: TyreSet }) {
   const { t } = useTranslation('inventory')
   return (
     <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground" data-testid="tyre-set-linked-records">
-      {tyreSet.customerId ? (
-        <Link to={APP_ROUTE_PATHS.customerDetail.replace(':id', tyreSet.customerId)} className={RECORD_LINK_CLASS}>
-          {String(tyreSet.customerName ?? '')}
-        </Link>
-      ) : (
-        <span>{String(tyreSet.customerName ?? '')}</span>
-      )}
-      <span aria-hidden="true">·</span>
+      {tyreSet.customerName ? (
+        <>
+          {tyreSet.customerId ? (
+            <Link to={APP_ROUTE_PATHS.customerDetail.replace(':id', tyreSet.customerId)} className={RECORD_LINK_CLASS}>
+              {tyreSet.customerName}
+            </Link>
+          ) : (
+            <span>{tyreSet.customerName}</span>
+          )}
+          <span aria-hidden="true">·</span>
+        </>
+      ) : null}
       {tyreSet.vehicleId && tyreSet.vehiclePlate ? (
         <Link to={APP_ROUTE_PATHS.vehicleDetail.replace(':id', tyreSet.vehicleId)} className={RECORD_LINK_CLASS}>
           {tyreSet.vehiclePlate}
@@ -367,11 +372,13 @@ function TyreSetActionDialogHost({
       tyreSetId={tyreSet.id}
       action={action}
       currentLocationId={tyreSet.locationId}
+      currentBinLabel={tyreSet.binLabel}
       vehicleId={tyreSet.vehicleId}
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
       season={tyreSet.season}
       lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
+      outboundWarning={tyreOutboundWarning(action, tyreSet)}
     />
   )
 
