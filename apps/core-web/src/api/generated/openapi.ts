@@ -20482,7 +20482,8 @@ export interface components {
             id: string;
             /** @example TS-000004 */
             number: string;
-            customerName: string;
+            /** @description Only with customer.read; the key is absent otherwise */
+            customerName?: string;
         };
         TyreBinOccupancyResponseDto: {
             /** @description Sets with status IN_STORAGE in the same bin of the rack */

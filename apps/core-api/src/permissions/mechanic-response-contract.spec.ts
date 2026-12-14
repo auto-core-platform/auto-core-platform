@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { ApiRootModule } from '../api-root.module.js';
 import { UNGUARDED_PROTECTED_CONTROLLERS } from './guard-exemptions.js';
 import { OPERATION_TABLE } from './operation-table.js';
@@ -30,7 +30,7 @@ type OpenApi = {
   components: { schemas: Record<string, Schema> };
 };
 
-/** Customer, billing and commercial fields a mechanic response must never carry as a guaranteed field. */
+/** Customer, billing and commercial fields a mechanic response must never declare. */
 const FORBIDDEN = new Set([
   'phone',
   'email',
@@ -39,6 +39,7 @@ const FORBIDDEN = new Set([
   'addressZip',
   'addressCity',
   'addressCountry',
+  'customerName',
   'customerPhone',
   'customerEmail',
   'iban',
@@ -50,6 +51,20 @@ const FORBIDDEN = new Set([
   'signature',
 ]);
 
+/**
+ * Routes that declare a forbidden field as optional because the projection omits it without `customer.read`.
+ * Each entry names the spec that proves a TECH call returns the response without the key.
+ */
+const PROJECTED_ROUTES: Record<string, string> = {
+  'TyreStorageController.findOne': 'tyre-storage/tyre-set-customer-pii.spec.ts',
+  'TyreStorageController.byVehicle':
+    'tyre-storage/tyre-set-customer-pii.spec.ts',
+  // inspect answers with findOne, which the same spec proves.
+  'TyreStorageController.inspect': 'tyre-storage/tyre-set-customer-pii.spec.ts',
+  'TyreStorageController.prepareList':
+    'tyre-storage/tyre-prepare-list.read.spec.ts',
+};
+
 /** The caller's own account: their own e-mail is not customer data. */
 const OWN_ACCOUNT_ROUTES = new Set(['AuthController.getMe']);
 
@@ -57,39 +72,29 @@ const openapi = JSON.parse(
   readFileSync(new URL('../../openapi/openapi.json', import.meta.url), 'utf8'),
 ) as OpenApi;
 
-/** Property names that every response of the schema guarantees (required, nested, through $ref and arrays). */
-function guaranteedProperties(
+/** Every property name the response schema declares, required or optional (nested, through $ref and arrays). */
+function declaredProperties(
   schema: Schema | undefined,
   seen = new Set<string>(),
-  prefix = '',
 ): string[] {
   if (!schema) return [];
   if (schema.$ref) {
     const name = schema.$ref.split('/').pop() ?? '';
     if (seen.has(name)) return [];
-    return guaranteedProperties(
+    return declaredProperties(
       openapi.components.schemas[name],
       new Set(seen).add(name),
-      prefix,
     );
   }
-  const nested = [...(schema.allOf ?? [])].flatMap((part) =>
-    guaranteedProperties(part, seen, prefix),
-  );
+  const composed = [
+    ...(schema.allOf ?? []),
+    ...(schema.oneOf ?? []),
+    ...(schema.anyOf ?? []),
+  ].flatMap((part) => declaredProperties(part, seen));
   const own = Object.entries(schema.properties ?? {}).flatMap(
-    ([name, child]) =>
-      (schema.required ?? []).includes(name)
-        ? [
-            `${prefix}${name}`,
-            ...guaranteedProperties(child, seen, `${prefix}${name}.`),
-          ]
-        : [],
+    ([name, child]) => [name, ...declaredProperties(child, seen)],
   );
-  return [
-    ...nested,
-    ...own,
-    ...guaranteedProperties(schema.items, seen, prefix),
-  ];
+  return [...composed, ...own, ...declaredProperties(schema.items, seen)];
 }
 
 describe('mechanic-accessible routes (AUT-2493)', () => {
@@ -118,9 +123,21 @@ describe('mechanic-accessible routes (AUT-2493)', () => {
     expect(problems).toEqual([]);
   });
 
-  it('declares no customer, billing or commercial field as guaranteed in a mechanic response', () => {
+  it('allowlists only mechanic-accessible routes whose proving spec exists', () => {
+    const ids = new Set(mechanicRoutes.map((route) => route.id));
+    const problems = Object.entries(PROJECTED_ROUTES).flatMap(([id, spec]) => [
+      ...(ids.has(id) ? [] : [`${id}: not a mechanic-accessible route`]),
+      ...(existsSync(new URL(`../${spec}`, import.meta.url))
+        ? []
+        : [`${id}: proving spec ${spec} is missing`]),
+    ]);
+    expect(problems).toEqual([]);
+  });
+
+  it('declares no customer, billing or commercial field in a mechanic response unless a TECH runtime test proves the omission', () => {
     const problems = mechanicRoutes.flatMap((route) => {
-      if (OWN_ACCOUNT_ROUTES.has(route.id)) return [];
+      if (OWN_ACCOUNT_ROUTES.has(route.id) || route.id in PROJECTED_ROUTES)
+        return [];
       const path = route.path.replace(/:(\w+)/g, '{$1}');
       const operation = openapi.paths[path]?.[route.method.toLowerCase()];
       const schemas = Object.values(operation?.responses ?? {}).flatMap(
@@ -128,7 +145,7 @@ describe('mechanic-accessible routes (AUT-2493)', () => {
           Object.values(response.content ?? {}).map((media) => media.schema),
       );
       const leaked = schemas
-        .flatMap((schema) => guaranteedProperties(schema))
+        .flatMap((schema) => declaredProperties(schema))
         .filter((property) => FORBIDDEN.has(property.split('.').pop() ?? ''));
       return leaked.length
         ? [`${route.id}: ${[...new Set(leaked)].join(', ')}`]

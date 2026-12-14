@@ -340,6 +340,7 @@ export class TyreStorageService {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
+    const canReadCustomer = await this.canReadCustomer();
     const binLabel = normalizeBinLabel(query.binLabel);
     const inRack = {
       tenant_id: tenantId,
@@ -355,7 +356,13 @@ export class TyreStorageService {
             select: {
               id: true,
               number: true,
-              customer: { select: { first_name: true, last_name: true } },
+              customer: {
+                select: {
+                  id: true,
+                  first_name: canReadCustomer,
+                  last_name: canReadCustomer,
+                },
+              },
             },
             orderBy: { number: 'asc' },
             take: 5,
@@ -372,7 +379,12 @@ export class TyreStorageService {
       occupants: occupants.map((row) => ({
         id: row.id,
         number: row.number,
-        customerName: `${row.customer.first_name} ${row.customer.last_name}`,
+        ...(canReadCustomer
+          ? {
+              customerName:
+                `${row.customer.first_name ?? ''} ${row.customer.last_name ?? ''}`.trim(),
+            }
+          : {}),
       })),
       suggestedBinLabel: suggestFreeBinLabel(
         used.map((row) => row.bin_label),

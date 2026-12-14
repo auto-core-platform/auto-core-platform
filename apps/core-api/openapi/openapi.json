@@ -67737,13 +67737,13 @@
             "example": "TS-000004"
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Only with customer.read; the key is absent otherwise"
           }
         },
         "required": [
           "id",
-          "number",
-          "customerName"
+          "number"
         ]
       },
       "TyreBinOccupancyResponseDto": {

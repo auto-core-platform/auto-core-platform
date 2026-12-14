@@ -222,6 +222,24 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       expectNoPii(result);
     });
 
+    it('binOccupancy omits the occupant names without customer.read and keeps them for readers', async () => {
+      const query = { locationId: 'loc-1', binLabel: 'A1' };
+      const reader = await build('SALES').binOccupancy(query);
+      expect(reader.occupants[0]).toMatchObject({
+        number: 'TS-000007',
+        customerName: 'Test Kunde',
+      });
+      const custom = await build(
+        'SALES',
+        resolverWith(['tyre.set.detail.read']),
+      ).binOccupancy(query);
+      expect(custom.occupants[0]?.number).toBe('TS-000007');
+      expect(Object.hasOwn(custom.occupants[0] ?? {}, 'customerName')).toBe(
+        false,
+      );
+      expectNoPii(custom);
+    });
+
     it('findByVehicle for TECH returns 200-shaped data without customer fields', async () => {
       const result = await build('TECH').findByVehicle('veh-1');
       expect(result.data).toHaveLength(1);
