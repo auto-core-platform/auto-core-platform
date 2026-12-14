@@ -101,7 +101,7 @@ for (const width of [1280, 375]) {
   })
 }
 
-test('WHEN exporting THEN the CSV has employee, date, times and totals', async ({ page }) => {
+test('WHEN exporting THEN the CSV has employee, date, times and totals', async ({ page }, testInfo) => {
   await mockHr(page)
   await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
   await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('Anna Leiter').first()).toBeVisible()
@@ -113,4 +113,5 @@ test('WHEN exporting THEN the CSV has employee, date, times and totals', async (
   const csv = Buffer.concat(chunks).toString('utf8')
   expect(csv).toContain(`Anna Leiter;${prevMonth}-03;07:20;17:00;9:10;0:30;0:00`)
   expect(csv).toContain('Anna Leiter;Summe;;;17:10;0:30;0:00')
+  await testInfo.attach('hr-clock-month-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
