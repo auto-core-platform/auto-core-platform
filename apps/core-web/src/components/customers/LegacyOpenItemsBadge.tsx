@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import { useLegacyOpenItemCustomerSummary, useLegacyOpenItemOverdueFlag } from '@/api/useLegacyOpenItems'
-import { Badge } from '@/components/ui/badge'
+import { Badge, badgeVariants } from '@/components/ui/badge'
+import { formatDateShort } from '@/lib/format'
 import { canReadLegacyOpenItems, canSeeLegacyOverdueFlag } from '@/lib/legacy-open-items-access'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 
-/** Net open amount of the legacy system for one customer; roles without read access only get an amount-free overdue hint. */
+/** Net open amount of the legacy system for one customer, linking to the customer-filtered list; roles without read access only get an amount-free overdue hint. */
 export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
   const { t } = useTranslation('customers')
   const access = useAccess()
@@ -21,9 +23,18 @@ export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
   if (!summary.data || summary.data.count === 0) {
     return null
   }
+  const { count, overdue_count, as_of, net_open_amount, currency } = summary.data
+  const detail = t('detail.legacyOpenItemsDetail', { count, overdue: overdue_count, date: formatDateShort(as_of) })
   return (
-    <Badge variant={summary.data.overdue_count > 0 ? 'destructive' : 'secondary'} data-testid='legacy-open-items-badge'>
-      {t('detail.legacyOpenItems', { amount: formatCurrency(summary.data.net_open_amount, summary.data.currency) })}
-    </Badge>
+    <Link
+      to={`/finance/legacy-open-items?customerId=${encodeURIComponent(customerId)}`}
+      className={cn(badgeVariants({ variant: overdue_count > 0 ? 'destructive' : 'secondary' }), 'min-h-11 flex-wrap gap-x-2')}
+      data-testid='legacy-open-items-badge'
+    >
+      <span>{t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })}</span>
+      <span className='font-normal' data-testid='legacy-open-items-badge-detail'>
+        {detail}
+      </span>
+    </Link>
   )
 }

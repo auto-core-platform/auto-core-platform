@@ -132,19 +132,9 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
       ).toBe(invoicesBefore);
     });
 
-    /** One money write per area: vehicle sale, credit note, invoice, purchase invoice create (pay is open since AUT-1521), settlement, workshop. */
+    /** One money write per area: vehicle sale, invoice, purchase invoice create (pay is open since AUT-1521), settlement, workshop. */
     const moneyWrites: Array<[string, Method, () => string]> = [
       ['vehicle sale create', 'post', () => '/api/vehicle-sales'],
-      [
-        'credit note finalize',
-        'post',
-        () => `/api/credit-notes/${MISSING}/finalize`,
-      ],
-      [
-        'credit note create',
-        'post',
-        () => `/api/invoices/${finalizedInvoiceId}/credit-notes`,
-      ],
       ['invoice draft', 'post', () => '/api/invoices/drafts'],
       ['purchase invoice create', 'post', () => '/api/purchase-invoices'],
       [
@@ -160,6 +150,17 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
     ];
     it.each(moneyWrites)('refuses %s with 403', async (_n, method, url) => {
       await call(method, url(), bearers.ACCOUNTING, {}).expect(403);
+    });
+
+    // AUT-1352: credit-note writes are open to ACCOUNTING, so the guard lets the call through
+    // to the service, which finds no such note.
+    it('admits credit note finalize past the guard (404 for a missing note)', async () => {
+      await call(
+        'post',
+        `/api/credit-notes/${MISSING}/finalize`,
+        bearers.ACCOUNTING,
+        { expectedVersion: 1, idempotencyKey: 'aut-1352-accounting-finalize' },
+      ).expect(404);
     });
 
     it('leaves the finalized invoice without credit notes or settlement', async () => {

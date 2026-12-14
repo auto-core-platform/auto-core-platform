@@ -229,6 +229,8 @@
       "letter_salutation": "Briefanrede"
     },
     "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
+    "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
+    "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
