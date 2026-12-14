@@ -5,6 +5,7 @@ import type { InventoryService } from '../inventory/inventory.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import type { VehicleStockReportsService } from '../vehicle-stock/vehicle-stock-reports.service.js';
+import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 import { encodeMcpCursor } from './mcp-output.util.js';
 import { McpStockReadService } from './mcp-stock-read.service.js';
 
@@ -106,7 +107,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
         ]),
       },
     };
-    const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+    };
     const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       {} as CatalogService,
@@ -155,7 +158,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
         ]),
       },
     };
-    const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+    };
     const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       {} as CatalogService,
@@ -228,7 +233,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
         ]),
       },
     };
-    const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+    };
     const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       catalogService as unknown as CatalogService,
@@ -245,7 +252,10 @@ describe('McpStockReadService AUT-428 stock ids', () => {
     });
     if (!('parts' in result)) throw new Error('expected a parts result');
 
-    expect(catalogService.search).toHaveBeenCalledWith('filter', WORKSHOP_ORDER);
+    expect(catalogService.search).toHaveBeenCalledWith(
+      'filter',
+      WORKSHOP_ORDER,
+    );
     expect(result.parts[0]).toMatchObject({
       catalog_item_id: CATALOG_ITEM,
       bin_id: BIN_ID,
@@ -270,7 +280,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
       catalogItem: { findMany: jest.fn() },
       inventoryStock: { findMany: jest.fn() },
     };
-    const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+    };
     const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
       catalogService as unknown as CatalogService,
@@ -417,5 +429,75 @@ describe('McpStockReadService AUT-461 stock reports', () => {
       expect.objectContaining({ siteId: SITE_REQUESTED, limit: 25 }),
     );
     expect(siteContext.getSiteId).not.toHaveBeenCalled();
+  });
+});
+
+describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
+  const ids = [
+    '00000000-0000-4000-8000-0000000000d1',
+    '00000000-0000-4000-8000-0000000000d2',
+    '00000000-0000-4000-8000-0000000000d3',
+  ];
+  const row = (id: string, unit: string, quantity: number) => ({
+    id,
+    sku: `QA24-R8-${id.slice(-2)}`,
+    name: 'Motoroel',
+    brand: 'Demo',
+    brand_id: 1,
+    price: 10,
+    status: 'IN_STOCK',
+    quantity_available: quantity,
+    unit,
+    warehouse_location: 'Shelf A',
+  });
+
+  it('returns 2.5 with unit l and passes the registered output schema', async () => {
+    const inventoryService = {
+      findAll: jest.fn().mockResolvedValue({
+        data: [
+          row(ids[0], 'l', 2.5),
+          row(ids[1], 'pcs', 2.5),
+          row(ids[2], 'Stk', 3),
+        ],
+        meta: { total: 3, page: 1, pageSize: 10, pageCount: 1 },
+      }),
+    };
+    const prisma = {
+      inventoryStock: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            catalog_item_id: ids[0],
+            location_id: BIN_ID,
+            quantity_on_hand: new Prisma.Decimal('0.3'),
+            quantity_reserved: new Prisma.Decimal('0.1'),
+            location: { name: 'Shelf A', code: 'A-01' },
+          },
+        ]),
+      },
+    };
+    const service = new McpStockReadService(
+      {} as CatalogService,
+      inventoryService as unknown as InventoryService,
+      prisma as unknown as PrismaService,
+      {
+        getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
+      } as unknown as SiteContextService,
+      {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+      } as unknown as TenantContextService,
+      {} as VehicleStockReportsService,
+    );
+
+    const result = await service.searchParts({ query: 'QA24-R8' });
+    if (!('data' in result)) throw new Error('expected a data result');
+
+    expect(result.data).toHaveLength(3);
+    expect(result.data[0]).toMatchObject({
+      quantity_available: 2.5,
+      unit: 'l',
+    });
+    const parsed = mcpToolOutputSchemas.search_parts.safeParse(result);
+    expect(parsed.error?.issues).toBeUndefined();
+    expect(parsed.success).toBe(true);
   });
 });

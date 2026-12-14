@@ -9374,9 +9374,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               ]
             },
             "quantity_available": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
             },
             "warehouse_location": {
               "type": [
@@ -9412,6 +9414,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "price",
             "status",
             "quantity_available",
+            "unit",
             "warehouse_location",
             "bin_id",
             "bin_label"
@@ -20734,9 +20737,11 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               ]
             },
             "quantity_available": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
             },
             "warehouse_location": {
               "type": [
@@ -20772,6 +20777,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "price",
             "status",
             "quantity_available",
+            "unit",
             "warehouse_location",
             "bin_id",
             "bin_label"
