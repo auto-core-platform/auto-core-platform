@@ -1,4 +1,6 @@
-import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { useVehicleStockDetail, type VehicleSale, type VehicleStockDetail } from '@/api/vehicle-stock'
 
 /**
  * The vehicle as the sale itself delivers it (`vehicle_sale.read`), shaped like the stock detail the sale page uses.
@@ -18,5 +20,20 @@ export function vehicleFromSale(sale: VehicleSale | undefined): VehicleStockDeta
     purchases: [],
     sales: [],
     workshop_orders: [],
+  }
+}
+
+/**
+ * The vehicle of a sale and what the member may do with it. Without `vehicle_stock.read` the stock endpoint is never
+ * asked (it would answer 403): the vehicle comes with the sale and `stockVehicleId` stays empty.
+ */
+export function useSaleVehicle(sale: VehicleSale | undefined, saleId: string, vehicleId: string) {
+  const access = useAccess()
+  const stockVehicleId = can(access, 'vehicle_stock.read') ? vehicleId : ''
+  const { data: stockVehicle } = useVehicleStockDetail(stockVehicleId)
+  return {
+    vehicle: stockVehicle ?? vehicleFromSale(sale),
+    stockVehicleId,
+    canUpdateSale: can(access, saleId === 'new' ? 'vehicle_sale.create' : 'vehicle_sale.update'),
   }
 }

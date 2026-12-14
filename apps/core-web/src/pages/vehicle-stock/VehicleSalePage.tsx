@@ -12,13 +12,11 @@ import {
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
-import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
+import { useVehicleSale } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
-import { vehicleFromSale } from './sale-vehicle'
+import { useSaleVehicle } from './sale-vehicle'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
@@ -45,17 +43,12 @@ function useVehicleSaleRecord() {
   const [searchParams] = useSearchParams()
   const { data: existing } = useVehicleSale(id)
   const vehicleId = existing?.vehicle_id || (searchParams.get('vehicleId') ?? '')
-  const access = useAccess()
-  const canReadStock = can(access, 'vehicle_stock.read')
-  // Without stock access the vehicle comes with the sale; the stock endpoint would answer 403.
-  const { data: stockVehicle } = useVehicleStockDetail(canReadStock ? vehicleId : '')
-  const vehicle = stockVehicle ?? vehicleFromSale(existing)
-  const canUpdateSale = can(access, id === 'new' ? 'vehicle_sale.create' : 'vehicle_sale.update')
+  const { vehicle, stockVehicleId, canUpdateSale } = useSaleVehicle(existing, id, vehicleId)
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
-  const { listingPrice, prefillPrice } = useListingPrices(canReadStock ? vehicleId : '', id)
-  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, canReadStock }
+  const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
+  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId }
 }
 
 function getSaleStatusFlags(
@@ -138,7 +131,7 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, canReadStock } =
+  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId } =
     useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
   const invoicing = useVehicleSaleInvoicing()
@@ -197,7 +190,7 @@ export default function VehicleSalePage() {
   return (
     <div className="space-y-6">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <VehicleSaleTitle vehicleId={canReadStock ? vehicleId : ''} vehicle={vehicle} sale={existing} />
+        <VehicleSaleTitle vehicleId={stockVehicleId} vehicle={vehicle} sale={existing} />
         <VehicleSaleActions
           saleId={draft.saleId}
           saveStatus={draft.saveStatus}
@@ -218,7 +211,9 @@ export default function VehicleSalePage() {
         <div className="space-y-4">
           <div className="space-y-1 text-sm">
             <span id={buyerLabelId} className="text-muted-foreground">{t('sale.buyer')}</span>
-            <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} disabled={locked} />
+            <fieldset disabled={locked} className="contents">
+              <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
+            </fieldset>
             <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
           </div>
           <label className="block space-y-1 text-sm">

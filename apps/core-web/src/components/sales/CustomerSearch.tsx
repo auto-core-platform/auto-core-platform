@@ -29,8 +29,6 @@ interface CustomerSearchProps {
     onChange: (customer: Customer | null) => void
     /** A server-confirmed write is in flight: only this button shows it, and it cannot be used again meanwhile. */
     pending?: boolean
-    /** Read-only: the buyer is shown but cannot be changed. */
-    disabled?: boolean
     /** Id of a visible label element; names the combobox "<label> <visible button text>". */
     labelledBy?: string
     /** Takes the focus when it mounts and marks itself as the dialog's initial focus target (AUT-1163). */
@@ -67,7 +65,7 @@ export function CustomerSearch(props: CustomerSearchProps) {
   return <CustomerSearchLoaded {...props} />
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, disabled = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false }: CustomerSearchProps) {
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -116,7 +114,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, disabled = fal
           aria-labelledby={labelledBy ? `${labelledBy} ${buttonId}` : undefined}
           aria-expanded={open}
           aria-busy={pending}
-          disabled={pending || disabled}
+          disabled={pending}
           className="w-full justify-between max-sm:min-h-11"
         >
           {value ? getCustomerName(value) : t('search.selectPlaceholder')}
