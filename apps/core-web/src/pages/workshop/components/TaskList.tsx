@@ -7,10 +7,10 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Badge } from '@/components/ui/badge'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
@@ -95,6 +95,7 @@ export interface TaskListProps {
   canDeleteTask: boolean
   isDeletingTask: boolean
   onSaveReportedIssue: (value: string) => void
+  onSavePriority: (value: WorkshopOrder['priority']) => void
   onSaveNotes: (value: string) => void
   undoNotesAction?: React.ReactNode
   onOpenFitmentSearch?: (taskId: string) => void
@@ -105,6 +106,7 @@ export interface TaskListProps {
 
 export function TaskList({
   onSaveReportedIssue,
+  onSavePriority,
   onSaveNotes,
   undoNotesAction,
   onToggleTask,
@@ -137,6 +139,7 @@ export function TaskList({
         order={sections.order}
         isLocked={sections.isLocked}
         onSave={onSaveReportedIssue}
+        onSavePriority={onSavePriority}
       />
       <RepairTasksCard {...sections} actions={actions} />
       <InternalNotesCard
@@ -162,7 +165,7 @@ type TaskRowActions = Pick<
 
 type RepairTasksCardProps = Omit<
   TaskListProps,
-  'onSaveReportedIssue' | 'onSaveNotes' | 'undoNotesAction' | keyof TaskRowActions
+  'onSaveReportedIssue' | 'onSavePriority' | 'onSaveNotes' | 'undoNotesAction' | keyof TaskRowActions
 > & { actions: TaskRowActions }
 
 function RepairTasksCard({
@@ -276,9 +279,12 @@ interface ReportedIssueCardProps {
   order: WorkshopOrderWithLegacyReportedIssue
   isLocked: boolean
   onSave: (value: string) => void
+  onSavePriority: (value: WorkshopOrder['priority']) => void
 }
 
-function ReportedIssueCard({ order, isLocked, onSave }: ReportedIssueCardProps) {
+const NO_PRIORITY = 'NONE'
+
+function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: ReportedIssueCardProps) {
   const { t } = useTranslation('workshop')
 
   return (
@@ -286,11 +292,23 @@ function ReportedIssueCard({ order, isLocked, onSave }: ReportedIssueCardProps) 
       <CardHeader className='pb-3'>
         <div className='flex items-center justify-between'>
           <CardTitle className='text-base font-semibold'>{t('taskList.reportedIssue')}</CardTitle>
-          {order.status !== 'COMPLETED' && (
-            <Badge className='border-destructive/30 bg-destructive/15 text-destructive hover:bg-destructive/15'>
-              {t('taskList.highPriority')}
-            </Badge>
-          )}
+          <Select
+            value={order.priority ?? NO_PRIORITY}
+            disabled={isLocked}
+            onValueChange={(value) =>
+              onSavePriority(value === NO_PRIORITY ? null : (value as NonNullable<WorkshopOrder['priority']>))
+            }
+          >
+            <SelectTrigger className='h-8 w-auto min-w-36 max-md:h-11' aria-label={t('taskList.priorityAria')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_PRIORITY}>{t('taskList.priority.none')}</SelectItem>
+              <SelectItem value='NORMAL'>{t('taskList.priority.NORMAL')}</SelectItem>
+              <SelectItem value='HIGH'>{t('taskList.priority.HIGH')}</SelectItem>
+              <SelectItem value='URGENT'>{t('taskList.priority.URGENT')}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </CardHeader>
       <CardContent className='text-sm leading-relaxed'>

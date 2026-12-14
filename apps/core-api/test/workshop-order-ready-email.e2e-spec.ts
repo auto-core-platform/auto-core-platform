@@ -12,6 +12,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  deleteAuditLogsForTest,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -106,7 +107,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.auditLog.deleteMany();
+    await deleteAuditLogsForTest(prisma);
     await prisma.notificationOutbox.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();

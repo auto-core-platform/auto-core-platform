@@ -936,6 +936,17 @@
       "WorkshopOrder": "Workshop order",
       "WorkshopTask": "Workshop task",
       "WorkshopTaskLineItem": "Task line item"
+    },
+    "integrity": {
+      "title": "Log integrity",
+      "checking": "Checking integrity …",
+      "unavailable": "Integrity check unavailable",
+      "ok": "Integrity checked: OK, {{count}} entries",
+      "broken": "Integrity broken from entry {{index}}",
+      "checkedAt": "Checked: {{time}}",
+      "retention": "Retention: min. {{years}} years",
+      "hintLabel": "Note on retention and integrity",
+      "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
     }
   },
   "vehicleData": {

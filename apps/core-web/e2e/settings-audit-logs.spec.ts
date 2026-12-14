@@ -38,7 +38,19 @@ const rows: Row[] = Array.from({ length: TOTAL }, (_, index) => ({
 
 const oldestEntry = (page: Page) => page.getByRole('button', { name: /RE-2026-0007/ }).first()
 
-async function installApi(page: Page, requests: URL[]) {
+const integrityOk = { status: 'OK', checkedEntries: TOTAL, checkedAt: '2026-11-20T12:00:00.000Z', firstBrokenIndex: null, retentionYears: 7 }
+
+type IntegrityMock = { status: number; body: unknown; checked?: unknown; checkStatus?: number }
+
+async function installApi(page: Page, requests: URL[], integrity: IntegrityMock = { status: 200, body: integrityOk }, checks: string[] = []) {
+  await page.route(/\/api\/audit-logs\/integrity$/, (route) =>
+    route.fulfill({ status: integrity.status, contentType: 'application/json', body: JSON.stringify(integrity.body) }),
+  )
+  await page.route(/\/api\/audit-logs\/integrity\/check$/, (route) => {
+    checks.push(route.request().method())
+    if (integrity.checkStatus) return route.fulfill({ status: integrity.checkStatus, contentType: 'application/json', body: '{}' })
+    return route.fulfill(json(integrity.checked ?? integrity.body))
+  })
   await page.route(/\/api\/audit-logs(\?.*)?$/, (route: Route) => {
     const url = new URL(route.request().url())
     requests.push(url)
@@ -105,6 +117,66 @@ for (const width of [375, 1280] as const) {
       await oldestEntry(page).scrollIntoViewIfNeeded()
       await page.screenshot({ fullPage: true }).then((body) => testInfo.attach(`audit-logs-last-page-de-${width}`, { body, contentType: 'image/png' }))
       expect(errors).toEqual([])
+    })
+
+    test('integrity OK with entry count and retention is shown (AUT-2197)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await installApi(page, [])
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      const panel = page.getByTestId('audit-integrity')
+      await expect(panel).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      await expect(panel).toContainText(deSettings.auditLogs.integrity.retention.replace('{{years}}', '7'))
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-integrity-ok-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('a broken chain is reported as an alert (AUT-2197)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await installApi(page, [], { status: 200, body: { ...integrityOk, status: 'BROKEN', checkedEntries: 41, firstBrokenIndex: 42 } })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await expect(page.getByRole('alert').filter({ hasText: deSettings.auditLogs.integrity.broken.replace('{{index}}', '42') })).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-integrity-broken-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('a tenant without a stored result gets the check run once and then shows OK (AUT-2197)', async ({ page }, testInfo) => {
+      const checks: string[] = []
+      await installApi(page, [], { status: 200, body: { ...integrityOk, status: 'UNCHECKED', checkedAt: null, checkedEntries: 0 }, checked: integrityOk }, checks)
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      expect(checks).toEqual(['POST'])
+      await testInfo.attach(`audit-integrity-first-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('a failing background check: unchecked tenant shows unavailable, a stored result stays visible (AUT-2197)', async ({ page }, testInfo) => {
+      await installApi(page, [], { status: 200, checkStatus: 500, body: { ...integrityOk, status: 'UNCHECKED', checkedAt: null, checkedEntries: 0 } })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'error')
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.unavailable)
+      await testInfo.attach(`audit-integrity-first-check-failed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.unrouteAll()
+      await installApi(page, [], { status: 200, checkStatus: 500, body: integrityOk })
+      await page.reload()
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'OK')
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      await testInfo.attach(`audit-integrity-stored-after-failed-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('a failing integrity check shows a message and keeps the list usable (AUT-2197)', async ({ page }, testInfo) => {
+      await installApi(page, [], { status: 500, body: { message: 'boom' } })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.unavailable)
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'error')
+      await expect(page.getByTestId('audit-integrity').locator('.text-success')).toHaveCount(0)
+      await expect(oldestEntry(page).or(page.getByRole('button', { name: /RE-2026-1000/ }).first())).toBeVisible()
+      await testInfo.attach(`audit-integrity-unavailable-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('search is sent to the server and finds an entry beyond the first 100', async ({ page }, testInfo) => {
@@ -182,6 +254,31 @@ for (const width of [375, 1280] as const) {
         expect(errors).toEqual([])
       })
     }
+
+    test('AUT-2279: searching an invoice number lists its entries with the number as a link instead of the UUID', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests: URL[] = []
+      const invoiceId = '8f1d2c3a-0b6e-4e7a-9a52-3c1f5d7e2b44'
+      const matchRow: Row = { ...rows[0]!, id: 'audit-invoice-0007', entityId: invoiceId, entityLabel: 'RE-2026-0007' }
+      await installApi(page, requests)
+      await page.route(/\/api\/audit-logs\?.*/, (route) => {
+        const url = new URL(route.request().url())
+        requests.push(url)
+        const match = (url.searchParams.get('search') ?? '').toLowerCase() === 're-2026-0007'
+        return route.fulfill(json({ data: match ? [matchRow] : [], meta: { total: match ? 1 : 0, page: 1, limit: 20, totalPages: 1 } }))
+      })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill('RE-2026-0007')
+      const cell = page.getByTestId('audit-entity-cell').first()
+      await expect(cell).toBeVisible()
+      const link = cell.getByRole('link', { name: 'RE-2026-0007' })
+      await expect(link).toHaveAttribute('href', `/sales/invoices/${invoiceId}`)
+      await expect(cell).not.toContainText(invoiceId)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-logs-invoice-number-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
 
     test('AUT-1648: a removed member shows as a DELETE row for TenantMember with the acting admin', async ({ page }, testInfo) => {
       const errors = trackErrors(page)

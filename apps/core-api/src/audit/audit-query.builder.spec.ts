@@ -295,6 +295,9 @@ describe('AuditQueryBuilder', () => {
       changed_fields: ['total'],
       redacted_fields: ['prior_secret'],
       occurred_at: new Date('2026-09-01T12:00:00Z'),
+      chain_index: 1,
+      prev_hash: null,
+      hash: 'h1',
     };
 
     it('should format an audit log record into AuditLogResponseDto', () => {
@@ -357,6 +360,9 @@ describe('AuditQueryBuilder', () => {
         changed_fields: null,
         redacted_fields: null,
         occurred_at: new Date('2026-09-01T12:00:00Z'),
+        chain_index: null,
+        prev_hash: null,
+        hash: null,
       };
 
       const pagination = {

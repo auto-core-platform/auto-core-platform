@@ -412,6 +412,8 @@
       "loading": "Loading stocktake…",
       "notFound": "Stocktake not found.",
       "blind": "Blind",
+      "blindScopeHintLabel": "Blind count",
+      "blindScopeHint": "A blind count hides the expected stock only here. Parts list, item detail and search still show it.",
       "progress": "Progress",
       "blindHintLabel": "Blind count hint",
       "blindHint": "On a blind count, expected quantities stay hidden until completion.",
