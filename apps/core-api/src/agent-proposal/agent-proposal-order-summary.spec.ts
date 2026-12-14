@@ -43,7 +43,7 @@ describe('toWorkshopOrderSummary', () => {
     });
   });
 
-  it.each([
+  it.each<[WorkshopOrderStatus, WorkshopOrderPurpose | null, boolean]>([
     [WorkshopOrderStatus.INVOICED, null, true],
     [WorkshopOrderStatus.CANCELLED, null, true],
     [WorkshopOrderStatus.COMPLETED, WorkshopOrderPurpose.STOCK_PREP, true],

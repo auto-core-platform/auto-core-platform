@@ -633,6 +633,28 @@ const cardClassName = (compact: boolean) =>
     compact ? 'space-y-2 p-3' : 'space-y-4 p-5',
   )
 
+const noticeClassName =
+  'rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive'
+
+/** Why the last bulk approval failed, or the stored reason of a failed / conflicting proposal. */
+function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; failureReason?: string }) {
+  const { t } = useTranslation('agent')
+  const localize = useReasonLocalizer()
+  if (failureReason) {
+    return (
+      <div role="alert" className={noticeClassName} data-testid={`batch-failure-${proposal.id}`}>
+        {t('approvals.batch.failed', { reason: failureReason })}
+      </div>
+    )
+  }
+  const stored = hasStoredReason(proposal) ? localize(proposal.reason_code) : null
+  return stored ? (
+    <div role="note" className={noticeClassName} data-testid={`proposal-reason-${proposal.id}`}>
+      {stored}
+    </div>
+  ) : null
+}
+
 export function ProposalCard({
   proposal,
   isExpanded,
@@ -649,8 +671,6 @@ export function ProposalCard({
   const payload = (proposal.payload_json ?? {}) as Payload
   const isWorkshopOrderLine = isWorkshopOrderLineAction(proposal.action_type)
   const compactLine = inGroup && isWorkshopOrderLine
-  const localize = useReasonLocalizer()
-  const storedReason = failureReason || !hasStoredReason(proposal) ? null : localize(proposal.reason_code)
   const defaultChanges = supervisionChangesForProposal(
     proposal.action_type,
     proposal.preview_json,
@@ -680,25 +700,7 @@ export function ProposalCard({
         />
       </div>
 
-      {failureReason ? (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          data-testid={`batch-failure-${proposal.id}`}
-        >
-          {t('approvals.batch.failed', { reason: failureReason })}
-        </div>
-      ) : null}
-
-      {storedReason ? (
-        <div
-          role="note"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          data-testid={`proposal-reason-${proposal.id}`}
-        >
-          {storedReason}
-        </div>
-      ) : null}
+      <ReasonNotices proposal={proposal} failureReason={failureReason} />
 
       {/* Human-only advisory banner */}
       {proposal.tier === 'HUMAN_ONLY' && (

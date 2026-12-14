@@ -3,13 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
-import { getApiErrorBody } from '@/api/api-error'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   useAgentProposals,
   useAgentProposalsByIds,
-  useApproveAgentProposal,
   useRejectAgentProposal,
 } from '@/api/agent-proposals'
 import type { AgentProposal } from '@/api/agent-proposals'
@@ -19,7 +17,7 @@ import {
 } from '@/api/agent-supervision-triage'
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
-import { useReasonLocalizer } from '../proposal-reason'
+import { useApproveProposal } from './use-approve-proposal'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
@@ -33,11 +31,6 @@ interface ApprovalsTabProps {
 type DisplayRow =
   | { type: 'proposal'; proposal: AgentProposal }
   | { type: 'triage'; item: AgentSupervisionTriageItem }
-
-const serverMessageOf = (err: unknown): string | undefined => {
-  const message = getApiErrorBody(err)?.message
-  return typeof message === 'string' ? message : undefined
-}
 
 export function ApprovalsTab({
   onSelectTraceId,
@@ -89,8 +82,7 @@ export function ApprovalsTab({
     refetch: refetchProposals,
   } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
 
-  const localize = useReasonLocalizer()
-  const approveMutation = useApproveAgentProposal()
+  const { approveMutation, handleApprove } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
 
   const proposals = useMemo(
@@ -142,18 +134,6 @@ export function ApprovalsTab({
     !isError &&
     displayRows.length === 0 &&
     !(pendingOnly && proposalsError)
-  const handleApprove = async (proposal: AgentProposal) => {
-    try {
-      await approveMutation.mutateAsync(proposal.id)
-      toast.success(t('approvals.approveSuccess'))
-    } catch (err: unknown) {
-      toast.error(
-        localize(null, serverMessageOf(err)) ??
-          getErrorMessage(err, t('approvals.approveError')),
-      )
-    }
-  }
-
   const handleConfirmReject = async (reason?: string) => {
     if (!rejectingProposal) return false
     try {
