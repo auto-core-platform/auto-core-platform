@@ -149,6 +149,12 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [] }: {
   const invoiceRequests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoices, filterRows: filterInvoices })
   await mockWidgetStore(page)
   await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
+  // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    const row = ORDER_ROWS.find((order) => order.id === id)
+    return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
+  })
   const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
   return Object.assign(orderRequests, { invoiceRequests })
 }

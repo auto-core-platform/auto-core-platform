@@ -35,7 +35,7 @@ import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/Das
 import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { retryScopeHandshake } from '@/auth/scope-context-client'
-import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
+import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeExplicitRefreshRequired, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
 
@@ -61,7 +61,7 @@ function useWidgetRows(widget: DashboardWidget) {
   )
 
   const scoped = request?.scoped ?? false
-  const { digest, ready: scopeReady, blocking } = useWidgetScope()
+  const { digest, ready: scopeReady, held } = useWidgetScope()
 
   const query = useQuery({
     queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
@@ -77,7 +77,7 @@ function useWidgetRows(widget: DashboardWidget) {
       widget.sourceKey === PICKERL_DUE_SOURCE_KEY && hasUtcDayChanged(query.state.dataUpdatedAt) ? 'always' : false,
   })
 
-  return withScopeWait(query, scoped && !scopeReady && query.data === undefined, blocking)
+  return withScopeWait(query, scoped && !scopeReady && query.data === undefined, scoped && held)
 }
 
 /** The scope context a scoped widget read needs: its digest, whether reads may start, and whether the handshake failed. */
@@ -86,12 +86,17 @@ function useWidgetScope() {
   const handshakeDone = useScopeContextReady()
   const quarantined = useScopeContextQuarantined()
   const blocking = useScopeHandshakeBlocking()
-  return { digest, ready: handshakeDone && !quarantined, blocking }
+  const refreshRequired = useScopeExplicitRefreshRequired()
+  // Held until the user retries: no scope yet after a failed handshake, or a quarantine only an explicit refresh lifts.
+  return { digest, ready: handshakeDone && !quarantined, held: blocking || (quarantined && refreshRequired) }
 }
 
-/** A scoped read held back by the gate is "loading", never "no data"; a failed handshake is an error with a retry. */
-function withScopeWait(query: { data?: WidgetData; isLoading: boolean; error: unknown; refetch: () => unknown }, waiting: boolean, blocking: boolean) {
-  if (waiting && blocking) {
+/**
+ * A scoped read held back by the gate is "loading", never "no data". A held scope (failed handshake, or a quarantine
+ * that needs an explicit refresh) is an error with a retry, and the rows of the held scope are not shown.
+ */
+function withScopeWait(query: { data?: WidgetData; isLoading: boolean; error: unknown; refetch: () => unknown }, waiting: boolean, held: boolean) {
+  if (held) {
     return { data: undefined, isLoading: false, error: new Error('Scope context unavailable'), refetch: retryScopeHandshake }
   }
   return { data: query.data, isLoading: query.isLoading || waiting, error: query.error, refetch: query.refetch }
