@@ -19370,7 +19370,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           },
           "required": [
             "id",
-            "customer_id",
             "vehicle_id",
             "site_id",
             "location_id",
@@ -19386,9 +19385,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "stored_since",
             "planned_swap_on",
             "bin_label",
-            "customer_name",
-            "customer_phone",
-            "customer_email",
             "vehicle_plate"
           ],
           "additionalProperties": false

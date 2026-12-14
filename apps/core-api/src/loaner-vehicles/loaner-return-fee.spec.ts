@@ -88,7 +88,10 @@ function setup(options: {
   };
   const service = new LoanerVehiclesService(
     prisma as never,
-    { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
+    {
+      getTenantId: jest.fn().mockResolvedValue('t-1'),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+    } as never,
     { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
     { assertWriteAccess: options.assertWriteAccess ?? jest.fn() } as never,
   );

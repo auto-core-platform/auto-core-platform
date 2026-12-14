@@ -740,8 +740,6 @@
     "hr.self.leave.create",
     "hr.self.leave.read",
     "hr.self.read",
-    "loaner.booking.read",
-    "loaner.vehicle.read",
     "mechanic.finding.submit",
     "mechanic.media.upload",
     "mechanic.part.receive",

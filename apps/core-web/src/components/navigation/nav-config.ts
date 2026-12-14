@@ -207,7 +207,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.workshopLoanerVehicles',
         to: APP_ROUTE_PATHS.workshopLoanerVehicles,
         icon: CarFront,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'loaner.vehicle.read'),
         isActive: prefixMatch('/workshop/loaner-vehicles'),
       },
       {

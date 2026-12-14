@@ -200,13 +200,12 @@ describe('Einlagerungsschein on the set page', () => {
     expect(card().getByRole('button', { name: 'Drucken / PDF' })).toBeDisabled()
   })
 
-  it('offers TECH only download and reprint, without generating', async () => {
+  it('offers TECH no receipt at all: the download is 403 for TECH (AUT-2493)', async () => {
     state.role = 'TECH'
     renderPage()
-    expect(await card().findByRole('button', { name: 'Drucken / PDF' })).toBeVisible()
+    await screen.findByRole('heading', { name: 'Winter' })
+    expect(screen.queryByRole('button', { name: 'Drucken / PDF' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('tyre-receipt-card-sign')).not.toBeInTheDocument()
-    fireEvent.click(card().getByRole('button', { name: 'Drucken / PDF' }))
-    await waitFor(() => expect(open).toHaveBeenCalledOnce())
     expect(api.requestTyreReceipt).not.toHaveBeenCalled()
   })
 

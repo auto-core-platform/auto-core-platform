@@ -52631,8 +52631,6 @@
           "vehicleId",
           "displayName",
           "status",
-          "dailyRateCents",
-          "insuranceNote",
           "active",
           "prepareAfterReturn",
           "createdAt",
@@ -52866,35 +52864,35 @@
           },
           "phone": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressStreet": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressZip": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressCity": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressCountry": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           }
         },
         "required": [
           "id",
           "firstName",
           "lastName",
-          "companyName",
-          "phone",
-          "addressStreet",
-          "addressZip",
-          "addressCity",
-          "addressCountry"
+          "companyName"
         ]
       },
       "LoanerBookingFleetVehicleDto": {
@@ -53015,10 +53013,7 @@
           "id",
           "displayName",
           "siteId",
-          "dailyRateCents",
-          "insuranceNote",
-          "vehicle",
-          "legalEntity"
+          "vehicle"
         ]
       },
       "LoanerBookingWorkshopOrderSummaryDto": {
@@ -53167,7 +53162,6 @@
           "id",
           "loanerVehicleId",
           "workshopOrderId",
-          "customerId",
           "plannedFrom",
           "plannedTo",
           "status",
@@ -53179,10 +53173,6 @@
           "fuelIn",
           "damageNotesOut",
           "damageNotesIn",
-          "driverLicenceChecked",
-          "licenceCheckedById",
-          "licenceCheckedByName",
-          "notes",
           "createdAt",
           "updatedAt"
         ]
@@ -67701,7 +67691,8 @@
             "example": "TS-000042"
           },
           "customerId": {
-            "type": "string"
+            "type": "string",
+            "description": "Omitted without customer.read."
           },
           "vehicleId": {
             "type": "string",
@@ -67848,7 +67839,6 @@
         "required": [
           "id",
           "number",
-          "customerId",
           "siteId",
           "label",
           "season",
@@ -68001,7 +67991,8 @@
             "nullable": true
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Omitted without customer.read."
           },
           "tyreSetId": {
             "type": "string"
@@ -68058,7 +68049,6 @@
           "workshopOrderId",
           "orderNumber",
           "scheduledStartAt",
-          "customerName",
           "tyreSetId",
           "setLabel",
           "season",
@@ -68110,13 +68100,13 @@
             "example": "TS-000004"
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Only with customer.read; the key is absent otherwise"
           }
         },
         "required": [
           "id",
-          "number",
-          "customerName"
+          "number"
         ]
       },
       "TyreBinOccupancyResponseDto": {

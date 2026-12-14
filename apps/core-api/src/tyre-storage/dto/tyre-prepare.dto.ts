@@ -46,8 +46,11 @@ export class TyrePrepareItemDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   plate!: string | null;
 
-  @ApiProperty()
-  customerName!: string;
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Omitted without customer.read.',
+  })
+  customerName?: string;
 
   @ApiProperty()
   tyreSetId!: string;
