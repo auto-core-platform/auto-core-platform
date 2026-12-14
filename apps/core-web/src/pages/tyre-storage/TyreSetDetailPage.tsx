@@ -373,7 +373,7 @@ function TyreSetActionDialogHost({
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
       season={tyreSet.season}
       lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
-      outboundWarning={action === 'check-out' ? tyreOutboundWarning(tyreSet) : null}
+      outboundWarning={tyreOutboundWarning(action, tyreSet)}
     />
   )
 

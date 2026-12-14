@@ -254,7 +254,7 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
   const { t } = useTranslation(['inventory'])
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
-    const fields = outboundWarning ? { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) } : eventFields
+    const fields = { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) }
     const body = buildActionBody(action, fields, measurement)
     await runAction.mutateAsync({ id: tyreSetId, action, body })
     toast.success(t('inventory:tyreStorage.actionDialog.success'))
@@ -315,6 +315,18 @@ function measurementParts(form: ReturnType<typeof useTyreMeasurementForm>, t: TF
   ]
 }
 
+function dialogTail({ show, onMeasurementSubmit, submit, measurementForm, disabled, t }: {
+  show: boolean
+  onMeasurementSubmit: (event: FormEvent<HTMLFormElement>) => void
+  submit: () => Promise<void>
+  measurementForm: ReturnType<typeof useTyreMeasurementForm>
+  disabled: boolean
+  t: TFunction<['inventory', 'common', 'workshop']>
+}) {
+  if (show) return { onSubmit: onMeasurementSubmit, tail: measurementParts(measurementForm, t) }
+  return { onSubmit: (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit), tail: confirmFooter(disabled, t) }
+}
+
 export function TyreSetActionDialog({
   open,
   onOpenChange,
@@ -337,9 +349,7 @@ export function TyreSetActionDialog({
   const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
-  const showMeasurement = supportsMeasurement && includeMeasurement
-  const onSubmit = showMeasurement ? onMeasurementSubmit : (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit)
-  const tail = showMeasurement ? measurementParts(measurementForm, t) : confirmFooter(disabled, t)
+  const { onSubmit, tail } = dialogTail({ show: supportsMeasurement && includeMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, t })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -350,7 +360,7 @@ export function TyreSetActionDialog({
           <DialogHeader>
             <DialogTitle>{t(titleKeyByAction[action])}</DialogTitle>
           </DialogHeader>
-          {outboundWarning ? <TyreOutboundWarningNotice warning={outboundWarning} /> : null}
+          <TyreOutboundWarningNotice warning={outboundWarning} />
           <ActionEventSection fields={eventFields} onChange={setEventFields} bin={bin} requiresLocation={requiresLocation}
             storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId} action={action}
             pending={runAction.isPending} supportsMeasurement={supportsMeasurement}

@@ -14,13 +14,15 @@ function findings(warning: TyreOutboundWarning, t: TFunction<['inventory']>): st
 }
 
 /** Event note that records the decision to release despite the warning. */
-export function outboundWarningNote(warning: TyreOutboundWarning, note: string, t: TFunction<['inventory']>): string {
+export function outboundWarningNote(warning: TyreOutboundWarning | null | undefined, note: string, t: TFunction<['inventory']>): string {
+  if (!warning) return note
   const mark = t('inventory:tyreStorage.actionDialog.outboundWarning.noteMark', { details: findings(warning, t).join(', ') })
   return note ? `${note} · ${mark}` : mark
 }
 
-export function TyreOutboundWarningNotice({ warning }: { warning: TyreOutboundWarning }) {
+export function TyreOutboundWarningNotice({ warning }: { warning?: TyreOutboundWarning | null }) {
   const { t } = useTranslation(['inventory'])
+  if (!warning) return null
   return (
     <div role="alert" data-testid="tyre-outbound-warning" className="flex gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
       <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />

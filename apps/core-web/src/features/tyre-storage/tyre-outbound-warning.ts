@@ -29,7 +29,8 @@ function evaluationsOf(tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEva
 }
 
 /** Known safety findings of a tyre set for the Auslagern dialog; null when nothing is wrong. */
-export function tyreOutboundWarning(tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEvaluation'>): TyreOutboundWarning | null {
+export function tyreOutboundWarning(action: string, tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEvaluation'>): TyreOutboundWarning | null {
+  if (action !== 'check-out') return null
   const evaluations = evaluationsOf(tyreSet)
   const found = reasons(evaluations)
   if (!found.belowLegal && !found.belowWinter && !found.tooOld) return null
