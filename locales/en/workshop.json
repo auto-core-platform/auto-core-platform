@@ -2944,9 +2944,11 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",
-      "body": "Confirmation codes cannot be sent right now. Please call us."
+      "body": "Confirmation codes cannot be sent right now.",
+      "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",

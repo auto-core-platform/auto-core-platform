@@ -21583,6 +21583,8 @@ export interface components {
             addressStreet: string | null;
             addressZip: string | null;
             addressCity: string | null;
+            /** @description Public workshop phone (legal entity); null when none is maintained */
+            phone: string | null;
             timezone: string;
             /** @description Booking horizon in days */
             maxDaysAhead: number;

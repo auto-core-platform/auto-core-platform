@@ -70950,6 +70950,11 @@
             "type": "string",
             "nullable": true
           },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public workshop phone (legal entity); null when none is maintained"
+          },
           "timezone": {
             "type": "string"
           },
@@ -70981,6 +70986,7 @@
           "addressStreet",
           "addressZip",
           "addressCity",
+          "phone",
           "timezone",
           "maxDaysAhead",
           "minLeadHours",
