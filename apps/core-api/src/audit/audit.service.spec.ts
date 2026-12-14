@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AuditActorType, AuditLogAction } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
@@ -71,6 +72,12 @@ describe('AuditService', () => {
         AuditService,
         { provide: PrismaService, useValue: prisma },
         { provide: TenantContextService, useValue: tenantContext },
+        {
+          provide: SiteContextService,
+          useValue: {
+            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          },
+        },
       ],
     }).compile();
 
@@ -274,6 +281,14 @@ describe('AuditService', () => {
       }),
     );
     const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+    expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-123',
+          site_id: { in: ['site-1'] },
+        }),
+      }),
+    );
     expect(where.tenant_id).toBe('tenant-123');
     expect(where.OR).toContainEqual({ entity_id: { in: ['inv-7'] } });
   });

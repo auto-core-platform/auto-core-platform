@@ -9,6 +9,7 @@ import {
   AuditEntityTypeListResponseDto,
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
@@ -35,6 +36,7 @@ export class AuditService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async findAll(query: QueryAuditLogsDto): Promise<AuditLogListResponseDto> {
@@ -86,6 +88,7 @@ export class AuditService {
     const contains = { contains: term, mode: 'insensitive' as const };
     const select = { id: true };
     const take = SEARCH_RESOLVE_LIMIT;
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
     const [invoices, orders, vehicles, customers] = await Promise.all([
       this.prisma.invoice.findMany({
         where: {
@@ -96,7 +99,11 @@ export class AuditService {
         take,
       }),
       this.prisma.workshopOrder.findMany({
-        where: { tenant_id: tenantId, order_number: contains },
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          order_number: contains,
+        },
         select,
         take,
       }),
