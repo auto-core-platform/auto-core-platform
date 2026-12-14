@@ -118,5 +118,31 @@ for (const viewport of [
         });
       });
     });
+
+    test('WHEN Enter (Anlegen und öffnen) hits a taken email THEN the email field names the customer and links it (AUT-2369)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      await mockCustomers(page, EMAIL_TAKEN);
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
+      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
+      await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
+      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).press('Enter');
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('Diese E-Mail gehört bereits zu Petra Pendler.')).toBeVisible();
+      const link = dialog.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
+      await expect(link).toHaveAttribute('href', '/customers/cust-existing');
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(page.getByText(DE_CUSTOMERS.dialog.saveFailed)).toHaveCount(0);
+      await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`customer-email-taken-dialog-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
   });
 }

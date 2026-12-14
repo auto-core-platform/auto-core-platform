@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
@@ -94,7 +96,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, onSubmitDefault, isPending } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, isPending, existingCustomer } = useCustomerDialogSubmit({
         customer,
         isOpen,
         onCreate,
@@ -236,6 +238,11 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                             <Input type="email" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.email} />
                                         </FormControl>
                                         <FormMessage />
+                                        {existingCustomer ? (
+                                            <Button asChild variant="outline" size="sm" className="min-h-11">
+                                                <Link to={`/customers/${existingCustomer.id}`}>{t('dialog.openExisting')}</Link>
+                                            </Button>
+                                        ) : null}
                                     </FormItem>
                                 )}
                             />

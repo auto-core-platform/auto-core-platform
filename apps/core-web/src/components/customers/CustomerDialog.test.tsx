@@ -423,6 +423,48 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
   })
 
+  it('names the existing customer at the e-mail field and links it when the e-mail is taken (Enter path)', async () => {
+    const taken = Object.assign(new Error('conflict'), {
+      status: 409,
+      data: { statusCode: 409, code: 'CUSTOMER_EMAIL_TAKEN', existingCustomerId: 'c-1', existingCustomerName: 'Max Mustermann' },
+    })
+    mockMutations({ create: vi.fn().mockRejectedValue(taken) })
+
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} onCreate={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fillNames()
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.email), { target: { value: 'max@example.at' } })
+    fireEvent.submit(screen.getByLabelText(deCustomers.dialog.email).closest('form') as HTMLFormElement)
+
+    expect(await screen.findByText('Diese E-Mail gehört bereits zu Max Mustermann.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deCustomers.dialog.openExisting })).toHaveAttribute('href', '/customers/c-1')
+    expect(screen.getByLabelText(deCustomers.dialog.email)).toHaveValue('max@example.at')
+    expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
+  })
+
+  it('marks the UID field for CUSTOMER_VAT_ID_INVALID instead of the generic toast', async () => {
+    const invalid = Object.assign(new Error('bad'), {
+      status: 400,
+      data: { statusCode: 400, code: 'CUSTOMER_VAT_ID_INVALID', field: 'vat_id' },
+    })
+    mockMutations({ create: vi.fn().mockRejectedValue(invalid) })
+
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.type), { target: { value: 'COMPANY' } })
+    fillNames()
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.dialog.checkFields))
+    expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
+  })
+
   it('keeps the generic toast for an error that names no field', async () => {
     mockMutations({ create: vi.fn().mockRejectedValue(new Error('offline')) })
 
