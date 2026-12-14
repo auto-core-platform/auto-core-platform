@@ -89,6 +89,53 @@ export function computeDocumentAmounts(
 
 const CENT = new Prisma.Decimal('0.01');
 
+type AdjustableLine = { id: string; exactTax: Prisma.Decimal };
+
+function withCents(
+  line: DocumentLineAmounts,
+  cents: Prisma.Decimal,
+): DocumentLineAmounts {
+  return {
+    net: line.net,
+    tax: line.tax.add(cents),
+    gross: line.gross.add(cents),
+  };
+}
+
+/** The net-priced line whose rounding is furthest off in the direction of the correction (largest remainder). */
+function pickLineToAdjust(
+  lineAmounts: Map<string, DocumentLineAmounts>,
+  adjustable: AdjustableLine[],
+  step: Prisma.Decimal,
+): string {
+  let bestId = adjustable[0].id;
+  let bestScore: Prisma.Decimal | null = null;
+  for (const candidate of adjustable) {
+    const overRounded = (lineAmounts.get(candidate.id)?.tax ?? CENT).sub(
+      candidate.exactTax,
+    );
+    const score = step.isNegative() ? overRounded : overRounded.neg();
+    if (bestScore === null || score.greaterThan(bestScore)) {
+      bestId = candidate.id;
+      bestScore = score;
+    }
+  }
+  return bestId;
+}
+
+function largestLine(
+  lineAmounts: Map<string, DocumentLineAmounts>,
+  ids: string[],
+): string {
+  return ids.reduce((a, b) =>
+    (lineAmounts.get(b)?.gross ?? CENT).greaterThan(
+      lineAmounts.get(a)?.gross ?? CENT,
+    )
+      ? b
+      : a,
+  );
+}
+
 /**
  * Per-line VAT is rounded line by line, the invoice total per tax rate. The difference (in cents) is moved onto the
  * net-priced lines whose rounding was furthest off (largest remainder), so the shown line grosses add up to net + VAT.
@@ -96,50 +143,25 @@ const CENT = new Prisma.Decimal('0.01');
  */
 function reconcileLinesWithTotals(
   lineAmounts: Map<string, DocumentLineAmounts>,
-  adjustable: Array<{ id: string; exactTax: Prisma.Decimal }>,
+  adjustable: AdjustableLine[],
   grossPriced: string[],
   difference: Prisma.Decimal,
 ): void {
-  let remaining = difference.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-  const step = remaining.isNegative() ? CENT.neg() : CENT;
-  while (!remaining.isZero() && adjustable.length > 0) {
-    // Most over-rounded line when taking a cent off, most under-rounded when adding one.
-    let best = adjustable[0];
-    let bestScore: Prisma.Decimal | null = null;
-    for (const candidate of adjustable) {
-      const shown = lineAmounts.get(candidate.id);
-      if (!shown) continue;
-      const overRounded = shown.tax.sub(candidate.exactTax);
-      const score = step.isNegative() ? overRounded : overRounded.neg();
-      if (bestScore === null || score.greaterThan(bestScore)) {
-        best = candidate;
-        bestScore = score;
-      }
-    }
-    const shown = lineAmounts.get(best.id);
-    if (!shown) break;
-    lineAmounts.set(best.id, {
-      net: shown.net,
-      tax: shown.tax.add(step),
-      gross: shown.gross.add(step),
-    });
-    remaining = remaining.sub(step);
-  }
-  if (!remaining.isZero() && grossPriced.length > 0) {
-    const target = grossPriced.reduce((a, b) =>
-      (lineAmounts.get(b)?.gross ?? CENT).greaterThan(
-        lineAmounts.get(a)?.gross ?? CENT,
-      )
-        ? b
-        : a,
-    );
-    const shown = lineAmounts.get(target);
-    if (shown) {
-      lineAmounts.set(target, {
-        net: shown.net,
-        tax: shown.tax.add(remaining),
-        gross: shown.gross.add(remaining),
-      });
-    }
+  const cents = difference.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  const step = cents.isNegative() ? CENT.neg() : CENT;
+  const stepCount = cents.abs().div(CENT).toNumber();
+  const absorber =
+    adjustable.length === 0 && grossPriced.length > 0
+      ? largestLine(lineAmounts, grossPriced)
+      : null;
+  for (let i = 0; i < stepCount; i++) {
+    const id =
+      absorber ??
+      (adjustable.length > 0
+        ? pickLineToAdjust(lineAmounts, adjustable, step)
+        : null);
+    const shown = id ? lineAmounts.get(id) : undefined;
+    if (!id || !shown) return;
+    lineAmounts.set(id, withCents(shown, step));
   }
 }

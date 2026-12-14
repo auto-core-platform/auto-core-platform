@@ -247,6 +247,15 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
     },
   );
 
+  it('lets the only line take the cent when every line is gross-priced, so lines + rounding still add up', () => {
+    const only = [source('fee', WorkshopLineItemType.FEE, '1', '8.33', '9.99')];
+    const lines = buildWorkshopEstimateLines(only);
+    const totals = buildWorkshopEstimateTotals(lines);
+    expect(totals.total_gross).toBe('9.99');
+    expect(totals.rounding_amount).toBe('-0.01');
+    expect(lines[0].gross).toBe('10.00');
+  });
+
   it('prints the same amounts in the PDF as the preview: gross line 9,99 and a rounding row', () => {
     const lines = buildWorkshopEstimateLines(QA_LINES);
     const totals = buildWorkshopEstimateTotals(lines);
