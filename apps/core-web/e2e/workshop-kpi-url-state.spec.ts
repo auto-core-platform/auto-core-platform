@@ -21,11 +21,11 @@ test.describe('AUT-1987: KPI report range in the URL', () => {
     })
 
     await page.getByRole('link', { name: workshopDe.kpi.reportLink }).click()
-    await expect(page).toHaveURL(new RegExp(`from=2026-12-01&to=2026-12-06&siteId=${KPI_SITE.id}&groupBy=mechanic`))
-    await expect(page.locator('#workshop-report-to')).toHaveValue('06.12.2026')
+    await expect(page).toHaveURL(new RegExp(`from=2026-12-01&to=2026-12-05&siteId=${KPI_SITE.id}&groupBy=mechanic`))
+    await expect(page.locator('#workshop-report-to')).toHaveValue('05.12.2026')
     await expect(page.locator('#workshop-report-site')).toHaveText(KPI_SITE.name)
     await expect(page.getByText('83,30 %').first()).toBeVisible()
-    expect(requests.some((q) => q.get('from') === '2026-12-01' && q.get('to') === '2026-12-06' && q.get('siteId') === KPI_SITE.id && q.get('groupBy') === 'mechanic')).toBe(true)
+    expect(requests.some((q) => q.get('from') === '2026-12-01' && q.get('to') === '2026-12-05' && q.get('siteId') === KPI_SITE.id && q.get('groupBy') === 'mechanic')).toBe(true)
 
     await page.reload()
     await expect(page.locator('#workshop-report-from')).toHaveValue('01.12.2026')
@@ -44,8 +44,8 @@ test.describe('AUT-1987: KPI report range in the URL', () => {
     await mockWorkshopKpiApi(page, requests)
     await new AutoCorePage(page, '').navigate('/dashboard')
 
-    await page.getByRole('link', { name: /Vormonat 1\.–6\./ }).first().click()
-    await expect(page).toHaveURL(/from=2026-11-01&to=2026-11-06/)
+    await page.getByRole('link', { name: /Vormonat 1\.–5\./ }).first().click()
+    await expect(page).toHaveURL(/from=2026-11-01&to=2026-11-05/)
     await expect(page.locator('#workshop-report-from')).toHaveValue('01.11.2026')
     await expect(page.locator('#workshop-report-site')).toHaveText(KPI_SITE.name)
     await expect(page.getByText('12,50 %').first()).toBeVisible()

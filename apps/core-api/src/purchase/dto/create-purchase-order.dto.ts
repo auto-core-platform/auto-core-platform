@@ -4,10 +4,11 @@ import {
   IsArray,
   ValidateNested,
   IsNumber,
+  IsOptional,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PurchaseOrderItemDto {
   @ApiProperty({
@@ -30,15 +31,17 @@ export class PurchaseOrderItemDto {
   @Min(0.001)
   quantity!: number;
 
-  @ApiProperty({
-    description: 'Unit cost',
+  @ApiPropertyOptional({
+    description:
+      'Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.',
     example: 10.5,
     minimum: 0,
     type: 'number',
   })
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  unitCost!: number;
+  unitCost?: number;
 }
 
 export class CreatePurchaseOrderDto {

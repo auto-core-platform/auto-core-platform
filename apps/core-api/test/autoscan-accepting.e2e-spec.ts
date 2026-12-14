@@ -93,7 +93,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(receipts).toHaveLength(1);
     expect(receipts[0].quantity.toString()).toBe('2');
     expect(receipts[0].target_location_id).toBe(world.bins['R-12']);
-    expect(receipts[0].unit_cost.toString()).toBe('4.5');
+    expect(receipts[0].unit_cost?.toString()).toBe('4.5');
     expect(receipts[0].user_id).toBe(
       (
         await world.tp().scannerUserLink.findFirstOrThrow({
