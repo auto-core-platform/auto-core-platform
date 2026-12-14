@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceEvent } from '@/api/hr'
-import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName } from './month-attendance'
+import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortMonthRows } from './month-attendance'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -85,5 +85,24 @@ describe('CSV', () => {
   it('formats minutes and file name', () => {
     expect(formatHoursMinutes(550)).toBe('9:10')
     expect(getMonthCsvFileName('2026-11')).toBe('anwesenheit_monat_2026-11.csv')
+  })
+})
+
+describe('former employees and sorting', () => {
+  const FORMER = '33333333-3333-4333-8333-333333333333'
+
+  it('keeps events of an employee outside the roster as a row and in the CSV', () => {
+    const rows = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, '2026-12-14', new Date(), { known: new Map([[FORMER, 'Carl Ehemalig']]) })
+    expect(rows.map((r) => r.name)).toContain('Carl Ehemalig')
+    const csv = buildMonthCsvRows(rows, { header: ['M'], total: 'Summe', incomplete: 'U' })
+    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
+    const unnamed = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, '2026-12-14', new Date(), { unknown: 'Ehemalig' })
+    expect(unnamed.find((r) => r.employeeId === FORMER)?.name).toBe('Ehemalig')
+  })
+
+  it('sorts by numeric value, not by formatted text', () => {
+    const rows = buildMonthRows([...fullDay(ANNA, '2026-11-03'), event(BERND, 'CLOCK_IN', '2026-11-03T07:00:00Z'), event(BERND, 'CLOCK_OUT', '2026-11-03T08:00:00Z')], names, ZONE, '2026-12-14')
+    expect(sortMonthRows(rows, 'workMinutes', 'asc').map((r) => r.name)).toEqual(['Bernd Mechaniker', 'Anna Leiter'])
+    expect(sortMonthRows(rows, 'workMinutes', 'desc').map((r) => r.name)).toEqual(['Anna Leiter', 'Bernd Mechaniker'])
   })
 })

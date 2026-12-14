@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import { toast } from 'sonner'
 
+import { useEmployees } from '@/api/employees'
 import { useHrAttendance } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -22,6 +22,7 @@ import {
   buildMonthRows,
   formatHoursMinutes,
   getMonthCsvFileName,
+  sortMonthRows,
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
 import { useSearchParamValue } from '@/pages/hr/clock-url-state'
@@ -94,8 +95,8 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
         ),
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
-      minutes('pauseMinutes', t('clock.summary.pause')),
-      minutes('doctorMinutes', t('clock.summary.doctor')),
+      minutes('pauseMinutes', t('clock.summary.pause'), 'details'),
+      minutes('doctorMinutes', t('clock.summary.doctor'), 'details'),
       count('workDays', t('clock.month.workDays')),
       {
         id: 'incompleteDays',
@@ -127,11 +128,18 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
   const { data: events = [], isLoading, error } = useHrAttendance(from, to)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
-  useEffect(() => {
-    if (error) toast.error(getErrorMessage(error, t('clock.toast.loadAttendanceFailed')))
-  }, [error, t])
+  const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
+  const knownNames = useMemo(() => new Map((allEmployees?.data ?? []).map((employee) => [employee.id, employee.name])), [allEmployees])
+  const unknownName = t('clock.month.unknownEmployee')
 
-  const rows = useMemo(() => buildMonthRows(events, employeeNames, timezone, today), [events, employeeNames, timezone, today])
+  const rows = useMemo(
+    () => sortMonthRows(
+      buildMonthRows(events, employeeNames, timezone, today, new Date(), { known: knownNames, unknown: unknownName }),
+      queryParams.sortField,
+      queryParams.sortDirection,
+    ),
+    [events, employeeNames, timezone, today, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
+  )
   const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
   const columns = useMonthColumns(t, onOpenDay, firstDayOf)
   const pageCount = Math.max(1, Math.ceil(rows.length / queryParams.pageSize))
@@ -171,7 +179,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         </Alert>
       ) : null}
 
-      <DataTable
+      {error ? null : <DataTable
         columns={columns}
         data={pagedRows}
         pageCount={pageCount}
@@ -180,7 +188,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         enableCsvExport={false}
         setPagination={setPagination}
         {...tableState}
-      />
+      />}
     </section>
   )
 }

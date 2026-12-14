@@ -76,9 +76,14 @@ export function buildMonthRows(
   timezone: string,
   today: string,
   now: Date = new Date(),
+  names: { known?: ReadonlyMap<string, string>; unknown?: string } = {},
 ): MonthEmployeeRow[] {
   const effective = events.filter((event) => !event.voided)
-  return [...employees.entries()]
+  const roster = new Map(employees)
+  for (const event of effective) {
+    if (!roster.has(event.employeeId)) roster.set(event.employeeId, names.known?.get(event.employeeId) ?? names.unknown ?? event.employeeId)
+  }
+  return [...roster.entries()]
     .map(([employeeId, name]) => {
       const own = effective.filter((event) => event.employeeId === employeeId)
       const days = [...groupByDay(own, timezone).entries()]
@@ -145,4 +150,28 @@ export function buildMonthCsvRows(rows: readonly MonthEmployeeRow[], labels: Mon
 /** `anwesenheit_monat_2026-11.csv` */
 export function getMonthCsvFileName(month: string): string {
   return `anwesenheit_monat_${month}.csv`
+}
+
+const SORT_VALUE: Record<string, (row: MonthEmployeeRow) => number | string> = {
+  name: (row) => row.name,
+  workMinutes: (row) => row.workMinutes,
+  pauseMinutes: (row) => row.pauseMinutes,
+  doctorMinutes: (row) => row.doctorMinutes,
+  workDays: (row) => row.workDays,
+  incompleteDays: (row) => row.incompleteDays,
+  autoClosedCount: (row) => row.autoClosedCount,
+  correctionCount: (row) => row.correctionCount,
+}
+
+/** Sorts by a column id on the numeric/raw values (not the formatted strings); unknown ids keep the order. */
+export function sortMonthRows(rows: readonly MonthEmployeeRow[], field: string | undefined, direction: 'asc' | 'desc' | undefined): MonthEmployeeRow[] {
+  const value = field ? SORT_VALUE[field] : undefined
+  if (!value) return [...rows]
+  const factor = direction === 'desc' ? -1 : 1
+  return [...rows].sort((a, b) => {
+    const left = value(a)
+    const right = value(b)
+    const order = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right))
+    return factor * order
+  })
 }

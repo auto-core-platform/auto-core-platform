@@ -36,6 +36,16 @@ const EVENTS = [
   event('b2', BERND.id, 'CLOCK_OUT', 3, '16:00', { source: 'AUTO_SHIFT_CLOSE', needsReview: true }),
 ]
 
+function collectErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    const isResourceNoise = message.text().includes('Failed to load resource')
+    if (message.type() === 'error' && !isResourceNoise) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  return errors
+}
+
 async function mockHr(page: Page, { events = EVENTS, fail = false, ranges = [] as string[] } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
@@ -68,6 +78,7 @@ for (const width of [1280, 375]) {
 
     test('WHEN Vormonat is clicked THEN totals per employee and incomplete days show', async ({ page }, testInfo) => {
       const ranges: string[] = []
+      const errors = collectErrors(page)
       await mockHr(page, { ranges })
       await new AutoCorePage(page, '').navigate('/hr/clock')
       await page.getByRole('button', { name: 'Monat', exact: true }).click()
@@ -79,6 +90,7 @@ for (const width of [1280, 375]) {
       await expect(page.getByTestId('month-incomplete')).toHaveCount(1)
       expect(ranges.some((range) => range.startsWith(`${prevMonth}-01..${prevMonth}-`))).toBe(true)
       await expectNoPageScroll(page)
+      expect(errors).toEqual([])
       await testInfo.attach(`hr-clock-month-previous-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
 
@@ -102,6 +114,7 @@ for (const width of [1280, 375]) {
 }
 
 test('WHEN exporting THEN the CSV has employee, date, times and totals', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
   await mockHr(page)
   await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
   await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('Anna Leiter').first()).toBeVisible()
@@ -112,6 +125,7 @@ test('WHEN exporting THEN the CSV has employee, date, times and totals', async (
   for await (const chunk of stream) chunks.push(Buffer.from(chunk))
   const csv = Buffer.concat(chunks).toString('utf8')
   expect(csv).toContain(`Anna Leiter;${prevMonth}-03;07:20;17:00;9:10;0:30;0:00`)
+  expect(errors).toEqual([])
   expect(csv).toContain('Anna Leiter;Summe;;;17:10;0:30;0:00')
   await testInfo.attach('hr-clock-month-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
