@@ -388,6 +388,9 @@ export type VehicleSaleTradeInPurchase = {
   purchase_price: string | number
 }
 
+export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
+  Pick<VehicleStockDetail, 'first_registration_date' | 'co2_wltp_g_km' | 'co2_nedc_g_km' | 'typenschein_no' | 'nova_class'>
+
 export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFields> & SaleWarrantyResponseFields & {
   id: string
   sale_number: string
@@ -401,6 +404,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   margin_vat_preview?: string | number
   amount_due_preview?: string | number
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
+  vehicle?: VehicleSaleVehicle | null
   invoice?: { id: string; invoice_number: string | null; tax_mode: string }
   customer?: {
     id: string
