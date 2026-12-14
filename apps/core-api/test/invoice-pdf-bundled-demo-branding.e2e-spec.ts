@@ -108,7 +108,7 @@ describe('PDFs with the bundled demo branding of the UI-Audit seed (e2e)', () =>
 
   it('generates the credit note PDF automatically on finalize', async () => {
     const invoiceId = await issueInvoice();
-    const invoice = await prisma.invoice.findUniqueOrThrow({
+    const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
       select: { date: true },
     });
@@ -127,7 +127,7 @@ describe('PDFs with the bundled demo branding of the UI-Audit seed (e2e)', () =>
       .send({ expectedVersion: 1, idempotencyKey: 'aut2294-cn' })
       .expect(201);
 
-    const stored = await prisma.creditNote.findUniqueOrThrow({
+    const stored = await prisma.creditNote.findFirstOrThrow({
       where: { id: draft.body.id },
       select: { pdf_generated_at: true, pdf_generation_error: true },
     });
