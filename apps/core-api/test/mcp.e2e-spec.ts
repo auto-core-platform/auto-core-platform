@@ -411,6 +411,10 @@ describe('MCP server (e2e)', () => {
     const searchToken = `McpE2e${Date.now()}`;
     const customer = await prismaA.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantA,
         first_name: 'Mcp',
         last_name: searchToken,
@@ -635,6 +639,10 @@ describe('MCP server (e2e)', () => {
   async function createDraftVehicle(prefix: string): Promise<DraftVehicle> {
     const customer = await prismaA.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantA,
         first_name: 'MCP',
         last_name: `${prefix}-${Date.now()}`,
@@ -2382,6 +2390,10 @@ describe('MCP server (e2e)', () => {
     const prismaB = createTenantAwarePrisma(prisma, tenantB);
     const tenantBCustomer = await prismaB.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantB,
         first_name: 'Cross',
         last_name: `Tenant-${Date.now()}`,
@@ -3505,6 +3517,10 @@ describe('MCP server (e2e)', () => {
 
       const customer = await prismaA.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           tenant_id: tenantA,
           first_name: 'History',
           last_name: historyToken,
@@ -3592,6 +3608,10 @@ describe('MCP server (e2e)', () => {
       const siteIdB = await resolveTestMainSiteId(prisma, tenantB);
       const customerB = await prismaB.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           tenant_id: tenantB,
           first_name: 'Other',
           last_name: `Tenant${historyToken}`,
@@ -6003,6 +6023,10 @@ describe('MCP server (e2e)', () => {
       const foreignOrderId = await inTenant(tenantB, async () => {
         const customer = await prisma.customer.create({
           data: {
+            address_street: 'Teststraße 1',
+            address_zip: '1010',
+            address_city: 'Wien',
+            address_country: 'AT',
             tenant_id: tenantB,
             first_name: 'Foreign',
             last_name: 'Order',

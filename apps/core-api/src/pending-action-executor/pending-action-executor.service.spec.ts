@@ -285,6 +285,7 @@ describe('PendingActionExecutorService', () => {
         purpose: 'CUSTOMER_REPAIR',
       }),
       'site-1',
+      false,
     );
   });
 

@@ -332,6 +332,10 @@ describe('Registration document intake (e2e)', () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const customer = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'pilot',
         last_name: 'customer',
@@ -513,6 +517,10 @@ describe('Registration document intake (e2e)', () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const holder = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'pilot',
         last_name: 'customer',
@@ -563,6 +571,10 @@ describe('Registration document intake (e2e)', () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const previousOwner = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'other',
         last_name: 'owner',
@@ -571,6 +583,10 @@ describe('Registration document intake (e2e)', () => {
     });
     const holder = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'pilot',
         last_name: 'customer',
@@ -579,6 +595,10 @@ describe('Registration document intake (e2e)', () => {
     });
     const decoy = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'decoy',
         last_name: 'customer',

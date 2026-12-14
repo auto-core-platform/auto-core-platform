@@ -293,6 +293,7 @@ export async function executeCreateWorkshopOrder(
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
   expectedSiteId?: string,
   omitIntakeValues = false,
+  requireCompleteCustomer = true,
 ): Promise<WorkshopOrderWithRelations> {
   const tenantId = await services.tenantContext.getTenantId();
   const siteId = await authorizeAndResolveCreateSite(
@@ -309,8 +310,8 @@ export async function executeCreateWorkshopOrder(
     tenantId,
     dto,
     purpose,
-    // Online-booking accept does not ask for it: a public booking brings no address.
-    true,
+    // Partner/MCP proposals pass false: a public booking brings no address.
+    requireCompleteCustomer,
   );
 
   const billToCustomerId = await resolveCreateBillToCustomerId(
