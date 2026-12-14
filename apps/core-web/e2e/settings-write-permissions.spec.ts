@@ -7,9 +7,9 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 
 type Role = 'ACCOUNTING' | 'ADMIN' | 'SALES';
 
-const GATED_ROUTES = ['brands', 'bays', 'hours', 'labor', 'locations'];
-// Every API the five gated tabs read on open; a role without the read permission must never request them.
-const GATED_API = /\/api\/(brands|bays|labor|workshop\/(settings|holidays)|inventory\/locations)/;
+const GATED_ROUTES = ['brands', 'employees', 'bays', 'hours', 'labor', 'locations'];
+// Every API the six gated tabs read on open; a role without the read permission must never request them.
+const GATED_API = /\/api\/(brands|employees|bays|labor|workshop\/(settings|holidays)|inventory\/locations)/;
 
 const OPENING_HOURS = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -90,7 +90,7 @@ async function openAs(page: Page, role: Role, path: string, gatedRequests?: stri
 
 
 test.describe('Settings tabs follow read and write permissions (AUT-2142)', () => {
-  test('ACCOUNTING sees none of the five tabs, requests none of their data and is sent back to the overview', async ({ page }, testInfo) => {
+  test('ACCOUNTING sees none of the six tabs, requests none of their data and is sent back to the overview', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     const gatedRequests: string[] = [];
     await openAs(page, 'ACCOUNTING', '/settings', gatedRequests);
