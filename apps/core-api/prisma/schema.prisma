@@ -61,6 +61,8 @@ model Tenant {
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
   public_api_write_enabled  Boolean                      @default(false)
+  /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
+  leave_requires_approval   Boolean                      @default(false)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -4872,6 +4874,10 @@ model EmployeeWorkScheduleDay {
 enum LeaveRequestStatus {
   BOOKED
   CANCELLED
+  /// AUT-1425: self-booked while the tenant requires approval; not yet confirmed.
+  REQUESTED
+  /// AUT-1425: declined by OWNER/ADMIN (reject_reason).
+  REJECTED
 }
 
 model EmployeeLeaveBalance {
@@ -4904,6 +4910,11 @@ model LeaveRequest {
   minutes_charged    Int
   note               String?
   cancel_reason      String?
+  /// AUT-1425 reason given when an approval request is rejected.
+  reject_reason      String?
+  /// AUT-1425 approve/reject audit trail.
+  decided_by_user_id String?
+  decided_at         DateTime?
   created_by_user_id String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -4911,6 +4922,7 @@ model LeaveRequest {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, start_on])
+  @@index([tenant_id, status])
   @@map("leave_requests")
 }
 

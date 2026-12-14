@@ -60,6 +60,8 @@ export const hrKeys = {
   myLeave: (year: number) => [...hrKeys.all, 'me-leave', year] as const,
   leave: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'leave', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  pendingLeave: () => [...hrKeys.all, 'leave-pending'] as const,
+  leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string) =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
@@ -207,6 +209,56 @@ export function useTeamLeave(from = '', to = '', employeeId?: string) {
       const response = await fetchWithAuth(withQuery(`${HR_API}/leave`, params))
       return parseHrResponse<LeaveRequest[]>(response)
     },
+  })
+}
+
+export type LeaveSettings = components['schemas']['LeaveSettingsDto']
+
+/** Open leave requests (OWNER/ADMIN only: enable only for managers). */
+export function usePendingLeave(enabled: boolean) {
+  return useQuery<LeaveRequest[], HrApiError>({
+    queryKey: hrKeys.pendingLeave(),
+    enabled,
+    queryFn: async () => parseHrResponse<LeaveRequest[]>(await fetchWithAuth(`${HR_API}/leave/pending`)),
+  })
+}
+
+export function useLeaveSettings(enabled: boolean) {
+  return useQuery<LeaveSettings, HrApiError>({
+    queryKey: hrKeys.leaveSettings(),
+    enabled,
+    queryFn: async () => parseHrResponse<LeaveSettings>(await fetchWithAuth(`${HR_API}/leave/settings`)),
+  })
+}
+
+export function useUpdateLeaveSettings() {
+  const queryClient = useQueryClient()
+  return useMutation<LeaveSettings, HrApiError, LeaveSettings>({
+    mutationFn: async (data) => {
+      const response = await fetchWithAuth(`${HR_API}/leave/settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      return parseHrResponse<LeaveSettings>(response)
+    },
+    onSuccess: () => invalidateLeaveQueries(queryClient),
+  })
+}
+
+export function useDecideLeave() {
+  const queryClient = useQueryClient()
+  return useMutation<LeaveRequest, HrApiError, { id: string; decision: 'approve' } | { id: string; decision: 'reject'; reason: string }>({
+    mutationFn: async (input) => {
+      const response = await fetchWithAuth(`${HR_API}/leave/${input.id}/${input.decision}`, {
+        method: 'POST',
+        ...(input.decision === 'reject'
+          ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: input.reason }) }
+          : {}),
+      })
+      return parseHrResponse<LeaveRequest>(response)
+    },
+    onSuccess: () => invalidateLeaveQueries(queryClient),
   })
 }
 

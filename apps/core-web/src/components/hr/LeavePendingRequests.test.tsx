@@ -1,0 +1,87 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { LeavePendingRequests } from './LeavePendingRequests'
+
+registerGermanUiForTests()
+
+const mocks = vi.hoisted(() => ({
+  usePendingLeave: vi.fn(),
+  useLeaveSettings: vi.fn(),
+  useUpdateLeaveSettings: vi.fn(),
+  useDecideLeave: vi.fn(),
+}))
+
+vi.mock('@/api/hr', () => mocks)
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+
+const request = {
+  id: 'leave-1',
+  employeeId: 'emp-1',
+  startOn: '2099-12-09',
+  endOn: '2099-12-11',
+  status: 'REQUESTED',
+  minutesCharged: 1440,
+  note: 'Familie',
+  employee: { id: 'emp-1', name: 'Sabine Verkauf', role: 'SALES' },
+}
+
+describe('LeavePendingRequests', () => {
+  const decide = vi.fn()
+  const updateSettings = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    decide.mockResolvedValue({})
+    updateSettings.mockResolvedValue({ requiresApproval: true })
+    mocks.usePendingLeave.mockReturnValue({ data: [request] })
+    mocks.useLeaveSettings.mockReturnValue({ data: { requiresApproval: true }, isLoading: false })
+    mocks.useUpdateLeaveSettings.mockReturnValue({ mutateAsync: updateSettings, isPending: false })
+    mocks.useDecideLeave.mockReturnValue({ mutateAsync: decide, isPending: false })
+  })
+  afterEach(cleanup)
+
+  it('lists open requests with a count and approves one', async () => {
+    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    expect(screen.getByRole('heading', { name: '1 offener Antrag' })).toBeTruthy()
+    const row = screen.getByTestId('leave-pending-leave-1')
+    expect(within(row).getByText('Sabine Verkauf')).toBeTruthy()
+    fireEvent.click(within(row).getByRole('button', { name: 'Genehmigen' }))
+    await waitFor(() => expect(decide).toHaveBeenCalledWith({ id: 'leave-1', decision: 'approve' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Antrag genehmigt'))
+  })
+
+  it('requires a reason to reject and sends it', async () => {
+    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
+    const confirm = screen.getAllByRole('button', { name: 'Ablehnen' }).at(-1) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: '  Besetzung Werkstatt ' } })
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(decide).toHaveBeenCalledWith({ id: 'leave-1', decision: 'reject', reason: 'Besetzung Werkstatt' }),
+    )
+  })
+
+  it('shows an empty state without open requests', () => {
+    mocks.usePendingLeave.mockReturnValue({ data: [] })
+    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    expect(screen.getByTestId('leave-pending-empty').textContent).toBe('Keine offenen Anträge.')
+  })
+
+  it('toasts the server message when the decision fails', async () => {
+    decide.mockRejectedValue(new Error('boom'))
+    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Genehmigen' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Entscheidung fehlgeschlagen'))
+  })
+
+  it('saves the tenant setting from the checkbox', async () => {
+    render(<LeavePendingRequests averageWorkdayMinutes={() => 480} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Urlaub braucht Freigabe' }))
+    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ requiresApproval: false }))
+  })
+})

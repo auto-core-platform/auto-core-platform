@@ -787,6 +787,8 @@
   "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
   "SITE_CODE_TAKEN": "Dieser Standortcode ist bereits vergeben.",
   "SITE_DEACTIVATION_BLOCKED": "Deaktivieren nicht möglich: offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge vorhanden.",
+  "LEAVE_NOT_PENDING": "Antrag wurde bereits entschieden.",
+  "LEAVE_REJECT_REASON_REQUIRED": "Bitte einen Grund angeben.",
   "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
   "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
   "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, {{pickable}} verfügbar.",
