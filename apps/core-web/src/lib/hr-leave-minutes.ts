@@ -41,13 +41,24 @@ export function daysToMinutes(days: number, avgMinutesPerWorkday: number): numbe
   return Math.round(days * avgMinutesPerWorkday)
 }
 
-type ScheduleQueryLike = { isSuccess?: boolean; data?: { current: { days: WorkScheduleDayLike[] } | null } }
+type ScheduleVersionLike = { days: WorkScheduleDayLike[]; effectiveFrom?: string }
+type ScheduleQueryLike = {
+  isSuccess?: boolean
+  data?: { current: ScheduleVersionLike | null; history?: ScheduleVersionLike[] }
+}
+
+/** Current version, else the earliest future version (hire date ahead), else null. */
+function applicableScheduleVersion(data: NonNullable<ScheduleQueryLike['data']>): ScheduleVersionLike | null {
+  if (data.current) return data.current
+  const upcoming = [...(data.history ?? [])].sort((a, b) => (a.effectiveFrom ?? '').localeCompare(b.effectiveFrom ?? ''))
+  return upcoming[0] ?? null
+}
 
 /** Average workday of a loaded schedule; `whileLoading` (default 0 = unknown) until it is loaded, so no number is based on a guess. */
 export function scheduleAverageWorkdayMinutes(schedule: ScheduleQueryLike, whileLoading = 0): number {
   if (!schedule.isSuccess) return whileLoading
-  const current = schedule.data?.current
-  return current ? averageExpectedMinutesPerWorkday(current.days) : FALLBACK_AVG_WORKDAY_MINUTES
+  const version = schedule.data ? applicableScheduleVersion(schedule.data) : null
+  return version ? averageExpectedMinutesPerWorkday(version.days) : FALLBACK_AVG_WORKDAY_MINUTES
 }
 
 /** Leave minutes as working days (one decimal), or null when the average workday is unknown. */
