@@ -38,6 +38,12 @@ export type TeamLeaveCellProps = {
 const REQUESTED_HATCH =
   'bg-[repeating-linear-gradient(135deg,transparent_0_4px,hsl(var(--info)/0.25)_4px_8px)]'
 
+/** Open requests read "Beantragt"; decided bookings show the short leave-type label. */
+function useBookingShortLabel(booking: LeaveRequest): string {
+  const { t } = useTranslation('hr')
+  return booking.status === 'REQUESTED' ? t('leave.status.REQUESTED') : t(leaveTypeShortKey(booking.leaveType))
+}
+
 function useBookingStatusLabel(booking: LeaveRequest): string {
   const { t } = useTranslation('hr')
   const typeLabel = t(leaveTypeLabelKey(booking.leaveType))
@@ -53,6 +59,7 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
   const statusLabel = useBookingStatusLabel(booking)
+  const shortLabel = useBookingShortLabel(booking)
   return (
     <button
       type='button'
@@ -78,7 +85,7 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
           className='pointer-events-none absolute left-0 top-1/2 z-[1] -translate-y-1/2 truncate px-1 text-xs font-medium'
           style={{ width: `${bar.span * 100}%` }}
         >
-          {t(leaveTypeShortKey(booking.leaveType))}
+          {shortLabel}
         </span>
       )}
     </button>
@@ -93,6 +100,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
   const statusLabel = useBookingStatusLabel(booking)
+  const shortLabel = useBookingShortLabel(booking)
   return (
     <button
       type='button'
@@ -114,7 +122,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
           booking.status === 'REQUESTED' && REQUESTED_HATCH,
         )}
       >
-        {t(leaveTypeShortKey(booking.leaveType))}
+        {shortLabel}
       </span>
     </button>
   )
