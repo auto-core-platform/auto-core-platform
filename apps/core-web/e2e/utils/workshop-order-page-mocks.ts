@@ -25,5 +25,7 @@ export async function mockWorkshopOrderPage(page: Page, id: string, orderNumber:
   await mockJson(page, `/api/workshop/orders/${id}/communications`, { data: [] })
   await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })
   await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', [])
+  await mockJson(page, '/api/inventory', { data: [] })
   await mockJson(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
 }
