@@ -277,9 +277,8 @@
     },
     "month": {
       "title": "Monatsauswertung",
-      "description": "Summen je Mitarbeiter für die Lohnverrechnung.",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "hint": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jeden Tag je Mitarbeiter mit Summenzeile.",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jeden Tag je Mitarbeiter mit Summenzeile.",
       "export": "CSV exportieren",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",

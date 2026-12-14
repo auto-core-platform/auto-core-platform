@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView, type AttendanceView } from './clock-url-state'
+import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +31,7 @@ import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -38,7 +39,6 @@ import { getAttendanceCsvFileName } from './attendance-csv-file-name'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { DayStepper } from '@/components/ui/day-stepper'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -383,26 +383,6 @@ function ManagerAttendanceSection({
 
       <AttendanceEntryDialog target={entryTarget} timezone={timezone} onClose={() => setEntryTarget(null)} />
     </section>
-  )
-}
-
-function AttendanceViewSwitch({ view, onChange, t }: { view: AttendanceView; onChange: (view: AttendanceView) => void; t: TFunction<'hr'> }) {
-  return (
-    <div role='group' aria-label={t('clock.view.label')} className='flex gap-2'>
-      {([['day', t('clock.view.day')], ['month', t('clock.view.month')]] as const).map(([option, label]) => (
-        <Button
-          key={option}
-          type='button'
-          size='sm'
-          className='min-h-11'
-          variant={view === option ? 'default' : 'outline'}
-          aria-pressed={view === option}
-          onClick={() => onChange(option)}
-        >
-          {label}
-        </Button>
-      ))}
-    </div>
   )
 }
 

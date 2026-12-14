@@ -152,9 +152,8 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         <div>
           <div className='flex items-center gap-2'>
             <h2 id='month-attendance-heading' className='text-lg font-semibold'>{t('clock.month.title')}</h2>
-            <InfoHint label={t('clock.month.hintLabel')}>{t('clock.month.hint')}</InfoHint>
+            <InfoHint label={t('clock.month.hintLabel')}>{t('clock.month.info')}</InfoHint>
           </div>
-          <p className='text-sm text-muted-foreground'>{t('clock.month.description')}</p>
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
           <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
