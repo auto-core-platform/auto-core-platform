@@ -26,9 +26,12 @@ const ROUTES: ReadonlyArray<[string, PermissionId]> = [
   ['/api/vehicle-stock', 'vehicle_stock.read'],
   ['/api/vehicle-stock/reports/stock-age', 'vehicle_stock.report.read'],
   ['/api/vehicle-stock/gewaehrleistung-due', 'vehicle_stock.gewaehrleistung.read'],
+  ['/vehicle-stock/purchases/new', 'vehicle_purchase.create'],
+  ['/vehicle-stock/sales/new', 'vehicle_sale.create'],
+  ['/vehicle-stock/:id/listing', 'vehicle_stock.listing.read'],
 ]
 
-describe('vehicle stock routes (AUT-1776)', () => {
+describe('vehicle stock routes (AUT-1776, AUT-2355)', () => {
   it.each(ROUTES)('never requests %s for ACCOUNTING', (path, permission) => {
     mocks.request.mockClear()
     mocks.access = accessForRole('ACCOUNTING')

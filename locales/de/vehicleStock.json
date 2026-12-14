@@ -228,6 +228,9 @@
     "title": "Fahrzeugverkauf",
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
+    "backToInvoiceAria": "Zurück zur Rechnung",
+    "backGenericAria": "Zurück",
+    "vinLine": "FIN: {{vin}}",
     "viewStock": "Bestand anzeigen",
     "unsupportedRole": {
       "title": "Verkauf nicht möglich",

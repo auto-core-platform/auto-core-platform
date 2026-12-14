@@ -11,7 +11,7 @@ const GATED_ROUTE_MARKERS: Array<{ marker: string; layoutNamespaces: string[] }>
   { marker: `path={APP_ROUTE_PATHS.tyreStorage}`, layoutNamespaces: ['inventory'] },
   { marker: `path={APP_ROUTE_PATHS.workshopKpiReports}`, layoutNamespaces: ['reports'] },
   { marker: `path={APP_ROUTE_PATHS.settings}`, layoutNamespaces: ['settings'] },
-  { marker: `path={APP_ROUTE_PATHS.vehicleStock}`, layoutNamespaces: ['vehicleStock'] },
+  { marker: `path={APP_ROUTE_PATHS.vehicleStock}`, layoutNamespaces: ['vehicleStock', 'vehicles'] },
   { marker: `path={APP_ROUTE_PATHS.purchaseBills}`, layoutNamespaces: ['finance'] },
   { marker: `path={APP_ROUTE_PATHS.salesInvoiceDetail}`, layoutNamespaces: ['sales', 'finance'] },
 ]

@@ -228,6 +228,9 @@
     "title": "Vehicle sale",
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
+    "backToInvoiceAria": "Back to invoice",
+    "backGenericAria": "Back",
+    "vinLine": "VIN: {{vin}}",
     "viewStock": "View stock",
     "unsupportedRole": {
       "title": "Sale not possible",
