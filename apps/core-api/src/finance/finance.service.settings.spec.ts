@@ -316,8 +316,8 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
       const { service, mocks } = withSequence(5);
       mocks.invoiceSequence.updateMany.mockResolvedValue({ count: 0 });
       mocks.invoiceSequence.findFirst
-        .mockResolvedValueOnce({ current: 5 })
-        .mockResolvedValue({ current: 8 });
+        .mockResolvedValueOnce({ id: 's1', current: 5 })
+        .mockResolvedValue({ id: 's1', current: 8 });
       await expect(
         service.updateSettings({ next_invoice_number: 6 }),
       ).rejects.toMatchObject({

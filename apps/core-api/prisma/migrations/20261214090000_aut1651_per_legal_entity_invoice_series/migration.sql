@@ -52,4 +52,4 @@ CREATE UNIQUE INDEX "legal_entity_finance_settings_tenant_id_legal_entity_id_key
 CREATE UNIQUE INDEX "legal_entity_finance_settings_tenant_id_invoice_prefix_key" ON "legal_entity_finance_settings"("tenant_id", "invoice_prefix");
 
 ALTER TABLE "legal_entity_finance_settings" ADD CONSTRAINT "legal_entity_finance_settings_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "legal_entity_finance_settings" ADD CONSTRAINT "legal_entity_finance_settings_tenant_id_legal_entity_id_fkey" FOREIGN KEY ("tenant_id", "legal_entity_id") REFERENCES "legal_entities"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "legal_entity_finance_settings" ADD CONSTRAINT "legal_entity_finance_settings_tenant_id_legal_entity_id_fkey" FOREIGN KEY ("tenant_id", "legal_entity_id") REFERENCES "legal_entities"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;

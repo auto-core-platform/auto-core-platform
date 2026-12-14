@@ -4516,7 +4516,7 @@ model LegalEntityFinanceSettings {
   tenant_id           String
   tenant              Tenant      @relation(fields: [tenant_id], references: [id])
   legal_entity_id     String
-  legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
   invoice_prefix      String      @default("RE-{YYYY}-")
   next_invoice_number Int         @default(1)
   lock_date           DateTime?
