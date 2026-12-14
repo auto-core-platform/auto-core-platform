@@ -976,6 +976,7 @@
         "title": "Safety notice",
         "belowWinter": "Tread below {{value}} mm: not a winter tyre in Austria",
         "belowLegal": "Tread below the legal minimum",
+        "urgent": "Condition urgent: check tyres",
         "tooOld": "Tyre age over the limit",
         "values": "Lowest tread {{tread}} mm",
         "age": "Tyre age {{count}} months",

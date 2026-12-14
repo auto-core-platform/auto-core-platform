@@ -8,7 +8,8 @@ import type { TyreOutboundWarning } from './tyre-outbound-warning'
 function findings(warning: TyreOutboundWarning, t: TFunction<['inventory']>): string[] {
   const lines: string[] = []
   if (warning.belowLegal) lines.push(t('inventory:tyreStorage.actionDialog.outboundWarning.belowLegal'))
-  else if (warning.belowWinter) lines.push(t('inventory:tyreStorage.actionDialog.outboundWarning.belowWinter', { value: formatNumber(4) }))
+  else if (warning.belowWinter) lines.push(t('inventory:tyreStorage.actionDialog.outboundWarning.belowWinter', { value: formatNumber(warning.winterLimitMm) }))
+  if (warning.urgentOther) lines.push(t('inventory:tyreStorage.actionDialog.outboundWarning.urgent'))
   lines.push(t('inventory:tyreStorage.actionDialog.outboundWarning.values', { tread: formatNumber(warning.minTreadMm) }))
   if (warning.tooOld) lines.push(warning.ageMonths === null ? t('inventory:tyreStorage.actionDialog.outboundWarning.tooOld') : t('inventory:tyreStorage.actionDialog.outboundWarning.age', { count: warning.ageMonths }))
   return lines

@@ -976,6 +976,7 @@
         "title": "Sicherheitshinweis",
         "belowWinter": "Profil unter {{value}} mm: kein Winterreifen in Österreich",
         "belowLegal": "Profil unter dem gesetzlichen Minimum",
+        "urgent": "Zustand dringend: Reifen prüfen",
         "tooOld": "Reifenalter über der Grenze",
         "values": "Niedrigste Profiltiefe {{tread}} mm",
         "age": "Reifenalter {{count}} Monate",

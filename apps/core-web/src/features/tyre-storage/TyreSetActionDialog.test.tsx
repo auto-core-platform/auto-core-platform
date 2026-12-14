@@ -82,7 +82,7 @@ function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'i
 
 describe('TyreSetActionDialog', () => {
   describe('safety warning on Auslagern (AUT-2313)', () => {
-    const warning: TyreOutboundWarning = { minTreadMm: 3.6, ageMonths: 115, belowWinter: true, belowLegal: false, tooOld: true }
+    const warning: TyreOutboundWarning = { minTreadMm: 3.6, ageMonths: 115, belowWinter: true, winterLimitMm: 4, urgentOther: false, belowLegal: false, tooOld: true }
 
     it('shows tread and age and still confirms with the decision noted on the event', async () => {
       const close = renderDialog('check-out', 'vehicle-1', warning)
@@ -96,6 +96,15 @@ describe('TyreSetActionDialog', () => {
         note: expect.stringMatching(/^Kunde wartet · Trotz Warnung ausgegeben \(.*3,6 mm.*115 Monate.*\)$/),
       }) }))
       expect(close).toHaveBeenCalledWith(false)
+    })
+
+    it('names the profile limit and the urgent state', async () => {
+      renderDialog('check-out', 'vehicle-1', { ...warning, winterLimitMm: 6, belowWinter: false, urgentOther: true })
+      const notice = await screen.findByTestId('tyre-outbound-warning')
+      expect(notice).toHaveTextContent('Zustand dringend: Reifen prüfen')
+      cleanup()
+      renderDialog('check-out', 'vehicle-1', { ...warning, winterLimitMm: 6 })
+      expect(await screen.findByTestId('tyre-outbound-warning')).toHaveTextContent('Profil unter 6 mm: kein Winterreifen')
     })
 
     it('keeps the dialog unchanged without a warning', async () => {

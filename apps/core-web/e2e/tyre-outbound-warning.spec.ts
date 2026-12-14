@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { trackFlowErrors } from './helpers/flow-errors'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { createMockListResponse } from './utils/mock-factories'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 
 const warning = deInventory.tyreStorage.actionDialog.outboundWarning
@@ -61,7 +62,7 @@ async function openCheckOut(page: Page, id: string) {
 test.describe('AUT-2313 Warnung beim Auslagern', () => {
   for (const width of [1280, 375]) {
     test(`WHEN a winter set with 3.6 mm and DOT 115 months is released THEN the warning shows the values and confirming is noted (de, ${width})`, async ({ page }, testInfo) => {
-      const flowErrors = trackFlowErrors(page)
+      const flowErrors = collectFlowErrors(page)
       const writes = await mockSet(page, WINTER_ID)
       await page.setViewportSize({ width, height: 900 })
       await openCheckOut(page, WINTER_ID)
@@ -70,21 +71,23 @@ test.describe('AUT-2313 Warnung beim Auslagern', () => {
       await expect(notice).toContainText('3,6 mm')
       await expect(notice).toContainText('115')
       await testInfo.attach(`aut-2313-outbound-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      await page.getByRole('button', { name: 'Bestätigen' }).click()
+      await page.getByRole('button', { name: deCommon.actions.confirm }).click()
       await expect.poll(() => writes.length).toBe(1)
       expect(JSON.stringify(writes[0])).toContain('Trotz Warnung ausgegeben')
-      expect(flowErrors.consoleErrors).toEqual([])
+      expect(flowErrors).toEqual([])
     })
   }
 
   test('WHEN a healthy set with 5.5 mm is released THEN no warning is shown and the note stays empty (de, 1280)', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
     const writes = await mockSet(page, SUMMER_ID)
     await page.setViewportSize({ width: 1280, height: 900 })
     await openCheckOut(page, SUMMER_ID)
     await expect(page.getByTestId('tyre-outbound-warning')).toHaveCount(0)
     await testInfo.attach('aut-2313-outbound-no-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    await page.getByRole('button', { name: 'Bestätigen' }).click()
+    await page.getByRole('button', { name: deCommon.actions.confirm }).click()
     await expect.poll(() => writes.length).toBe(1)
     expect(JSON.stringify(writes[0])).not.toContain('Warnung')
+    expect(flowErrors).toEqual([])
   })
 })

@@ -8,6 +8,10 @@ export type TyreOutboundWarning = {
   /** Oldest tyre of the set in months, when a DOT age is known. */
   ageMonths: number | null
   belowWinter: boolean
+  /** Winter limit of the flagged wheels' profile (4-6 mm), as the report shows it. */
+  winterLimitMm: number
+  /** Red state without a tread or age finding, e.g. DE winter tyre marked only M+S. */
+  urgentOther: boolean
   belowLegal: boolean
   tooOld: boolean
 }
@@ -15,11 +19,21 @@ export type TyreOutboundWarning = {
 /** Same reason codes as the report (Gutachten) and the recorded data on the detail page. */
 function reasons(evaluations: Evaluation[]) {
   const codes = new Set(evaluations.flatMap((evaluation) => evaluation.reasonCodes))
+  const belowLegal = codes.has('TREAD_BELOW_LEGAL_MINIMUM')
+  const belowWinter = codes.has('AT_WINTER_TREAD_INSUFFICIENT')
   return {
-    belowLegal: codes.has('TREAD_BELOW_LEGAL_MINIMUM'),
-    belowWinter: codes.has('AT_WINTER_TREAD_INSUFFICIENT'),
+    belowLegal,
+    belowWinter,
     tooOld: codes.has('DOT_REPLACEMENT_RECOMMENDED') || codes.has('DOT_LEGACY_OVER_20_YEARS'),
+    urgentOther: !belowLegal && !belowWinter && evaluations.some((evaluation) => evaluation.status === 'URGENT'),
   }
+}
+
+function winterLimit(evaluations: Evaluation[]): number {
+  const limits = evaluations
+    .filter((evaluation) => evaluation.reasonCodes.includes('AT_WINTER_TREAD_INSUFFICIENT'))
+    .map((evaluation) => evaluation.thresholds?.legalMinimumMm ?? 4)
+  return limits.length ? Math.max(...limits) : 4
 }
 
 function evaluationsOf(tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEvaluation'>): Evaluation[] {
@@ -33,10 +47,11 @@ export function tyreOutboundWarning(action: string, tyreSet: Pick<TyreSet, 'late
   if (action !== 'check-out') return null
   const evaluations = evaluationsOf(tyreSet)
   const found = reasons(evaluations)
-  if (!found.belowLegal && !found.belowWinter && !found.tooOld) return null
+  if (!found.belowLegal && !found.belowWinter && !found.tooOld && !found.urgentOther) return null
   const ages = evaluations.flatMap((evaluation) => (evaluation.dot?.ageMonths == null ? [] : [evaluation.dot.ageMonths]))
   return {
     ...found,
+    winterLimitMm: winterLimit(evaluations),
     minTreadMm: Math.min(...evaluations.map((evaluation) => evaluation.minimumTreadMm)),
     ageMonths: ages.length ? Math.max(...ages) : null,
   }
