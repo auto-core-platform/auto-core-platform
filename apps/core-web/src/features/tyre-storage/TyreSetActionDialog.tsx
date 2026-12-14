@@ -33,6 +33,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatDate } from '@/lib/format'
+import { TyreOutboundWarningNotice, outboundWarningNote } from './TyreOutboundWarningNotice'
+import type { TyreOutboundWarning } from './tyre-outbound-warning'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
@@ -51,6 +53,8 @@ type Props = {
   season?: components['schemas']['TyreSeason']
   /** Auslagern offers the measurement as an option and shows when the set was last measured. */
   lastMeasuredAt?: string | null
+  /** Auslagern: known safety findings; confirming stays possible and is noted on the event. */
+  outboundWarning?: TyreOutboundWarning | null
 }
 
 type ActionTitleKey =
@@ -245,18 +249,20 @@ function buildActionBody(action: ActionKind, fields: HotelEventFields, measureme
   }
 }
 
-function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction }: {
+function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning }: {
   tyreSetId: string
   action: ActionKind
   eventFields: HotelEventFields
   onOpenChange: (open: boolean) => void
   disabled: boolean
   runAction: ReturnType<typeof useTyreSetAction>
+  outboundWarning?: TyreOutboundWarning | null
 }) {
   const { t } = useTranslation(['inventory'])
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
-    const body = buildActionBody(action, eventFields, measurement)
+    const fields = { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) }
+    const body = buildActionBody(action, fields, measurement)
     await runAction.mutateAsync({ id: tyreSetId, action, body })
     toast.success(t('inventory:tyreStorage.actionDialog.success'))
     onOpenChange(false)
@@ -348,6 +354,7 @@ export function TyreSetActionDialog({
   initialMeasurement,
   season,
   lastMeasuredAt,
+  outboundWarning,
 }: Props) {
   const { t } = useTranslation(['inventory', 'common', 'workshop'])
   useInventoryNamespace()
@@ -355,7 +362,7 @@ export function TyreSetActionDialog({
 
   const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
     useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentBinLabel)
-  const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction })
+  const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
   const showMeasurement = supportsMeasurement && includeMeasurement
@@ -370,6 +377,7 @@ export function TyreSetActionDialog({
           <DialogHeader>
             <DialogTitle>{t(titleKeyByAction[action])}</DialogTitle>
           </DialogHeader>
+          <TyreOutboundWarningNotice warning={outboundWarning} />
           <ActionEventSection fields={eventFields} onChange={setEventFields} bin={bin} sameBin={sameBin} requiresLocation={requiresLocation}
             storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId} action={action}
             pending={runAction.isPending} supportsMeasurement={supportsMeasurement}
