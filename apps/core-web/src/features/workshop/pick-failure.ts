@@ -20,6 +20,11 @@ const PICK_LINE_ERROR_CODES = new Set([
   'PICK_STOCK_SHORTAGE',
 ])
 
+/** First quantity the server named (pickable, open or available), floored to whole units; NaN when none. */
+function wholePickable(...candidates: Array<string | undefined>): number {
+  return Math.floor(Number(candidates.find((value) => value !== undefined)))
+}
+
 /** Maps a coded pick failure to the drawer row it concerns (by line id, else by part number). */
 function resolvePickLineError(
   error: unknown,
@@ -36,7 +41,7 @@ function resolvePickLineError(
   // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
   // available quantity (`pickable` = open reservation + free stock, when the server names it) cannot be attributed to one line, so mark the row but do not offer a quantity.
   const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
-  const whole = Math.floor(Number(pickable ?? open ?? available))
+  const whole = wholePickable(pickable, open, available)
   return {
     lineId: line.workshopTaskLineItemId,
     available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,

@@ -1158,7 +1158,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'available',
   ],
   // Parts pick: more than the line still has open; `open` is the most the row may take.
-  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: ['lineId', 'itemNo', 'requested', 'open'],
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'open',
+  ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],

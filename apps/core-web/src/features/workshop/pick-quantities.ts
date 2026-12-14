@@ -1,4 +1,5 @@
 import type { WorkshopOrder } from '@/api/types'
+import { formatQuantity } from '@/lib/format/display'
 import { getRequiredPartLines, type WorkshopRequiredPartLine } from './pick-utils'
 
 /**
@@ -28,4 +29,19 @@ export function getPickDrawerLines(order: WorkshopOrder | null | undefined): Wor
 
 export function getTotalOpenQuantity(lines: WorkshopPickDrawerLine[]): number {
   return lines.reduce((sum, line) => sum + line.openQuantity, 0)
+}
+
+/** Row error for a quantity above the open one; `available` offers the open quantity when it is whole and > 0. */
+export function overOpenLineError(
+  line: WorkshopPickDrawerLine,
+  quantity: number,
+  text: (values: { itemNo: string; requested: string; open: string }) => string,
+) {
+  if (quantity <= line.openQuantity) return null
+  const open = line.openQuantity
+  return {
+    lineId: line.workshopTaskLineItemId,
+    available: open > 0 && Number.isInteger(open) ? open : null,
+    text: text({ itemNo: line.itemNo, requested: formatQuantity(quantity), open: formatQuantity(open) }),
+  }
 }

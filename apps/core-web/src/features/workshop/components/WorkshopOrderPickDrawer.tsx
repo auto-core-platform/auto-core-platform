@@ -50,7 +50,7 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
-import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
+import { getPickDrawerLines, getTotalOpenQuantity, overOpenLineError } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
 import { parseDecimalInput } from '@/lib/decimal-input'
@@ -553,18 +553,8 @@ function WorkshopOrderPickDrawerBody({
 
       if (parsedQuantity === 0) continue
 
-      if (parsedQuantity > line.openQuantity) {
-        const open = formatQuantity(line.openQuantity)
-        return {
-          items: [],
-          error: null,
-          overLine: {
-            lineId: line.workshopTaskLineItemId,
-            available: line.openQuantity > 0 && Number.isInteger(line.openQuantity) ? line.openQuantity : null,
-            text: t('pick.drawer.qtyExceedsOpen', { itemNo: line.itemNo, requested: formatQuantity(parsedQuantity), open }),
-          },
-        }
-      }
+      const overLine = overOpenLineError(line, parsedQuantity, (values) => t('pick.drawer.qtyExceedsOpen', values))
+      if (overLine) return { items: [], error: null, overLine }
 
       const existing = normalizedItemsByLineId.get(line.workshopTaskLineItemId)
       if (existing) {
