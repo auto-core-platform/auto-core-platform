@@ -9,6 +9,9 @@ import { DE_FINANCE } from './helpers/de-finance';
 import { deErrorCode } from './helpers/de-errors';
 import { DE_STATUS } from './helpers/de-enums';
 import { trackErrors } from './utils/track-errors';
+import { createMockInventoryItem } from './utils/mock-factories';
+import { inventoryHistoryPage } from './helpers/inventory-history-page';
+import { DE_INVENTORY } from './helpers/de-inventory';
 import { pageOverflow } from './utils/phone-layout';
 import {
   createMockCreditNote,
@@ -1301,6 +1304,29 @@ test.describe('Credit notes UI', () => {
       expect(problems).toEqual([]);
     });
   }
+
+  test('AUT-2293 WHEN the stock hint link is clicked in the app THEN the receive dialog opens prefilled with the credited quantity', async ({ page }, testInfo) => {
+    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    const item = createMockInventoryItem({ id: 'catalog-item-1', sku: 'OF-1454', name: 'Oil Filter' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1'), (route) => route.fulfill({ json: item }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1/history'), (route) =>
+      route.fulfill({ json: inventoryHistoryPage([]) }),
+    );
+    for (const path of ['/api/inventory/catalog-item-1/stock-by-location', '/api/inventory/catalog-item-1/stock-other-sites', '/api/inventory/locations']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+
+    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel(DE_INVENTORY.dialogs.receiveStock.quantity)).toHaveValue('1');
+    await testInfo.attach('credit-note-receive-dialog-prefilled-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
 
   test('AUT-1350 WHEN the credited lines are labour or goodwill THEN no stock hint is shown', async ({ page }, testInfo) => {
     const problems = await openFinalizedCreditNote(page, null);

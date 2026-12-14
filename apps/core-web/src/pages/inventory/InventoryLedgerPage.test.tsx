@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import * as React from 'react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
@@ -123,7 +124,38 @@ describe('InventoryLedgerPage', () => {
     renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+  })
+
+  it('removes the link params once the dialog is closed, so going back does not reopen it', async () => {
+    renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?sku=DEMO-SKU$/)
+  })
+
+  it('opens the prefilled dialog when reached by in-app navigation, even if the page remounts', async () => {
+    const queryClient = new QueryClient()
+    function Source() {
+      const navigate = useNavigate()
+      return (
+        <button type="button" onClick={() => navigate('/inventory/item-1/ledger?receive=1&quantity=2')}>
+          to-ledger
+        </button>
+      )
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/credit']}>
+          <Routes>
+            <Route path="/credit" element={<Source />} />
+            <Route path="/inventory/:itemId/ledger" element={<React.StrictMode><InventoryLedgerPage /></React.StrictMode>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'to-ledger' }))
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
   })
 
   it.each([
