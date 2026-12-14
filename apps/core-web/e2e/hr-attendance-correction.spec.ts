@@ -347,6 +347,8 @@ for (const viewport of [
 
       await expect.poll(() => sent).toEqual({ reason: 'Schicht falsch', withPartner: true, partnerEventId: 'a-in' })
       await expect(page.getByTestId('attendance-voided')).toHaveCount(2)
+      await expect(page.getByTestId('attendance-voided').first()).toContainText('Schicht falsch')
+      await attach(page, testInfo, `attendance-cancel-shift-pair-done-de-${w}`)
       await page.getByLabel('Anwesenheitstag').fill(today)
       await expect(page.getByTestId('attendance-voided')).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(6)
