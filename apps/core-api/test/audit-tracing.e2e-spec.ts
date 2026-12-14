@@ -499,7 +499,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
       expect(rows[0]?.prev_hash).toBeNull();
       rows.forEach((row, i) => {
         expect(row.hash).toMatch(/^[0-9a-f]{64}$/);
-        expect(row.chain_index).toBe(BigInt(i + 1));
+        expect(row.chain_index).toBe(i + 1);
         if (i > 0) expect(row.prev_hash).toBe(rows[i - 1]?.hash);
       });
     });
@@ -539,7 +539,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
         .expect(200);
       expect(broken.body).toMatchObject({
         status: 'BROKEN',
-        firstBrokenIndex: Number(target.chain_index),
+        firstBrokenIndex: target.chain_index,
         checkedEntries: 1,
       });
 

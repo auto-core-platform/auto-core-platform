@@ -1956,7 +1956,7 @@ model AuditLog {
   redacted_fields Json?
   occurred_at     DateTime       @default(now())
   /// AUT-2197 per-tenant hash chain, set by the audit_logs_chain_insert trigger (never by the app).
-  chain_index     BigInt?
+  chain_index     Int?
   prev_hash       String?
   hash            String?
 
@@ -1972,8 +1972,8 @@ model AuditIntegrityCheck {
   tenant_id          String   @id
   tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   status             String   @default("PENDING")
-  checked_entries    BigInt   @default(0)
-  first_broken_index BigInt?
+  checked_entries    Int      @default(0)
+  first_broken_index Int?
   broken_reason      String?
   checked_at         DateTime @default(now())
 

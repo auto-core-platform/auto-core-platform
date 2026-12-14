@@ -273,7 +273,7 @@ describe('AuditService', () => {
     it('reports OK with the verified count and retention for the tenant', async () => {
       prisma.auditIntegrityCheck.upsert.mockResolvedValue({
         status: 'OK',
-        checked_entries: BigInt(193),
+        checked_entries: 193,
         first_broken_index: null,
         checked_at: checkedAt,
       });
@@ -296,8 +296,8 @@ describe('AuditService', () => {
     it('reports BROKEN with the first broken chain position', async () => {
       prisma.auditIntegrityCheck.upsert.mockResolvedValue({
         status: 'BROKEN',
-        checked_entries: BigInt(4),
-        first_broken_index: BigInt(5),
+        checked_entries: 4,
+        first_broken_index: 5,
         checked_at: checkedAt,
       });
 
@@ -311,7 +311,7 @@ describe('AuditService', () => {
     it('reports OK with zero entries for an empty log', async () => {
       prisma.auditIntegrityCheck.upsert.mockResolvedValue({
         status: 'OK',
-        checked_entries: BigInt(0),
+        checked_entries: 0,
         first_broken_index: null,
         checked_at: checkedAt,
       });

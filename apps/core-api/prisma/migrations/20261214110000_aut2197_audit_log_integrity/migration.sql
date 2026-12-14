@@ -2,7 +2,7 @@
 -- UPDATE/DELETE are rejected unless the transaction sets (documented purge/maintenance path, same flag as AUT-628):
 --   SELECT set_config('acp.allow_purge', 'on', true);
 
-ALTER TABLE "audit_logs" ADD COLUMN "chain_index" BIGINT;
+ALTER TABLE "audit_logs" ADD COLUMN "chain_index" INTEGER;
 ALTER TABLE "audit_logs" ADD COLUMN "prev_hash" TEXT;
 ALTER TABLE "audit_logs" ADD COLUMN "hash" TEXT;
 
@@ -41,24 +41,37 @@ END $$;
 
 CREATE UNIQUE INDEX "audit_logs_tenant_id_chain_index_key" ON "audit_logs"("tenant_id", "chain_index");
 
--- New rows join the tenant's chain; the per-tenant advisory lock serialises concurrent inserts.
+-- New rows join the tenant's chain at COMMIT (deferred constraint trigger). The per-tenant advisory lock is taken
+-- last, after all row locks of the transaction, so it cannot deadlock with business row locks.
 CREATE FUNCTION audit_logs_chain_insert() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-  last_index BIGINT;
+  cur "audit_logs";
+  last_index INTEGER;
   last_hash TEXT;
+  previous_flag TEXT;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('audit_logs:' || NEW."tenant_id", 0));
+  SELECT * INTO cur FROM "audit_logs" WHERE "id" = NEW."id";
+  IF NOT FOUND OR cur."chain_index" IS NOT NULL THEN
+    RETURN NULL;
+  END IF;
   SELECT "chain_index", "hash" INTO last_index, last_hash
-    FROM "audit_logs" WHERE "tenant_id" = NEW."tenant_id" ORDER BY "chain_index" DESC LIMIT 1;
-  NEW."chain_index" := COALESCE(last_index, 0) + 1;
-  NEW."prev_hash" := last_hash;
-  NEW."hash" := audit_logs_compute_hash(NEW);
-  RETURN NEW;
+    FROM "audit_logs" WHERE "tenant_id" = NEW."tenant_id" AND "chain_index" IS NOT NULL
+    ORDER BY "chain_index" DESC LIMIT 1;
+  cur."chain_index" := COALESCE(last_index, 0) + 1;
+  cur."prev_hash" := last_hash;
+  cur."hash" := audit_logs_compute_hash(cur);
+  previous_flag := COALESCE(current_setting('acp.allow_purge', true), '');
+  PERFORM set_config('acp.allow_purge', 'on', true);
+  UPDATE "audit_logs" SET "chain_index" = cur."chain_index", "prev_hash" = cur."prev_hash", "hash" = cur."hash"
+    WHERE "id" = NEW."id";
+  PERFORM set_config('acp.allow_purge', previous_flag, true);
+  RETURN NULL;
 END $$;
 
-CREATE TRIGGER "audit_logs_chain_insert" BEFORE INSERT ON "audit_logs"
-  FOR EACH ROW EXECUTE FUNCTION audit_logs_chain_insert();
+CREATE CONSTRAINT TRIGGER "audit_logs_chain_insert" AFTER INSERT ON "audit_logs"
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION audit_logs_chain_insert();
 
 CREATE FUNCTION audit_logs_reject_mutation() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
@@ -87,9 +100,9 @@ BEGIN
     IF rec."chain_index" IS DISTINCT FROM expected_index THEN
       RETURN QUERY SELECT n, expected_index, 'GAP'::TEXT; RETURN;
     ELSIF rec."prev_hash" IS DISTINCT FROM expected_prev THEN
-      RETURN QUERY SELECT n, rec."chain_index", 'LINK'::TEXT; RETURN;
+      RETURN QUERY SELECT n, rec."chain_index"::BIGINT, 'LINK'::TEXT; RETURN;
     ELSIF rec."hash" IS DISTINCT FROM audit_logs_compute_hash(rec) THEN
-      RETURN QUERY SELECT n, rec."chain_index", 'HASH'::TEXT; RETURN;
+      RETURN QUERY SELECT n, rec."chain_index"::BIGINT, 'HASH'::TEXT; RETURN;
     END IF;
     expected_prev := rec."hash";
     n := n + 1;
@@ -102,8 +115,8 @@ END $$;
 CREATE TABLE "audit_integrity_checks" (
     "tenant_id" TEXT NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'PENDING',
-    "checked_entries" BIGINT NOT NULL DEFAULT 0,
-    "first_broken_index" BIGINT,
+    "checked_entries" INTEGER NOT NULL DEFAULT 0,
+    "first_broken_index" INTEGER,
     "broken_reason" TEXT,
     "checked_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

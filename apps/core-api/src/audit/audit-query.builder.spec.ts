@@ -295,7 +295,7 @@ describe('AuditQueryBuilder', () => {
       changed_fields: ['total'],
       redacted_fields: ['prior_secret'],
       occurred_at: new Date('2026-09-01T12:00:00Z'),
-      chain_index: BigInt(1),
+      chain_index: 1,
       prev_hash: null,
       hash: 'h1',
     };

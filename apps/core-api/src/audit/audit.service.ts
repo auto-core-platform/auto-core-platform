@@ -121,12 +121,9 @@ export class AuditService {
     });
     return {
       status: check.status === 'OK' ? 'OK' : 'BROKEN',
-      checkedEntries: Number(check.checked_entries),
+      checkedEntries: check.checked_entries,
       checkedAt: check.checked_at.toISOString(),
-      firstBrokenIndex:
-        check.first_broken_index === null
-          ? null
-          : Number(check.first_broken_index),
+      firstBrokenIndex: check.first_broken_index,
       retentionYears: AUDIT_RETENTION_YEARS,
     };
   }
