@@ -13,17 +13,17 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
   effectiveEndDate,
-  isHolidayClosed,
+  availableMinutesOnDate,
+  formatAsOf,
+  siteAsOf,
+  type AsOf,
   leaveMinutesByEmployeeDate,
   resolveSchedule,
-  weekdayForDate,
-  type ScheduleRecord,
 } from './workshop-kpi-schedule.js';
 import {
   attendanceForDay,
@@ -33,7 +33,6 @@ import {
 } from './workshop-kpi-attendance.js';
 import {
   averageDailyStockValue,
-  calculateAvailableHours,
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
@@ -401,31 +400,6 @@ function unassignedFor(
   return cell;
 }
 
-function availableMinutesOnDate(
-  employeeName: string,
-  schedule: ScheduleRecord,
-  date: string,
-  leaveMinutes: number | undefined,
-  holidays: ReportData['holidays'],
-): number {
-  const scheduleDay = schedule.days.find(
-    (day) => day.weekday === weekdayForDate(date),
-  );
-  if (!scheduleDay) {
-    throw new BadRequestException(
-      `Work schedule for ${employeeName} is missing weekday data`,
-    );
-  }
-  const available = calculateAvailableHours([
-    {
-      scheduledMinutes: expectedMinutesForScheduleDay(scheduleDay),
-      approvedLeaveMinutes: Math.round(leaveMinutes ?? 0),
-      workshopClosed: isHolidayClosed(date, holidays),
-    },
-  ]);
-  return Number(available.mul(60).toFixed(0));
-}
-
 function addAttendance(
   accumulator: MetricAccumulator,
   attendance: KpiAttendanceIndex | null,
@@ -456,6 +430,7 @@ function addAvailableMinutes(
   dates: string[],
   attendance: KpiAttendanceIndex | null,
   lastClockedDates: ReadonlyMap<string, string>,
+  asOf: AsOf,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -483,6 +458,7 @@ function addAvailableMinutes(
         date,
         leaveMinutes,
         data.holidays,
+        asOf,
       );
       const accumulator = bucketFor(
         buckets,
@@ -1008,10 +984,8 @@ export class WorkshopKpiReportsService {
   ): Promise<WorkshopKpiReportResponseDto> {
     const { tenantId, site } = await this.authorizeReportSite(query);
     const dates = enumerateDates(query.from, query.to);
-    const effectiveTo = effectiveEndDate(
-      query.to,
-      localDateForInstant(new Date(), site.timezone),
-    );
+    const asOf = siteAsOf(new Date(), site.timezone);
+    const effectiveTo = effectiveEndDate(query.to, asOf.date);
     const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
     const rangeEnd = localDateStartUtc(this.nextDate(query.to), site.timezone);
@@ -1041,6 +1015,7 @@ export class WorkshopKpiReportsService {
         rangeEnd,
         site.timezone,
       ),
+      asOf,
     );
     addClockedHours(
       buckets,
@@ -1094,6 +1069,7 @@ export class WorkshopKpiReportsService {
         from: query.from,
         to: query.to,
         effective_to: effectiveTo,
+        effective_at: formatAsOf(asOf),
         timezone: site.timezone,
         groupBy: query.groupBy,
         ...(query.groupBy === 'mechanic' && periodUnit(query)

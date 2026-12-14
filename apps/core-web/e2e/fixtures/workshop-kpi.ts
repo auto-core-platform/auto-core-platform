@@ -18,7 +18,7 @@ const totalsFor = (from: string) => ({
 
 export const kpiReport = (from: string, to: string, groupBy: string) => ({
   data: [], totals: totalsFor(from),
-  meta: { from, to, effective_to: to > TODAY ? TODAY : to, timezone: 'Europe/Vienna', groupBy, unassigned_mechanic_count: 0, unassigned_orders: [] },
+  meta: { from, to, effective_to: to > TODAY ? TODAY : to, effective_at: `${TODAY}T08:00`, timezone: 'Europe/Vienna', groupBy, unassigned_mechanic_count: 0, unassigned_orders: [] },
   throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: { issued_cost: '0.00', workshop_issued_cost: '0.00', counter_issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 })
@@ -40,12 +40,15 @@ const FLOW_URL = /\/api\/(reports\/workshop-kpis|me\/sites)/
 /** Collects page errors and failed or >=400 requests of the KPI/site endpoints (and console errors that are not network noise). */
 export function collectBrowserErrors(page: Page): string[] {
   const errors: string[] = []
+  const isNetworkNoise = (text: string) => text.startsWith('Failed to load resource')
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+    const text = message.text()
+    if (message.type() === 'error' && !isNetworkNoise(text)) errors.push(`console: ${text}`)
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('requestfailed', (request) => {
-    if (FLOW_URL.test(request.url())) errors.push(`requestfailed: ${request.url()}`)
+    const url = request.url()
+    if (FLOW_URL.test(url)) errors.push(`requestfailed: ${url}`)
   })
   page.on('response', (response) => {
     if (response.status() >= 400 && FLOW_URL.test(response.url())) errors.push(`${response.status()}: ${response.url()}`)

@@ -1270,6 +1270,8 @@
     "soldHours": "Fakturierte Stunden",
     "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "asOfYesterday": "Stand: bis gestern ({{date}})",
+    "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
     "reportLink": "Zum Werkstatt-Bericht"
