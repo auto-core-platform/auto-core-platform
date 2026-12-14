@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { PartsShortage, Vendor } from '@/api/types'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
@@ -66,7 +67,7 @@ function ShortageRow({
       </div>
       {shortage.catalogItemId ? null : (
         <>
-          <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => setAssigning(true)}>
+          <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" data-action-id={ENTITY_ACTION_IDS.workshopPartRequestAssign} onClick={() => setAssigning(true)}>
             {t('shortages.assign')}
           </Button>
           {assigning ? (
