@@ -130,6 +130,12 @@ export function useFinanceSettingsForm() {
 
 type FinanceSettingsForm = ReturnType<typeof useFinanceSettingsForm>
 
+function AdminOnlyHint({ canEdit }: { canEdit: boolean }) {
+    const { t } = useTranslation(['settings'])
+    if (canEdit) return null
+    return <p className="text-sm text-muted-foreground" data-testid="finance-admin-only-hint">{t('finance.fiscal.adminOnlyHint')}</p>
+}
+
 function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canEdit: boolean }) {
     const { t } = useTranslation(['settings', 'common'])
     const { formState, setFormState } = form
@@ -146,6 +152,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
             <div className="grid gap-6 p-6 bg-card border rounded-lg shadow-sm">
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.fiscal.title')} />
+                    <AdminOnlyHint canEdit={canEdit} />
                     <div className="grid gap-2 max-w-sm">
                         <Label htmlFor="lock_date">{t('finance.fiscal.lockDate')}</Label>
                         <DateField

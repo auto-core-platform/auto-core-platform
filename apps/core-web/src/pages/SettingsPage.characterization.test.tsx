@@ -259,7 +259,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
       })
       expect(screen.queryByText(content)).not.toBeInTheDocument()
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
-      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted, { id: 'settings-section-restricted' })
+      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestrictedAdmin, { id: 'settings-section-restricted' })
     },
   )
 
@@ -429,6 +429,20 @@ describe('SettingsPage characterization: finance tab', () => {
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toBeDisabled()
     expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toBeDisabled()
     expect(screen.queryByRole('button', { name: deSettings.finance.saveChanges })).not.toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens finance THEN the locked fiscal fields say who may change them', () => {
+    setRole('ACCOUNTING')
+    renderSettings('/finance')
+
+    expect(lockDateInput()).toBeDisabled()
+    expect(screen.getByTestId('finance-admin-only-hint')).toHaveTextContent(deSettings.finance.fiscal.adminOnlyHint)
+  })
+
+  it('WHEN an admin opens finance THEN no admin-only hint is shown', () => {
+    renderSettings('/finance')
+
+    expect(screen.queryByTestId('finance-admin-only-hint')).not.toBeInTheDocument()
   })
 
   it('saves edited values after confirming the lock dialog when setting a lock date for the first time', async () => {
