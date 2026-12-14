@@ -90,6 +90,20 @@ function CreditPreview({
   )
 }
 
+type CreatePayloadInput = {
+  mode: DialogMode
+  date: string
+  reason: string
+  amountLines: Array<{ originalItemId: string; netAmount: string }>
+  quantityLines: Array<{ originalItemId: string; quantity: string }>
+}
+
+/** Request body of the draft: amount credits and quantity credits are both `PARTIAL` on the API. */
+function buildCreatePayload({ mode, date, reason, amountLines, quantityLines }: CreatePayloadInput) {
+  const lines = mode === 'AMOUNT' ? amountLines : mode === 'PARTIAL' ? quantityLines : undefined
+  return { date, reason: reason.trim(), mode: mode === 'AMOUNT' ? ('PARTIAL' as const) : mode, lines }
+}
+
 /** First reason that blocks creating the draft; null when the form may be submitted. */
 function submitBlocker(
   reason: string,
@@ -179,6 +193,73 @@ function useSubmitGuard(open: boolean, reason: string, mode: DialogMode, selecte
   return { reasonRef, quantityErrorRef, reasonInvalid, quantityError, check }
 }
 
+function CreditDateField({
+  value,
+  onChange,
+  invoiceDate,
+  latestDate,
+  beforeInvoice,
+  invalid,
+}: {
+  value: string
+  onChange: (value: string) => void
+  invoiceDate: string
+  latestDate: string
+  beforeInvoice: boolean
+  invalid: boolean
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
+      <DateField
+        id="credit-date"
+        minDate={invoiceDate}
+        maxDate={latestDate}
+        value={value}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? 'credit-date-hint' : undefined}
+        onChange={onChange}
+      />
+      {invalid ? (
+        <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
+          {beforeInvoice
+            ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+            : t('creditNotes.createDialog.futureDateHint')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function CorrectionTypeField({
+  mode,
+  onChange,
+  locked,
+}: {
+  mode: DialogMode
+  onChange: (mode: DialogMode) => void
+  locked: boolean
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="space-y-2">
+      <Label>{t('creditNotes.createDialog.correctionType')}</Label>
+      <Select value={mode} onValueChange={(value: DialogMode) => onChange(value)} disabled={locked}>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="FULL">{t('creditNotes.createDialog.modeFull')}</SelectItem>
+          <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>
+          <SelectItem value="AMOUNT">{t('creditNotes.createDialog.modeAmount')}</SelectItem>
+        </SelectContent>
+      </Select>
+      {locked && <p className="text-xs text-muted-foreground">{t('creditNotes.createDialog.marginSchemeHint')}</p>}
+    </div>
+  )
+}
+
 export function CreateCreditNoteDialog({
   invoice,
   open,
@@ -262,7 +343,7 @@ export function CreateCreditNoteDialog({
     open,
     reason,
     mode,
-    isAmountMode ? amount.apiLines.length + amount.errors.size : selectedPartialLines.length,
+    isAmountMode ? amount.selectedCount : selectedPartialLines.length,
     isAmountMode ? amount.errors.size : partialLineErrors.size,
   )
 
@@ -280,19 +361,13 @@ export function CreateCreditNoteDialog({
     try {
       const creditNote = await createMutation.mutateAsync({
         invoiceId: invoice.id,
-        payload: {
+        payload: buildCreatePayload({
+          mode,
           date,
-          reason: reason.trim(),
-          mode: isAmountMode ? 'PARTIAL' : mode,
-          lines: isAmountMode
-            ? amount.apiLines
-            : mode === 'PARTIAL'
-              ? selectedPartialLines.map((line) => ({
-                  originalItemId: line.originalItemId,
-                  quantity: line.quantity,
-                }))
-              : undefined,
-        },
+          reason,
+          amountLines: amount.apiLines,
+          quantityLines: selectedPartialLines,
+        }),
       })
       toast.success(t('creditNotes.createDialog.toast.created'))
       onOpenChange(false)
@@ -315,52 +390,20 @@ export function CreateCreditNoteDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="space-y-2">
-            <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
-            <DateField
-              id="credit-date"
-              minDate={invoiceDate}
-              maxDate={latestDate}
-              value={date}
-              aria-invalid={dateInvalid}
-              aria-describedby={dateInvalid ? 'credit-date-hint' : undefined}
-              onChange={setDate}
-            />
-            {dateInvalid ? (
-              <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
-                {dateBeforeInvoice
-                  ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
-                  : t('creditNotes.createDialog.futureDateHint')}
-              </p>
-            ) : null}
-          </div>
+          <CreditDateField
+            value={date}
+            onChange={setDate}
+            invoiceDate={invoiceDate}
+            latestDate={latestDate}
+            beforeInvoice={dateBeforeInvoice}
+            invalid={dateInvalid}
+          />
 
           <div className="space-y-2">
             <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} onChange={setReason} />
           </div>
 
-          <div className="space-y-2">
-            <Label>{t('creditNotes.createDialog.correctionType')}</Label>
-            <Select
-              value={mode}
-              onValueChange={(value: DialogMode) => setMode(value)}
-              disabled={isMarginScheme}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="FULL">{t('creditNotes.createDialog.modeFull')}</SelectItem>
-                <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>
-                <SelectItem value="AMOUNT">{t('creditNotes.createDialog.modeAmount')}</SelectItem>
-              </SelectContent>
-            </Select>
-            {isMarginScheme && (
-              <p className="text-xs text-muted-foreground">
-                {t('creditNotes.createDialog.marginSchemeHint')}
-              </p>
-            )}
-          </div>
+          <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />
 
           {mode === 'PARTIAL' ? (
             <CreateCreditNotePartialLinesTable

@@ -216,11 +216,12 @@ describe('Legal invoicing credit notes (e2e)', () => {
     creditNoteId: string,
     idempotencyKey: string,
     bearer = `Bearer ${authToken}`,
+    expectedVersion = 1,
   ) {
     return request(app.getHttpServer())
       .post(`/api/credit-notes/${creditNoteId}/finalize`)
       .set('Authorization', bearer)
-      .send({ expectedVersion: 1, idempotencyKey });
+      .send({ expectedVersion, idempotencyKey });
   }
 
   /**
@@ -570,7 +571,12 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .expect(200);
     expect(updated.body.totalNet).toBe('10.00');
 
-    const first = await finalizeCredit(draft.body.id, 'amount-1').expect(201);
+    const first = await finalizeCredit(
+      draft.body.id,
+      'amount-1',
+      `Bearer ${authToken}`,
+      updated.body.version,
+    ).expect(201);
     const remaining = first.body.remainingLines.find(
       (line: { originalItemId: string }) => line.originalItemId === lineId,
     );

@@ -956,48 +956,60 @@ export class CreditNotesService {
       }
       seen.add(line.originalItemId);
 
-      if ((line.quantity === undefined) === (line.netAmount === undefined)) {
-        throw new BadRequestException({
-          code: 'CREDIT_LINE_KIND_INVALID',
-          message: 'Send either a quantity or a net amount for a credit line.',
-        });
-      }
-      if (line.netAmount !== undefined) {
-        return this.resolveAmountLine(
-          input.remaining,
-          line.originalItemId,
-          parseCreditNetAmount(line.netAmount),
-        );
-      }
-
-      const quantity = parseCreditQuantity(line.quantity!);
-      if (quantity.lte(0)) {
-        throw new BadRequestException(
-          'Credit quantity must be greater than zero.',
-        );
-      }
-
-      const balance = input.remaining.get(line.originalItemId);
-      if (
-        !this.lineHasRemainingCredit(input.remaining, {
-          originalItemId: line.originalItemId,
-          quantity,
-        })
-      ) {
-        throw new ConflictException({
-          code: 'CREDIT_LIMIT_EXCEEDED',
-          message: 'No remaining creditable amount is available for this line.',
-        });
-      }
-      if (!balance || quantity.gt(balance.quantity)) {
-        throw new ConflictException({
-          code: 'CREDIT_LIMIT_EXCEEDED',
-          message: 'Credit quantity exceeds the remaining balance.',
-        });
-      }
-
-      return { originalItemId: line.originalItemId, quantity };
+      return this.resolveLineKind(input.remaining, line);
     });
+  }
+
+  private resolveLineKind(
+    remaining: Map<string, LineBalance>,
+    line: { originalItemId: string; quantity?: string; netAmount?: string },
+  ): DraftLineInput {
+    if (line.quantity !== undefined && line.netAmount === undefined) {
+      return this.resolveQuantityLine(
+        remaining,
+        line.originalItemId,
+        parseCreditQuantity(line.quantity),
+      );
+    }
+    if (line.netAmount !== undefined && line.quantity === undefined) {
+      return this.resolveAmountLine(
+        remaining,
+        line.originalItemId,
+        parseCreditNetAmount(line.netAmount),
+      );
+    }
+    throw new BadRequestException({
+      code: 'CREDIT_LINE_KIND_INVALID',
+      message: 'Send either a quantity or a net amount for a credit line.',
+    });
+  }
+
+  private resolveQuantityLine(
+    remaining: Map<string, LineBalance>,
+    originalItemId: string,
+    quantity: Prisma.Decimal,
+  ): DraftLineInput {
+    if (quantity.lte(0)) {
+      throw new BadRequestException(
+        'Credit quantity must be greater than zero.',
+      );
+    }
+
+    const balance = remaining.get(originalItemId);
+    if (!this.lineHasRemainingCredit(remaining, { originalItemId, quantity })) {
+      throw new ConflictException({
+        code: 'CREDIT_LIMIT_EXCEEDED',
+        message: 'No remaining creditable amount is available for this line.',
+      });
+    }
+    if (!balance || quantity.gt(balance.quantity)) {
+      throw new ConflictException({
+        code: 'CREDIT_LIMIT_EXCEEDED',
+        message: 'Credit quantity exceeds the remaining balance.',
+      });
+    }
+
+    return { originalItemId, quantity };
   }
 
   private resolveAmountLine(

@@ -72,5 +72,5 @@ export function useAmountCreditLines(
     setLines((current) => current.map((line) => ({ ...line, value: '' })))
   }
 
-  return { unit, changeUnit, lines, setLines, errors, apiLines, previewGross }
+  return { unit, changeUnit, lines, setLines, errors, apiLines, selectedCount: apiLines.length + errors.size, previewGross }
 }
