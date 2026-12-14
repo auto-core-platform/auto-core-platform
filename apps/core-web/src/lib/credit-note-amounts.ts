@@ -2,7 +2,18 @@ import { parseCreditQuantity } from '@/lib/credit-note-quantity'
 
 export type CreditLineAmounts = { unitPrice: number; taxRate: number; net: number }
 
-type RemainingBalance = { remainingQuantity: string; remainingGross: string }
+type RemainingBalance = {
+  remainingQuantity: string
+  remainingGross: string
+  /** With these, the preview credits the original unit price capped at what is left, as the server does. */
+  remainingNet?: string
+  remainingTax?: string
+  originalQuantity?: string
+  originalNet?: string
+  taxRate?: number
+}
+
+const roundCents = (value: number) => Math.round(value * 100) / 100
 
 function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
@@ -21,14 +32,26 @@ export function readCreditLineAmounts(snapshot: unknown): CreditLineAmounts | nu
   return { unitPrice, taxRate, net }
 }
 
-/** Expected gross of crediting `quantity` of a line: the remaining gross pro rata, exact when crediting everything left. */
+/** Gross of crediting `credited` units at the original unit price, capped at the remaining net and VAT (server rule). */
+function previewAtOriginalPrice(credited: number, remaining: RemainingBalance): number | null {
+  const { remainingNet, remainingTax, originalQuantity, originalNet, taxRate } = remaining
+  const originalQty = Number(originalQuantity)
+  if (remainingNet === undefined || remainingTax === undefined || originalNet === undefined) return null
+  if (!(originalQty > 0) || taxRate === undefined) return null
+  const net = Math.min(roundCents((Number(originalNet) * credited) / originalQty), Number(remainingNet))
+  const originalTax = roundCents((Number(originalNet) * taxRate) / 100)
+  const tax = Math.min(roundCents((originalTax * credited) / originalQty), Number(remainingTax))
+  return roundCents(net + tax)
+}
+
+/** Expected gross of crediting `quantity` of a line: exact when crediting everything left, else at the original unit price capped at the remainder (pro rata when the original line is unknown). */
 export function previewLineGross(quantity: string, remaining: RemainingBalance): number {
   const credited = parseCreditQuantity(quantity)
   const remainingQuantity = Number(remaining.remainingQuantity)
   const remainingGross = Number(remaining.remainingGross)
   if (credited === null || !(remainingQuantity > 0) || !Number.isFinite(remainingGross)) return 0
   if (credited >= remainingQuantity) return remainingGross
-  return Math.round((remainingGross * credited * 100) / remainingQuantity) / 100
+  return previewAtOriginalPrice(credited, remaining) ?? roundCents((remainingGross * credited) / remainingQuantity)
 }
 
 export function sumGross(lines: ReadonlyArray<{ remainingGross: string }>): number {

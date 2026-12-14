@@ -38,3 +38,27 @@ describe('credit-note-amounts (AUT-1347)', () => {
     ).toBe(10)
   })
 })
+
+describe('quantity preview after an amount credit', () => {
+  // 3 x 33,33 net at 20 % VAT, 10,00 net already credited as an amount (VAT 2,00).
+  const afterAmountCredit = {
+    remainingQuantity: '3.000',
+    remainingNet: '89.99',
+    remainingTax: '18.00',
+    remainingGross: '107.99',
+    originalQuantity: '3',
+    originalNet: '99.99',
+    taxRate: 20,
+  }
+
+  it('credits the original unit price, not the reduced remainder pro rata', () => {
+    // 33,33 net + 6,67 VAT, server: min(round(99.99 / 3), 89.99) and min(round(20.00 / 3), 18.00)
+    expect(previewLineGross('1', afterAmountCredit)).toBe(40)
+  })
+
+  it('caps at the remaining amount and is exact for the whole remaining quantity', () => {
+    expect(previewLineGross('3', afterAmountCredit)).toBe(107.99)
+    expect(previewLineGross('2', { ...afterAmountCredit, remainingNet: '50.00', remainingTax: '10.00' })).toBe(60)
+  })
+})
+

@@ -58,6 +58,11 @@ type PartialLineState = {
   quantity: string
   unitPrice: string
   remainingGross: string
+  remainingNet?: string
+  remainingTax?: string
+  originalQuantity?: string
+  originalNet?: string
+  taxRate?: number
 }
 
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
@@ -297,9 +302,9 @@ export function CreateCreditNoteDialog({
 
     setPartialLines(
       invoice.items
-        .map((item) => {
+        .map((item): PartialLineState | null => {
           const remaining = remainingByItemId.get(item.id)
-          if (!remaining || Number(remaining.remainingQuantity) <= 0) {
+          if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) <= 0) {
             return null
           }
 
@@ -310,6 +315,11 @@ export function CreateCreditNoteDialog({
             quantity: '',
             unitPrice: item.unit_price,
             remainingGross: remaining.remainingGross,
+            remainingNet: remaining.remainingNet,
+            remainingTax: remaining.remainingTax,
+            originalQuantity: item.quantity,
+            originalNet: item.line_total ?? String(Number(item.quantity) * Number(item.unit_price)),
+            taxRate: Number(item.tax_rate),
           }
         })
         .filter((line): line is PartialLineState => line !== null),

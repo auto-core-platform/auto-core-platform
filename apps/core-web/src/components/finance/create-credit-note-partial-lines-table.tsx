@@ -24,6 +24,11 @@ export type CreateCreditNotePartialLine = {
   quantity: string
   unitPrice: string
   remainingGross: string
+  remainingNet?: string
+  remainingTax?: string
+  originalQuantity?: string
+  originalNet?: string
+  taxRate?: number
 }
 
 type CreateCreditNotePartialLinesTableProps = {
@@ -112,10 +117,7 @@ export function CreateCreditNotePartialLinesTable({
                   <TableCell className="text-right">
                     {!lineError
                       ? formatCurrency(
-                          previewLineGross(line.quantity, {
-                            remainingQuantity: line.remainingQuantity,
-                            remainingGross: line.remainingGross,
-                          }),
+                          previewLineGross(line.quantity, line),
                         )
                       : t('placeholders.missing', { ns: 'common' })}
                   </TableCell>

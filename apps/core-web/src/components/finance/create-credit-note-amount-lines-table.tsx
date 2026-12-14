@@ -85,7 +85,7 @@ export function CreateCreditNoteAmountLinesTable({
                   ? t('creditNotes.createDialog.discountPercent')
                   : t('creditNotes.createDialog.discountAmount')}
               </TableHead>
-              <TableHead className="text-right">{t('creditNotes.createDialog.lineGross')}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.lineGross')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -122,7 +122,7 @@ export function CreateCreditNoteAmountLinesTable({
                       </p>
                     ) : null}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="hidden text-right sm:table-cell">
                     {previewCell(line, unit, Boolean(error), t('placeholders.missing', { ns: 'common' }))}
                   </TableCell>
                 </TableRow>
