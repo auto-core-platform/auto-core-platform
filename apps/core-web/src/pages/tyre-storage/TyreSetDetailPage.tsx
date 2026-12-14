@@ -26,6 +26,7 @@ import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
+import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
@@ -372,6 +373,7 @@ function TyreSetActionDialogHost({
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
       season={tyreSet.season}
       lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
+      outboundWarning={action === 'check-out' ? tyreOutboundWarning(tyreSet) : null}
     />
   )
 
