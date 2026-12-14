@@ -83,7 +83,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
     <button
       type='button'
       data-testid={`leave-cell-${employeeId}-${date}`}
-      className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-0.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
@@ -94,7 +94,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
     >
       <span
         className={cn(
-          'inline-flex max-w-full items-center truncate rounded-full border px-1 py-0.5 text-xs font-medium',
+          'inline-flex max-w-full items-center truncate rounded-full border px-0.5 py-0.5 text-xs font-medium',
           leaveTypeClass(booking.leaveType),
         )}
       >

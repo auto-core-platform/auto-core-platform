@@ -69,7 +69,7 @@ describe('TeamLeaveMonthGrid', () => {
   it.each([
     ['SICK', 'Krank', 'Krankenstand', 'text-destructive'],
     ['TIME_OFF_IN_LIEU', 'ZA', 'Zeitausgleich', 'text-info'],
-    ['SPECIAL', 'Sonder', 'Sonderurlaub', 'text-warning'],
+    ['SPECIAL', 'Sond.', 'Sonderurlaub', 'text-warning'],
     ['VOCATIONAL_SCHOOL', 'BS', 'Berufsschule', 'text-info'],
     ['OTHER', 'Sonst.', 'Sonstiges', 'text-muted-foreground'],
     ['ABSENT', 'Abw.', 'Abwesend', 'text-muted-foreground'],
