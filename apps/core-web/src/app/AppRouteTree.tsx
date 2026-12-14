@@ -12,6 +12,7 @@ import { CapabilityGate } from '@/components/CapabilityGate'
 import { LightDocumentRoute } from '@/components/theme/LightDocumentRoute'
 import { useAuthSession } from '@/api/auth-session'
 import { AccessLoadFailed } from '@/access/AccessLoadFailed'
+import { NoAccessState } from '@/access/NoAccessState'
 import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
@@ -33,8 +34,8 @@ function BankReconciliationGate({ fallback, children }: { fallback: React.ReactN
   if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const session = sessionQuery.data
-  const allowed = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')
-  return allowed ? <>{children}</> : <>{fallback}</>
+  if (session?.bankReconciliationEnabled !== true) return <>{fallback}</>
+  return can(access, 'bank_reconciliation.read') ? <>{children}</> : <NoAccessState />
 }
 
 function OnlineBookingRequestsGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
@@ -169,9 +170,9 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<RequirePermission anyOf={['purchase.order.create']}><Lazy.PurchaseOrderCreate /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderShortages} element={<RequirePermission anyOf={['parts.requisition.purchase']}><Lazy.PartsShortageQueue /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDetail} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderDetail /></RequirePermission>} />
-                <Route path={APP_ROUTE_PATHS.purchaseBills} element={<Lazy.PurchaseBillsPage />} />
-                <Route path={APP_ROUTE_PATHS.purchaseBillNew} element={<Lazy.PurchaseBillCreatePage />} />
-                <Route path={APP_ROUTE_PATHS.purchaseBillDetail} element={<Lazy.PurchaseBillDetailPage />} />
+                <Route path={APP_ROUTE_PATHS.purchaseBills} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PurchaseBillsPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseBillNew} element={<RequirePermission anyOf={['purchase.invoice.create']}><Lazy.PurchaseBillCreatePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseBillDetail} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PurchaseBillDetailPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.creditNotes} element={<RequirePermission anyOf={['credit_note.read']}><Lazy.CreditNotesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.receivables} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.ReceivablesPage /></RequirePermission>} />
@@ -187,7 +188,7 @@ export function AppRoutes() {
                     </BankReconciliationGate>
                   }
                 />
-                <Route path={APP_ROUTE_PATHS.purchaseInvoiceNew} element={<Lazy.PurchaseInvoiceCreatePage />} />
+                <Route path={APP_ROUTE_PATHS.purchaseInvoiceNew} element={<RequirePermission anyOf={['purchase.invoice.create']}><Lazy.PurchaseInvoiceCreatePage /></RequirePermission>} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['settings']} />}>
                 <Route path={APP_ROUTE_PATHS.settings} element={<Lazy.SettingsPage />} />

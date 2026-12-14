@@ -250,6 +250,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
   {
+    table: 'bank_export_batches',
+    clean: (p) => p.bankExportBatch.deleteMany(),
+  },
+  {
     table: 'bank_transactions',
     clean: (p) => p.bankTransaction.deleteMany(),
   },
@@ -422,6 +426,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'margin_rules', clean: (p) => p.marginRule.deleteMany() },
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
+  {
+    table: 'legal_entity_finance_settings',
+    clean: (p) => p.legalEntityFinanceSettings.deleteMany(),
+  },
   {
     table: 'catalog_provider_settings',
     clean: (p) => p.catalogProviderSettings.deleteMany(),
@@ -685,6 +693,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'workshop_altcha_challenges',
     clean: (p) => p.workshopAltchaChallenge.deleteMany(),
+  },
+  {
+    table: 'workshop_kpi_targets',
+    clean: (p) => p.workshopKpiTarget.deleteMany(),
   },
   {
     table: 'workshop_online_booking_settings',

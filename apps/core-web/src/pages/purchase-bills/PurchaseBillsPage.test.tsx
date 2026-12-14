@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import type { FixtureRole } from '@/access/role-permissions'
 import type { PurchaseInvoice } from '@/api/types'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as purchaseListApi from '@/api/purchase-invoice-list'
+import * as summaryApi from '@/api/purchase-invoice-summary'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -15,7 +17,13 @@ import PurchaseBillsPage from './PurchaseBillsPage'
 registerGermanUiForTests()
 
 vi.mock('@/api/usePurchaseInvoices')
+let role: FixtureRole = 'ADMIN'
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(role) }
+})
 vi.mock('@/api/purchase-invoice-list')
+vi.mock('@/api/purchase-invoice-summary')
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -84,9 +92,14 @@ describe('PurchaseBillsPage row context Delete', () => {
   })
 
   afterEach(() => {
+    role = 'ADMIN'
     vi.useRealTimers()
     cleanup()
     vi.restoreAllMocks()
+  })
+
+  beforeEach(() => {
+    asMock(summaryApi.usePurchaseInvoiceSummary).mockReturnValue({ data: undefined, isError: false })
   })
 
   it('exposes Delete for draft bills', () => {
@@ -141,7 +154,8 @@ describe('PurchaseBillsPage row context Delete', () => {
 
     renderPage()
 
-    expect(screen.getByText(deFinance.purchaseBills.list.statusUnpaid)).toBeInTheDocument()
+    const row = screen.getByText('VB-006').closest('tr') as HTMLElement
+    expect(within(row).getByText(deFinance.purchaseBills.list.statusUnpaid)).toBeInTheDocument()
     // The toolbar quick filter keeps its own "Gebucht" label; the row badge must not.
     expect(within(screen.getByText('VB-006').closest('tr') as HTMLElement).queryByText('Gebucht')).not.toBeInTheDocument()
   })
@@ -211,5 +225,83 @@ describe('PurchaseBillsPage row context Delete', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(deFinance.purchaseBills.list.deleteFailed)
     })
+  })
+})
+
+describe('PurchaseBillsPage actions follow the role (AUT-1521)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill()],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+  })
+
+  afterEach(() => {
+    role = 'ADMIN'
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('WHEN SALES opens the list THEN the Rechnung button is shown', () => {
+    role = 'SALES'
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.purchaseBills.list.create })).toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens the list THEN no Rechnung button and no draft Delete are offered', () => {
+    role = 'ACCOUNTING'
+    renderPage()
+    expect(screen.getByText('VB-001')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.purchaseBills.list.create })).not.toBeInTheDocument()
+    fireEvent.contextMenu(screen.getByText('VB-001'))
+    expect(screen.queryByRole('button', { name: deFinance.actions.delete })).not.toBeInTheDocument()
+  })
+})
+
+describe('PurchaseBillsPage summary tiles (AUT-1531)', () => {
+  const SUMMARY = {
+    open: { count: 3, amount: '1080.00' },
+    overdue: { count: 1, amount: '763.20' },
+    due_soon: { count: 1, amount: '200.00' },
+  }
+  const listState = { bills: [makeBill()], tableProps: { pageCount: 1, isLoading: false } }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue(listState)
+    asMock(summaryApi.usePurchaseInvoiceSummary).mockReturnValue({ data: SUMMARY, isError: false })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  const lastListQuery = () => {
+    const calls = asMock(purchaseListApi.usePurchaseInvoiceListState).mock.calls
+    return calls[calls.length - 1][0] as { filters: { field: string; value: string }[] }
+  }
+
+  it('WHEN a tile is clicked THEN the matching filter is applied, and a second click clears it', async () => {
+    renderPage()
+
+    fireEvent.click(screen.getByTestId('purchase-bill-summary-overdue'))
+    await waitFor(() => expect(lastListQuery().filters).toEqual(expect.arrayContaining([
+      { field: 'due', value: 'overdue' },
+      { field: 'status', value: 'POSTED' },
+    ])))
+    expect(screen.getByTestId('purchase-bill-summary-overdue')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByTestId('purchase-bill-summary-due_soon'))
+    await waitFor(() => expect(lastListQuery().filters).toEqual(expect.arrayContaining([{ field: 'due', value: 'due_soon' }])))
+
+    fireEvent.click(screen.getByTestId('purchase-bill-summary-open'))
+    await waitFor(() => expect(lastListQuery().filters.some((f) => f.field === 'due')).toBe(false))
+    expect(lastListQuery().filters).toEqual(expect.arrayContaining([{ field: 'status', value: 'POSTED' }]))
+
+    fireEvent.click(screen.getByTestId('purchase-bill-summary-open'))
+    await waitFor(() => expect(lastListQuery().filters.some((f) => f.field === 'status')).toBe(false))
   })
 })

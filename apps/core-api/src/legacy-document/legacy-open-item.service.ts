@@ -273,6 +273,17 @@ export class LegacyOpenItemService {
     return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
+  /** Whether the customer has overdue legacy items; no amounts, safe for every role with customer access. */
+  async customerOverdueFlag(customerId: string) {
+    const { where } = await this.scope({
+      customerId,
+      overdue: true,
+      includeSettled: true,
+    });
+    const overdueCount = await this.prisma.legacyDocument.count({ where });
+    return { customer_id: customerId, has_overdue: overdueCount > 0 };
+  }
+
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */
   async customerSummary(customerId: string) {
     const { tenantId, today, where } = await this.scope({

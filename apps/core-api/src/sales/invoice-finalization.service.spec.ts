@@ -8,6 +8,7 @@ import type { StockMoveService } from '../inventory/stock-move.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 describe('InvoiceFinalizationService', () => {
   let service: InvoiceFinalizationService;
@@ -43,6 +44,8 @@ describe('InvoiceFinalizationService', () => {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-owner-1' }) },
+    ...invoiceNumberTableMocks(),
+    financeSettings: { updateMany: jest.fn() },
     invoiceSequence: {
       upsert: jest.fn().mockResolvedValue({ current: 1 }),
     },

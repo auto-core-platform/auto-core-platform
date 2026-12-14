@@ -24,6 +24,10 @@ import {
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
 import {
+  summarizePostingValues,
+  type PostingValueSummary,
+} from './inventory-count-posting-summary.js';
+import {
   invalidCountState,
   transitionInventoryCount,
   type CountAccess,
@@ -268,12 +272,13 @@ export class InventoryCountPostingService {
   async preview(
     access: CountAccess,
     countId: string,
-  ): Promise<{
-    positionCount: number;
-    totalValue: Decimal;
-    effectiveDate: string;
-    movementsSinceEffectiveDate: number;
-  }> {
+  ): Promise<
+    PostingValueSummary & {
+      positionCount: number;
+      effectiveDate: string;
+      movementsSinceEffectiveDate: number;
+    }
+  > {
     const { tenantId, siteId } = access;
     const count = await this.prisma.inventoryCount.findFirst({
       where: { id: countId, tenant_id: tenantId, site_id: siteId },
@@ -299,10 +304,9 @@ export class InventoryCountPostingService {
       siteId,
       rows.map((row) => row.itemId),
     );
-    const totalValue = rows.reduce(
-      (sum, row) =>
-        sum.add(row.difference.mul(costs.get(row.itemId)?.unitCost ?? 0)),
-      new Decimal(0),
+    const summary = summarizePostingValues(
+      rows,
+      (itemId) => costs.get(itemId)?.unitCost,
     );
     const dayAfterEffective = new Date(count.effective_date);
     dayAfterEffective.setUTCDate(dayAfterEffective.getUTCDate() + 1);
@@ -316,8 +320,8 @@ export class InventoryCountPostingService {
         },
       });
     return {
+      ...summary,
       positionCount: rows.length,
-      totalValue,
       effectiveDate: count.effective_date.toISOString().slice(0, 10),
       movementsSinceEffectiveDate,
     };

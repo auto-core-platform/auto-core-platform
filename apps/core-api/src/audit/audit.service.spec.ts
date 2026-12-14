@@ -1,9 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AuditActorType, AuditLogAction } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+
+const ci = (value: string) => ({ contains: value, mode: 'insensitive' });
 
 describe('AuditService', () => {
   let service: AuditService;
@@ -12,6 +15,10 @@ describe('AuditService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
     };
+    invoice: { findMany: jest.Mock };
+    workshopOrder: { findMany: jest.Mock };
+    vehicle: { findMany: jest.Mock };
+    customer: { findMany: jest.Mock };
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -51,6 +58,10 @@ describe('AuditService', () => {
         ),
         count: jest.fn().mockResolvedValue(1),
       },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+      customer: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     tenantContext = {
@@ -63,6 +74,12 @@ describe('AuditService', () => {
         AuditService,
         { provide: PrismaService, useValue: prisma },
         { provide: TenantContextService, useValue: tenantContext },
+        {
+          provide: SiteContextService,
+          useValue: {
+            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          },
+        },
       ],
     }).compile();
 
@@ -235,7 +252,7 @@ describe('AuditService', () => {
           OR: [
             { entity_type: { contains: 'search-term', mode: 'insensitive' } },
             { entity_id: { contains: 'search-term', mode: 'insensitive' } },
-          { entity_label: { contains: 'search-term', mode: 'insensitive' } },
+            { entity_label: { contains: 'search-term', mode: 'insensitive' } },
             { actor_email: { contains: 'search-term', mode: 'insensitive' } },
             { request_id: { contains: 'search-term', mode: 'insensitive' } },
           ],
@@ -245,6 +262,98 @@ describe('AuditService', () => {
         orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
       }),
     );
+  });
+
+  it('finds log rows of a record by its document number, scoped to the tenant', async () => {
+    prisma.invoice.findMany.mockResolvedValue([{ id: 'inv-7' }]);
+
+    await service.findAll({ search: 'RE-2026-0007' });
+
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-123',
+          OR: [
+            {
+              invoice_number: { contains: 'RE-2026-0007', mode: 'insensitive' },
+            },
+            { draft_number: { contains: 'RE-2026-0007', mode: 'insensitive' } },
+          ],
+        },
+      }),
+    );
+    const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+    expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-123',
+          site_id: { in: ['site-1'] },
+        }),
+      }),
+    );
+    expect(where.tenant_id).toBe('tenant-123');
+    expect(where.OR).toContainEqual({ entity_id: { in: ['inv-7'] } });
+  });
+
+  it.each([
+    ['workshopOrder', 'A-2026-0042', { order_number: ci('A-2026-0042') }],
+    ['vehicle', 'W 12345X', { plate: ci('W 12345X') }],
+    [
+      'customer',
+      'Huber',
+      {
+        AND: [
+          {
+            OR: [
+              { company_name: ci('Huber') },
+              { first_name: ci('Huber') },
+              { last_name: ci('Huber') },
+            ],
+          },
+        ],
+      },
+    ],
+  ] as const)(
+    'finds log rows of a %s by its number or name',
+    async (model, term, expected) => {
+      prisma[model].findMany.mockResolvedValue([{ id: 'rec-1' }]);
+
+      await service.findAll({ search: term });
+
+      expect(prisma[model].findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-123',
+            ...expected,
+          }),
+        }),
+      );
+      const where = prisma.auditLog.findMany.mock.calls[0][0].where;
+      expect(where.OR).toContainEqual({ entity_id: { in: ['rec-1'] } });
+    },
+  );
+
+  it('requires every word of a full customer name to match', async () => {
+    await service.findAll({ search: 'Anna  Huber' });
+
+    const where = prisma.customer.findMany.mock.calls[0][0].where;
+    expect(where.AND).toHaveLength(2);
+    expect(where.AND[0].OR[0]).toEqual({ company_name: ci('Anna') });
+    expect(where.AND[1].OR[2]).toEqual({ last_name: ci('Huber') });
+  });
+
+  it('does not look up records for a whitespace-only search term', async () => {
+    await service.findAll({ search: '   ' });
+
+    expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+    expect(prisma.workshopOrder.findMany).not.toHaveBeenCalled();
+  });
+
+  it('does not look up records without a search term', async () => {
+    await service.findAll({ page: 1 });
+
+    expect(prisma.invoice.findMany).not.toHaveBeenCalled();
+    expect(prisma.customer.findMany).not.toHaveBeenCalled();
   });
 
   it('lists the distinct entity types of the tenant only', async () => {

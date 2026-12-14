@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Prisma } from '@prisma/client';
+import { createFinanceFakeTx } from '../../finance/legal-entity-finance-settings.spec.support.js';
 import {
   calendarDateInTimeZone,
   calendarYearInTimeZone,
@@ -29,103 +29,66 @@ function collectNonSpecTsFiles(dir: string): string[] {
   return files;
 }
 
-function createMockTx(options?: {
-  siteTimezone?: string | null;
-  invoicePrefix?: string;
-  hasFinanceSettings?: boolean;
-  sequenceCurrent?: number;
-}) {
-  const siteFindFirst = jest.fn().mockResolvedValue(
-    options?.siteTimezone !== undefined
-      ? { timezone: options.siteTimezone }
-      : { timezone: 'Europe/Vienna' },
-  );
-  const financeSettingsFindFirst = jest.fn().mockResolvedValue(
-    options?.hasFinanceSettings === false
-      ? null
-      : {
-          id: 'fs-1',
-          invoice_prefix: options?.invoicePrefix ?? 'RE-{YYYY}-',
-        },
-  );
-  const financeSettingsUpdate = jest.fn().mockResolvedValue({
-    id: 'fs-1',
-    next_invoice_number: (options?.sequenceCurrent ?? 1) + 1,
-  });
-  const invoiceSequenceUpsert = jest
-    .fn()
-    .mockResolvedValue({ current: options?.sequenceCurrent ?? 1 });
-
-  const tx = {
-    site: { findFirst: siteFindFirst },
-    financeSettings: {
-      findFirst: financeSettingsFindFirst,
-      update: financeSettingsUpdate,
-    },
-    invoiceSequence: { upsert: invoiceSequenceUpsert },
-  };
-
-  return {
-    tx: tx as unknown as Prisma.TransactionClient,
-    siteFindFirst,
-    financeSettingsFindFirst,
-    financeSettingsUpdate,
-    invoiceSequenceUpsert,
-  };
-}
-
 describe('generateInvoiceNumber', () => {
   afterEach(() => {
     jest.useRealTimers();
   });
 
+  function singleEntityTx(prefix = 'RE-{YYYY}-', timezone = 'Europe/Vienna') {
+    return createFinanceFakeTx({
+      entities: [{ id: 'le-1', timezone }],
+      sites: { 'site-1': 'le-1' },
+      tenantPrefix: prefix,
+      entityRows: [{ legal_entity_id: 'le-1', invoice_prefix: prefix }],
+    });
+  }
+
   // AUT-1008 Scenario 1: 2027-01-01 00:30 Vienna = 2026-12-31 23:30 UTC
   it('uses Europe/Vienna year at 2027-01-01 00:30 Vienna (23:30 UTC) and returns number 1 of 2027', async () => {
     jest.useFakeTimers({ now: new Date('2026-12-31T23:30:00.000Z') });
-    const { tx, invoiceSequenceUpsert, financeSettingsUpdate } = createMockTx({
-      invoicePrefix: 'RE-{YYYY}-',
-      sequenceCurrent: 1,
-    });
+    const { tx, sequenceRows, tenantRow } = singleEntityTx();
 
     const result = await generateInvoiceNumber(tx, 'tenant-1');
 
     expect(result).toBe('RE-2027-0001');
-    expect(invoiceSequenceUpsert).toHaveBeenCalledWith({
-      where: { tenant_id_year: { tenant_id: 'tenant-1', year: 2027 } },
-      update: { current: { increment: 1 } },
-      create: { tenant_id: 'tenant-1', year: 2027, current: 1 },
-    });
-    expect(financeSettingsUpdate).toHaveBeenCalledWith({
-      where: { id: 'fs-1' },
-      data: { next_invoice_number: 2 },
-    });
+    expect(sequenceRows).toEqual([
+      expect.objectContaining({
+        legal_entity_id: 'le-1',
+        year: 2027,
+        current: 1,
+      }),
+    ]);
+    // single entity: the tenant-wide mirror stays in step (no visible change)
+    expect(tenantRow.next_invoice_number).toBe(2);
   });
 
   it.each([
-    { prefix: 'RE-{YYYY}-', current: 4513, expected: 'RE-2026-4513' },
-    { prefix: 'INV-', current: 7, expected: 'INV-0007' },
-    { prefix: 'AT-{YYYY}/', current: 42, expected: 'AT-2026/0042' },
+    {
+      prefix: 'RE-{YYYY}-',
+      current: 4513,
+      expected: 'RE-2026-4513',
+      year: 2026,
+    },
+    { prefix: 'INV-', current: 7, expected: 'INV-0007', year: 0 },
+    { prefix: 'AT-{YYYY}/', current: 42, expected: 'AT-2026/0042', year: 2026 },
   ])(
     'formats prefix "$prefix" with sequence $current as "$expected"',
-    async ({ prefix, current, expected }) => {
+    async ({ prefix, current, expected, year }) => {
       jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
-      const { tx, invoiceSequenceUpsert } = createMockTx({
-        invoicePrefix: prefix,
-        sequenceCurrent: current,
+      const { tx, sequenceRows } = singleEntityTx(prefix);
+      sequenceRows.push({
+        id: 'seq-0',
+        tenant_id: 'tenant-1',
+        legal_entity_id: 'le-1',
+        year,
+        current: current - 1,
       });
 
       const result = await generateInvoiceNumber(tx, 'tenant-1');
 
       expect(result).toBe(expected);
-      expect(invoiceSequenceUpsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            tenant_id_year: {
-              tenant_id: 'tenant-1',
-              year: prefix.includes('{YYYY}') ? 2026 : 0,
-            },
-          },
-        }),
+      expect(sequenceRows[0]).toEqual(
+        expect.objectContaining({ year, current }),
       );
     },
   );
@@ -133,26 +96,86 @@ describe('generateInvoiceNumber', () => {
   it('uses the issuing site timezone when siteId is provided', async () => {
     // 2027-01-01 02:00 UTC is 2026-12-31 21:00 in America/New_York
     jest.useFakeTimers({ now: new Date('2027-01-01T02:00:00.000Z') });
-    const { tx, siteFindFirst, invoiceSequenceUpsert } = createMockTx({
-      siteTimezone: 'America/New_York',
-      invoicePrefix: 'RE-{YYYY}-',
-      sequenceCurrent: 1,
-    });
+    const { tx, sequenceRows } = singleEntityTx(
+      'RE-{YYYY}-',
+      'America/New_York',
+    );
 
     const result = await generateInvoiceNumber(tx, 'tenant-1', {
-      siteId: 'site-ny',
+      siteId: 'site-1',
     });
 
-    expect(siteFindFirst).toHaveBeenCalledWith({
-      where: { id: 'site-ny', tenant_id: 'tenant-1' },
-      select: { timezone: true },
-    });
-    expect(invoiceSequenceUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tenant_id_year: { tenant_id: 'tenant-1', year: 2026 } },
-      }),
-    );
+    expect(sequenceRows[0]).toEqual(expect.objectContaining({ year: 2026 }));
     expect(result).toBe('RE-2026-0001');
+  });
+
+  // AUT-1651: two legal entities of one tenant
+  describe('per legal entity (AUT-1651)', () => {
+    function twoEntityTx() {
+      return createFinanceFakeTx({
+        entities: [{ id: 'le-sales' }, { id: 'le-workshop' }],
+        sites: { 'site-sales': 'le-sales', 'site-workshop': 'le-workshop' },
+        entityRows: [
+          { legal_entity_id: 'le-sales', invoice_prefix: 'RE-{YYYY}-' },
+          { legal_entity_id: 'le-workshop', invoice_prefix: 'RE2-{YYYY}-' },
+        ],
+      });
+    }
+
+    it('numbers each legal entity in its own gap-free series', async () => {
+      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      const { tx } = twoEntityTx();
+
+      const numbers = [
+        await generateInvoiceNumber(tx, 'tenant-1', { siteId: 'site-sales' }),
+        await generateInvoiceNumber(tx, 'tenant-1', {
+          siteId: 'site-workshop',
+        }),
+        await generateInvoiceNumber(tx, 'tenant-1', { siteId: 'site-sales' }),
+        await generateInvoiceNumber(tx, 'tenant-1', {
+          siteId: 'site-workshop',
+        }),
+      ];
+
+      expect(numbers).toEqual([
+        'RE-2026-0001',
+        'RE2-2026-0001',
+        'RE-2026-0002',
+        'RE2-2026-0002',
+      ]);
+    });
+
+    it('prefers an explicit legal entity over the site', async () => {
+      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      const { tx } = twoEntityTx();
+
+      const result = await generateInvoiceNumber(tx, 'tenant-1', {
+        siteId: 'site-sales',
+        legalEntityId: 'le-workshop',
+      });
+
+      expect(result).toBe('RE2-2026-0001');
+    });
+
+    it('creates the settings of a new entity with its own free prefix', async () => {
+      jest.useFakeTimers({ now: new Date('2026-06-15T12:00:00.000Z') });
+      const { tx, entityRows } = createFinanceFakeTx({
+        entities: [{ id: 'le-a' }, { id: 'le-b' }],
+        sites: { 'site-b': 'le-b' },
+        tenantPrefix: 'INV-{YYYY}-',
+      });
+
+      await generateInvoiceNumber(tx, 'tenant-1');
+      const second = await generateInvoiceNumber(tx, 'tenant-1', {
+        siteId: 'site-b',
+      });
+
+      expect(entityRows.map((row) => row.invoice_prefix)).toEqual([
+        'INV-{YYYY}-',
+        'RE2-{YYYY}-',
+      ]);
+      expect(second).toBe('RE2-2026-0001');
+    });
   });
 
   it('has no other RE- literal building invoice numbers in core-api src', () => {

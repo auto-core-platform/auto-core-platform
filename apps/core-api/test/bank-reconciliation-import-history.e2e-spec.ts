@@ -53,6 +53,8 @@ describe('Bank statement import history (e2e)', () => {
   let tenantBId: string;
   let ownerHeaderA: string;
   let salesHeaderA: string;
+  let accountingHeaderA: string;
+  let techHeaderA: string;
   let ownerHeaderB: string;
 
   const ibanA = 'AT611904300234573201';
@@ -107,6 +109,18 @@ describe('Bank statement import history (e2e)', () => {
       authService,
       tenantA,
       'SALES',
+    );
+    accountingHeaderA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'ACCOUNTING',
+    );
+    techHeaderA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'TECH',
     );
     ownerHeaderB = `Bearer ${createTestAuthToken(authService, tenantB)}`;
 
@@ -232,12 +246,24 @@ describe('Bank statement import history (e2e)', () => {
     expect(account.gaps).toEqual([]);
   });
 
-  it('rejects non-admin members with 403 on both endpoints', async () => {
-    for (const path of ['imports', 'imports/accounts']) {
-      await request(app.getHttpServer())
-        .get(`/api/bank-reconciliation/${path}`)
-        .set('Authorization', salesHeaderA)
-        .expect(403);
-    }
-  });
+  it.each([
+    ['ACCOUNTING', 200],
+    ['SALES', 403],
+    ['TECH', 403],
+  ] as const)(
+    'answers %s with %i on both endpoints (AUT-1328)',
+    async (role, status) => {
+      const header = {
+        ACCOUNTING: accountingHeaderA,
+        SALES: salesHeaderA,
+        TECH: techHeaderA,
+      }[role];
+      for (const path of ['imports', 'imports/accounts']) {
+        await request(app.getHttpServer())
+          .get(`/api/bank-reconciliation/${path}`)
+          .set('Authorization', header)
+          .expect(status);
+      }
+    },
+  );
 });

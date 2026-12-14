@@ -115,6 +115,7 @@ export class AuditQueryBuilder {
   static buildWhere(
     tenantId: string,
     query: QueryAuditLogsDto,
+    matchedEntityIds: readonly string[] = [],
   ): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {
       tenant_id: tenantId,
@@ -145,7 +146,10 @@ export class AuditQueryBuilder {
 
     const searchFilter = this.buildSearchFilter(query.search);
     if (searchFilter) {
-      where.OR = searchFilter;
+      where.OR =
+        matchedEntityIds.length > 0
+          ? [...searchFilter, { entity_id: { in: [...matchedEntityIds] } }]
+          : searchFilter;
     }
 
     return where;

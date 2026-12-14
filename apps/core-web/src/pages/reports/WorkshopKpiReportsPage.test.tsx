@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useMySites } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
+import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import enReports from '../../../../../locales/en/reports.json'
@@ -14,14 +15,16 @@ import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 
+const accessRole = vi.hoisted(() => ({ current: 'ADMIN' as 'ADMIN' | 'SALES' }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  const access = accessForRole('ADMIN')
-  return { useAccess: () => access }
+  const accesses = { ADMIN: accessForRole('ADMIN'), SALES: accessForRole('SALES') }
+  return { useAccess: () => accesses[accessRole.current] }
 })
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: vi.fn() }))
 
 const reportsT = i18n.getFixedT('de', 'reports')
 
@@ -46,7 +49,58 @@ const reportData: WorkshopKpiReport = {
   open_labor_entries: [],
 }
 
+function mockTargets(utilisationTargetPercent: string | null, productivityTargetPercent: string | null) {
+  vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-1', utilisationTargetPercent, productivityTargetPercent } } as never)
+}
+
+describe('WorkshopKpiReportsPage KPI targets (AUT-1979)', () => {
+  function renderWith(data: WorkshopKpiReport) {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+  }
+
+  it('marks values under target with text, deviation and state (not colour alone)', () => {
+    mockTargets('85.00', '100.00')
+    renderWith(reportData)
+    const tile = screen.getByTestId('kpi-tile-utilisation')
+    expect(within(tile).getByTestId('kpi-target-utilisation')).toHaveAttribute('data-state', 'below')
+    expect(tile).toHaveTextContent('Unter Ziel · −10,0 Pp')
+    expect(tile).toHaveTextContent('Ziel: 85 %')
+    expect(within(screen.getByTestId('kpi-tile-productivity')).getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'below')
+    expect(screen.queryByTestId('kpi-target-missing')).not.toBeInTheDocument()
+  })
+
+  it('shows near and met states for values close to or above the target', () => {
+    mockTargets('80.00', '70.00')
+    renderWith(reportData)
+    expect(within(screen.getByTestId('kpi-tile-utilisation')).getByTestId('kpi-target-utilisation')).toHaveAttribute('data-state', 'near')
+    expect(within(screen.getByTestId('kpi-tile-productivity')).getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'met')
+  })
+
+  it('without a target: no traffic light, a note with the link to the setting', () => {
+    mockTargets(null, null)
+    renderWith(reportData)
+    expect(screen.queryByTestId('kpi-target-utilisation')).not.toBeInTheDocument()
+    const hint = screen.getByTestId('kpi-target-missing')
+    expect(hint).toHaveTextContent('Kein Ziel hinterlegt.')
+    expect(within(hint).getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-1')
+  })
+
+  it('shows neither hint nor light while the targets are not loaded', () => {
+    vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: undefined } as never)
+    renderWith(reportData)
+    expect(screen.queryByTestId('kpi-target-missing')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-target-utilisation')).not.toBeInTheDocument()
+  })
+})
+
 describe('WorkshopKpiReportsPage', () => {
+  beforeEach(() => {
+    vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: undefined } as never)
+  })
+
   it('renders empty data without errors', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
@@ -54,7 +108,24 @@ describe('WorkshopKpiReportsPage', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getAllByText(deReports.workshopKpi.laborPerformance.empty)).not.toHaveLength(0)
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }), true, expect.anything())
+  })
+
+  it('SALES without the per-employee right gets month rows and no mechanic option (AUT-1988)', () => {
+    accessRole.current = 'SALES'
+    try {
+      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+      vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: { ...reportData, data: [], meta: { ...reportData.meta, groupBy: 'month' } } } as never)
+      render(<MemoryRouter initialEntries={['/workshop/reports/kpis?groupBy=mechanic']}><WorkshopKpiReportsPage /></MemoryRouter>)
+      expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ groupBy: 'month' }), true, { mechanicDetail: false })
+      expect(useWorkshopKpiReport).not.toHaveBeenCalledWith(expect.objectContaining({ groupBy: 'mechanic' }), true, expect.anything())
+      fireEvent.click(screen.getByLabelText(deReports.workshopKpi.groupBy))
+      expect(screen.queryByRole('option', { name: deReports.workshopKpi.groupByOptions.mechanic })).not.toBeInTheDocument()
+      expect(screen.getByRole('option', { name: deReports.workshopKpi.groupByOptions.week })).toBeInTheDocument()
+    } finally {
+      accessRole.current = 'ADMIN'
+    }
   })
 
   it('shows the page description, renamed column and a hint per KPI column', () => {
@@ -530,21 +601,33 @@ function SearchProbe() {
   return <span data-testid="search">{useLocation().search}</span>
 }
 
+describe('WorkshopKpiReportsPage KPI target link for another site (AUT-1979)', () => {
+  it('WHEN the report shows a site other than the active one THEN "Ziel festlegen" opens the settings for that site', () => {
+    vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-2', utilisationTargetPercent: null, productivityTargetPercent: null } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }, { id: 'site-2', name: 'Graz' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter initialEntries={['/workshop/reports/kpis?siteId=site-2']}><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(useWorkshopKpiTargets).toHaveBeenLastCalledWith('site-2', true)
+    expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-2')
+  })
+})
+
 describe('WorkshopKpiReportsPage URL state', () => {
   it('loads range, site and grouping from the URL', () => {
     setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=site-2&groupBy=week')
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' })
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' }, true, expect.anything())
   })
 
   it('ignores invalid parameters and falls back to the defaults', () => {
     setupAt('/workshop/reports/kpis?from=bad&groupBy=year')
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }), true, expect.anything())
     expect(vi.mocked(useWorkshopKpiReport).mock.calls.at(-1)?.[0].from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('falls back to the active site when the URL site is not accessible', () => {
     setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=gone')
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }))
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }), true, expect.anything())
   })
 
   it('keeps the previous date when a date field is cleared', () => {

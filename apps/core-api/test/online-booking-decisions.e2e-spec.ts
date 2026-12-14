@@ -1117,17 +1117,43 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   it('AUT-1879: WHEN the plate belongs to another customer THEN accept returns 409 with a code, creates no second vehicle and no order', async () => {
     const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
     const owner = await makeCustomer(null, 'Mustermann');
-    await makeVehicle(owner.id);
+    const ownerVehicle = await makeVehicle(owner.id);
     const before = await orderCount();
 
     const res = await post(salesToken, `${id}/accept`).expect(409);
     expect(res.body.code).toBe('ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH');
+    // AUT-2330: the conflict names the vehicle and its owner for the dialog.
+    expect(res.body.vehicle).toEqual({
+      id: ownerVehicle.id,
+      plate: 'W 123 AB',
+      label: 'VW Golf VII',
+      ownerName: 'Test Mustermann',
+    });
     expect(await plateCount()).toBe(1);
     expect(await orderCount()).toBe(before);
     const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
       where: { id, tenant_id: tenantId },
     });
     expect(stored.status).toBe('HELD');
+  });
+
+  it('AUT-2330: WHEN the plate belongs to a company THEN the 409 names the company', async () => {
+    const { id, makeVehicle } = await plateScenario();
+    const company = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: '',
+        last_name: '',
+        type: 'COMPANY',
+        company_name: 'Flotte Beispiel GmbH',
+      },
+    });
+    await makeVehicle(company.id);
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.vehicle).toEqual(
+      expect.objectContaining({ ownerName: 'Flotte Beispiel GmbH' }),
+    );
   });
 
   it('AUT-1879: WHEN staff pick the other customer’s vehicle explicitly THEN the order uses it and no duplicate is created', async () => {

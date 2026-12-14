@@ -531,24 +531,21 @@ describe('Settlement credit-note block (e2e)', () => {
     expect(Number(read.body.outstanding)).toBeGreaterThan(0);
   });
 
-  it.each([
-    ['POST', '/api/invoices/:invoice/settlement', { method: 'CASH' }],
-    ['POST', '/api/invoices/:invoice/settlement/reconcile', {}],
-    ['POST', '/api/fiscal-receipts/:invoice/cancellation', { reason: 'x' }],
-  ] as const)(
-    'WHEN ACCOUNTING calls %s %s THEN it stays 403',
-    async (_verb, path, body) => {
+  it.each(
+    [TenantMemberRole.ACCOUNTING, TenantMemberRole.SALES].flatMap((role) => [
+      [role, 'POST', '/api/invoices/:invoice/settlement', { method: 'CASH' }],
+      [role, 'POST', '/api/invoices/:invoice/settlement/reconcile', {}],
+      [role, 'POST', '/api/fiscal-receipts/:invoice/cancellation', { reason: 'x' }],
+    ] as const),
+  )(
+    // SALES: AUT-1602 (issues invoices, does not record payments)
+    'WHEN %s calls %s %s THEN it stays 403',
+    async (role, _verb, path, body) => {
       const invoice = await createIssuedWorkshopInvoice();
-      const accToken = await createRoleBearer(
-        app,
-        prisma,
-        tenant,
-        siteId,
-        TenantMemberRole.ACCOUNTING,
-      );
+      const token = await createRoleBearer(app, prisma, tenant, siteId, role);
       await request(app.getHttpServer())
         .post(path.replace(':invoice', invoice.id))
-        .set('Authorization', `Bearer ${accToken}`)
+        .set('Authorization', `Bearer ${token}`)
         .send({ idempotencyKey: randomUUID(), ...body })
         .expect(403);
     },

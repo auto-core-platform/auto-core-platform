@@ -32,6 +32,29 @@ afterEach(() => {
 })
 
 describe('TeamLeaveMonthGrid', () => {
+  it('AUT-1425: shows an open request hatched with the label "Beantragt" and keeps rejected ones out', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        today='2026-08-03'
+        employees={employees}
+        leaveRequests={[
+          { ...bookedLeave, status: 'REQUESTED' as const },
+          { ...bookedLeave, id: 'leave-2', employeeId: 'employee-2', status: 'REJECTED' as const },
+        ]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    const requested = screen.getByTestId('leave-cell-employee-1-2026-08-03')
+    expect(requested).toHaveAttribute('data-status', 'REQUESTED')
+    expect(requested).toHaveTextContent('Beantragt')
+    expect(requested.className).toContain('repeating-linear-gradient')
+    expect(screen.queryByTestId('leave-bar-label-employee-2-2026-08-03')).toBeNull()
+  })
+
   it('renders booked cells with StatusBadge and opens empty manager cells', () => {
     const onEmptyCellClick = vi.fn()
 

@@ -421,6 +421,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) =>
       route.fulfill(json({ data: [] })),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: { siteId: 'site-1', utilisationTargetPercent: null, productivityTargetPercent: null } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
       route.fulfill(
         json({

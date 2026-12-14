@@ -18,7 +18,8 @@ export function getValueByPath(record: unknown, path: string): unknown {
 export function stringifyValue(value: unknown): string {
   if (value == null) return ''
   if (Array.isArray(value)) return value.map((entry) => stringifyValue(entry)).join(', ')
-  if (typeof value === 'object') return JSON.stringify(value)
+  // Objects are never shown as JSON (ids, internal fields): an empty text falls back to the "no value" display.
+  if (typeof value === 'object') return ''
   return String(value)
 }
 
@@ -76,7 +77,7 @@ export function applyClientFiltersAndSort(rows: unknown[], queryParams: DataTabl
 
   let filtered = rows.filter((row) => {
     if (normalizedSearch) {
-      const text = stringifyValue(row).toLowerCase()
+      const text = JSON.stringify(row).toLowerCase()
       if (!text.includes(normalizedSearch)) {
         return false
       }
