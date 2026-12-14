@@ -1,6 +1,7 @@
 import {
   emptyCustomerForm,
   emptyVehicleForm,
+  missingNewCustomerFields,
   type NewCustomerForm,
   type NewVehicleForm,
 } from '@/features/workshop/intake-form'
@@ -31,10 +32,12 @@ export function quickRegisterPrefill(term: string): PlannerQuickRegisterForm {
   return { customer, vehicle }
 }
 
-/** Name, plate or VIN, make, model and a valid year are what the register endpoint requires for a new customer.
+/** Both names, Straße, PLZ, Ort, plate or VIN, make, model and a valid year are what the register endpoint requires for a new customer.
  * First thing still missing in the quick form (key below `orderIntake.reason`), or null when it can be saved. */
-export function quickRegisterReason({ customer, vehicle }: PlannerQuickRegisterForm): 'names' | 'vehicleData' | null {
-  if (!customer.firstName.trim() || !customer.lastName.trim()) return 'names'
+export function quickRegisterReason({ customer, vehicle }: PlannerQuickRegisterForm): 'names' | 'address' | 'vehicleData' | null {
+  const missing = missingNewCustomerFields(customer)
+  if (missing.some((field) => field === 'firstName' || field === 'lastName')) return 'names'
+  if (missing.length > 0) return 'address'
   const complete = (vehicle.vin.trim() || vehicle.plate.trim()) && vehicle.make.trim() && vehicle.model.trim()
   return complete && vehicleYearProblem(vehicle.year) === null ? null : 'vehicleData'
 }

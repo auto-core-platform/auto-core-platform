@@ -4,10 +4,11 @@ import type {
   WorkshopCheckIn,
   WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
-import { WorkshopCheckInInspectionChecklist } from './WorkshopCheckInInspectionChecklist'
+import { CheckInChecklistSummary } from './CheckInChecklistSummary'
 import { CheckInSignatureSlot } from './CheckInSignatureSlot'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { CheckInMissingField } from './check-in-complete-blocker'
 import type { CheckInZoneId } from './check-in-zones'
 import type { RefObject } from 'react'
 
@@ -25,21 +26,58 @@ type Props = {
   signaturePadRef: RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
-  onSignatureInkChange?: (hasInk: boolean) => void
+  media: WorkshopCheckInMedia[]
+  localPreviewUrls: Record<string, string>
+  onInkChange?: (hasInk: boolean) => void
+  missing: CheckInMissingField[]
+}
+
+function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.odometer')}</dt>
+        <dd className="text-base font-medium">{formatOdometerKm(draft.odometer)}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.fuelLevel')}</dt>
+        <dd className="text-base font-medium">
+          {formatPercent(draft.fuel_level)}
+        </dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.itemsLeft')}</dt>
+        <dd className="text-base">{draft.items_left || t('checkIn.review.none')}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.keyCount')}</dt>
+        <dd className="text-base">{draft.key_count}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.warningLights')}</dt>
+        <dd className="text-base">
+          {draft.warning_lights.length > 0
+            ? draft.warning_lights.join(', ')
+            : t('checkIn.review.none')}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+type DamageListProps = {
+  draft: CheckInDraftSnapshot
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
 }
 
-function DamageMarkerList({ markers, media, localPreviewUrls }: {
-  markers: Props['draft']['damage_markers']
-  media: WorkshopCheckInMedia[]
-  localPreviewUrls: Record<string, string>
-}) {
+function DamageList({ draft, media, localPreviewUrls }: DamageListProps) {
   const { t } = useTranslation('workshop')
-  if (markers.length === 0) return null
+  if (draft.damage_markers.length === 0) return null
   return (
           <ul className="mt-4 space-y-3 text-sm" aria-label={t('checkIn.damageListAria')}>
-            {markers.map((marker) => (
+            {draft.damage_markers.map((marker) => (
                 <li key={marker.id} className="space-y-1">
                   <div>
                     {t(`checkIn.zones.${marker.zone_id as CheckInZoneId}`)} —{' '}
@@ -74,7 +112,6 @@ function DamageMarkerList({ markers, media, localPreviewUrls }: {
                 </li>
             ))}
           </ul>
-        
   )
 }
 
@@ -92,9 +129,10 @@ export function CheckInReviewStep({
   signaturePadRef,
   signaturePreviewUrl,
   onSignatureCanvasClear,
-  onSignatureInkChange,
   media,
   localPreviewUrls,
+  onInkChange,
+  missing,
 }: Props) {
   const { t } = useTranslation('workshop')
 
@@ -107,35 +145,8 @@ export function CheckInReviewStep({
         <p className="text-sm text-muted-foreground">
           {t('checkIn.steps.review.subtitle', { orderNumber, vehicle: vehicleLabel })}
         </p>
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.odometer')}</dt>
-            <dd className="text-base font-medium">{formatOdometerKm(draft.odometer)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.fuelLevel')}</dt>
-            <dd className="text-base font-medium">
-              {formatPercent(draft.fuel_level)}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.itemsLeft')}</dt>
-            <dd className="text-base">{draft.items_left || t('checkIn.review.none')}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.keyCount')}</dt>
-            <dd className="text-base">{draft.key_count}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.warningLights')}</dt>
-            <dd className="text-base">
-              {draft.warning_lights.length > 0
-                ? draft.warning_lights.join(', ')
-                : t('checkIn.review.none')}
-            </dd>
-          </div>
-        </dl>
-        <DamageMarkerList markers={draft.damage_markers} media={media} localPreviewUrls={localPreviewUrls} />
+        <VehicleFacts draft={draft} />
+        <DamageList draft={draft} media={media} localPreviewUrls={localPreviewUrls} />
         {record.status === 'COMPLETED' && record.completed_at && (
           <p className="mt-4 text-sm text-success" data-testid="check-in-completed-banner">
             {t('checkIn.review.completedAt', {
@@ -145,7 +156,7 @@ export function CheckInReviewStep({
         )}
       </section>
 
-      <WorkshopCheckInInspectionChecklist orderId={orderId} />
+      <CheckInChecklistSummary orderId={orderId} />
       <CheckInSignatureSlot
         readOnly={readOnly}
         signedByName={signedByName}
@@ -155,7 +166,16 @@ export function CheckInReviewStep({
         padRef={signaturePadRef}
         signaturePreviewUrl={signaturePreviewUrl}
         onSignatureCanvasClear={onSignatureCanvasClear}
-        onSignatureInkChange={onSignatureInkChange}
+        onInkChange={onInkChange}
+        missing={
+          readOnly
+            ? undefined
+            : {
+                acknowledged: missing.includes('acknowledged'),
+                name: missing.includes('name'),
+                signature: missing.includes('signature'),
+              }
+        }
       />
     </div>
   )

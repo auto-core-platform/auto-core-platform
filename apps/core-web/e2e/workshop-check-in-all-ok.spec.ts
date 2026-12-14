@@ -1,0 +1,158 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+
+const ORDER_ID = 'ws-check-in-all-ok-1'
+const CHECK_IN_ID = '51500000-0000-4000-8000-000000002481'
+
+type Item = { id: string; label_snapshot: string; passed: boolean | null; notes: string | null; is_required: boolean }
+type Patch = { items: Array<{ id: string; passed?: boolean }> }
+
+const CASES = [
+  { name: 'all-unset', initial: Array<boolean | null>(8).fill(null), expected: Array<boolean>(8).fill(true) },
+  {
+    name: 'keeps-mangel',
+    initial: [false, ...Array<boolean | null>(7).fill(null)],
+    expected: [false, ...Array<boolean>(7).fill(true)],
+  },
+]
+
+async function mockCheckIn(page: Page, items: Item[]) {
+  let revision = 1
+  const patches: Patch[] = []
+  const completeRequests: string[] = []
+  const checkIn = () => ({
+    id: CHECK_IN_ID,
+    workshop_order_id: ORDER_ID,
+    status: 'DRAFT',
+    revision,
+    condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+    damage_markers_json: [],
+    items_left: '',
+    key_count: 0,
+    warning_lights: [],
+    odometer: 88000,
+    fuel_level: 60,
+    inspection_id: 'insp-1',
+    content_sha256: null,
+    completed_at: null,
+    pdf_sha256: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  })
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-2481', status: 'INTAKE' })
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  const route = (path: string) => AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}${path}`)
+
+  await page.route(route(''), (r) => r.fulfill(json(order)))
+  await page.route(route('/check-in'), (r) => r.fulfill(json(checkIn())))
+  await page.route(route('/check-in/media'), (r) => r.fulfill(json({ data: [] })))
+  await page.route(route('/check-in/complete'), (r) => {
+    completeRequests.push(r.request().method())
+    return r.abort()
+  })
+  await page.route(route('/check-in/inspection'), async (r) => {
+    if (r.request().method() === 'PATCH') {
+      const body = r.request().postDataJSON() as Patch
+      patches.push(body)
+      for (const patch of body.items) {
+        const item = items.find((candidate) => candidate.id === patch.id)
+        if (item && patch.passed !== undefined) item.passed = patch.passed
+      }
+      revision += 1
+    }
+    await r.fulfill(json({ title: 'Annahme-Check', items }))
+  })
+  return { patches, completeRequests }
+}
+
+const makeItems = (initial: Array<boolean | null>): Item[] =>
+  initial.map((passed, index) => ({ id: `item-${index + 1}`, label_snapshot: `Punkt ${index + 1}`, passed, notes: null, is_required: true }))
+
+for (const width of [375, 1280]) {
+  test.describe(`AUT-2481: Alle OK at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    for (const scenario of CASES) {
+      test(`Alle OK (${scenario.name}) sets unset items to OK and leaves the check-in open`, async ({ page }, testInfo) => {
+        const items = makeItems(scenario.initial)
+        const { patches, completeRequests } = await mockCheckIn(page, items)
+        await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+        const allOk = page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true })
+        await expect(allOk).toBeVisible()
+        expect((await allOk.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+        await allOk.click()
+
+        await expect(allOk).toHaveCount(0)
+        expect(items.map((item) => item.passed)).toEqual(scenario.expected)
+        expect(patches).toHaveLength(1)
+        expect(patches[0].items.every((item) => item.passed === true)).toBe(true)
+        expect(completeRequests).toEqual([])
+        await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+        await testInfo.attach(`check-in-all-ok-${scenario.name}-de-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      })
+    }
+
+    test('Weiter stays disabled with a visible reason until every required check is set, step 3 recaps only Mängel', async ({ page }, testInfo) => {
+      const items = makeItems([false, ...Array<boolean | null>(7).fill(null)])
+      await mockCheckIn(page, items)
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+      const next = page.getByTestId('check-in-next')
+      await expect(next).toBeDisabled()
+      await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(7)
+      await testInfo.attach(`check-in-next-blocked-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true }).click()
+      await expect(next).toBeEnabled()
+      await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
+
+      await next.click()
+      await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
+      await next.click()
+      await expect(page.getByTestId('check-in-step-review')).toBeVisible()
+      // Anti-criterion: step 3 never repeats the editable rows, only deviations.
+      await expect(page.getByTestId('check-in-checklist-summary-defects')).toContainText('Punkt 1')
+      await expect(page.getByTestId('check-in-checklist-summary')).not.toContainText('Punkt 2')
+      await expect(page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true })).toHaveCount(0)
+      await testInfo.attach(`check-in-review-summary-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('single item can be switched to Mangel after Alle OK', async ({ page }, testInfo) => {
+      const items = makeItems(Array<boolean | null>(8).fill(null))
+      const { patches } = await mockCheckIn(page, items)
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+      await page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true }).click()
+      await expect.poll(() => items.every((item) => item.passed === true)).toBe(true)
+
+      const failButton = page.getByRole('button', {
+        name: deWorkshop.checkIn.inspection.failAria.replace('{{label}}', 'Punkt 3'),
+      })
+      await failButton.click()
+      await expect.poll(() => items[2].passed).toBe(false)
+
+      expect(patches).toHaveLength(2)
+      expect(patches[1].items).toEqual([{ id: 'item-3', passed: false }])
+      expect(items.filter((item) => item.passed === true)).toHaveLength(7)
+      await failButton.scrollIntoViewIfNeeded()
+      await testInfo.attach(`check-in-all-ok-then-mangel-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  })
+}

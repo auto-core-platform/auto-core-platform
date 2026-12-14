@@ -247,17 +247,14 @@
     "createUnconfirmed": "Customer not confirmed. Check the customer list before creating it again.",
     "checkFields": "Please check the marked fields.",
     "moreDetails": "More details",
-    "reason": {
-      "name": "Enter first and last name",
-      "company": "Enter the company name"
-    },
     "requiredHint": "* Required",
     "errors": {
       "email": "Please enter a valid e-mail address or leave the field empty.",
       "invalid": "Please check this entry.",
       "nameRequired": "Please enter a last name.",
+      "companyNameRequired": "Please enter a company name.",
       "firstNameRequired": "Please enter a first name.",
-      "companyNameRequired": "Please enter a company name."
+      "required": "Required"
     },
     "type": "Type",
     "selectType": "Select type",
@@ -298,7 +295,8 @@
       "label": "Price group",
       "none": "None",
       "inactiveSuffix": "inactive"
-    }
+    },
+    "blockedReason": "Required fields missing: {{fields}}"
   },
   "activity": {
     "loading": "Loading activity…",

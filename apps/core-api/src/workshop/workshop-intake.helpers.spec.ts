@@ -879,7 +879,17 @@ describe('workshop-intake.helpers', () => {
     it('returns vehicle when customer is valid', async () => {
       const prisma = {
         vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
+        customer: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'c-1',
+            type: 'PRIVATE',
+            first_name: 'Pilot',
+            last_name: 'Customer',
+            address_street: 'Teststraße 1',
+            address_zip: '1010',
+            address_city: 'Wien',
+          }),
+        },
       } as any;
 
       const result = await validateCreatePrerequisites(

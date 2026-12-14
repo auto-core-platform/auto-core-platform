@@ -244,6 +244,8 @@ export class AgentProposalReadService {
         customer_id: true,
         vehicle_id: true,
         site_id: true,
+        status: true,
+        purpose: true,
         site: { select: { name: true } },
         customer: {
           select: {

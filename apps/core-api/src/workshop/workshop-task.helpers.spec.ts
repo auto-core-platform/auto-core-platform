@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import {
   assertLineQuantityDemand,
+  assertTaskNotBlockedByParts,
   buildNewTaskLineItemRecord,
   buildTaskUpdateFieldData,
   classifyDeletedLineItems,
@@ -38,6 +39,102 @@ import {
 import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
 
 describe('workshop-task.helpers', () => {
+  describe('assertTaskNotBlockedByParts', () => {
+    const txWith = (
+      lines: Array<Record<string, unknown>>,
+      reservations: Array<Record<string, unknown>> = [],
+    ) =>
+      ({
+        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue(lines) },
+        partsReservation: {
+          findMany: jest.fn().mockResolvedValue(reservations),
+        },
+      }) as never;
+    const brake = {
+      id: 'li-1',
+      item_no: 'BP-1014-ZF',
+      description: 'Bremsbelag',
+      quantity: new Prisma.Decimal(2),
+      catalog_item_id: 'cat-1',
+    };
+
+    it.each([
+      WorkshopPartLineExecutionStatus.PENDING_PICK,
+      WorkshopPartLineExecutionStatus.STAGED,
+    ])(
+      'answers 409 WORKSHOP_TASK_PARTS_INCOMPLETE with the part for %s',
+      async (status) => {
+        const tx = txWith([{ ...brake, part_execution_status: status }]);
+        const error = await assertTaskNotBlockedByParts(tx, 't', 'task').catch(
+          (e: unknown) => e,
+        );
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'WORKSHOP_TASK_PARTS_INCOMPLETE',
+          parts: 'BP-1014-ZF Bremsbelag ×2',
+        });
+      },
+    );
+
+    it('answers 409 TASK_HAS_OPEN_PART_REQUEST for an open free-text request', async () => {
+      const tx = txWith([
+        {
+          ...brake,
+          catalog_item_id: null,
+          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+        },
+      ]);
+      const error = await assertTaskNotBlockedByParts(tx, 't', 'task').catch(
+        (e: unknown) => e,
+      );
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'TASK_HAS_OPEN_PART_REQUEST',
+      });
+    });
+
+    it('stays blocked after picking only: staged quantity keeps the 409 until issued', async () => {
+      const tx = txWith(
+        [
+          {
+            ...brake,
+            part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
+          },
+        ],
+        [
+          {
+            workshop_task_line_item_id: 'li-1',
+            status: PartsReservationStatus.FULFILLED,
+            quantity: new Prisma.Decimal(2),
+            quantity_consumed: new Prisma.Decimal(0),
+            quantity_returned: new Prisma.Decimal(0),
+            quantity_staged: new Prisma.Decimal(2),
+          },
+        ],
+      );
+      await expect(
+        assertTaskNotBlockedByParts(tx, 't', 'task'),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('passes once the part is issued (CONSUMED) and a request is cancelled', async () => {
+      const tx = txWith([
+        {
+          ...brake,
+          part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
+        },
+        {
+          ...brake,
+          id: 'li-2',
+          catalog_item_id: null,
+          part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+        },
+      ]);
+      await expect(
+        assertTaskNotBlockedByParts(tx, 't', 'task'),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('computeFieldNameText', () => {
     it('returns string field name as-is', () => {
       expect(computeFieldNameText('labor_operation_id')).toBe(
@@ -291,6 +388,18 @@ describe('workshop-task.helpers', () => {
           partItem,
         ]),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('answers an unknown catalogItemId with its own error code instead of HTTP_400', async () => {
+      const count = jest.fn().mockResolvedValue(0);
+      const error = await validateCatalogItemIds(
+        { catalogItem: { count } } as never,
+        'ten-1',
+        [partItem],
+      ).catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_INVALID_CATALOG_ITEM',
+      });
     });
 
     it('skips the lookup for free-text parts', async () => {

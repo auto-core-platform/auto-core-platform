@@ -7,8 +7,7 @@ import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
 import { TREAD_LABEL, fillTreads, selectSeason } from '@/features/tyre-report/tyre-report.test-helpers'
 import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), complete: vi.fn(), refetch: vi.fn(), toastError: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
+const mocks = vi.hoisted(() => ({ save: vi.fn(), complete: vi.fn(), refetch: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
 vi.mock('@/api/workshop', () => ({
@@ -22,6 +21,7 @@ vi.mock('@/api/tyre-measurements', () => ({
 vi.mock('@/api/workshop-check-in', () => ({
   useWorkshopCheckIn: () => ({ data: { id: 'check-in-1', status: 'DRAFT', revision: 1, signature_media_id: 'signature-1', signed_by_name: 'pilot customer' }, refetch: mocks.refetch }),
   useWorkshopCheckInMedia: () => ({ data: [], refetch: mocks.refetch }),
+  useWorkshopCheckInInspection: () => ({ data: undefined }),
   useCreateWorkshopCheckIn: () => ({ mutateAsync: vi.fn() }),
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
   useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
@@ -35,9 +35,9 @@ vi.mock('./useCheckInOffline', () => ({
 vi.mock('./CheckInVehicleStep', () => ({ CheckInVehicleStep: () => null }))
 vi.mock('./CheckInConditionStep', () => ({ CheckInConditionStep: () => null }))
 vi.mock('./CheckInReviewStep', () => ({
-  CheckInReviewStep: ({ acknowledged, onAcknowledgedChange }: { acknowledged: boolean; onAcknowledgedChange: (value: boolean) => void }) => (
+  CheckInReviewStep: ({ onAcknowledgedChange }: { onAcknowledgedChange: (value: boolean) => void }) => (
     <div data-testid="check-in-step-review">
-      <input type="checkbox" aria-label="ack" checked={acknowledged} onChange={(event) => onAcknowledgedChange(event.target.checked)} />
+      <button type="button" data-testid="mock-acknowledge" onClick={() => onAcknowledgedChange(true)}>ack</button>
     </div>
   ),
 }))
@@ -60,7 +60,6 @@ async function enterMeasurementAndReview() {
   fillTreads('5')
   fireEvent.click(screen.getByTestId('check-in-next'))
   await screen.findByTestId('check-in-step-review')
-  fireEvent.click(screen.getByLabelText('ack'))
 }
 
 describe('check-in measurement completion guard', () => {
@@ -85,6 +84,7 @@ describe('check-in measurement completion guard', () => {
     fireEvent.click(screen.getByTestId('check-in-next'))
     await screen.findByTestId('check-in-step-review')
     expect(screen.getByTestId('check-in-complete')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('mock-acknowledge'))
     await act(async () => { resolveSave() })
     await waitFor(() => expect(screen.getByTestId('check-in-complete')).toBeEnabled())
   })
@@ -98,26 +98,8 @@ describe('check-in measurement completion guard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     fireEvent.click(screen.getByTestId('check-in-next'))
     await screen.findByTestId('check-in-step-review')
+    fireEvent.click(screen.getByTestId('mock-acknowledge'))
     expect(screen.getByTestId('check-in-complete')).toBeEnabled()
     expect(mocks.save).not.toHaveBeenCalled()
-  })
-
-  it('disables completion with a visible reason until the notice is accepted, and never toasts on click', async () => {
-    show()
-    fireEvent.click(screen.getByTestId('check-in-next'))
-    await waitFor(() => expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toBeVisible())
-    fireEvent.click(screen.getByTestId('check-in-next'))
-    await screen.findByTestId('check-in-step-review')
-    const complete = screen.getByTestId('check-in-complete')
-    expect(complete).toBeDisabled()
-    expect(complete).not.toHaveAttribute('title')
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Hinweis bestätigen, Name und Unterschrift')
-    expect(complete).toHaveAccessibleDescription('Hinweis bestätigen, Name und Unterschrift')
-    fireEvent.click(complete)
-    expect(mocks.complete).not.toHaveBeenCalled()
-    expect(mocks.toastError).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByLabelText('ack'))
-    expect(complete).toBeEnabled()
-    expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 })

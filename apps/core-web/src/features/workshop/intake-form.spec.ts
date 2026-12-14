@@ -4,6 +4,7 @@ import {
   buildRegisterPayload,
   buildIntakeValuesPayload,
   canSubmitOrder,
+  missingNewCustomerFields,
   conflictFromError,
   emptyCustomerForm,
   emptyVehicleForm,
@@ -73,7 +74,9 @@ describe('intake form helpers', () => {
     expect(intakeSubmitReason(base)).toBe('names')
     const onlyFirst = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot' } }
     expect(intakeSubmitReason(onlyFirst)).toBe('names')
-    const named = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot', lastName: 'Customer' } }
+    const nameOnly = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot', lastName: 'Customer' } }
+    expect(intakeSubmitReason(nameOnly)).toBe('address')
+    const named = { ...nameOnly, newCustomer: { ...nameOnly.newCustomer, addressStreet: 'Hauptstraße 1', addressZip: '1010', addressCity: 'Wien' } }
     expect(intakeSubmitReason(named)).toBe('odometer')
     expect(intakeSubmitReason({ ...named, odometer: '12000' })).toBe('fuel')
     expect(intakeSubmitReason({ ...named, odometer: '12000', fuelLevel: '50' })).toBeNull()
@@ -102,13 +105,56 @@ describe('intake form helpers', () => {
     expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '2099' }, selectedCustomerId: 'c-1' })).toBe(false)
   })
 
+  it.each([
+    ['street', { addressStreet: '' }, ['addressStreet']],
+    ['zip', { addressZip: ' ' }, ['addressZip']],
+    ['city', { addressCity: '' }, ['addressCity']],
+    ['first name', { firstName: '' }, ['firstName']],
+    ['last name', { lastName: '' }, ['lastName']],
+  ])('blocks a new quick-intake customer without %s (AUT-2479)', (_label, blank, missing) => {
+    const complete = { ...emptyCustomerForm(), firstName: 'Max', lastName: 'M', addressStreet: 'Hauptstraße 1', addressZip: '1010', addressCity: 'Wien' }
+    const base = {
+      tab: 'new-vehicle' as const,
+      newVehicle: { ...emptyVehicleForm(), plate: 'W-1', make: 'VW', model: 'Golf', year: '2018' },
+      customerMode: 'new' as const,
+      odometer: '12000',
+      fuelLevel: '50',
+    }
+    expect(canSubmitOrder({ ...base, newCustomer: complete })).toBe(true)
+    expect(canSubmitOrder({ ...base, newCustomer: { ...complete, ...blank } })).toBe(false)
+    expect(missingNewCustomerFields({ ...complete, ...blank })).toEqual(missing)
+  })
+
+  it('blocks an existing customer that still lacks names or address until it is completed (AUT-2479)', () => {
+    const base = {
+      tab: 'existing' as const,
+      newVehicle: emptyVehicleForm(),
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '12000',
+      fuelLevel: '50',
+      selectedVehicleCustomerId: 'c-1',
+    }
+    expect(canSubmitOrder({ ...base, customerIncomplete: true })).toBe(false)
+    expect(canSubmitOrder({ ...base, customerIncomplete: false })).toBe(true)
+  })
+
   it('builds the registration payload from the form', () => {
     const payload = buildRegisterPayload(
       { vin: ' VIN ', plate: ' P ', make: 'VW', model: 'Golf', year: '2019' },
-      { firstName: 'Max', lastName: 'M', email: ' ', phone: '' },
+      { firstName: 'Max', lastName: 'M', email: ' ', phone: '', addressStreet: ' Hauptstraße 1 ', addressZip: '1010', addressCity: 'Wien' },
       'new',
     )
-    expect(payload).toMatchObject({ vin: 'VIN', plate: 'P', year: 2019, firstName: 'Max', lastName: 'M' })
+    expect(payload).toMatchObject({
+      vin: 'VIN',
+      plate: 'P',
+      year: 2019,
+      firstName: 'Max',
+      lastName: 'M',
+      addressStreet: 'Hauptstraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
+    })
     expect(payload.email).toBeUndefined()
     expect(payload.phone).toBeUndefined()
   })

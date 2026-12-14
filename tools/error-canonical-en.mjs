@@ -123,6 +123,7 @@ export const CANONICAL_EN_MESSAGES = {
   EXPORT_RANGE_REVERSED: 'To is before From.',
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: 'The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).',
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: "{{itemNo}}: {{requested}} entered, max. {{open}} open.",
   WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
   WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",
   WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",
@@ -205,7 +206,16 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
-    'This entry does not fit the clock-in sequence of the day. Check the times and types.',
+    '"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}" does not fit the clock-in sequence. Check the times and types.',
+  ATTENDANCE_CANCEL_BREAKS_SEQUENCE:
+    'Cannot cancel: "$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}" would be left without its counterpart. Cancel that entry too.',
+  ATTENDANCE_EVENT_ALREADY_CORRECTED:
+    'This entry was already corrected. Correct the new entry instead.',
+  ATTENDANCE_SHIFT_INVALID:
+    'Check the shift: clock out after clock in, breaks inside the shift.',
+  ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
+  ATTENDANCE_PARTNER_MISMATCH:
+    'The paired entry has changed. Reload the day and try again.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
@@ -557,6 +567,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
   MARGIN_RULE_MARKUP_REQUIRED:
     'Enter a markup, or prefer the supplier RRP.',
+  REVENUE_GROUP_TAX_RATE_INVALID:
+    'Tax rate not allowed in your country.',
+  ACCOUNTING_ACCOUNT_NUMBER_INVALID:
+    'Invalid account. Digits only, 1 to 9 characters.',
   MARGIN_RULE_PRIORITY_DUPLICATE:
     'This priority is already taken. Choose a free priority.',
   LIST_CURSOR_INVALID:
@@ -602,6 +616,16 @@ export const CANONICAL_EN_MESSAGES = {
   MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  WORKSHOP_TASK_PARTS_INCOMPLETE:
+    'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  TASK_HAS_OPEN_PART_REQUEST:
+    'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
+  WORKSHOP_INVALID_CATALOG_ITEM:
+    'The selected stock article does not exist. Search for the part again.',
+  WORKSHOP_PART_REQUEST_NOT_OPEN:
+    'This part request is no longer open.',
+  WORKSHOP_PART_NOT_STAGED:
+    'Nothing staged for this part. Pick it first.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',

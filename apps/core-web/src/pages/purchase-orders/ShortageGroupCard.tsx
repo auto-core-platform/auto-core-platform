@@ -5,7 +5,10 @@ import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { PartsShortage, Vendor } from '@/api/types'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
+import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -46,6 +49,7 @@ function ShortageRow({
 }) {
   const { t } = useTranslation('finance')
   const orderable = isOrderable(shortage)
+  const [assigning, setAssigning] = useState(false)
   const label = `${shortage.itemNo} ${shortage.description}`
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t py-2 first:border-t-0" data-testid="shortage-row">
@@ -61,12 +65,22 @@ function ShortageRow({
       <div className="min-w-0 flex-1 basis-48">
         <div className="font-medium break-words">{label}</div>
         <JobSummary shortage={shortage} />
-        {orderable ? null : (
-          <div className="text-sm text-warning">
-            {shortage.catalogItemId ? t('shortages.noBrand') : t('shortages.noCatalogItem')}
-          </div>
-        )}
+        {shortage.catalogItemId && !orderable ? <div className="text-sm text-warning">{t('shortages.noBrand')}</div> : null}
       </div>
+      {shortage.catalogItemId ? null : (
+        <>
+          <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" data-action-id={ENTITY_ACTION_IDS.workshopPartRequestAssign} onClick={() => setAssigning(true)}>
+            {t('shortages.assign')}
+          </Button>
+          {assigning ? (
+            <WorkshopPartRequestAssignDialog
+              request={{ lineItemId: shortage.workshopTaskLineItemId, itemNo: shortage.itemNo, description: shortage.description }}
+              open
+              onOpenChange={setAssigning}
+            />
+          ) : null}
+        </>
+      )}
       <div className="text-sm tabular-nums">
         {t('shortages.missing', { quantity: formatQuantity(Number(shortage.shortageQuantity)) })}
       </div>

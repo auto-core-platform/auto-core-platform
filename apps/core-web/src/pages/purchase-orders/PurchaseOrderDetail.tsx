@@ -7,7 +7,6 @@ import {
   useReceiveGoods,
   useMarkPOSent,
 } from "@/api/purchase-orders";
-import { useLocations } from "@/api/locations";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
 import { DisabledReason, disabledReasonDescribedBy } from "@/components/ui/disabled-reason";
@@ -52,7 +51,8 @@ import {
   overDeliveryExcess,
   type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
-import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
+import { useReceiveWarehouse } from "./receive-warehouse";
 import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
 import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
@@ -271,10 +271,8 @@ function ReceiveGoodsDialog({
   const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
-  const [warehouseId, setWarehouseId] = useState("");
-  const locations = useLocations({ enabled: open });
-  const warehouses = warehousesOf(locations.data);
-  const needsWarehouse = warehouses.length > 1;
+  const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
+    useReceiveWarehouse(open);
   const receiveDocument = useReceiveDocument();
 
 

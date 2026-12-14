@@ -57,8 +57,8 @@ export type LoanerVehicleResponse = {
   vehicleId: string;
   displayName: string;
   status: LoanerVehicleStatus;
-  dailyRateCents: number | null;
-  insuranceNote: string | null;
+  dailyRateCents?: number | null;
+  insuranceNote?: string | null;
   active: boolean;
   prepareAfterReturn: boolean;
   createdAt: Date;
@@ -77,7 +77,7 @@ export type LoanerBookingResponse = {
   id: string;
   loanerVehicleId: string;
   workshopOrderId: string | null;
-  customerId: string;
+  customerId?: string;
   plannedFrom: Date;
   plannedTo: Date;
   status: LoanerBookingStatus;
@@ -89,9 +89,9 @@ export type LoanerBookingResponse = {
   fuelIn: number | null;
   damageNotesOut: string | null;
   damageNotesIn: string | null;
-  driverLicenceChecked: boolean;
-  licenceCheckedById: string | null;
-  notes: string | null;
+  driverLicenceChecked?: boolean;
+  licenceCheckedById?: string | null;
+  notes?: string | null;
   createdAt: Date;
   updatedAt: Date;
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
@@ -101,19 +101,19 @@ export type LoanerBookingResponse = {
     firstName: string;
     lastName: string;
     companyName: string | null;
-    phone: string | null;
-    addressStreet: string | null;
-    addressZip: string | null;
-    addressCity: string | null;
-    addressCountry: string | null;
+    phone?: string | null;
+    addressStreet?: string | null;
+    addressZip?: string | null;
+    addressCity?: string | null;
+    addressCountry?: string | null;
   };
-  licenceCheckedByName: string | null;
+  licenceCheckedByName?: string | null;
   loanerVehicle?: {
     id: string;
     displayName: string;
     siteId: string;
-    dailyRateCents: number | null;
-    insuranceNote: string | null;
+    dailyRateCents?: number | null;
+    insuranceNote?: string | null;
     vehicle: {
       make: string;
       model: string;
@@ -121,7 +121,7 @@ export type LoanerBookingResponse = {
       plate: string | null;
       vin: string | null;
     } | null;
-    legalEntity: {
+    legalEntity?: {
       name: string;
       addressStreet: string | null;
       addressLine2: string | null;
@@ -135,8 +135,10 @@ export type LoanerBookingResponse = {
   workshopOrder?: { id: string; orderNumber: string } | null;
 };
 
+/** Rates and the insurance note are commercial data: they need `customer.read` like the customer block. */
 export function mapLoanerVehicle(
   row: LoanerVehicleWithVehicle,
+  canReadCustomer: boolean,
 ): LoanerVehicleResponse {
   return {
     id: row.id,
@@ -144,8 +146,12 @@ export function mapLoanerVehicle(
     vehicleId: row.vehicle_id,
     displayName: row.display_name,
     status: row.status,
-    dailyRateCents: row.daily_rate_cents,
-    insuranceNote: row.insurance_note,
+    ...(canReadCustomer
+      ? {
+          dailyRateCents: row.daily_rate_cents,
+          insuranceNote: row.insurance_note,
+        }
+      : {}),
     active: row.active,
     prepareAfterReturn: row.prepare_after_return,
     createdAt: row.createdAt,
@@ -181,30 +187,26 @@ function mapLoanerLegalEntity(
   };
 }
 
-export function mapLoanerBooking(
+type BookingCustomerData = Pick<
+  LoanerBookingResponse,
+  | 'customerId'
+  | 'driverLicenceChecked'
+  | 'licenceCheckedById'
+  | 'licenceCheckedByName'
+  | 'notes'
+  | 'customer'
+>;
+
+/** Fields that exist only with `customer.read`. */
+function mapBookingCustomerData(
   row: LoanerBookingWithRelations,
-): LoanerBookingResponse {
+): BookingCustomerData {
   return {
-    id: row.id,
-    loanerVehicleId: row.loaner_vehicle_id,
-    workshopOrderId: row.workshop_order_id,
     customerId: row.customer_id,
-    plannedFrom: row.planned_from,
-    plannedTo: row.planned_to,
-    status: row.status,
-    handedOverAt: row.handed_over_at,
-    returnedAt: row.returned_at,
-    odometerOut: row.odometer_out,
-    odometerIn: row.odometer_in,
-    fuelOut: row.fuel_out,
-    fuelIn: row.fuel_in,
-    damageNotesOut: row.damage_notes_out,
-    damageNotesIn: row.damage_notes_in,
     driverLicenceChecked: row.driver_licence_checked,
     licenceCheckedById: row.licence_checked_by_id,
+    licenceCheckedByName: row.licence_checked_by?.name ?? null,
     notes: row.notes,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
     ...(row.customer
       ? {
           customer: {
@@ -220,28 +222,68 @@ export function mapLoanerBooking(
           },
         }
       : {}),
-    licenceCheckedByName: row.licence_checked_by?.name ?? null,
+  };
+}
+
+function mapBookingLoanerVehicle(
+  loanerVehicle: NonNullable<LoanerBookingWithRelations['loaner_vehicle']>,
+  canReadCustomer: boolean,
+): NonNullable<LoanerBookingResponse['loanerVehicle']> {
+  return {
+    id: loanerVehicle.id,
+    displayName: loanerVehicle.display_name,
+    siteId: loanerVehicle.site_id,
+    ...(canReadCustomer
+      ? {
+          dailyRateCents: loanerVehicle.daily_rate_cents ?? null,
+          insuranceNote: loanerVehicle.insurance_note ?? null,
+          legalEntity: mapLoanerLegalEntity(loanerVehicle.site?.legal_entity),
+        }
+      : {}),
+    vehicle: loanerVehicle.vehicle
+      ? {
+          make: loanerVehicle.vehicle.make,
+          model: loanerVehicle.vehicle.model,
+          year: loanerVehicle.vehicle.year,
+          plate: loanerVehicle.vehicle.plate,
+          vin: loanerVehicle.vehicle.vin,
+        }
+      : null,
+  };
+}
+
+/**
+ * Customer reference, contact data, free-text notes, licence-check data and commercial vehicle data need
+ * `customer.read`; without it the keys are omitted, not nulled (ADR-0014 §8.2, AUT-2493).
+ */
+export function mapLoanerBooking(
+  row: LoanerBookingWithRelations,
+  canReadCustomer: boolean,
+): LoanerBookingResponse {
+  return {
+    id: row.id,
+    loanerVehicleId: row.loaner_vehicle_id,
+    workshopOrderId: row.workshop_order_id,
+    plannedFrom: row.planned_from,
+    plannedTo: row.planned_to,
+    status: row.status,
+    handedOverAt: row.handed_over_at,
+    returnedAt: row.returned_at,
+    odometerOut: row.odometer_out,
+    odometerIn: row.odometer_in,
+    fuelOut: row.fuel_out,
+    fuelIn: row.fuel_in,
+    damageNotesOut: row.damage_notes_out,
+    damageNotesIn: row.damage_notes_in,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    ...(canReadCustomer ? mapBookingCustomerData(row) : {}),
     ...(row.loaner_vehicle
       ? {
-          loanerVehicle: {
-            id: row.loaner_vehicle.id,
-            displayName: row.loaner_vehicle.display_name,
-            siteId: row.loaner_vehicle.site_id,
-            dailyRateCents: row.loaner_vehicle.daily_rate_cents ?? null,
-            insuranceNote: row.loaner_vehicle.insurance_note ?? null,
-            vehicle: row.loaner_vehicle.vehicle
-              ? {
-                  make: row.loaner_vehicle.vehicle.make,
-                  model: row.loaner_vehicle.vehicle.model,
-                  year: row.loaner_vehicle.vehicle.year,
-                  plate: row.loaner_vehicle.vehicle.plate,
-                  vin: row.loaner_vehicle.vehicle.vin,
-                }
-              : null,
-            legalEntity: mapLoanerLegalEntity(
-              row.loaner_vehicle.site?.legal_entity,
-            ),
-          },
+          loanerVehicle: mapBookingLoanerVehicle(
+            row.loaner_vehicle,
+            canReadCustomer,
+          ),
         }
       : {}),
     ...(row.workshop_order

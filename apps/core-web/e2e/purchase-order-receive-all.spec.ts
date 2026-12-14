@@ -89,7 +89,7 @@ for (const { width, height } of VIEWPORTS) {
     test("WHEN no target warehouse is chosen THEN Ziellager is starred and the reason sits under Bestätigen; repeated texts appear once", async ({ page }, testInfo) => {
       const dialog = await openDialog(page, [], [
         { id: "wh-1", code: "WH-1", name: "Teilelager", type: "warehouse" },
-        { id: "wh-2", code: "WH-2", name: "Reifenhotel", type: "warehouse" },
+        { id: "wh-2", code: "WH-2", name: "Hauptlager", type: "warehouse" },
       ]);
       await expect(dialog.locator("label[for=receive-warehouse]")).toHaveClass(/after:content/);
       await expect(dialog.getByRole("combobox")).toHaveAttribute("aria-required", "true");

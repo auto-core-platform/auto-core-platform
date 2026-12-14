@@ -208,9 +208,19 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
 
     const signatureMediaId = 'media-signature-1'
+    let failNextComplete = true
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/complete`),
       async (route) => {
+        if (failNextComplete) {
+          failNextComplete = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'boom' }),
+          })
+          return
+        }
         const body = route.request().postDataJSON() as {
           signature_media_id: string
           signed_by_name: string
@@ -234,17 +244,13 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
       },
     )
 
-    // AUT-2480: incomplete check-in: the primary action is disabled and says why, no toast after a click.
-    const complete = page.getByTestId('check-in-complete')
-    await expect(complete).toBeDisabled()
-    await expect(page.getByTestId('disabled-reason')).toHaveText(deWorkshop.checkIn.complete.reason.signature)
-    await expect(complete).not.toHaveAttribute('title')
-    await complete.click({ force: true })
-    await expect(page.getByText(deWorkshop.checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED)).toHaveCount(0)
+    // AUT-2481: missing required entries are marked inline at the field and the disabled button says why.
+    await expect(page.getByTestId('check-in-complete')).toBeDisabled()
+    await expect(page.getByTestId('check-in-name-error')).toHaveText(deWorkshop.checkIn.review.errors.name)
+    await expect(page.getByTestId('check-in-acknowledged-error')).toBeVisible()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveText(deWorkshop.checkIn.review.errors.signature)
+    await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
-    await expect(page.getByTestId('check-in-signed-by-name')).toHaveAttribute('aria-required', 'true')
-    await expect(page.locator('label[for="check-in-signed-by-name"]')).toHaveClass(/after:content/)
-    await expect(page.locator('label[for="check-in-acknowledged"]')).toHaveClass(/after:content/)
     await testInfo.attach(`check-in-complete-disabled-reason-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -254,14 +260,13 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
 
     const canvasBox = await page.getByTestId('check-in-signature-canvas').boundingBox()
-    if (!canvasBox) throw new Error('signature canvas has no box')
-    await page.mouse.move(canvasBox.x + 20, canvasBox.y + 60)
+    await page.mouse.move(canvasBox!.x + 30, canvasBox!.y + 40)
     await page.mouse.down()
-    await page.mouse.move(canvasBox.x + 120, canvasBox.y + 30, { steps: 5 })
-    await page.mouse.move(canvasBox.x + 220, canvasBox.y + 70, { steps: 5 })
+    await page.mouse.move(canvasBox!.x + 140, canvasBox!.y + 90, { steps: 6 })
     await page.mouse.up()
-    await expect(complete).toBeEnabled()
-    await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+    await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
@@ -316,11 +321,36 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
       },
     )
 
+    const failedComplete = page.waitForResponse(
+      (response) => response.url().includes('/check-in/complete') && response.status() === 500,
+    )
     await page.getByTestId('check-in-complete').click()
-    await expect(page.getByText(deWorkshop.checkIn.complete.success)).toBeVisible({
-      timeout: 5000,
+    await failedComplete
+    const errorToast = page.locator('[data-sonner-toast][data-mounted="true"]', {
+      hasText: deWorkshop.checkIn.errors.generic,
     })
+    await expect(errorToast).toBeVisible()
+    await expect(errorToast).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+    await testInfo.attach('check-in-finish-failed-stays-de-834', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    // The error toast overlaps the button; trigger the retry directly.
+    await page.getByTestId('check-in-complete').dispatchEvent('click')
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
+
+    const nextStep = page.getByTestId('workshop-order-next-step')
+    await expect(nextStep).toBeVisible({ timeout: 10_000 })
+    await expect(nextStep).not.toHaveText(deWorkshop.orderHeader.startCheckIn)
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
+    await testInfo.attach('check-in-finished-order-next-step-de-834', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
 }

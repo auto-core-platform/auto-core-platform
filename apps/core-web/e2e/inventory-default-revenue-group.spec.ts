@@ -7,6 +7,7 @@ import {
   createMockRevenueGroup,
 } from "./utils/mock-factories";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
+import { mockRevenueGroupTaxRates } from "./utils/settings-api-mocks";
 import { pageOverflow } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
 import deSettings from "../../../locales/de/settings.json" with { type: "json" };
@@ -49,6 +50,7 @@ async function setup(
       route.fulfill({ json: [] }),
     );
   }
+  await mockRevenueGroupTaxRates(page);
   await page.route(
     AutoCorePage.apiRouteMatcher("/api/finance/revenue-groups"),
     (route) => route.fulfill(json(groups)),

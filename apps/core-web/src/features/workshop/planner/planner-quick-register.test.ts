@@ -33,6 +33,9 @@ describe('quickRegisterReason', () => {
     form.vehicle.make = 'VW'
     form.vehicle.model = 'Golf'
     form.vehicle.year = '2020'
+    form.customer.addressStreet = 'Hauptstraße 1'
+    form.customer.addressZip = '1010'
+    form.customer.addressCity = 'Wien'
     return form
   }
   it('accepts a complete form', () => expect(quickRegisterReason(valid())).toBeNull())
@@ -49,6 +52,9 @@ describe('quickRegisterReason', () => {
     const noFirst = valid()
     noFirst.customer.firstName = ''
     expect(quickRegisterReason(noFirst)).toBe('names')
+    const noAddress = valid()
+    noAddress.customer.addressCity = ' '
+    expect(quickRegisterReason(noAddress)).toBe('address')
   })
 })
 

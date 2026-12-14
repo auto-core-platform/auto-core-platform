@@ -29,6 +29,10 @@ export interface NewCustomerForm {
   lastName: string
   email: string
   phone: string
+  /** AUT-2479: a new customer needs the full address. */
+  addressStreet: string
+  addressZip: string
+  addressCity: string
 }
 
 /** A §57a order already open at another site: creating one more needs the advisor's confirmation. */
@@ -64,7 +68,7 @@ export function emptyVehicleForm(): NewVehicleForm {
 }
 
 export function emptyCustomerForm(): NewCustomerForm {
-  return { firstName: '', lastName: '', email: '', phone: '' }
+  return { firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
 }
 
 function isCapturedNumber(value: string): boolean {
@@ -85,6 +89,13 @@ export function buildIntakeValuesPayload(
   }
 }
 
+/** The required fields of a new quick-intake customer that are still blank (names and Straße, PLZ, Ort). */
+export function missingNewCustomerFields(customer: NewCustomerForm): (keyof NewCustomerForm)[] {
+  return (['firstName', 'lastName', 'addressStreet', 'addressZip', 'addressCity'] as const).filter(
+    (field) => customer[field].trim() === '',
+  )
+}
+
 export type CanSubmitInput = {
   tab: IntakeTab
   selectedVehicleCustomerId?: string
@@ -96,10 +107,12 @@ export type CanSubmitInput = {
   fuelLevel: string
   /** §57a from the list: km and fuel are not known on the phone, the real intake records them. */
   pickerlMode?: boolean
+  /** The picked existing customer still lacks names or address (AUT-2479): completed inline first. */
+  customerIncomplete?: boolean
 }
 
 /** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
-export type IntakeSubmitReason = 'registration' | 'vehicle' | 'vehicleData' | 'customer' | 'names' | 'odometer' | 'fuel'
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'fuel'
 
 function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
   const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
@@ -114,11 +127,27 @@ function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
 
 function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
   if (input.tab === 'registration-document') return 'registration'
-  if (input.tab === 'existing') return input.selectedVehicleCustomerId ? null : 'vehicle'
+  if (input.tab === 'existing') return existingVehicleReason(input)
   if (newVehicleProblem(input.newVehicle)) return 'vehicleData'
-  if (input.customerMode === 'existing') return input.selectedCustomerId ? null : 'customer'
-  const { firstName, lastName } = input.newCustomer
-  return firstName.trim() && lastName.trim() ? null : 'names'
+  if (input.customerMode === 'existing') return existingCustomerReason(input)
+  return newCustomerReason(input.newCustomer)
+}
+
+function existingVehicleReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (!input.selectedVehicleCustomerId) return 'vehicle'
+  return input.customerIncomplete ? 'incomplete' : null
+}
+
+function existingCustomerReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (!input.selectedCustomerId) return 'customer'
+  return input.customerIncomplete ? 'incomplete' : null
+}
+
+/** First missing field of a new quick-intake customer: the names, then Straße, PLZ, Ort. */
+function newCustomerReason(customer: NewCustomerForm): IntakeSubmitReason | null {
+  const missing = missingNewCustomerFields(customer)
+  if (missing.length === 0) return null
+  return missing.some((field) => field === 'firstName' || field === 'lastName') ? 'names' : 'address'
 }
 
 export function intakeSubmitReason(input: CanSubmitInput): IntakeSubmitReason | null {
@@ -151,6 +180,9 @@ export function buildRegisterPayload(
   payload.lastName = newCustomer.lastName.trim()
   payload.email = newCustomer.email.trim() || undefined
   payload.phone = newCustomer.phone.trim() || undefined
+  payload.addressStreet = newCustomer.addressStreet.trim()
+  payload.addressZip = newCustomer.addressZip.trim()
+  payload.addressCity = newCustomer.addressCity.trim()
   return payload
 }
 

@@ -85,6 +85,7 @@ describe('public appointment executor', () => {
         bay_id: input.bay_id,
       }),
       { site_id: input.site_id },
+      false,
     );
   });
 });

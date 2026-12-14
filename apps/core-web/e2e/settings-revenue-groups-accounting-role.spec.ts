@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { trackErrors } from './utils/track-errors';
+import { mockRevenueGroupTaxRates } from './utils/settings-api-mocks';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 
 const ADD_BUTTON = /Gruppe/;
@@ -32,6 +33,7 @@ async function openRevenueGroups(page: import('@playwright/test').Page, role: 'A
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
   }
+  await mockRevenueGroupTaxRates(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) => {
     if (route.request().method() === 'POST') {
       const created = { id: 'rg-2', ...route.request().postDataJSON() };

@@ -244,6 +244,9 @@ test.describe("Custom fields (AUT-1043)", () => {
       fill: async (dialog: Locator) => {
         await dialog.getByLabel("Vorname").fill("Max");
         await dialog.getByLabel("Nachname").fill("Muster");
+        await dialog.getByLabel("Straße", { exact: true }).fill("Hauptstraße 1");
+        await dialog.getByLabel("PLZ", { exact: true }).fill("1010");
+        await dialog.getByLabel("Ort", { exact: true }).fill("Wien");
       },
     },
   ] as const;

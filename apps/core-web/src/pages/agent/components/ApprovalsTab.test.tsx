@@ -984,6 +984,19 @@ describe('ApprovalsTab characterization', () => {
       expect(toast.success).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['Workshop order is already invoiced', 'AGENT_PROPOSAL_ORDER_INVOICED'],
+      ['Workshop order is cancelled', 'AGENT_PROPOSAL_ORDER_CANCELLED'],
+      ['Completed stock-prep orders cannot be edited', 'AGENT_PROPOSAL_ORDER_LOCKED'],
+    ] as const)('AUT-2323: single approve of "%s" toasts the localized reason', async (message, code) => {
+      mutateApprove.mockRejectedValueOnce({ status: 400, data: { statusCode: 400, message } })
+      renderTab({ proposals: [proposal()] })
+
+      fireEvent.click(screen.getByTestId('approve-btn-prop-1'))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.reasons[code]))
+    })
+
     it('toasts the localized stale-target hint when approving hits a changed order (AUT-2220)', async () => {
       mutateApprove.mockRejectedValueOnce({
         status: 409,
@@ -993,7 +1006,7 @@ describe('ApprovalsTab characterization', () => {
 
       fireEvent.click(screen.getByTestId('approve-btn-prop-1'))
 
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.batch.reasonStale))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.reasons.AGENT_PROPOSAL_TARGET_CHANGED))
     })
 
     it('toasts the fallback text when approving fails with a non-Error', async () => {
@@ -1286,7 +1299,7 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     fireEvent.click(screen.getByTestId('approve-group-order-1'))
 
     const reason = await screen.findByTestId('batch-failure-line-part')
-    expect(reason).toHaveTextContent(deAgent.approvals.batch.reasonStale)
+    expect(reason).toHaveTextContent(deAgent.approvals.reasons.AGENT_PROPOSAL_TARGET_CHANGED)
     expect(reason).not.toHaveTextContent('Order changed since')
   })
 
@@ -1358,5 +1371,75 @@ describe('ApprovalsTab history filters (AUT-1246)', () => {
 
     expect(screen.getByTestId('location').textContent).toBe('')
     expect(screen.queryByTestId('approvals-history-filters')).not.toBeInTheDocument()
+  })
+})
+
+describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  const locked = { ...ORDER, is_locked: true }
+
+  it('shows the plain-language reason of an invoiced order after a bulk approval', async () => {
+    mutateBatch.mockResolvedValue([
+      { id: 'line-a', status: 'failed', error: 'Workshop order is already invoiced', error_code: 'AGENT_PROPOSAL_ORDER_INVOICED' },
+    ])
+    renderTab({ proposals: [orderLine('line-a', 10), orderLine('line-b', 20)] })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    const reason = await screen.findByTestId('batch-failure-line-a')
+    expect(reason).toHaveTextContent(deAgent.approvals.reasons.AGENT_PROPOSAL_ORDER_INVOICED)
+    expect(reason).not.toHaveTextContent(deAgent.approvals.batch.unknownError)
+  })
+
+  it('keeps the reason of a failed proposal visible after a reload under "all statuses"', () => {
+    renderTab({
+      proposals: [
+        orderLine('line-a', 10, {
+          status: 'FAILED',
+          reason: 'Workshop order is already invoiced',
+          reason_code: 'AGENT_PROPOSAL_ORDER_INVOICED',
+        }),
+      ],
+    })
+    showAll()
+
+    expect(screen.getByTestId('proposal-reason-line-a')).toHaveTextContent(
+      deAgent.approvals.reasons.AGENT_PROPOSAL_ORDER_INVOICED,
+    )
+  })
+
+  it('keeps the stored conflict on a pending proposal after a reload', () => {
+    renderTab({
+      proposals: [
+        orderLine('line-a', 10, {
+          reason: 'Order changed since the proposal was made; please review',
+          reason_code: 'AGENT_PROPOSAL_TARGET_CHANGED',
+        }),
+      ],
+    })
+
+    expect(screen.getByTestId('proposal-reason-line-a')).toHaveTextContent(
+      deAgent.approvals.reasons.AGENT_PROPOSAL_TARGET_CHANGED,
+    )
+  })
+
+  it('marks proposals of a locked order, keeps them out of the selection and leaves rejecting possible', () => {
+    renderTab({
+      proposals: [
+        orderLine('line-a', 10, { workshop_order_summary: locked }),
+        orderLine('line-b', 20, { workshop_order_summary: locked }),
+      ],
+    })
+
+    expect(screen.getByTestId('locked-hint-line-a')).toHaveTextContent(deAgent.approvals.lockedHint)
+    expect(screen.queryByTestId('select-line-a')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('approve-group-order-1')).not.toBeInTheDocument()
+    expect(screen.getByTestId('approve-btn-line-a')).toBeDisabled()
+    expect(screen.getByTestId('reject-btn-line-a')).toBeEnabled()
   })
 })

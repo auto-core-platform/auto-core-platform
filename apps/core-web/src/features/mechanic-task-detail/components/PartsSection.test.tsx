@@ -19,7 +19,7 @@ describe('PartsSection status', () => {
   })
 
   it('shows Requested for open requests and Staged once the part is ready', () => {
-    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />)
 
     expect(screen.getAllByText('Requested')).toHaveLength(2)
     expect(screen.getByText('Staged')).toBeInTheDocument()
@@ -28,21 +28,21 @@ describe('PartsSection status', () => {
 
   it('names the tote on staged lines only', () => {
     render(
-      <PartsSection partItems={lines} stagingToteCode="ZZ-TOTE-W1" isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />,
+      <PartsSection partItems={lines} stagingToteCode="ZZ-TOTE-W1" isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />,
     )
 
     expect(screen.getAllByText('Tote ZZ-TOTE-W1')).toHaveLength(1)
   })
 
   it('shows no tote without a staging tote', () => {
-    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />)
 
     expect(screen.queryByText(/^Tote /)).not.toBeInTheDocument()
   })
 
   it('shows the German labels', async () => {
     await changeUiLanguage('de')
-    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />)
 
     expect(screen.getAllByText('Angefordert')).toHaveLength(2)
     expect(screen.getByText('Bereitgelegt')).toBeInTheDocument()
@@ -54,7 +54,7 @@ describe('PartsSection status', () => {
       { id: 'l3', type: 'PART', description: 'Air filter', qty: 1, partExecutionStatus: 'STAGED', blocksCompletion: true },
     ] as React.ComponentProps<typeof PartsSection>['partItems']
     render(
-      <PartsSection partItems={staged} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={onReceivePart} receivingLineId={null} />,
+      <PartsSection partItems={staged} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={onReceivePart} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />,
     )
 
     expect(screen.getByText('Staged')).toBeInTheDocument()
@@ -69,7 +69,7 @@ describe('PartsSection status', () => {
       { id: 'l4', type: 'PART', description: 'Brake pads', qty: 1, partExecutionStatus: 'CONSUMED', blocksCompletion: false },
     ] as React.ComponentProps<typeof PartsSection>['partItems']
     render(
-      <PartsSection partItems={mixed} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />,
+      <PartsSection partItems={mixed} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />,
     )
 
     expect(screen.getByText('Open')).toBeInTheDocument()
@@ -97,7 +97,7 @@ describe('PartsSection status', () => {
         blockedByParts
         onRequestPart={vi.fn()}
         onReceivePart={vi.fn()}
-        receivingLineId={null}
+        receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null}
       />,
     )
 
@@ -108,7 +108,7 @@ describe('PartsSection status', () => {
 
 describe('PartsSection every part status has a label and tone (AUT-1480)', () => {
   const statuses = ['PENDING_PICK', 'STAGED', 'CONSUMED', 'CANCELLED'] as const
-  const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null }
+  const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null, onCancelRequest: vi.fn(), cancelingLineId: null }
   type Items = React.ComponentProps<typeof PartsSection>['partItems']
 
   it('has DE/EN labels in the mechanic parts card, including the status-less line', () => {
@@ -130,5 +130,27 @@ describe('PartsSection every part status has a label and tone (AUT-1480)', () =>
     expect(screen.getByText('Staged')).toHaveClass('text-success')
     expect(screen.getByText('Issued')).toHaveClass('text-muted-foreground')
     expect(screen.getByText('No status')).toBeInTheDocument()
+  })
+
+  it('offers "Cancel request" only on open free-text requests and hands the line id over', async () => {
+    await changeUiLanguage('en')
+    const onCancelRequest = vi.fn()
+    render(
+      <PartsSection
+        partItems={lines}
+        isDone={false}
+        blockedByParts
+        onRequestPart={vi.fn()}
+        onReceivePart={vi.fn()}
+        receivingLineId={null}
+        onCancelRequest={onCancelRequest}
+        cancelingLineId={null}
+      />,
+    )
+
+    const buttons = screen.getAllByRole('button', { name: /^Cancel request/ })
+    expect(buttons).toHaveLength(1)
+    fireEvent.click(buttons[0])
+    expect(onCancelRequest).toHaveBeenCalledWith('l2')
   })
 })

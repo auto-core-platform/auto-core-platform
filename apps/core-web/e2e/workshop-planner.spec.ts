@@ -1177,7 +1177,7 @@ test.describe('Blueprint: Workshop Planner', () => {
           id: 'order-new',
           order_number: 'WO-2026-0200',
           status: 'SCHEDULED',
-          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
           vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345' },
           tasks: [],
         }),
@@ -1258,7 +1258,7 @@ test.describe('Blueprint: Workshop Planner', () => {
             model: 'Golf',
             year: 2020,
             plate: 'DEMO-GW-2Y',
-            customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+            customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
           }),
         }),
       )
@@ -1287,7 +1287,7 @@ test.describe('Blueprint: Workshop Planner', () => {
           model: 'Golf',
           year: 2020,
           plate: 'DEMO-GW-2Y',
-          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
         }),
       }),
     )
@@ -1381,7 +1381,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     model: 'Punto',
     year: 2012,
     plate: 'W-NEU2',
-    customer: { id: 'cust-new', first_name: 'Susanne', last_name: 'Andere' },
+    customer: { id: 'cust-new', first_name: 'Susanne', last_name: 'Andere', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
   }
   const intake = deWorkshop.orderIntake
 
@@ -1398,11 +1398,18 @@ test.describe('Blueprint: Workshop Planner', () => {
 
   async function fillQuickRegister(page: Page, values: Record<string, string>) {
     const form = page.getByTestId('planner-quick-register')
-    for (const [placeholder, value] of Object.entries(values)) await form.getByPlaceholder(placeholder).fill(value)
+    for (const [name, value] of Object.entries(values)) {
+      // Required customer fields (AUT-2479) carry a visible label; the vehicle fields a placeholder.
+      const byPlaceholder = form.getByPlaceholder(name, { exact: true })
+      await ((await byPlaceholder.count()) > 0 ? byPlaceholder : form.getByLabel(name, { exact: true })).fill(value)
+    }
   }
   const customerAndCar = {
     [intake.firstName]: 'Susanne',
     [intake.lastName]: 'Andere',
+    [intake.street]: 'Hauptstraße 1',
+    [intake.zip]: '1010',
+    [intake.city]: 'Wien',
     [intake.makePlaceholder]: 'Fiat',
     [intake.modelPlaceholder]: 'Punto',
     [intake.yearPlaceholder]: '2012',
@@ -1474,7 +1481,7 @@ test.describe('Blueprint: Workshop Planner', () => {
         })
         return
       }
-      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' } } })
+      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } } })
     })
     const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/register' })
     await openUnknownPlateSheet(page, 'W-NEU2')
@@ -2419,7 +2426,7 @@ test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
           id: ORDER_ID,
           order_number: 'WO-2026-0301',
           status: 'SCHEDULED',
-          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
           vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-301AA' },
           tasks: [],
         }),

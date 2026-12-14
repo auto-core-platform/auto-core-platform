@@ -17,6 +17,7 @@ import {
   useCreateWorkshopCheckIn,
   useUploadWorkshopCheckInMedia,
   useWorkshopCheckIn,
+  useWorkshopCheckInInspection,
   useWorkshopCheckInMedia,
   type WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
@@ -27,13 +28,12 @@ import { CheckInConditionStep } from './CheckInConditionStep'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
+import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterReason'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { checkInCompleteState } from './check-in-complete-state'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -107,6 +107,13 @@ function CheckInTyreStep({
       />
     </div>
   )
+}
+
+async function resolveSignatureMediaId({
+  existingMediaId,
+  ...upload
+}: Parameters<typeof uploadPadSignature>[0] & { existingMediaId: string | null }): Promise<string | null> {
+  return upload.signaturePad?.hasInk() ? uploadPadSignature(upload) : existingMediaId
 }
 
 async function uploadPadSignature({
@@ -291,7 +298,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const [signedByName, setSignedByName] = useState('')
   const [acknowledged, setAcknowledged] = useState(false)
   const [signatureMediaId, setSignatureMediaId] = useState<string | null>(null)
-  const [signatureInk, setSignatureInk] = useState(false)
   const [step, setStep] = useState<CheckInStep>('vehicle')
   const [tyreFormState, setTyreFormState] = useState({ isDirty: false, isSubmitting: false })
   const tyreMeasurementPending = tyreFormState.isDirty || tyreFormState.isSubmitting
@@ -300,6 +306,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   >([])
 
   const checkInQuery = useWorkshopCheckIn(orderId, Boolean(orderQuery.data))
+  const [padHasInk, setPadHasInk] = useState(false)
+  const inspectionQuery = useWorkshopCheckInInspection(
+    orderId,
+    Boolean(checkInQuery.data?.inspection_id),
+  )
+  const requiredChecksOpen = (inspectionQuery.data?.items ?? []).filter(
+    (item) => item.is_required === true && item.passed === null,
+  ).length
   const mediaQuery = useWorkshopCheckInMedia(
     orderId,
     Boolean(checkInQuery.data?.id),
@@ -599,16 +613,19 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const goToStep = async (next: CheckInStep) => {
     await flushBeforeNavigate()
+    setPadHasInk(false)
     setStep(next)
   }
 
-  const completeState = checkInCompleteState(t, {
-    tyreMeasurementPending,
+  const { missingFields, nextBlockedByChecklist, reason } = checkInCompletionGate({
     draft,
+    requiredChecksOpen,
     acknowledged,
     signedByName,
-    hasSignature: hasSignatureInkOrMedia(signatureInk, signatureMediaId),
-  }, completeCheckIn.isPending)
+    hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
+    step,
+    readOnly,
+  })
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -631,24 +648,18 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
 
     try {
-      const hasInk = signaturePadRef.current?.hasInk() ?? false
-      let mediaId = signatureMediaId
-      if (hasInk) {
-        mediaId = await uploadPadSignature({
-          signaturePad: signaturePadRef.current,
-          orderId,
-          revision,
-          uploadMedia: uploadCheckInMedia.mutateAsync,
-        })
-        if (!mediaId) {
-          toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
-          return
-        }
-        setSignatureMediaId(mediaId)
-      } else if (!mediaId) {
+      const mediaId = await resolveSignatureMediaId({
+        signaturePad: signaturePadRef.current,
+        existingMediaId: signatureMediaId,
+        orderId,
+        revision,
+        uploadMedia: uploadCheckInMedia.mutateAsync,
+      })
+      if (!mediaId) {
         toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
         return
       }
+      setSignatureMediaId(mediaId)
 
       const latestRevision =
         (await checkInQuery.refetch()).data?.revision ?? revision
@@ -664,6 +675,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       })
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
+      navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
     } catch (error: unknown) {
       toast.error(describeWorkshopCheckInError(error))
     }
@@ -714,6 +726,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             variant={step === id ? 'default' : 'outline'}
             className="min-h-11"
             aria-current={step === id ? 'step' : undefined}
+            disabled={nextBlockedByChecklist && id !== 'vehicle'}
             onClick={() => void goToStep(id)}
           >
             {t(`checkIn.steps.${id}.nav`)}
@@ -792,7 +805,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           signaturePadRef={signaturePadRef}
           signaturePreviewUrl={signaturePreviewUrl}
           onSignatureCanvasClear={() => setSignatureMediaId(null)}
-          onSignatureInkChange={setSignatureInk}
+          onInkChange={setPadHasInk}
+          missing={missingFields}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
         />
@@ -811,42 +825,44 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         >
           {t('checkIn.actions.exit')}
         </Button>
-        <div className="flex flex-wrap gap-2">
-          {stepIndex > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => void goToStep(STEPS[stepIndex - 1])}
-            >
-              {t('checkIn.actions.back')}
-            </Button>
-          )}
-          {stepIndex < STEPS.length - 1 && (
-            <Button
-              type="button"
-              className="min-h-11"
-              data-testid="check-in-next"
-              onClick={() => void goToStep(STEPS[stepIndex + 1])}
-            >
-              {t('checkIn.actions.next')}
-            </Button>
-          )}
-          {step === 'review' && !readOnly && (
-            <div className="flex flex-col gap-1 sm:items-end">
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {stepIndex > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void goToStep(STEPS[stepIndex - 1])}
+              >
+                {t('checkIn.actions.back')}
+              </Button>
+            )}
+            {stepIndex < STEPS.length - 1 && (
+              <Button
+                type="button"
+                className="min-h-11"
+                data-testid="check-in-next"
+                disabled={nextBlockedByChecklist}
+                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
+                onClick={() => void goToStep(STEPS[stepIndex + 1])}
+              >
+                {t('checkIn.actions.next')}
+              </Button>
+            )}
+            {step === 'review' && !readOnly && (
               <Button
                 type="button"
                 className="min-h-11"
                 data-testid="check-in-complete"
-                disabled={completeState.disabled}
-                aria-describedby={disabledReasonDescribedBy('check-in-complete-reason', completeState.reason)}
+                disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
+                aria-describedby={reason ? 'check-in-footer-reason' : undefined}
                 onClick={() => void handleComplete()}
               >
-                {completeState.label}
+                {completeCheckIn.isPending ? t('checkIn.complete.pending') : t('checkIn.complete.action')}
               </Button>
-              <DisabledReason id="check-in-complete-reason" reason={completeState.reason} />
-            </div>
-          )}
+            )}
+          </div>
+          <CheckInFooterReasonLine reason={reason} />
         </div>
       </footer>
 

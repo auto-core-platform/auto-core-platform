@@ -37,7 +37,11 @@ describe('DisabledReason', () => {
       ...Object.values(deWorkshop.orderIntake.reason),
       ...Object.values(deWorkshop.checkIn.complete.reason),
       deWorkshop.mechanic.taskDetail.header.completeBlocked,
-      ...Object.values(deCustomers.dialog.reason),
+      // Worst case of the customer dialog: a private customer lacking every required field.
+      deCustomers.dialog.blockedReason.replace(
+        '{{fields}}',
+        [deCustomers.dialog.firstName, deCustomers.dialog.lastName, deCustomers.dialog.street, deCustomers.dialog.zip, deCustomers.dialog.city].join(', '),
+      ),
       ...Object.values(deInventory.tyreStorage.einlagern.reason),
     ]
     for (const reason of reasons) expect(reason.length).toBeLessThanOrEqual(DISABLED_REASON_MAX_LENGTH)

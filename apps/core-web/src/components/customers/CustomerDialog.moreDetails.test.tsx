@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerDialog } from './CustomerDialog'
 import * as customersApi from '@/api/customers'
 import type { Customer } from '@/api/types'
+import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 
 vi.mock('@/api/customers')
@@ -15,7 +16,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const dialog = deCustomers.dialog
 const moreTrigger = () => screen.getByRole('button', { name: dialog.moreDetails })
-const sectionHidden = () => screen.getByLabelText(dialog.street).closest('[hidden]') !== null
+const sectionHidden = () => screen.getByLabelText(dialog.country).closest('[hidden]') !== null
 
 function mockApi(createCustomer = vi.fn().mockResolvedValue({ id: 'c-1' })) {
   vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
@@ -43,7 +44,7 @@ describe('CustomerDialog core fields and "more details"', () => {
   })
   afterEach(cleanup)
 
-  it('creates with the extra section collapsed, the first name focused and both names marked required', async () => {
+  it('creates with the extra section collapsed, the first name focused and names and address marked required', async () => {
     mockApi()
     renderDialog()
 
@@ -52,6 +53,9 @@ describe('CustomerDialog core fields and "more details"', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.firstName)))
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByLabelText(dialog.firstName).getAttribute('aria-required')).toBe('true')
+    for (const label of [dialog.street, dialog.zip, dialog.city]) {
+      expect(screen.getByLabelText(label).getAttribute('aria-required')).toBe('true')
+    }
     expect(screen.getByText(dialog.requiredHint)).toBeTruthy()
   })
 
@@ -62,7 +66,7 @@ describe('CustomerDialog core fields and "more details"', () => {
 
     expect(moreTrigger().getAttribute('aria-expanded')).toBe('true')
     expect(sectionHidden()).toBe(false)
-    for (const label of [dialog.street, dialog.zip, dialog.city, dialog.country, dialog.paymentTerms.days, dialog.paymentTerms.text]) {
+    for (const label of [dialog.country, dialog.paymentTerms.days, dialog.paymentTerms.text]) {
       expect(screen.getByLabelText(label)).toBeTruthy()
     }
   })
@@ -86,8 +90,8 @@ describe('CustomerDialog core fields and "more details"', () => {
     const createCustomer = mockApi()
     renderDialog()
 
-    fireEvent.change(screen.getByLabelText(dialog.firstName), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
     fireEvent.submit(screen.getByLabelText(dialog.email).closest('form') as HTMLFormElement)
 
     await waitFor(() => expect(createCustomer).toHaveBeenCalled())
@@ -98,8 +102,8 @@ describe('CustomerDialog core fields and "more details"', () => {
     const createCustomer = mockApi()
     renderDialog()
 
-    fireEvent.change(screen.getByLabelText(dialog.firstName), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
     fireEvent.change(screen.getByLabelText(dialog.paymentTerms.days), { target: { value: '-3' } })
     expect(moreTrigger().getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
@@ -111,8 +115,8 @@ describe('CustomerDialog core fields and "more details"', () => {
   it('reopens the section on a repeated invalid submit', async () => {
     mockApi()
     renderDialog()
-    fireEvent.change(screen.getByLabelText(dialog.firstName), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
     fireEvent.change(screen.getByLabelText(dialog.paymentTerms.days), { target: { value: '-3' } })
     fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
     await waitFor(() => expect(moreTrigger().getAttribute('aria-expanded')).toBe('true'))
@@ -128,7 +132,6 @@ describe('CustomerDialog core fields and "more details"', () => {
     renderDialog({ type: 'COMPANY', company_name: '' })
     expect(screen.getByLabelText(dialog.companyName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('false')
-    expect(screen.getByLabelText(dialog.firstName).getAttribute('aria-required')).toBe('false')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.companyName)))
   })
 })

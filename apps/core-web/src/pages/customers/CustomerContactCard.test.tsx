@@ -143,7 +143,7 @@ describe('CustomerContactCard', () => {
     expect(screen.queryByRole('button', { name: /Erneut/ })).not.toBeInTheDocument()
   })
 
-  it('refuses clearing the first name of a private customer and says so at the field', async () => {
+  it('still lets the first name be cleared while a last name remains', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockUpdate({ mutateAsync })
     render(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: 'Klaus', last_name: 'Kombi' } as never} />)
@@ -153,8 +153,7 @@ describe('CustomerContactCard', () => {
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    expect(await screen.findByText(deCustomers.dialog.errors.firstNameRequired)).toBeInTheDocument()
-    expect(mutateAsync).not.toHaveBeenCalled()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { first_name: '' } }))
   })
 
   it('requires the company name for a company', async () => {

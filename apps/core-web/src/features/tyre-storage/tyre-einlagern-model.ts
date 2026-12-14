@@ -1,6 +1,7 @@
 import type { components } from '@/api/generated/openapi'
 import type { Customer } from '@/api/types'
 import type { TyreSet } from '@/api/tyre-storage'
+import { parseOdometer } from './odometer-input'
 
 type Season = components['schemas']['TyreSeason']
 type Measurement = components['schemas']['TyreMeasurementResponseDto']
@@ -113,17 +114,16 @@ function isSetStepValid(draft: EinlagernDraft, existing: boolean): boolean {
 }
 
 function isStorageStepValid(draft: EinlagernDraft): boolean {
-  return Boolean(draft.locationId)
+  return Boolean(draft.locationId) && parseOdometer(draft.odometer).valid
 }
 
 function storageFields(draft: EinlagernDraft, billFee: boolean) {
-  const odometer = draft.odometer.trim() === '' ? undefined : Number(draft.odometer)
   return {
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
     workshopOrderId: draft.workshopOrderId || undefined,
     billStorageFee: billFee || undefined,
-    odometer: odometer !== undefined && Number.isFinite(odometer) ? odometer : undefined,
+    odometer: parseOdometer(draft.odometer).value,
   }
 }
 

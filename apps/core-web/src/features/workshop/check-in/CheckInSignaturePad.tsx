@@ -1,5 +1,3 @@
-import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { cn } from '@/lib/utils'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -22,47 +20,12 @@ type Props = {
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
-  /** Tells a parent whether the canvas holds a drawing, so it can enable its action without reading the canvas. */
-  onSignatureInkChange?: (hasInk: boolean) => void
+  /** Reports whether the pad currently holds ink, so the caller can enable its primary action. */
+  onInkChange?: (hasInk: boolean) => void
+  /** Check-in only: marks the fields as required and shows each missing one inline. */
+  missing?: { acknowledged: boolean; name: boolean; signature: boolean }
   /** Receipt use: replaces the check-in title, notice and acknowledgement checkbox. */
   intro?: React.ReactNode
-}
-
-function SignatureSurface({ readOnly, previewUrl, canvasRef, handlers }: {
-  readOnly: boolean | undefined
-  previewUrl: string | null | undefined
-  canvasRef: React.RefObject<HTMLCanvasElement | null>
-  handlers: React.DOMAttributes<HTMLCanvasElement>
-}) {
-  const { t } = useTranslation('workshop')
-  if (readOnly && previewUrl) {
-    return (
-      <img
-        src={previewUrl}
-        alt={t('checkIn.review.signatureImageAlt')}
-        className="theme-light h-40 w-full rounded-md border border-muted bg-card object-contain"
-      />
-    )
-  }
-  return (
-    <canvas
-      ref={canvasRef}
-      className="theme-light h-40 w-full touch-none rounded-md border border-muted bg-card"
-      aria-label={t('checkIn.review.signatureCanvasAria')}
-      data-testid="check-in-signature-canvas"
-      {...handlers}
-    />
-  )
-}
-
-function CanvasHint({ show }: { show: boolean }) {
-  const { t } = useTranslation('workshop')
-  if (!show) return null
-  return <p className="text-sm text-muted-foreground">{t('checkIn.review.signatureCanvasHint')}</p>
-}
-
-function useReportInk(hasInk: boolean, report: ((hasInk: boolean) => void) | undefined) {
-  useEffect(() => report?.(hasInk), [hasInk, report])
 }
 
 function clientPoint(
@@ -78,9 +41,67 @@ function clientPoint(
   }
 }
 
-const requiredClass = (readOnly: boolean | undefined) => (readOnly ? undefined : REQUIRED_LABEL_CLASS)
+function RequiredMark() {
+  return (
+    <span className="text-destructive" aria-hidden="true">
+      {' *'}
+    </span>
+  )
+}
 
-function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange'>) {
+function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="text-sm text-destructive" data-testid={id}>
+      {children}
+    </p>
+  )
+}
+
+function SignedByNameField({
+  readOnly,
+  value,
+  onChange,
+  missing,
+}: {
+  readOnly: boolean
+  value: string
+  onChange: (value: string) => void
+  missing: Props['missing']
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="mt-4 space-y-2">
+      <Label htmlFor="check-in-signed-by-name">
+        {t('checkIn.review.signedByName')}
+        {missing && <RequiredMark />}
+      </Label>
+      <Input
+        id="check-in-signed-by-name"
+        className="min-h-11"
+        value={value}
+        disabled={readOnly}
+        maxLength={200}
+        onChange={(event) => onChange(event.target.value)}
+        autoComplete="name"
+        data-testid="check-in-signed-by-name"
+        aria-required={missing ? true : undefined}
+        aria-invalid={missing?.name ? true : undefined}
+        aria-describedby={missing?.name ? 'check-in-name-error' : undefined}
+      />
+      {missing?.name && <FieldError id="check-in-name-error">{t('checkIn.review.errors.name')}</FieldError>}
+    </div>
+  )
+}
+
+function SignatureHint({ show, missing }: { show: boolean; missing: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (missing) {
+    return <FieldError id="check-in-signature-error">{t('checkIn.review.errors.signature')}</FieldError>
+  }
+  return show ? <p className="text-sm text-muted-foreground">{t('checkIn.review.signatureCanvasHint')}</p> : null
+}
+
+function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange' | 'missing'>) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -94,7 +115,8 @@ function CheckInAcknowledgement({
   readOnly,
   acknowledged,
   onAcknowledgedChange,
-}: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange'>) {
+  missing,
+}: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange' | 'missing'>) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -113,34 +135,31 @@ function CheckInAcknowledgement({
           disabled={readOnly}
           onCheckedChange={(value) => onAcknowledgedChange(value === true)}
           aria-label={t('checkIn.review.signatureAcknowledgementAria')}
-          aria-required={!readOnly}
+          aria-required={missing ? true : undefined}
+          aria-invalid={missing?.acknowledged ? true : undefined}
         />
-        <Label htmlFor="check-in-acknowledged" className={cn('text-sm leading-snug', requiredClass(readOnly))}>
+        <Label htmlFor="check-in-acknowledged" className="text-sm leading-snug">
           {t('checkIn.review.signatureAcknowledgementLabel')}
+          {missing && <RequiredMark />}
         </Label>
       </div>
+      {missing?.acknowledged && (
+        <FieldError id="check-in-acknowledged-error">{t('checkIn.review.errors.acknowledged')}</FieldError>
+      )}
     </>
   )
 }
 
-export function CheckInSignaturePad({
+function useSignatureCanvas({
   readOnly,
-  signedByName,
-  onSignedByNameChange,
-  acknowledged,
-  onAcknowledgedChange,
   padRef,
-  signaturePreviewUrl,
+  onInkChange,
   onSignatureCanvasClear,
-  onSignatureInkChange,
-  intro,
-}: Props) {
-  const { t } = useTranslation('workshop')
+}: Pick<Props, 'readOnly' | 'padRef' | 'onInkChange' | 'onSignatureCanvasClear'>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const drawingRef = useRef(false)
   const hasInkRef = useRef(false)
   const [hasInk, setHasInk] = useState(false)
-  useReportInk(hasInk, onSignatureInkChange)
 
   const resizeCanvas = useCallback(() => {
     const canvas = canvasRef.current
@@ -176,8 +195,9 @@ export function CheckInSignaturePad({
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     hasInkRef.current = false
     setHasInk(false)
+    onInkChange?.(false)
     onSignatureCanvasClear?.()
-  }, [onSignatureCanvasClear])
+  }, [onSignatureCanvasClear, onInkChange])
 
   const canvasHasInk = useCallback(() => {
     if (hasInkRef.current) {
@@ -249,6 +269,7 @@ export function CheckInSignaturePad({
     if (!hasInkRef.current) {
       hasInkRef.current = true
       setHasInk(true)
+      onInkChange?.(true)
     }
   }
 
@@ -263,6 +284,30 @@ export function CheckInSignaturePad({
     }
   }
 
+  return { canvasRef, hasInk, clearCanvas, startStroke, continueStroke, endStroke }
+}
+
+export function CheckInSignaturePad({
+  readOnly,
+  signedByName,
+  onSignedByNameChange,
+  acknowledged,
+  onAcknowledgedChange,
+  padRef,
+  signaturePreviewUrl,
+  onSignatureCanvasClear,
+  onInkChange,
+  missing,
+  intro,
+}: Props) {
+  const { t } = useTranslation('workshop')
+  const { canvasRef, hasInk, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
+    readOnly,
+    padRef,
+    onInkChange,
+    onSignatureCanvasClear,
+  })
+
   return (
     <section
       className="rounded-lg border border-muted bg-background p-4"
@@ -270,27 +315,22 @@ export function CheckInSignaturePad({
       aria-label={t('checkIn.review.signatureSectionAria')}
     >
       {intro ?? (
-        <CheckInIntro readOnly={readOnly} acknowledged={acknowledged} onAcknowledgedChange={onAcknowledgedChange} />
+        <CheckInIntro readOnly={readOnly} acknowledged={acknowledged} onAcknowledgedChange={onAcknowledgedChange} missing={missing} />
       )}
 
-      <div className="mt-4 space-y-2">
-        <Label htmlFor="check-in-signed-by-name" className={requiredClass(readOnly)}>{t('checkIn.review.signedByName')}</Label>
-        <Input
-          id="check-in-signed-by-name"
-          className="min-h-11"
-          value={signedByName}
-          disabled={readOnly}
-          aria-required={!readOnly}
-          maxLength={200}
-          onChange={(event) => onSignedByNameChange(event.target.value)}
-          autoComplete="name"
-          data-testid="check-in-signed-by-name"
-        />
-      </div>
+      <SignedByNameField
+        readOnly={readOnly}
+        value={signedByName}
+        onChange={onSignedByNameChange}
+        missing={missing}
+      />
 
       <div className="mt-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label className={requiredClass(readOnly)}>{t('checkIn.review.signatureDrawLabel')}</Label>
+          <Label>
+            {t('checkIn.review.signatureDrawLabel')}
+            {missing && <RequiredMark />}
+          </Label>
           {!readOnly && (
             <Button
               type="button"
@@ -303,13 +343,28 @@ export function CheckInSignaturePad({
             </Button>
           )}
         </div>
-        <SignatureSurface
-          readOnly={readOnly}
-          previewUrl={signaturePreviewUrl}
-          canvasRef={canvasRef}
-          handlers={{ onPointerDown: startStroke, onPointerMove: continueStroke, onPointerUp: endStroke, onPointerLeave: endStroke, onPointerCancel: endStroke }}
-        />
-        <CanvasHint show={!readOnly && !hasInk} />
+        {readOnly && signaturePreviewUrl ? (
+          <img
+            src={signaturePreviewUrl}
+            alt={t('checkIn.review.signatureImageAlt')}
+            className="theme-light h-40 w-full rounded-md border border-muted bg-card object-contain"
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            className="theme-light h-40 w-full touch-none rounded-md border border-muted bg-card"
+            aria-label={t('checkIn.review.signatureCanvasAria')}
+            data-testid="check-in-signature-canvas"
+            aria-invalid={missing?.signature ? true : undefined}
+            aria-describedby={missing?.signature ? 'check-in-signature-error' : undefined}
+            onPointerDown={startStroke}
+            onPointerMove={continueStroke}
+            onPointerUp={endStroke}
+            onPointerLeave={endStroke}
+            onPointerCancel={endStroke}
+          />
+        )}
+        <SignatureHint show={!readOnly && !hasInk} missing={missing?.signature === true} />
       </div>
     </section>
   )

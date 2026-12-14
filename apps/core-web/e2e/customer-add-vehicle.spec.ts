@@ -20,6 +20,10 @@ async function mockNewCustomer(page: Page) {
     id: CUSTOMER_ID,
     first_name: 'Petra',
     last_name: 'Pendler',
+    address_street: 'Hauptstraße 1',
+    address_zip: '1010',
+    address_city: 'Wien',
+    address_country: 'AT',
     sales_orders: [],
     workshop_orders: [],
     invoices: [],
@@ -35,7 +39,7 @@ async function mockNewCustomer(page: Page) {
 
 async function mockVehicleCreate(page: Page, bodies: unknown[]) {
   const created = createMockVehicle({ id: 'veh-new-1', make: 'Skoda', model: 'Fabia', year: 2021, plate: '' });
-  await mockJson(page, '/api/vehicles/veh-new-1', { ...created, customer: { id: CUSTOMER_ID, first_name: 'Petra', last_name: 'Pendler' } });
+  await mockJson(page, '/api/vehicles/veh-new-1', { ...created, customer: { id: CUSTOMER_ID, first_name: 'Petra', last_name: 'Pendler', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } });
   await mockJson(page, '/api/vehicles/veh-new-1/notices', { data: [], open_count: 0 });
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } });
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {

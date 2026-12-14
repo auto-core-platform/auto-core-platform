@@ -9,7 +9,7 @@ const SEARCH_RESULT = {
     vehicles: [
       {
         id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-1953',
-        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster' },
+        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
       },
     ],
     customers: [],

@@ -28,18 +28,25 @@ function fillVehicle() {
 }
 
 describe('PlannerQuickRegister disabled reason', () => {
+  function fillAddress() {
+    fireEvent.change(screen.getByLabelText(oi.street), { target: { value: 'Hauptstraße 1' } })
+    fireEvent.change(screen.getByLabelText(oi.zip), { target: { value: '1010' } })
+    fireEvent.change(screen.getByLabelText(oi.city), { target: { value: 'Wien' } })
+  }
+
   it('marks both names as required and shows the missing-name reason under the disabled save button', () => {
     openForm('W-1234')
     fillVehicle()
     fireEvent.change(screen.getByLabelText(oi.lastName), { target: { value: 'Customer' } })
+    fillAddress()
 
     expect(screen.getByLabelText(oi.firstName)).toHaveAttribute('aria-required', 'true')
     expect(screen.getByLabelText(oi.lastName)).toHaveAttribute('aria-required', 'true')
     const save = screen.getByRole('button', { name: deWorkshop.planner.quickRegister.save })
     expect(save).toBeDisabled()
     expect(save).not.toHaveAttribute('title')
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.names)
-    expect(save).toHaveAccessibleDescription(oi.reason.names)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(/Vorname/)
+    expect(save).toHaveAccessibleDescription(/Vorname/)
     fireEvent.click(save)
     expect(mocks.register).not.toHaveBeenCalled()
   })
@@ -49,6 +56,7 @@ describe('PlannerQuickRegister disabled reason', () => {
     fillVehicle()
     fireEvent.change(screen.getByLabelText(oi.firstName), { target: { value: 'Pilot' } })
     fireEvent.change(screen.getByLabelText(oi.lastName), { target: { value: 'Customer' } })
+    fillAddress()
 
     expect(screen.getByRole('button', { name: deWorkshop.planner.quickRegister.save })).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()

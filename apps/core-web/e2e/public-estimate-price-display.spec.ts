@@ -78,3 +78,31 @@ test('approval link shows validity and free-of-charge notice once at 390px (AUT-
   await legal.scrollIntoViewIfNeeded()
   await testInfo.attach('approval-notices-once-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+for (const width of [375, 1280]) {
+  test(`approval link shows a rounding row so the gross lines add up to the total at ${width}px (AUT-2528)`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const base = view('GROSS')
+    const line = (item_no: string, gross: string) => ({ ...base.lines[0], item_no, description: `Position ${item_no}`, gross })
+    const body = createMockPublicEstimateView({
+      ...base,
+      lines: [line('A1', '215.97'), line('A2', '44.46'), line('A3', '9.99')],
+      totals: { total_net: '225.36', total_tax: '45.07', total_gross: '270.42', rounding_amount: '-0.01', tax_breakdown: [] },
+    })
+    await page.route('**/api/public/estimate-approvals/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+    )
+    await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`/approve/${TOKEN}`)
+    const lines = page.getByRole('list', { name: /Positionen|Line items/i })
+    await expect(lines).toBeVisible()
+    const summary = page.locator('dl').first()
+    await expect(summary.getByText('Rundung')).toBeVisible()
+    await expect(summary).toContainText(/-\s*€\s*0,01/)
+    await expect(summary).toContainText('270,42')
+    expect(errors).toEqual([])
+    await summary.scrollIntoViewIfNeeded()
+    await testInfo.attach(`approval-rounding-row-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}

@@ -1,81 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { AutoCorePage } from './pom/AutoCorePage'
+import { mockPickerlVehicleDetail, pickerlSectionInView } from './helpers/pickerl-vehicle-detail-mocks'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 
-const json = (body: unknown) => ({
-  status: 200,
-  contentType: 'application/json',
-  body: JSON.stringify(body),
-})
-
 const VEHICLE_ID = 'veh-pickerl-unknown-1'
-
-const SESSION = {
-  userId: 'user-1',
-  email: 'admin@example.com',
-  activeTenant: { id: 'tenant-1', name: 'Test Workshop', slug: 'test-workshop' },
-  activeRole: 'ADMIN',
-  activeSiteId: null,
-  memberships: [],
-  locale: 'de',
-  effectiveLocale: 'de',
-  defaultLocale: 'de',
-  formatLocale: 'de-AT',
-  effectiveCapabilities: null,
-}
-
-/** Centers the Pickerl section so the fixed phone bottom nav does not cover it, and returns it for an element screenshot. */
-async function pickerlSectionInView(page: Page) {
-  const section = page.getByTestId('pickerl-section')
-  await section.evaluate((element) => element.scrollIntoView({ block: 'center' }))
-  return section
-}
 
 const FIRST_REGISTRATION_WARNING = {
   code: 'FIRST_REGISTRATION_MISSING',
   message: 'First registration missing and no inspection recorded — due date cannot be calculated.',
 }
 
-async function mockVehicle(
-  page: Page,
-  pickerlDue: unknown,
-  inspections: unknown[],
-) {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) => route.fulfill(json(SESSION)))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}`), (route) =>
-    route.fulfill(
-      json({
-        id: VEHICLE_ID,
-        vin: 'WAUZZZ8V1GA000002',
-        make: 'Audi',
-        model: 'A3',
-        year: 2018,
-        license_plate: 'W-54321X',
-        status: 'ACTIVE',
-        first_registration_date: null,
-        pickerl_due: pickerlDue,
-        sales: [],
-        sales_orders: [],
-        workshop_orders: [],
-        invoices: [],
-        customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
-      }),
-    ),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) =>
-    route.fulfill(json({ data: [], suggested_bill_to: null })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/inspection-records`), (route) =>
-    route.fulfill(json(inspections)),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/pickerl-open-order`), (route) =>
-    route.fulfill(json(null)),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) =>
-    route.fulfill(json({ data: [] })),
-  )
+function mockVehicle(page: Page, pickerlDue: unknown, inspections: unknown[]) {
+  return mockPickerlVehicleDetail(page, { vehicleId: VEHICLE_ID, pickerlDue, inspections })
 }
 
 test.describe('AUT-1267: Pickerl ohne Erstzulassung', () => {
