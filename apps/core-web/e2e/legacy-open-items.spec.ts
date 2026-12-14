@@ -574,4 +574,55 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(14)
     await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
   })
+
+  const FLAG_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`
+  const SUMMARY_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`
+
+  async function openCustomerAsSales(page: Page, flag: { status: number; json: unknown }) {
+    const summaryCalls: string[] = []
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(SUMMARY_URL), (route) => {
+      summaryCalls.push(route.request().url())
+      return route.fulfill({ status: 403, json: {} })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(FLAG_URL), (route) => route.fulfill(flag))
+    await page.goto(`/customers/${CUSTOMER_ID}`)
+    return summaryCalls
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 800 },
+  ]) {
+    test(`AUT-1362: SALES sees an amount-free overdue hint at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const summaryCalls = await openCustomerAsSales(page, {
+        status: 200,
+        json: { customer_id: CUSTOMER_ID, has_overdue: true },
+      })
+      const hint = page.getByTestId('legacy-overdue-flag')
+      await expect(hint).toHaveText(deCustomers.detail.legacyOverdueFlag)
+      await expect(hint).not.toContainText(/\d/)
+      await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
+      expect(summaryCalls).toHaveLength(0)
+      await attach(page, testInfo, `legacy-overdue-flag-sales-de-${viewport.width}`)
+    })
+  }
+
+  test('AUT-1362: SALES sees no hint when the customer has no overdue legacy items', async ({ page }, testInfo) => {
+    await openCustomerAsSales(page, { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } })
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-overdue-flag-sales-none-de-1280')
+  })
+
+  test('AUT-1362: SALES sees no hint when the flag request fails', async ({ page }, testInfo) => {
+    await openCustomerAsSales(page, { status: 500, json: { message: 'boom' } })
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-overdue-flag-sales-error-de-1280')
+  })
 })

@@ -15,6 +15,7 @@ import { ApiHeader, ApiOkResponse, ApiProduces } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   LegacyOpenItemCustomerSummaryDto,
+  LegacyOpenItemOverdueFlagDto,
   LegacyOpenItemListResponseDto,
   LegacyOpenItemListQueryDto,
   LegacyOpenItemQueryDto,
@@ -65,5 +66,11 @@ export class LegacyOpenItemController {
   @ApiOkResponse({ type: LegacyOpenItemCustomerSummaryDto })
   customerSummary(@Param('customerId', ParseUUIDPipe) customerId: string) {
     return this.service.customerSummary(customerId);
+  }
+
+  @Get('customers/:customerId/overdue-flag')
+  @ApiOkResponse({ type: LegacyOpenItemOverdueFlagDto })
+  customerOverdueFlag(@Param('customerId', ParseUUIDPipe) customerId: string) {
+    return this.service.customerOverdueFlag(customerId);
   }
 }

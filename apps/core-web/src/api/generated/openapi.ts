@@ -2573,6 +2573,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/customers/{customerId}/overdue-flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOverdueFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
         parameters: {
             query?: never;
@@ -12815,6 +12831,10 @@ export interface components {
             overdue_count: number;
             net_open_amount: string;
             currency: string;
+        };
+        LegacyOpenItemOverdueFlagDto: {
+            customer_id: string;
+            has_overdue: boolean;
         };
         BankMatchReasonDto: {
             /** @enum {string} */
@@ -26805,6 +26825,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LegacyOpenItemCustomerSummaryDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_customerOverdueFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemOverdueFlagDto"];
                 };
             };
         };
