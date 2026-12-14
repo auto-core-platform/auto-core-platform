@@ -250,6 +250,9 @@ describe('hr-leave.helpers', () => {
         minutes_charged: 960,
         note: 'Grippe',
         cancel_reason: 'Irrtum',
+        reject_reason: 'Abgelehnt',
+        decided_by_user_id: null,
+        decided_at: null,
         created_by_user_id: null,
         createdAt: new Date('2026-06-01T10:00:00.000Z'),
         updatedAt: new Date('2026-06-01T10:00:00.000Z'),
@@ -266,6 +269,7 @@ describe('hr-leave.helpers', () => {
         expect(dto.leaveType).toBe('ABSENT');
         expect(dto.note).toBeNull();
         expect(dto.cancelReason).toBeNull();
+        expect(dto.rejectReason).toBeNull();
         expect(dto.minutesCharged).toBe(960);
       });
 
