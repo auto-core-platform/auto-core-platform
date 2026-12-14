@@ -63,6 +63,7 @@ function stub(
         })),
       ),
     },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: {
       findMany: jest
         .fn()

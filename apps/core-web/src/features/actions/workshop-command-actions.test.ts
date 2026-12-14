@@ -146,12 +146,12 @@ describe('createTyreReceiptActions (Cmd+K Einlagerungsschein)', () => {
     expect(context.sign).toHaveBeenCalledWith('ev-1')
   })
 
-  it('gates generate and sign on tyre.set.check_in and reprint on tyre.set.detail.read', () => {
+  it('gates generate and sign on tyre.set.check_in and reprint on tyre.set.read', () => {
     expect(sign.isAllowed(accessForRole('ADMIN'))).toBe(true)
     expect(sign.isAllowed(accessForRole('TECH'))).toBe(false)
     expect(sign.isAllowed(accessForRole(null))).toBe(false)
     expect(print.isAllowed(accessForRole('ADMIN'))).toBe(true)
-    expect(print.isAllowed(accessForRole('TECH'))).toBe(true)
+    expect(print.isAllowed(accessForRole('TECH'))).toBe(false)
     expect(print.isAllowed(accessForRole(null))).toBe(false)
   })
 

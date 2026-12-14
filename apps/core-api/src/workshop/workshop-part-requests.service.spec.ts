@@ -55,6 +55,8 @@ describe('WorkshopPartRequestsService', () => {
         description: 'Wischerblatt',
         quantity: new Prisma.Decimal(1),
         createdAt,
+        updatedAt: createdAt,
+        part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
         workshop_task: {
           id: 't-1',
           title: '§57a',
@@ -88,8 +90,45 @@ describe('WorkshopPartRequestsService', () => {
         qty: 1,
         mechanicName: 'Lukas Hofer',
         requestedAt: createdAt.toISOString(),
+        status: 'REQUESTED',
+        cancelledAt: null,
       },
     ]);
+  });
+
+  it('lists requests cancelled within the last 7 days for the cancelled filter', async () => {
+    const cancelledAt = new Date();
+    prisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'li-9',
+        item_no: 'WB-1',
+        description: 'Wischerblatt',
+        quantity: new Prisma.Decimal(2),
+        createdAt: new Date('2026-03-01T08:00:00.000Z'),
+        updatedAt: cancelledAt,
+        part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+        workshop_task: {
+          id: 't-1',
+          title: '§57a',
+          mechanic: null,
+          workshop_order: { id: 'wo-1', order_number: 'WO-1', mechanic: null },
+        },
+      },
+    ]);
+
+    const result = await service.list('cancelled');
+
+    const where = prisma.workshopTaskLineItem.findMany.mock.calls[0][0].where;
+    expect(where.part_execution_status).toBe(
+      WorkshopPartLineExecutionStatus.CANCELLED,
+    );
+    const sinceMs = (where.updatedAt.gte as Date).getTime();
+    expect(Date.now() - sinceMs).toBeGreaterThan(6.9 * 24 * 3600 * 1000);
+    expect(Date.now() - sinceMs).toBeLessThan(7.1 * 24 * 3600 * 1000);
+    expect(result.data[0]).toMatchObject({
+      status: 'CANCELLED',
+      cancelledAt: cancelledAt.toISOString(),
+    });
   });
 
   it('returns an empty list when nothing is requested', async () => {
@@ -97,13 +136,16 @@ describe('WorkshopPartRequestsService', () => {
     await expect(service.list()).resolves.toEqual({ data: [] });
   });
 
-  it.each(['TECH', 'ACCOUNTING'])('refuses list and assign for role %s', async (role) => {
-    tenantContext.getAuthenticatedUser.mockReturnValue({ role });
-    await expect(service.list()).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      service.assign('li-1', { catalogItemId: 'c-1' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-  });
+  it.each(['TECH', 'ACCOUNTING'])(
+    'refuses list and assign for role %s',
+    async (role) => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({ role });
+      await expect(service.list()).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.assign('li-1', { catalogItemId: 'c-1' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    },
+  );
 
   const requestedLine = {
     id: 'li-1',
@@ -143,12 +185,16 @@ describe('WorkshopPartRequestsService', () => {
 
     const result = await service.assign('li-1', { catalogItemId: 'c-1' });
 
-    expect(tx.workshopTaskLineItem.findFirst.mock.calls[0][0].where.tenant_id).toBe('tenant-1');
+    expect(
+      tx.workshopTaskLineItem.findFirst.mock.calls[0][0].where.tenant_id,
+    ).toBe('tenant-1');
     expect(tx.catalogItem.findFirst.mock.calls[0][0].where).toEqual({
       id: 'c-1',
       tenant_id: 'tenant-1',
     });
-    expect(tx.workshopTaskLineItem.updateMany.mock.calls[0][0].data).toMatchObject({
+    expect(
+      tx.workshopTaskLineItem.updateMany.mock.calls[0][0].data,
+    ).toMatchObject({
       catalog_item_id: 'c-1',
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
     });
@@ -161,7 +207,10 @@ describe('WorkshopPartRequestsService', () => {
   it.each([
     [
       'a line that is not open',
-      { ...requestedLine, part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK },
+      {
+        ...requestedLine,
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      },
       { id: 'c-1', sku: 'S', name: 'N', retail_price: null },
       UnprocessableEntityException,
     ],

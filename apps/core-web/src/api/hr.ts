@@ -23,6 +23,7 @@ export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
+export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
 export type CancelAttendancePayload = components['schemas']['CancelHrAttendanceDto']
 export type CorrectAttendancePayload = components['schemas']['CorrectHrAttendanceDto']
 export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
@@ -312,6 +313,24 @@ export function usePunchEmployeeClock() {
   return useMutation<PunchResponse, HrApiError, CreateHrAttendancePayload>({
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      return parseHrResponse<PunchResponse>(response)
+    },
+    onSuccess: () => invalidateHrQueries(queryClient),
+    onError: () => invalidateHrQueries(queryClient),
+  })
+}
+
+export function useCreateAttendanceShift() {
+  const queryClient = useQueryClient()
+
+  return useMutation<PunchResponse, HrApiError, CreateAttendanceShiftPayload>({
+    mutationKey: ['hr', 'attendance-shift'],
+    mutationFn: async (payload) => {
+      const response = await fetchWithAuth(`${HR_API}/attendance/shift`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

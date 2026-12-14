@@ -95,6 +95,10 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
     adminUserId = adminUser.id;
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'Max',
         last_name: 'Muster',
@@ -172,6 +176,10 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
   it('shows a blocked notice and writes no outbox row when contact_email_ok is false', async () => {
     const blocked = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'Erika',
         last_name: 'Beispiel',

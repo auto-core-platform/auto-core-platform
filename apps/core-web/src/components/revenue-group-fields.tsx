@@ -39,7 +39,8 @@ export function RevenueGroupAccountField({ value, error, ownerName, onChange }: 
                 id="account_number"
                 name="account_number"
                 placeholder={t('revenueGroups.addDialog.accountPlaceholder')}
-                maxLength={50}
+                maxLength={9}
+                inputMode="numeric"
                 value={value}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={describedBy}

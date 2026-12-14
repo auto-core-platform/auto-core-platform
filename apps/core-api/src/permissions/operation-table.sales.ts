@@ -245,6 +245,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
+  'FinanceController.getRevenueGroupTaxRates': op(
+    'finance.revenue_group.create',
+    BACK_OFFICE_ACCOUNTING,
+    'tenant',
+  ),
   'FinanceController.createRevenueGroup': op(
     'finance.revenue_group.create',
     BACK_OFFICE_ACCOUNTING,

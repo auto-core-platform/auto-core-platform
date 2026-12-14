@@ -375,8 +375,11 @@ export class TyreSetResponseDto {
   @ApiProperty({ example: 'TS-000042' })
   number!: string;
 
-  @ApiProperty()
-  customerId!: string;
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Omitted without customer.read.',
+  })
+  customerId?: string;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   vehicleId!: string | null;

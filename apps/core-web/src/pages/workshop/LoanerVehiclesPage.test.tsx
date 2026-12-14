@@ -192,7 +192,7 @@ describe('LoanerVehiclesPage', () => {
       isError: false,
     } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
     vi.mocked(loanerApi.getLoanerBookingCustomerLabel).mockImplementation(
-      (booking) => booking.customer?.lastName ?? booking.customerId,
+      (booking) => booking.customer?.lastName ?? booking.customerId ?? '',
     )
 
     vi.mocked(loanerApi.useCreateLoanerVehicle).mockReturnValue({

@@ -63,9 +63,20 @@ export type TaskPartsGateState = {
   reservations: ReadonlyArray<ReservationSliceState>;
 };
 
-export function isCatalogPartLineBlockingCompletion(
+/** A mechanic's free-text part request nobody has linked to a catalog article yet (AUT-1483, AUT-2506). */
+export function isOpenPartRequestLine(line: TaskPartsGateLineState): boolean {
+  return (
+    !line.catalog_item_id &&
+    line.part_execution_status === WorkshopPartLineExecutionStatus.REQUESTED
+  );
+}
+
+export function isPartLineBlockingCompletion(
   line: TaskPartsGateLineState,
 ): boolean {
+  if (isOpenPartRequestLine(line)) {
+    return true;
+  }
   if (!line.catalog_item_id) {
     return false;
   }
@@ -127,7 +138,7 @@ export function allocateStagedConsumption(
 
 export function isTaskBlockedByParts(state: TaskPartsGateState): boolean {
   return (
-    state.lines.some(isCatalogPartLineBlockingCompletion) ||
+    state.lines.some(isPartLineBlockingCompletion) ||
     state.reservations.some(isActiveSlice) ||
     state.reservations.some((reservation) =>
       new Prisma.Decimal(reservation.quantity_staged).gt(ZERO),
@@ -144,8 +155,8 @@ export type BlockingPartReservationInput = ReservationSliceState & {
 };
 
 /**
- * Ids of the part lines that keep `isTaskBlockedByParts` true: lines still waiting for pick or staging, and lines
- * with an active or staged reservation. Same rules as the gate, so the hint and the 409 never disagree.
+ * Ids of the part lines that keep `isTaskBlockedByParts` true: lines still waiting for pick or staging, open
+ * free-text part requests, and lines with an active or staged reservation. Same rules as the gate, so the hint and the 409 never disagree.
  */
 export function listBlockingPartLineIds(
   lines: ReadonlyArray<BlockingPartLineInput>,
@@ -153,7 +164,7 @@ export function listBlockingPartLineIds(
 ): Set<string> {
   const ids = new Set<string>();
   for (const line of lines) {
-    if (isCatalogPartLineBlockingCompletion(line)) {
+    if (isPartLineBlockingCompletion(line)) {
       ids.add(line.id);
     }
   }

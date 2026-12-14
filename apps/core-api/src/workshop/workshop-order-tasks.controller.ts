@@ -32,6 +32,7 @@ import {
   UpdateWorkshopTaskDto,
   WorkshopInspectionResponseDto,
   WorkshopPartRequestListDto,
+  WorkshopPartRequestListQueryDto,
   WorkshopPickAvailabilityResponseDto,
   WorkshopPickShortagesQueryDto,
   WorkshopPickShortagesResponseDto,
@@ -41,6 +42,7 @@ import {
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
+import { WorkshopPartLineActionsService } from './workshop-part-line-actions.service.js';
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
@@ -61,6 +63,7 @@ export class WorkshopOrderTasksController {
     private readonly taskService: task.WorkshopTaskService,
     private readonly noticeTasks: WorkshopNoticeTaskService,
     private readonly partRequests: WorkshopPartRequestsService,
+    private readonly partLineActions: WorkshopPartLineActionsService,
   ) {}
 
   private logAction(action: string) {
@@ -113,9 +116,9 @@ export class WorkshopOrderTasksController {
     summary: 'Open mechanic part requests without a catalog article',
   })
   @ApiOkResponse({ type: WorkshopPartRequestListDto })
-  listPartRequests() {
+  listPartRequests(@Query() query: WorkshopPartRequestListQueryDto) {
     this.logAction('listPartRequests');
-    return this.partRequests.list();
+    return this.partRequests.list(query.status);
   }
 
   @Post('part-requests/:lineItemId/assign')
@@ -131,6 +134,37 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('assignPartRequest');
     return this.partRequests.assign(lineItemId, dto);
+  }
+
+  @Post('part-requests/:lineItemId/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_cancelPartRequest',
+    summary: 'Cancel an open free-text part request',
+  })
+  @ApiOkResponse({ description: 'The request is now cancelled.' })
+  async cancelPartRequest(@Param('lineItemId') lineItemId: string) {
+    this.logAction('cancelPartRequest');
+    await this.partLineActions.cancelRequest(lineItemId);
+    return { id: lineItemId };
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/issue')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_issuePartLine',
+    summary:
+      'Issue the staged quantity of a part line (books it out of the tote)',
+  })
+  @ApiOkResponse({ description: 'The staged quantity is issued.' })
+  async issuePartLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('issuePartLine');
+    await this.partLineActions.issue(orderId, taskId, lineId);
+    return { id: lineId };
   }
 
   @Get('pick-shortages')

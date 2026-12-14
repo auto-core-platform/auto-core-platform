@@ -17,7 +17,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   LoanerDamageListResponseDto,
   LoanerDamagePhotoResponseDto,
@@ -40,7 +39,6 @@ export class LoanerVehiclesController {
   constructor(private readonly loanerService: LoanerVehiclesService) {}
 
   @Get()
-  @MechanicAccessible()
   @ApiOkResponse({
     schema: {
       properties: {
@@ -56,14 +54,12 @@ export class LoanerVehiclesController {
   }
 
   @Get('availability')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerAvailabilityResponseDto })
   availability(@Query() query: LoanerAvailabilityQueryDto) {
     return this.loanerService.getAvailability(query);
   }
 
   @Get(':id/damages/:damageId/photo')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerDamagePhotoResponseDto })
   damagePhoto(
     @Param('id', ParseUUIDPipe) id: string,
@@ -73,21 +69,18 @@ export class LoanerVehiclesController {
   }
 
   @Get(':id/damages')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerDamageListResponseDto })
   damages(@Param('id', ParseUUIDPipe) id: string) {
     return this.loanerService.listVehicleDamages(id);
   }
 
   @Get(':id/last-odometer')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerLastOdometerResponseDto })
   lastOdometer(@Param('id', ParseUUIDPipe) id: string) {
     return this.loanerService.getLastOdometer(id);
   }
 
   @Get(':id')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerVehicleResponseDto })
   getOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.loanerService.getFleetVehicle(id);

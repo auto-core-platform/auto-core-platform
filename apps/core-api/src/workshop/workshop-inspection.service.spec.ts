@@ -170,7 +170,7 @@ describe('WorkshopInspectionService', () => {
     const expected = {
       id: 'inspection-order',
       title: 'Annahme-Check',
-      items: [{ id: 'item-1', label_snapshot: 'Warndreieck', passed: null, notes: null, unit: null }],
+      items: [{ id: 'item-1', label_snapshot: 'Warndreieck', passed: null, notes: null, is_required: true, unit: null }],
     };
     const prisma = {
       workshopCheckIn: {
@@ -187,6 +187,7 @@ describe('WorkshopInspectionService', () => {
               passed: null,
               notes: null,
               unit: null,
+              inspection_template_item: { sort_order: 1, is_required: true },
             },
           ],
         }),

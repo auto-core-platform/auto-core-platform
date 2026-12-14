@@ -150,6 +150,11 @@ describe('rzl-fibu-import serializer', () => {
     expect(() => serialize([row({ bookingText: '=SUM(A1)' })])).toThrow(
       'cannot be written to a Windows-1252 import file',
     );
+    for (const bookingText of ['=1+1', '+cmd', '-1', '@SUM(A1)']) {
+      expect(() => serialize([row({ bookingText })])).toThrow(
+        'cannot be written to a Windows-1252 import file',
+      );
+    }
   });
 
   it('requires the firm number, chart and pinned format version', () => {

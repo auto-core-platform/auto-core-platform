@@ -64,6 +64,10 @@ describe('Loaner vehicles (e2e)', () => {
 
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'demo',
         last_name: 'customer',
@@ -291,6 +295,10 @@ describe('Loaner vehicles (e2e)', () => {
   it('rejects a workshop order from another site', async () => {
     const foreignCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'demo',
         last_name: 'customer',
@@ -607,29 +615,10 @@ describe('Loaner vehicles (e2e)', () => {
       ]);
     });
 
-    it.each(['advisor', 'sales', 'mechanic'] as const)(
+    it.each(['advisor', 'sales'] as const)(
       'serves the damage list to %s',
       async (who) => {
-        const token = {
-          advisor: advisorToken,
-          sales: salesToken,
-          mechanic: mechanicToken,
-        }[who];
-        if (who === 'mechanic') {
-          // Reading needs an active site; the shared mechanic fixture has none.
-          await prisma.siteMembership.create({
-            data: {
-              tenant_id: tenant.tenantId,
-              user_id: mechanicUserId,
-              site_id: siteId,
-              is_active: true,
-            },
-          });
-          await basePrisma.user.update({
-            where: { id: mechanicUserId },
-            data: { active_site_id: siteId },
-          });
-        }
+        const token = { advisor: advisorToken, sales: salesToken }[who];
         const response = await request(app.getHttpServer())
           .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
           .set('Authorization', `Bearer ${token}`)
@@ -637,6 +626,13 @@ describe('Loaner vehicles (e2e)', () => {
         expect(response.body.data).toEqual([]);
       },
     );
+
+    it('answers 403 to the mechanic (AUT-2493)', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${mechanicToken}`)
+        .expect(403);
+    });
 
     it('rejects an unauthenticated caller', async () => {
       await request(app.getHttpServer())
@@ -1142,6 +1138,10 @@ describe('Loaner vehicles (e2e)', () => {
   it('rejects an order of another customer and a closed order (AUT-2005)', async () => {
     const otherCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'other',
         last_name: 'customer',
