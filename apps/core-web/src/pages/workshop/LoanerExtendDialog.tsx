@@ -12,7 +12,13 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { toLocalDateTimeInput } from './loaner-datetime'
-import { LoanerOverlapAlert, readOverlapConflict, type OverlapConflict } from './loaner-overlap-conflict'
+import {
+  LoanerOverlapAlert,
+  readBookedPeriod,
+  readOverlapConflict,
+  type BookedPeriod,
+  type OverlapConflict,
+} from './loaner-overlap-conflict'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -26,7 +32,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
   const extend = useExtendLoanerBooking()
   const { data: order } = useWorkshopOrder(booking.workshopOrderId ?? '')
   const [plannedTo, setPlannedTo] = useState(() => toLocalDateTimeInput(booking.plannedTo))
-  const [conflict, setConflict] = useState<OverlapConflict | null>(null)
+  const [conflict, setConflict] = useState<OverlapConflict | BookedPeriod | null>(null)
 
   const orderEnd = order?.scheduledEndAt ?? null
 
@@ -46,7 +52,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
       toast.success(t('loaner.toast.extendSuccess'))
       onClose()
     } catch (error) {
-      const overlap = readOverlapConflict(error)
+      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
       if (overlap) setConflict(overlap)
       else toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
     }

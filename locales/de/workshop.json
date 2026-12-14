@@ -1927,7 +1927,8 @@
     "bookingForm": {
       "invalidRange": "Ende muss nach dem Start liegen",
       "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
-      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht"
+      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht",
+      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht"
     },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
