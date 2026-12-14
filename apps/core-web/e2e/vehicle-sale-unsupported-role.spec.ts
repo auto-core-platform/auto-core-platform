@@ -52,6 +52,9 @@ function collectBrowserErrors(page: Page): string[] {
 
 async function mockDemoVehicle(page: Page, onCreate: () => void, vehicle: typeof demoVehicle = demoVehicle) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${vehicle.id}`), (route) => fulfillJson(route, vehicle));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${vehicle.id}/listing`), (route) =>
+    fulfillJson(route, { price_display: null }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) =>
     fulfillJson(route, { data: [], open_count: 0 }),
   );
