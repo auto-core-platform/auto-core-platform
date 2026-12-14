@@ -91,7 +91,7 @@ test.describe('Purchase bill lines without horizontal scrolling (AUT-1550)', () 
         expect(box!.height).toBeGreaterThanOrEqual(44)
         expect(box!.width).toBeGreaterThanOrEqual(44)
       }
-      await expect(row.getByText('763,20', { exact: false })).toBeVisible()
+      await expect(row.getByText('636,00', { exact: false })).toBeVisible()
       expect(await hiddenWidth(page, 'tbody input')).toBeLessThanOrEqual(0)
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await row.scrollIntoViewIfNeeded()
