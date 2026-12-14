@@ -442,11 +442,21 @@ describe('Audit Tracing and Governance (e2e)', () => {
   );
 
   describe('AUT-2197: append-only and hash chain', () => {
+    const runCheck = (authHeader: string) =>
+      request(app.getHttpServer())
+        .post('/audit-logs/integrity/check')
+        .set('Authorization', authHeader)
+        .expect(200);
+
     const tamperEntry = async (tenantId: string, id: string) => {
       await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
         await tx.$executeRaw`UPDATE audit_logs SET entity_id = 'tampered' WHERE id = ${id} AND tenant_id = ${tenantId}`;
       });
+    };
+
+    const forceFullCheckDue = async (tenantId: string) => {
+      await prisma.$executeRaw`UPDATE audit_integrity_checks SET full_checked_at = now() - interval '2 days' WHERE tenant_id = ${tenantId}`;
     };
 
     const seedEntries = async (authHeader: string, count: number) => {
@@ -488,8 +498,9 @@ describe('Audit Tracing and Governance (e2e)', () => {
       ).rejects.toThrow(/append-only/);
     });
 
-    it('chains every entry to the previous hash of its tenant', async () => {
+    it('chains every entry to the previous hash of its tenant when the job runs', async () => {
       await seedEntries(authHeaderA, 2);
+      await runCheck(authHeaderA);
       const rows = await prismaA.auditLog.findMany({
         where: { tenant_id: tenantA },
         orderBy: { chain_index: 'asc' },
@@ -504,27 +515,48 @@ describe('Audit Tracing and Governance (e2e)', () => {
       });
     });
 
-    it('reports OK with the entry count and retention for ADMIN', async () => {
-      await seedEntries(authHeaderA, 1);
-      const count = await prismaA.auditLog.count({
-        where: { tenant_id: tenantA },
-      });
+    it('reads UNCHECKED without writing, then OK with entry count and retention for ADMIN', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-integrity-fresh');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        const before = await request(app.getHttpServer())
+          .get('/audit-logs/integrity')
+          .set('Authorization', header)
+          .expect(200);
+        expect(before.body).toMatchObject({
+          status: 'UNCHECKED',
+          checkedAt: null,
+          retentionYears: 7,
+        });
+        expect(
+          await prisma.$queryRaw`SELECT 1 FROM audit_integrity_checks WHERE tenant_id = ${fresh.tenantId}`,
+        ).toHaveLength(0);
 
-      const res = await request(app.getHttpServer())
-        .get('/audit-logs/integrity')
-        .set('Authorization', authHeaderA)
-        .expect(200);
+        await seedEntries(header, 1);
+        const run = await runCheck(header);
+        const stored = await request(app.getHttpServer())
+          .get('/audit-logs/integrity')
+          .set('Authorization', header)
+          .expect(200);
+        const count = await createTenantAwarePrisma(
+          prisma,
+          fresh.tenantId,
+        ).auditLog.count({ where: { tenant_id: fresh.tenantId } });
 
-      expect(res.body).toMatchObject({
-        status: 'OK',
-        checkedEntries: count,
-        firstBrokenIndex: null,
-        retentionYears: 7,
-      });
+        expect(run.body).toMatchObject({
+          status: 'OK',
+          checkedEntries: count,
+          firstBrokenIndex: null,
+        });
+        expect(stored.body).toEqual(run.body);
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
     });
 
     it('detects a manual change and keeps other tenants unaffected', async () => {
       await seedEntries(authHeaderB, 3);
+      await runCheck(authHeaderB);
       const rows = await prismaB.auditLog.findMany({
         where: { tenant_id: tenantB },
         orderBy: { chain_index: 'asc' },
@@ -532,26 +564,42 @@ describe('Audit Tracing and Governance (e2e)', () => {
       const target = rows[1];
       if (!target) throw new Error('expected a chained entry');
       await tamperEntry(tenantB, target.id);
+      await forceFullCheckDue(tenantB);
 
-      const broken = await request(app.getHttpServer())
-        .get('/audit-logs/integrity')
-        .set('Authorization', authHeaderB)
-        .expect(200);
+      const broken = await runCheck(authHeaderB);
       expect(broken.body).toMatchObject({
         status: 'BROKEN',
         firstBrokenIndex: target.chain_index,
         checkedEntries: 1,
       });
 
-      const other = await request(app.getHttpServer())
-        .get('/audit-logs/integrity')
-        .set('Authorization', authHeaderA)
-        .expect(200);
+      await seedEntries(authHeaderA, 1);
+      const other = await runCheck(authHeaderA);
       expect(other.body.status).toBe('OK');
     });
 
-    it('refuses ACCOUNTING with 403 on the integrity check', async () => {
-      const salesBearer = await createMemberBearer(
+    it('lets a Serializable transaction commit while another audited write of the tenant commits meanwhile', async () => {
+      const raw = (n: string) =>
+        prisma.$executeRaw`INSERT INTO audit_logs (id, tenant_id, entity_type, entity_id, action, actor_type)
+          VALUES (${`ser-${n}-${Date.now()}`}, ${tenantA}, 'Probe', ${n}, 'CREATE', 'SYSTEM')`;
+
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT count(*) FROM audit_logs WHERE tenant_id = ${tenantA}`;
+          await tx.$executeRaw`INSERT INTO audit_logs (id, tenant_id, entity_type, entity_id, action, actor_type)
+            VALUES (${`ser-tx-${Date.now()}`}, ${tenantA}, 'Probe', 'tx', 'CREATE', 'SYSTEM')`;
+          await raw('concurrent');
+          await runCheck(authHeaderA);
+        },
+        { isolationLevel: 'Serializable' },
+      );
+
+      const res = await runCheck(authHeaderA);
+      expect(res.body.status).toBe('OK');
+    });
+
+    it('refuses ACCOUNTING with 403 on both integrity endpoints', async () => {
+      const accountingBearer = await createMemberBearer(
         prisma,
         authService,
         tenantARef,
@@ -560,7 +608,11 @@ describe('Audit Tracing and Governance (e2e)', () => {
 
       await request(app.getHttpServer())
         .get('/audit-logs/integrity')
-        .set('Authorization', salesBearer)
+        .set('Authorization', accountingBearer)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post('/audit-logs/integrity/check')
+        .set('Authorization', accountingBearer)
         .expect(403);
     });
   });

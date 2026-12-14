@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
@@ -50,16 +50,32 @@ export class AuditController {
 
   @Get('integrity')
   @ApiOperation({
-    summary: 'Verify audit log integrity',
+    summary: 'Read the last audit log integrity result',
     description:
-      'Verifies the hash chain of the tenant audit log and returns the result together with the retention period.',
+      'Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.',
+  })
+  @ApiOkResponse({
+    type: AuditIntegrityResponseDto,
+    description: 'Stored integrity check result',
+  })
+  getIntegrity(): Promise<AuditIntegrityResponseDto> {
+    assertTenantAdmin(this.tenantContext);
+    return this.auditService.getIntegrity();
+  }
+
+  @Post('integrity/check')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Run the audit log integrity check',
+    description:
+      'Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.',
   })
   @ApiOkResponse({
     type: AuditIntegrityResponseDto,
     description: 'Integrity check result',
   })
-  verifyIntegrity(): Promise<AuditIntegrityResponseDto> {
+  runIntegrityCheck(): Promise<AuditIntegrityResponseDto> {
     assertTenantAdmin(this.tenantContext);
-    return this.auditService.verifyIntegrity();
+    return this.auditService.runIntegrityCheck();
   }
 }

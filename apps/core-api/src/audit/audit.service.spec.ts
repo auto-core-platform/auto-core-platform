@@ -12,7 +12,7 @@ describe('AuditService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
     };
-    auditIntegrityCheck: { upsert: jest.Mock };
+    auditIntegrityCheck: { upsert: jest.Mock; findFirst: jest.Mock };
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -52,7 +52,7 @@ describe('AuditService', () => {
         ),
         count: jest.fn().mockResolvedValue(1),
       },
-      auditIntegrityCheck: { upsert: jest.fn() },
+      auditIntegrityCheck: { upsert: jest.fn(), findFirst: jest.fn() },
     };
 
     tenantContext = {
@@ -267,60 +267,64 @@ describe('AuditService', () => {
     );
   });
 
-  describe('verifyIntegrity', () => {
+  describe('integrity', () => {
     const checkedAt = new Date('2026-12-14T10:00:00.000Z');
+    const row = (status: string, entries: number, broken: number | null) => ({
+      status,
+      checked_entries: entries,
+      first_broken_index: broken,
+      checked_at: checkedAt,
+    });
 
-    it('reports OK with the verified count and retention for the tenant', async () => {
-      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
-        status: 'OK',
-        checked_entries: 193,
-        first_broken_index: null,
-        checked_at: checkedAt,
-      });
+    it('reads the stored result for the tenant without writing', async () => {
+      prisma.auditIntegrityCheck.findFirst.mockResolvedValue(
+        row('OK', 193, null),
+      );
 
-      await expect(service.verifyIntegrity()).resolves.toEqual({
+      await expect(service.getIntegrity()).resolves.toEqual({
         status: 'OK',
         checkedEntries: 193,
         checkedAt: checkedAt.toISOString(),
         firstBrokenIndex: null,
         retentionYears: 7,
       });
-      expect(prisma.auditIntegrityCheck.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { tenant_id: 'tenant-123' },
-          create: { tenant_id: 'tenant-123' },
-        }),
-      );
+      expect(prisma.auditIntegrityCheck.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-123' },
+      });
+      expect(prisma.auditIntegrityCheck.upsert).not.toHaveBeenCalled();
     });
 
-    it('reports BROKEN with the first broken chain position', async () => {
-      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
-        status: 'BROKEN',
-        checked_entries: 4,
-        first_broken_index: 5,
-        checked_at: checkedAt,
-      });
+    it('reports UNCHECKED when no check ran yet', async () => {
+      prisma.auditIntegrityCheck.findFirst.mockResolvedValue(null);
 
-      await expect(service.verifyIntegrity()).resolves.toMatchObject({
-        status: 'BROKEN',
-        checkedEntries: 4,
-        firstBrokenIndex: 5,
+      await expect(service.getIntegrity()).resolves.toMatchObject({
+        status: 'UNCHECKED',
+        checkedAt: null,
+        retentionYears: 7,
       });
     });
 
-    it('reports OK with zero entries for an empty log', async () => {
-      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
-        status: 'OK',
-        checked_entries: 0,
-        first_broken_index: null,
-        checked_at: checkedAt,
-      });
+    it.each([
+      ['OK', row('OK', 0, null), 'OK', 0, null],
+      ['BROKEN', row('BROKEN', 4, 5), 'BROKEN', 4, 5],
+    ])(
+      'runs the check for the tenant and maps %s',
+      async (_name, stored, status, entries, broken) => {
+        prisma.auditIntegrityCheck.upsert.mockResolvedValue(stored);
 
-      await expect(service.verifyIntegrity()).resolves.toMatchObject({
-        status: 'OK',
-        checkedEntries: 0,
-      });
-    });
+        await expect(service.runIntegrityCheck()).resolves.toMatchObject({
+          status,
+          checkedEntries: entries,
+          firstBrokenIndex: broken,
+        });
+        expect(prisma.auditIntegrityCheck.upsert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: 'tenant-123' },
+            create: { tenant_id: 'tenant-123' },
+          }),
+        );
+      },
+    );
   });
 
   describe('recordTenantMutation', () => {

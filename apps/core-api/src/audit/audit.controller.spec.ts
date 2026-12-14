@@ -11,7 +11,8 @@ describe('AuditController', () => {
   let service: {
     findAll: jest.Mock;
     findEntityTypes: jest.Mock;
-    verifyIntegrity: jest.Mock;
+    getIntegrity: jest.Mock;
+    runIntegrityCheck: jest.Mock;
   };
   let tenantContext: {
     getAuthenticatedUser: jest.Mock;
@@ -55,7 +56,8 @@ describe('AuditController', () => {
       findEntityTypes: jest
         .fn()
         .mockResolvedValue({ data: ['Customer', 'Invoice'] }),
-      verifyIntegrity: jest.fn().mockResolvedValue({ status: 'OK' }),
+      getIntegrity: jest.fn().mockResolvedValue({ status: 'OK' }),
+      runIntegrityCheck: jest.fn().mockResolvedValue({ status: 'OK' }),
     };
     tenantContext = {
       getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
@@ -107,16 +109,21 @@ describe('AuditController', () => {
     expect(service.findEntityTypes).not.toHaveBeenCalled();
   });
 
-  it('returns the integrity check from the service', async () => {
-    await expect(controller.verifyIntegrity()).resolves.toEqual({
+  it('returns the stored integrity result and runs the check from the service', async () => {
+    await expect(controller.getIntegrity()).resolves.toEqual({ status: 'OK' });
+    await expect(controller.runIntegrityCheck()).resolves.toEqual({
       status: 'OK',
     });
+    expect(service.getIntegrity).toHaveBeenCalledTimes(1);
+    expect(service.runIntegrityCheck).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a member outside OWNER/ADMIN with 403 on the integrity check', () => {
+  it('refuses a member outside OWNER/ADMIN with 403 on both integrity endpoints', () => {
     tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'SALES' });
 
-    expect(() => controller.verifyIntegrity()).toThrow(ForbiddenException);
-    expect(service.verifyIntegrity).not.toHaveBeenCalled();
+    expect(() => controller.getIntegrity()).toThrow(ForbiddenException);
+    expect(() => controller.runIntegrityCheck()).toThrow(ForbiddenException);
+    expect(service.getIntegrity).not.toHaveBeenCalled();
+    expect(service.runIntegrityCheck).not.toHaveBeenCalled();
   });
 });

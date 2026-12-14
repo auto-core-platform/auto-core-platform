@@ -942,7 +942,7 @@
       "checkedAt": "Checked: {{time}}",
       "retention": "Retention: min. {{years}} years",
       "hintLabel": "Note on retention and integrity",
-      "info": "Each entry is chained to the previous one by a checksum and cannot be changed or deleted afterwards. Entries are not deleted automatically; any later change is detected by the check."
+      "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
     }
   },
   "vehicleData": {

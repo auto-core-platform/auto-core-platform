@@ -33,6 +33,8 @@ describe('AuditIntegrityStatus (AUT-2197)', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.unavailable)
     expect(screen.getByRole('button', { name: deSettings.auditLogs.integrity.hintLabel })).toBeInTheDocument()
+    expect(screen.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'error')
+    expect(screen.getByTestId('audit-integrity').querySelector('.text-success')).toBeNull()
   })
 
   it('shows a loading message while the check runs', () => {
@@ -40,5 +42,14 @@ describe('AuditIntegrityStatus (AUT-2197)', () => {
     render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
 
     expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.checking)
+    expect(screen.getByTestId('audit-integrity').querySelector('.text-success')).toBeNull()
+  })
+
+  it('shows the checking state, not a verified one, while no check ran yet', () => {
+    state.value = { isLoading: false, isError: false, data: { ...base, checkedAt: null, status: 'UNCHECKED', checkedEntries: 0, firstBrokenIndex: null } }
+    render(<AuditIntegrityStatus timezone="Europe/Vienna" />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(deSettings.auditLogs.integrity.checking)
+    expect(screen.getByTestId('audit-integrity').querySelector('.text-success')).toBeNull()
   })
 })

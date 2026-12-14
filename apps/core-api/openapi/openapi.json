@@ -1621,8 +1621,31 @@
     },
     "/api/audit-logs/integrity": {
       "get": {
-        "description": "Verifies the hash chain of the tenant audit log and returns the result together with the retention period.",
-        "operationId": "AuditController_verifyIntegrity",
+        "description": "Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.",
+        "operationId": "AuditController_getIntegrity",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Stored integrity check result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditIntegrityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the last audit log integrity result",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
+    "/api/audit-logs/integrity/check": {
+      "post": {
+        "description": "Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.",
+        "operationId": "AuditController_runIntegrityCheck",
         "parameters": [],
         "responses": {
           "200": {
@@ -1636,7 +1659,7 @@
             }
           }
         },
-        "summary": "Verify audit log integrity",
+        "summary": "Run the audit log integrity check",
         "tags": [
           "Audit Logs"
         ]
@@ -33592,9 +33615,10 @@
             "type": "string",
             "enum": [
               "OK",
-              "BROKEN"
+              "BROKEN",
+              "UNCHECKED"
             ],
-            "description": "OK when every entry of the hash chain verifies"
+            "description": "OK when every entry of the hash chain verifies; UNCHECKED when no check ran yet"
           },
           "checkedEntries": {
             "type": "number",
@@ -33602,7 +33626,8 @@
           },
           "checkedAt": {
             "type": "string",
-            "description": "When the check ran (ISO 8601)"
+            "nullable": true,
+            "description": "When the last check ran (ISO 8601), null when none ran yet"
           },
           "firstBrokenIndex": {
             "type": "number",

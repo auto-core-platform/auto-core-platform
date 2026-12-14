@@ -40,10 +40,16 @@ const oldestEntry = (page: Page) => page.getByRole('button', { name: /RE-2026-00
 
 const integrityOk = { status: 'OK', checkedEntries: TOTAL, checkedAt: '2026-11-20T12:00:00.000Z', firstBrokenIndex: null, retentionYears: 7 }
 
-async function installApi(page: Page, requests: URL[], integrity: { status: number; body: unknown } = { status: 200, body: integrityOk }) {
+type IntegrityMock = { status: number; body: unknown; checked?: unknown }
+
+async function installApi(page: Page, requests: URL[], integrity: IntegrityMock = { status: 200, body: integrityOk }, checks: string[] = []) {
   await page.route(/\/api\/audit-logs\/integrity$/, (route) =>
     route.fulfill({ status: integrity.status, contentType: 'application/json', body: JSON.stringify(integrity.body) }),
   )
+  await page.route(/\/api\/audit-logs\/integrity\/check$/, (route) => {
+    checks.push(route.request().method())
+    return route.fulfill(json(integrity.checked ?? integrity.body))
+  })
   await page.route(/\/api\/audit-logs(\?.*)?$/, (route: Route) => {
     const url = new URL(route.request().url())
     requests.push(url)
@@ -136,11 +142,23 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
     })
 
+    test('a tenant without a stored result gets the check run once and then shows OK (AUT-2197)', async ({ page }, testInfo) => {
+      const checks: string[] = []
+      await installApi(page, [], { status: 200, body: { ...integrityOk, status: 'UNCHECKED', checkedAt: null, checkedEntries: 0 }, checked: integrityOk }, checks)
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      expect(checks).toEqual(['POST'])
+      await testInfo.attach(`audit-integrity-first-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('a failing integrity check shows a message and keeps the list usable (AUT-2197)', async ({ page }, testInfo) => {
       await installApi(page, [], { status: 500, body: { message: 'boom' } })
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
 
       await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.unavailable)
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'error')
+      await expect(page.getByTestId('audit-integrity').locator('.text-success')).toHaveCount(0)
       await expect(oldestEntry(page).or(page.getByRole('button', { name: /RE-2026-1000/ }).first())).toBeVisible()
       await testInfo.attach(`audit-integrity-unavailable-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

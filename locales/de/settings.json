@@ -942,7 +942,7 @@
       "checkedAt": "Geprüft: {{time}}",
       "retention": "Aufbewahrung: mind. {{years}} Jahre",
       "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
-      "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet und kann nicht nachträglich geändert oder gelöscht werden. Einträge werden nicht automatisch gelöscht; eine nachträgliche Änderung wird bei der Prüfung erkannt."
+      "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
     }
   },
   "vehicleData": {
