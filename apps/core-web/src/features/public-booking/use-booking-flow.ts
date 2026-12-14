@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { fetchAltchaChallenge, resendBookingCode, submitBookingRequest, verifyBookingRequest } from '@/api/public-online-booking'
+import { fetchAltchaChallenge, submitBookingRequest, verifyBookingRequest } from '@/api/public-online-booking'
 import type { PublicBookingHold, PublicBookingProfile } from '@/api/public-online-booking'
 import { i18n } from '@/lib/i18n'
 import { solveAltcha } from './altcha-solver'
@@ -8,6 +8,7 @@ import { bookingErrorMessage, isSlotTaken } from './booking-errors'
 import { EMPTY_CONTACT, firstFormIssue, isValidCode } from './booking-validation'
 import type { ContactValues } from './booking-validation'
 import { useBookingSlots } from './use-booking-slots'
+import { useCodeStepActions } from './use-code-step-actions'
 
 export type BookingStage = 'form' | 'code' | 'done'
 
@@ -25,10 +26,10 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [slotTaken, setSlotTaken] = useState(false)
-  const [resent, setResent] = useState(false)
-  const [resending, setResending] = useState(false)
   const keyRef = useRef<{ signature: string; key: string } | null>(null)
   const slots = useBookingSlots(slug, profile, typeId, page, now)
+
+  const codeActions = useCodeStepActions({ slug, requestId, setStage, setCode, setError })
 
   const chooseType = (id: string) => {
     setTypeId(id)
@@ -100,30 +101,6 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     }
   }
 
-  const resendCode = async () => {
-    if (!requestId) return
-    setResending(true)
-    setError(null)
-    setResent(false)
-    try {
-      await resendBookingCode(slug, requestId)
-      setCode('')
-      setResent(true)
-    } catch (caught) {
-      setError(bookingErrorMessage(caught))
-    } finally {
-      setResending(false)
-    }
-  }
-
-  /** Back to the data step: every input and the chosen slot stay, a new submit sends a code to the new address. */
-  const changeEmail = () => {
-    setStage('form')
-    setCode('')
-    setError(null)
-    setResent(false)
-  }
-
   const changePage = (delta: -1 | 1) => {
     setPage((current) => Math.max(0, current + delta))
     setSlotStart(null)
@@ -144,8 +121,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     busy,
     error,
     slotTaken,
-    resent,
-    resending,
+    ...codeActions,
     slots,
     chooseType,
     chooseSlot,
@@ -154,7 +130,5 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     setCode,
     submit,
     verify,
-    resendCode,
-    changeEmail,
   }
 }
