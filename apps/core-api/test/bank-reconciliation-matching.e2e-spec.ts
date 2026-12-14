@@ -515,6 +515,18 @@ describe('Bank reconciliation matching (e2e)', () => {
       ignored_reason: 'Private Einzahlung',
       ignored_by: expect.any(String),
     });
+    // Test users have no first/last name: the actor is shown by e-mail.
+    const audit = await base.auditLog.findFirstOrThrow({
+      where: { entity_id: credit.id, entity_type: 'BankTransaction' },
+      select: { actor_user_id: true },
+      orderBy: { occurred_at: 'desc' },
+    });
+    const actor = await base.user.findUniqueOrThrow({
+      where: { id: audit.actor_user_id ?? '' },
+      select: { firstName: true, lastName: true, email: true },
+    });
+    expect(actor.firstName).toBeNull();
+    expect(row.ignored_by).toBe(actor.email);
     expect(new Date(row.ignored_at).getTime()).not.toBeNaN();
     const debits = await list('DEBIT').expect(200);
     const debitRow = debits.body.data.find(
