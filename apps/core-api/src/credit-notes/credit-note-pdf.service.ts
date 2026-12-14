@@ -18,11 +18,11 @@ import { CloudTasksService, PdfStorage } from '../common/index.js';
 import { enqueueOrGeneratePdf } from '../common/pdf/pdf-generation-dispatch.js';
 import { renderAndUploadPdf } from '../common/pdf/pdf-render-upload.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { assertSiteReadAccess } from '../site/site.authorization.js';
 import {
-  assertSiteReadAccess,
-  assertTenantAdmin,
-} from '../site/site.authorization.js';
-import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
+  assertCreditNoteReadAccess,
+  assertCreditNoteWriteRole,
+} from './credit-note-read-access.js';
 import { toRenderableCreditNoteSnapshot } from './credit-note-snapshot-render.adapter.js';
 import {
   assertCreditNotePdfGenerationAllowed,
@@ -76,10 +76,10 @@ export class CreditNotePdfService {
       throw new NotFoundException('Credit note not found');
     }
 
-    // Generating the PDF is a back-office write action, so it stays OWNER/ADMIN on a
+    // Generating the PDF is a write action (OWNER/ADMIN/ACCOUNTING) on a
     // site the caller can see. Gate before the cache and status checks: a read-only
     // role must be refused with 403 even on a FINALIZED note that already has a PDF.
-    assertTenantAdmin(this.tenantContext);
+    assertCreditNoteWriteRole(this.tenantContext);
     await assertSiteReadAccess(
       this.prisma,
       this.tenantContext,

@@ -48,6 +48,10 @@ type Options = {
 }
 
 async function mockEmployees(page: Page, options: Options = {}) {
+  // An empty search asks for "Meinten Sie" suggestions (AUT-1249); none exist here.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+  )
   await mockEmployeesApi(page, {
     ...options,
     employee: { ...baseEmployee, ...options.employee },

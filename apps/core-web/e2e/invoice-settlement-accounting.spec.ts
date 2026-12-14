@@ -136,7 +136,7 @@ test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
     test(`WHEN an admin opens an issued invoice with rksvMode OFF at ${width}px THEN the notice names the next step and links to the setting`, async ({ page }, testInfo) => {
       const { errors } = await openInvoice(
         page, 'ADMIN',
-        ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read', 'credit_note.create', 'member.update'],
+        ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read', 'invoice.settlement.record', 'member.update'],
         width, 'OFF',
       )
       await expect(page.getByText('Zahlung hier nicht erfassbar: Fiskalische Abrechnung deaktiviert.')).toBeVisible()
