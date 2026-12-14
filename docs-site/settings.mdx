@@ -3,10 +3,10 @@ title: "Einstellungen"
 description: "Die Steuerzentrale Ihrer Werkstatt in der Seitenleiste: Bücher, Personal, Lagerplätze und der Audit-Trail."
 ---
 
-**Einstellungen** steht in der Seitenleiste in der Gruppe **Verwaltung**. Die Übersicht ist gruppiert in **Unternehmen**, **Werkstatt**, **Buchhaltung** und **System**. **Einstellungen durchsuchen…** filtert die Karten; **Suche zurücksetzen** leert das Feld. Es gibt keine Registerleiste und keine separate Admin-Website. **Rechtsträger**, **Standorte**, **Team**, **API-Schlüssel**, **Margenregeln**, **Datenimport**, **Eigene Felder** (nur wenn für den Mandanten aktiv) und der Unterbereich **Buchhaltungsexport** unter **Buchhaltung** sind nur für **OWNER** und **ADMIN**. Andere Rollen, die eine gesperrte Adresse öffnen, kommen zurück zur Übersicht. **Zurück zu Einstellungen** führt von einer Karte wieder zur Übersicht.
+**Einstellungen** steht in der Seitenleiste in der Gruppe **Verwaltung**. **Finanzeinstellungen** in der Gruppe **Finanzen** öffnet direkt die Karte **Finanzen**. Die Übersicht ist gruppiert in **Unternehmen**, **Werkstatt**, **Buchhaltung** und **System**. **Einstellungen durchsuchen…** filtert die Karten; **Suche zurücksetzen** leert das Feld. Es gibt keine Registerleiste und keine separate Admin-Website. **Rechtsträger**, **Standorte**, **Team**, **Fahrzeugdaten**, **Margenregeln**, **Datenimport**, **Eigene Felder** (nur wenn für den Mandanten aktiv), **API-Schlüssel**, **Webhooks**, **Scanner (autoscan)** und **Audit-Logs** sind nur für **OWNER** und **ADMIN**. Den Unterbereich **Buchhaltungsexport** auf der Karte **Finanzen** sehen nur Rollen mit Exportrechten (z. B. **ADMIN** und **ACCOUNTING**). Andere Rollen, die eine gesperrte Adresse öffnen, kommen zurück zur Übersicht. **Zurück zu Einstellungen** führt von einer Karte wieder zur Übersicht.
 
 <CardGroup cols={2}>
-  <Card title="Buchhaltung" icon="banknote" href="/settings/finance">
+  <Card title="Finanzen" icon="banknote" href="/settings/finance">
     Sperrdatum, Rechnungsnummerierung und Buchhaltungsexport (DATEV-, RZL-, BMD-Bereitschaft).
   </Card>
 
@@ -39,7 +39,7 @@ description: "Die Steuerzentrale Ihrer Werkstatt in der Seitenleiste: Bücher, P
   </Card>
 
   <Card title="Mitarbeiter" icon="users" href="/settings/employees">
-    Personen, die Sie Aufträgen zuweisen (keine Anmeldekonten).
+    Verweis auf **Personal**: dort pflegen Sie die Personen, die Sie Aufträgen zuweisen (keine Anmeldekonten).
   </Card>
 
   <Card title="Arbeitsplätze" icon="align-horizontal-space-around" href="/settings/bays">
@@ -95,7 +95,7 @@ description: "Die Steuerzentrale Ihrer Werkstatt in der Seitenleiste: Bücher, P
   </Card>
 
   <Card title="Audit-Logs" icon="scroll-text" href="/settings/audit-logs">
-    Wer eine Geschäftszeile geändert hat und wie sie vorher aussah.
+    Wer eine Geschäftszeile geändert hat und wie sie vorher aussah (OWNER/ADMIN).
   </Card>
 </CardGroup>
 

@@ -10,20 +10,20 @@ description: "Find the car by VIN, plate, or name, then create the order — or 
     **Intake search**, placeholder **VIN, plate, customer**. Vehicles and matching customers show in two columns.
   </Step>
   <Step title="Accept">
-    On the vehicle row, **Accept** opens **Create Workshop Order**. If an appointment was booked on the [Workshop Planner](/en/workflows/workshop-planner), accepting claims that booking and moves it from **SCHEDULED** to **INTAKE**. The order number stays.
+    On the vehicle row, **Accept** opens **Create Workshop Order**. If the vehicle has an appointment booked on the [Workshop Planner](/en/workflows/workshop-planner), the button reads **Accept appointment**. In the dialog, pick **Take appointment** or **Create new order**; an appointment for today is preselected. **Take appointment** moves the order from **Scheduled** to **Check-in**. The order number stays. If an order is already running, the row shows **Open order**.
   </Step>
   <Step title="Create the order">
-    Tabs: **Search Existing**, **Create Vehicle**, **Zulassungsschein**. Required: **Odometer (km)** and **Fuel Level (%)**. Optional: **Issue notes...**, **Internal note (optional)**, **Pickup promised** (**Today 17:00** or **Tomorrow 17:00**), **Call back at**, **Approve without call up to (€)**, and **Loaner needed**. **Create Order** opens [vehicle check-in](/en/workflows/workshop-check-in) straight away. **Check-in later** stays on intake; the toast offers **Open**.
+    Tabs: **Search Existing**, **Create Vehicle**, **Zulassungsschein**. Required: **Odometer (km)** and **Fuel Level (%)**. Optional: **Issue notes...**, **Internal note (optional)**, **Pickup promised** (**Today 17:00**, **Tomorrow 17:00**, or any time), **Call back at**, **Approve without call up to (€)**, and **Loaner needed**. **Create Order** opens [vehicle check-in](/en/workflows/workshop-check-in) straight away. **Check-in later** stays on intake; the toast offers **Open**.
   </Step>
   <Step title="Quick register">
     The same dialog. For the customer, **Select Existing** or **Create New**. A new customer needs **First Name** and **Last Name**. A new vehicle needs **Plate** or **VIN**, plus **Make**, **Model**, and **Year**.
   </Step>
 </Steps>
 
-On [Workshop Orders](/en/workflows/workshop-orders) the button reads **Order** and opens the same dialog.
+On [Workshop Orders](/en/workflows/workshop-orders) the button reads **Order** and opens the same dialog. There is no **Check-in later** there, and **Create Order** opens the order instead of vehicle check-in.
 
 <Check>
 **Accept** is missing until the vehicle has a customer. Use **Assign customer** first. **Quick register** and **Create Workshop Order** appear only with the matching right.
 </Check>
 
-**Quick register** does not require an email. When the email matches a customer with a different name, **Customer with this email exists** offers **Use this customer** or **Create new anyway**. Otherwise: **This email already belongs to a customer with another name.** An existing VIN opens **Vehicle already exists** (**Use this vehicle** / **Change owner**). The holder changes only through **Change owner**; the previous customer stays in history. On the order the parties are **Ordering customer** and **Bill-to customer** (**Same as ordering customer**, or **Bill-to blocked**). The workshop invoice is issued to the bill-to customer.
+**Quick register** does not require an email. When the email matches a customer with a different name, **Customer may already exist** offers **Use this customer** or **Create new anyway**. Otherwise: **This email already belongs to a customer with another name.** With an existing VIN the app reports **Vehicle already exists: …** and switches to **Search Existing** with that vehicle. The holder changes only through **Change owner** on the vehicle record; the previous customer stays in history. On the order the parties are **Ordering customer** and **Bill-to customer** (**Same as ordering customer**, or **Bill-to blocked**). The workshop invoice is issued to the bill-to customer.
