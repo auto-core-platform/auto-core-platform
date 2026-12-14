@@ -320,11 +320,15 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     )
     await page.getByTestId('check-in-complete').click()
     await failedComplete
-    await expect(page.getByText(deWorkshop.checkIn.errors.generic).first()).toBeVisible()
+    const errorToast = page.locator('[data-sonner-toast][data-mounted="true"]', {
+      hasText: deWorkshop.checkIn.errors.generic,
+    })
+    await expect(errorToast).toBeVisible()
+    await expect(errorToast).toHaveCSS('opacity', '1')
     await expect(page.getByTestId('check-in-complete')).toBeEnabled()
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
     await testInfo.attach('check-in-finish-failed-stays-de-834', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
 
