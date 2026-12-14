@@ -96,6 +96,11 @@ export function toLoanerBookingActionBooking(
   }
 }
 
+/** A reservation can be a no-show once its planned pickup has passed (same rule as the "not picked up" list). */
+export function isLoanerPickupDue(plannedFrom: string, now: number = Date.now()): boolean {
+  return new Date(plannedFrom).getTime() < now
+}
+
 function loanerPagePath(params: Record<string, string>, actionId: string): string {
   const search = new URLSearchParams(params).toString()
   return buildActionDialogHref(APP_ROUTE_PATHS.workshopLoanerVehicles, actionId, search)
@@ -271,7 +276,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       kind: 'run',
       label: t('registryActions.loanerNoShow'),
       icon: UserX,
-      isAvailable: (booking) => booking.status === 'RESERVED',
+      isAvailable: (booking) => booking.status === 'RESERVED' && isLoanerPickupDue(booking.plannedFrom),
       confirm: (booking, context) =>
         context.markLoanerNoShow
           ? {

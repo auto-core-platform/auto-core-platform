@@ -62,6 +62,7 @@ import {
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
+  loanerNoShowTooEarlyException,
   loanerOdometerInInvalidException,
   type LoanerOverlapPeriod,
   loanerOrderCustomerMismatchException,
@@ -804,12 +805,15 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
 
+    const now = getLoanerNow();
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.loanerBooking.updateMany({
         where: {
           tenant_id: tenantId,
           id,
           status: LoanerBookingStatus.RESERVED,
+          // Same rule as the not-picked-up list: the planned pickup has passed.
+          planned_from: { lt: now },
           loaner_vehicle: { site_id: siteId },
         },
         data: { status: LoanerBookingStatus.NO_SHOW },
@@ -823,9 +827,7 @@ export class LoanerVehiclesService {
         ) {
           throw loanerAlreadyReturnedException();
         }
-        throw loanerInvalidHandoverStateException(
-          'Only reserved bookings can be marked as no-show.',
-        );
+        throw loanerNoShowTooEarlyException();
       }
 
       const booking = await tx.loanerBooking.findFirstOrThrow({

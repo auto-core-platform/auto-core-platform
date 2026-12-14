@@ -2224,6 +2224,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_NO_SHOW_TOO_EARLY": {
+      "public": true,
+      "params": []
+    },
     "LOANER_ODOMETER_IN_INVALID": {
       "public": true,
       "params": [

@@ -2067,8 +2067,24 @@ describe('Loaner vehicles (e2e)', () => {
     });
   });
 
+  it('rejects no-show before the planned pickup with its own code and keeps the booking reserved (AUT-2350)', async () => {
+    const created = await createReservedBooking();
+    setLoanerNowForTests(new Date('2026-10-09T08:00:00.000Z'));
+    const rejected = await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.id}/no-show`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(rejected.body.code).toBe('LOANER_NO_SHOW_TOO_EARLY');
+
+    const stored = await prisma.loanerBooking.findFirstOrThrow({
+      where: { id: created.id },
+    });
+    expect(stored.status).toBe('RESERVED');
+  });
+
   it('marks a reserved booking as no-show', async () => {
     const created = await createReservedBooking();
+    setLoanerNowForTests(new Date('2026-10-10T08:00:01.000Z'));
     const response = await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${created.id}/no-show`)
       .set('Authorization', `Bearer ${authToken}`)
