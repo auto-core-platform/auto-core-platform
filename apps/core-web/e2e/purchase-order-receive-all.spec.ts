@@ -103,11 +103,12 @@ for (const { width, height } of VIEWPORTS) {
       await testInfo.attach(`po-receive-no-warehouse-disabled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
-    test("WHEN a quantity is entered and no reason remains THEN no reason line is shown", async ({ page }) => {
+    test("WHEN a quantity is entered and no reason remains THEN no reason line is shown", async ({ page }, testInfo) => {
       const dialog = await openDialog(page, []);
       await dialog.getByRole("spinbutton").first().fill("1");
       await expect(dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt })).toBeEnabled();
       await expect(dialog.getByTestId("disabled-reason")).toHaveCount(0);
+      await testInfo.attach(`po-receive-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
     test("WHEN Alles erhalten is clicked THEN every open remainder is filled and receipt posts them", { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {

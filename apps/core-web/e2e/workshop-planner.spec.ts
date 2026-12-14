@@ -2231,6 +2231,66 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
     await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  // AUT-2480: a blocked "Termin anlegen" says why, directly under the button (375 and 1280 px).
+  for (const width of [375, 1280]) {
+    const vehicle = (customer: { id: string; first_name: string; last_name: string } | null) => ({
+      id: 'veh-reason', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer,
+    })
+
+    async function openCreateSheet(page: Page, customer: { id: string; first_name: string; last_name: string } | null) {
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-reason'), (route) => route.fulfill({ json: vehicle(customer) }))
+      const start = '2026-08-21T07:00:00.000Z'
+      const end = '2026-08-21T08:00:00.000Z'
+      await new AutoCorePage(page, P.page.title).navigate(
+        `/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-reason&bayId=${BAY_ID}&start=${start}&end=${end}`,
+      )
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('planner-selected-vehicle')).toBeVisible()
+      const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
+      const reason = dialog.getByTestId('disabled-reason').filter({ visible: true })
+      return { dialog, submit, reason }
+    }
+
+    test(`AUT-2480: WHEN the end is before the start THEN "Termin anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const { dialog, submit, reason } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
+      await expect(submit).toBeEnabled()
+      await expect(reason).toHaveCount(0)
+      await testInfo.attach(`aut-2480-planner-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.locator('#planner-end').fill('2026-08-21T08:00')
+      await expectReasonUnderButton(submit, reason, P.createSheet.reason.window)
+      for (const id of ['#planner-start', '#planner-end']) await expect(dialog.locator(id)).toHaveAttribute('aria-required', 'true')
+      await submit.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2480-planner-end-before-start-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Termin anlegen" at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const { submit, reason } = await openCreateSheet(page, null)
+      await expectReasonUnderButton(submit, reason, P.createSheet.reason.noCustomer)
+      await submit.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2480-planner-no-customer-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    // Negative: whatever blocks the sheet, a disabled planner button always has a visible reason line.
+    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }) => {
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page)
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21&action=create')
+      const dialog = page.getByRole('dialog')
+      const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
+      await expectReasonUnderButton(submit, dialog.getByTestId('disabled-reason').filter({ visible: true }), P.createSheet.reason.vehicle)
+      await expect(dialog.getByTestId('disabled-reason').filter({ visible: true })).toHaveCount(1)
+    })
+  }
 })
 
 test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
@@ -2567,64 +2627,4 @@ test.describe('AUT-1160: planner Tag/Woche toggle touch targets', () => {
       }
     }
   })
-
-  // AUT-2480: a blocked "Termin anlegen" says why, directly under the button (375 and 1280 px).
-  for (const width of [375, 1280]) {
-    const vehicle = (customer: { id: string; first_name: string; last_name: string } | null) => ({
-      id: 'veh-reason', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer,
-    })
-
-    async function openCreateSheet(page: Page, customer: { id: string; first_name: string; last_name: string } | null) {
-      await mockShellRoutes(page)
-      await page.setViewportSize({ width, height: 812 })
-      await setupPlannerRoutes(page)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-reason'), (route) => route.fulfill({ json: vehicle(customer) }))
-      const start = '2026-08-21T07:00:00.000Z'
-      const end = '2026-08-21T08:00:00.000Z'
-      await new AutoCorePage(page, P.page.title).navigate(
-        `/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-reason&bayId=${BAY_ID}&start=${start}&end=${end}`,
-      )
-      const dialog = page.getByRole('dialog')
-      await expect(dialog.getByTestId('planner-selected-vehicle')).toBeVisible()
-      const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
-      const reason = dialog.getByTestId('disabled-reason').filter({ visible: true })
-      return { dialog, submit, reason }
-    }
-
-    test(`AUT-2480: WHEN the end is before the start THEN "Termin anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
-      const { dialog, submit, reason } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
-      await expect(submit).toBeEnabled()
-      await expect(reason).toHaveCount(0)
-      await testInfo.attach(`aut-2480-planner-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await dialog.locator('#planner-end').fill('2026-08-21T08:00')
-      await expectReasonUnderButton(submit, reason, P.createSheet.reason.window)
-      for (const id of ['#planner-start', '#planner-end']) await expect(dialog.locator(id)).toHaveAttribute('aria-required', 'true')
-      await submit.scrollIntoViewIfNeeded()
-      await testInfo.attach(`aut-2480-planner-end-before-start-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(problems).toEqual([])
-    })
-
-    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Termin anlegen" at ${width}px`, async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
-      const { submit, reason } = await openCreateSheet(page, null)
-      await expectReasonUnderButton(submit, reason, P.createSheet.reason.noCustomer)
-      await submit.scrollIntoViewIfNeeded()
-      await testInfo.attach(`aut-2480-planner-no-customer-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(problems).toEqual([])
-    })
-
-    // Negative: whatever blocks the sheet, a disabled planner button always has a visible reason line.
-    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }) => {
-      await mockShellRoutes(page)
-      await page.setViewportSize({ width, height: 812 })
-      await setupPlannerRoutes(page)
-      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21&action=create')
-      const dialog = page.getByRole('dialog')
-      const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
-      await expectReasonUnderButton(submit, dialog.getByTestId('disabled-reason').filter({ visible: true }), P.createSheet.reason.vehicle)
-      await expect(dialog.getByTestId('disabled-reason').filter({ visible: true })).toHaveCount(1)
-    })
-  }
 })
