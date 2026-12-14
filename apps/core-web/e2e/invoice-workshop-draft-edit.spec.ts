@@ -1,0 +1,74 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
+import { expectNoPageScroll } from './utils/phone-layout'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+
+/** AUT-2425: the editor route for a workshop draft leads on to the workshop order (synthetic data only). */
+const draft = deSales.invoices.draft
+const INVOICE_ID = 'inv-ws-77'
+
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`))
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+  page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`))
+  page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()}: ${r.url()}`))
+  return problems
+}
+
+async function openEditor(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: INVOICE_ID,
+        invoice_number: null,
+        draft_number: 'RE-D-77',
+        status: 'DRAFT',
+        sales_order_id: null,
+        workshop_order_id: 'wo-61',
+        customer_id: 'cust-1',
+        items: [],
+      }),
+    }),
+  )
+  await mockWorkshopOrderPage(page, 'wo-61', 'WO-2026-0061')
+  await new AutoCorePage(page, draft.unsupportedWorkshopTitle).navigate(`/sales/invoices/${INVOICE_ID}/edit`)
+}
+
+test.describe('Workshop invoice draft on the editor route (AUT-2425)', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ] as const) {
+    test(`${viewport.width}px: WHEN the editor opens for a workshop draft THEN the hint and Zum Werkstattauftrag lead to the order (DE)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const problems = watchForErrors(page)
+      await openEditor(page)
+
+      await expect(page.getByRole('heading', { name: draft.unsupportedWorkshopTitle })).toBeVisible()
+      await expect(page.getByText(draft.unsupportedWorkshopDescription)).toBeVisible()
+      const link = page.getByRole('link', { name: draft.openWorkshopOrder })
+      await expect(link).toHaveAttribute('href', '/workshop/orders/wo-61')
+      if (viewport.width < 600) {
+        await expectNoPageScroll(page)
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      }
+      await testInfo.attach(`invoice-workshop-draft-edit-hint-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await link.click()
+      await page.waitForURL('**/workshop/orders/wo-61')
+      await expect(page.getByRole('heading', { name: /WO-2026-0061/ })).toBeVisible()
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-workshop-draft-order-opened-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+})

@@ -42,7 +42,11 @@ export function InvoiceDraftStatus({ view, invoice, error }: InvoiceDraftStatusP
   return (
     <div className="max-w-xl mx-auto space-y-4 p-8">
       <h1 className="text-2xl font-semibold tracking-tight">
-        {isUnsupported ? t("invoices.draft.unsupportedTitle") : t("invoices.draft.notEditableTitle")}
+        {workshopOrderId
+          ? t("invoices.draft.unsupportedWorkshopTitle")
+          : isUnsupported
+            ? t("invoices.draft.unsupportedTitle")
+            : t("invoices.draft.notEditableTitle")}
       </h1>
       <p className="text-muted-foreground">
         {workshopOrderId

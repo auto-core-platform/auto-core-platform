@@ -69,6 +69,7 @@ describe('InvoiceDraftStatus', () => {
       </MemoryRouter>,
     )
 
+    expect(screen.getByRole('heading', { name: deSales.invoices.draft.unsupportedWorkshopTitle })).toBeInTheDocument()
     expect(screen.getByText(deSales.invoices.draft.unsupportedWorkshopDescription)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: deSales.invoices.draft.openWorkshopOrder })).toHaveAttribute(
       'href',
