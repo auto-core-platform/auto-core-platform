@@ -2959,5 +2959,11 @@
     "saveFailed": "Zielwerte konnten nicht gespeichert werden.",
     "loadFailed": "Zielwerte konnten nicht geladen werden.",
     "siteSwitch": "Standort wechseln"
+  },
+  "leaveGuard": {
+    "title": "Seite verlassen?",
+    "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
+    "stay": "Hier bleiben",
+    "discard": "Verlassen"
   }
 }

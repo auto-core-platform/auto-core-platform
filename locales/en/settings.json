@@ -2959,5 +2959,11 @@
     "saveFailed": "Targets could not be saved.",
     "loadFailed": "Targets could not be loaded.",
     "siteSwitch": "Switch site"
+  },
+  "leaveGuard": {
+    "title": "Leave this page?",
+    "body": "Your input is not saved or was rejected and will be lost.",
+    "stay": "Stay",
+    "discard": "Leave"
   }
 }
