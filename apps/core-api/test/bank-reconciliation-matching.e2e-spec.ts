@@ -1022,6 +1022,55 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(JSON.stringify(body)).not.toContain(foreign.id);
     });
 
+    it('does not flag the invoice a partial allocation just paid, but still the other one (AUT-2302)', async () => {
+      const paidHere = await fixture.invoice('RE-2026-7041', 60);
+      const rest = await fixture.invoice('RE-2026-7042', 40);
+      const transfer = await fixture.transfer(
+        'RE-2026-7041 und RE-2026-7042',
+        100,
+      );
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: paidHere.id, amount: '60.00' }],
+        })
+        .expect(200);
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
+      expect(candidateIds(body)).toContain(rest.id);
+    });
+
+    it('does not flag a partly credited invoice settled by this transfer (AUT-2302)', async () => {
+      const invoice = await fixture.invoice('RE-2026-7051', 100);
+      await prisma.creditNote.create({
+        data: {
+          ...fixture.ownership,
+          site_id: fixture.site.id,
+          original_invoice_id: invoice.id,
+          status: 'FINALIZED',
+          credit_number: 'CN-2026-7051',
+          date: fixture.date,
+          reason: 'Fixture',
+          total_net: 20,
+          total_tax: '0.00',
+          total_gross: 20,
+        },
+      });
+      const transfer = await fixture.transfer('RE-2026-7051 RE-2026-7052', 80);
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: invoice.id, amount: '80.00' }],
+        })
+        .expect(200);
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
+    });
+
     it('rejects a non-admin member', async () => {
       const transfer = await fixture.transfer('RE-2026-7001');
       await listSuggestions(transfer.id, sales).expect(403);

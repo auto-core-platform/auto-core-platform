@@ -114,6 +114,48 @@ describe('loadReferencedInvoices', () => {
     expect(await loadReferencedInvoices(db, scope('RE-2026-0009'))).toEqual([]);
   });
 
+  it('does not flag a partly credited invoice settled by this transfer', async () => {
+    const { db } = dbReturning([
+      {
+        ...base,
+        status: 'PAID',
+        total_gross: new Prisma.Decimal('1000.00'),
+        credit_notes: [
+          {
+            total_gross: new Prisma.Decimal('200.00'),
+            credit_number: 'CN-2026-0002',
+          },
+        ],
+        payments: [
+          {
+            status: 'SETTLED',
+            amount: new Prisma.Decimal('800.00'),
+            bank_transaction_id: 'bt1',
+          },
+        ],
+      },
+    ]);
+    expect(await loadReferencedInvoices(db, scope('RE-2026-0009'))).toEqual([]);
+  });
+
+  it('still reports a credited invoice without a payment from this transfer', async () => {
+    const { db } = dbReturning([
+      {
+        ...base,
+        status: 'ISSUED',
+        credit_notes: [
+          {
+            total_gross: new Prisma.Decimal('358.80'),
+            credit_number: 'CN-2026-0003',
+          },
+        ],
+        payments: settled('bt2'),
+      },
+    ]);
+    const result = await loadReferencedInvoices(db, scope('RE-2026-0009'));
+    expect(result.map(({ reason }) => reason)).toEqual(['CREDITED']);
+  });
+
   it('still flags an invoice paid by another payment', async () => {
     const { db } = dbReturning([{ ...base, payments: settled('bt2') }]);
     const result = await loadReferencedInvoices(db, scope('RE-2026-0009'));

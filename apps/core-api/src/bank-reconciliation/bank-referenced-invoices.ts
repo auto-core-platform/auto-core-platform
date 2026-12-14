@@ -83,12 +83,12 @@ function referenceReason(
 ): Reason | null {
   const blocked = blockedReason(invoice, transfer);
   if (blocked || isStillOpen(invoice)) return blocked;
-  if (invoice.credit_notes.length > 0) return 'CREDITED';
   // Paid by this very transfer (partial allocation): not an overpayment.
   const paidByTransfer = invoice.payments.some(
     ({ bank_transaction_id }) => bank_transaction_id === transfer.id,
   );
-  return paidByTransfer ? null : 'PAID';
+  if (paidByTransfer) return null;
+  return invoice.credit_notes.length > 0 ? 'CREDITED' : 'PAID';
 }
 
 /** Invoice numbers named in the reference that cannot be allocated, with the reason. */
