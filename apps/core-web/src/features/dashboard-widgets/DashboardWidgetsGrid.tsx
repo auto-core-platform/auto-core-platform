@@ -61,12 +61,7 @@ function useWidgetRows(widget: DashboardWidget) {
   )
 
   const scoped = request?.scoped ?? false
-  const digest = useScopeContextDigest()
-  const handshakeDone = useScopeContextReady()
-  const quarantined = useScopeContextQuarantined()
-  const scopeReady = handshakeDone && !quarantined
-
-  const handshakeBlocking = useScopeHandshakeBlocking()
+  const { digest, ready: scopeReady, blocking } = useWidgetScope()
 
   const query = useQuery({
     queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
@@ -82,12 +77,24 @@ function useWidgetRows(widget: DashboardWidget) {
       widget.sourceKey === PICKERL_DUE_SOURCE_KEY && hasUtcDayChanged(query.state.dataUpdatedAt) ? 'always' : false,
   })
 
-  // A scoped read held back by the gate is "loading", never "no data"; a failed handshake is an error with a retry.
-  const waitingForScope = scoped && !scopeReady && query.data === undefined
-  if (waitingForScope && handshakeBlocking) {
+  return withScopeWait(query, scoped && !scopeReady && query.data === undefined, blocking)
+}
+
+/** The scope context a scoped widget read needs: its digest, whether reads may start, and whether the handshake failed. */
+function useWidgetScope() {
+  const digest = useScopeContextDigest()
+  const handshakeDone = useScopeContextReady()
+  const quarantined = useScopeContextQuarantined()
+  const blocking = useScopeHandshakeBlocking()
+  return { digest, ready: handshakeDone && !quarantined, blocking }
+}
+
+/** A scoped read held back by the gate is "loading", never "no data"; a failed handshake is an error with a retry. */
+function withScopeWait(query: { data?: WidgetData; isLoading: boolean; error: unknown; refetch: () => unknown }, waiting: boolean, blocking: boolean) {
+  if (waiting && blocking) {
     return { data: undefined, isLoading: false, error: new Error('Scope context unavailable'), refetch: retryScopeHandshake }
   }
-  return { data: query.data, isLoading: query.isLoading || waitingForScope, error: query.error, refetch: query.refetch }
+  return { data: query.data, isLoading: query.isLoading || waiting, error: query.error, refetch: query.refetch }
 }
 
 type WidgetCardState = {
