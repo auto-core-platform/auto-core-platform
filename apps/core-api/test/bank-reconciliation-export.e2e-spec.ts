@@ -305,8 +305,8 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     expect(rest).toEqual(newestFirst.slice(2));
 
     await history(entity(), '', sales).expect(403);
-    const foreign = await history(entity(), '', otherTenantAdmin).expect(200);
-    expect(foreign.body.data).toEqual([]);
+    // The other tenant has bank reconciliation switched off, so its routes do not exist.
+    await history(entity(), '', otherTenantAdmin).expect(404);
 
     const id = newestFirst[0];
     await download(id, otherTenantAdmin).expect(404);
