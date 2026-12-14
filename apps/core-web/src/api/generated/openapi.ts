@@ -15391,6 +15391,7 @@ export interface components {
             description: string;
             quantity: string;
             unit_price: string;
+            gross_unit_price?: string | null;
             tax_rate: string;
             net: string;
             tax: string;
@@ -15406,6 +15407,7 @@ export interface components {
             total_net: string;
             total_tax: string;
             total_gross: string;
+            rounding_amount?: string;
             tax_breakdown: components["schemas"]["WorkshopEstimateTaxBucketDto"][];
         };
         WorkshopEstimateSnapshotDto: {
@@ -15885,8 +15887,8 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
-            dailyRateCents: number | null;
-            insuranceNote: string | null;
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
             active: boolean;
             prepareAfterReturn: boolean;
             /** Format: date-time */
@@ -15953,11 +15955,16 @@ export interface components {
             firstName: string;
             lastName: string;
             companyName: string | null;
-            phone: string | null;
-            addressStreet: string | null;
-            addressZip: string | null;
-            addressCity: string | null;
-            addressCountry: string | null;
+            /** @description Omitted without customer.read. */
+            phone?: string | null;
+            /** @description Omitted without customer.read. */
+            addressStreet?: string | null;
+            /** @description Omitted without customer.read. */
+            addressZip?: string | null;
+            /** @description Omitted without customer.read. */
+            addressCity?: string | null;
+            /** @description Omitted without customer.read. */
+            addressCountry?: string | null;
         };
         LoanerBookingFleetVehicleDto: {
             make: string;
@@ -15980,10 +15987,10 @@ export interface components {
             id: string;
             displayName: string;
             siteId: string;
-            dailyRateCents: number | null;
-            insuranceNote: string | null;
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
-            legalEntity: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
+            legalEntity?: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
         LoanerBookingWorkshopOrderSummaryDto: {
             id: string;
@@ -15994,7 +16001,7 @@ export interface components {
             id: string;
             loanerVehicleId: string;
             workshopOrderId: string | null;
-            customerId: string;
+            customerId?: string;
             /** Format: date-time */
             plannedFrom: string;
             /** Format: date-time */
@@ -16011,10 +16018,10 @@ export interface components {
             fuelIn: number | null;
             damageNotesOut: string | null;
             damageNotesIn: string | null;
-            driverLicenceChecked: boolean;
-            licenceCheckedById: string | null;
-            licenceCheckedByName: string | null;
-            notes: string | null;
+            driverLicenceChecked?: boolean;
+            licenceCheckedById?: string | null;
+            licenceCheckedByName?: string | null;
+            notes?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16663,6 +16670,8 @@ export interface components {
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line blocks completing the task (same rule as the task detail). */
+            blocksCompletion: boolean;
         };
         MechanicQueueItemDto: {
             taskId: string;
@@ -20532,7 +20541,8 @@ export interface components {
             id: string;
             /** @example TS-000042 */
             number: string;
-            customerId: string;
+            /** @description Omitted without customer.read. */
+            customerId?: string;
             vehicleId?: string | null;
             siteId: string;
             locationId?: string | null;
@@ -20607,7 +20617,8 @@ export interface components {
             scheduledStartAt: string;
             bayName?: string | null;
             plate?: string | null;
-            customerName: string;
+            /** @description Omitted without customer.read. */
+            customerName?: string;
             tyreSetId: string;
             setLabel: string;
             season: components["schemas"]["TyreSeason"];
@@ -20638,7 +20649,8 @@ export interface components {
             id: string;
             /** @example TS-000004 */
             number: string;
-            customerName: string;
+            /** @description Only with customer.read; the key is absent otherwise */
+            customerName?: string;
         };
         TyreBinOccupancyResponseDto: {
             /** @description Sets with status IN_STORAGE in the same bin of the rack */

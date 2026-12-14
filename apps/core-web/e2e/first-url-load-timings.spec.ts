@@ -244,6 +244,14 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
+    if (path.startsWith('/api/vehicle-stock/gewaehrleistung-due')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      })
+      return
+    }
     if (path.startsWith('/api/vehicles/pickerl-due')) {
       await route.fulfill({
         status: 200,

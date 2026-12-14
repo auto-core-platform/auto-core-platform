@@ -5,13 +5,17 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
 import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
 import {
-  buildWorkshopEstimateLines,
+  buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
@@ -34,6 +38,7 @@ export const ORDER_LINES_SELECT = {
           description: true,
           quantity: true,
           unit_price: true,
+          gross_unit_price: true,
           part_execution_status: true,
           package_version_id: true,
         },
@@ -98,6 +103,7 @@ async function detectOverrunForOrder(
     { id: baseline.id, snapshot: baseline.snapshot },
     order,
     await readOverrunThresholdPct(prisma, tenantId),
+    await loadShopSuppliesSettings(prisma, tenantId, siteId),
   );
 }
 
@@ -106,23 +112,28 @@ export function evaluateOverrun(
   baseline: { snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
+  shopSupplies: ShopSuppliesSettings | null = null,
 ): {
   warning: WorkshopEstimateOverrunWarning | null;
   currentGross: Prisma.Decimal;
 } {
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
-  const currentLines = buildWorkshopEstimateLines(
-    collectEstimateSourceLines(order.tasks),
-  );
+  const { lines: currentLines, totalGross: currentTotalGross } =
+    buildCurrentEstimateForBaseline(
+      collectEstimateSourceLines(order.tasks),
+      snapshot,
+      shopSupplies,
+    );
   const warning = computeWorkshopEstimateOverrun({
     approved: {
       total_gross: snapshot.totals.total_gross,
       lines: snapshot.lines,
     },
     currentLines,
+    currentTotalGross,
     thresholdPct,
   });
-  return { warning, currentGross: sumGross(currentLines) };
+  return { warning, currentGross: new Prisma.Decimal(currentTotalGross) };
 }
 
 /**
@@ -135,11 +146,13 @@ export async function applyOverrunState(
   baseline: { id: string; snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
+  shopSupplies: ShopSuppliesSettings | null = null,
 ): Promise<void> {
   const { warning, currentGross } = evaluateOverrun(
     baseline,
     order,
     thresholdPct,
+    shopSupplies,
   );
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);
@@ -159,13 +172,6 @@ export async function readOverrunThresholdPct(
   return (
     settings?.estimate_overrun_threshold_pct.toFixed(2) ??
     DEFAULT_OVERRUN_THRESHOLD_PCT
-  );
-}
-
-function sumGross(lines: Array<{ gross: string }>): Prisma.Decimal {
-  return lines.reduce(
-    (sum, line) => sum.add(new Prisma.Decimal(line.gross)),
-    new Prisma.Decimal(0),
   );
 }
 

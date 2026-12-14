@@ -84,7 +84,7 @@ export const mcpComplianceReadOutputSchemas: Record<
     data: z.array(
       z.object({
         id: mcpOutputIdString,
-        customer_id: mcpOutputIdString,
+        customer_id: mcpOutputIdString.optional(),
         vehicle_id: mcpOutputIdString.nullable(),
         site_id: mcpOutputIdString,
         location_id: mcpOutputIdString.nullable(),
@@ -100,9 +100,9 @@ export const mcpComplianceReadOutputSchemas: Record<
         stored_since: mcpOutputIsoDateOnly.nullable(),
         planned_swap_on: mcpOutputIsoDateOnly.nullable(),
         bin_label: z.string().nullable(),
-        customer_name: z.string().nullable(),
-        customer_phone: z.string().nullable(),
-        customer_email: z.string().nullable(),
+        customer_name: z.string().nullable().optional(),
+        customer_phone: z.string().nullable().optional(),
+        customer_email: z.string().nullable().optional(),
         vehicle_plate: z.string().nullable(),
       }),
     ),
