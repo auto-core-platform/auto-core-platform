@@ -4,6 +4,11 @@ import {
   Injectable,
 } from '@nestjs/common';
 import {
+  awToHours,
+  DEFAULT_AW_MINUTES,
+  loadTenantAwMinutes,
+} from '../labor/labor-aw-hours.js';
+import {
   type CatalogItem,
   type LaborOperation,
   LocationType,
@@ -598,6 +603,11 @@ export class WorkshopPositionPlanService {
     ]);
 
     const laborById = new Map(laborOps.map((row) => [row.id, row]));
+    // Same AW -> hours conversion as the order editor and catalog lines (AUT-1917).
+    const awMinutes =
+      laborOps.length > 0
+        ? await loadTenantAwMinutes(this.prisma, tenantId)
+        : DEFAULT_AW_MINUTES;
     const catalogById = new Map(catalogItems.map((row) => [row.id, row]));
 
     const resolved: ResolvedPositionPlanLine[] = [];
@@ -612,6 +622,7 @@ export class WorkshopPositionPlanService {
         presetByKey,
         laborById,
         catalogById,
+        awMinutes,
       );
       if (outcome.question) {
         questions.push(outcome.question);
@@ -656,6 +667,7 @@ export class WorkshopPositionPlanService {
         retail_price: Prisma.Decimal;
       }
     >,
+    awMinutes: number,
   ): { line?: ResolvedPositionPlanLine; question?: PositionPlanQuestion } {
     const presetKey =
       typeof line.preset_key === 'string' ? line.preset_key : undefined;
@@ -693,7 +705,9 @@ export class WorkshopPositionPlanService {
       if (preset?.duration_minutes != null) {
         durationMinutes = preset.duration_minutes;
       } else {
-        durationMinutes = hoursToDurationMinutes(Number(labor.standard_aw));
+        durationMinutes = hoursToDurationMinutes(
+          awToHours(labor.standard_aw, awMinutes).toNumber(),
+        );
       }
       const hours = durationMinutes / 60;
       const unitPriceCents = new Prisma.Decimal(labor.hourly_rate)

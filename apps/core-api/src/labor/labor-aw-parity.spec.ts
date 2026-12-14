@@ -11,6 +11,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopCatalogLineService } from '../workshop/workshop-catalog-line.service.js';
+import { WorkshopPositionPlanService } from '../workshop/workshop-position-plan.service.js';
 import { LaborService } from './labor.service.js';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -44,6 +45,8 @@ describe('labor AW parity (AUT-1917)', () => {
       count: jest.fn(),
     },
     laborFitment: { findMany: jest.fn() },
+    workshopCommandPreset: { findMany: jest.fn() },
+    catalogItem: { findMany: jest.fn() },
   };
   let catalog: WorkshopCatalogLineService;
   let labor: LaborService;
@@ -244,5 +247,34 @@ describe('labor AW parity (AUT-1917)', () => {
 
     expect(internal.timeSource).toBe('FITMENT');
     expect(internal.standardHours).toBe(2);
+  });
+
+  it('the position plan of intake and booking packages gives the same hours and price', async () => {
+    mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
+      aw_minutes: 6,
+    });
+    mockPrisma.catalogOemConcernMake.findFirst.mockResolvedValue(null);
+    mockPrisma.workshopCommandPreset.findMany.mockResolvedValue([]);
+    mockPrisma.laborOperation.findMany.mockResolvedValue([
+      {
+        id: OPERATION_ID,
+        description: 'Brake pads',
+        standard_aw: new Prisma.Decimal(1.5),
+        hourly_rate: new Prisma.Decimal(HOURLY_RATE),
+      },
+    ]);
+    const plan = await new WorkshopPositionPlanService(
+      mockPrisma as never,
+      {} as never,
+    ).resolvePlan(TENANT_ID, 'site-1', {
+      position_lines: [{ labor_operation_id: OPERATION_ID }],
+    });
+    const internal = await labor.resolve(OPERATION_ID, VEHICLE_ID);
+
+    const line = plan?.lines[0];
+    expect(Number(line?.quantity)).toBe(internal.standardHours);
+    expect(line?.netCents).toBe(
+      Math.round(internal.standardHours * internal.hourlyRate * 100),
+    );
   });
 });
