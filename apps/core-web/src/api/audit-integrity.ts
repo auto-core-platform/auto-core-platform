@@ -45,7 +45,7 @@ export function useAuditIntegrity() {
   return {
     data: stored,
     isLoading: query.isLoading || run.isPending,
-    // A failed background run keeps showing the stored result.
-    isError: query.isError || (run.isError && !stored),
+    // A failed background run keeps showing a stored result, but never leaves "unchecked" looking like progress.
+    isError: query.isError || (run.isError && !stored?.checkedAt),
   }
 }

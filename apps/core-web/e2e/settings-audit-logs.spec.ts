@@ -40,7 +40,7 @@ const oldestEntry = (page: Page) => page.getByRole('button', { name: /RE-2026-00
 
 const integrityOk = { status: 'OK', checkedEntries: TOTAL, checkedAt: '2026-11-20T12:00:00.000Z', firstBrokenIndex: null, retentionYears: 7 }
 
-type IntegrityMock = { status: number; body: unknown; checked?: unknown }
+type IntegrityMock = { status: number; body: unknown; checked?: unknown; checkStatus?: number }
 
 async function installApi(page: Page, requests: URL[], integrity: IntegrityMock = { status: 200, body: integrityOk }, checks: string[] = []) {
   await page.route(/\/api\/audit-logs\/integrity$/, (route) =>
@@ -48,6 +48,7 @@ async function installApi(page: Page, requests: URL[], integrity: IntegrityMock 
   )
   await page.route(/\/api\/audit-logs\/integrity\/check$/, (route) => {
     checks.push(route.request().method())
+    if (integrity.checkStatus) return route.fulfill({ status: integrity.checkStatus, contentType: 'application/json', body: '{}' })
     return route.fulfill(json(integrity.checked ?? integrity.body))
   })
   await page.route(/\/api\/audit-logs(\?.*)?$/, (route: Route) => {
@@ -150,6 +151,21 @@ for (const width of [375, 1280] as const) {
       await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
       expect(checks).toEqual(['POST'])
       await testInfo.attach(`audit-integrity-first-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('a failing background check: unchecked tenant shows unavailable, a stored result stays visible (AUT-2197)', async ({ page }, testInfo) => {
+      await installApi(page, [], { status: 200, checkStatus: 500, body: { ...integrityOk, status: 'UNCHECKED', checkedAt: null, checkedEntries: 0 } })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'error')
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.unavailable)
+      await testInfo.attach(`audit-integrity-first-check-failed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.unrouteAll()
+      await installApi(page, [], { status: 200, checkStatus: 500, body: integrityOk })
+      await page.reload()
+      await expect(page.getByTestId('audit-integrity')).toHaveAttribute('data-status', 'OK')
+      await expect(page.getByTestId('audit-integrity')).toContainText(deSettings.auditLogs.integrity.ok.replace('{{count}}', String(TOTAL)))
+      await testInfo.attach(`audit-integrity-stored-after-failed-check-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('a failing integrity check shows a message and keeps the list usable (AUT-2197)', async ({ page }, testInfo) => {
