@@ -214,7 +214,7 @@ export class WorkshopKpiReportMetaDto {
   effective_to!: string;
   @ApiProperty({
     description:
-      'Site-local "now" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing.',
+      'Site-local "now" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. Approximation: the elapsed share of the start-to-end span scales net hours, breaks and leave are spread evenly.',
   })
   effective_at!: string;
   @ApiProperty() timezone!: string;

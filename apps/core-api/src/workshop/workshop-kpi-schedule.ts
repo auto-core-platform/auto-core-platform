@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import { calculateAvailableHours } from './workshop-kpi-reports.math.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import {
+  calculateAvailableHours,
   enumerateDates,
   localDateForInstant,
   localMinuteOfDay,

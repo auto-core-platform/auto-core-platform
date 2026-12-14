@@ -176,6 +176,13 @@ export function WorkshopKpiDashboardWidget() {
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
+  const cutoffTime = current.data?.meta?.effective_at?.slice(11)
+  const asOfLabel = ranges.throughYesterday
+    ? t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
+    : cutoffTime
+      ? t('kpi.asOfToday', { time: cutoffTime })
+      : null
+
   const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
     current: workshopKpiReportPath({ siteId, ...ranges.current, groupBy: 'mechanic' }),
@@ -192,9 +199,9 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        {ranges.throughYesterday ? (
+        {asOfLabel ? (
           <p className="mb-2 text-xs text-muted-foreground" data-testid="kpi-as-of">
-            {t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })}
+            {asOfLabel}
           </p>
         ) : null}
         <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} targets={targets} />

@@ -45,7 +45,9 @@ function asOfLabel(meta: WorkshopKpiReport['meta']): string {
 
 function UntilTodayNote({ meta }: { meta: WorkshopKpiReport['meta'] | undefined }) {
   const { t } = useTranslation('reports')
-  if (!meta?.effective_to || meta.effective_to >= meta.to) return null
+  if (!meta?.effective_to) return null
+  const runningDay = meta.effective_at?.startsWith(meta.effective_to) ?? false
+  if (meta.effective_to >= meta.to && !runningDay) return null
   return (
     <p role="status" className="text-sm text-muted-foreground" data-testid="kpi-until-today">
       {t('workshopKpi.untilToday', { date: asOfLabel(meta) })}

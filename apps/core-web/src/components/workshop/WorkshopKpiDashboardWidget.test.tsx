@@ -106,6 +106,21 @@ describe('WorkshopKpiDashboardWidget', () => {
     })
   })
 
+  it('WHEN it is the 1st THEN the card labels the cutoff time of the running day', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 1, 10), toFake: ['Date'] })
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { totals: { utilisation_percent: '80', productivity_percent: '90' }, meta: { effective_at: '2026-12-01T10:00' } },
+    } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-as-of')).toHaveTextContent('Stand: heute, 10:00')
+  })
+
   it('WHEN only the previous month fails THEN a hint with a retry for just that query is shown', () => {
     const refetch = vi.fn()
     const previousRefetch = vi.fn()

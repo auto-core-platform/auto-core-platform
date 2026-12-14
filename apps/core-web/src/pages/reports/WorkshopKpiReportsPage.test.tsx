@@ -216,7 +216,7 @@ describe('WorkshopKpiReportsPage', () => {
   })
 
   it.each([
-    ['the range ends today', { effective_to: '2026-01-31' }],
+    ['the range ended in the past', { effective_to: '2026-01-31', effective_at: '2026-02-05T08:00' }],
     ['the API sends no effective_to', { effective_to: undefined, to: '2026-12-31' }],
   ])('hides the until-today note when %s', (_name, metaOverride) => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
@@ -234,6 +234,17 @@ describe('WorkshopKpiReportsPage', () => {
     vi.mocked(useWorkshopKpiReport).mockReturnValue({
       isLoading: false, isError: false,
       data: { ...reportData, meta: { ...reportData.meta, to: '2026-12-31', effective_to: '2026-12-09', effective_at: '2026-12-09T04:30' } },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-until-today')).toHaveTextContent('Kennzahlen bis heute (09.12., 04:30)')
+  })
+
+  it('WHEN the range ends today THEN the note still names the cutoff time', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { ...reportData, meta: { ...reportData.meta, to: '2026-12-09', effective_to: '2026-12-09', effective_at: '2026-12-09T04:30' } },
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getByTestId('kpi-until-today')).toHaveTextContent('Kennzahlen bis heute (09.12., 04:30)')
