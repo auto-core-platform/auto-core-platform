@@ -356,6 +356,17 @@ describe('Pickerl Due (e2e)', () => {
       .expect(401);
   });
 
+  it('GET /vehicles/:id/pickerl-open-order answers 204 without an open order', async () => {
+    const vehicle = await basePrisma.vehicle.findFirstOrThrow({
+      where: { plate: 'W-OVERDUE' },
+    });
+    const res = await request(app.getHttpServer())
+      .get(`/api/vehicles/${vehicle.id}/pickerl-open-order`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(204);
+    expect(res.text).toBe('');
+  });
+
   const someVehicleId = '00000000-0000-4000-8000-000000000001';
   it.each([
     ['post', '/api/vehicles/nova/calculate'],

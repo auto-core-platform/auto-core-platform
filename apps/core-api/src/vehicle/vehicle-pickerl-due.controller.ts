@@ -9,8 +9,10 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -73,9 +75,18 @@ export class VehiclePickerlDueController {
     operationId: 'VehicleController_findOpenPickerlWorkshopOrder',
     summary: undefined,
   })
-  @ApiOkResponse({ type: OpenPickerlOrderDto, nullable: true })
-  findOpenPickerlWorkshopOrder(@Param('id', ParseUUIDPipe) id: string) {
-    return this.vehicleService.findOpenPickerlWorkshopOrder(id);
+  @ApiOkResponse({ type: OpenPickerlOrderDto })
+  @ApiNoContentResponse({ description: 'No open Pickerl order' })
+  async findOpenPickerlWorkshopOrder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const order = await this.vehicleService.findOpenPickerlWorkshopOrder(id);
+    if (!order) {
+      res.status(204);
+      return;
+    }
+    return order;
   }
 
   @Post(':id/pickerl-contacts')

@@ -20014,16 +20014,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "nullable": true,
-                  "type": "object",
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/OpenPickerlOrderDto"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/OpenPickerlOrderDto"
                 }
               }
             }
+          },
+          "204": {
+            "description": "No open Pickerl order"
           }
         },
         "tags": [

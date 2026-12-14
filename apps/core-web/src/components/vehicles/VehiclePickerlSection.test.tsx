@@ -144,6 +144,32 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByRole('button', { name: '§57a-Auftrag anlegen' })).not.toBeInTheDocument()
   })
 
+  it('AUT-2494 WHEN the order check is loading THEN the button is disabled with the reason below; WHEN it failed THEN error and retry show', async () => {
+    const vehiclesApi = await import('@/api/vehicles')
+    const refetch = vi.fn()
+    const mocked = vi.mocked(vehiclesApi.useOpenPickerlWorkshopOrder)
+    mocked.mockReturnValue({ data: undefined, isLoading: true, isError: false } as never)
+    const view = render(
+      <MemoryRouter>
+        <VehiclePickerlSection vehicleId='vehicle-1' />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Auftrag prüfen…' })).toBeDisabled()
+    expect(screen.getByTestId('pickerl-order-checking-reason')).toBeInTheDocument()
+    view.unmount()
+
+    mocked.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch } as never)
+    render(
+      <MemoryRouter>
+        <VehiclePickerlSection vehicleId='vehicle-1' />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: 'Auftrag prüfen…' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    mocked.mockReturnValue({ data: null, isLoading: false, isError: false } as never)
+  })
+
   it('labels legacy imports and offers no edit or delete for them', () => {
     mockRecords.push({
       id: 'record-1',

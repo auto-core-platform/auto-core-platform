@@ -125,13 +125,27 @@ export function VehiclePickerlSection({
           <RegistryActionButton size='sm' action={actions.import} record={record} runContext={actionNavigation} access={access} />
           <RegistryActionButton size='sm' action={actions.openOrder} record={record} runContext={actionNavigation} access={access} />
           <RegistryActionButton size='sm' action={actions.createOrder} record={record} runContext={actionNavigation} access={access} />
-          {canRecord && !openOrderQuery.data && openOrderQuery.data !== null ? (
+          {canRecord && openOrderQuery.isLoading ? (
             <Button size='sm' variant='outline' disabled>
               {t('pickerlSection.checkingOrder')}
             </Button>
           ) : null}
         </div>
       </div>
+
+      {canRecord && openOrderQuery.isLoading ? (
+        <p className='text-xs text-muted-foreground' data-testid='pickerl-order-checking-reason'>
+          {t('pickerlSection.checkingOrderReason')}
+        </p>
+      ) : null}
+      {canRecord && openOrderQuery.isError ? (
+        <div className='flex flex-wrap items-center gap-2 text-xs text-destructive' role='alert' data-testid='pickerl-order-error'>
+          <span>{t('pickerlSection.orderCheckFailed')}</span>
+          <Button size='sm' variant='outline' className='min-h-11' onClick={() => void openOrderQuery.refetch()}>
+            {t('pickerlSection.orderCheckRetry')}
+          </Button>
+        </div>
+      ) : null}
 
       <PickerlOpenOrderOtherSiteNote order={openOrderQuery.data} />
 
