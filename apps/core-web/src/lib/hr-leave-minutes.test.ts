@@ -6,6 +6,7 @@ import {
   daysToMinutes,
   FALLBACK_AVG_WORKDAY_MINUTES,
   approxLeaveDays,
+  scheduleAverageWorkdayMinutes,
   workdayMinutesFromTimes,
 } from './hr-leave-minutes'
 
@@ -37,6 +38,18 @@ describe('hr-leave-minutes', () => {
         standardWeek.map((day) => ({ ...day, isWorking: false, startTime: null, endTime: null })),
       ),
     ).toBe(FALLBACK_AVG_WORKDAY_MINUTES)
+  })
+
+  it('uses the earliest future version when no current schedule exists, 480 only without any', () => {
+    const later = standardWeek.map((day) => ({ ...day, endTime: day.isWorking ? '12:00' : null }))
+    const history = [
+      { days: later, effectiveFrom: '2027-06-01' },
+      { days: standardWeek, effectiveFrom: '2027-01-04' },
+    ]
+    expect(scheduleAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history } })).toBe(570)
+    expect(scheduleAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history: [] } })).toBe(
+      FALLBACK_AVG_WORKDAY_MINUTES,
+    )
   })
 
   it('converts days to minutes using the average workday', () => {

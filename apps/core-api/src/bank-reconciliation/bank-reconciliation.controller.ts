@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  StreamableFile,
   HttpCode,
   HttpStatus,
   Param,
@@ -12,7 +13,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiOkResponse,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   BankImportAccountsResponseDto,
   BankStatementImportResponseDto,
@@ -23,6 +30,16 @@ import {
   ListBankTransactionsQueryDto,
   ListBankTransactionsResponseDto,
 } from './bank-reconciliation.dto.js';
+import {
+  BankExportBatchDto,
+  BankFollowUpHandledDto,
+  CreateBankExportDto,
+  HandleBankFollowUpDto,
+  ListBankExportBatchesResponseDto,
+  ListBankExportsQueryDto,
+} from './bank-export.dto.js';
+import { BankExportService } from './bank-export.service.js';
+import { BankFollowUpService } from './bank-follow-up.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
 import {
   BankCandidatesDto,
@@ -51,6 +68,8 @@ export class BankReconciliationController {
     private readonly allocations: BankAllocationService,
     private readonly candidates: BankCandidatesService,
     private readonly importHistory: BankImportHistoryService,
+    private readonly exportService: BankExportService,
+    private readonly followUp: BankFollowUpService,
   ) {}
 
   @Get('transactions/:id/suggestions')
@@ -87,6 +106,42 @@ export class BankReconciliationController {
   @ApiOkResponse({ type: BankTransactionActionDto })
   ignore(@Param('id') id: string, @Body() dto: IgnoreBankTransactionDto) {
     return this.allocations.ignore(id, dto);
+  }
+
+  @Post('transactions/:id/accounting-handled')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankFollowUpHandledDto })
+  markHandled(@Param('id') id: string, @Body() dto: HandleBankFollowUpDto) {
+    return this.followUp.markHandled(id, dto.note);
+  }
+
+  @Post('exports')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankExportBatchDto })
+  createExport(@Body() dto: CreateBankExportDto): Promise<BankExportBatchDto> {
+    return this.exportService.createBatch(dto.legal_entity_id);
+  }
+
+  @Get('exports')
+  @ApiOkResponse({ type: ListBankExportBatchesResponseDto })
+  listExports(
+    @Query() query: ListBankExportsQueryDto,
+  ): Promise<ListBankExportBatchesResponseDto> {
+    return this.exportService.listBatches(
+      query.legal_entity_id,
+      query.cursor,
+      query.limit,
+    );
+  }
+
+  @Get('exports/:id/download')
+  @ApiProduces('text/csv')
+  async downloadExport(@Param('id') id: string): Promise<StreamableFile> {
+    const file = await this.exportService.download(id);
+    return new StreamableFile(Buffer.from(file.content, 'utf8'), {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="${file.fileName}"`,
+    });
   }
 
   @Post('imports')

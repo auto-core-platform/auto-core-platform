@@ -374,7 +374,7 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
       });
 
       await page.addInitScript((lang) => {
-        window.localStorage.setItem('e2e-active-role', 'ACCOUNTING');
+        window.localStorage.setItem('e2e-active-role', 'ADMIN');
         window.localStorage.setItem('acp:ui-language', lang);
       }, locale);
       await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
@@ -385,12 +385,12 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
             userId: 'user-acct',
             email: 'acct@example.com',
             tenantId: 'tenant-1',
-            activeRole: 'ACCOUNTING',
+            activeRole: 'ADMIN',
             activeSiteId: 'site-1',
             defaultLocale: locale,
             preferredLocale: locale,
             customFieldsEnabled: false,
-            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ADMIN' }],
           }),
         }),
       );

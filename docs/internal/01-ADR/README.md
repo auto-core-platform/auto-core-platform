@@ -54,5 +54,7 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0044 | autoscan Warehouse Scanner Integration via the DMS SOAP Contract       | Accepted | 2026-12-05 (amended 2026-12-11) | [2026-12-05-autoscan-scanner-integration.md](2026-12-05-autoscan-scanner-integration.md)                           |
 | ADR-0045 | Pure Date Values (Document Dates) Are Calendar Days, Never Instants    | Accepted | 2026-12-13                      | [2026-12-13-pure-date-values.md](2026-12-13-pure-date-values.md)                                                   |
 | ADR-0046 | Workshop Board Columns Stay Without CSS Containment                    | Accepted | 2026-12-13                      | [2026-12-13-workshop-board-column-containment-no-ship.md](2026-12-13-workshop-board-column-containment-no-ship.md) |
+| ADR-0047 | Credit-Note Writes Are Open to ACCOUNTING | Accepted | 2026-12-14 | [2026-12-14-credit-note-write-roles.md](2026-12-14-credit-note-write-roles.md) |
+| ADR-0048 | SALES Issues Invoices but Does Not Record Payments | Accepted | 2026-12-14 | [2026-12-14-sales-no-settlement-record.md](2026-12-14-sales-no-settlement-record.md) |
 
-Next free number: **ADR-0047**.
+Next free number: **ADR-0049**.

@@ -20,6 +20,8 @@ function openBlocked(page: Page) {
     summary: {
       reasons: BLOCKED_DOCUMENTS.map((doc) => ({ code: doc.blockerCode, documentCount: 1 })),
     },
+    // The profile link is offered to roles that may open the profile (AUT-2297).
+    session: { role: 'ADMIN' },
   });
 }
 
@@ -119,6 +121,7 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     async function openCountry(page: Page) {
       return mockAccountingReadinessPage(page, COUNTRY_DOCUMENTS, {
         summary: { reasons: [{ code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 }] },
+        session: { role: 'ADMIN' },
       });
     }
 

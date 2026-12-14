@@ -20,6 +20,12 @@ export function utilizationLevel(percent: number | null): UtilizationLevel {
   return percent > HIGH_UTILIZATION_PERCENT ? 'high' : 'normal'
 }
 
+/** A day booked above nothing (no mechanic works) has no percent but is over. */
+export function dayUtilizationLevel(day: { utilizationPercent: number | null; isOverbooked: boolean }): UtilizationLevel {
+  if (day.utilizationPercent === null && day.isOverbooked) return 'over'
+  return utilizationLevel(day.utilizationPercent)
+}
+
 /** Keeps the number and its percent sign on one line. */
 function percentText(percent: number | null): string {
   return formatPercent(percent).replace(/\s+(?=%)/, '\u00a0')

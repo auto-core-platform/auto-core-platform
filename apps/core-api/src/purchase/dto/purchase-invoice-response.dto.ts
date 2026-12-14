@@ -275,3 +275,22 @@ export class UnbilledReceiptItemDto {
   @ApiProperty({ description: 'Catalog unit of the item (pcs, l, m, kg, set)' })
   unit!: string;
 }
+
+export class PurchaseInvoiceSummaryBucketDto {
+  @ApiProperty({ minimum: 0 })
+  count!: number;
+
+  @ApiProperty({ type: String, example: '763.20' })
+  amount!: string;
+}
+
+export class PurchaseInvoiceSummaryResponseDto {
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  open!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  overdue!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  due_soon!: PurchaseInvoiceSummaryBucketDto;
+}

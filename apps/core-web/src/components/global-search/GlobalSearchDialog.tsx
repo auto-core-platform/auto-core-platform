@@ -7,6 +7,7 @@ import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
+import { guardedNavigation } from '@/lib/navigation-guard'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { useSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { useSavedViewActions } from '@/features/saved-views/use-saved-view-actions'
@@ -90,7 +91,7 @@ function navigatePaletteHref(
     window.open(href, '_blank', 'noopener,noreferrer')
     return
   }
-  navigate(href)
+  guardedNavigation(() => navigate(href))
 }
 
 function handlePalettePaste(
@@ -526,7 +527,7 @@ function GlobalSearchDialogContent({ open, onOpenChange, onInitialQueryUsed }: G
   const openOrders = () => {
     setCommandMode(false)
     onOpenChange(false)
-    navigate(APP_ROUTE_PATHS.workshopOrders)
+    guardedNavigation(() => navigate(APP_ROUTE_PATHS.workshopOrders))
   }
 
   if (commandMode) {

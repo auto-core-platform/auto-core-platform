@@ -26,7 +26,7 @@ function ordersResponse(page: Page) {
 const PICKERL_WIDGET = { id: 'a3', name: 'Pickerl Liste', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl fällig', href: '/vehicles/pickerl-due', displayType: 'list', createdAt: '2026-12-05T20:57:26.528Z' }
 const PICKERL_ROWS = [{ id: 'v1', plate: 'W-PK05', pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }]
 
-async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] } = {}) {
+async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]) } = {}) {
   const errors = trackErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: options.widgets ?? WIDGETS }) }),
@@ -40,10 +40,11 @@ async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[
   }
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/gewaehrleistung-due'), (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 0 } })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) => route.fulfill(json(createMockListResponse(options.pickerlRows ?? []))))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) => route.fulfill(json(createMockListResponse(typeof options.pickerlRows === 'function' ? options.pickerlRows(new URL(route.request().url())) : (options.pickerlRows ?? [])))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
   // The onboarding checklist asks each list for one row (AUT-1259); an empty tenant keeps the card, which is not under test here.
   for (const path of ['/api/customers', '/api/vehicles', '/api/inventory']) {
@@ -80,5 +81,41 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     await expect(page.getByText('2026-08')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-pickerl-widget-due-month-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('AUT-2336 pickerl widgets show vehicle, customer, status and month, and the donut counts like the list', async ({ page }, testInfo) => {
+    const rows = [
+      { id: 'v1', tenant_id: 'tenant-secret', plate: 'W-PK05', make: 'VW', model: 'Golf', customer: { id: 'c1', tenant_id: 'tenant-secret', type: 'PRIVATE', first_name: 'Demo', last_name: 'Kunde', block_level: 'NONE' }, pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } },
+      { id: 'v2', plate: 'W-PK06', make: 'Audi', model: 'A4', customer: null },
+    ]
+    const donut = { ...PICKERL_WIDGET, id: 'a4', name: 'Pickerl nach Status', displayType: 'donut', groupByField: 'status' }
+    const errors = await openDashboardWithOrders(page, { widgets: [PICKERL_WIDGET, donut], pickerlRows: rows })
+    await expect(page.getByText('W-PK05 · VW Golf · Demo Kunde · Bald fällig · 08/2026')).toBeVisible()
+    await expect(page.getByText('W-PK06 · Audi A4 · Unbekannt')).toBeVisible()
+    await expect(page.getByText('tenant-secret')).toHaveCount(0)
+    await expect(page.getByText('"id"')).toHaveCount(0)
+    await expect(page.locator('.recharts-pie-sector')).toHaveCount(2)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-pickerl-widget-list-and-donut-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('AUT-2336 clicking the "Bald fällig" segment of the pickerl donut opens the pickerl list filtered by that status', async ({ page }, testInfo) => {
+    const due = { id: 'v1', plate: 'W-PK05', make: 'VW', model: 'Golf', customer: null, pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }
+    const unknown = { id: 'v2', plate: 'W-PK06', make: 'Audi', model: 'A4', customer: null }
+    // Like the API: a status param narrows the rows; without one, vehicles without Pickerl data stay out.
+    const pickerlRows = (url: URL) => {
+      const status = url.searchParams.get('status')
+      if (status) return [due, unknown].filter((row) => ((row as typeof due).pickerl_due?.status ?? 'UNKNOWN') === status)
+      return [due]
+    }
+    const donut = { ...PICKERL_WIDGET, id: 'a4', name: 'Pickerl nach Status', displayType: 'donut', groupByField: 'status' }
+    const errors = await openDashboardWithOrders(page, { widgets: [donut], pickerlRows })
+    await expect(page.locator('.recharts-pie-sector')).toHaveCount(1)
+    await page.locator('.recharts-pie-sector').first().click()
+    await expect(page).toHaveURL(/\/vehicles\/pickerl-due\?.*filter_status=DUE_SOON/)
+    await expect(page.getByText('W-PK05')).toBeVisible()
+    await expect(page.getByText('W-PK06')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('dashboard-pickerl-donut-click-filtered-list-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { halfUpTax } from '../invoices/invoice-snapshot-v2.js';
 
 export type OriginalLineSnapshot = {
   id: string;
@@ -42,6 +43,19 @@ function sumPriorForLine(
   };
 }
 
+function remainingFor(
+  original: OriginalLineSnapshot,
+  priorCredits: PriorCreditLine[],
+): LineBalance {
+  const credited = sumPriorForLine(priorCredits, original.id);
+  return {
+    quantity: original.quantity.sub(credited.quantity),
+    net: original.net.sub(credited.net),
+    tax: original.tax.sub(credited.tax),
+    gross: original.gross.sub(credited.gross),
+  };
+}
+
 export function computeRemainingLineBalances(
   originalLines: OriginalLineSnapshot[],
   priorCredits: PriorCreditLine[],
@@ -49,13 +63,7 @@ export function computeRemainingLineBalances(
   const remaining = new Map<string, LineBalance>();
 
   for (const original of originalLines) {
-    const credited = sumPriorForLine(priorCredits, original.id);
-    remaining.set(original.id, {
-      quantity: original.quantity.sub(credited.quantity),
-      net: original.net.sub(credited.net),
-      tax: original.tax.sub(credited.tax),
-      gross: original.gross.sub(credited.gross),
-    });
+    remaining.set(original.id, remainingFor(original, priorCredits));
   }
 
   return remaining;
@@ -67,13 +75,7 @@ export function allocateCreditLineAmounts(input: {
   priorCredits: PriorCreditLine[];
 }): AllocatedLineAmounts {
   const { original, creditQuantity, priorCredits } = input;
-  const credited = sumPriorForLine(priorCredits, original.id);
-  const remaining = {
-    quantity: original.quantity.sub(credited.quantity),
-    net: original.net.sub(credited.net),
-    tax: original.tax.sub(credited.tax),
-    gross: original.gross.sub(credited.gross),
-  };
+  const remaining = remainingFor(original, priorCredits);
 
   if (creditQuantity.lte(0) || creditQuantity.gt(remaining.quantity)) {
     throw new Error('Credit quantity exceeds remaining balance');
@@ -115,4 +117,38 @@ export function allocateCreditLineAmounts(input: {
   }
 
   return { quantity: creditQuantity, net, tax, gross };
+}
+
+/**
+ * Amount-only credit (Kulanz / price reduction) on one line: the entered net amount is credited, VAT follows the
+ * line rate. Quantity stays untouched, so the line keeps its full remaining quantity. Crediting the whole
+ * remaining net returns the exact remaining VAT and gross.
+ */
+export function allocateCreditNetAmount(input: {
+  original: OriginalLineSnapshot;
+  netAmount: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+  priorCredits: PriorCreditLine[];
+}): AllocatedLineAmounts {
+  const { original, netAmount, taxRate, priorCredits } = input;
+  const remaining = remainingFor(original, priorCredits);
+
+  if (remaining.quantity.lte(0) || remaining.net.lte(0)) {
+    throw new Error(
+      'No remaining creditable amount is available for this line',
+    );
+  }
+  if (netAmount.lte(0) || netAmount.gt(remaining.net)) {
+    throw new Error('Credit amount exceeds remaining balance');
+  }
+
+  const tax = netAmount.eq(remaining.net)
+    ? remaining.tax
+    : Prisma.Decimal.min(halfUpTax(netAmount, taxRate), remaining.tax);
+  return {
+    quantity: zero(),
+    net: netAmount,
+    tax,
+    gross: netAmount.add(tax),
+  };
 }
