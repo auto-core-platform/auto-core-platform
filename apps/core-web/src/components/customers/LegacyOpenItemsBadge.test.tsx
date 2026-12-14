@@ -1,4 +1,5 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -30,7 +31,9 @@ function renderBadge() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <LegacyOpenItemsBadge customerId='c1' />
+      <MemoryRouter>
+        <LegacyOpenItemsBadge customerId='c1' />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -48,6 +51,14 @@ describe('LegacyOpenItemsBadge', () => {
     const badge = await screen.findByTestId('legacy-open-items-badge')
     expect(badge).toHaveTextContent(/58/)
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/customers/c1/summary')
+  })
+
+  it('links to the customer-filtered list and names count, overdue count and as-of date', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ count: 3, overdue_count: 2, as_of: '2026-11-30' }))))
+    renderBadge()
+    const badge = await screen.findByRole('link', { name: /3 Posten, davon 2 überfällig, Stand .*30/ })
+    expect(badge).toHaveAttribute('href', '/finance/legacy-open-items?customerId=c1')
+    expect(badge).toHaveAttribute('title', expect.stringContaining('davon 2 überfällig'))
   })
 
   it('renders nothing when the customer has no legacy items', async () => {
