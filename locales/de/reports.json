@@ -193,6 +193,14 @@
       "total": "Summe",
       "openCell": "Details {{mechanic}} {{period}}",
       "detailsTitle": "Kennzahlen der Zelle"
+    },
+    "target": {
+      "met": "Ziel erreicht",
+      "near": "Knapp unter Ziel",
+      "below": "Unter Ziel",
+      "goal": "Ziel: {{target}} %",
+      "missing": "Kein Ziel hinterlegt.",
+      "set": "Ziel festlegen"
     }
   }
 }

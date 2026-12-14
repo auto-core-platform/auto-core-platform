@@ -35,13 +35,11 @@ function canActivate(role: string, handler: HandlerName): Promise<boolean> {
 }
 
 describe('Vendor payables routes permissions (AUT-1841)', () => {
-  it.each(NAMES)('denies ACCOUNTING and TECH on %s with 403', async (name) => {
-    for (const role of ['ACCOUNTING', 'TECH']) {
-      await expect(canActivate(role, name)).rejects.toThrow(ForbiddenException);
-    }
+  it.each(NAMES)('denies TECH on %s with 403', async (name) => {
+    await expect(canActivate('TECH', name)).rejects.toThrow(ForbiddenException);
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'DEMO'])(
+  it.each(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])(
     'allows %s to read every payables route',
     async (role) => {
       for (const name of NAMES) {

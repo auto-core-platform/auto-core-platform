@@ -92,6 +92,36 @@ export type CapacityWindow = {
 
 export const ZERO = new Prisma.Decimal(0);
 
+/** Mechanic staffing of one day: the hours the present mechanics can work. */
+export type CapacityDayStaffing = {
+  /** Net hours of the present mechanics (schedule minus break, leave removed). */
+  hours: Prisma.Decimal;
+  /** Mechanics of the site that day (also those off or away). */
+  mechanicCount: number;
+  /** Mechanics who work that day (not away, scheduled hours above zero). */
+  presentMechanicCount: number;
+  /** Names of mechanics on booked leave that day. */
+  absentMechanicNames: string[];
+};
+
+/** Staffing by site-local date; undefined means no mechanics are known (bay window applies). */
+export type CapacityStaffing = ReadonlyMap<string, CapacityDayStaffing>;
+
+/**
+ * Hours the site can work on a day: the present mechanics' net hours, capped by
+ * the bays' open window. Without staffing data the open window of all bays applies.
+ */
+function dayAvailable(
+  hours: EffectiveHours,
+  activeBayCount: number,
+  staffing: CapacityDayStaffing | undefined,
+): Prisma.Decimal {
+  const windowHours = openWindowHours(hours).times(activeBayCount);
+  return staffing
+    ? Prisma.Decimal.min(staffing.hours, windowHours)
+    : windowHours;
+}
+
 /** Hours a bay can work on a day: the open window, zero when closed. */
 export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
   if (hours.isClosed || !hours.openTime || !hours.closeTime) {
@@ -107,14 +137,29 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
   return new Prisma.Decimal(Math.max(0, minutes)).div(60);
 }
 
+function staffingFigures(
+  staffing: CapacityDayStaffing | undefined,
+): Pick<
+  WorkshopCapacityDayDto,
+  'mechanicCount' | 'presentMechanicCount' | 'absentMechanicNames'
+> {
+  return {
+    mechanicCount: staffing?.mechanicCount ?? null,
+    presentMechanicCount: staffing?.presentMechanicCount ?? null,
+    absentMechanicNames: staffing?.absentMechanicNames ?? [],
+  };
+}
+
 export function buildCapacityDays(
   days: CapacityDayInput[],
   orders: CapacityOrderRow[],
   activeBayCount: number,
+  staffing?: CapacityStaffing,
 ): WorkshopCapacityDayDto[] {
   return days.map(({ date, hours }) => {
     const window = openWindowHours(hours);
-    const available = window.times(activeBayCount);
+    const dayStaffing = staffing?.get(date);
+    const available = dayAvailable(hours, activeBayCount, dayStaffing);
     const booked = sumHours(orders.filter((order) => order.localDate === date));
     return {
       date,
@@ -125,6 +170,8 @@ export function buildCapacityDays(
       bookedHours: roundHours(booked),
       ...poolFigures(available, booked),
       holidayName: hours.holidayName ?? null,
+      isOverbooked: !hours.isClosed && booked.greaterThan(available),
+      ...staffingFigures(dayStaffing),
     };
   });
 }
@@ -141,14 +188,15 @@ export function buildCapacityTotals(
   orders: CapacityOrderRow[],
   activeBayCount: number,
   today: string,
+  staffing?: CapacityStaffing,
 ): WorkshopCapacityTotalsDto {
   const dates = new Set(days.map((day) => day.date));
   const upcoming = days.filter((day) => day.date >= today);
   const upcomingDates = new Set(upcoming.map((day) => day.date));
   const capacityOf = (list: CapacityDayInput[]) =>
     list.reduce(
-      (sum, { hours }) =>
-        sum.plus(openWindowHours(hours).times(activeBayCount)),
+      (sum, { date, hours }) =>
+        sum.plus(dayAvailable(hours, activeBayCount, staffing?.get(date))),
       ZERO,
     );
   const available = capacityOf(days);

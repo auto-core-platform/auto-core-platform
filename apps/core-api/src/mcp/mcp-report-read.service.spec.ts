@@ -146,12 +146,15 @@ describe('McpReportReadService', () => {
       });
 
       expect(siteContext.getSiteId).toHaveBeenCalledTimes(1);
-      expect(workshopKpis.getReport).toHaveBeenCalledWith({
-        siteId: SITE_ACTIVE,
-        from: '2026-10-01',
-        to: '2026-10-31',
-        groupBy: 'mechanic',
-      });
+      expect(workshopKpis.getReport).toHaveBeenCalledWith(
+        {
+          siteId: SITE_ACTIVE,
+          from: '2026-10-01',
+          to: '2026-10-31',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: false },
+      );
       expect(kpi.site_id).toBe(SITE_ACTIVE);
     });
 
@@ -165,6 +168,7 @@ describe('McpReportReadService', () => {
       expect(siteContext.getSiteId).not.toHaveBeenCalled();
       expect(workshopKpis.getReport).toHaveBeenCalledWith(
         expect.objectContaining({ siteId: SITE_REQUESTED }),
+        { mechanicDetail: false },
       );
     });
 

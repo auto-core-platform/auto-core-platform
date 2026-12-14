@@ -38,7 +38,7 @@ const employee: Employee = {
   updatedAt: '2024-03-01T00:00:00.000Z',
 }
 
-const accounts = { members: [], labels: new Map(), isLoading: false, isError: false } as never
+const accounts = { members: [], labels: new Map(), isLoading: false, isError: false, canRead: true } as never
 
 function renderSheet(overrides: Partial<Parameters<typeof EmployeeDetailSheet>[0]> = {}) {
   const props = {
@@ -130,6 +130,21 @@ describe('EmployeeDetailSheet', () => {
     expect(screen.getByLabelText(deHr.employees.columns.name)).toBeDisabled()
     expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.employees.detailSheet.sections.evidence })).toBeInTheDocument()
+  })
+
+  it('lets employee.update without HR edit access change name and role but shows hire date as text', async () => {
+    const { onSaveMaster } = renderSheet({ canEdit: false, canEditMaster: true })
+
+    expect(screen.getByLabelText(deHr.employees.columns.name)).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: deHr.employees.columns.role })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: deHr.employees.columns.active })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: deHr.employees.columns.motherLanguage })).toBeEnabled()
+    expect(document.querySelector('input#employee-edit-hired-on')).toBeNull()
+    expect(document.querySelector('p#employee-edit-hired-on')).toHaveTextContent('01.03.2024')
+
+    fireEvent.change(screen.getByLabelText(deHr.employees.columns.name), { target: { value: 'Lukas H.' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+    await waitFor(() => expect(onSaveMaster).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lukas H.' })))
   })
 
   it('shows master data read-only without edit access', () => {

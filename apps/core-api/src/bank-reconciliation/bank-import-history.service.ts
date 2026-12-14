@@ -7,7 +7,7 @@ import {
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { assertTenantAdmin } from '../site/site.authorization.js';
+import { assertBankReconciliationRole } from './bank-access.js';
 import { findBookingGaps, type BookingPeriod } from './bank-import-gaps.js';
 import type {
   BankImportAccountDto,
@@ -94,7 +94,7 @@ export class BankImportHistoryService {
   ) {}
 
   async listAccounts(): Promise<BankImportAccountsResponseDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const accounts = await this.prisma.bankStatementImport.groupBy({
       by: ['receiving_iban'],
@@ -150,7 +150,7 @@ export class BankImportHistoryService {
   async listImports(
     query: ListBankStatementImportsQueryDto,
   ): Promise<ListBankStatementImportsResponseDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = (await this.siteContext.findSiteId()) ?? '';
     const limit = Math.min(

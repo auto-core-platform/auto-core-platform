@@ -11,9 +11,10 @@ import { assertTenantAdmin } from '../site/site.authorization.js';
 export type FinanceFeatureFlag =
   'bank_reconciliation_enabled' | 'dunning_enabled';
 
-/** Flag off (or no settings row) => 404; flag on => Owner/Admin only. */
+/** Flag off (or no settings row) => 404; flag on => Owner/Admin only, unless a role check is passed. */
 export function financeFeatureFlagGuard(
   flag: FinanceFeatureFlag,
+  assertRole: (tenantContext: TenantContextService) => void = assertTenantAdmin,
 ): Type<CanActivate> {
   @Injectable()
   class FinanceFeatureFlagGuard implements CanActivate {
@@ -31,7 +32,7 @@ export function financeFeatureFlagGuard(
       if (!settings?.[flag]) {
         throw new NotFoundException();
       }
-      assertTenantAdmin(this.tenantContext);
+      assertRole(this.tenantContext);
       return true;
     }
   }

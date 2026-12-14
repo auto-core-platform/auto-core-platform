@@ -15,6 +15,7 @@ import {
 } from '@/api/hr'
 import { useMonthHolidays } from '@/components/hr/useMonthHolidays'
 import { LeaveBookingSheet, type LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
+import { LeavePendingSection } from '@/components/hr/LeavePendingRequests'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -172,6 +173,8 @@ export default function HrLeavePage() {
         </div>
       </div>
 
+      <LeavePendingSection employees={leaveEmployees} />
+
       <section className='space-y-4' aria-labelledby='my-leave-heading'>
         <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
           <div>
@@ -247,6 +250,7 @@ export default function HrLeavePage() {
           booking={selectedBooking}
           cancel={sheetCancel}
           onShowMonth={goToMonth}
+          requiresApproval={myLeaveQuery.data?.requiresApproval}
         />
       ) : null}
     </div>

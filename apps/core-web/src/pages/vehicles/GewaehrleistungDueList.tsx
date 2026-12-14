@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -20,6 +20,7 @@ import {
   useDueWindowParam,
   WindowSelect,
 } from './gewaehrleistung-due-controls'
+import { useDueRowActions } from './due-row-actions'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
 // The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
@@ -44,6 +45,8 @@ export default function GewaehrleistungDueList() {
 
   const { filteredRows, pageRows } = useDueTableRows(listState, queryParams, tableState.pagination)
 
+  const getReason = useCallback((row: DueRow) => t('gewaehrleistungDue.rowReason', { date: row.warrantyEndsLabel }), [t])
+  const getRowContextActions = useDueRowActions(getReason)
   const columns = useDueColumns(canFollowUp, setFollowUpRow, scope.showSiteColumn)
 
   return (
@@ -64,6 +67,7 @@ export default function GewaehrleistungDueList() {
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,
           getRowAccessibleName: (row) => t('list.rowAria', { vehicle: `${row.vehicle} ${row.vehicleDetail}` }),
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
+          getRowContextActions,
         }}
         {...tableState}
         {...dueTableProps(listState)}

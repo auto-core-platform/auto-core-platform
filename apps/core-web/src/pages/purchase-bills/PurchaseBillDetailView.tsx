@@ -10,6 +10,7 @@ import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PurchaseBillCancelControls, PurchaseBillCancelledNotice } from './PurchaseBillCancelSection'
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
+import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
 import { PurchaseBillPaymentsSection } from './PurchaseBillPaymentsSection'
 import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
@@ -44,6 +45,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 </Button>
                 <div className="flex flex-wrap items-center gap-2">
                     <PurchaseBillCancelControls invoice={invoice} />
+                    <PurchaseBillPostDraftButton invoice={invoice} />
                     <RegistryActionButton
                         action={recordPayment}
                         record={record}

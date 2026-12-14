@@ -45,7 +45,10 @@ import {
   requireNote,
   sequenceInvalid,
 } from './hr-attendance-sequence.js';
-import { entitledAllowanceMinutes } from './hr-leave.helpers.js';
+import {
+  ACTIVE_LEAVE_STATUSES,
+  entitledAllowanceMinutes,
+} from './hr-leave.helpers.js';
 import { summarizeAttendanceDay } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
@@ -179,13 +182,22 @@ export class HrAttendanceService {
     endedAt: Date,
   ): Promise<string[]> {
     const openEntries = await tx.laborEntry.findMany({
-      where: { tenant_id: tenantId, employee_id: employeeId, ended_at: null },
+      where: {
+        tenant_id: tenantId,
+        employee_id: employeeId,
+        ended_at: null,
+        // a backdated punch must not stop entries that started after it
+        started_at: { lte: endedAt },
+      },
       select: { id: true, workshop_task_id: true },
     });
     for (const entry of openEntries) {
       await tx.laborEntry.updateMany({
         where: { id: entry.id, tenant_id: tenantId, ended_at: null },
-        data: { ended_at: endedAt, pause_reason: LaborPauseReason.OTHER },
+        data: {
+          ended_at: endedAt,
+          pause_reason: LaborPauseReason.OTHER,
+        },
       });
       await tx.workshopTask.updateMany({
         where: {
@@ -302,7 +314,7 @@ export class HrAttendanceService {
         where: {
           tenant_id: tenantId,
           employee_id: me.id,
-          status: 'BOOKED',
+          status: { in: ACTIVE_LEAVE_STATUSES },
           start_on: {
             gte: new Date(Date.UTC(currentYear, 0, 1)),
             lte: new Date(Date.UTC(currentYear, 11, 31)),
@@ -495,9 +507,11 @@ export class HrAttendanceService {
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
 
+    let stoppedTaskIds: string[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          stoppedTaskIds = [];
           if (!dto.occurredAt) {
             const lastEvent = await tx.attendanceEvent.findFirst({
               where: {
@@ -532,6 +546,18 @@ export class HrAttendanceService {
             throw sequenceInvalid(violation);
           }
 
+          // A backdated event with a later effective event does not change
+          // the current state, so running labor time must stay untouched.
+          const isLatest = !window.some((e) => e.occurredAt > occurredAt);
+          if (isLatest && STOPS_LABOR_TIME.includes(dto.type)) {
+            stoppedTaskIds = await this.closeOpenLaborEntries(
+              tx,
+              tenantId,
+              dto.employeeId,
+              occurredAt,
+            );
+          }
+
           return tx.attendanceEvent.create({
             data: {
               tenant_id: tenantId,
@@ -546,6 +572,14 @@ export class HrAttendanceService {
         { isolationLevel: 'Serializable' },
       ),
     );
+
+    for (const taskId of stoppedTaskIds) {
+      this.realtime.emitEntityUpdated(tenantId, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: taskId,
+      });
+    }
 
     const clock = await this.getClockForEmployee(
       dto.employeeId,

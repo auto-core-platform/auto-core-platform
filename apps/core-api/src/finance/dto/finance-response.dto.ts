@@ -1,11 +1,34 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class FinanceLegalEntityOptionDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class FinanceSettingsResponseDto {
   @ApiProperty()
   id!: string;
 
   @ApiProperty()
   fiscal_year_start_month!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Legal entity whose invoice number series and lock date this response carries.',
+  })
+  legal_entity_id!: string | null;
+
+  @ApiProperty({
+    type: [FinanceLegalEntityOptionDto],
+    description:
+      'Active legal entities to pick from; the picker is shown for two or more.',
+  })
+  legal_entities!: FinanceLegalEntityOptionDto[];
 
   @ApiProperty({ type: String, required: false, nullable: true })
   lock_date!: Date | null;

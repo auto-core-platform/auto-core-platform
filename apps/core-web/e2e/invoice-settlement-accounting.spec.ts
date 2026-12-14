@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
+import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 
 /** AUT-1603: ACCOUNTING sees the payment state on the invoice detail without 403 or console errors.
  * AUT-1353: roles without invoice.settlement.read (SALES) never request it. */
@@ -36,7 +37,7 @@ async function mockJson(page: Page, path: string, body: unknown) {
 }
 
 /** Opens the invoice detail with the given role and permissions; returns the flow errors and settlement requests. */
-async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES', permissions: string[], width = 1280) {
+async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE') {
   const errors: string[] = []
   const settlementRequests: string[] = []
   page.on('console', (message) => {
@@ -79,7 +80,7 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES', permissions
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
-    rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+    rksvMode,
     outstanding: '80.00',
     payment: null,
   })
@@ -115,15 +116,42 @@ test.describe('Invoice settlement as ACCOUNTING (AUT-1603)', () => {
 
 test.describe('Invoice settlement as SALES (AUT-1353)', () => {
   for (const width of [1280, 375]) {
-    test(`WHEN SALES opens an invoice at ${width}px THEN no settlement request is sent and there are no errors`, async ({ page }, testInfo) => {
-      const { errors, settlementRequests } = await openInvoice(page, 'SALES', ['invoice.read', 'customer.read', 'credit_note.read'], width)
+    test(`WHEN SALES opens an invoice at ${width}px THEN no settlement request is sent, the payment hint shows and there are no errors (AUT-1602)`, async ({ page }, testInfo) => {
+      const { errors, settlementRequests } = await openInvoice(page, 'SALES', ['invoice.read', 'invoice.issue', 'customer.read', 'credit_note.read'], width)
       await page.waitForLoadState('networkidle')
 
       expect(settlementRequests).toEqual([])
       await expect(page.getByText('Offen: € 80,00')).toHaveCount(0)
+      await expect(page.getByText('Zahlung durch Kassa/Admin')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Abrechnung erfassen' })).toHaveCount(0)
       expect(errors, 'console errors and failed API responses').toEqual([])
 
       await testInfo.attach(`aut-1353-sales-no-settlement-request-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
+test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN an admin opens an issued invoice with rksvMode OFF at ${width}px THEN the notice names the next step and links to the setting`, async ({ page }, testInfo) => {
+      const { errors } = await openInvoice(
+        page, 'ADMIN',
+        rolePermissions.ADMIN,
+        width, 'OFF',
+      )
+      await expect(page.getByText('Zahlung hier nicht erfassbar (Fiskalisierung aus)')).toBeVisible()
+      await expect(page.getByText('Über Bankabgleich verbuchen')).toBeVisible()
+      const link = page.getByRole('link', { name: 'Fiskalisierung aktivieren' })
+      await expect(link).toBeVisible()
+      await expect(link).toHaveAttribute('href', /legal-entities/)
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'console errors and failed API responses').toEqual([])
+
+      await testInfo.attach(`aut-1601-fiscal-off-admin-notice-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

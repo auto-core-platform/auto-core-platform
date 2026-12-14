@@ -43,7 +43,11 @@ export type CreditNoteLineSnapshot = {
   tax_rate: string;
   revenue_group_name: string | null;
   accounting_allocation: unknown;
+  /** Set on amount-only credit lines (price reduction); absent on quantity credits. */
+  credit_amount_net?: string;
 };
+
+const AMOUNT_CREDIT_LABEL = { de: 'Preisnachlass', en: 'Price reduction' };
 
 const moneyString = (value: Prisma.Decimal): string => value.toFixed(2);
 const quantityString = (value: Prisma.Decimal): string => value.toFixed(3);
@@ -331,7 +335,28 @@ export function buildCreditNoteLineSnapshot(input: {
   net: Prisma.Decimal;
   tax: Prisma.Decimal;
   gross: Prisma.Decimal;
+  /** Amount-only credit: the document line reads "<label>: <description>", 1 x net amount. */
+  isAmountCredit?: boolean;
+  language?: 'de' | 'en';
 }): CreditNoteLineSnapshot {
+  if (input.isAmountCredit) {
+    const label = AMOUNT_CREDIT_LABEL[input.language ?? 'de'];
+    return {
+      original_item_id: input.originalItemId,
+      description: `${label}: ${input.originalSnapshotItem.description}`,
+      quantity: quantityString(new Prisma.Decimal(1)),
+      unit_price: moneyString(input.net),
+      line_discount_type: null,
+      line_discount_value: null,
+      net: moneyString(input.net),
+      tax: moneyString(input.tax),
+      gross: moneyString(input.gross),
+      tax_rate: input.originalSnapshotItem.tax_rate,
+      revenue_group_name: input.originalSnapshotItem.revenue_group_name,
+      accounting_allocation: input.originalSnapshotItem.accounting_allocation,
+      credit_amount_net: moneyString(input.net),
+    };
+  }
   return {
     original_item_id: input.originalItemId,
     description: input.originalSnapshotItem.description,
