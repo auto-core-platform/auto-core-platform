@@ -3,6 +3,7 @@ import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-1549: a draft is deleted from its own "…" menu (touch) and from the list row, both with an app dialog. */
@@ -42,6 +43,7 @@ async function mockApi(page: Page, options: { rejectDelete?: boolean } = {}) {
     route.fulfill({ json: [] }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}`), (route) => route.fulfill({ json: VENDOR }))
+  await mockPurchaseInvoiceSummary(page)
   await mockCursorList(page, { path: '/api/purchase-invoices', rows })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${DRAFT_ID}`), async (route) => {
     const method = route.request().method()
