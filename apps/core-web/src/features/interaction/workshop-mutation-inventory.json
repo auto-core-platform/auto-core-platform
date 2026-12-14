@@ -66,6 +66,18 @@
       "serverConfirmedReason": "Linking a request to a catalog article reserves stock and re-prices the line; the server decides availability."
     },
     {
+      "operationId": "workshop.part-request.cancel",
+      "owningHook": "useCancelWorkshopPartRequest",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling an open part request is audited and may race a warehouse assignment; the server decides whether it was still open."
+    },
+    {
+      "operationId": "workshop.order.line.issue-part",
+      "owningHook": "useIssueWorkshopPartLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Issuing a staged part consumes reservations and books stock out on the ledger; the server decides what was staged."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",
@@ -245,6 +257,12 @@
       "owningHook": "useReceivePart",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Receiving books staged stock out of the job tote on the ledger; the server decides what was staged."
+    },
+    {
+      "operationId": "mechanic.task.part.cancel",
+      "owningHook": "useCancelPartRequest",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a part request is audited and may race a warehouse assignment; the server decides whether it was still open."
     },
     {
       "operationId": "mechanic.task.media.upload-policy",

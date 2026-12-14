@@ -1,5 +1,5 @@
 import { i18n } from '@/lib/i18n'
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { DETAIL_PREFETCH_GC_MS } from "@/lib/intent-prefetch";
 import {
   applyChecklistEdits,
@@ -485,40 +485,51 @@ export function useRequestPart() {
   });
 }
 
+type PartLineActionInput = { taskId: string; lineItemId: string };
+
 /** POST to a part-line action of the task (`receive`, `cancel`); the answer is the refreshed task detail. */
-function usePartLineAction(action: "receive" | "cancel", failedMessage: () => string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: [...mechanicQueueKeys.all, "task", "part", action],
-    mutationFn: async ({
-      taskId,
-      lineItemId,
-    }: {
-      taskId: string;
-      lineItemId: string;
-    }) => {
-      const response = await fetchWithAuth(
-        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts/${encodeURIComponent(lineItemId)}/${action}`,
-        { method: "POST" },
-      );
-      if (!response.ok) {
-        return throwHttpError(response, failedMessage());
-      }
-      return response.json() as Promise<MechanicTaskDetail>;
-    },
-    onSuccess: (detail, { taskId }) => {
-      queryClient.setQueryData(mechanicQueueKeys.taskDetail(taskId), detail);
-      void queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.queue() });
-    },
-  });
+async function postPartLineAction(
+  action: "receive" | "cancel",
+  { taskId, lineItemId }: PartLineActionInput,
+  failedMessage: string,
+) {
+  const response = await fetchWithAuth(
+    `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts/${encodeURIComponent(lineItemId)}/${action}`,
+    { method: "POST" },
+  );
+  if (!response.ok) {
+    return throwHttpError(response, failedMessage);
+  }
+  return response.json() as Promise<MechanicTaskDetail>;
+}
+
+function applyPartLineDetail(queryClient: QueryClient, taskId: string, detail: MechanicTaskDetail) {
+  queryClient.setQueryData(mechanicQueueKeys.taskDetail(taskId), detail);
+  void queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.queue() });
 }
 
 export function useCancelPartRequest() {
-  return usePartLineAction("cancel", () => i18n.t('workshop:partBlockers.cancelFailed'));
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "part", "cancel"],
+    mutationFn: (input: PartLineActionInput) =>
+      postPartLineAction("cancel", input, i18n.t('workshop:partBlockers.cancelFailed')),
+    onSuccess: (detail, { taskId }) => applyPartLineDetail(queryClient, taskId, detail),
+  });
 }
 
 export function useReceivePart() {
-  return usePartLineAction("receive", () => i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'));
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "part", "receive"],
+    mutationFn: (input: PartLineActionInput) =>
+      postPartLineAction(
+        "receive",
+        input,
+        i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'),
+      ),
+    onSuccess: (detail, { taskId }) => applyPartLineDetail(queryClient, taskId, detail),
+  });
 }
 
 export function useCreateMediaUploadPolicy() {

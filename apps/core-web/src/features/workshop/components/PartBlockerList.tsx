@@ -8,6 +8,9 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { partBlockerAction, partBlockerLabel, type PartBlockerLine } from '../part-blockers'
 
+/** Button-only action of the order line (no palette entry), so it is not part of the entity action registry. */
+const PART_LINE_ISSUE_ACTION_ID = 'workshopPartLine.issue'
+
 interface PartBlockerListProps {
   orderId: string
   taskId: string
@@ -51,7 +54,7 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
                 variant='outline'
                 className='min-h-11'
                 disabled={busy}
-                data-action-id={action === 'ISSUE' ? ENTITY_ACTION_IDS.workshopPartLineIssue : ENTITY_ACTION_IDS.workshopPartRequestCancel}
+                data-action-id={action === 'ISSUE' ? PART_LINE_ISSUE_ACTION_ID : ENTITY_ACTION_IDS.workshopPartRequestCancel}
                 aria-label={t(action === 'ISSUE' ? 'partBlockers.issueAria' : 'partBlockers.cancelAria', { label })}
                 onClick={() =>
                   void run(
