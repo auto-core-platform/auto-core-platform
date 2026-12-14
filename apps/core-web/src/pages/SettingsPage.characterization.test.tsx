@@ -171,8 +171,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
 
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
-      ...(tyreTile ? ['/settings/brands'] : []),
-      '/settings/employees',
+      ...(tyreTile ? ['/settings/brands', '/settings/employees'] : []),
       ...(tyreTile ? ['/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations', '/settings/tyre-storage'] : []),
       '/settings/finance',
       '/settings/revenue-groups',
