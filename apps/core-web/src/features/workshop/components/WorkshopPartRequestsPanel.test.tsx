@@ -140,6 +140,30 @@ describe('WorkshopPartRequestsPanel', () => {
     mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [], isError: false })
     const { container } = renderPanel()
     expect(container.textContent).toBe('')
-    expect(workshopApi.useWorkshopPartRequests).toHaveBeenCalledWith(false)
+    expect(workshopApi.useWorkshopPartRequests).toHaveBeenCalledWith(false, 'open')
+  })
+
+  it('shows requests cancelled within 7 days under the "Storniert" filter, without an assign button', () => {
+    const cancelled = { ...request, lineItemId: 'line-2', description: 'Dichtung', status: 'CANCELLED', cancelledAt: '2026-03-02T09:00:00.000Z' }
+    mocked(workshopApi.useWorkshopPartRequests).mockImplementation((_enabled: boolean, status: string) => ({
+      data: status === 'cancelled' ? [cancelled] : [request],
+      isError: false,
+    }))
+    renderPanel()
+    expect(screen.queryByText(/Dichtung/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: R.filter.cancelled }))
+    expect(screen.getByText(/WB-1009-BOS · Dichtung × 1/)).toBeInTheDocument()
+    expect(screen.getByText(/ · storniert /)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: R.assign })).not.toBeInTheDocument()
+  })
+
+  it('still shows the panel when only cancelled requests exist', () => {
+    const cancelled = { ...request, status: 'CANCELLED', cancelledAt: '2026-03-02T09:00:00.000Z' }
+    mocked(workshopApi.useWorkshopPartRequests).mockImplementation((_enabled: boolean, status: string) => ({
+      data: status === 'cancelled' ? [cancelled] : [],
+      isError: false,
+    }))
+    renderPanel()
+    expect(screen.getByText(/ · storniert /)).toBeInTheDocument()
   })
 })

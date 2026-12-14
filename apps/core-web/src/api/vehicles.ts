@@ -130,13 +130,19 @@ export function useEndVehicleParty(vehicleId: string) {
   })
 }
 
+/** The API sends 204 or an empty 200 body when no order is open: that means "no open order", never an error. */
+export function parseOpenPickerlOrderBody(body: string): OpenPickerlWorkshopOrder | null {
+  if (body.trim() === '') return null
+  return JSON.parse(body) as OpenPickerlWorkshopOrder | null
+}
+
 export function useOpenPickerlWorkshopOrder(vehicleId: string, enabled = true) {
   return useQuery<OpenPickerlWorkshopOrder | null>({
     queryKey: vehicleKeys.openPickerlOrder(vehicleId),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/vehicles/${encodeURIComponent(vehicleId)}/pickerl-open-order`)
       if (!response.ok) throw new Error('Failed to check for an open Pickerl order')
-      return response.json() as Promise<OpenPickerlWorkshopOrder | null>
+      return parseOpenPickerlOrderBody(await response.text())
     },
     enabled: Boolean(vehicleId) && enabled,
   })

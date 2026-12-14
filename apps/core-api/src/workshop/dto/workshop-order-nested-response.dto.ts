@@ -141,6 +141,14 @@ export class WorkshopTaskLineItemResponseDto {
   })
   partExecutionStatus?: WorkshopPartLineExecutionStatus | null;
 
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate.',
+  })
+  blocksCompletion?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   laborOperationId?: string | null;
 

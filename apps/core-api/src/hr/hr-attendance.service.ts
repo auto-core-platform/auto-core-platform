@@ -543,7 +543,10 @@ export class HrAttendanceService {
                 latest?.occurredAt,
               );
             }
-            throw sequenceInvalid(violation);
+            throw sequenceInvalid(
+              violation,
+              await this.getTenantTimezone(tenantId),
+            );
           }
 
           // A backdated event with a later effective event does not change

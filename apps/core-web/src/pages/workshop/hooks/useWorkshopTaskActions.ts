@@ -11,7 +11,7 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
-import { askFinishOrder, completesOrder } from '@/features/workshop/finish-order-gate'
+import { askFinishOrder, askTaskPartsBlocked, completesOrder, needsPartsBlockedDialog } from '@/features/workshop/finish-order-gate'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 
@@ -120,6 +120,12 @@ export function useWorkshopTaskActions({
 
   /** Checking off the last open task finishes the order: announce that first, nothing is sent until it is confirmed. */
   const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
+    // The server refuses a task with open parts: name them with their next step instead of sending the update.
+    // The last task shows them in the finish dialog, which then offers no "Fertigmelden".
+    if (!isLocked && needsPartsBlockedDialog(tasks, taskId, status)) {
+      await askTaskPartsBlocked({ ...order, tasks }, taskId)
+      return
+    }
     if (isLocked || reason !== undefined || !completesOrder(tasks, taskId, status)) {
       await sendTaskStatus(taskId, status, reason)
       return

@@ -114,9 +114,7 @@ describe('summarizeAttendanceDay', () => {
   });
 
   it('returns zeros for an empty day', () => {
-    expect(
-      summarizeAttendanceDay([], AFTER_DAY, DAY_START, DAY_END),
-    ).toEqual({
+    expect(summarizeAttendanceDay([], AFTER_DAY, DAY_START, DAY_END)).toEqual({
       workMinutes: 0,
       pauseMinutes: 0,
       doctorMinutes: 0,

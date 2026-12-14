@@ -1,0 +1,92 @@
+import {
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { WorkshopLineItemType } from '@prisma/client';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { LedgerService } from '../inventory/ledger.service.js';
+import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { writePartLineAudit } from './workshop-part-line-audit.js';
+import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
+import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+
+export const WORKSHOP_PART_NOT_STAGED = 'WORKSHOP_PART_NOT_STAGED';
+
+/**
+ * Back-office actions on a part line of a workshop order (AUT-2404, AUT-2506): issue (book the staged quantity out
+ * of the job tote, like the assigned mechanic's "received") and cancel an open free-text request. Picking in
+ * `/workshop/pick-list` only stages; the issue is what lifts the completion gate.
+ */
+@Injectable()
+export class WorkshopPartLineActionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+    private readonly ledger: LedgerService,
+  ) {}
+
+  async issue(orderId: string, taskId: string, lineItemId: string) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Issuing parts');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+
+    await this.prisma.$transaction(async (tx) => {
+      const line = await tx.workshopTaskLineItem.findFirst({
+        where: {
+          id: lineItemId,
+          tenant_id: tenantId,
+          type: WorkshopLineItemType.PART,
+          workshop_task_id: taskId,
+          workshop_task: {
+            workshop_order_id: orderId,
+            workshop_order: { site_id: siteId },
+          },
+        },
+        select: { id: true, description: true, part_execution_status: true },
+      });
+      if (!line) {
+        throw new NotFoundException(`Part line ${lineItemId} was not found`);
+      }
+      const total = await issueStagedLineQuantity(tx, {
+        tenantId,
+        siteId,
+        lineItemId: line.id,
+        ledger: this.ledger,
+        nothingStaged: () =>
+          new UnprocessableEntityException({
+            code: WORKSHOP_PART_NOT_STAGED,
+            message: 'No staged parts to issue for this line.',
+          }),
+      });
+      await writePartLineAudit(tx, {
+        tenantId,
+        lineId: line.id,
+        label: line.description,
+        source: 'workshop-part-issue',
+        before: {
+          part_execution_status: line.part_execution_status,
+          quantity_staged: total.toNumber(),
+        },
+        after: { part_execution_status: 'CONSUMED' },
+      });
+    });
+  }
+
+  async cancelRequest(lineItemId: string): Promise<void> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Cancelling part requests');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    await this.prisma.$transaction((tx) =>
+      cancelOpenPartRequest(tx, {
+        tenantId,
+        siteId,
+        lineItemId,
+        source: 'workshop-part-request-cancel',
+      }),
+    );
+  }
+}
