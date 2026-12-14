@@ -127,9 +127,9 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vehicleStock} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockReports} element={<RequirePermission anyOf={['vehicle_stock.report.read']}><Lazy.VehicleStockReportsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseNew} element={<RequirePermission anyOf={['vehicle_purchase.create']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<Lazy.VehiclePurchasePage />} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<RequirePermission anyOf={['vehicle_purchase.read']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockSaleNew} element={<RequirePermission anyOf={['vehicle_sale.create']}><Lazy.VehicleSalePage /></RequirePermission>} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockSaleDetail} element={<Lazy.VehicleSalePage />} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockSaleDetail} element={<RequirePermission anyOf={['vehicle_sale.read']}><Lazy.VehicleSalePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockListing} element={<RequirePermission anyOf={['vehicle_stock.listing.read']}><Lazy.VehicleListingEditorPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockDetail} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockDetail /></RequirePermission>} />
               </Route>
