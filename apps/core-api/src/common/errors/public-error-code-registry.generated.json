@@ -2797,6 +2797,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
       "params": []

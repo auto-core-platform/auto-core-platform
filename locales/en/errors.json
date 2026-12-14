@@ -666,6 +666,7 @@
     "PURCHASE_INVOICE_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "The quantity of a line with a purchase order item must be greater than 0.",
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": "The VAT rate must be one of 0, 10, 13 or 20 percent.",
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": "For intra-community, reverse charge and third-country purchases the VAT rate must be 0%.",
     "PURCHASE_INVOICE_TOTAL_MISMATCH": "The total differs from the document amount. Please confirm.",
     "PURCHASE_INVOICE_TOTAL_TOO_LARGE": "Total too high (max. {{max}}).",
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": "The unit price must not be negative.",
