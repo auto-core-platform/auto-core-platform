@@ -608,7 +608,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     acknowledged,
     signedByName,
     hasSignature: hasSignatureInkOrMedia(signatureInk, signatureMediaId),
-  })
+  }, completeCheckIn.isPending)
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -838,13 +838,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                 type="button"
                 className="min-h-11"
                 data-testid="check-in-complete"
-                disabled={completeCheckIn.isPending || completeState.blocked}
+                disabled={completeState.disabled}
                 aria-describedby={disabledReasonDescribedBy('check-in-complete-reason', completeState.reason)}
                 onClick={() => void handleComplete()}
               >
-                {completeCheckIn.isPending
-                  ? t('checkIn.complete.pending')
-                  : t('checkIn.complete.action')}
+                {completeState.label}
               </Button>
               <DisabledReason id="check-in-complete-reason" reason={completeState.reason} />
             </div>
