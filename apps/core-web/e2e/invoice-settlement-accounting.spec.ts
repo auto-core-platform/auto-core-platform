@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
+import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 
 /** AUT-1603: ACCOUNTING sees the payment state on the invoice detail without 403 or console errors.
  * AUT-1353: roles without invoice.settlement.read (SALES) never request it. */
@@ -136,12 +137,12 @@ test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
     test(`WHEN an admin opens an issued invoice with rksvMode OFF at ${width}px THEN the notice names the next step and links to the setting`, async ({ page }, testInfo) => {
       const { errors } = await openInvoice(
         page, 'ADMIN',
-        ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read', 'invoice.settlement.record', 'member.update'],
+        rolePermissions.ADMIN,
         width, 'OFF',
       )
-      await expect(page.getByText('Zahlung hier nicht erfassbar: Fiskalische Abrechnung deaktiviert.')).toBeVisible()
-      await expect(page.getByText(/Bankabgleich verbuchen/)).toBeVisible()
-      const link = page.getByRole('link', { name: 'Einstellung öffnen' })
+      await expect(page.getByText('Zahlung hier nicht erfassbar (Fiskalisierung aus)')).toBeVisible()
+      await expect(page.getByText('Über Bankabgleich verbuchen')).toBeVisible()
+      const link = page.getByRole('link', { name: 'Fiskalisierung aktivieren' })
       await expect(link).toBeVisible()
       await expect(link).toHaveAttribute('href', /legal-entities/)
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)

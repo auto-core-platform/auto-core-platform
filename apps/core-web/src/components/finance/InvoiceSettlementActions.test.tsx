@@ -35,16 +35,31 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     expect(screen.getByText(deFinance.settlement.fiscalOffNext)).toBeInTheDocument()
   })
 
-  it('AUT-1601: links admins to the legal entity setting', () => {
+  it('AUT-1601: links ADMIN to the legal entity setting', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} /></MemoryRouter>)
 
     const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffSettings })
     expect(link.getAttribute('href')).toContain('legal-entities')
+  })
+
+  it('AUT-1601: shows no settings link without member.update', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    const base = accessForRole('ADMIN')
+    const permissions = new Set(base.permissions)
+    permissions.delete('member.update')
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={{ ...base, permissions }} /></MemoryRouter>)
+
+    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('renders nothing for read-only roles while fiscal settlement is off', () => {
