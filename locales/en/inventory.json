@@ -404,7 +404,8 @@
       "finish": "My count done",
       "post": "Post",
       "cancel": "Void count",
-      "print": "Print count sheet"
+      "print": "Print count sheet",
+      "export": "Export count report"
     },
     "detail": {
       "back": "Back to stocktakes",
@@ -560,6 +561,24 @@
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
       "hintLabel": "Void hint"
+    },
+    "export": {
+      "csv": {
+        "location": "Bin",
+        "sku": "SKU",
+        "item": "Item",
+        "expected": "Expected",
+        "counted": "Counted",
+        "difference": "Difference",
+        "unitValue": "Unit value (€)",
+        "differenceValue": "Difference value (€)",
+        "source": "Value source",
+        "counter": "Counter",
+        "countedAt": "Time",
+        "plus": "Total plus",
+        "minus": "Total minus",
+        "balance": "Balance"
+      }
     },
     "summary": {
       "surplus": "Surplus",

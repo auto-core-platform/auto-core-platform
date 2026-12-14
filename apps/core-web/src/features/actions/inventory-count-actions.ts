@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, CheckCheck, ClipboardCheck, Play, Plus, Printer, RotateCcw } from 'lucide-react'
+import { Ban, Check, CheckCheck, ClipboardCheck, Download, Play, Plus, Printer, RotateCcw } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
@@ -32,6 +32,7 @@ export type InventoryCountDetailContext = {
   openPost: () => void
   openCancel: () => void
   print: () => void
+  exportProtocol: () => void
 }
 
 /** Before review: a counter (`stock.count`) may cancel. A completed count waits for `stock.adjust` (server checks again). */
@@ -86,6 +87,15 @@ export function createInventoryCountDetailActions(
       isAllowed: (access) => can(access, 'stock.count'),
       isEnabled: (count) => count.lines.length > 0,
       run: (_count, context) => context.print(),
+    },
+    {
+      id: ENTITY_ACTION_IDS.inventoryCountExport,
+      kind: 'run',
+      label: t('inventoryCounts.actions.export'),
+      icon: Download,
+      isAllowed: (access) => can(access, 'stock.count.read'),
+      isEnabled: (count) => (count.status === 'COMPLETED' || count.status === 'POSTED') && count.lines.length > 0,
+      run: (_count, context) => context.exportProtocol(),
     },
     {
       ...CANCEL_ACTION,

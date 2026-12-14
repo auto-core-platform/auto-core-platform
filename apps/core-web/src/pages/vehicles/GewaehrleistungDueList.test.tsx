@@ -375,3 +375,54 @@ describe('GewaehrleistungDueList site scope (AUT-1781)', () => {
     }
   })
 })
+
+describe('row actions (AUT-1768)', () => {
+  const row = (id: string, customer: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    id,
+    customer_id: 'cust-1',
+    handed_over_at: '2026-08-01T00:00:00.000Z',
+    gewaehrleistung_ends_on: '2026-12-16',
+    presumption_ends_on: null,
+    phone_consent_allowed: true,
+    customer: { company_name: 'Example GmbH', first_name: '', last_name: '', ...customer },
+    vehicle: { id: `vehicle-${id}`, plate: `W-${id}`, make: 'Example', model: 'Car', year: 2020 },
+    follow_up: null,
+    work_order: null,
+    ...extra,
+  })
+  const renderRows = (rows: unknown[]) => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+    return render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+  }
+  const openMenu = async () => {
+    const trigger = (await screen.findAllByRole('button', { name: /Aktionen für/ }))[0]
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
+  }
+
+  it('offers plan, call and open customer for a row with phone', async () => {
+    renderRows([row('a', { phone: '+43 1 234' })])
+    await openMenu()
+    expect(await screen.findByRole('menuitem', { name: 'Termin planen' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Anrufen' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Kunde öffnen' })).toBeInTheDocument()
+  })
+
+  it.each([
+    { name: 'no phone number', customer: { phone: '' }, extra: {} },
+    { name: 'no phone consent', customer: { phone: '+43 1 234' }, extra: { phone_consent_allowed: false } },
+  ])('hides call with $name', async ({ customer, extra }) => {
+    renderRows([row('a', customer, extra)])
+    await openMenu()
+    await screen.findByRole('menuitem', { name: 'Termin planen' })
+    expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).not.toBeInTheDocument()
+  })
+})
