@@ -102,6 +102,25 @@ export class RevenueGroupResponseDto {
   margin_rule_count!: number;
 }
 
+export class RevenueGroupWarningDto {
+  @ApiProperty({ example: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE' })
+  code!: string;
+
+  @ApiProperty({ example: 'account_number' })
+  field!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Groups that use the same account with another tax rate',
+  })
+  group_names!: string[];
+}
+
+export class RevenueGroupCreatedResponseDto extends RevenueGroupResponseDto {
+  @ApiProperty({ type: [RevenueGroupWarningDto] })
+  warnings!: RevenueGroupWarningDto[];
+}
+
 export class RevenueAnalyticsSliceDto {
   @ApiProperty()
   name!: string;

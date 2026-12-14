@@ -22,7 +22,13 @@ import {
   INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
   withNormalizedInvoicePrefix,
 } from './finance-invoice-prefix.helpers.js';
+import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
+import {
+  REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE,
+  REVENUE_GROUP_TAX_RATE_INVALID,
+  allowedRevenueGroupTaxRates,
+} from './revenue-group.rules.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
   REVENUE_GROUP_COUNTS,
@@ -480,6 +486,7 @@ export class FinanceService {
 
   async createRevenueGroup(data: CreateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
+    await this.assertRevenueGroupTaxRateAllowed(tenantId, data.tax_rate);
     const taken = () =>
       new ConflictException({ code: 'REVENUE_GROUP_NAME_TAKEN' });
     const existing = await this.prisma.revenueGroup.findFirst({
@@ -504,7 +511,13 @@ export class FinanceService {
           include: REVENUE_GROUP_COUNTS,
         });
       });
-      return toRevenueGroupResponse(created);
+      return {
+        ...toRevenueGroupResponse(created),
+        warnings: await this.revenueGroupSharedAccountWarnings(
+          tenantId,
+          created,
+        ),
+      };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -514,6 +527,54 @@ export class FinanceService {
       }
       throw error;
     }
+  }
+
+  /** Rejects a rate outside the VAT rates of the countries the tenant has legal entities in. */
+  private async assertRevenueGroupTaxRateAllowed(
+    tenantId: string,
+    taxRate: number,
+  ) {
+    const entities = await this.prisma.legalEntity.findMany({
+      where: { tenant_id: tenantId },
+      select: { country_iso: true },
+    });
+    const allowed = allowedRevenueGroupTaxRates(
+      entities.map((entity) => entity.country_iso),
+    );
+    if (allowed.includes(taxRate)) return;
+    throw new BadRequestException({
+      code: REVENUE_GROUP_TAX_RATE_INVALID,
+      message: `tax_rate must be one of ${allowed.join(', ')}`,
+      field_issues: [
+        { field: 'tax_rate', code: REVENUE_GROUP_TAX_RATE_INVALID },
+      ],
+      allowed_tax_rates: allowed,
+    });
+  }
+
+  /** Same account with a different rate is allowed (one tax code per line); the client only gets a warning. */
+  private async revenueGroupSharedAccountWarnings(
+    tenantId: string,
+    created: { id: number; account_number: string; tax_rate: Prisma.Decimal },
+  ): Promise<RevenueGroupWarning[]> {
+    const others = await this.prisma.revenueGroup.findMany({
+      where: {
+        tenant_id: tenantId,
+        account_number: created.account_number,
+        id: { not: created.id },
+        tax_rate: { not: created.tax_rate },
+      },
+      select: { name: true },
+      orderBy: { id: 'asc' },
+    });
+    if (others.length === 0) return [];
+    return [
+      {
+        code: REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE,
+        field: 'account_number',
+        group_names: others.map((group) => group.name),
+      },
+    ];
   }
 
   async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {

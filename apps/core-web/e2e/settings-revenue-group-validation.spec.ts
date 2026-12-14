@@ -70,5 +70,39 @@ for (const width of [375, 1280] as const) {
       expect(errors).toEqual([])
       await testInfo.attach(`revenue-group-account-in-use-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+    test('account number with letters shows the field message and sends nothing (AUT-2277)', async ({ page }, testInfo) => {
+      const { posted, errors } = await open(page, () => json(createMockRevenueGroup({ id: 2 }), 201))
+      await page.getByLabel(dlg.name).fill('Reifen')
+      await page.getByLabel(dlg.accountNumber).fill('ABC%_')
+      await expect(page.getByRole('alert').filter({ hasText: deErrors.codes.ACCOUNTING_ACCOUNT_NUMBER_INVALID })).toHaveCount(1)
+      await page.getByRole('button', { name: dlg.create, exact: true }).click()
+      expect(posted).toHaveLength(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`revenue-group-account-invalid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('API tax rate error shows the field message at the rate (AUT-2277)', async ({ page }, testInfo) => {
+      const { errors } = await open(page, () =>
+        json({ statusCode: 400, code: 'REVENUE_GROUP_TAX_RATE_INVALID', field_issues: [{ field: 'tax_rate', code: 'REVENUE_GROUP_TAX_RATE_INVALID' }] }, 400),
+      )
+      await page.getByLabel(dlg.name).fill('Reifen')
+      await page.getByLabel(dlg.accountNumber).fill('4110')
+      await page.getByRole('button', { name: dlg.create, exact: true }).click()
+      await expect(page.getByRole('alert')).toHaveText(deErrors.codes.REVENUE_GROUP_TAX_RATE_INVALID)
+      expect(errors).toEqual(['POST 400'])
+      await testInfo.attach(`revenue-group-tax-rate-invalid-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('same account with another rate is created and shows a warning (AUT-2277)', async ({ page }, testInfo) => {
+      const warning = { code: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE', field: 'account_number', group_names: ['Teile'] }
+      const { posted, errors } = await open(page, () => json({ ...createMockRevenueGroup({ id: 2 }), warnings: [warning] }, 201))
+      await page.getByLabel(dlg.name).fill('Reifen 10')
+      await page.getByLabel(dlg.accountNumber).fill('4000')
+      await page.getByRole('button', { name: dlg.create, exact: true }).click()
+      await expect.poll(() => posted.length).toBe(1)
+      await expect(page.getByText(deSettings.revenueGroups.toast.accountShared.replace('{{names}}', 'Teile'))).toBeVisible()
+      expect(errors).toEqual([])
+      await testInfo.attach(`revenue-group-account-shared-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 }

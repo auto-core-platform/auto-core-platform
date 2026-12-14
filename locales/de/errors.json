@@ -4,6 +4,7 @@
     "requestTimeout": "Der Server antwortet nicht. Bitte erneut versuchen."
   },
   "codes": {
+    "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",
     "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
     "ACTIVE_SITE_REQUIRED": "Für diese Sitzung ist kein Standort ausgewählt. Bitte wählen Sie oben einen Standort aus.",
@@ -725,6 +726,7 @@
     "REVENUE_GROUP_FIELD_BLANK": "Das Feld darf nicht leer sein.",
     "REVENUE_GROUP_FIELD_TOO_LONG": "Der Wert ist zu lang.",
     "REVENUE_GROUP_NAME_TAKEN": "Name bereits vergeben.",
+    "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz nicht zulässig. Erlaubt sind nur die Sätze Ihrer Länder (AT: 0/10/13/20, DE: 0/7/19).",
     "REVENUE_GROUP_VALIDATION_FAILED": "Einige Felder sind ungültig.",
     "REVIEW_REQUIRED": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
     "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",

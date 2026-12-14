@@ -1,7 +1,9 @@
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, Matches } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import {
+  REVENUE_GROUP_ACCOUNT_FORMAT_ISSUE,
   REVENUE_GROUP_ACCOUNT_NUMBER_MAX_LENGTH,
   REVENUE_GROUP_NAME_MAX_LENGTH,
   REVENUE_GROUP_TEXT_ERROR_CODES,
@@ -23,6 +25,10 @@ export class UpdateRevenueGroupDto {
     REVENUE_GROUP_ACCOUNT_NUMBER_MAX_LENGTH,
     REVENUE_GROUP_TEXT_ERROR_CODES,
   )
+  @Matches(ACCOUNT_NUMBER_PATTERN, {
+    message: 'account_number must be 1 to 9 digits',
+    context: REVENUE_GROUP_ACCOUNT_FORMAT_ISSUE,
+  })
   account_number?: string;
 
   @ApiPropertyOptional()

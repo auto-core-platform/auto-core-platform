@@ -12619,6 +12619,27 @@ export interface components {
             account_number: string;
             is_default?: boolean;
         };
+        RevenueGroupWarningDto: {
+            /** @example REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE */
+            code: string;
+            /** @example account_number */
+            field: string;
+            /** @description Groups that use the same account with another tax rate */
+            group_names: string[];
+        };
+        RevenueGroupCreatedResponseDto: {
+            id: number;
+            name: string;
+            tax_rate: number;
+            account_number: string;
+            is_default: boolean;
+            is_active: boolean;
+            /** @description Articles assigned to this group */
+            catalog_item_count: number;
+            /** @description Margin rules that use this group */
+            margin_rule_count: number;
+            warnings: components["schemas"]["RevenueGroupWarningDto"][];
+        };
         UpdateRevenueGroupDto: {
             name?: string;
             account_number?: string;
@@ -26792,7 +26813,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                    "application/json": components["schemas"]["RevenueGroupCreatedResponseDto"];
                 };
             };
         };

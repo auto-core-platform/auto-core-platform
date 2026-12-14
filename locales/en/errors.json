@@ -4,6 +4,7 @@
     "requestTimeout": "The server is not responding. Please try again."
   },
   "codes": {
+    "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Invalid account. Digits only, 1 to 9 characters.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Accounting mapping is incomplete.",
     "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) is not yet available in this environment.",
     "ACTIVE_SITE_REQUIRED": "No active site is set for this session. Use GET /api/me/sites then PATCH /api/me/active-site to select a site.",
@@ -725,6 +726,7 @@
     "REVENUE_GROUP_FIELD_BLANK": "The field must not be blank.",
     "REVENUE_GROUP_FIELD_TOO_LONG": "The value is too long.",
     "REVENUE_GROUP_NAME_TAKEN": "Name already taken.",
+    "REVENUE_GROUP_TAX_RATE_INVALID": "Tax rate not allowed. Only the rates of your countries are valid (AT: 0/10/13/20, DE: 0/7/19).",
     "REVENUE_GROUP_VALIDATION_FAILED": "Some fields are invalid.",
     "REVIEW_REQUIRED": "The preview expired or changed. Please review again.",
     "RRP_MISSING_FOR_MARGIN_RULE": "The recommended retail price is missing for the price calculation. Enter it or set a markup.",

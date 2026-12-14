@@ -7371,7 +7371,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RevenueGroupResponseDto"
+                  "$ref": "#/components/schemas/RevenueGroupCreatedResponseDto"
                 }
               }
             }
@@ -41451,6 +41451,79 @@
           "name",
           "tax_rate",
           "account_number"
+        ]
+      },
+      "RevenueGroupWarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE"
+          },
+          "field": {
+            "type": "string",
+            "example": "account_number"
+          },
+          "group_names": {
+            "description": "Groups that use the same account with another tax rate",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "field",
+          "group_names"
+        ]
+      },
+      "RevenueGroupCreatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tax_rate": {
+            "type": "number"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "catalog_item_count": {
+            "type": "number",
+            "description": "Articles assigned to this group"
+          },
+          "margin_rule_count": {
+            "type": "number",
+            "description": "Margin rules that use this group"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueGroupWarningDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tax_rate",
+          "account_number",
+          "is_default",
+          "is_active",
+          "catalog_item_count",
+          "margin_rule_count",
+          "warnings"
         ]
       },
       "UpdateRevenueGroupDto": {
