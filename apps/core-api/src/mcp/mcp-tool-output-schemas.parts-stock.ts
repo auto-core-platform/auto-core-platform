@@ -5,6 +5,7 @@ import {
   VehicleStockStatus,
 } from '@prisma/client';
 import { z } from 'zod';
+import { INVENTORY_UNITS } from '../inventory/inventory-unit.js';
 import { MCP_CATALOG_ITEM_TYPES } from './mcp-catalog-read.mapper.js';
 import {
   idString,
@@ -77,7 +78,8 @@ const searchPartsInventoryRow = z.object({
   brand_id: z.number().int().nullable(),
   price: z.number(),
   status: z.enum(['IN_STOCK', 'OUT_OF_STOCK', 'SUPERSEDED']),
-  quantity_available: z.number().int(),
+  quantity_available: z.number(),
+  unit: z.enum(INVENTORY_UNITS),
   warehouse_location: z.string().nullable(),
   ...stockBinSummaryFields,
 });
