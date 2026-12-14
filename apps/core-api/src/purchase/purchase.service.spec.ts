@@ -340,8 +340,10 @@ describe('PurchaseService', () => {
         { id: 'loc1', type: 'warehouse' },
       ]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue({
-        id: 'loc1',
-        type: 'warehouse',
+        id: 'bin1',
+        type: 'bin',
+        parent_id: 'loc1',
+        deletedAt: null,
       });
       mockPrismaService.purchaseOrderItem.updateMany.mockResolvedValue({
         count: 1,
@@ -366,7 +368,7 @@ describe('PurchaseService', () => {
         [
           expect.objectContaining({
             itemId: 'item1',
-            locationId: 'loc1',
+            locationId: 'bin1',
             quantity: new Decimal(5),
             type: TransactionType.PURCHASE_RECEIPT,
             costBasis: 50,
@@ -398,8 +400,10 @@ describe('PurchaseService', () => {
         { id: 'loc1', type: 'warehouse' },
       ]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue({
-        id: 'loc1',
-        type: 'warehouse',
+        id: 'bin1',
+        type: 'bin',
+        parent_id: 'loc1',
+        deletedAt: null,
       });
       mockPrismaService.purchaseOrderItem.updateMany.mockResolvedValue({
         count: 0,

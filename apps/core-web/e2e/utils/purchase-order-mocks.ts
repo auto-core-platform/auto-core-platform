@@ -48,13 +48,14 @@ export async function mockPurchaseOrder(
     route.fulfill({ json: [] }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/items/item-1`), async (route) => {
-    const body = JSON.parse(route.request().postData() || "{}") as { unitCost?: number };
+    const body = JSON.parse(route.request().postData() || "{}") as { unitCost?: number; quantity?: number };
     writes.push(body);
     if (opts.patchStatus && opts.patchStatus >= 400) {
       await route.fulfill({ status: opts.patchStatus, json: { message: "locked" } });
       return;
     }
     if (body.unitCost !== undefined) Object.assign(order.items[0], { unit_cost: body.unitCost });
+    if (body.quantity !== undefined) Object.assign(order.items[0], { quantity: body.quantity });
     await route.fulfill({ json: order });
   });
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), (route) =>

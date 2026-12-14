@@ -52,6 +52,7 @@ vi.mock('@/components/settings/useSettingsSetupStatus', () => ({
 }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: () => ({ data: undefined }) }))
 vi.mock('@/api/tyre-storage', () => ({
   useDueTyreSets: vi.fn(),
   useTyreSet: vi.fn(),
@@ -527,7 +528,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
       isLoading: false,
     } as never)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
     expect(document.body.textContent).not.toMatch(/settlement\.fiscalOff/)
     expect(await screen.findByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
   })

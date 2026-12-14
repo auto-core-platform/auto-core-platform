@@ -31,6 +31,7 @@ import {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewResponseDto,
   LeaveRequestResponseDto,
@@ -39,6 +40,7 @@ import {
   QueryHrLeaveDto,
   QueryLeavePreviewDto,
   QueryMyLeaveDto,
+  RejectLeaveDto,
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import {
@@ -200,6 +202,54 @@ export class HrController {
     @Body() dto: CreateEmployeeLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.createEmployeeLeave(dto);
+  }
+
+  @Get('leave/settings')
+  @ApiOperation({ summary: 'Leave approval setting of the tenant' })
+  @ApiResponse({ status: 200, type: LeaveSettingsDto })
+  async getLeaveSettings(): Promise<LeaveSettingsDto> {
+    return this.leave.getLeaveSettings();
+  }
+
+  @Patch('leave/settings')
+  @ApiOperation({
+    summary: 'Set whether self-booked leave needs approval (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeaveSettingsDto })
+  async updateLeaveSettings(
+    @Body() dto: LeaveSettingsDto,
+  ): Promise<LeaveSettingsDto> {
+    return this.leave.updateLeaveSettings(dto);
+  }
+
+  @Get('leave/pending')
+  @ApiOperation({ summary: 'Open leave requests (OWNER/ADMIN only)' })
+  @ApiResponse({ status: 200, type: [LeaveRequestResponseDto] })
+  async listPendingLeave(): Promise<LeaveRequestResponseDto[]> {
+    return this.leave.listPendingLeave();
+  }
+
+  @Post('leave/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve an open leave request (OWNER/ADMIN only)' })
+  @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
+  async approveLeave(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<LeaveRequestResponseDto> {
+    return this.leave.approveLeave(id);
+  }
+
+  @Post('leave/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reject an open leave request with a reason (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
+  async rejectLeave(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
+    return this.leave.rejectLeave(id, dto);
   }
 
   @Post('leave/:id/cancel')

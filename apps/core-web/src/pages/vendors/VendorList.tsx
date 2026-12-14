@@ -8,6 +8,8 @@ import { normalizeApiError } from '@/api/api-error'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useBrands } from '@/api/brands'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { VENDOR_BRAND_FILTER_FIELD, useVendorListState } from '@/api/vendor-list'
 import { vendorDeleteErrorMessage } from './vendor-delete-error'
 import { VendorDialog } from './VendorDialog'
@@ -161,7 +163,8 @@ export default function VendorList() {
     const pending = useVendorPendingCreate(data, list.dataUpdatedAt)
     const hasPendingRows = pending.rows.length !== data.length
     const { data: payables, error: payablesError } = useVendorPayablesByVendor()
-    const brands = useBrands()
+    // ACCOUNTING holds no brand.read (AUT-2138): no brand request, the brand filter stays empty.
+    const brands = useBrands(undefined, { enabled: can(useAccess(), 'brand.read') })
     const brandOptions = useMemo(
         () => (brands.data ?? []).map((brand) => ({ value: String(brand.id), label: brand.name })),
         [brands.data],
@@ -202,6 +205,7 @@ export default function VendorList() {
                 }
                 searchColumn="name"
                 searchPlaceholder={t('vendors.list.searchPlaceholder')}
+                suggestionType="vendor"
                 rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}
                 {...tableState}
             />

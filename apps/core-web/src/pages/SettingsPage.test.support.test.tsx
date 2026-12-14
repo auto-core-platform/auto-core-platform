@@ -243,6 +243,10 @@ vi.mock('@/components/labor/LaborPackagesSection', () => ({
   LaborPackagesSection: () => <div>Labor packages content</div>,
 }))
 
+vi.mock('@/components/settings/WorkshopKpiTargetsCard', () => ({
+  WorkshopKpiTargetsCard: () => null,
+}))
+
 vi.mock('@/components/settings/EmployeeSettingsTab', () => ({
   EmployeeSettingsTab: () => <div>Employees tab content</div>,
 }))

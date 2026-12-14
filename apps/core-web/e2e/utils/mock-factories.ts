@@ -539,6 +539,7 @@ export const createMockLaborOperation = (
 type MockFinanceSettings = {
   id: number;
   fiscal_year_start_month: number;
+  legal_entity_id: string | null;
   lock_date: string | null;
   invoice_prefix: string;
   next_invoice_number: number;
@@ -549,6 +550,7 @@ export const createMockFinanceSettings = (
 ): MockFinanceSettings => ({
   id: 1,
   fiscal_year_start_month: 1,
+  legal_entity_id: null,
   lock_date: null,
   invoice_prefix: 'INV-',
   next_invoice_number: 1000,
@@ -937,6 +939,9 @@ type MockCreditNote = {
   }>;
   remainingLines: Array<{
     originalItemId: string;
+    originalQuantity?: string;
+    originalNet?: string;
+    originalTax?: string;
     remainingQuantity: string;
     remainingNet: string;
     remainingTax: string;
@@ -988,6 +993,9 @@ export const createMockInvoiceCreditContext = (
   remainingLines: overrides.remainingLines ?? [
     {
       originalItemId: 'invoice-item-1',
+      originalQuantity: '2.000',
+      originalNet: '100.00',
+      originalTax: '20.00',
       remainingQuantity: '2.000',
       remainingNet: '100.00',
       remainingTax: '20.00',
