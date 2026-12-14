@@ -38,8 +38,17 @@ import { useLeaveBookedToast } from './useLeaveBookedToast'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
+import {
+  BOOKABLE_LEAVE_TYPES,
+  DEFAULT_LEAVE_TYPE,
+  type BookableLeaveType,
+  deductsLeave,
+  leaveTypeClass,
+  leaveTypeLabelKey,
+} from './leave-type'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 
 function hrT(key: string): string {
   const t = i18n.getFixedT(i18n.language, 'hr') as (k: string) => string
@@ -78,6 +87,7 @@ type LeaveFormState = {
   startOn: string
   endOn: string
   note: string
+  leaveType: BookableLeaveType
 }
 
 function getToday(timezone: string): string {
@@ -104,6 +114,7 @@ function getInitialFormState(
     startOn,
     endOn: initialEndOn && initialEndOn >= startOn ? initialEndOn : startOn,
     note: '',
+    leaveType: DEFAULT_LEAVE_TYPE,
   }
 }
 
@@ -186,7 +197,15 @@ function LeaveBookingDetails({
     <div className='space-y-5' data-testid='leave-booking-details'>
       <div className='space-y-1'>
         <p className='text-sm font-medium text-foreground'>{employeeName}</p>
-        <LeaveStatusBadge status={booking.status} />
+        <div className='flex flex-wrap items-center gap-2'>
+          <LeaveStatusBadge status={booking.status} />
+          <span
+            data-testid='leave-booking-type'
+            className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', leaveTypeClass(booking.leaveType))}
+          >
+            {t(leaveTypeLabelKey(booking.leaveType))}
+          </span>
+        </div>
       </div>
       <dl className='grid gap-4 sm:grid-cols-2'>
         <div>
@@ -197,19 +216,23 @@ function LeaveBookingDetails({
           <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.end')}</dt>
           <dd className='text-sm'>{formatIsoDateOnly(booking.endOn)}</dd>
         </div>
-        <div>
-          <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.chargedDays')}</dt>
-          <dd className='text-sm'>
-            <LeaveMinutesSummary
-              minutes={booking.minutesCharged}
-              avgMinutesPerWorkday={avgMinutesPerWorkday}
-            />
-          </dd>
-        </div>
-        <div>
-          <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.note')}</dt>
-          <dd className='text-sm'>{booking.note || i18n.t('common:placeholders.missing')}</dd>
-        </div>
+        {deductsLeave(booking.leaveType) ? (
+          <div>
+            <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.chargedDays')}</dt>
+            <dd className='text-sm'>
+              <LeaveMinutesSummary
+                minutes={booking.minutesCharged}
+                avgMinutesPerWorkday={avgMinutesPerWorkday}
+              />
+            </dd>
+          </div>
+        ) : null}
+        {booking.leaveType === 'ABSENT' ? null : (
+          <div>
+            <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.note')}</dt>
+            <dd className='text-sm'>{booking.note || i18n.t('common:placeholders.missing')}</dd>
+          </div>
+        )}
         {booking.cancelReason ? (
           <div>
             <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.cancelReason')}</dt>
@@ -260,6 +283,40 @@ function LeaveBookingView({
         </>
       )}
     </>
+  )
+}
+
+function LeaveTypeField({
+  value,
+  onChange,
+  t,
+}: {
+  value: BookableLeaveType
+  onChange: (value: BookableLeaveType) => void
+  t: TFunction<'hr'>
+}) {
+  return (
+    <div className='space-y-2'>
+      <Label htmlFor='leave-type'>{t('leave.bookingSheet.type')}</Label>
+      <select
+        id='leave-type'
+        className='flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:h-10 md:text-sm'
+        value={value}
+        aria-describedby={deductsLeave(value) ? undefined : 'leave-type-hint'}
+        onChange={(event) => onChange(event.target.value as BookableLeaveType)}
+      >
+        {BOOKABLE_LEAVE_TYPES.map((type) => (
+          <option key={type} value={type}>
+            {t(leaveTypeLabelKey(type))}
+          </option>
+        ))}
+      </select>
+      {deductsLeave(value) ? null : (
+        <p id='leave-type-hint' className='text-sm text-muted-foreground'>
+          {t('leave.bookingSheet.typeNoDeduction')}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -329,7 +386,7 @@ function useLeaveSubmit({
   const book = async (): Promise<LeaveRequest> => {
     const range = { startOn: formState.startOn, endOn: formState.endOn, ...getNotePayload(formState.note) }
     if (isManager) {
-      const payload: CreateEmployeeLeavePayload = { employeeId: formState.employeeId, ...range }
+      const payload: CreateEmployeeLeavePayload = { employeeId: formState.employeeId, leaveType: formState.leaveType, ...range }
       return createEmployeeLeave.mutateAsync(payload)
     }
     const payload: CreateLeavePayload = range
@@ -400,6 +457,14 @@ function LeaveBookingForm({
           <Input id='leave-employee' value={employee.name} readOnly />
         )}
       </div>
+
+      {isManager ? (
+        <LeaveTypeField
+          value={formState.leaveType}
+          onChange={(leaveType) => setFormState((current) => ({ ...current, leaveType }))}
+          t={t}
+        />
+      ) : null}
 
       <LeaveDateRangeFields
         startOn={formState.startOn}

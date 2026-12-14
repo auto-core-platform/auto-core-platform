@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { LeaveRequest } from '@/api/hr'
-import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
-import { formatStatusLabel } from '@/lib/i18n/enum-labels'
-import { statusClassMap } from '@/components/status/status-class-map'
+import { leaveTypeClass, leaveTypeLabelKey, leaveTypeShortKey } from '@/components/hr/leave-type'
 import { cn } from '@/lib/utils'
 
 /** Per-day facts shared by the month grid and the week view. */
@@ -40,9 +38,16 @@ export type TeamLeaveCellProps = {
 const REQUESTED_HATCH =
   'bg-[repeating-linear-gradient(135deg,transparent_0_4px,hsl(var(--info)/0.25)_4px_8px)]'
 
+/** Open requests read "Beantragt"; decided bookings show the short leave-type label. */
+function useBookingShortLabel(booking: LeaveRequest): string {
+  const { t } = useTranslation('hr')
+  return booking.status === 'REQUESTED' ? t('leave.status.REQUESTED') : t(leaveTypeShortKey(booking.leaveType))
+}
+
 function useBookingStatusLabel(booking: LeaveRequest): string {
   const { t } = useTranslation('hr')
-  return booking.status === 'REQUESTED' ? t('leave.status.REQUESTED') : formatStatusLabel(booking.status)
+  const typeLabel = t(leaveTypeLabelKey(booking.leaveType))
+  return booking.status === 'REQUESTED' ? `${typeLabel}, ${t('leave.status.REQUESTED')}` : typeLabel
 }
 
 type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
@@ -54,6 +59,7 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
   const statusLabel = useBookingStatusLabel(booking)
+  const shortLabel = useBookingShortLabel(booking)
   return (
     <button
       type='button'
@@ -62,14 +68,15 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
       data-status={booking.status}
       className={cn(
         'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        booking.status === 'REQUESTED' ? [statusClassMap.REQUESTED, REQUESTED_HATCH] : statusClassMap.BOOKED,
+        leaveTypeClass(booking.leaveType),
+        booking.status === 'REQUESTED' && REQUESTED_HATCH,
       )}
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
         status: statusLabel,
       })}
-      title={booking.note || holidayName || t('leave.grid.bookedLeave')}
+      title={booking.note || holidayName || t(leaveTypeLabelKey(booking.leaveType))}
       onClick={() => onBookedCellClick(booking)}
     >
       {bar.span > 0 && (
@@ -78,7 +85,7 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
           className='pointer-events-none absolute left-0 top-1/2 z-[1] -translate-y-1/2 truncate px-1 text-xs font-medium'
           style={{ width: `${bar.span * 100}%` }}
         >
-          {statusLabel}
+          {shortLabel}
         </span>
       )}
     </button>
@@ -93,21 +100,30 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
   const statusLabel = useBookingStatusLabel(booking)
+  const shortLabel = useBookingShortLabel(booking)
   return (
     <button
       type='button'
       data-testid={`leave-cell-${employeeId}-${date}`}
       data-status={booking.status}
-      className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-0.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
         status: statusLabel,
       })}
-      title={booking.note || holidayName || t('leave.grid.bookedLeave')}
+      title={booking.note || holidayName || t(leaveTypeLabelKey(booking.leaveType))}
       onClick={() => onBookedCellClick(booking)}
     >
-      <LeaveStatusBadge status={booking.status} className='px-1 py-0.5 text-xs' />
+      <span
+        className={cn(
+          'inline-flex max-w-full items-center truncate rounded-full border px-0.5 py-0.5 text-xs font-medium',
+          leaveTypeClass(booking.leaveType),
+          booking.status === 'REQUESTED' && REQUESTED_HATCH,
+        )}
+      >
+        {shortLabel}
+      </span>
     </button>
   )
 }

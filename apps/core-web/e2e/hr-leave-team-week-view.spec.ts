@@ -101,7 +101,7 @@ for (const [label, width, height] of [['tablet', 768, 1024], ['phone', 390, 844]
     await week.scrollIntoViewIfNeeded()
     await expect(week).toBeVisible()
     await expect(page.getByTestId('team-leave-month-grid')).toHaveCount(0)
-    await expect(week.getByText('Gebucht').first()).toBeVisible()
+    await expect(week.getByText('Urlaub').first()).toBeVisible()
 
     const overflow = await week.evaluate((element) => element.scrollWidth - element.clientWidth)
     expect(overflow).toBe(0)
@@ -120,6 +120,6 @@ test('AUT-1431: WHEN the leave request fails THEN no booked cell shows in the we
   await new AutoCorePage(page, '').navigate('/hr/leave')
 
   await expect(page.getByTestId('team-leave-week-range')).toBeVisible()
-  await expect(page.getByTestId('team-leave-week-view').getByText('Gebucht')).toHaveCount(0)
+  await expect(page.getByTestId('team-leave-week-view').getByText('Urlaub')).toHaveCount(0)
   await testInfo.attach('hr-leave-team-week-error-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 })
