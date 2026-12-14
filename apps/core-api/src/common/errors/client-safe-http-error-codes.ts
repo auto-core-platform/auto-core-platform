@@ -98,6 +98,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
   'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
   'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
@@ -1156,6 +1157,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  // Parts pick: more than the line still has open; `open` is the most the row may take.
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: ['lineId', 'itemNo', 'requested', 'open'],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],

@@ -261,6 +261,32 @@ describe('WorkshopOrderPickDrawer', () => {
   })
 
   // AUT-2045: one tote per open order; the free tote is preselected and an occupied one is marked.
+  // AUT-2306: more than open is stopped in the row before the request, with the part number and both quantities.
+  it('marks the row and sends nothing when more than the open quantity is entered', async () => {
+    await changeUiLanguage('de')
+    const mutateAsync = vi.fn()
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1', 2), isLoading: false })
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const input = screen.getByLabelText(qtyLabel)
+    expect(input).toHaveAttribute('max', '2')
+    fireEvent.change(input, { target: { value: '5' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent('PART-001: 5 eingegeben, max. 2 offen.')
+    fireEvent.click(screen.getByRole('button', { name: 'Auf 2 setzen' }))
+    expect(input).toHaveValue(2)
+  })
+
   describe('staging tote occupancy', () => {
     const totes = {
       totes: [

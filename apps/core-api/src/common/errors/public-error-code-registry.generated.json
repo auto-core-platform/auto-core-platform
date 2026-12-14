@@ -4153,6 +4153,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE": {
+      "public": true,
+      "params": [
+        "lineId",
+        "itemNo",
+        "requested",
+        "open"
+      ]
+    },
     "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": {
       "public": true,
       "params": [

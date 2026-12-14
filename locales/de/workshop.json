@@ -923,6 +923,7 @@
       "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
+      "qtyExceedsOpen": "{{itemNo}}: {{requested}} eingegeben, max. {{open}} offen.",
       "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",

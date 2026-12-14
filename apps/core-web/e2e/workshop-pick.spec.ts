@@ -1835,6 +1835,63 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
     });
   }
 
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 812 },
+  ]) {
+    test(`stops more than the open quantity in the row before sending (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const unexpectedErrors = trackUnexpectedErrors(page);
+      let pickRequests = 0;
+      await page.route(
+        new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+        async (route) => {
+          pickRequests += 1;
+          await route.abort();
+        },
+      );
+
+      await page.goto('/workshop/pick-list');
+      await page.waitForLoadState('networkidle');
+      await page.getByText(mockedOrder.order_number).first().click();
+      await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+      const quantityInput = page.getByLabel(
+        PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+      );
+      const open = await quantityInput.inputValue();
+      await expect(quantityInput).toHaveAttribute('max', open);
+      await quantityInput.fill('99');
+      await page
+        .locator('[data-pick-drawer-header="true"]')
+        .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+        .click();
+
+      const rowAlert = page
+        .getByRole('alert')
+        .filter({ hasText: `06J-115-403-Q: 99 eingegeben, max. ${open} offen.` });
+      await expect(rowAlert).toBeVisible();
+      await expect(quantityInput).toHaveAttribute('aria-invalid', 'true');
+      expect(pickRequests).toBe(0);
+      await expect(page.getByText(PICK.drawer.conflict)).toHaveCount(0);
+      await testInfo.attach(`pick-quantity-over-open-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      const useOpen = rowAlert.getByRole('button', { name: PICK.drawer.useAvailable.replace('{{available}}', open) });
+      const box = await useOpen.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 32);
+      await useOpen.click();
+      await expect(quantityInput).toHaveValue(open);
+      expect(unexpectedErrors).toEqual([]);
+    });
+  }
+
   test('shows the localized text without a row action for an unrelated coded 422', async ({
     page,
   }, testInfo) => {

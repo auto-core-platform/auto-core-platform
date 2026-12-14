@@ -534,7 +534,7 @@ function WorkshopOrderPickDrawerBody({
     setLineError(null)
   }
 
-  const normalizeItems = (): { items: WorkshopPickLineItemPayload[]; error: string | null } => {
+  const normalizeItems = (): { items: WorkshopPickLineItemPayload[]; error: string | null; overLine?: PickLineError & { text: string } } => {
     const normalizedItemsByLineId = new Map<string, WorkshopPickLineItemPayload>()
 
     for (const line of requiredPartLines) {
@@ -552,6 +552,19 @@ function WorkshopOrderPickDrawerBody({
       }
 
       if (parsedQuantity === 0) continue
+
+      if (parsedQuantity > line.openQuantity) {
+        const open = formatQuantity(line.openQuantity)
+        return {
+          items: [],
+          error: null,
+          overLine: {
+            lineId: line.workshopTaskLineItemId,
+            available: line.openQuantity > 0 && Number.isInteger(line.openQuantity) ? line.openQuantity : null,
+            text: t('pick.drawer.qtyExceedsOpen', { itemNo: line.itemNo, requested: formatQuantity(parsedQuantity), open }),
+          },
+        }
+      }
 
       const existing = normalizedItemsByLineId.get(line.workshopTaskLineItemId)
       if (existing) {
@@ -592,7 +605,11 @@ function WorkshopOrderPickDrawerBody({
       return
     }
 
-    const { items, error } = normalizeItems()
+    const { items, error, overLine } = normalizeItems()
+    if (overLine) {
+      setLineError(overLine)
+      return
+    }
     if (error) {
       setFormError(error)
       return
@@ -814,7 +831,7 @@ function WorkshopOrderPickDrawerBody({
                       ) : (
                       <>
                       <Input
-                        {...getPickQuantityInputProps(line.unit)}
+                        {...getPickQuantityInputProps(line.unit, line.openQuantity)}
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
                         aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
