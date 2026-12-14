@@ -343,7 +343,7 @@ test.describe('Bank reconciliation partial allocation hint (AUT-2302)', () => {
     )
     expect(confirmRes.ok(), `POST /confirm failed: ${confirmRes.status()} ${await confirmRes.text()}`).toBeTruthy()
 
-    await gotoWithReadySession(page, '/finance/bank-reconciliation')
+    await gotoWithReadySession(page, `/finance/bank-reconciliation?q=${encodeURIComponent(scenario.invoiceNumber)}`)
     await page.locator(`[data-row-id="${scenario.transactionId}"]`).click()
     await expect(page.getByText(scenario.secondInvoiceNumber!).first()).toBeVisible()
     await expect(page.locator('[data-referenced-invoices]')).toHaveCount(0)
