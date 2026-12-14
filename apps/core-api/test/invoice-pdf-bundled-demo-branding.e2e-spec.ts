@@ -49,6 +49,8 @@ describe('PDFs with the bundled demo branding of the UI-Audit seed (e2e)', () =>
   });
 
   afterAll(async () => {
+    // invoice_brand_asset_references point at invoices, so they go first.
+    await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
     await prisma.creditNoteItem.deleteMany();
     await prisma.creditNote.deleteMany();
     await prisma.creditNoteSequence.deleteMany();
@@ -57,7 +59,6 @@ describe('PDFs with the bundled demo branding of the UI-Audit seed (e2e)', () =>
     await prisma.invoiceSequence.deleteMany();
     await prisma.salesOrderItem.deleteMany();
     await prisma.salesOrder.deleteMany();
-    await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
     await cleanupTestTenantGraph(basePrisma, tenantId);
     await teardownTestApp(app, basePrisma);
   });
@@ -107,10 +108,18 @@ describe('PDFs with the bundled demo branding of the UI-Audit seed (e2e)', () =>
 
   it('generates the credit note PDF automatically on finalize', async () => {
     const invoiceId = await issueInvoice();
+    const invoice = await prisma.invoice.findUniqueOrThrow({
+      where: { id: invoiceId },
+      select: { date: true },
+    });
     const draft = await request(app.getHttpServer())
       .post(`/api/invoices/${invoiceId}/credit-notes`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ reason: 'Customer return', mode: 'FULL' })
+      .send({
+        date: invoice.date.toISOString().slice(0, 10),
+        reason: 'Customer return',
+        mode: 'FULL',
+      })
       .expect(201);
     await request(app.getHttpServer())
       .post(`/api/credit-notes/${draft.body.id}/finalize`)
