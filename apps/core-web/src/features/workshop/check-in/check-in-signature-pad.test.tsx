@@ -28,11 +28,32 @@ function renderPad() {
 }
 
 describe('CheckInSignaturePad', () => {
-  it('renders legal placeholder and signer name field', () => {
+  it('renders signer name field', () => {
     renderPad()
-    expect(screen.getByTestId('check-in-signature-legal-placeholder')).toBeInTheDocument()
     expect(screen.getByTestId('check-in-signed-by-name')).toBeInTheDocument()
     expect(screen.getByTestId('check-in-signature-clear')).toHaveClass('min-h-11')
+  })
+
+  // AUT-2438 regression: no developer placeholder in any locale; one short confirmation line.
+  it.each(['de', 'en'] as const)('shows the %s confirmation line without placeholder text', async (lng) => {
+    await i18n.changeLanguage(lng)
+    const { container } = render(
+      <I18nextProvider i18n={i18n}>
+        <CheckInSignaturePad
+          readOnly={false}
+          signedByName=""
+          onSignedByNameChange={vi.fn()}
+          acknowledged={false}
+          onAcknowledgedChange={vi.fn()}
+          padRef={createRef<CheckInSignaturePadHandle | null>()}
+        />
+      </I18nextProvider>,
+    )
+    const label = i18n.t('checkIn.review.signatureAcknowledgementLabel', { ns: 'workshop', lng })
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/TODO\(|Platzhalter|placeholder/i)
+    expect(label.split(/[.!?]\s/).length).toBeLessThanOrEqual(2)
+    await i18n.changeLanguage('de')
   })
 
   // Regression: the pad followed the dark theme while the ink is dark, so the customer saw no ink.

@@ -17,7 +17,7 @@ test.use({
 test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.addInitScript((siteId) => {
       window.localStorage.setItem('e2e-active-site-id', siteId)
     }, E2E_SITE_ID)
@@ -209,6 +209,13 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-review')).toBeVisible()
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
+    // AUT-2438: step 3 shows the confirmation line, never a developer placeholder.
+    await expect(page.getByText(deWorkshop.checkIn.review.signatureAcknowledgementLabel)).toBeVisible()
+    await expect(page.getByTestId('check-in-step-review')).not.toContainText(/TODO\(|Platzhalter/)
+    await testInfo.attach('aut-2438-check-in-step3-confirmation-de-834', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     const signatureMediaId = 'media-signature-1'
     await page.route(
