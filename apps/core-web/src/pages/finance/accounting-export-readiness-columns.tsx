@@ -56,7 +56,7 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
                     <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
                   </details>
                   </div>
-                  <span data-csv-skip className="mt-2 block">
+                  <span data-csv-skip className="block pointer-coarse:mt-2">
                     <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
                   </span>
                 </li>
