@@ -3,7 +3,7 @@ title: "Bankabgleich"
 description: "Kontoauszug (camt.053) importieren und Eingänge offenen Rechnungen zuordnen oder ignorieren."
 ---
 
-**Bankabgleich** ordnet eingegangene Bankumsätze offenen Rechnungen zu. Die Seite ist für **OWNER** und **ADMIN**.
+**Bankabgleich** ordnet eingegangene Bankumsätze offenen Rechnungen zu. Die Seite ist für **OWNER**, **ADMIN** und **ACCOUNTING**, wenn der Mandant den Bankabgleich aktiviert hat.
 
 <Info>
 Der Menüpunkt **Bankabgleich** erscheint in der Seitenleiste unter **Finanzen** nur, wenn der Bankabgleich für Ihren Mandanten aktiviert ist. Fehlt er, ist die Funktion für diesen Mandanten aus. Es gibt dafür keinen Schalter in den Werkstatt-Einstellungen.
@@ -32,6 +32,8 @@ Der Menüpunkt **Bankabgleich** erscheint in der Seitenleiste unter **Finanzen**
     **Bestätigen** bucht den Umsatz auf die gewählte Rechnung. Toast: **Rechnung … zugeordnet.** **Ignorieren** gilt für Zahlungseingänge, die Sie nicht zuordnen wollen (Grund intern **Manuell ignoriert**). Toast: **Umsatz ignoriert.**
   </Step>
 </Steps>
+
+Im Dialog **Andere Rechnung suchen** setzen Sie **Betrag (€)** kleiner als den Umsatz, um eine Überweisung auf mehrere Rechnungen zu teilen. Der Toast lautet **Rechnung … zugeordnet. Rest …**. Die Schaltfläche **Buchhaltung** öffnet **Abgleich exportieren** (je Rechtsträger, jeder neue Eintrag genau einmal) und **Nacharbeit** für Umsätze mit Rest. **Als erledigt markieren** verlangt eine **Notiz**.
 
 Filter über der Liste: **Offen**, **Zugeordnet**, **Ignoriert**. **Weitere Umsätze laden** holt die nächste Seite. Leere Listen heißen **Keine offenen Bankumsätze**, **Keine zugeordneten Bankumsätze** oder **Keine ignorierten Bankumsätze**.
 

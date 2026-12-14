@@ -124,9 +124,13 @@ export default function WorkshopBoard() {
 
   const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
 
+  const columnLabels = React.useMemo(
+    () => new Map(columns.map((column) => [column.id, column.label])),
+    [columns],
+  )
   const dragHandlers = React.useMemo(
-    () => createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign),
-    [viewMode, orders, performBoardAssign],
+    () => createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign, columnLabels),
+    [viewMode, orders, performBoardAssign, columnLabels],
   )
 
   return (
