@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockAgentProposal, createMockMarginRule } from './utils/mock-factories'
 import { mockCommonSettingsApi } from './utils/settings-api-mocks'
+import { watchForErrors } from './utils/hr-employee-mocks'
 import { DE_AGENT } from './helpers/de-agent'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 
@@ -85,6 +86,8 @@ test.describe('InfoHint touch tablet at 768px (AUT-2288)', () => {
   for (const entry of pages) {
     test(`${entry.name}: tablet touch target is at least 44px and tap opens the popover`, async ({ page }, testInfo) => {
       await entry.mock(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+      const problems = watchForErrors(page)
       await new AutoCorePage(page, '').navigate(entry.path)
       await entry.ready(page)
 
@@ -95,6 +98,7 @@ test.describe('InfoHint touch tablet at 768px (AUT-2288)', () => {
       expect(box.height).toBeGreaterThanOrEqual(44)
       await trigger.tap()
       await expect(page.getByRole('dialog').getByText(entry.text)).toBeVisible()
+      expect(problems).toEqual([])
       await testInfo.attach(`info-hint-${entry.name}-tablet-touch-768`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
@@ -110,6 +114,7 @@ test.describe('InfoHint mouse desktop at 1280px (AUT-2288)', () => {
     await entry.ready(page)
 
     const trigger = page.getByRole('button', { name: entry.label })
+    await expect(trigger).toHaveCount(1)
     const box = (await trigger.boundingBox())!
     expect(box.width).toBe(20)
     expect(box.height).toBe(20)
