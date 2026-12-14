@@ -212,6 +212,8 @@
       "time": "Uhrzeit",
       "note": "Notiz",
       "reason": "Grund",
+      "dateInFuture": "Datum liegt in der Zukunft",
+      "timeInFuture": "Uhrzeit liegt in der Zukunft",
       "close": "Abbrechen",
       "failed": "Eintrag konnte nicht gespeichert werden",
       "add": {
