@@ -104,6 +104,8 @@ async function mockDashboardRest(page: Page) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
+  // The default role (ADMIN) also gets the finance widgets (AUT-2340); they are not under test here.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
   )

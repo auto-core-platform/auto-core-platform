@@ -3122,6 +3122,8 @@
       "workshopReady": "Ready for pickup",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
+      "invoicesOverdue": "Overdue invoices",
+      "invoicesOpen": "Open invoices",
       "purchaseBillsOpen": "Open vendor bills",
       "gewaehrleistungDue": "Warranty ending soon"
     }

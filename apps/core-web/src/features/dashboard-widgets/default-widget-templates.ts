@@ -8,6 +8,11 @@ export type DashboardWidgetTemplate = Pick<
   templateKey: DashboardWidgetTemplateKey
   /** The widget is only put in for members who may read its source. */
   permission: PermissionId
+  /**
+   * Marks the role the widget is for: a member who only reads the source (accounting reads workshop orders) does not
+   * get it. Set for the workshop day widgets (who work orders) and the finance widgets (who follow receivables).
+   */
+  rolePermission?: PermissionId
 }
 
 const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
@@ -17,6 +22,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   {
     templateKey: 'workshopToday',
     permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
     href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
     displayType: 'metric',
@@ -25,6 +31,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   {
     templateKey: 'workshopReady',
     permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
     href: '/workshop/orders?filter_statuses=COMPLETED',
     displayType: 'metric',
@@ -33,6 +40,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   {
     templateKey: 'workshopOverdue',
     permission: 'workshop.order.read',
+    rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
     href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_before=today`,
     displayType: 'metric',
@@ -45,6 +53,23 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     href: '/workshop/orders',
     displayType: 'donut',
     groupByField: 'status',
+  },
+  {
+    templateKey: 'invoicesOverdue',
+    permission: 'invoice.read',
+    rolePermission: 'finance.receivables.read',
+    sourceKey: 'invoices',
+    href: '/sales/invoices?filter_status=OVERDUE',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'invoicesOpen',
+    permission: 'invoice.read',
+    rolePermission: 'finance.receivables.read',
+    sourceKey: 'invoices',
+    href: '/sales/invoices?filter_status=OPEN',
+    displayType: 'list',
   },
   {
     templateKey: 'purchaseBillsOpen',
@@ -65,7 +90,9 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
 
 /** The widgets put in on a member's first visit: the templates their permissions allow. */
 export function defaultWidgetsForAccess(access: Access): Omit<DashboardWidget, 'id' | 'createdAt'>[] {
-  return DASHBOARD_WIDGET_TEMPLATES.filter((template) => can(access, template.permission)).map((template) => ({
+  return DASHBOARD_WIDGET_TEMPLATES.filter(
+    (template) => can(access, template.permission) && (!template.rolePermission || can(access, template.rolePermission)),
+  ).map((template) => ({
     templateKey: template.templateKey,
     sourceKey: template.sourceKey,
     href: template.href,
@@ -84,6 +111,7 @@ export const DASHBOARD_SOURCE_CHOICES: readonly { sourceKey: string; href: strin
   { sourceKey: 'vehicles', href: '/vehicles', permission: 'vehicle.read' },
   { sourceKey: 'customers', href: '/customers', permission: 'customer.read' },
   { sourceKey: 'sales-orders', href: '/sales-orders', permission: 'sales.order.read' },
+  { sourceKey: 'invoices', href: '/sales/invoices', permission: 'invoice.read' },
   { sourceKey: 'purchase-orders', href: '/purchase-orders', permission: 'purchase.order.read' },
   { sourceKey: 'purchase-bills', href: '/purchase-bills', permission: 'purchase.invoice.read' },
   { sourceKey: 'vendors', href: '/vendors', permission: 'vendor.read' },

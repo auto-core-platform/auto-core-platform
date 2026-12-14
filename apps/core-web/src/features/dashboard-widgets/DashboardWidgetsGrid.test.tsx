@@ -499,7 +499,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
 
   it('WHEN the defaults were never offered (also to a user with a stored empty list) THEN they are put in once the access is known and the marker is set', () => {
     window.localStorage.removeItem(MARKER)
-    mocks.access = accessWith('workshop.order.read')
+    mocks.access = accessWith('workshop.order.read', 'workshop.order.update')
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
@@ -530,7 +530,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
   })
 
   it('WHEN the shipped "Heute geplant" default loads THEN it shows the server total as a number with a translated title', async () => {
-    const today = defaultWidgetsForAccess(accessWith('workshop.order.read')).find((entry) => entry.templateKey === 'workshopToday')
+    const today = defaultWidgetsForAccess(accessWith('workshop.order.read', 'workshop.order.update')).find((entry) => entry.templateKey === 'workshopToday')
     expect(today?.displayType).toBe('metric')
     mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
     mocks.fetchWithAuth.mockResolvedValue({

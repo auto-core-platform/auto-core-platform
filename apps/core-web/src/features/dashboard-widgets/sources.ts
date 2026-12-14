@@ -39,6 +39,19 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     ],
   },
   {
+    sourceKey: 'invoices',
+    detailHref: detailRoute('/sales/invoices'),
+    labelKey: 'dashboard.sources.invoices',
+    listPreviewFields: ['invoice_number', 'customer_name', 'status'],
+    fields: [
+      { key: 'invoice_number', labelKey: 'dashboard.fields.invoiceNumber', type: 'categorical' },
+      { key: 'customer_name', labelKey: 'dashboard.fields.customer', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
+      { key: 'outstanding_amount', labelKey: 'dashboard.fields.outstandingAmount', type: 'currency' },
+      { key: 'total_gross', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
+    ],
+  },
+  {
     sourceKey: 'purchase-orders',
     detailHref: detailRoute('/purchase-orders'),
     labelKey: 'dashboard.sources.purchase-orders',

@@ -17,6 +17,7 @@ const ENUM_CASES = [
   { sourceKey: 'workshop-orders', field: 'status', raw: 'INTAKE', label: 'Annahme' },
   { sourceKey: 'sales-orders', field: 'status', raw: 'CONFIRMED', label: 'Bestätigt' },
   { sourceKey: 'purchase-bills', field: 'status', raw: 'PAID', label: 'Bezahlt' },
+  { sourceKey: 'invoices', field: 'status', raw: 'PAID', label: 'Bezahlt' },
   { sourceKey: 'purchase-orders', field: 'status', raw: 'RECEIVED', label: 'Empfangen' },
   { sourceKey: 'inventory', field: 'status', raw: 'IN_STOCK', label: 'Auf Lager' },
   { sourceKey: 'pickerl-due', field: 'status', raw: 'DUE_SOON', label: 'Bald fällig' },

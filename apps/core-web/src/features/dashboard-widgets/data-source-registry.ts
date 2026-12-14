@@ -23,6 +23,8 @@ type WidgetSourceDefinition = {
   serverFilterFields?: readonly string[]
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
+  /** `filter_<field>` of the list URL that the client matches on another row field (derived values). */
+  clientFilterField?: Readonly<Record<string, string>>
 }
 
 /**
@@ -84,6 +86,14 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       if (queryParams.search) params.set('search', queryParams.search)
       return `/api/purchase-invoices?${params.toString()}`
     },
+  },
+  {
+    key: 'invoices',
+    pathPrefix: '/sales/invoices',
+    searchSentToApi: false,
+    // The unpaged list carries every invoice; "open" and "overdue" are derived in the row normalizer.
+    clientFilterField: { status: 'status_tokens' },
+    buildApiUrl: () => '/api/sales/invoices',
   },
   {
     key: 'purchase-orders',
@@ -224,7 +234,11 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
   const source = resolveWidgetSourceByPath(url.pathname)
   if (!source) return null
 
-  const queryParams = parseDataTableQueryParams(url.searchParams)
+  const parsedParams = parseDataTableQueryParams(url.searchParams)
+  const queryParams = {
+    ...parsedParams,
+    filters: parsedParams.filters.map((filter) => ({ ...filter, field: source.clientFilterField?.[filter.field] ?? filter.field })),
+  }
   const queryForDashboard: DataTableQueryParams = {
     ...queryParams,
     page: 1,
