@@ -4228,6 +4228,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_TASK_CHANGED": {
       "public": true,
       "params": []

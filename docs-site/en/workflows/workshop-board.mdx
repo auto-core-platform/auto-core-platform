@@ -7,7 +7,7 @@ description: "Drag jobs onto a mechanic or a bay so the floor knows who owns the
 
 To check future bay availability or book incoming appointments against the clock, use the [Workshop Planner](/en/workflows/workshop-planner) instead.
 
-Header toggle: **By Mechanic**, **By Bay**, or **By Status**. Below it, the day with arrows and **Today**, then the search **Plate, customer, order** and the filters **Parts waiting** and **Overdue**. Without [employees](/en/settings/employees) or [bays](/en/settings/bays) the board shows **No Mechanics configured** or **No Bays configured** with **Go to Settings**.
+Header toggle: **By Mechanic**, **By Bay**, or **By Status** (**Scheduled**, **Check-in**, **In progress**, **Waiting**, **Done**). Below it, the day with arrows and **Today**, then the search **Plate, customer, order** and the filters **Parts waiting** and **Overdue**. Without [employees](/en/settings/employees) or [bays](/en/settings/bays) the board shows **No Mechanics configured** or **No Bays configured** with **Go to Settings**. **Unassigned** stays first. In **By Mechanic**, the column header shows attendance (**in since …**, **not in yet**, **On leave until …**) and load **… / … h** or **Overload +… h**.
 
 Employee leave lives in [HR](/en/hr#book-leave), not on the workshop board.
 
@@ -26,4 +26,4 @@ This assigns resources for active floor work. It does not replace task start/com
 
 Related: [Planner](/en/workflows/workshop-planner), [Intake](/en/workflows/workshop-intake), [Orders](/en/workflows/workshop-orders), [Bays](/en/settings/bays).
 
-Cards show the appointment window and, when the time has passed, **Start missed** or **Overdue by …**. Orders of inactive mechanics sit under **Reassign** (*Mechanic or bay inactive or unknown.*). If loading fails: **Could not load board** and **Try again**.
+Cards show the appointment window and, when the time has passed, **Start missed** or **Overdue by …**. The left border shows parts: green **Parts: ready**, orange **Parts: not picked**, red **Parts: missing**, grey no parts. At the bottom, **Done – ready for pickup** (*Completed, not yet invoiced. Cannot be assigned.*). Orders of inactive mechanics sit under **Reassign** (*Mechanic or bay inactive or unknown.*). If loading fails: **Could not load board** and **Try again**. Assigning and dragging need the assign right.
