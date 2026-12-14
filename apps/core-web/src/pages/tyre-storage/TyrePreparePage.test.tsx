@@ -104,6 +104,18 @@ describe('TyrePreparePage', () => {
     expect(screen.getByText('R1 · F2')).toHaveClass('text-2xl')
   })
 
+  it('WHEN the API omits the customer name THEN the row shows plate, order and set without a stray separator (AUT-2493)', async () => {
+    const noCustomer = { ...item({ orderNumber: 'WA-TECH', plate: 'W-TECH1' }), customerName: undefined }
+    vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse({ items: [noCustomer] }))
+    renderPage()
+
+    expect(await screen.findByText('W-TECH1')).toBeVisible()
+    expect(screen.getByText('WA-TECH')).toBeVisible()
+    expect(screen.getByText('Winter')).toBeVisible()
+    expect(screen.queryByText(/Muster/)).not.toBeInTheDocument()
+    expect(screen.getByText('W-TECH1').parentElement?.textContent).toBe('W-TECH1')
+  })
+
   it('WHEN sorted by time THEN the earliest job comes first', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse())
     renderPage()

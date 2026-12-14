@@ -319,7 +319,7 @@ test.describe('Mechanic queue card names the staging tote (AUT-2054)', () => {
               sequence: 1,
               scheduledDate: null,
               hasOpenLaborEntry: false,
-              partLines: [{ id: stagedLine.id, description: stagedLine.description, qty: 2, partExecutionStatus: 'STAGED' }],
+              partLines: [{ id: stagedLine.id, description: stagedLine.description, qty: 2, partExecutionStatus: 'STAGED', blocksCompletion: true }],
               updatedAt: '2026-08-27T10:00:00.000Z',
             },
           ],

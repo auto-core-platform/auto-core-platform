@@ -49337,6 +49337,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_required": {
+            "type": "boolean",
+            "description": "Template flag: a required item needs an OK/Mangel verdict before the check-in can complete."
+          },
           "unit": {
             "type": "string",
             "nullable": true
@@ -49347,6 +49351,7 @@
           "label_snapshot",
           "passed",
           "notes",
+          "is_required",
           "unit"
         ]
       },
@@ -50763,6 +50768,10 @@
           "unit_price": {
             "type": "string"
           },
+          "gross_unit_price": {
+            "type": "string",
+            "nullable": true
+          },
           "tax_rate": {
             "type": "string"
           },
@@ -50822,6 +50831,9 @@
             "type": "string"
           },
           "total_gross": {
+            "type": "string"
+          },
+          "rounding_amount": {
             "type": "string"
           },
           "tax_breakdown": {
@@ -52626,8 +52638,6 @@
           "vehicleId",
           "displayName",
           "status",
-          "dailyRateCents",
-          "insuranceNote",
           "active",
           "prepareAfterReturn",
           "createdAt",
@@ -52861,35 +52871,35 @@
           },
           "phone": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressStreet": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressZip": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressCity": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressCountry": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           }
         },
         "required": [
           "id",
           "firstName",
           "lastName",
-          "companyName",
-          "phone",
-          "addressStreet",
-          "addressZip",
-          "addressCity",
-          "addressCountry"
+          "companyName"
         ]
       },
       "LoanerBookingFleetVehicleDto": {
@@ -53010,10 +53020,7 @@
           "id",
           "displayName",
           "siteId",
-          "dailyRateCents",
-          "insuranceNote",
-          "vehicle",
-          "legalEntity"
+          "vehicle"
         ]
       },
       "LoanerBookingWorkshopOrderSummaryDto": {
@@ -53162,7 +53169,6 @@
           "id",
           "loanerVehicleId",
           "workshopOrderId",
-          "customerId",
           "plannedFrom",
           "plannedTo",
           "status",
@@ -53174,10 +53180,6 @@
           "fuelIn",
           "damageNotesOut",
           "damageNotesIn",
-          "driverLicenceChecked",
-          "licenceCheckedById",
-          "licenceCheckedByName",
-          "notes",
           "createdAt",
           "updatedAt"
         ]
@@ -55367,12 +55369,17 @@
               "CANCELLED"
             ],
             "nullable": true
+          },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "True while this part line blocks completing the task (same rule as the task detail)."
           }
         },
         "required": [
           "id",
           "description",
-          "qty"
+          "qty",
+          "blocksCompletion"
         ]
       },
       "MechanicQueueItemDto": {
@@ -67696,7 +67703,8 @@
             "example": "TS-000042"
           },
           "customerId": {
-            "type": "string"
+            "type": "string",
+            "description": "Omitted without customer.read."
           },
           "vehicleId": {
             "type": "string",
@@ -67843,7 +67851,6 @@
         "required": [
           "id",
           "number",
-          "customerId",
           "siteId",
           "label",
           "season",
@@ -67996,7 +68003,8 @@
             "nullable": true
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Omitted without customer.read."
           },
           "tyreSetId": {
             "type": "string"
@@ -68053,7 +68061,6 @@
           "workshopOrderId",
           "orderNumber",
           "scheduledStartAt",
-          "customerName",
           "tyreSetId",
           "setLabel",
           "season",
@@ -68105,13 +68112,13 @@
             "example": "TS-000004"
           },
           "customerName": {
-            "type": "string"
+            "type": "string",
+            "description": "Only with customer.read; the key is absent otherwise"
           }
         },
         "required": [
           "id",
-          "number",
-          "customerName"
+          "number"
         ]
       },
       "TyreBinOccupancyResponseDto": {

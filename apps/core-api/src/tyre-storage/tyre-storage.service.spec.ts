@@ -11,6 +11,7 @@ describe('TyreStorageService', () => {
   const userId = '00000000-0000-0000-0000-000000000003';
   const customerId = '00000000-0000-0000-0000-000000000004';
   const locationId = '00000000-0000-0000-0000-000000000005';
+  const otherLocationId = '00000000-0000-0000-0000-000000000007';
   const setId = '00000000-0000-0000-0000-000000000006';
 
   let service: TyreStorageService;
@@ -519,6 +520,32 @@ describe('TyreStorageService', () => {
       await expect(
         service.move(setId, { locationId, binLabel: ' a3 ' }),
       ).rejects.toThrow('Destination must differ from the current location.');
+    });
+
+    it.each([
+      ['another rack without a Fach clears the old one', otherLocationId, undefined, null],
+      ['another rack with the new Fach', otherLocationId, ' c-02 ', 'C-02'],
+      ['the same rack with a changed Fach', locationId, 'A4', 'A4'],
+    ])('move to %s (set and event)', async (_name, target, binLabel, expected) => {
+      await service.create({
+        customerId,
+        label: 'Move Fach',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+      const moved = await service.move(setId, {
+        locationId: target,
+        binLabel,
+      });
+      expect(moved.locationId).toBe(target);
+      expect(moved.binLabel).toBe(expected);
+      expect(mockPrisma.tyreSetEvent.create).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          event_type: 'MOVED',
+          bin_label: expected,
+        }),
+      });
     });
 
     it('throws ConflictException with TYRE_SET_STATE_CHANGED on concurrent state change', async () => {

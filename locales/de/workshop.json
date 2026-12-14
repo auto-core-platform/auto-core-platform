@@ -2611,6 +2611,7 @@
     },
     "actions": {
       "next": "Weiter",
+      "nextBlockedChecklist": "Noch {{count}} Prüfpunkte offen.",
       "back": "Zurück",
       "exit": "Zurück zum Auftrag",
       "backToOrder": "Zum Auftrag",
@@ -2632,10 +2633,23 @@
     },
     "complete": {
       "action": "Annahme abschließen",
+      "missing": "Es fehlt noch: {{fields}}",
+      "fields": {
+        "checklist": "Prüfpunkte",
+        "vehicle": "Kilometerstand und Tankfüllung",
+        "acknowledged": "Bestätigung",
+        "name": "Name",
+        "signature": "Unterschrift"
+      },
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen"
     },
     "review": {
+      "errors": {
+        "acknowledged": "Bitte bestätigen.",
+        "name": "Bitte Namen eintragen.",
+        "signature": "Bitte unterschreiben."
+      },
       "markerPhotosAria": "Fotos zu dieser Schadensmarkierung",
       "markerPhotoAlt": "Schadensfoto",
       "markerPhotoAttached": "Foto vorhanden",
@@ -2664,6 +2678,7 @@
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
       "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
+      "CHECK_IN_CHECKLIST_INCOMPLETE": "Bitte setzen Sie alle Prüfpunkte auf OK oder Mangel, bevor Sie abschließen.",
       "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen."
     },
     "inspection": {
@@ -2671,11 +2686,18 @@
       "description": "Sichtprüfung bei der Fahrzeugannahme.",
       "pass": "OK",
       "fail": "Mangel",
+      "passAll": "Alle OK",
       "noteFor": "Notiz: {{label}}",
       "passAria": "OK: {{label}}",
       "failAria": "Mangel: {{label}}",
       "loadError": "Annahme-Checkliste konnte nicht geladen werden.",
-      "saveError": "Annahme-Checkliste konnte nicht gespeichert werden."
+      "saveError": "Annahme-Checkliste konnte nicht gespeichert werden.",
+      "requiredError": "OK oder Mangel wählen",
+      "summary": {
+        "aria": "Zusammenfassung Annahme-Checkliste",
+        "okCount": "{{ok}} von {{total}} OK",
+        "unchecked": "{{count}} nicht geprüft"
+      }
     }
   },
   "publicEstimateApproval": {
@@ -2701,6 +2723,7 @@
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",
+    "rounding": "Rundung",
     "totalGross": "Summe brutto",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",

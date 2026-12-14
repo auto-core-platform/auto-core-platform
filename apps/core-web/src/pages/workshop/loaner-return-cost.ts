@@ -56,6 +56,6 @@ export function buildReturnCostPayload(
   }
 }
 
-export function formatLoanerDailyRate(cents: number | null, emptyLabel: string): string {
+export function formatLoanerDailyRate(cents: number | null | undefined, emptyLabel: string): string {
   return cents == null ? emptyLabel : formatCurrency(cents / 100)
 }

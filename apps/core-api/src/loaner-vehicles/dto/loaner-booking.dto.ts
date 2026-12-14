@@ -229,20 +229,40 @@ export class LoanerBookingCustomerSummaryDto {
   @ApiProperty({ type: String, nullable: true })
   companyName!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  phone!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  phone?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressStreet!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressStreet?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressZip!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressZip?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressCity!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressCity?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressCountry!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressCountry?: string | null;
 }
 
 export class LoanerBookingFleetVehicleDto {
@@ -298,17 +318,20 @@ export class LoanerBookingVehicleSummaryDto {
   @ApiProperty()
   siteId!: string;
 
-  @ApiProperty({ type: Number, nullable: true })
-  dailyRateCents!: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  dailyRateCents?: number | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  insuranceNote!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  insuranceNote?: string | null;
 
   @ApiProperty({ type: () => LoanerBookingFleetVehicleDto, nullable: true })
   vehicle!: LoanerBookingFleetVehicleDto | null;
 
-  @ApiProperty({ type: () => LoanerBookingLegalEntityDto, nullable: true })
-  legalEntity!: LoanerBookingLegalEntityDto | null;
+  @ApiPropertyOptional({
+    type: () => LoanerBookingLegalEntityDto,
+    nullable: true,
+  })
+  legalEntity?: LoanerBookingLegalEntityDto | null;
 }
 
 export class LoanerBookingWorkshopOrderSummaryDto {
@@ -331,8 +354,8 @@ export class LoanerBookingResponseDto {
   @ApiProperty({ type: String, nullable: true })
   workshopOrderId!: string | null;
 
-  @ApiProperty()
-  customerId!: string;
+  @ApiPropertyOptional()
+  customerId?: string;
 
   @ApiProperty()
   plannedFrom!: Date;
@@ -367,17 +390,17 @@ export class LoanerBookingResponseDto {
   @ApiProperty({ type: String, nullable: true })
   damageNotesIn!: string | null;
 
-  @ApiProperty()
-  driverLicenceChecked!: boolean;
+  @ApiPropertyOptional()
+  driverLicenceChecked?: boolean;
 
-  @ApiProperty({ type: String, nullable: true })
-  licenceCheckedById!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  licenceCheckedById?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  licenceCheckedByName!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  licenceCheckedByName?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  notes!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  notes?: string | null;
 
   @ApiProperty()
   createdAt!: Date;

@@ -335,7 +335,13 @@ test.describe('Mechanic queue card navigation', () => {
         partLines,
         updatedAt: '2026-08-27T10:00:00.000Z',
       })
-      const line = (id: string, status: string | null) => ({ id, description: 'Brake Pads', qty: 2, partExecutionStatus: status })
+      const line = (id: string, status: string | null) => ({
+        id,
+        description: 'Brake Pads',
+        qty: 2,
+        partExecutionStatus: status,
+        blocksCompletion: status === 'PENDING_PICK',
+      })
       await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
         route.fulfill({
           status: 200,
@@ -370,4 +376,53 @@ test.describe('Mechanic queue card navigation', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('queue card ignores status-less free-text parts but counts requested ones (AUT-2317)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const task = (id: string, title: string, partLines: unknown[]) => ({
+      taskId: id,
+      taskTitle: title,
+      taskStatus: 'NOT_STARTED',
+      orderId: 'order-1',
+      orderNumber: 'WO-2026-0052',
+      reportedComplaint: null,
+      vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: null,
+      partLines,
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    })
+    const filter = { id: 'l1', description: 'Ölfilter', qty: 1, partExecutionStatus: 'STAGED', blocksCompletion: true }
+    const oil = { id: 'l2', description: 'Motoröl 5W-30, 4,5 l', qty: 1, partExecutionStatus: null, blocksCompletion: false }
+    const wiper = { id: 'l3', description: 'Wischer', qty: 1, partExecutionStatus: 'REQUESTED', blocksCompletion: true }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [task('t1', 'Ölservice nach Herstellervorgabe', [filter, oil]), task('t2', 'Wischer tauschen', [oil, wiper])],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    await expect(page.getByText('Teile bereit')).toHaveCount(1)
+    await expect(page.getByText('1 Teil offen')).toHaveCount(1)
+    await testInfo.attach('mechanic-queue-free-text-part-ready-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
 })
