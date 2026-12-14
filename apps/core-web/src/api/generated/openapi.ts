@@ -3515,6 +3515,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/part-requests/{lineItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open free-text part request */
+        post: operations["WorkshopController_cancelPartRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue the staged quantity of a part line (books it out of the tote) */
+        post: operations["WorkshopController_issuePartLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/pick-shortages": {
         parameters: {
             query?: never;
@@ -5225,6 +5259,23 @@ export interface paths {
         put?: never;
         /** Confirm receipt of staged parts of a line (books them out of the job tote) */
         post: operations["MechanicController_receivePart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open free-text part request of the task */
+        post: operations["MechanicController_cancelPartRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14544,6 +14595,8 @@ export interface components {
             unit?: string;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate. */
+            blocksCompletion?: boolean;
             laborOperationId?: string | null;
             standardAw?: number | null;
             actualHours?: number | null;
@@ -14790,6 +14843,13 @@ export interface components {
             mechanicName: string | null;
             /** Format: date-time */
             requestedAt: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description When the request was cancelled (CANCELLED rows only).
+             */
+            cancelledAt: string | null;
         };
         WorkshopPartRequestListDto: {
             data: components["schemas"]["WorkshopPartRequestDto"][];
@@ -29073,7 +29133,10 @@ export interface operations {
     };
     WorkshopController_listPartRequests: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description open (default): requests nobody handled yet; cancelled: requests cancelled within the last 7 days. */
+                status?: "open" | "cancelled";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -29106,6 +29169,48 @@ export interface operations {
         };
         responses: {
             /** @description The line is now waiting for picking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_cancelPartRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request is now cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_issuePartLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staged quantity is issued. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32328,6 +32433,28 @@ export interface operations {
         };
     };
     MechanicController_receivePart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_cancelPartRequest: {
         parameters: {
             query?: never;
             header?: never;

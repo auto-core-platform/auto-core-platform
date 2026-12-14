@@ -804,6 +804,7 @@
     "STOCK_TRANSFER_SITE_INACTIVE": "Beide Standorte der Umlagerung müssen aktiv sein.",
     "STOCK_TRANSFER_SOURCE_BIN_FROZEN": "{{sku}}: Der Quellplatz steht bereits fest.",
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": "Der Quellplatz ist am Sendestandort kein aktiver Lagerplatz.",
+    "TASK_HAS_OPEN_PART_REQUEST": "Abschließen nicht möglich: offene Teileanforderung ({{parts}}). Erst erfüllen oder stornieren.",
     "TENANT_INACTIVE": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
     "TENANT_MEMBER_LAST_ADMIN": "Der letzte aktive Administrator kann nicht geändert oder entfernt werden.",
@@ -957,6 +958,7 @@
     "WORKSHOP_HOLIDAY_DATE_TAKEN": "Am {{existingDate}} ist bereits „{{existingName}}“ eingetragen.",
     "WORKSHOP_HOLIDAY_REGION_INVALID": "Feiertagsland oder Region ist ungültig. Bitte eine Region des gewählten Landes wählen.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
+    "WORKSHOP_INVALID_CATALOG_ITEM": "Der gewählte Lagerartikel existiert nicht. Teil neu suchen.",
     "WORKSHOP_KPI_TARGET_INVALID": "Ein Zielwert muss zwischen 1 und 200 Prozent liegen (höchstens 2 Nachkommastellen).",
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": "Der Standort für diese Zielwerte wurde nicht gefunden.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",
@@ -969,6 +971,8 @@
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
     "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "Für dieses Fahrzeug ist heute keine Paketversion gültig.",
+    "WORKSHOP_PART_NOT_STAGED": "Für dieses Teil ist nichts bereitgestellt. Erst kommissionieren.",
+    "WORKSHOP_PART_REQUEST_NOT_OPEN": "Diese Teileanforderung ist nicht mehr offen.",
     "WORKSHOP_PICK_CHANGED_CONCURRENTLY": "Daten geändert. Neu laden.",
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": "Ziel ist keine Bereitstellungsbox.",
     "WORKSHOP_PICK_INSUFFICIENT_STOCK": "{{itemNo}}: {{available}} auf Lager, {{requested}} benötigt.",
@@ -989,6 +993,7 @@
     "WORKSHOP_SCHEDULE_DAY_CLOSED": "Werkstatt an diesem Tag geschlossen.",
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": "Laufender Auftrag: nur das Ende lässt sich verlängern.",
     "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
+    "WORKSHOP_TASK_PARTS_INCOMPLETE": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
     "ZERO_UNIT_PRICE": "Stückpreis null."
   }
 }

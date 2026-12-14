@@ -940,12 +940,18 @@
       }
     },
     "requests": {
-      "title": "Open requests",
+      "title": "Part requests",
       "assign": "Assign article",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",
-      "loadFailed": "Loading failed."
+      "loadFailed": "Loading failed.",
+      "filterLabel": "View",
+      "filter": {
+        "open": "Open",
+        "cancelled": "Cancelled (7 days)"
+      },
+      "cancelledAt": "cancelled {{date}}"
     }
   },
   "orders": {
@@ -1170,12 +1176,12 @@
       "openHeading": "Open items",
       "openLoaner": "Loaner car not returned yet.",
       "openEstimate": "Estimate {{number}} not approved.",
-      "openParts_one": "{{count}} part not picked yet.",
-      "openParts_other": "{{count}} parts not picked yet.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
       "notify": "The customer is notified by email if a confirmed address exists.",
-      "confirm": "Mark finished"
+      "confirm": "Mark finished",
+      "blockedHeading": "Open parts",
+      "blockedReason": "Issue the parts or cancel the request first."
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -3118,5 +3124,26 @@
     "freeVehicles": "Free cars",
     "noneFree": "No car free in this period.",
     "book": "Book"
+  },
+  "partBlockers": {
+    "paletteHeading": "Order parts",
+    "state": {
+      "CANCEL_REQUEST": "Request open: {{label}}",
+      "PICK": "Not picked: {{label}}",
+      "ISSUE": "Staged, not issued: {{label}}"
+    },
+    "pick": "Pick",
+    "issue": "Issue",
+    "issueAria": "Issue: {{label}}",
+    "cancel": "Cancel request",
+    "cancelAria": "Cancel request: {{label}}",
+    "issued": "Part issued.",
+    "issueFailed": "Issuing failed.",
+    "cancelled": "Request cancelled.",
+    "cancelFailed": "Cancelling failed.",
+    "blockedTitle": "Task cannot be completed",
+    "blockedBody": "Open parts on “{{title}}”.",
+    "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
+    "close": "Close"
   }
 }

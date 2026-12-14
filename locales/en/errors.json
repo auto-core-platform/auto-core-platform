@@ -804,6 +804,7 @@
     "STOCK_TRANSFER_SITE_INACTIVE": "Both sites of the transfer must be active.",
     "STOCK_TRANSFER_SOURCE_BIN_FROZEN": "{{sku}}: the source bin is already set.",
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": "The source bin is not an active bin at the sending site.",
+    "TASK_HAS_OPEN_PART_REQUEST": "Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.",
     "TENANT_INACTIVE": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
     "TENANT_MEMBER_INVITE_NOT_PENDING": "This member has already signed in. No new invitation is needed.",
     "TENANT_MEMBER_LAST_ADMIN": "The last active admin cannot be changed or removed.",
@@ -957,6 +958,7 @@
     "WORKSHOP_HOLIDAY_DATE_TAKEN": "On {{existingDate}} \"{{existingName}}\" is already entered.",
     "WORKSHOP_HOLIDAY_REGION_INVALID": "The holiday country or region is invalid. Choose a region of the selected country.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "This email already belongs to a customer with another name.",
+    "WORKSHOP_INVALID_CATALOG_ITEM": "The selected stock article does not exist. Search for the part again.",
     "WORKSHOP_KPI_TARGET_INVALID": "A target must be between 1 and 200 percent (at most 2 decimals).",
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": "The site for these targets was not found.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "A task is already planned for this notice.",
@@ -969,6 +971,8 @@
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "This job is no longer open. Estimates are sent only for open jobs.",
     "WORKSHOP_ORDER_NOT_OPEN": "Waiting tasks can only be resumed while the order is open.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "No package version is valid for this vehicle today.",
+    "WORKSHOP_PART_NOT_STAGED": "Nothing staged for this part. Pick it first.",
+    "WORKSHOP_PART_REQUEST_NOT_OPEN": "This part request is no longer open.",
     "WORKSHOP_PICK_CHANGED_CONCURRENTLY": "Data changed. Reload.",
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": "Target is not a staging tote.",
     "WORKSHOP_PICK_INSUFFICIENT_STOCK": "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
@@ -989,6 +993,7 @@
     "WORKSHOP_SCHEDULE_DAY_CLOSED": "Workshop closed on this day.",
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": "Running order: only the end can be extended.",
     "WORKSHOP_TASK_CHANGED": "The tasks changed while they were being resumed. Reload the order and try again.",
+    "WORKSHOP_TASK_PARTS_INCOMPLETE": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
     "ZERO_UNIT_PRICE": "Zero unit price."
   }
 }

@@ -72,6 +72,7 @@ import { WorkshopOrderTasksController } from './workshop-order-tasks.controller.
 import { WorkshopHolidayController } from './workshop-holidays.controller.js';
 import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
+import { WorkshopPartLineActionsService } from './workshop-part-line-actions.service.js';
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopCapacityController } from './workshop-capacity.controller.js';
 import { WorkshopCapacityService } from './workshop-capacity.service.js';
@@ -170,6 +171,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCatalogLineService,
     WorkshopPickPartsService,
     WorkshopPartRequestsService,
+    WorkshopPartLineActionsService,
     WorkshopBoardService,
     WorkshopInvoiceService,
     WorkshopPdfService,

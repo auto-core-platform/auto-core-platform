@@ -606,6 +606,16 @@ export const CANONICAL_EN_MESSAGES = {
   MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  WORKSHOP_TASK_PARTS_INCOMPLETE:
+    'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  TASK_HAS_OPEN_PART_REQUEST:
+    'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
+  WORKSHOP_INVALID_CATALOG_ITEM:
+    'The selected stock article does not exist. Search for the part again.',
+  WORKSHOP_PART_REQUEST_NOT_OPEN:
+    'This part request is no longer open.',
+  WORKSHOP_PART_NOT_STAGED:
+    'Nothing staged for this part. Pick it first.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',

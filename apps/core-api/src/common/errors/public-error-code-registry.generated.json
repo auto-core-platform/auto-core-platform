@@ -3409,6 +3409,12 @@
       "public": true,
       "params": []
     },
+    "TASK_HAS_OPEN_PART_REQUEST": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "TENANT_INACTIVE": {
       "public": true,
       "params": []
@@ -4089,6 +4095,10 @@
         "candidatePhone"
       ]
     },
+    "WORKSHOP_INVALID_CATALOG_ITEM": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_KPI_TARGET_INVALID": {
       "public": true,
       "params": []
@@ -4134,6 +4144,14 @@
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_NOT_STAGED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_REQUEST_NOT_OPEN": {
       "public": true,
       "params": []
     },
@@ -4235,6 +4253,12 @@
     "WORKSHOP_TASK_CHANGED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_TASK_PARTS_INCOMPLETE": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
     },
     "ZERO_UNIT_PRICE": {
       "public": false,

@@ -940,12 +940,18 @@
       }
     },
     "requests": {
-      "title": "Offene Anforderungen",
+      "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",
-      "loadFailed": "Laden fehlgeschlagen."
+      "loadFailed": "Laden fehlgeschlagen.",
+      "filterLabel": "Anzeige",
+      "filter": {
+        "open": "Offen",
+        "cancelled": "Storniert (7 Tage)"
+      },
+      "cancelledAt": "storniert {{date}}"
     }
   },
   "orders": {
@@ -1170,12 +1176,12 @@
       "openHeading": "Offene Punkte",
       "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
       "openEstimate": "KVA {{number}} nicht freigegeben.",
-      "openParts_one": "{{count}} Teil noch nicht entnommen.",
-      "openParts_other": "{{count}} Teile noch nicht entnommen.",
       "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
       "notifyLabel": "Kunde benachrichtigen",
       "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
-      "confirm": "Fertigmelden"
+      "confirm": "Fertigmelden",
+      "blockedHeading": "Offene Teile",
+      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren."
     },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
@@ -3118,5 +3124,26 @@
     "freeVehicles": "Freie Wagen",
     "noneFree": "Kein Wagen frei im Zeitraum.",
     "book": "Buchen"
+  },
+  "partBlockers": {
+    "paletteHeading": "Teile am Auftrag",
+    "state": {
+      "CANCEL_REQUEST": "Anforderung offen: {{label}}",
+      "PICK": "Nicht kommissioniert: {{label}}",
+      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}"
+    },
+    "pick": "Kommissionieren",
+    "issue": "Entnehmen",
+    "issueAria": "Entnehmen: {{label}}",
+    "cancel": "Anforderung stornieren",
+    "cancelAria": "Anforderung stornieren: {{label}}",
+    "issued": "Teil entnommen.",
+    "issueFailed": "Entnehmen fehlgeschlagen.",
+    "cancelled": "Anforderung storniert.",
+    "cancelFailed": "Stornieren fehlgeschlagen.",
+    "blockedTitle": "Aufgabe nicht abschließbar",
+    "blockedBody": "Offene Teile bei „{{title}}“.",
+    "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
+    "close": "Schließen"
   }
 }

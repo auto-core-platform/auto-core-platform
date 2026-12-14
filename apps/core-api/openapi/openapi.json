@@ -11537,7 +11537,21 @@
     "/api/workshop/part-requests": {
       "get": {
         "operationId": "WorkshopController_listPartRequests",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "open (default): requests nobody handled yet; cancelled: requests cancelled within the last 7 days.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "cancelled"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -11585,6 +11599,70 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/cancel": {
+      "post": {
+        "operationId": "WorkshopController_cancelPartRequest",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is now cancelled."
+          }
+        },
+        "summary": "Cancel an open free-text part request",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/issue": {
+      "post": {
+        "operationId": "WorkshopController_issuePartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The staged quantity is issued."
+          }
+        },
+        "summary": "Issue the staged quantity of a part line (books it out of the tote)",
         "tags": [
           "Workshop"
         ]
@@ -17159,6 +17237,45 @@
           }
         },
         "summary": "Confirm receipt of staged parts of a line (books them out of the job tote)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/cancel": {
+      "post": {
+        "operationId": "MechanicController_cancelPartRequest",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel an open free-text part request of the task",
         "tags": [
           "mechanic"
         ]
@@ -47894,6 +48011,10 @@
             ],
             "nullable": true
           },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate."
+          },
           "laborOperationId": {
             "type": "string",
             "nullable": true
@@ -48807,6 +48928,19 @@
           "requestedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "CANCELLED"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the request was cancelled (CANCELLED rows only)."
           }
         },
         "required": [
@@ -48819,7 +48953,9 @@
           "description",
           "qty",
           "mechanicName",
-          "requestedAt"
+          "requestedAt",
+          "status",
+          "cancelledAt"
         ]
       },
       "WorkshopPartRequestListDto": {
