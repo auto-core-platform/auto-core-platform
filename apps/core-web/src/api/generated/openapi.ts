@@ -16808,8 +16808,16 @@ export interface components {
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
-            /** @example 1.000 */
-            quantity: string;
+            /**
+             * @description Quantity to credit. Send either quantity or netAmount.
+             * @example 1.000
+             */
+            quantity?: string;
+            /**
+             * @description Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.
+             * @example 200.00
+             */
+            netAmount?: string;
         };
         UpdateCreditNoteDto: {
             expectedVersion: number;

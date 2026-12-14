@@ -139,3 +139,98 @@ describe('CreateCreditNoteDialog required reason and quantities (AUT-1346)', () 
     expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
 })
+
+describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  const amountInvoice = {
+    ...invoice,
+    items: [{ id: 'item-1', description: 'Anhängerkupplung', unit_price: '890.00', tax_rate: 20 }],
+  } as unknown as Invoice
+  const context = {
+    remainingLines: [
+      {
+        originalItemId: 'item-1',
+        remainingQuantity: '1.000',
+        remainingNet: '890.00',
+        remainingTax: '178.00',
+        remainingGross: '1068.00',
+      },
+    ],
+  }
+
+  async function openAmountMode() {
+    mocks.creditContext = context
+    renderDialog(amountInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Kulanz Montage' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
+    return screen.findByRole('textbox', { name: /Anhängerkupplung/ })
+  }
+
+  it('WHEN 200 EUR net is typed THEN the preview shows the gross and the draft is created with netAmount', async () => {
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    fireEvent.change(await openAmountMode(), { target: { value: '200' } })
+
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('240')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith({
+        invoiceId: 'inv-1',
+        payload: expect.objectContaining({
+          mode: 'PARTIAL',
+          reason: 'Kulanz Montage',
+          lines: [{ originalItemId: 'item-1', netAmount: '200.00' }],
+        }),
+      }),
+    )
+  })
+
+  it('WHEN 10 percent is chosen THEN 89 EUR net is sent', async () => {
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    const input = await openAmountMode()
+    fireEvent.click(screen.getByLabelText(deFinance.creditNotes.createDialog.amountUnit))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.unitPercent }))
+    fireEvent.change(await screen.findByRole('textbox', { name: /Anhängerkupplung/ }), { target: { value: '10' } })
+    expect(input).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    await waitFor(() =>
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ lines: [{ originalItemId: 'item-1', netAmount: '89.00' }] }),
+        }),
+      ),
+    )
+  })
+
+  it.each([
+    { name: 'no amount entered', value: '', message: deFinance.creditNotes.createDialog.toast.amountRequired },
+    { name: 'an amount above the remaining net', value: '900', message: deFinance.creditNotes.createDialog.toast.fixAmounts },
+  ])('WHEN there is $name THEN an inline alert is shown and nothing is sent', async ({ value, message }) => {
+    const input = await openAmountMode()
+    if (value) fireEvent.change(input, { target: { value } })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    expect((await screen.findAllByText(message)).length).toBeGreaterThan(0)
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN no line has an open amount THEN the empty state is shown', async () => {
+    mocks.creditContext = {
+      remainingLines: [{ ...context.remainingLines[0], remainingNet: '0.00', remainingQuantity: '0.000' }],
+    }
+    renderDialog(amountInvoice)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
+
+    expect(await screen.findByText(deFinance.creditNotes.createDialog.noAmountLines)).toBeVisible()
+  })
+})

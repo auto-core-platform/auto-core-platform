@@ -494,6 +494,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_DATE_BEFORE_INVOICE": {
       "public": true,
       "params": []
@@ -503,6 +507,10 @@
       "params": []
     },
     "CREDIT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_LINE_KIND_INVALID": {
       "public": true,
       "params": []
     },

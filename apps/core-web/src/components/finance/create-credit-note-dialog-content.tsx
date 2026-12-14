@@ -7,7 +7,9 @@ import {
   useCreateCreditNote,
   useInvoiceCreditContext,
 } from '@/api/useCreditNotes'
+import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
+import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -47,6 +49,8 @@ type CreateCreditNoteDialogProps = {
   onCreated: (creditNoteId: string) => void
 }
 
+type DialogMode = 'FULL' | 'PARTIAL' | 'AMOUNT'
+
 type PartialLineState = {
   originalItemId: string
   description: string
@@ -62,15 +66,22 @@ function CreditPreview({
   remainingLines,
   partialLines,
   partialLineErrors,
+  amountGross,
 }: {
-  mode: 'FULL' | 'PARTIAL'
+  mode: DialogMode
   remainingLines: Array<{ remainingGross: string }> | undefined
   partialLines: PartialLineState[]
   partialLineErrors: Map<string, CreditQuantityValidation>
+  amountGross: number
 }) {
   const { t } = useTranslation('finance')
   if (!remainingLines) return null
-  const gross = mode === 'FULL' ? sumGross(remainingLines) : sumPartialPreview(partialLines, partialLineErrors)
+  const gross =
+    mode === 'FULL'
+      ? sumGross(remainingLines)
+      : mode === 'AMOUNT'
+        ? amountGross
+        : sumPartialPreview(partialLines, partialLineErrors)
 
   return (
     <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
@@ -82,14 +93,15 @@ function CreditPreview({
 /** First reason that blocks creating the draft; null when the form may be submitted. */
 function submitBlocker(
   reason: string,
-  mode: 'FULL' | 'PARTIAL',
+  mode: DialogMode,
   selectedCount: number,
   invalidCount: number,
 ): SubmitBlocker | null {
   if (!reason.trim()) return 'reason'
-  if (mode !== 'PARTIAL') return null
-  if (selectedCount === 0) return 'partialRequired'
-  return invalidCount > 0 ? 'fixQuantities' : null
+  if (mode === 'FULL') return null
+  const [required, fix] = mode === 'AMOUNT' ? (['amountRequired', 'fixAmounts'] as const) : (['partialRequired', 'fixQuantities'] as const)
+  if (selectedCount === 0) return required
+  return invalidCount > 0 ? fix : null
 }
 
 function ReasonField({
@@ -132,7 +144,7 @@ function QuantityError({
   blocker,
   errorRef,
 }: {
-  blocker: 'partialRequired' | 'fixQuantities' | null
+  blocker: Exclude<SubmitBlocker, 'reason'> | null
   errorRef: React.Ref<HTMLParagraphElement>
 }) {
   const { t } = useTranslation('finance')
@@ -144,10 +156,10 @@ function QuantityError({
   )
 }
 
-type SubmitBlocker = 'reason' | 'partialRequired' | 'fixQuantities'
+type SubmitBlocker = 'reason' | 'partialRequired' | 'fixQuantities' | 'amountRequired' | 'fixAmounts'
 
 /** Which submit blocker is shown inline, plus the refs to move focus to its message. */
-function useSubmitGuard(open: boolean, reason: string, mode: 'FULL' | 'PARTIAL', selectedCount: number, invalidCount: number) {
+function useSubmitGuard(open: boolean, reason: string, mode: DialogMode, selectedCount: number, invalidCount: number) {
   const [submitError, setSubmitError] = React.useState<SubmitBlocker | null>(null)
   const reasonRef = React.useRef<HTMLInputElement>(null)
   const quantityErrorRef = React.useRef<HTMLParagraphElement>(null)
@@ -182,7 +194,7 @@ export function CreateCreditNoteDialog({
   const { data: creditContext, isLoading: isCreditContextLoading } =
     useInvoiceCreditContext(open ? invoice.id : '')
   const isMarginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
-  const [mode, setMode] = React.useState<'FULL' | 'PARTIAL'>('FULL')
+  const [mode, setMode] = React.useState<DialogMode>('FULL')
   const [date, setDate] = React.useState(() => invoice.date.slice(0, 10))
   const [reason, setReason] = React.useState('')
   const [partialLines, setPartialLines] = React.useState<PartialLineState[]>([])
@@ -244,7 +256,15 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const guard = useSubmitGuard(open, reason, mode, selectedPartialLines.length, partialLineErrors.size)
+  const amount = useAmountCreditLines(open, mode === 'AMOUNT', creditContext, invoice.items)
+  const isAmountMode = mode === 'AMOUNT'
+  const guard = useSubmitGuard(
+    open,
+    reason,
+    mode,
+    isAmountMode ? amount.apiLines.length + amount.errors.size : selectedPartialLines.length,
+    isAmountMode ? amount.errors.size : partialLineErrors.size,
+  )
 
   const invoiceDate = invoice.date.slice(0, 10)
   const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
@@ -263,9 +283,10 @@ export function CreateCreditNoteDialog({
         payload: {
           date,
           reason: reason.trim(),
-          mode,
-          lines:
-            mode === 'PARTIAL'
+          mode: isAmountMode ? 'PARTIAL' : mode,
+          lines: isAmountMode
+            ? amount.apiLines
+            : mode === 'PARTIAL'
               ? selectedPartialLines.map((line) => ({
                   originalItemId: line.originalItemId,
                   quantity: line.quantity,
@@ -322,7 +343,7 @@ export function CreateCreditNoteDialog({
             <Label>{t('creditNotes.createDialog.correctionType')}</Label>
             <Select
               value={mode}
-              onValueChange={(value: 'FULL' | 'PARTIAL') => setMode(value)}
+              onValueChange={(value: DialogMode) => setMode(value)}
               disabled={isMarginScheme}
             >
               <SelectTrigger>
@@ -331,6 +352,7 @@ export function CreateCreditNoteDialog({
               <SelectContent>
                 <SelectItem value="FULL">{t('creditNotes.createDialog.modeFull')}</SelectItem>
                 <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>
+                <SelectItem value="AMOUNT">{t('creditNotes.createDialog.modeAmount')}</SelectItem>
               </SelectContent>
             </Select>
             {isMarginScheme && (
@@ -348,12 +370,23 @@ export function CreateCreditNoteDialog({
               onPartialLinesChange={setPartialLines}
             />
           ) : null}
+          {isAmountMode ? (
+            <CreateCreditNoteAmountLinesTable
+              isCreditContextLoading={isCreditContextLoading}
+              lines={amount.lines}
+              unit={amount.unit}
+              errors={amount.errors}
+              onUnitChange={amount.changeUnit}
+              onLinesChange={amount.setLines}
+            />
+          ) : null}
           <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
           <CreditPreview
             mode={mode}
             remainingLines={creditContext?.remainingLines}
             partialLines={partialLines}
             partialLineErrors={partialLineErrors}
+            amountGross={amount.previewGross}
           />
         </div>
 
