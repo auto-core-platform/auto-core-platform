@@ -24,7 +24,7 @@ Extend each legal entity with seller identity, freeze complete legal and account
 
 Initial countries: **AT and DE**, matching the existing `LegalEntityCountry` enum. Initial ordinary invoices: domestic STANDARD VAT in EUR. Retain the existing vehicle MARGIN_SCHEME calculation, with country-specific document validation and no separate customer-facing VAT disclosure. Country margin fixtures require accountant approval before activation. CH is an explicit follow-on, not implicit “DACH compliance”.
 
-Out of scope: structured e-invoices (AUT-306), CH/CHF/QR bills, reverse-charge/intra-community/exempt/small-business tax profiles, customer self-billing, advances, AR cash drawer, card settlement, partial payments, refunds, free-form credits, arbitrary amount rebates, credit-of-credit, stock returns and intercompany transfers. Do not silently represent these transactions as ordinary VAT invoices.
+Out of scope: structured e-invoices (AUT-306), CH/CHF/QR bills, reverse-charge/intra-community/exempt/small-business tax profiles, customer self-billing, advances, AR cash drawer, card settlement, partial payments, refunds, free-form credits, credit-of-credit, stock returns and intercompany transfers. Do not silently represent these transactions as ordinary VAT invoices.
 
 ## User Stories
 
@@ -124,6 +124,16 @@ For a partial credit on a per-rate (AUT-1087) invoice, allocate net per credited
 - On original locked periods, a new credit uses the open-period date and leaves the original unchanged. A lock advance racing issuance must serialize with the same finance-settings row lock.
 - Missing/invalid active site → 422 `ACTIVE_SITE_REQUIRED`; wrong tenant/site document → 404; role denial → 403; malformed payload → 400; stale version, idempotency mismatch or exceeded remaining credit → 409; locked fiscal date or incomplete/unsupported legal profile → 422.
 - Business error codes include `SELLER_IDENTITY_INCOMPLETE` with `missingFields`, `CUSTOMER_IDENTITY_INCOMPLETE`, `AT_RECIPIENT_UID_REQUIRED`, `CUSTOMER_VAT_ID_INVALID` (field `vat_id` on customer writes), `SOURCE_DOCUMENT_REQUIRED`, `ACCOUNTING_MAPPING_INCOMPLETE`, `FISCAL_PERIOD_LOCKED`, `UNSUPPORTED_TAX_PROFILE`, `LEGACY_DOCUMENT_UNSUPPORTED`, `CREDIT_LIMIT_EXCEEDED`. Do not disclose foreign document existence in diagnostics.
+
+### Amount credit / price reduction (AUT-1348)
+
+A third correction type credits a **net amount** per invoice line (goodwill, price reduction). The dialog also accepts a percentage of the remaining line net and converts it to a net amount.
+
+- API: a `PARTIAL` line carries either `quantity` or `netAmount` (two decimals, > 0, ≤ remaining line net). Both or neither is `400 CREDIT_LINE_KIND_INVALID`, a malformed amount `400 CREDIT_AMOUNT_INVALID`, an amount above the remaining net `409 CREDIT_LIMIT_EXCEEDED`. Margin-scheme invoices stay full-credit only.
+- VAT: `half-up(net × line rate)`, capped at the remaining line VAT; crediting the whole remaining net returns the exact remaining VAT. Per-rate buckets are summed from the line nets as for quantity credits. There is no document-level amount: it is entered per line.
+- Stored: the credit item keeps `quantity = 0`, so the line's remaining quantity is unchanged and the rest can still be credited by quantity (net and VAT capped at what is left). The line snapshot carries `credit_amount_net`; no schema change.
+- Document and exports: the line reads "Preisnachlass: <original description>" (EN "Price reduction: …"), 1 × net amount, same VAT rate and revenue group as the original line. PDF and the DATEV/BMD/RZL exports read the credit note's totals, tax breakdown and revenue group, so they need no special case. `tenant_id` scoping is unchanged.
+- UI: correction type "Preisnachlass (Betrag oder %)" with a preview of the expected gross.
 
 ## API Contract Changes
 
@@ -236,7 +246,7 @@ The 2026-09-20 PR review approved the architectural direction and requested expl
 | Decision | Selected answer / consequence |
 |---|---|
 | Country/currency | AT/DE EUR first. CH and special tax regimes remain deferred; country-specific margin document fixtures gate activation. |
-| Credits | Full credits and quantity-only STANDARD partial credits. No correction of finalized credits in slice 1; accept the support/accountant escalation risk described above as part of final product approval. |
+| Credits | Full credits, quantity-based and net-amount (price reduction, AUT-1348) STANDARD partial credits. No correction of finalized credits in slice 1; accept the support/accountant escalation risk described above as part of final product approval. |
 | Source ownership | Close source-less v2 issuance. Ambiguous historical ownership requires audited manual remediation; no switcher-based inference. |
 | Number series | Preserve tenant-wide RE and add tenant-wide CN across legal entities. No per-entity reset/migration in this slice; accountant confirms the rollout fixture. |
 | M1 accounting coupling | **Keep required mappings. M1 cannot ship without accountant-approved mapping fixtures.** No nullable accounting escape hatch for new v2 invoices. Missing mappings block issuance with `ACCOUNTING_MAPPING_INCOMPLETE`; DATEV `is_enabled` gates only export. |

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { assertValidPurchaseInvoiceDue } from './purchase-invoice-due.js';
 import {
   assertValidPurchaseInvoiceStatus,
   buildPurchaseInvoiceListWhere,
@@ -49,6 +50,7 @@ describe('purchase invoice list cursor helpers', () => {
     expect(purchaseInvoiceListFilterContext({ vendorId: 'v1' })).toEqual({
       vendorId: 'v1',
       status: '',
+      due: '',
       search: '',
     });
   });
@@ -115,5 +117,51 @@ describe('purchase invoice list cursor helpers', () => {
       page: 2,
       pageSize: 100,
     });
+  });
+});
+
+describe('purchase invoice due filter (AUT-1531)', () => {
+  const now = new Date('2026-12-14T10:00:00Z');
+
+  it('WHEN due=overdue THEN the where is posted bills with a due date before today', () => {
+    const where = buildPurchaseInvoiceListWhere(
+      't1',
+      { due: 'overdue', status: 'POSTED' },
+      now,
+    );
+    expect(where).toMatchObject({
+      tenant_id: 't1',
+      status: 'POSTED',
+      due_date: { lt: new Date('2026-12-14T00:00:00.000Z') },
+    });
+  });
+
+  it('WHEN a due filter meets a non-posted status THEN nothing matches instead of replacing the status', () => {
+    expect(
+      buildPurchaseInvoiceListWhere(
+        't1',
+        { due: 'overdue', status: 'DRAFT' },
+        now,
+      ),
+    ).toMatchObject({ status: 'POSTED', id: { in: [] } });
+  });
+
+  it('WHEN due=due_soon THEN the where spans today to today + 7 days', () => {
+    expect(
+      buildPurchaseInvoiceListWhere('t1', { due: 'due_soon' }, now),
+    ).toMatchObject({
+      status: 'POSTED',
+      due_date: {
+        gte: new Date('2026-12-14T00:00:00.000Z'),
+        lt: new Date('2026-12-22T00:00:00.000Z'),
+      },
+    });
+  });
+
+  it('WHEN the due value is unknown THEN it is rejected', () => {
+    expect(() => assertValidPurchaseInvoiceDue('later')).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertValidPurchaseInvoiceDue(undefined)).not.toThrow();
   });
 });

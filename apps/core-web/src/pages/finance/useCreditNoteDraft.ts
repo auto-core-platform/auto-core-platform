@@ -4,11 +4,14 @@ import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { formatQuantityInput } from '@/lib/format'
 import { isBeforeDateInput } from '@/lib/date-utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
+import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
 import { validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
 
 export type DraftLineState = {
   originalItemId: string
   quantity: string
+  /** Set on amount credits (price reduction): the line has no quantity to edit. */
+  netAmount?: string
 }
 
 type DraftSnapshot = { date: string; reason: string; lines: DraftLineState[]; version: number }
@@ -52,6 +55,7 @@ export function useCreditNoteDraft({
       current.items.map((item) => ({
         originalItemId: item.originalInvoiceItemId,
         quantity: formatQuantityInput(item.quantity),
+        netAmount: readCreditAmountNet(item.snapshot),
       })),
     )
     lastSavedRef.current = null
@@ -65,6 +69,7 @@ export function useCreditNoteDraft({
   const lineValidationErrors = React.useMemo(() => {
     const errors = new Map<string, CreditQuantityValidation>()
     for (const line of lines) {
+      if (line.netAmount) continue
       const error = validateCreditQuantity(
         line.quantity,
         remainingByItemId.get(line.originalItemId)?.remainingQuantity,
@@ -85,10 +90,11 @@ export function useCreditNoteDraft({
           expectedVersion: snapshot.version,
           date: snapshot.date,
           reason: snapshot.reason,
-          lines: snapshot.lines.map((line) => ({
-            originalItemId: line.originalItemId,
-            quantity: toApiDecimalString(line.quantity),
-          })),
+          lines: snapshot.lines.map((line) =>
+            line.netAmount
+              ? { originalItemId: line.originalItemId, netAmount: line.netAmount }
+              : { originalItemId: line.originalItemId, quantity: toApiDecimalString(line.quantity) },
+          ),
         },
         signal,
       })
@@ -115,6 +121,7 @@ export function useCreditNoteDraft({
       snapshot.lines.length > 0 &&
       snapshot.lines.every(
         (line) =>
+          Boolean(line.netAmount) ||
           validateCreditQuantity(line.quantity, remainingByItemId.get(line.originalItemId)?.remainingQuantity) ===
           null,
       ),

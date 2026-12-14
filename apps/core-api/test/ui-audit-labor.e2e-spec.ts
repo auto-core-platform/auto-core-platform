@@ -144,7 +144,7 @@ describe('UI audit seed labor time for workshop KPIs (AUT-2087, e2e)', () => {
     range: { from: string; to: string },
   ): Promise<{ data: KpiRow[]; totals: KpiRow }> {
     const response = await request(app.getHttpServer())
-      .get('/api/reports/workshop-kpis')
+      .get('/api/reports/workshop-kpis/mechanics')
       .query({ siteId, ...range, groupBy: 'mechanic' })
       .set('Authorization', `Bearer ${token}`)
       .expect(200);

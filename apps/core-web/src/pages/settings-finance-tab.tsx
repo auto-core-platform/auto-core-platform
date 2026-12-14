@@ -28,14 +28,43 @@ import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-se
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
-import { invoicePrefixIssue, previewInvoiceNumber } from './settings-finance-invoice-number'
+import { FinanceLegalEntityPicker } from './settings-finance-legal-entity-picker'
+import { financeSavePayload, invoiceFieldState } from './settings-finance-invoice-number'
 import { formatLockDate, isLockDateNotPast, latestLockDate, previousMonthEnd } from './settings-finance-lock-date'
+
+/** Field messages the API returned for the number series; cleared when the user edits the field or switches entity. */
+function useInvoiceServerErrors(fallbackMessage: string) {
+    const [nextNumber, setNextNumber] = React.useState<string | null>(null)
+    const [prefix, setPrefix] = React.useState<string | null>(null)
+    const reset = React.useCallback(() => {
+        setNextNumber(null)
+        setPrefix(null)
+    }, [])
+    return {
+        nextNumberServerError: nextNumber,
+        prefixServerError: prefix,
+        clearNextNumberError: () => setNextNumber(null),
+        clearPrefixError: () => setPrefix(null),
+        reset,
+        /** Shows a known API code at its field; returns false when the error is something else. */
+        showApiError: (error: unknown): boolean => {
+            const code = normalizeApiError(error)?.code
+            const message = getErrorMessage(error, fallbackMessage)
+            if (code === 'INVOICE_NEXT_NUMBER_TOO_LOW') setNextNumber(message)
+            if (code === 'INVOICE_PREFIX_IN_USE') setPrefix(message)
+            return code === 'INVOICE_NEXT_NUMBER_TOO_LOW' || code === 'INVOICE_PREFIX_IN_USE'
+        },
+    }
+}
 
 // Finance form state lives in the page (not in the tab) so unsaved edits survive a tab switch.
 export function useFinanceSettingsForm() {
     const { t } = useTranslation(['settings', 'common'])
-    const { data: settings, isLoading } = useFinanceSettings()
-    const updateMutation = useUpdateFinanceSettings()
+    // Undefined = the legal entity of the active site; a pick switches the whole form to that entity.
+    const [pickedLegalEntityId, setPickedLegalEntityId] = React.useState<string | undefined>(undefined)
+    const { data: settings, isLoading } = useFinanceSettings(pickedLegalEntityId)
+    const updateMutation = useUpdateFinanceSettings(pickedLegalEntityId)
+    const legalEntities = settings?.legal_entities ?? []
 
     const [formState, setFormState] = React.useState({
         lock_date: "",
@@ -44,29 +73,32 @@ export function useFinanceSettingsForm() {
     })
     const [isAlertOpen, setIsAlertOpen] = React.useState(false)
     const [showInvoiceErrors, setShowInvoiceErrors] = React.useState(false)
-    const [nextNumberServerError, setNextNumberServerError] = React.useState<string | null>(null)
+    const serverErrors = useInvoiceServerErrors(t('finance.toast.updateFailed'))
+    const { nextNumberServerError, prefixServerError, reset: resetServerErrors } = serverErrors
 
-    const prefixIssue = invoicePrefixIssue(formState.invoice_prefix)
-    const prefixError = showInvoiceErrors && prefixIssue
-        ? t(prefixIssue === 'empty' ? 'finance.invoicing.prefixEmpty' : 'finance.invoicing.prefixInvalid')
-        : null
+    const fields = invoiceFieldState({
+        prefix: formState.invoice_prefix,
+        nextNumber: formState.next_invoice_number,
+        showErrors: showInvoiceErrors,
+        hasNextNumberServerError: nextNumberServerError !== null,
+    })
+    const prefixError = prefixServerError ?? (fields.prefixErrorKey ? t(fields.prefixErrorKey) : null)
     const nextNumberError = nextNumberServerError
-        ?? (showInvoiceErrors && formState.next_invoice_number < 1 ? t('finance.invoicing.nextNumberInvalid') : null)
-    const invoiceNumberPreview = prefixIssue || formState.next_invoice_number < 1 || nextNumberServerError
-        ? null
-        : previewInvoiceNumber(formState.invoice_prefix, formState.next_invoice_number)
+        ?? (showInvoiceErrors && fields.nextNumberInvalid ? t('finance.invoicing.nextNumberInvalid') : null)
+    const invoiceNumberPreview = fields.preview
 
     const initialLockDate = settings?.lock_date ? format(new Date(settings.lock_date), 'yyyy-MM-dd') : ""
 
     React.useEffect(() => {
         if (settings) {
+            resetServerErrors()
             setFormState({
                 lock_date: settings.lock_date ? format(new Date(settings.lock_date), 'yyyy-MM-dd') : "",
                 invoice_prefix: settings.invoice_prefix,
                 next_invoice_number: settings.next_invoice_number
             })
         }
-    }, [settings])
+    }, [settings, resetServerErrors])
 
     // A stored lock date that is already today or later (set before the API rule) stays valid while unchanged.
     const lockDateNotPast = formState.lock_date !== initialLockDate && isLockDateNotPast(formState.lock_date)
@@ -74,7 +106,7 @@ export function useFinanceSettingsForm() {
     const handleSaveRequest = (e: React.FormEvent) => {
         e.preventDefault()
         setShowInvoiceErrors(true)
-        if (lockDateNotPast || prefixIssue || formState.next_invoice_number < 1) {
+        if (lockDateNotPast || fields.prefixIssue || fields.nextNumberInvalid) {
             return
         }
         if (initialLockDate && (!formState.lock_date || formState.lock_date < initialLockDate)) {
@@ -90,19 +122,12 @@ export function useFinanceSettingsForm() {
 
     const handleSave = async () => {
         try {
-            const payload: Partial<FinanceSettings> = {
-                invoice_prefix: formState.invoice_prefix,
-                next_invoice_number: formState.next_invoice_number,
-            }
-            if (formState.lock_date && formState.lock_date !== initialLockDate) {
-                payload.lock_date = formState.lock_date
-            }
+            const payload: Partial<FinanceSettings> = financeSavePayload(formState, initialLockDate)
             await updateMutation.mutateAsync(payload)
             toast.success(t('finance.toast.updated'))
             setIsAlertOpen(false)
         } catch (error) {
-            if (normalizeApiError(error)?.code === 'INVOICE_NEXT_NUMBER_TOO_LOW') {
-                setNextNumberServerError(getErrorMessage(error, t('finance.toast.updateFailed')))
+            if (serverErrors.showApiError(error)) {
                 setIsAlertOpen(false)
                 return
             }
@@ -118,7 +143,11 @@ export function useFinanceSettingsForm() {
         setFormState,
         prefixError,
         nextNumberError,
-        clearNextNumberError: () => setNextNumberServerError(null),
+        clearNextNumberError: serverErrors.clearNextNumberError,
+        clearPrefixError: serverErrors.clearPrefixError,
+        legalEntities,
+        selectedLegalEntityId: pickedLegalEntityId ?? settings?.legal_entity_id ?? '',
+        selectLegalEntity: setPickedLegalEntityId,
         invoiceNumberPreview,
         isPending: updateMutation.isPending,
         isAlertOpen,
@@ -129,6 +158,12 @@ export function useFinanceSettingsForm() {
 }
 
 type FinanceSettingsForm = ReturnType<typeof useFinanceSettingsForm>
+
+function AdminOnlyHint({ canEdit }: { canEdit: boolean }) {
+    const { t } = useTranslation(['settings'])
+    if (canEdit) return null
+    return <p className="text-sm text-muted-foreground" data-testid="finance-admin-only-hint">{t('finance.fiscal.adminOnlyHint')}</p>
+}
 
 function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canEdit: boolean }) {
     const { t } = useTranslation(['settings', 'common'])
@@ -146,6 +181,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
             <div className="grid gap-6 p-6 bg-card border rounded-lg shadow-sm">
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.fiscal.title')} />
+                    <AdminOnlyHint canEdit={canEdit} />
                     <div className="grid gap-2 max-w-sm">
                         <Label htmlFor="lock_date">{t('finance.fiscal.lockDate')}</Label>
                         <DateField
@@ -187,7 +223,10 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                                 disabled={!canEdit}
                                 aria-invalid={form.prefixError ? true : undefined}
                                 aria-describedby="prefix-hint prefix-error"
-                                onChange={e => setFormState(prev => ({ ...prev, invoice_prefix: e.target.value }))}
+                                onChange={e => {
+                                    form.clearPrefixError()
+                                    setFormState(prev => ({ ...prev, invoice_prefix: e.target.value }))
+                                }}
                             />
                             {form.prefixError ? (
                                 <p id="prefix-error" role="alert" className="text-sm text-destructive">{form.prefixError}</p>
@@ -238,11 +277,14 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
 export function FinanceSettingsTab({
     form,
     canManageExports,
+    canSeeExportProfile = true,
     canEdit = false,
     openExportProfile = false,
 }: {
     form: FinanceSettingsForm;
     canManageExports: boolean;
+    /** Accounting profile is only readable for roles with legal_entity.accounting_profile.read. */
+    canSeeExportProfile?: boolean;
     canEdit?: boolean;
     /** Deep link from the export readiness page: start on the accounting export sub tab. */
     openExportProfile?: boolean;
@@ -258,13 +300,18 @@ export function FinanceSettingsTab({
                 ) : null}
             </TabsList>
             <TabsContent value="fiscal" className="space-y-6">
+                <FinanceLegalEntityPicker
+                    entities={form.legalEntities}
+                    value={form.selectedLegalEntityId}
+                    onChange={form.selectLegalEntity}
+                />
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">
-                    <AccountingExportSettingsPanel canManageExports={canManageExports} />
+                    <AccountingExportSettingsPanel canManageExports={canManageExports} hideProfile={!canSeeExportProfile} />
                 </TabsContent>
             ) : null}
         </Tabs>

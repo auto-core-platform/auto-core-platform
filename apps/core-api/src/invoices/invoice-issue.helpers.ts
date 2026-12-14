@@ -193,6 +193,8 @@ export async function executeIssueInvoice(
     invoice.invoice_number ??
     (await generateInvoiceNumber(tx, tenantId, {
       siteId: prepared?.ownership?.siteId ?? invoice.site_id,
+      legalEntityId:
+        prepared?.ownership?.legalEntityId ?? invoice.legal_entity_id,
     }));
 
   await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {

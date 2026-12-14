@@ -482,6 +482,36 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toHaveCount(0);
   });
 
+  for (const scenario of [
+    { role: 'ACCOUNTING', visible: true },
+    { role: 'SALES', visible: false },
+  ]) {
+    test(`AUT-1352 ${scenario.role} ${scenario.visible ? 'sees' : 'does not see'} the credit note action on a finalized invoice`, async ({ page }, testInfo) => {
+      await page.addInitScript((role) => {
+        window.localStorage.setItem('e2e-active-role', role);
+      }, scenario.role);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      const action = page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote });
+      if (scenario.visible) {
+        await expect(action).toBeVisible();
+      } else {
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(action).toHaveCount(0);
+      }
+      await testInfo.attach(`invoice-credit-note-action-${scenario.role.toLowerCase()}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('blocked: locked fiscal date returns actionable error on create', async ({ page }) => {
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
@@ -801,6 +831,7 @@ test.describe('Credit notes UI', () => {
     { name: 'ready', role: 'SALES', pdfGeneratedAt: '2026-09-21T10:00:00.000Z', pdfGenerationError: null },
     { name: 'failed', role: 'SALES', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
     { name: 'failed-admin', role: 'OWNER', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+    { name: 'failed-accounting', role: 'ACCOUNTING', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
   ]) {
     test(`AUT-1351 ${scenario.role} opens a finalized credit note with PDF ${scenario.name}`, async ({ page }, testInfo) => {
       await page.addInitScript((role) => {
@@ -1635,5 +1666,137 @@ test.describe('Credit note required reason (AUT-1346)', () => {
     await expect(alert).toBeFocused();
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-dialog-partial-quantity-required-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Credit notes amount credit (AUT-1348)', () => {
+  const amountSnapshot = {
+    description: 'Preisnachlass: Oil Filter',
+    quantity: '1.000',
+    unit_price: '20.00',
+    tax_rate: '20',
+    net: '20.00',
+    tax: '4.00',
+    gross: '24.00',
+    credit_amount_net: '20.00',
+  };
+
+  async function mockInvoice(page: Page) {
+    await mockShellApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 201, json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) });
+        return;
+      }
+      await route.fulfill({ json: createMockInvoiceCreditContext() });
+    });
+  }
+
+  async function openAmountMode(page: Page) {
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await page.getByLabel(DE_FINANCE.columns.reason).fill('Kulanz wegen verspäteter Montage');
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modeAmount }).click();
+    return page.getByRole('dialog').locator(`#credit-line-amount-${INVOICE_ITEM_ID}`);
+  }
+
+  test('WHEN 20 EUR net is typed THEN the preview shows the gross and the draft is created with netAmount', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page);
+    await mockInvoice(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) }),
+    );
+    const input = await openAmountMode(page);
+    await input.fill('20');
+
+    // 20,00 net at 20 % VAT -> 24,00 gross
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('24,00');
+    await testInfo.attach('credit-note-amount-preview-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const posted = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().includes(`/api/invoices/${INVOICE_ID}/credit-notes`),
+    );
+    await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+    const body = (await posted).postDataJSON();
+    expect(body.mode).toBe('PARTIAL');
+    expect(body.lines).toEqual([{ originalItemId: INVOICE_ITEM_ID, netAmount: '20.00' }]);
+    await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    expect(problems).toEqual([]);
+  });
+
+  test('WHEN an amount above the remaining net is typed at 375px THEN the error shows and Create sends nothing', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockInvoice(page);
+    let posts = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/credit-notes')) posts += 1;
+    });
+    const input = await openAmountMode(page);
+    await input.fill('150');
+
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('100,00');
+    await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+    await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.toast.fixAmounts)).toBeVisible();
+    expect(posts).toBe(0);
+    expect(await pageOverflow(page)).toBeFalsy();
+    await testInfo.attach('credit-note-amount-exceeds-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the unit is percent THEN 10 percent of the remaining net is sent as 10.00 EUR', async ({ page }, testInfo) => {
+    await mockInvoice(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) }),
+    );
+    await openAmountMode(page);
+    await page.getByLabel(DE_FINANCE.creditNotes.createDialog.amountUnit).click();
+    await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.unitPercent }).click();
+    await page.getByRole('dialog').locator(`#credit-line-amount-${INVOICE_ITEM_ID}`).fill('10');
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('12,00');
+    await testInfo.attach('credit-note-amount-percent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const posted = page.waitForRequest((request) => request.method() === 'POST' && request.url().includes('/credit-notes'));
+    await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+    expect((await posted).postDataJSON().lines).toEqual([{ originalItemId: INVOICE_ITEM_ID, netAmount: '10.00' }]);
+  });
+
+  test('WHEN a draft has an amount line THEN it reads as price reduction and autosave keeps netAmount', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    const note = createMockCreditNote({
+      id: CREDIT_NOTE_ID,
+      originalInvoiceId: INVOICE_ID,
+      totalNet: '20.00',
+      totalTax: '4.00',
+      totalGross: '24.00',
+      items: [{ id: 'credit-item-1', originalInvoiceItemId: INVOICE_ITEM_ID, quantity: '0.000', snapshot: amountSnapshot }],
+      remainingLines: [
+        { originalItemId: INVOICE_ITEM_ID, remainingQuantity: '2.000', remainingNet: '100.00', remainingTax: '20.00', remainingGross: '120.00' },
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        await route.fulfill({ json: { ...note, reason: 'Neuer Grund', version: 2 } });
+        return;
+      }
+      await route.fulfill({ json: note });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const main = page.getByRole('main');
+    await expect(main.getByRole('cell', { name: 'Preisnachlass: Oil Filter' })).toBeVisible();
+    await expect(main.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveCount(0);
+
+    const patched = page.waitForRequest((request) => request.method() === 'PATCH');
+    await main.getByLabel(DE_FINANCE.columns.reason).fill('Neuer Grund');
+    expect((await patched).postDataJSON().lines).toEqual([{ originalItemId: INVOICE_ITEM_ID, netAmount: '20.00' }]);
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-amount-draft-detail-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

@@ -120,7 +120,7 @@ function canCancelLeaveBooking(
   employeeId: string | undefined,
   today: string,
 ): boolean {
-  return booking.status === 'BOOKED' && (
+  return (booking.status === 'BOOKED' || booking.status === 'REQUESTED') && (
     isManager || (booking.employeeId === employeeId && booking.startOn >= today)
   )
 }

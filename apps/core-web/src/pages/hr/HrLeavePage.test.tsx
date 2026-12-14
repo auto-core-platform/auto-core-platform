@@ -57,6 +57,9 @@ vi.mock('@/api/hr', () => ({
   useCancelLeave: apiMocks.useCancelLeave,
   useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
 }))
+vi.mock('@/components/hr/LeavePendingRequests', () => ({
+  LeavePendingSection: () => <div data-testid='leave-pending-section' />,
+}))
 vi.mock('@/components/hr/useMonthHolidays', () => ({ useMonthHolidays: () => [] }))
 vi.mock('@/api/employees', () => ({ useEmployees: apiMocks.useEmployees }))
 vi.mock('sonner', () => ({

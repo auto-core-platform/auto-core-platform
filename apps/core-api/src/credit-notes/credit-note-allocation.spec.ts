@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
   allocateCreditLineAmounts,
+  allocateCreditNetAmount,
   computeRemainingLineBalances,
   type OriginalLineSnapshot,
   type PriorCreditLine,
@@ -173,3 +174,70 @@ describe('credit-note-allocation', () => {
 function zero() {
   return new Prisma.Decimal(0);
 }
+
+describe('allocateCreditNetAmount', () => {
+  const rate = d('20');
+  const line: OriginalLineSnapshot = {
+    id: 'line-a',
+    quantity: d('2.000'),
+    net: d('100.00'),
+    tax: d('20.00'),
+    gross: d('120.00'),
+  };
+  const priorOf = (
+    quantity: string,
+    net: string,
+    tax: string,
+  ): PriorCreditLine => ({
+    originalItemId: 'line-a',
+    quantity: d(quantity),
+    net: d(net),
+    tax: d(tax),
+    gross: d(net).add(d(tax)),
+  });
+
+  it('credits the entered net amount with VAT at the line rate and keeps the quantity', () => {
+    const allocation = allocateCreditNetAmount({
+      original: line,
+      netAmount: d('25.00'),
+      taxRate: rate,
+      priorCredits: [],
+    });
+
+    expect(allocation.quantity.toFixed(3)).toBe('0.000');
+    expect(allocation.net.toFixed(2)).toBe('25.00');
+    expect(allocation.tax.toFixed(2)).toBe('5.00');
+    expect(allocation.gross.toFixed(2)).toBe('30.00');
+  });
+
+  it('returns the exact remaining VAT when the whole remaining net is credited', () => {
+    const allocation = allocateCreditNetAmount({
+      original: line,
+      netAmount: d('75.00'),
+      taxRate: rate,
+      priorCredits: [priorOf('0', '25.00', '5.00')],
+    });
+
+    expect(allocation.tax.toFixed(2)).toBe('15.00');
+    expect(allocation.gross.toFixed(2)).toBe('90.00');
+  });
+
+  it('rejects an amount above the remaining net and a fully credited line', () => {
+    expect(() =>
+      allocateCreditNetAmount({
+        original: line,
+        netAmount: d('100.01'),
+        taxRate: rate,
+        priorCredits: [],
+      }),
+    ).toThrow('Credit amount exceeds remaining balance');
+    expect(() =>
+      allocateCreditNetAmount({
+        original: line,
+        netAmount: d('1.00'),
+        taxRate: rate,
+        priorCredits: [priorOf('2.000', '100.00', '20.00')],
+      }),
+    ).toThrow('No remaining creditable amount');
+  });
+});

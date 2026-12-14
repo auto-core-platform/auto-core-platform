@@ -109,7 +109,7 @@ export const MCP_TOOL_TABLE: McpToolTable = {
   get_purchase_order: mcpTool('purchase.order.read', BACK_OFFICE, 'site', [
     'document_site',
   ]),
-  list_vendors: mcpTool('vendor.read', BACK_OFFICE, 'tenant'),
+  list_vendors: mcpTool('vendor.read', BACK_OFFICE_ACCOUNTING, 'tenant'),
   list_catalog_items: mcpTool('catalog.read', BACK_OFFICE, 'tenant'),
   get_catalog_item: mcpTool('catalog.read', BACK_OFFICE, 'tenant'),
   list_price_lists: mcpTool('catalog.read', BACK_OFFICE, 'tenant'),

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BankImportHistoryService } from './bank-import-history.service.js';
+import { BankExportService } from './bank-export.service.js';
+import { BankFollowUpService } from './bank-follow-up.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
@@ -11,6 +13,8 @@ import { BankReconciliationService } from './bank-reconciliation.service.js';
   controllers: [BankReconciliationController],
   providers: [
     BankAllocationService,
+    BankExportService,
+    BankFollowUpService,
     BankImportHistoryService,
     BankReconciliationService,
     BankReconciliationEnabledGuard,

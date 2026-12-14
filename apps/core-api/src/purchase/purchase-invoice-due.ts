@@ -1,0 +1,103 @@
+import { BadRequestException } from '@nestjs/common';
+import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import { openAmount } from './purchase-invoice-payment.helpers.js';
+
+import Decimal = Prisma.Decimal;
+
+export const PURCHASE_INVOICE_DUE_FILTERS = ['overdue', 'due_soon'] as const;
+export type PurchaseInvoiceDueFilter =
+  (typeof PURCHASE_INVOICE_DUE_FILTERS)[number];
+
+/** Bills due within this many days (inclusive, today included) count as "due soon". */
+export const PURCHASE_INVOICE_DUE_SOON_DAYS = 7;
+
+export function assertValidPurchaseInvoiceDue(due?: string): void {
+  if (
+    due !== undefined &&
+    !PURCHASE_INVOICE_DUE_FILTERS.includes(due as never)
+  ) {
+    throw new BadRequestException(
+      'The due filter value must be overdue or due_soon.',
+    );
+  }
+}
+
+function addDays(isoDay: string, days: number): Date {
+  return new Date(Date.parse(`${isoDay}T00:00:00.000Z`) + days * 86_400_000);
+}
+
+/** Day boundaries of "today" in Europe/Vienna as UTC-midnight dates (due dates are calendar days). */
+function dueBounds(now: Date) {
+  const today = viennaIsoDay(now);
+  return {
+    today: addDays(today, 0),
+    /** Exclusive end: the whole last day counts, also for due dates carrying a time of day. */
+    soonEnd: addDays(today, PURCHASE_INVOICE_DUE_SOON_DAYS + 1),
+  };
+}
+
+/** Where part of a due filter: only posted bills (open amount) can be overdue or due soon. */
+export function purchaseInvoiceDueWhere(
+  due: PurchaseInvoiceDueFilter,
+  now: Date,
+): Prisma.PurchaseInvoiceWhereInput {
+  const { today, soonEnd } = dueBounds(now);
+  return {
+    status: PurchaseInvoiceStatus.POSTED,
+    due_date: due === 'overdue' ? { lt: today } : { gte: today, lt: soonEnd },
+  };
+}
+
+export type PurchaseInvoiceSummaryBucket = { count: number; amount: string };
+
+export type PurchaseInvoiceSummary = {
+  open: PurchaseInvoiceSummaryBucket;
+  overdue: PurchaseInvoiceSummaryBucket;
+  due_soon: PurchaseInvoiceSummaryBucket;
+};
+
+type SummaryRow = {
+  total_amount: Prisma.Decimal.Value;
+  due_date: Date;
+  payments: readonly {
+    amount: Prisma.Decimal.Value;
+    discount_amount: Prisma.Decimal.Value;
+    cancelled_at?: Date | null;
+  }[];
+};
+
+/** Open, overdue and due-soon sums of POSTED bills (drafts, paid and cancelled never count). */
+export function summarizePurchaseInvoices(
+  rows: readonly SummaryRow[],
+  now: Date,
+): PurchaseInvoiceSummary {
+  const { today, soonEnd } = dueBounds(now);
+  const sums = {
+    open: { count: 0, amount: new Decimal(0) },
+    overdue: { count: 0, amount: new Decimal(0) },
+    due_soon: { count: 0, amount: new Decimal(0) },
+  };
+  const add = (key: keyof typeof sums, amount: Decimal) => {
+    sums[key].count += 1;
+    sums[key].amount = sums[key].amount.plus(amount);
+  };
+  for (const row of rows) {
+    const open = openAmount(row.total_amount, row.payments);
+    if (!open.gt(0)) continue;
+    add('open', open);
+    if (row.due_date < today) add('overdue', open);
+    else if (row.due_date < soonEnd) add('due_soon', open);
+  }
+  return {
+    open: { count: sums.open.count, amount: sums.open.amount.toFixed(2) },
+    overdue: {
+      count: sums.overdue.count,
+      amount: sums.overdue.amount.toFixed(2),
+    },
+    due_soon: {
+      count: sums.due_soon.count,
+      amount: sums.due_soon.amount.toFixed(2),
+    },
+  };
+}

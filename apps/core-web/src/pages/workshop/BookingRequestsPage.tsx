@@ -331,6 +331,8 @@ export default function BookingRequestsPage() {
         slot={flow.slot}
         onSlot={flow.setSlot}
         pending={flow.pending}
+        ownerConflict={flow.ownerConflict}
+        onUseVehicle={() => acceptTarget && void flow.useConflictVehicle(acceptTarget.slotStartAt)}
         onCancel={flow.close}
         onConfirm={(data) =>
           acceptTarget &&
