@@ -7140,7 +7140,17 @@
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -7159,7 +7169,17 @@
       },
       "patch": {
         "operationId": "FinanceController_updateSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -40926,6 +40946,21 @@
           "orderedIds"
         ]
       },
+      "FinanceLegalEntityOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "FinanceSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -40934,6 +40969,18 @@
           },
           "fiscal_year_start_month": {
             "type": "number"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Legal entity whose invoice number series and lock date this response carries."
+          },
+          "legal_entities": {
+            "description": "Active legal entities to pick from; the picker is shown for two or more.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceLegalEntityOptionDto"
+            }
           },
           "lock_date": {
             "type": "string",
@@ -40985,6 +41032,8 @@
         "required": [
           "id",
           "fiscal_year_start_month",
+          "legal_entity_id",
+          "legal_entities",
           "next_invoice_number",
           "invoice_prefix",
           "next_sales_order_number",

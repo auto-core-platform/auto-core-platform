@@ -224,6 +224,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The fiscal lock date must be before today.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  INVOICE_PREFIX_IN_USE:
+    'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   IMPORT_AMBIGUOUS_VENDOR:

@@ -5,6 +5,7 @@ import {
   demoGewaehrleistungDates,
 } from './gewaehrleistung-demo.constants.js';
 import { seedDemoGewaehrleistungSales } from './gewaehrleistung-demo.fixture.js';
+import { invoiceNumberTableMocks } from '../../finance/legal-entity-finance-settings.spec.support.js';
 
 describe('seedDemoGewaehrleistungSales', () => {
   it('seeds relative-date consumer, negotiated, second-site, cancelled and B2B sale facts', async () => {
@@ -32,6 +33,9 @@ describe('seedDemoGewaehrleistungSales', () => {
           ),
         update: jest.fn().mockResolvedValue({}),
       },
+      ...invoiceNumberTableMocks(),
+      site: { findFirst: jest.fn().mockResolvedValue(null) },
+      financeSettings: { updateMany: jest.fn() },
       invoiceSequence: {
         upsert: jest
           .fn()

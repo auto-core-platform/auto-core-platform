@@ -138,7 +138,12 @@ export class InvoiceSnapshotCommitService {
       sourceOwnership.legalEntityId,
     );
     await lockSitesAndAssertActive(tx, tenantId, [sourceOwnership.siteId]);
-    await lockFinanceSettingsAndAssertOpen(tx, tenantId, date);
+    await lockFinanceSettingsAndAssertOpen(
+      tx,
+      tenantId,
+      date,
+      sourceOwnership.legalEntityId,
+    );
     await lockInvoiceSource(tx, tenantId, authorizedSiteIds, sourceIdentity);
 
     const ownership = await resolveInvoiceOwnershipFromSource(

@@ -124,6 +124,11 @@
       "fiscal": "Fiscal control",
       "accountingExport": "Accounting export"
     },
+    "legalEntity": {
+      "label": "Legal entity",
+      "infoAria": "Hint on the legal entity",
+      "info": "Prefix, next number and lock date apply per legal entity."
+    },
     "fiscal": {
       "title": "Fiscal Control",
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",

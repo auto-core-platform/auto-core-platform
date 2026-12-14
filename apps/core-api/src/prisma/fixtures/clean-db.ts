@@ -427,6 +427,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
   {
+    table: 'legal_entity_finance_settings',
+    clean: (p) => p.legalEntityFinanceSettings.deleteMany(),
+  },
+  {
     table: 'catalog_provider_settings',
     clean: (p) => p.catalogProviderSettings.deleteMany(),
   },
