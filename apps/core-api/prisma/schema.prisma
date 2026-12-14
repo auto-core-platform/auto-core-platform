@@ -3306,6 +3306,13 @@ enum WorkshopOrderPurpose {
   STOCK_PREP
 }
 
+/// AUT-1938: priority an advisor sets on purpose; null = not set, which shows no badge.
+enum WorkshopOrderPriority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
 model VehiclePurchase {
   id                          String                         @id @default(uuid())
   tenant_id                   String
@@ -5165,6 +5172,8 @@ model WorkshopOrder {
   odometer                        Int?
   fuel_level                      Int? // 0-100
   reported_issue                  String?
+  /// AUT-1938: null = nobody set a priority (no badge).
+  priority                        WorkshopOrderPriority?
   notes                           String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?

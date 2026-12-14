@@ -640,7 +640,13 @@ export const useUpdateWorkshopOrder = () => {
   })
 }
 
-type UpdateWorkshopOrderNotesVariables = { id: string; notes?: string; reportedIssue?: string }
+type UpdateWorkshopOrderNotesVariables = {
+  id: string
+  notes?: string
+  reportedIssue?: string
+  /** AUT-1938: null clears the priority. */
+  priority?: WorkshopOrder['priority']
+}
 
 // Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the
 // bay / mechanic / schedule patches of useUpdateWorkshopOrder they are optimistic (ADR-0036 R1). A separate hook,
@@ -649,15 +655,17 @@ const updateWorkshopOrderNotesOptimistic = optimisticMutationOptions<WorkshopOrd
   queryKey: (variables) => workshopKeys.detail(variables.id),
   mutationKey: [...workshopKeys.all, 'order-notes'],
   entityId: (variables) => variables.id,
-  apply: (order, { notes, reportedIssue }) => ({
+  apply: (order, { notes, reportedIssue, priority }) => ({
     ...order,
     ...(notes !== undefined && { notes }),
     ...(reportedIssue !== undefined && { reportedIssue }),
+    ...(priority !== undefined && { priority }),
   }),
-  revert: (order, { notes, reportedIssue }, snapshot) => ({
+  revert: (order, { notes, reportedIssue, priority }, snapshot) => ({
     ...order,
     ...(notes !== undefined && { notes: snapshot.notes }),
     ...(reportedIssue !== undefined && { reportedIssue: snapshot.reportedIssue }),
+    ...(priority !== undefined && { priority: snapshot.priority }),
   }),
 })
 

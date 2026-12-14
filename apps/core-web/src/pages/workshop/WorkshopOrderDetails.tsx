@@ -200,6 +200,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               onSaveReportedIssue={(value) =>
                 void orderActions.saveReportedIssue(value)
               }
+              onSavePriority={(value) => void orderActions.savePriority(value)}
               onSaveNotes={(value) => void orderActions.saveNotes(value)}
               undoNotesAction={
                 <WorkshopOrderUndoNotesAction

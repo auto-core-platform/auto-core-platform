@@ -14436,6 +14436,8 @@ export interface components {
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
+        /** @enum {string} */
+        WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopCustomerSummaryDto: {
             id: string;
             /** @enum {string} */
@@ -14600,6 +14602,7 @@ export interface components {
             fuel_level: number | null;
             reported_issue?: string | null;
             reportedIssue?: string | null;
+            priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
             mechanic_id?: string | null;
@@ -14647,6 +14650,8 @@ export interface components {
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
             notes?: string;
+            /** @description Order priority; null clears it (no badge). */
+            priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
             pickupPromisedAt?: string | null;
             /** Format: uuid */
