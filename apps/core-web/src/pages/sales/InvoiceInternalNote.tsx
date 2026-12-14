@@ -116,3 +116,7 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'int
 export function invoiceInternalNote(invoice: Invoice | undefined): string {
   return invoice?.internal_notes ?? ''
 }
+
+export function invoiceCustomerNote(invoice: Invoice | undefined): string {
+  return invoice?.notes ?? ''
+}
