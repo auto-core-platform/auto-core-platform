@@ -37,6 +37,16 @@ function useSettingsNamespaceReady(): boolean {
   return ready
 }
 
+/** Brands for the picker; without brand.read (e.g. ACCOUNTING, AUT-2138) nothing is requested and the picker is read-only. */
+function useBrandPickerSource(vehicleMakesOnly: boolean) {
+  const canReadBrands = can(useAccess(), 'brand.read')
+  const { data: brands, isLoading: brandsLoading } = useBrands(
+    vehicleMakesOnly ? { isVehicleMake: true } : undefined,
+    { enabled: canReadBrands },
+  )
+  return { brands, brandsLoading, readOnly: !canReadBrands }
+}
+
 interface BrandMultiSelectProps {
   value: number[]
   onChange: (brandIds: number[]) => void
@@ -57,11 +67,7 @@ export function BrandMultiSelect({
   const { t } = useTranslation('settings')
   const namespaceReady = useSettingsNamespaceReady()
   const [open, setOpen] = React.useState(false)
-  const canReadBrands = can(useAccess(), 'brand.read')
-  const { data: brands, isLoading: brandsLoading } = useBrands(
-    vehicleMakesOnly ? { isVehicleMake: true } : undefined,
-    { enabled: canReadBrands },
-  )
+  const { brands, brandsLoading, readOnly } = useBrandPickerSource(vehicleMakesOnly)
   const isLoading = brandsLoading || !namespaceReady
 
   const selectedBrands = React.useMemo(() => 
@@ -82,7 +88,7 @@ export function BrandMultiSelect({
     }
   }
 
-  const isDisabled = disabled || isUpdating || !canReadBrands
+  const isDisabled = disabled || isUpdating || readOnly
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isDisabled) return
