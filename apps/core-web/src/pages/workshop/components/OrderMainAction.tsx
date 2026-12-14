@@ -16,6 +16,7 @@ export function OrderMainAction({ orderId, checkInHref }: { orderId: string; che
         type="button"
         variant="default"
         className="min-h-11"
+        data-action-id={ENTITY_ACTION_IDS.workOrderCheckout}
         data-testid="workshop-order-next-step"
         onClick={focusCheckout}
       >
