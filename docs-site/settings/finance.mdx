@@ -3,7 +3,7 @@ title: "Finanzen"
 description: "Sperrdatum setzen, Rechnungsnummern pflegen und prüfen, welche Belege für den Buchhaltungsexport bereit sind."
 ---
 
-Nutzen Sie **Einstellungen → Finanzen**, wenn Bücher für einen Zeitraum geschlossen bleiben sollen oder wenn Sie Präfix und nächste Nummer für Rechnungen dieses Mandanten sehen möchten.
+Nutzen Sie **Einstellungen → Finanzen**, wenn Bücher für einen Zeitraum geschlossen bleiben sollen oder wenn Sie Präfix und nächste Nummer je Rechtsträger sehen möchten.
 
 Zahnrad öffnet zuerst die Übersicht. Gruppe **Finanzen** → **Finanzen**, oder **Einstellungen durchsuchen…**. Der Bereich ist ein Formular. Änderungen gelten erst nach **Änderungen speichern**. Die Unterbereiche heißen **Fiskalsteuerung** und **Buchhaltungsexport**.
 
@@ -12,7 +12,7 @@ Zahnrad öffnet zuerst die Übersicht. Gruppe **Finanzen** → **Finanzen**, ode
     Bearbeitung von Buchungen an oder vor dem Sperrdatum sperren.
   </Card>
   <Card title="Rechnungsnummern" icon="hash" href="#rechnungsnummern">
-    Präfix und nächste Nummer am Finanzdatensatz.
+    Präfix und nächste Nummer des gewählten Rechtsträgers.
   </Card>
   <Card title="Exportbereitschaft" icon="clipboard-check" href="#exportbereitschaft">
     Welche Belege in einem Zeitraum exportiert werden können — und warum andere blockiert sind.
@@ -31,9 +31,11 @@ Zahnrad öffnet zuerst die Übersicht. Gruppe **Finanzen** → **Finanzen**, ode
   </Step>
 </Steps>
 
+Gibt es mehr als einen Rechtsträger, steht oben **Rechtsträger**. Hinweis: *Präfix, nächste Nummer und Sperrdatum gelten je Rechtsträger.* Bei genau einem Rechtsträger entfällt die Auswahl; die Werte gehören trotzdem diesem Rechtsträger. Ohne Schreibrecht steht **Nur Inhaber/Admin dürfen Sperrdatum und Rechnungsnummern ändern.**
+
 ## Sperrdatum
 
-**Sperrdatum** ist ein Datumsfeld. Hilfetext auf dem Bildschirm: Buchungen an oder vor diesem Datum können nicht mehr geändert werden.
+**Sperrdatum** ist ein Datumsfeld. Hilfetext auf dem Bildschirm: Buchungen an oder vor diesem Datum können nicht mehr geändert werden. **Ende Vormonat** setzt das Datum auf das Ende des Vormonats. Ein neues Sperrdatum muss vor heute liegen: **Das Sperrdatum muss vor heute liegen.**
 
 Solange noch kein Sperrdatum gesetzt ist, können Sie das Feld leer lassen.
 
@@ -53,11 +55,11 @@ Zwei Felder stehen nebeneinander:
 
 | Feld | Eingabe |
 | --- | --- |
-| **Präfix** | Text am Finanzdatensatz (Seed-Standard ähnlich `RE-2026-`) |
-| **Nächste Nummer** | Ganzzahl am Finanzdatensatz (Seed-Standard `1001`) |
+| **Präfix** | Text des Rechtsträgers. Hinweis: *{YYYY} = laufendes Jahr* |
+| **Nächste Nummer** | Ganzzahl, mindestens 1 |
 
 <Tip>
-Beim **Abschließen** einer Steuerrechnung vergibt ACP `RE-` plus aktuelles Jahr plus einen vierstelligen Jahreszähler (`RE-2026-0001`). Bereits vergebene Nummern ändern sich nicht, wenn Sie diese Felder später anpassen.
+Die Vorschau lautet **Nächste Rechnung: …**. Beim Standardpräfix `RE-{YYYY}-` wird daraus zum Beispiel `RE-2026-0001` (vierstellig, Kalenderjahr des Standorts, Wien wenn keine Zeitzone gesetzt ist). Bereits vergebene Nummern ändern sich nicht. Ein Präfix, das ein anderer Rechtsträger schon nutzt, bleibt am Feld: **Dieses Präfix nutzt bereits ein anderer Rechtsträger. Bitte ein anderes wählen.**
 </Tip>
 
 <AccordionGroup>
@@ -69,11 +71,15 @@ Beim **Abschließen** einer Steuerrechnung vergibt ACP `RE-` plus aktuelles Jahr
   </Accordion>
 </AccordionGroup>
 
+## Inventur buchen
+
+Unter **Fiskalsteuerung** steht für **OWNER** und **ADMIN** zusätzlich **Inventur buchen** mit **Vier-Augen-Prinzip**. Hinweis: *Wer eine Inventur abgeschlossen hat, darf sie nicht selbst buchen. Eine zweite Person muss buchen. Nur der Inhaber kann das ändern.* Nur **OWNER** setzt das Häkchen. Ist es gesetzt, lautet die Meldung beim eigenen Buchen **Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.**
+
 ## Exportbereitschaft
 
-**Exportbereitschaft** ist eine Seite in der Seitenleiste, kein Tab auf diesem Bildschirm. Öffnen Sie sie vor dem Buchhaltungsexport. Für einen Rechtsträger und einen Zeitraum sehen Sie, welche Rechnungen, Gutschriften und **Bestandsveränderungen** exportiert werden können — und welche mit Begründung blockiert sind.
+**Exportbereitschaft** ist eine Seite in der Seitenleiste, kein Tab auf diesem Bildschirm. Öffnen Sie sie vor dem Buchhaltungsexport. Für einen Rechtsträger und einen Zeitraum sehen Sie, welche Rechnungen, Gutschriften, Eingangsrechnungen und **Bestandsveränderungen** exportiert werden können — und welche mit Begründung blockiert sind.
 
-OWNER und Administratoren sehen den Link. Andere Rollen nicht.
+**OWNER**, **ADMIN** und **ACCOUNTING** sehen den Link. Andere Rollen nicht.
 
 <Steps>
   <Step title="Exportbereitschaft öffnen">
@@ -86,7 +92,7 @@ OWNER und Administratoren sehen den Link. Andere Rollen nicht.
     **Exportierbar** zählt Belege ohne Blockiergrund. **Blockiert** zählt Belege mit mindestens einem Grund. **Zeitraum** zeigt **Geschlossen**, wenn das Sperrdatum das Periodenende abdeckt.
   </Step>
   <Step title="Blockierten Beleg öffnen">
-    Klicken Sie auf die Zeile. Rechnung oder Gutschrift öffnet sich, damit Sie die Ursache dort beheben können.
+    Klicken Sie auf die Zeile. Rechnung, Gutschrift oder Eingangsrechnung öffnet sich, damit Sie die Ursache dort beheben können.
   </Step>
 </Steps>
 
