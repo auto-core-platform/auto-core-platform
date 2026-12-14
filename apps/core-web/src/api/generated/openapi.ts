@@ -9124,6 +9124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/requests/{requestId}/resend-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new confirmation code
+         * @description The old code stops working. At most once per minute and 3 times per request.
+         */
+        post: operations["OnlineBookingPublicController_resendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -40059,6 +40079,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnlineBookingPublicController_resendCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new code was sent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown slug or online booking off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too soon, or the resend limit is reached. */
             429: {
                 headers: {
                     [name: string]: unknown;

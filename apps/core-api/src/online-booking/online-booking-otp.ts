@@ -30,6 +30,8 @@ export type OnlineBookingOtpMessage = {
   email: string;
   code: string;
   locale: string;
+  /** 0 (default) is the first mail; each resend (AUT-2331) gets the next number and its own outbox row. */
+  sequence?: number;
 };
 
 /** Hands the code to the customer. Bound to the notification outbox in the module; tests substitute a capturing one. */
