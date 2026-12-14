@@ -2944,6 +2944,21 @@
       "test_request_failed": "Test failed. Please try again."
     }
   },
+  "kpiTargets": {
+    "title": "Workshop targets",
+    "infoLabel": "Explain traffic light",
+    "info": "Without a target there is no traffic light. Green at target, yellow from 90 % of target, red below. Applies to the KPI report and dashboard.",
+    "site": "Applies to this site only: {{site}}",
+    "utilisation": "Utilisation target (%)",
+    "productivity": "Productivity target (%)",
+    "placeholder": "e.g. 85",
+    "invalid": "Enter a number from 1 to 200.",
+    "save": "Save",
+    "saved": "Targets saved.",
+    "saveFailed": "Targets could not be saved.",
+    "loadFailed": "Targets could not be loaded.",
+    "siteSwitch": "Switch site"
+  },
   "leaveGuard": {
     "title": "Leave this page?",
     "body": "Your input is not saved or was rejected and will be lost.",

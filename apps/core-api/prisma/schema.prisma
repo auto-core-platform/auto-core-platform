@@ -66,6 +66,7 @@ model Tenant {
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
+  workshopKpiTargets               WorkshopKpiTarget[]
   bookingRequests                  WorkshopBookingRequest[]
   bookingRequestKeys               WorkshopBookingRequestIdempotency[]
   altchaChallenges                 WorkshopAltchaChallenge[]
@@ -1174,6 +1175,7 @@ model Site {
   memberships                    SiteMembership[]
   openingHours                   WorkshopOpeningHour[]
   onlineBookingSettings          WorkshopOnlineBookingSettings?
+  workshopKpiTarget              WorkshopKpiTarget?
   bookingRequests                WorkshopBookingRequest[]
   holidays                       WorkshopHoliday[]
   employeeWorkSchedules          EmployeeWorkSchedule[]
@@ -7573,6 +7575,23 @@ model WorkshopOnlineBookingSettings {
   @@unique([tenant_id, public_slug])
   @@index([tenant_id])
   @@map("workshop_online_booking_settings")
+}
+
+/// AUT-1979: per-site target values of the workshop KPI report (traffic light); null = no target maintained.
+model WorkshopKpiTarget {
+  id                          String   @id @default(uuid())
+  tenant_id                   String
+  tenant                      Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id                     String
+  site                        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  utilisation_target_percent  Decimal? @db.Decimal(5, 2)
+  productivity_target_percent Decimal? @db.Decimal(5, 2)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  @@unique([tenant_id, site_id])
+  @@index([tenant_id])
+  @@map("workshop_kpi_targets")
 }
 
 enum WorkshopBookingRequestStatus {
