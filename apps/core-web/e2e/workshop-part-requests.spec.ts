@@ -158,6 +158,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     })
     await mockPickList(page, [], undefined, [order])
     await page.route(/\/api\/workshop\/orders\/order-1\/pick-availability/, (route) => route.fulfill({ json: { lines: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
     await page.route(/\/api\/workshop\/orders\/order-1\/staging-totes/, (route) => route.fulfill({ json: { totes: [], suggestedLocationId: null } }))
     await page.route(/\/api\/workshop\/orders\/order-1(\?.*)?$/, (route) => route.fulfill({ json: order }))
 
