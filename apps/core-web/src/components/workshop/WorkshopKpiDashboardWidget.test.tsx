@@ -92,9 +92,11 @@ describe('WorkshopKpiDashboardWidget', () => {
     })
 
     it.each([
-      ['mid-month', new Date(2026, 11, 6, 8), ['2026-12-01', '2026-12-06'], ['2026-11-01', '2026-11-06']],
-      ['31.03. caps at the end of February', new Date(2027, 2, 31, 8), ['2027-03-01', '2027-03-31'], ['2027-02-01', '2027-02-28']],
-    ])('%s: current month to today, previous month to the same day', (_name, now, current, previous) => {
+      ['mid-month', new Date(2026, 11, 6, 8), ['2026-12-01', '2026-12-05'], ['2026-11-01', '2026-11-05']],
+      ['early morning counts like yesterday evening', new Date(2026, 11, 9, 4, 30), ['2026-12-01', '2026-12-08'], ['2026-11-01', '2026-11-08']],
+      ['1st of the month has no completed day: today only', new Date(2026, 11, 1, 10), ['2026-12-01', '2026-12-01'], ['2026-11-01', '2026-11-01']],
+      ['31.03. caps at the end of February', new Date(2027, 2, 31, 8), ['2027-03-01', '2027-03-30'], ['2027-02-01', '2027-02-28']],
+    ])('%s: current month to yesterday, previous month to the same day', (_name, now, current, previous) => {
       vi.useFakeTimers({ now, toFake: ['Date'] })
 
       render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
@@ -177,7 +179,8 @@ describe('WorkshopKpiDashboardWidget', () => {
       expect(screen.getByText(/92,2 h/)).toBeInTheDocument()
       expect(screen.getByText('Abgerechnete Aufträge')).toBeInTheDocument()
       expect(screen.getByText('8')).toBeInTheDocument()
-      expect(screen.getByText(/Vormonat 1\.–6\.: 27/)).toBeInTheDocument()
+      expect(screen.getByText(/Vormonat 1\.–5\.: 27/)).toBeInTheDocument()
+      expect(screen.getByTestId('kpi-as-of')).toHaveTextContent('Stand: bis gestern (05.12.)')
     })
 
     it('WHEN the role may read KPIs but not revenue THEN no amounts are shown', () => {

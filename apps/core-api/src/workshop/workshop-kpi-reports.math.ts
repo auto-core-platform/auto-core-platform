@@ -218,6 +218,19 @@ export function localDateForInstant(date: Date, timeZone: string): string {
   return dateLabel(calendarPartsAt(date, timeZone));
 }
 
+/** Minutes since local midnight at `date` in the given time zone. */
+export function localMinuteOfDay(date: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const read = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return read('hour') * 60 + read('minute');
+}
+
 export function splitLaborIntervalByPeriod(
   startedAt: Date,
   endedAt: Date,

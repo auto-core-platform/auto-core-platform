@@ -36,12 +36,19 @@ function formatIsoDay(iso: string): string {
   return `${day}.${month}.`
 }
 
+/** "09.12." or, while today is the cutoff, "09.12., 04:30": the running day counts only up to this time. */
+function asOfLabel(meta: WorkshopKpiReport['meta']): string {
+  const day = formatIsoDay(meta.effective_to)
+  const at = meta.effective_at
+  return at && at.startsWith(meta.effective_to) ? `${day}, ${at.slice(11)}` : day
+}
+
 function UntilTodayNote({ meta }: { meta: WorkshopKpiReport['meta'] | undefined }) {
   const { t } = useTranslation('reports')
   if (!meta?.effective_to || meta.effective_to >= meta.to) return null
   return (
     <p role="status" className="text-sm text-muted-foreground" data-testid="kpi-until-today">
-      {t('workshopKpi.untilToday', { date: formatIsoDay(meta.effective_to) })}
+      {t('workshopKpi.untilToday', { date: asOfLabel(meta) })}
     </p>
   )
 }

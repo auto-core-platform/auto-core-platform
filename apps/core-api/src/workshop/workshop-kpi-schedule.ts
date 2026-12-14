@@ -19,6 +19,22 @@ export function effectiveEndDate(to: string, today: string): string {
   return to > today ? today : to;
 }
 
+/** Share of the scheduled workday (start to end) that has passed at `minuteOfDay`, clamped to 0..1. */
+export function elapsedWorkdayFraction(
+  startTime: string,
+  endTime: string,
+  minuteOfDay: number,
+): number {
+  const toMinutes = (value: string) => {
+    const [hour, minute] = value.split(':').map(Number);
+    return hour * 60 + minute;
+  };
+  const start = toMinutes(startTime);
+  const span = toMinutes(endTime) - start;
+  if (span <= 0) return 1;
+  return Math.min(1, Math.max(0, (minuteOfDay - start) / span));
+}
+
 export function dateOnly(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`);
 }

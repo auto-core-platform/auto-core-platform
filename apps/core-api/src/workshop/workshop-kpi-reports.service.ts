@@ -19,6 +19,7 @@ import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
   effectiveEndDate,
+  elapsedWorkdayFraction,
   isHolidayClosed,
   leaveMinutesByEmployeeDate,
   resolveSchedule,
@@ -40,6 +41,7 @@ import {
   enumerateDates,
   localDateStartUtc,
   localDateForInstant,
+  localMinuteOfDay,
   toIsoDate,
   reportPeriodBounds,
   reportPeriodKey,
@@ -407,6 +409,7 @@ function availableMinutesOnDate(
   date: string,
   leaveMinutes: number | undefined,
   holidays: ReportData['holidays'],
+  asOf: AsOf,
 ): number {
   const scheduleDay = schedule.days.find(
     (day) => day.weekday === weekdayForDate(date),
@@ -423,8 +426,21 @@ function availableMinutesOnDate(
       workshopClosed: isHolidayClosed(date, holidays),
     },
   ]);
-  return Number(available.mul(60).toFixed(0));
+  const minutes = Number(available.mul(60).toFixed(0));
+  if (date !== asOf.date || !scheduleDay.is_working) return minutes;
+  // Today counts only the part of the workday that has passed (start/end in the site time zone).
+  return Math.round(
+    minutes *
+      elapsedWorkdayFraction(
+        scheduleDay.start_time ?? '00:00',
+        scheduleDay.end_time ?? '23:59',
+        asOf.minuteOfDay,
+      ),
+  );
 }
+
+/** Site-local "now": counted availability of this date is prorated by time of day. */
+type AsOf = { date: string; minuteOfDay: number };
 
 function addAttendance(
   accumulator: MetricAccumulator,
@@ -456,6 +472,7 @@ function addAvailableMinutes(
   dates: string[],
   attendance: KpiAttendanceIndex | null,
   lastClockedDates: ReadonlyMap<string, string>,
+  asOf: AsOf,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -483,6 +500,7 @@ function addAvailableMinutes(
         date,
         leaveMinutes,
         data.holidays,
+        asOf,
       );
       const accumulator = bucketFor(
         buckets,
@@ -1008,10 +1026,12 @@ export class WorkshopKpiReportsService {
   ): Promise<WorkshopKpiReportResponseDto> {
     const { tenantId, site } = await this.authorizeReportSite(query);
     const dates = enumerateDates(query.from, query.to);
-    const effectiveTo = effectiveEndDate(
-      query.to,
-      localDateForInstant(new Date(), site.timezone),
-    );
+    const now = new Date();
+    const asOf: AsOf = {
+      date: localDateForInstant(now, site.timezone),
+      minuteOfDay: localMinuteOfDay(now, site.timezone),
+    };
+    const effectiveTo = effectiveEndDate(query.to, asOf.date);
     const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
     const rangeEnd = localDateStartUtc(this.nextDate(query.to), site.timezone);
@@ -1041,6 +1061,7 @@ export class WorkshopKpiReportsService {
         rangeEnd,
         site.timezone,
       ),
+      asOf,
     );
     addClockedHours(
       buckets,
@@ -1094,6 +1115,7 @@ export class WorkshopKpiReportsService {
         from: query.from,
         to: query.to,
         effective_to: effectiveTo,
+        effective_at: `${asOf.date}T${String(Math.floor(asOf.minuteOfDay / 60)).padStart(2, '0')}:${String(asOf.minuteOfDay % 60).padStart(2, '0')}`,
         timezone: site.timezone,
         groupBy: query.groupBy,
         ...(query.groupBy === 'mechanic' && periodUnit(query)

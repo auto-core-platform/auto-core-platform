@@ -13,29 +13,9 @@ import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { formatCurrency, formatHours, formatNumber, formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
+import { kpiComparisonRanges } from '@/components/workshop/workshop-kpi-ranges'
 import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
 import { KpiTargetBadge, KpiTargetMissingHint, targetValues, type KpiTargetValues } from '@/pages/reports/workshop-kpi-targets'
-
-const isoDate = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-/** Current month up to today, and the previous month up to the same day (capped at its last day). */
-function kpiComparisonRanges(now: Date) {
-  const day = now.getDate()
-  const prevLastDay = new Date(now.getFullYear(), now.getMonth(), 0).getDate()
-  const prevDay = Math.min(day, prevLastDay)
-  return {
-    day: prevDay,
-    current: {
-      from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)),
-      to: isoDate(new Date(now.getFullYear(), now.getMonth(), day)),
-    },
-    previous: {
-      from: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
-      to: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, prevDay)),
-    },
-  }
-}
 
 function percentage(value: string | null | undefined) {
   return value == null ? '—' : formatPercent(Number(value))
@@ -212,6 +192,11 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
+        {ranges.throughYesterday ? (
+          <p className="mb-2 text-xs text-muted-foreground" data-testid="kpi-as-of">
+            {t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })}
+          </p>
+        ) : null}
         <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} targets={targets} />
         {current.data ? <KpiTargetMissingHint targets={targets} siteId={siteId} className="mt-3" /> : null}
         <Link

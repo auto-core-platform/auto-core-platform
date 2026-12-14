@@ -38,7 +38,7 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
-  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', effective_at: '2026-01-31T08:00', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_mechanics: [], unassigned_orders: [] },
   throughput: { periods: [], totals: { period: 'x', period_start: '2026-11-01', period_end: '2026-11-30', period_partial: false, completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
@@ -226,6 +226,17 @@ describe('WorkshopKpiReportsPage', () => {
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.queryByTestId('kpi-until-today')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the range ends in the future THEN the note names the cutoff day and time', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { ...reportData, meta: { ...reportData.meta, to: '2026-12-31', effective_to: '2026-12-09', effective_at: '2026-12-09T04:30' } },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-until-today')).toHaveTextContent('Kennzahlen bis heute (09.12., 04:30)')
   })
 
   it('shows euro amounts with the German thousands separator, the CSV keeps plain decimals', () => {

@@ -1251,6 +1251,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         from: '2026-01-29',
         to: '2026-02-03',
         effective_to: '2026-02-03',
+        effective_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
         timezone: 'Europe/Vienna',
         groupBy: 'week',
         unassigned_mechanic_count: 2,
@@ -1844,6 +1845,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         from: '2026-03-02',
         to: '2026-03-02',
         effective_to: '2026-03-02',
+        effective_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
         timezone: 'UTC',
         groupBy: 'mechanic',
         unassigned_mechanic_count: 2,
@@ -2202,6 +2204,44 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       expect(report.totals.available_hours).toBe('32.00');
       expect(report.meta.to).toBe('2026-12-31');
       expect(report.meta.effective_to).toBe('2026-12-06');
+    });
+
+    const monthReport = async (now: string, from = '2026-12-01') => {
+      jest.useFakeTimers({ now: new Date(now) });
+      const { service } = oneMechanic();
+      return service.getReport(
+        { siteId: 'site-1', from, to: '2026-12-31', groupBy: 'mechanic' },
+        { mechanicDetail: true },
+      );
+    };
+
+    it('early morning: today adds nothing, equal to the report up to yesterday', async () => {
+      const report = await monthReport('2026-12-09T04:30:00Z');
+
+      // Tue 01.12. - Tue 08.12. = 6 working days x 8h; Wed 09.12. not started yet
+      expect(report.totals.available_hours).toBe('48.00');
+      expect(report.meta.effective_to).toBe('2026-12-09');
+      expect(report.meta.effective_at).toBe('2026-12-09T04:30');
+    });
+
+    it('midday: today counts the elapsed part of the workday', async () => {
+      const report = await monthReport('2026-12-09T12:00:00Z');
+
+      // 6 x 8h + 4 of 8 scheduled hours (08:00-16:00) have passed
+      expect(report.totals.available_hours).toBe('52.00');
+      expect(report.meta.effective_at).toBe('2026-12-09T12:00');
+    });
+
+    it('after work end: today counts fully', async () => {
+      const report = await monthReport('2026-12-09T18:00:00Z');
+
+      expect(report.totals.available_hours).toBe('56.00');
+    });
+
+    it('start of month: the first day is prorated, not full', async () => {
+      const report = await monthReport('2026-12-01T10:00:00Z');
+
+      expect(report.totals.available_hours).toBe('2.00');
     });
 
     it('has no availability when the whole range is in the future', async () => {

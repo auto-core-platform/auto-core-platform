@@ -15109,6 +15109,8 @@ export interface components {
              * @description Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.
              */
             effective_to: string;
+            /** @description Site-local "now" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. */
+            effective_at: string;
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
