@@ -144,6 +144,43 @@ for (const viewport of [
       expect(problems).toEqual([])
     })
 
+    test('AUT-2397 WHEN the manager corrects an entry to a time later today THEN the time field shows the error and nothing is sent', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const today = isoOffset(0)
+      const events: Row[] = [row({ id: 'in-today', type: 'CLOCK_IN', occurredAt: atVienna(today, '00:05') })]
+      await mockHr(page, events)
+      let corrected = false
+      await page.route(/\/api\/hr\/attendance\/in-today\/correct$/, (route) => {
+        corrected = true
+        return route.fulfill(json({}, 400))
+      })
+      // Fixed "now" at 12:00 Vienna today keeps the future time deterministic around midnight.
+      await page.clock.setFixedTime(new Date(atVienna(today, '12:00')))
+      await openClock(page)
+
+      await page.getByRole('button', { name: 'Korrigieren' }).first().click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Uhrzeit').fill('13:30')
+      await dialog.getByLabel('Grund').fill('Tippfehler')
+      await expect(dialog.getByText('Uhrzeit liegt in der Zukunft')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Korrigieren' })).toBeDisabled()
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-correct-future-time-error-de-${w}`)
+      expect(corrected).toBe(false)
+
+      await dialog.getByLabel('Uhrzeit').fill('11:30')
+      await expect(dialog.getByText('Uhrzeit liegt in der Zukunft')).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: 'Korrigieren' })).toBeEnabled()
+
+      await dialog.getByLabel('Datum', { exact: true }).fill(isoOffset(1).split('-').reverse().join('.'))
+      await expect(dialog.getByText('Datum liegt in der Zukunft')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Korrigieren' })).toBeDisabled()
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-correct-future-date-blocked-de-${w}`)
+      expect(corrected).toBe(false)
+      expect(problems).toEqual([])
+    })
+
     if (viewport.width !== 375) {
       test('WHEN a wrong entry is cancelled with a reason THEN the original stays visible as cancelled with the reason', async ({ page }, testInfo) => {
         const problems = watchForErrors(page)

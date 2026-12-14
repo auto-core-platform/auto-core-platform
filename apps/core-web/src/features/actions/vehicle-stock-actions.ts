@@ -35,6 +35,7 @@ export type VehicleStockDetailRecord = Pick<
   VehicleStockDetail,
   'id' | 'stock_status' | 'mileage' | 'year' | 'make' | 'model'
 > & {
+  inventory_role?: VehicleStockDetail['inventory_role']
   /** The running stock-prep order, when there is one: the action then opens it instead of starting another. */
   openPrepOrderId?: string | null
 }
@@ -76,6 +77,13 @@ export function isVehicleStockSellable(
   vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>,
 ): boolean {
   return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
+}
+
+/** The API sells margin-scheme (used) stock only; new and demo vehicles are refused with a 409. */
+const SALE_UNSUPPORTED_INVENTORY_ROLES: readonly string[] = ['NEW', 'DEMO']
+
+export function isVehicleSaleUnsupportedRole(vehicle: { inventory_role?: string | null } | undefined): boolean {
+  return SALE_UNSUPPORTED_INVENTORY_ROLES.includes(vehicle?.inventory_role ?? '')
 }
 
 export type VehicleCostActionRecord = {
@@ -241,9 +249,10 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     label: t('stockDetail.sell'),
     icon: BadgeEuro,
     isAllowed: canOpenVehicleStock,
-    isEnabled: (record) => isVehicleStockSellable(record),
+    isEnabled: (record) => isVehicleStockSellable(record) && !isVehicleSaleUnsupportedRole(record),
     whenUnavailable: 'disable',
-    unavailableReason: () => t('stockDetail.unavailableReason'),
+    unavailableReason: (record) =>
+      isVehicleSaleUnsupportedRole(record) ? t('stockDetail.sellUnsupportedRole') : t('stockDetail.unavailableReason'),
     run: (record, { navigate }) => {
       navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
     },

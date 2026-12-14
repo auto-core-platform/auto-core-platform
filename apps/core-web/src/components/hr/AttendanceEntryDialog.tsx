@@ -22,7 +22,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
-import { isDraftComplete, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
+import { isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
 
@@ -59,6 +59,75 @@ export function AttendanceEntryDialog({ target, timezone, onClose }: AttendanceE
   )
 }
 
+type TimeFieldsProps = {
+  draft: AttendanceEntryDraft
+  timezone: string
+  timeInFuture: boolean
+  dateInFuture: boolean
+  patch: (next: Partial<AttendanceEntryDraft>) => void
+}
+
+function TimeFields({ draft, timezone, timeInFuture, dateInFuture, patch }: TimeFieldsProps) {
+  const { t } = useTranslation('hr')
+  return (
+    <div className='grid gap-3 sm:grid-cols-3'>
+      <div className='space-y-1 sm:col-span-3'>
+        <label htmlFor='entry-type' className='text-sm font-medium'>{t('clock.entry.type')}</label>
+        <select
+          id='entry-type'
+          value={draft.type}
+          onChange={(event) => patch({ type: event.target.value })}
+          className='flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
+        >
+          {EVENT_TYPES.map((type) => (
+            <option key={type} value={type}>{formatAttendanceEventType(type)}</option>
+          ))}
+        </select>
+      </div>
+      <div className='space-y-1 sm:col-span-2'>
+        <label htmlFor='entry-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
+        <DateField id='entry-date' className='min-h-11' value={draft.date} maxDate={todayInZone(timezone)} aria-invalid={dateInFuture || undefined} aria-describedby={dateInFuture ? 'entry-date-error' : undefined} onChange={(date) => patch({ date })} />
+        {dateInFuture ? <p id='entry-date-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.dateInFuture')}</p> : null}
+      </div>
+      <div className='space-y-1'>
+        <label htmlFor='entry-time' className='text-sm font-medium'>{t('clock.entry.time')}</label>
+        <Input id='entry-time' type='time' className='min-h-11' value={draft.time} aria-invalid={timeInFuture || undefined} aria-describedby={timeInFuture ? 'entry-time-error' : undefined} onChange={(event) => patch({ time: event.target.value })} />
+        {timeInFuture ? <p id='entry-time-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.timeInFuture')}</p> : null}
+      </div>
+    </div>
+  )
+}
+
+type EntryMutations = {
+  punch: ReturnType<typeof usePunchEmployeeClock>
+  correct: ReturnType<typeof useCorrectAttendanceEvent>
+  cancel: ReturnType<typeof useCancelAttendanceEvent>
+}
+type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string }
+type EntryOptions = { onSuccess: () => void; onError: (failure: unknown) => void }
+
+function dispatchEntry(m: EntryMutations, target: AttendanceEntryTarget, v: EntryValues, options: EntryOptions) {
+  if (target.mode === 'add') {
+    m.punch.mutate({ employeeId: target.employeeId, type: v.type, occurredAt: v.occurredAt, note: v.reason }, options)
+  } else if (target.mode === 'correct') {
+    m.correct.mutate({ eventId: target.event.id, payload: { type: v.type, occurredAt: v.occurredAt, reason: v.reason } }, options)
+  } else {
+    m.cancel.mutate({ eventId: target.event.id, payload: { reason: v.reason } }, options)
+  }
+}
+
+function EntryFooter({ mode, disabled, onClose }: { mode: AttendanceEntryTarget['mode']; disabled: boolean; onClose: () => void }) {
+  const { t } = useTranslation('hr')
+  return (
+    <DialogFooter className='gap-2 max-sm:flex-col-reverse'>
+      <Button type='button' variant='outline' className='min-h-11' onClick={onClose}>{t('clock.entry.close')}</Button>
+      <Button type='submit' className='min-h-11' variant={mode === 'cancel' ? 'destructive' : 'default'} disabled={disabled}>
+        {t(`clock.entry.${mode}.submit`)}
+      </Button>
+    </DialogFooter>
+  )
+}
+
 function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarget; timezone: string; onClose: () => void }) {
   const { t } = useTranslation('hr')
   const [draft, setDraft] = useState(() => initialDraft(target, timezone))
@@ -68,12 +137,14 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
   const cancel = useCancelAttendanceEvent()
   const pending = punch.isPending || correct.isPending || cancel.isPending
   const withTime = target.mode !== 'cancel'
+  const dateInFuture = withTime && draft.date > todayInZone(timezone)
+  const timeInFuture = withTime && !dateInFuture && isOccurredAtInFuture(timezone, draft.date, draft.time)
   const patch = (next: Partial<AttendanceEntryDraft>) => setDraft((current) => ({ ...current, ...next }))
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
-    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt)) return
+    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture || dateInFuture) return
     const options = {
       onSuccess: () => {
         toast.success(t(`clock.entry.${target.mode}.success`))
@@ -83,19 +154,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
     }
     const reason = draft.reason.trim()
     setError(null)
-    if (target.mode === 'add') {
-      punch.mutate(
-        { employeeId: target.employeeId, type: draft.type as AttendanceEventType, occurredAt, note: reason },
-        options,
-      )
-    } else if (target.mode === 'correct') {
-      correct.mutate(
-        { eventId: target.event.id, payload: { type: draft.type as AttendanceEventType, occurredAt, reason } },
-        options,
-      )
-    } else {
-      cancel.mutate({ eventId: target.event.id, payload: { reason } }, options)
-    }
+    dispatchEntry({ punch, correct, cancel }, target, { type: draft.type as AttendanceEventType, occurredAt, reason }, options)
   }
 
   return (
@@ -104,31 +163,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
         <DialogTitle>{t(`clock.entry.${target.mode}.title`)}</DialogTitle>
       </DialogHeader>
 
-      {withTime ? (
-        <div className='grid gap-3 sm:grid-cols-3'>
-          <div className='space-y-1 sm:col-span-3'>
-            <label htmlFor='entry-type' className='text-sm font-medium'>{t('clock.entry.type')}</label>
-            <select
-              id='entry-type'
-              value={draft.type}
-              onChange={(event) => patch({ type: event.target.value })}
-              className='flex min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
-            >
-              {EVENT_TYPES.map((type) => (
-                <option key={type} value={type}>{formatAttendanceEventType(type)}</option>
-              ))}
-            </select>
-          </div>
-          <div className='space-y-1 sm:col-span-2'>
-            <label htmlFor='entry-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
-            <DateField id='entry-date' className='min-h-11' value={draft.date} onChange={(date) => patch({ date })} />
-          </div>
-          <div className='space-y-1'>
-            <label htmlFor='entry-time' className='text-sm font-medium'>{t('clock.entry.time')}</label>
-            <Input id='entry-time' type='time' className='min-h-11' value={draft.time} onChange={(event) => patch({ time: event.target.value })} />
-          </div>
-        </div>
-      ) : null}
+      {withTime ? <TimeFields draft={draft} timezone={timezone} timeInFuture={timeInFuture} dateInFuture={dateInFuture} patch={patch} /> : null}
 
       <div className='space-y-1'>
         <label htmlFor='entry-reason' className='text-sm font-medium'>
@@ -143,17 +178,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
         </Alert>
       ) : null}
 
-      <DialogFooter className='gap-2 max-sm:flex-col-reverse'>
-        <Button type='button' variant='outline' className='min-h-11' onClick={onClose}>{t('clock.entry.close')}</Button>
-        <Button
-          type='submit'
-          className='min-h-11'
-          variant={target.mode === 'cancel' ? 'destructive' : 'default'}
-          disabled={pending || !isDraftComplete(draft, withTime)}
-        >
-          {t(`clock.entry.${target.mode}.submit`)}
-        </Button>
-      </DialogFooter>
+      <EntryFooter mode={target.mode} disabled={pending || timeInFuture || dateInFuture || !isDraftComplete(draft, withTime)} onClose={onClose} />
     </form>
   )
 }

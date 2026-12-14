@@ -47565,6 +47565,14 @@
           "vehicleId"
         ]
       },
+      "WorkshopOrderPriority": {
+        "type": "string",
+        "enum": [
+          "NORMAL",
+          "HIGH",
+          "URGENT"
+        ]
+      },
       "WorkshopCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -48195,6 +48203,14 @@
             "type": "string",
             "nullable": true
           },
+          "priority": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderPriority"
+              }
+            ]
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -48392,6 +48408,15 @@
           },
           "notes": {
             "type": "string"
+          },
+          "priority": {
+            "nullable": true,
+            "description": "Order priority; null clears it (no badge).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderPriority"
+              }
+            ]
           },
           "pickupPromisedAt": {
             "type": "string",

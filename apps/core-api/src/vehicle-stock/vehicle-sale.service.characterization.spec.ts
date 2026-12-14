@@ -275,6 +275,18 @@ describe('VehicleSaleService characterization', () => {
       expect(error).toMatchObject({ message: 'Vehicle is not dealer stock' });
     });
 
+    it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
+      'refuses a %s vehicle with its own error code instead of HTTP_409',
+      async (inventory_role) => {
+        prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture({ inventory_role }));
+        const error = await rejectionOf(service.create(createDto()));
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
+        });
+      },
+    );
+
     it('refuses a vehicle that is neither in stock nor reserved', async () => {
       prisma.vehicle.findFirst.mockResolvedValue(
         vehicleFixture({ stock_status: VehicleStockStatus.SOLD }),

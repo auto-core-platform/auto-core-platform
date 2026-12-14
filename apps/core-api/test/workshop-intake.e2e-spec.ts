@@ -270,7 +270,11 @@ describe('Workshop Intake Module (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${fixtureOrderId}`)
       .set('Authorization', `Bearer ${techAuthToken}`)
-      .send({ pickupPromisedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })
+      .send({
+        pickupPromisedAt: new Date(
+          Date.now() + 24 * 60 * 60 * 1000,
+        ).toISOString(),
+      })
       .expect(403);
 
     const order = await prisma.workshopOrder.findFirst({
@@ -535,7 +539,7 @@ describe('Workshop Intake Module (e2e)', () => {
       .post('/api/workshop/register')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
-        vin: 'NEWVIN123',
+        vin: 'NEWVXN1234567890A',
         plate: 'NEW-PLATE',
         make: 'Toyota',
         model: 'Corolla',
@@ -546,7 +550,7 @@ describe('Workshop Intake Module (e2e)', () => {
       })
       .expect(201);
 
-    expect(res.body.vin).toBe('NEWVIN123');
+    expect(res.body.vin).toBe('NEWVXN1234567890A');
   });
 
   it('/api/workshop/register (POST) - AUT-2148: links the make to the brand master and offers the brand package', async () => {
@@ -649,9 +653,9 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(issues.map((i) => i.field).sort()).toEqual(
       ['firstName', 'lastName', 'make', 'model', 'plate', 'vin'].sort(),
     );
-    expect(issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK')).toBe(
-      true,
-    );
+    expect(
+      issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK'),
+    ).toBe(true);
     const created = await prisma.customer.count({
       where: { email: 'blank-aut1946@test.com' },
     });
@@ -678,7 +682,7 @@ describe('Workshop Intake Module (e2e)', () => {
 
   describe('/api/workshop/register (POST) - existing VIN (AUT-1942)', () => {
     const body = (extra: Record<string, unknown> = {}) => ({
-      vin: 'VWZZZ19420000001',
+      vin: 'VWZZZ194200000001',
       plate: 'W-1942AB',
       make: 'VW',
       model: 'Golf VII',
@@ -699,6 +703,64 @@ describe('Workshop Intake Module (e2e)', () => {
       }
     });
 
+    it('answers 400 VEHICLE_VIN_INVALID for a VIN of the wrong length or with I/O/Q', async () => {
+      for (const vin of ['VWZZZ19420000', 'VWZZZ1942000000IO']) {
+        const res = await request(app.getHttpServer())
+          .post('/api/workshop/register')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body({ vin }))
+          .expect(400);
+        expect(res.body.code).toBe('VEHICLE_VIN_INVALID');
+      }
+    });
+
+    it('answers 409 for a VIN typed with spaces and lower case (AUT-2402)', async () => {
+      const max = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Max',
+          last_name: 'Mustermann',
+          type: 'PRIVATE',
+        },
+      });
+      await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: 'VWZZZ240200000001',
+          plate: 'W-2402AB',
+          plate_normalized: 'W2402AB',
+          make: 'VW',
+          model: 'Golf VII',
+          year: 2018,
+          customer_id: max.id,
+        },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(
+          body({
+            vin: 'vwzzz 2402 0000 0001',
+            plate: 'W-NEU2402',
+            firstName: 'Fritz',
+            lastName: 'Fremd',
+            email: 'fritz.2402@test.com',
+          }),
+        )
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: 'VEHICLE_ALREADY_EXISTS',
+        plate: 'W-2402AB',
+        ownerName: 'Max Mustermann',
+      });
+      expect(
+        await prisma.vehicle.count({
+          where: { tenant_id: tenantId, vin: { contains: ' ' } },
+        }),
+      ).toBe(0);
+    });
+
     it('answers 409 without confirmation, then hands over with it and keeps the former owner in the history', async () => {
       // Legacy vehicle: contact set, no vehicle_parties rows.
       const max = await prisma.customer.create({
@@ -712,7 +774,7 @@ describe('Workshop Intake Module (e2e)', () => {
       const golf = await prisma.vehicle.create({
         data: {
           tenant_id: tenantId,
-          vin: 'VWZZZ19420000001',
+          vin: 'VWZZZ194200000001',
           plate: 'W-1942AB',
           plate_normalized: 'W1942AB',
           make: 'VW',
@@ -808,7 +870,7 @@ describe('Workshop Intake Module (e2e)', () => {
       },
     });
     const body = {
-      vin: 'AUT1943VIN000001',
+      vin: 'AUT1943VXN0000001',
       plate: 'W-1943',
       make: 'Fiat',
       model: 'Punto',
@@ -846,7 +908,7 @@ describe('Workshop Intake Module (e2e)', () => {
       },
     });
     const body = {
-      vin: 'AUT1945VIN000001',
+      vin: 'AUT1945VXN0000001',
       plate: 'W-1945',
       make: 'Fiat',
       model: 'Punto',

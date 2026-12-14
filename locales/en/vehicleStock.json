@@ -120,6 +120,7 @@
       "noAppointment": "No appointment",
       "value": "Order value (net)"
     },
+    "sellUnsupportedRole": "Selling new and demo vehicles is not possible yet.",
     "unavailableReason": "Only for “In Stock” or “Reserved”.",
     "cost": {
       "add": "Add cost",
@@ -228,6 +229,10 @@
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
     "viewStock": "View stock",
+    "unsupportedRole": {
+      "title": "Sale not possible",
+      "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
+    },
     "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
@@ -251,6 +256,7 @@
     "subtitleMargin": "Margin scheme",
     "subtitleFallback": "Sell a used stock vehicle on the margin scheme.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
+    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Invoice {{number}}",
     "openInvoice": "Open invoice",
     "saveStatus": {
