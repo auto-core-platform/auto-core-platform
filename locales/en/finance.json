@@ -1359,7 +1359,12 @@
     "appointment": "Appt. {{date}}",
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
-    "noCatalogItem": "No catalog item assigned.",
+    "assign": "Assign article",
+    "blocked": {
+      "noLines": "No orderable line selected.",
+      "noVendor": "Choose a vendor to order.",
+      "unitCost": "Enter a unit cost for every selected line."
+    },
     "noBrand": "Vehicle make unknown.",
     "noVendors": "No vendor for this make.",
     "vendorPlaceholder": "Choose vendor",

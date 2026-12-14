@@ -943,6 +943,10 @@
     "requests": {
       "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
+      "requestedText": "Angefordert: {{text}}",
+      "stockLine": "Bestand: {{count}}",
+      "noStock": "Kein Bestand",
+      "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",

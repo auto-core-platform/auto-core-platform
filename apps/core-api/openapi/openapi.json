@@ -48010,6 +48010,11 @@
           "description": {
             "type": "string"
           },
+          "requestedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mechanic's own request text kept after linking a catalog article."
+          },
           "qty": {
             "type": "number"
           },
@@ -55587,6 +55592,11 @@
           },
           "description": {
             "type": "string"
+          },
+          "requestedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mechanic's own request text when it differs from the linked article name."
           },
           "qty": {
             "type": "number"
