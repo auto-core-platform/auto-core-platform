@@ -30,6 +30,8 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
  */
 export function tyreSetCustomerSelect(canReadCustomer: boolean) {
   return {
+    // Prisma rejects a select without a truthy value; the id is not customer data.
+    id: true,
     first_name: canReadCustomer,
     last_name: canReadCustomer,
     phone: canReadCustomer,
