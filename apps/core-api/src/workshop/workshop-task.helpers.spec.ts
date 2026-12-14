@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  WorkshopTaskStatus,
   PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
@@ -28,7 +29,9 @@ import {
   lockWorkshopRows,
   releaseDeletedLineReservations,
   resolveDefaultTaskScheduledDate,
+  recalculateAndApplyOrderStatus,
   resolveOrderStatusConflict,
+  executeApplyDerivedOrderStatus,
   updateExistingTaskLineItems,
   validateCatalogItemIds,
 } from './workshop-task.helpers.js';
@@ -365,6 +368,70 @@ describe('workshop-task.helpers', () => {
       expect(result.hardDeleteIds).toEqual([]);
       expect(result.cancelIds).toEqual([]);
       expect(result.consumedIds).toEqual(['item-2']);
+    });
+  });
+
+  describe('recalculateAndApplyOrderStatus', () => {
+    it('reads the order status in tenant/site scope and keeps SCHEDULED', async () => {
+      const tx = {
+        workshopTask: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ status: WorkshopTaskStatus.NOT_STARTED }]),
+        },
+        workshopOrder: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: WorkshopOrderStatus.SCHEDULED }),
+        },
+      } as any;
+      const apply = jest.fn().mockResolvedValue(false);
+
+      await recalculateAndApplyOrderStatus({
+        tx,
+        tenantId: 't1',
+        orderId: 'o1',
+        siteId: 's1',
+        applyDerivedStatus: apply,
+      });
+
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith({
+        where: { id: 'o1', tenant_id: 't1', site_id: 's1' },
+        select: { status: true },
+      });
+      expect(apply).toHaveBeenCalledWith(
+        tx,
+        't1',
+        'o1',
+        WorkshopOrderStatus.SCHEDULED,
+      );
+    });
+  });
+
+  describe('executeApplyDerivedOrderStatus', () => {
+    it('does not revert an accepted order (INTAKE) back to SCHEDULED', async () => {
+      const tx = {
+        workshopOrder: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ status: WorkshopOrderStatus.INTAKE }),
+          updateMany: jest.fn(),
+        },
+      } as any;
+      const domainEventStore = { append: jest.fn() } as any;
+
+      const result = await executeApplyDerivedOrderStatus({
+        tx,
+        tenantId: 't1',
+        siteId: 's1',
+        orderId: 'o1',
+        nextOrderStatus: WorkshopOrderStatus.SCHEDULED,
+        domainEventStore,
+      });
+
+      expect(result).toBe(false);
+      expect(tx.workshopOrder.updateMany).not.toHaveBeenCalled();
+      expect(domainEventStore.append).not.toHaveBeenCalled();
     });
   });
 

@@ -639,6 +639,11 @@ function shouldSkipOrderStatusTransition(
   if (orderStatus === nextOrderStatus) {
     return { skip: true, result: true };
   }
+  // Derivation only yields SCHEDULED for an order that was SCHEDULED when read.
+  // If the order moved on meanwhile (e.g. "Service starten"), never revert it.
+  if (nextOrderStatus === WorkshopOrderStatus.SCHEDULED) {
+    return { skip: true, result: false };
+  }
   return { skip: false, result: false };
 }
 
