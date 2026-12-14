@@ -3,7 +3,7 @@ title: "Finance"
 description: "Set the fiscal lock date, the invoice numbering fields, and check which documents are ready for accounting export."
 ---
 
-Use **Settings → Finance** when the books for a period must stay closed, or when you need to see how this tenant stores invoice prefix and next number.
+Use **Settings → Finance** when the books for a period must stay closed, or when you need the invoice prefix and next number of a legal entity.
 
 The gear opens the overview first. Group **Finance** → **Finance**, or **Search settings…**. The section is one form. Changes sit in the fields until you click **Save Changes**. The sub-sections are **Fiscal control** and **Accounting export**.
 
@@ -12,7 +12,7 @@ The gear opens the overview first. Group **Finance** → **Finance**, or **Searc
     Block edits to transactions on or before the lock date.
   </Card>
   <Card title="Invoice Numbering" icon="hash" href="#invoice-numbering">
-    Prefix and next-number fields on the finance record.
+    Prefix and next number of the selected legal entity.
   </Card>
   <Card title="Export Readiness" icon="clipboard-check" href="#export-readiness">
     See which documents in a period can be exported, and why the rest are held back.
@@ -31,9 +31,11 @@ The gear opens the overview first. Group **Finance** → **Finance**, or **Searc
   </Step>
 </Steps>
 
+When the tenant has more than one legal entity, **Legal entity** sits at the top. Hint: *Prefix, next number and lock date apply per legal entity.* With exactly one entity the picker is hidden; the values still belong to that entity. Without write access the form shows **Only owner/admin can change the lock date and invoice numbers.**
+
 ## Lock Date
 
-**Lock Date** is a date picker. Helper text on the screen: transactions on or before this date cannot be modified.
+**Lock Date** is a date picker. Helper text on the screen: transactions on or before this date cannot be modified. **End of last month** sets the date to the end of the previous month. A new lock date must be before today: **The lock date must be before today.**
 
 Leave it empty while no lock date is set.
 
@@ -53,11 +55,11 @@ Two fields sit side by side:
 
 | Field | What you type |
 | --- | --- |
-| **Prefix** | Text stored on finance settings (seed default looks like `RE-2026-`) |
-| **Next Number** | Integer stored on finance settings (seed default `1001`) |
+| **Prefix** | Text of the legal entity. Hint: *{YYYY} = current year* |
+| **Next Number** | Integer, at least 1 |
 
 <Tip>
-When you **finalize** a tax invoice, ACP assigns `RE-` plus the current year plus a four-digit yearly counter (`RE-2026-0001`). Already issued numbers do not change when you edit these fields.
+The preview reads **Next invoice: …**. The default prefix `RE-{YYYY}-` becomes for example `RE-2026-0001` (four digits, calendar year of the site, Vienna when no time zone is set). Numbers already issued do not change. A prefix another legal entity already uses stays on the field: **Another legal entity already uses this prefix. Choose a different one.**
 </Tip>
 
 <AccordionGroup>
@@ -71,9 +73,11 @@ When you **finalize** a tax invoice, ACP assigns `RE-` plus the current year plu
 
 ## Export Readiness
 
-Export Readiness is a page in the sidebar, not a tab on this screen. Open it before you run an accounting export. For one legal entity and one period, it shows which invoices, credit notes, and **Stock adjustment** rows can go out, and which are held back with the reason for each.
+Export Readiness is a page in the sidebar, not a tab on this screen. Open it before you run an accounting export. For one legal entity and one period, it shows which invoices, credit notes, purchase bills and **Stock adjustment** rows can go out, and which are held back with the reason for each.
 
-Owners and admins see the link. Other roles do not.
+**OWNER**, **ADMIN** and **ACCOUNTING** see the link. Other roles do not.
+
+Under **Fiscal control** there is also **Post stocktake** with **Four-eyes principle**. Hint: *Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.* When the switch is on, posting your own completed count shows **Cannot post: a second person must post a count completed by you.**
 
 <Steps>
   <Step title="Open Export Readiness">
