@@ -361,7 +361,7 @@ export function TaskLineItemEditor({
                 className='h-8 text-xs'
               />
               {showSuggestions && (
-                <div className='absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:min-w-full border bg-popover shadow-md'>
+                <div className='absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:w-full sm:max-w-none border bg-popover shadow-md'>
                   <Command shouldFilter={false}>
                     <CommandList className='max-h-64' aria-label={tw('taskLineEditor.suggestionsAria')}>
                       {!isSearchingCatalog && !hasResults && (
