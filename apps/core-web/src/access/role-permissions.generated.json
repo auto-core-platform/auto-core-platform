@@ -1151,6 +1151,9 @@
     "vehicle.inspection_record.read",
     "vehicle.notice.read",
     "vehicle_sale.read",
+    "vendor.read",
+    "vendor.unbilled_receipts.read",
+    "vendor.update",
     "workshop.order.read"
   ]
 }
