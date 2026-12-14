@@ -65,6 +65,7 @@ test.describe('Vehicle sale as ACCOUNTING (AUT-2355)', () => {
 
       await page.goto(`/vehicle-stock/sales/${SALE_ID}`);
       await expect(page.getByText('2019 Skoda Octavia', { exact: false }).first()).toBeVisible();
+      await expect(page.getByText('TMBJJ7NE0K0000000')).toBeVisible();
       await expect(page.getByLabel(deVehicleStock.sale.salePriceGross)).toBeDisabled();
       await expect(page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })).toHaveCount(0);
       await testInfo.attach(`aut-2355-sale-${status.toLowerCase()}-accounting-readonly-de`, {
@@ -73,7 +74,7 @@ test.describe('Vehicle sale as ACCOUNTING (AUT-2355)', () => {
       });
 
       if (status === 'INVOICED') {
-        await page.getByRole('button', { name: deVehicleStock.sale.backAria }).click();
+        await page.getByRole('button', { name: deVehicleStock.sale.backToInvoiceAria }).click();
         await expect(page).toHaveURL(/\/sales\/invoices\/inv-1$/);
       }
       expect(stockCalls).toEqual([]);

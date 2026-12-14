@@ -26,6 +26,12 @@ describe('vehicle sale back action without stock access (AUT-2355)', () => {
     expect(back.isAllowed(accessForRole('TECH'))).toBe(false)
   })
 
+  it('names the invoice, or just back, instead of the stock', () => {
+    expect(back.labelFor?.(record)).toBe('sale.backToInvoiceAria')
+    expect(back.labelFor?.({ ...record, invoiceId: undefined })).toBe('sale.backGenericAria')
+    expect(back.labelFor?.({ ...record, canOpenStock: true, vehicleId: 'v1' })).toBe('sale.backToVehicleAria')
+  })
+
   it('leads to the invoice of the sale', () => {
     const navigate = vi.fn()
     back.run(record, { navigate, onDownload: vi.fn(), onFinalize: vi.fn() })
