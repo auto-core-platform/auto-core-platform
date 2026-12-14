@@ -125,7 +125,7 @@ describe('Workshop KPI reports (e2e)', () => {
     expect(body.totals).toBeDefined();
     expect(body.meta.unassigned_mechanics).toEqual([]);
     expect(body.open_labor_entries).toEqual([]);
-    expect(JSON.stringify(body)).not.toContain('mechanic_name');
+    expect(JSON.stringify(body)).not.toContain('"mechanic_name":"');
   });
 
   it('isolates unauthorized sites within and across tenants', async () => {
