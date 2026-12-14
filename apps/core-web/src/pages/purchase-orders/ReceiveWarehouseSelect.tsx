@@ -10,11 +10,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-/** Warehouses of the active site; a receipt needs an explicit choice once there are several. */
-export function warehousesOf(locations: StorageLocation[] | undefined): StorageLocation[] {
-  return (locations ?? []).filter((location) => location.type === "warehouse");
-}
-
 export function ReceiveWarehouseSelect({
   warehouses,
   value,
