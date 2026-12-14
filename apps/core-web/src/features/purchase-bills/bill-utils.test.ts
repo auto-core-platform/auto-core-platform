@@ -17,6 +17,7 @@ import {
   getOverDelivery,
   hasOverDelivery,
   serverBillTotals,
+  lineNetAmount,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   parseNumber,
@@ -102,6 +103,14 @@ describe('toLocalDateIsoString', () => {
     const after = Date.now()
     expect(result).toBeGreaterThanOrEqual(before)
     expect(result).toBeLessThanOrEqual(after)
+  })
+})
+
+describe('lineNetAmount (AUT-2570)', () => {
+  it('is quantity x unit cost in cents and ignores the tax rate', () => {
+    expect(lineNetAmount({ ...manualLine, taxRate: 20, taxCode: 'DOMESTIC' })).toBe(100)
+    expect(lineNetAmount({ ...manualLine, taxRate: 20, taxCode: 'INTRA_COMMUNITY' })).toBe(100)
+    expect(lineNetAmount({ ...manualLine, quantity: 3, unitCost: 0.1 })).toBe(0.3)
   })
 })
 

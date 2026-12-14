@@ -73,6 +73,11 @@ export interface BillTotals {
   grandTotal: number
 }
 
+/** Net amount of a line in integer cents precision (quantity x unit cost). VAT is never applied on the client (AUT-2570). */
+export function lineNetAmount(line: BillLine): number {
+  return Math.round(line.quantity * line.unitCost * 100) / 100
+}
+
 const toCents = (value: string | number) => Math.round(Number(value) * 100)
 
 /**

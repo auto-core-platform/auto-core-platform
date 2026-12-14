@@ -124,7 +124,7 @@ test.describe('Purchase bill lines without horizontal scrolling (AUT-1550)', () 
   test('1920px DE: wide draft keeps the table with column headers', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await openBill(page, 'DRAFT', [line('l1', 'Bremsscheibe vorne links')])
-    await expect(page.getByRole('columnheader', { name: deFinance.columns.lineTotal })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: deFinance.columns.netColumn })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: deFinance.columns.taxPercent })).toBeVisible()
     await testInfo.attach('bill-lines-draft-table-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
   })
