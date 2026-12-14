@@ -29,7 +29,6 @@
     "features/mechanic-task-detail/components/TaskHeaderActions.tsx::tinted-tone",
     "features/purchase-bills/components/PurchaseBillPageHeader.tsx::tinted-tone",
     "features/workshop-command/WorkshopCommandSections.tsx::tinted-tone",
-    "features/workshop/check-in/CheckInSignaturePad.tsx::tinted-tone",
     "features/workshop/check-in/WorkshopCheckInFlow.tsx::tinted-tone",
     "features/workshop/components/WorkshopOrderPickDrawer.tsx::tinted-tone",
     "pages/agent/components/ApprovalsTab.proposalCard.tsx::tinted-tone",
