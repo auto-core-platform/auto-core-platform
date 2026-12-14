@@ -738,12 +738,33 @@ describe('EmployeeService', () => {
     );
   });
 
-  it('rejects restoring orders without isActive=true', async () => {
-    mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
+  it.each([
+    [
+      'without isActive=true',
+      baseEmployee,
+      { restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+    ],
+    [
+      'on an already active employee',
+      baseEmployee,
+      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+    ],
+    [
+      'on a non-mechanic',
+      { ...baseEmployee, is_active: false, role: EmployeeRole.SALES },
+      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+    ],
+    [
+      'without restoreFromMechanicId',
+      { ...baseEmployee, is_active: false },
+      { isActive: true, restoreOrderIds: ['o1'] },
+    ],
+  ])('rejects restoring orders %s', async (_label, employee, dto) => {
+    mockPrisma.employee.findFirst.mockResolvedValue(employee);
 
-    await expect(
-      service.update('emp-1', { restoreOrderIds: ['o1'] }),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.update('emp-1', dto)).rejects.toThrow(
+      BadRequestException,
+    );
     expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
   });
 

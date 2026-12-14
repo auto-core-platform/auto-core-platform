@@ -187,6 +187,7 @@ export class EmployeeService {
     }
     this.assertTenantAdminForHrFields(dto);
     await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
+    this.assertRestoreAllowed(existing, dto);
     await this.assertReassignTarget(tenantId, id, dto);
 
     try {
@@ -321,14 +322,35 @@ export class EmployeeService {
     return sites.map((site) => site.id);
   }
 
+  /** Restoring orders is only the undo of a deactivation: the employee is inactive and becomes active now. */
+  private assertRestoreAllowed(
+    existing: Employee,
+    dto: UpdateEmployeeDto,
+  ): void {
+    if (!dto.restoreOrderIds?.length) {
+      return;
+    }
+    if (
+      dto.isActive !== true ||
+      existing.is_active ||
+      existing.role !== EmployeeRole.MECHANIC
+    ) {
+      throw new BadRequestException(
+        'restoreOrderIds requires reactivating an inactive mechanic.',
+      );
+    }
+    if (dto.restoreFromMechanicId === undefined) {
+      throw new BadRequestException(
+        'restoreOrderIds requires restoreFromMechanicId.',
+      );
+    }
+  }
+
   private async assertReassignTarget(
     tenantId: string,
     id: string,
     dto: UpdateEmployeeDto,
   ): Promise<void> {
-    if (dto.restoreOrderIds?.length && dto.isActive !== true) {
-      throw new BadRequestException('restoreOrderIds requires isActive=true.');
-    }
     if (dto.reassignOpenOrdersTo === undefined) {
       return;
     }

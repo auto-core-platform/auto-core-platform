@@ -181,10 +181,10 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       })
     }
 
-    if (label !== 'de-375') {
-      for (const [scenario, restored, message] of [
-        ['all-back', 4, 'Mitarbeiter aktiviert, 4 Aufträge zurückgegeben'],
-        ['partly-kept', 1, 'Mitarbeiter aktiviert. 3 Aufträge bleiben bei Mia Mechanikerin.'],
+      for (const [scenario, restored, mechanic, fromId, message] of [
+        ['all-back', 4, 'Mia Mechanikerin', '"e3"', 'Mitarbeiter aktiviert, 4 Aufträge zurückgegeben'],
+        ['partly-kept', 1, 'Mia Mechanikerin', '"e3"', 'Mitarbeiter aktiviert. 3 Aufträge bleiben bei Mia Mechanikerin.'],
+        ['cleared', 1, null, 'null', 'Mitarbeiter aktiviert. 3 Aufträge bleiben anderweitig zugewiesen.'],
       ] as const) {
         test(`undo after handover ${scenario}: orders return, toast tells what stayed`, async ({ page }, testInfo) => {
           const errors = watchErrors(page)
@@ -195,8 +195,10 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
           await openRowMenu(page, 'Anna Aktiv')
           await menuItem(page, 'Deaktivieren').click()
           const dialog = page.getByTestId('employee-deactivate-dialog')
-          await dialog.getByRole('combobox').click()
-          await page.getByRole('option', { name: 'Mia Mechanikerin' }).click()
+          if (mechanic) {
+            await dialog.getByRole('combobox').click()
+            await page.getByRole('option', { name: mechanic }).click()
+          }
           await dialog.getByRole('button', { name: 'Deaktivieren' }).click()
           await settledDeactivatedToast(page)
 
@@ -206,12 +208,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
           await expect(toast).toHaveCSS('opacity', '1')
           const undoCall = calls.find((c) => c.includes('"isActive":true')) ?? ''
           expect(undoCall).toContain('"restoreOrderIds":["o1","o2","o3","o4"]')
-          expect(undoCall).toContain('"restoreFromMechanicId":"e3"')
+          expect(undoCall).toContain(`"restoreFromMechanicId":${fromId}`)
           expect(errors).toEqual([])
           await testInfo.attach(`employee-undo-handover-${scenario}-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
         })
       }
-    }
 
     if (label !== 'de-375') {
       test('cancel leaves the employee active; status badge is not a button', async ({ page }, testInfo) => {
