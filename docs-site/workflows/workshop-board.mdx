@@ -1,19 +1,19 @@
 ---
 title: "Werkstattboard"
-description: "Aufträge per Drag & Drop einem Mechaniker oder einer Hebebühne zuweisen — die Halle sieht, wer den Platz hat."
+description: "Aufträge per Drag & Drop einem Mechaniker oder einem Arbeitsplatz zuweisen — die Halle sieht, wer den Platz hat."
 ---
 
 **Werkstattboard** (`/workshop/board`) ist ein Kanban für die laufende Hallen-Disposition.
 
 Für zukünftige Hebebühnen-Verfügbarkeit oder Termine gegen die Uhr nutzen Sie stattdessen den [Werkstattplaner](/workflows/workshop-planner).
 
-Umschalter in der Kopfzeile: **Nach Mechaniker** oder **Nach Hebebühne**. Leere Spalten bleiben leer, bis Sie [Mitarbeiter](/settings/employees) oder [Hebebühnen](/settings/bays) angelegt haben.
+Umschalter in der Kopfzeile: **Nach Mechaniker**, **Nach Arbeitsplatz** oder **Nach Status**. Daneben der Tag mit Pfeilen, **Heute**, die Filter **Teile wartend** und **Überfällig** und die Suche **Kennzeichen, Kunde, Auftrag**. Leere Spalten bleiben leer, bis Sie [Mitarbeiter](/settings/employees) oder [Arbeitsplätze](/settings/bays) angelegt haben.
 
 Urlaub von Mitarbeitern liegt unter [Personal](/hr#book-leave), nicht auf dem Werkstattboard.
 
 <Steps>
   <Step title="Ansicht wählen">
-    **Nach Mechaniker** oder **Nach Hebebühne**.
+    **Nach Mechaniker**, **Nach Arbeitsplatz** oder **Nach Status**. **Heute** springt auf den aktuellen Tag.
   </Step>
   <Step title="Karte ablegen">
     Mit der Maus die Karte auf eine Spalte ziehen. Auf dem Touch-Gerät die Karte etwa eine viertel Sekunde halten und dann ziehen; der Griff an der Karte startet sofort. Ein kurzes Wischen scrollt das Board, ohne zuzuweisen. Ein Tippen weist nicht zu. Schnellzuweisung **Zuweisen** auf der Karte bleibt. Nach erfolgreicher Zuweisung bestätigt ein Toast mit Auftrag und Ziel (z. B. **WO-2026-0002 → Florian Brandl**) und der Aktion **Rückgängig**, die die vorherige Zuweisung (Mechaniker oder Hebebühne) wiederherstellt.
@@ -24,6 +24,6 @@ Urlaub von Mitarbeitern liegt unter [Personal](/hr#book-leave), nicht auf dem We
 Damit weisen Sie Ressourcen für aktive Hallenarbeit zu. Es ersetzt nicht Start/Abschluss von Aufgaben am Mechaniker-Tablet oder auf der Auftragsdetailseite. Aufgabenstatus ändern Sie auf der Auftragsdetailseite; dort erscheint bei Statuswechsel ein Toast mit **Rückgängig**.
 </Tip>
 
-Verwandt: [Planer](/workflows/workshop-planner), [Annahme](/workflows/workshop-intake), [Aufträge](/workflows/workshop-orders), [Hebebühnen](/settings/bays).
+Verwandt: [Planer](/workflows/workshop-planner), [Annahme](/workflows/workshop-intake), [Aufträge](/workflows/workshop-orders), [Arbeitsplätze](/settings/bays).
 
-Karten zeigen den **Termin** und, wenn die Zeit verstrichen ist, **Start verpasst** oder **Überfällig seit …**. Aufträge inaktiver Mechaniker liegen unter **Neu zuweisen** (*Mechaniker oder Hebebühne inaktiv oder unbekannt.*). Schlägt das Laden fehl: **Board konnte nicht geladen werden** und **Erneut versuchen**.
+Karten zeigen den **Termin** und, wenn die Zeit verstrichen ist, **Start verpasst** oder **Überfällig seit …**. Aufträge inaktiver Mechaniker liegen unter **Neu zuweisen** (*Mechaniker oder Arbeitsplatz inaktiv oder unbekannt.*). Schlägt das Laden fehl: **Board konnte nicht geladen werden** und **Erneut versuchen**.

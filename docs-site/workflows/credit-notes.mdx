@@ -1,9 +1,9 @@
 ---
 title: "Gutschriften"
-description: "Gutschriften zu abgeschlossenen Rechnungen ausstellen und das PDF herunterladen."
+description: "Gutschriften zu ausgestellten Rechnungen anlegen, abschließen und drucken."
 ---
 
-Nutzen Sie **Gutschriften** in der Seitenleiste, wenn Sie einen Teil einer abgeschlossenen Steuerrechnung mindern oder stornieren müssen, ohne das Original zu bearbeiten. Eine Gutschrift ist in [Offene Posten](/workflows/receivables) nie selbst überfällig; sie mindert **Offen**. Bei der Standardsortierung lädt die Liste beim Scrollen nach (bis **2.000**). Gutschriften haben einen eigenen Nummernkreis. Nummer und Belegdatum folgen dem Kalender des Standorts (Wien), auch um Mitternacht zum Jahreswechsel. Sie erscheinen in der [Exportbereitschaft](/settings/finance#exportbereitschaft) vor dem Buchhaltungsexport.
+Nutzen Sie **Gutschriften** in der Seitenleiste, wenn Sie einen Teil einer ausgestellten Steuerrechnung mindern oder stornieren müssen, ohne das Original zu bearbeiten. Das geht auch, solange die Rechnung noch offen ist. Eine Gutschrift ist in [Offene Posten](/workflows/receivables) nie selbst überfällig; sie mindert **Offen**. Bei der Standardsortierung lädt die Liste beim Scrollen nach (bis **2.000**). Gutschriften haben einen eigenen Nummernkreis. Nummer und Belegdatum folgen dem Kalender des Standorts (Wien), auch um Mitternacht zum Jahreswechsel. Sie erscheinen in der [Exportbereitschaft](/settings/finance#exportbereitschaft) vor dem Buchhaltungsexport.
 
 **OWNER**, **ADMIN** und **SALES** sehen **Gutschriften** in der Seitenleiste. **SALES** kann Listen und Details lesen und ein bereits erzeugtes PDF herunterladen; **Gutschrift** anlegen, bearbeiten und abschließen dürfen nur **OWNER** und **ADMIN**.
 
@@ -12,10 +12,10 @@ Nutzen Sie **Gutschriften** in der Seitenleiste, wenn Sie einen Teil einer abges
     In der Seitenleiste **Gutschriften** anklicken.
   </Step>
   <Step title="Aus einer Rechnung anlegen">
-    Abgeschlossene Rechnung unter [Rechnungen](/workflows/invoices) öffnen und **Gutschrift** klicken. Volle oder teilweise Gutschrift wählen, dann den Entwurf anlegen. Bestehende Zeilen finden Sie auch in der Liste **Gutschriften**.
+    Ausgestellte Rechnung unter [Rechnungen](/workflows/invoices) öffnen und **Gutschrift** klicken. Der Dialog hat **Gutschriftsdatum**, **Grund** (Pflicht) und **Korrekturart**: **Volle Gutschrift (verbleibende Positionen)**, **Teilgutschrift (Mengen wählen)** oder **Preisnachlass (Betrag oder %)**. **Entwurf anlegen** öffnet den Entwurf. Bestehende Zeilen finden Sie auch in der Liste **Gutschriften**.
   </Step>
-  <Step title="Abschließen und herunterladen">
-    Grund und Positionen ergänzen, Gutschrift **Abschließen**, dann wie bei einer Steuerrechnung **PDF herunterladen**.
+  <Step title="Abschließen und drucken">
+    **Abschließen** öffnet **Gutschrift abschließen?**. Bestätigen mit **Gutschrift abschließen**. Danach heißt der Knopf **Drucken**. Stehen Katalogartikel auf der Gutschrift, folgt der Hinweis **Artikel zurück ins Lager buchen?** mit **Ins Lager buchen**. Die Buchung ins Lager passiert nicht von selbst.
   </Step>
 </Steps>
 

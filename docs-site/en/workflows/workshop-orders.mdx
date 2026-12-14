@@ -3,7 +3,7 @@ title: "Workshop orders"
 description: "Run the job: tasks, parts, notes, job card PDF, then checkout invoice."
 ---
 
-**Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Click a row for a **peek** sheet; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card PDF**, **Assign mechanic**, task **Done** / **Reopen task**) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **+ Order**.
+**Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Click a row for a **peek** sheet; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card PDF**, **Assign mechanic**, task **Done** / **Reopen task**) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **Order**.
 
 Order statuses: **SCHEDULED → INTAKE → IN_PROGRESS → COMPLETED → INVOICED**. Appointments booked in the [Workshop Planner](/en/workflows/workshop-planner) start in **SCHEDULED** holding the bay, then advance to **INTAKE** when the car arrives.
 
@@ -11,7 +11,7 @@ Task statuses include **NOT_STARTED**, **IN_PROGRESS**, **WAITING_PARTS**, **DON
 
 <Steps>
   <Step title="Open the job">
-    Header shows order number and status. Change **status**, assigned **mechanic**, and **appointment** with searchable inline pickers (typing filters options); assigning or clearing the mechanic shows a toast. Add tasks; task status uses the same pattern — a status change toast includes **Undo**. Line items are parts and labor on each task. **Internal notes** and reported issue save inline until the job is **INVOICED**. After editing notes, **Undo** appears briefly — also in **Ctrl+K** on the open order.
+    The header shows the order number and a status badge. You do not pick the order status there; it follows the work (**INTAKE** after accept, **COMPLETED** once every task is **DONE**). Change **mechanic** and **appointment** in **Order info** with searchable pickers; assigning or clearing the mechanic shows a toast. Add tasks; task status uses the same pattern — a status change toast includes **Undo**. Lines: **Search labor or part number...**, pick a result, **+ Add**. Also **Add package** and **Fitment search**. **Internal notes** and reported issue save inline until the job is **INVOICED**. After editing notes, **Undo** appears briefly — also in **Ctrl+K** on the open order.
   </Step>
   <Step title="Print the job card">
     **Print Job Card** queues or downloads the PDF. Toast: **Generating Job Card PDF...**
@@ -20,18 +20,18 @@ Task statuses include **NOT_STARTED**, **IN_PROGRESS**, **WAITING_PARTS**, **DON
     OWNER, ADMIN, and SALES see the **Estimate** card while the job is in **INTAKE** or **IN_PROGRESS**. **Create estimate** snapshots tasks and lines; **Send to customer** emails a PDF and optional notification. The customer opens the public approval link (`/approve/:token`), reviews totals, and approves or declines. **Record confirmation** captures phone or in-person approval when they do not use the link. Revisions create a new draft version; overrun warnings appear when work exceeds the approved total. Browse every estimate at the site from [Estimates (list)](/en/workflows/workshop-estimates).
   </Step>
   <Step title="Checkout">
-    **Generate Invoice** is enabled when status is **COMPLETED** (or a linked invoice already exists). Inside checkout: **Create Draft Invoice**, then **Issue Invoice**. The footer shows **Net total** and **Gross total**; **VAT** and line amounts in the draft preview match the issued invoice. After issue the order is **INVOICED** and tasks lock.
+    **Checkout** is enabled when status is **COMPLETED** (or a linked invoice already exists). Inside checkout: **Create draft invoice**, then **Issue invoice**. The confirm dialog uses that same title and button and shows **Recipient**, **Net**, **VAT**, and **Gross**. Then **Open invoice**. **Regenerate draft** and **Discard draft** apply to the draft. If the customer address is missing, issuing fails with **Customer identity is incomplete for invoice issuance.** Complete the address under **More details** on the customer, then **Regenerate draft**. The footer shows **Net total** and **Gross total**. After issue the order is **INVOICED** and tasks lock.
   </Step>
   <Step title="Ready-for-pickup email">
-    When every task is **DONE**, the order becomes **COMPLETED** and the platform queues one transactional ready-for-pickup email to the customer (no marketing; language follows the customer or tenant default, typically German or English), if the customer has a confirmed email for order communication. The **Customer communication** card shows delivery state. Advisors can **Resend** when contact details were missing at completion or delivery failed; mechanics cannot send or resend.
+    When every task is **DONE**, the order becomes **COMPLETED** and the platform queues one transactional ready-for-pickup email to the customer (no marketing; language follows the customer or tenant default, typically German or English), if the customer has a confirmed email for order communication. The **Customer communication** card shows delivery state, **Confirm email**, and **Informed by phone**. Advisors can **Resend** when contact details were missing at completion or delivery failed; mechanics cannot send or resend.
   </Step>
 </Steps>
 
 | Button | When it shows |
 | --- | --- |
-| Generate Invoice | Job completed, no invoice yet |
-| Open Checkout | Draft invoice exists |
-| Open Invoice | Already invoiced |
+| Checkout | Job completed, no invoice yet |
+| Checkout | Draft invoice exists |
+| Open invoice | Already invoiced |
 | Close Checkout | You are in checkout view |
 
 <Warning>
@@ -39,7 +39,7 @@ You cannot delete tasks after the order is invoiced or already has a linked invo
 </Warning>
 
 <AccordionGroup>
-  <Accordion title="Generate Invoice is greyed out">
+  <Accordion title="Checkout is greyed out">
     Finish the job first. Checkout only opens when status is **COMPLETED**, unless an invoice is already linked.
   </Accordion>
   <Accordion title="Undo and the checkout bar">
