@@ -5,6 +5,7 @@ import {
   pickInsufficientStockError,
   pickLineNotCatalogBackedError,
   pickOrderNotEligibleError,
+  pickQuantityExceedsLineError,
   pickQuantityExceedsReservedError,
   pickSourceBinMissingError,
   pickSourceLocationUnavailableError,
@@ -105,6 +106,22 @@ describe('workshop-pick-errors', () => {
       pickDestinationNotToteError(),
       422,
       { code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE' },
+    ],
+    [
+      pickQuantityExceedsLineError({
+        lineId: 'l1',
+        itemNo: 'OIL-1',
+        requested: '5',
+        open: '2',
+      }),
+      422,
+      {
+        code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
+        lineId: 'l1',
+        itemNo: 'OIL-1',
+        requested: '5',
+        open: '2',
+      },
     ],
     [pickToteMismatchError(), 409, { code: 'WORKSHOP_PICK_TOTE_MISMATCH' }],
     [

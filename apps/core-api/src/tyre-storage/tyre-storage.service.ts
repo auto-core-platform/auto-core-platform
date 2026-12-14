@@ -928,11 +928,7 @@ export class TyreStorageService {
       set,
       draft,
     );
-    const nextBinLabel =
-      (draft.eventType === 'CHECK_IN' || draft.eventType === 'MOVED') &&
-      dto.binLabel !== undefined
-        ? normalizeBinLabel(dto.binLabel)
-        : undefined;
+    const nextBinLabel = placedBinLabel(draft, 'update');
     const updated = await tx.tyreSet.updateMany({
       where: {
         id: set.id,
@@ -1198,13 +1194,27 @@ async function lockMeasuredSite(
   await lockSitesAndAssertActive(tx, draft.tenantId, [draft.set.site_id]);
 }
 
+/**
+ * Fach written by a placing event. An explicit Fach always wins; a MOVED to
+ * another rack without one clears the old Fach (it belongs to the old rack).
+ * `undefined` means the set keeps its Fach.
+ */
+function placedBinLabel(
+  draft: LocationEventDraft,
+  mode: 'update' | 'event',
+): string | null | undefined {
+  const { eventType, dto, set, toLocationId } = draft;
+  if (eventType !== 'CHECK_IN' && eventType !== 'MOVED') {
+    return mode === 'event' ? set.bin_label : undefined;
+  }
+  if (dto.binLabel !== undefined) return normalizeBinLabel(dto.binLabel);
+  if (eventType === 'MOVED' && toLocationId !== set.location_id) return null;
+  return mode === 'event' ? set.bin_label : undefined;
+}
+
 /** Fach at event time: the new Fach for CHECK_IN/MOVED, else the one left. */
 function eventBinLabel(draft: LocationEventDraft): string | null {
-  const { eventType, dto, set } = draft;
-  const placing = eventType === 'CHECK_IN' || eventType === 'MOVED';
-  return placing && dto.binLabel !== undefined
-    ? normalizeBinLabel(dto.binLabel)
-    : set.bin_label;
+  return placedBinLabel(draft, 'event') ?? null;
 }
 
 function locationEventData(

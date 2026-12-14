@@ -139,6 +139,17 @@ export class MechanicExecutionService {
             description: true,
             quantity: true,
             part_execution_status: true,
+            catalog_item_id: true,
+            parts_reservations: {
+              select: {
+                workshop_task_line_item_id: true,
+                status: true,
+                quantity: true,
+                quantity_consumed: true,
+                quantity_returned: true,
+                quantity_staged: true,
+              },
+            },
           },
         },
         labor_entries: {
