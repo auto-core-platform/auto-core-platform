@@ -2345,7 +2345,7 @@ model ScannerReceipt {
   /// Where the stock went: the default bin, the General Bin or the job tote of a reserved line.
   target_location_id      String
   /// The line's `unit_cost` at receipt time, the value a reversal removes.
-  unit_cost               Decimal                  @db.Decimal(10, 2)
+  unit_cost               Decimal?                 @db.Decimal(10, 2)
   ledger_transaction_id   String
   created_at              DateTime                 @default(now())
 
@@ -2512,7 +2512,7 @@ model PurchaseOrderItem {
   quantity               Decimal @db.Decimal(10, 3)
   quantity_received      Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
-  unit_cost              Decimal @db.Decimal(10, 2)
+  unit_cost              Decimal? @db.Decimal(10, 2)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
   quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
   quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)

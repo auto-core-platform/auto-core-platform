@@ -248,8 +248,8 @@ export function buildPurchaseOrderDocumentData(
   let total = 0;
   const lines = order.items.map((item, index) => {
     const quantity = Number(item.quantity);
-    const unitCost = Number(item.unit_cost);
-    total += quantity * unitCost;
+    const unitCost = item.unit_cost === null ? null : Number(item.unit_cost);
+    if (unitCost !== null) total += quantity * unitCost;
     return {
       position: index + 1,
       vendorArticleNo: articleNoByItem.get(item.catalog_item_id) ?? null,
@@ -257,8 +257,8 @@ export function buildPurchaseOrderDocumentData(
       name: item.catalog_item.name,
       quantity: String(quantity),
       unit: item.catalog_item.unit,
-      unitCost: money.format(unitCost),
-      lineTotal: money.format(quantity * unitCost),
+      unitCost: unitCost === null ? '–' : money.format(unitCost),
+      lineTotal: unitCost === null ? '–' : money.format(quantity * unitCost),
     };
   });
   return {

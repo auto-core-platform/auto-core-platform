@@ -38,6 +38,7 @@ import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./rece
 import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
+import { MissingCostNotice } from "./MissingCostNotice";
 import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -413,6 +414,8 @@ function ReceiveGoodsDialog({
         </div>
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}
+
+        <MissingCostNotice items={po.items} context="receive" />
 
         <ReceiveDocumentFields
           values={receiveDocument.values}
