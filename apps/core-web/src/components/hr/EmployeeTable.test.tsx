@@ -569,13 +569,19 @@ describe('EmployeeTable', () => {
     expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeEnabled()
   })
 
-  it('SALES sees the master data read-only without a save button', async () => {
+  it('SALES edits name and role in the detail, while hire date and leave stay read-only', async () => {
     renderEmployeeTable('SALES')
     fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
 
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeDisabled()
-    expect(screen.getByLabelText(deHr.employees.columns.hireDate)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
+    expect(document.querySelector('input#employee-edit-hired-on')).toBeNull()
+    expect(document.querySelector('p#employee-edit-hired-on')).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.employees.columns.name)).toBeEnabled()
+    expect(document.getElementById('employee-edit-role')).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(deHr.employees.columns.name), { target: { value: 'Ada L.' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { name: 'Ada L.' } }))
   })
 
   it('shows the server remaining leave in the detail after saving the allowance days', async () => {

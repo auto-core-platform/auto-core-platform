@@ -18,6 +18,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatDate } from '@/lib/format/display'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 
 export const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = [
@@ -45,6 +46,9 @@ export function getLanguageLabel(code: string | null | undefined, t: TFunction<'
 type EmployeeMasterDataSectionProps = {
   employee: Employee
   canEdit: boolean
+  /** Hire date is HR data: needs HR edit access on top of `canEdit`. */
+  canEditHiredOn: boolean
+  canEditAccount: boolean
   saving: boolean
   accounts: ReturnType<typeof useEmployeeAccounts>
   accountError: string | null
@@ -60,6 +64,8 @@ function languageLabel(code: string, defaultLabel: string): string {
 export function EmployeeMasterDataSection({
   employee,
   canEdit,
+  canEditHiredOn,
+  canEditAccount,
   saving,
   accounts,
   accountError,
@@ -114,13 +120,19 @@ export function EmployeeMasterDataSection({
         </div>
         <div className='space-y-1'>
           <Label htmlFor='employee-edit-hired-on'>{t('employees.detailSheet.hireDate')}</Label>
-          <DateField
-            id='employee-edit-hired-on'
-            value={draft.hiredOn}
-            disabled={disabled}
-            className='h-11'
-            onChange={(hiredOn) => patch({ hiredOn })}
-          />
+          {canEditHiredOn ? (
+            <DateField
+              id='employee-edit-hired-on'
+              value={draft.hiredOn}
+              disabled={disabled}
+              className='h-11'
+              onChange={(hiredOn) => patch({ hiredOn })}
+            />
+          ) : (
+            <p id='employee-edit-hired-on' className='flex min-h-11 items-center text-sm'>
+              {formatDate(draft.hiredOn || null)}
+            </p>
+          )}
         </div>
         <div className='space-y-1 sm:col-span-2'>
           <Label htmlFor='employee-edit-language'>{t('employees.columns.motherLanguage')}</Label>
@@ -189,7 +201,7 @@ export function EmployeeMasterDataSection({
           membersLoading={accounts.isLoading}
           membersFailed={accounts.isError}
           accountLabels={accounts.labels}
-          canEdit={canEdit}
+          canEdit={canEditAccount}
           disabled={saving}
           error={accountError}
           onChange={(userId) => patch({ userId })}

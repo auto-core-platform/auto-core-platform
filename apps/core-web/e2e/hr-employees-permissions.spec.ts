@@ -120,6 +120,20 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(errors.consoleErrors).toEqual([])
     })
 
+    test('SALES (employee.update) edits name and role in the detail, hire date stays text', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'SALES', '/hr/employees')
+      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Details').click()
+      await expect(page.locator('#employee-edit-name')).toBeEnabled()
+      await expect(page.locator('#employee-edit-role')).toBeEnabled()
+      await expect(page.locator('#employee-edit-active')).toBeEnabled()
+      await expect(page.locator('input#employee-edit-hired-on')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Stammdaten speichern' })).toBeVisible()
+      await testInfo.attach(`hr-employees-sales-detail-master-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors.consoleErrors).toEqual([])
+    })
+
     test('SALES (employee.create/update) sees create and rename on the HR page', async ({ page }, testInfo) => {
       const errors = await openAs(page, 'SALES', '/hr/employees')
       await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
