@@ -20,12 +20,13 @@ export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
   return (
     <Link
       to={`/finance/legacy-open-items?customerId=${encodeURIComponent(customerId)}`}
-      title={detail}
-      aria-label={`${t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })}. ${detail}`}
-      className={cn(badgeVariants({ variant: overdue_count > 0 ? 'destructive' : 'secondary' }), 'min-h-11')}
+      className={cn(badgeVariants({ variant: overdue_count > 0 ? 'destructive' : 'secondary' }), 'min-h-11 flex-wrap gap-x-2')}
       data-testid='legacy-open-items-badge'
     >
-      {t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })}
+      <span>{t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })}</span>
+      <span className='font-normal' data-testid='legacy-open-items-badge-detail'>
+        {detail}
+      </span>
     </Link>
   )
 }

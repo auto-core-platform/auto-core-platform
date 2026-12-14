@@ -58,7 +58,6 @@ describe('LegacyOpenItemsBadge', () => {
     renderBadge()
     const badge = await screen.findByRole('link', { name: /3 Posten, davon 2 überfällig, Stand .*30/ })
     expect(badge).toHaveAttribute('href', '/finance/legacy-open-items?customerId=c1')
-    expect(badge).toHaveAttribute('title', expect.stringContaining('davon 2 überfällig'))
   })
 
   it('renders nothing when the customer has no legacy items', async () => {
