@@ -135,14 +135,23 @@ function assertPurchaseInvoiceAmountsWithinLimits(
 }
 
 /** Rate for a line: DOMESTIC defaults to 20, IG/RC/third country only allow 0 (default 0). */
-function resolveTaxRate(taxCode: PurchaseTaxCode, taxRate?: number): number {
+function resolveTaxRate(
+  taxCode: PurchaseTaxCode,
+  taxRate: number | undefined,
+  index: number,
+): number {
   if (taxCode === PurchaseTaxCode.DOMESTIC) {
     return taxRate ?? 20;
   }
   if (taxRate !== undefined && taxRate !== 0) {
     throw new BadRequestException({
       code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
-      field: 'taxRate',
+      field_issues: [
+        {
+          field: `items[${index}].taxRate`,
+          code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+        },
+      ],
       message:
         'Bei innergemeinschaftlichem Erwerb, Reverse Charge und Drittland muss der Steuersatz 0 % sein.',
     });
@@ -155,10 +164,10 @@ export function calculateLineAmounts(
   tenantId: string,
 ): { linesData: CalculatedLineData[]; totalAmount: number } {
   let totalAmount = 0;
-  const linesData = items.map((line) => {
+  const linesData = items.map((line, index) => {
     const lineNet = line.quantity * line.unitPrice;
     const taxCode = line.taxCode ?? PurchaseTaxCode.DOMESTIC;
-    const taxRate = resolveTaxRate(taxCode, line.taxRate);
+    const taxRate = resolveTaxRate(taxCode, line.taxRate, index);
     if (!ALLOWED_PURCHASE_TAX_RATES.includes(taxRate)) {
       throw new BadRequestException({
         code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',

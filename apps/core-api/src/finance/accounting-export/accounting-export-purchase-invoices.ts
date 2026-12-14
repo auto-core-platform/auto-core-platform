@@ -198,7 +198,26 @@ export function collectBlockersForPurchaseInvoice(
   return blockers;
 }
 
-/** One credit row per VAT rate: creditor (Konto) against the expense account. */
+/** Marker appended to the booking text so the tax code reaches every serializer (DATEV, BMD, RZL). */
+const PURCHASE_TAX_CODE_MARKER: Record<PurchaseTaxCode, string> = {
+  [PurchaseTaxCode.DOMESTIC]: '',
+  [PurchaseTaxCode.INTRA_COMMUNITY]: ' IG',
+  [PurchaseTaxCode.REVERSE_CHARGE]: ' RC',
+  [PurchaseTaxCode.THIRD_COUNTRY]: ' DL',
+};
+const PURCHASE_BOOKING_TEXT_MAX_LENGTH = 60;
+
+function purchaseBookingText(
+  invoiceNumber: string,
+  taxCode: PurchaseTaxCode,
+): string {
+  const marker = PURCHASE_TAX_CODE_MARKER[taxCode];
+  return `ER ${invoiceNumber}`
+    .slice(0, PURCHASE_BOOKING_TEXT_MAX_LENGTH - marker.length)
+    .concat(marker);
+}
+
+/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
@@ -252,7 +271,10 @@ export function buildPurchaseInvoiceRows(
         rules.countryIso === 'DE'
           ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(bucket.rate) ?? null)
           : null,
-      bookingText: `ER ${invoice.vendor_invoice_number}`.slice(0, 60),
+      bookingText: purchaseBookingText(
+        invoice.vendor_invoice_number,
+        bucket.taxCode,
+      ),
     }));
 }
 

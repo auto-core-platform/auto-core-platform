@@ -36,6 +36,7 @@ const mockInitialData = {
   invoice_date: '2026-03-29',
   due_date: '2026-04-28',
   status: 'DRAFT',
+  total_amount: '120.00',
   lines: [
     {
       id: 'line-1',

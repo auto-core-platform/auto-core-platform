@@ -1,4 +1,5 @@
 import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import { serializeDatevBuchungsstapel } from './datev-serializer.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
@@ -175,6 +176,54 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     ).toEqual([
       ['INTRA_COMMUNITY', '100.00', '0.00'],
       ['DOMESTIC', '50.00', '0.00'],
+    ]);
+  });
+
+  it('writes the tax code marker into the serialized DATEV file (AUT-2570)', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          lines: [
+            line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            line('l-2', '0', '60.00', null, PurchaseTaxCode.REVERSE_CHARGE),
+            line('l-3', '0', '40.00', null, PurchaseTaxCode.THIRD_COUNTRY),
+            line('l-4', '0', '50.00'),
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    const result = serializeDatevBuchungsstapel({
+      profile: {
+        version: 2,
+        profileCode: 'ACP-DATEV-DE-EUR-1',
+        formatVersion: 'EXTF-700-Buchungsstapel-13',
+        chart: 'SKR03',
+        accountLength: 4,
+        advisorNumber: '12345',
+        clientNumber: '1',
+        fiscalYearStartMonth: 1,
+        defaultDebtorAccount: '1000',
+        serializerParams: {},
+        isEnabled: true,
+      },
+      dateFrom: '2026-03-01',
+      dateTo: '2026-03-31',
+      createdAt: new Date('2026-04-01T00:00:00.000Z'),
+      rows: candidate.rows,
+    });
+    const texts = result.csvText
+      .trimEnd()
+      .split('\r\n')
+      .slice(2)
+      .map((row) => row.split(';')[13]);
+    expect(texts).toEqual([
+      '"ER LR-2026-001 IG"',
+      '"ER LR-2026-001 RC"',
+      '"ER LR-2026-001 DL"',
+      '"ER LR-2026-001"',
     ]);
   });
 

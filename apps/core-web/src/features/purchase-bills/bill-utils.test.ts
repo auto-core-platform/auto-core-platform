@@ -16,7 +16,7 @@ import {
   getBillLineLimitError,
   getOverDelivery,
   hasOverDelivery,
-  calculateBillTotals,
+  serverBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   parseNumber,
@@ -105,21 +105,19 @@ describe('toLocalDateIsoString', () => {
   })
 })
 
-describe('calculateBillTotals', () => {
-  it('computes net, tax, and grand total', () => {
-    expect(calculateBillTotals([manualLine])).toEqual({
-      subtotal: 100,
-      taxTotal: 20,
-      grandTotal: 120,
-    })
+describe('serverBillTotals', () => {
+  const lines = [{ quantity: '1', unit_price: '100' }]
+
+  it.each([
+    ['DOMESTIC 20 %', '120.00', { subtotal: 100, taxTotal: 20, grandTotal: 120 }],
+    ['intra-community, reverse charge or third country at 0 %', '100.00', { subtotal: 100, taxTotal: 0, grandTotal: 100 }],
+  ])('shows the server total for %s', (_label, total, expected) => {
+    expect(serverBillTotals({ total_amount: total, lines })).toEqual(expected)
   })
 
-  it('returns zeros for an empty line list', () => {
-    expect(calculateBillTotals([])).toEqual({
-      subtotal: 0,
-      taxTotal: 0,
-      grandTotal: 0,
-    })
+  it('has no totals before the server returned one', () => {
+    expect(serverBillTotals(undefined)).toBeNull()
+    expect(serverBillTotals({ lines })).toBeNull()
   })
 })
 
@@ -370,6 +368,14 @@ describe('tax rate and tax code (AUT-1536)', () => {
     expect(taxRateOptions(20)).toEqual([20, 13, 10, 0])
     expect(taxRateOptions(19)).toEqual([20, 13, 10, 0, 19])
   })
+
+  it.each(['INTRA_COMMUNITY', 'REVERSE_CHARGE', 'THIRD_COUNTRY'] as const)(
+    'offers only 0 % for %s and keeps a legacy rate visible (AUT-2570)',
+    (code) => {
+      expect(taxRateOptions(0, code)).toEqual([0])
+      expect(taxRateOptions(20, code)).toEqual([0, 20])
+    },
+  )
 
   it('sets the rate to 0 for non-domestic codes and leaves it for domestic', () => {
     expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({ taxCode: 'REVERSE_CHARGE', taxRate: 0 })

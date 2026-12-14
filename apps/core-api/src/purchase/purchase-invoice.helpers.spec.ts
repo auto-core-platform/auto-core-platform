@@ -219,37 +219,46 @@ describe('purchase-invoice.helpers', () => {
     ] as const;
     const cents = (n: number) => Math.round(n * 100);
 
-    describe.each(codes)('%s', (taxCode) => {
-      it.each([0, 10, 13, 20])('rate %s', (taxRate) => {
-        const run = () =>
-          calculateLineAmounts(
-            [
-              {
-                description: 'A',
-                quantity: 1,
-                unitPrice: 100,
-                taxRate,
-                taxCode,
-              },
-            ],
-            't',
-          );
-        if (taxCode !== 'DOMESTIC' && taxRate !== 0) {
-          expect(run).toThrow(BadRequestException);
-          try {
-            run();
-          } catch (error) {
-            expect((error as BadRequestException).getResponse()).toMatchObject({
-              code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
-              field: 'taxRate',
-            });
-          }
-          return;
+    const line = (taxCode: (typeof codes)[number], taxRate: number) => [
+      { description: 'A', quantity: 1, unitPrice: 100, taxRate, taxCode },
+    ];
+    const rejected = codes
+      .filter((code) => code !== 'DOMESTIC')
+      .flatMap((code) => [10, 13, 20].map((rate) => [code, rate] as const));
+    const accepted = [
+      ...codes.map((code) => [code, 0] as const),
+      ...[10, 13, 20].map((rate) => ['DOMESTIC', rate] as const),
+    ];
+
+    it.each(rejected)(
+      '%s rejects rate %s with a field issue',
+      (taxCode, rate) => {
+        let thrown: unknown;
+        try {
+          calculateLineAmounts(line(taxCode, rate), 't');
+        } catch (error) {
+          thrown = error;
         }
-        const { linesData, totalAmount } = run();
-        expect(cents(totalAmount)).toBe(cents(100 + taxRate));
-        expect(linesData[0].tax_code).toBe(taxCode);
-      });
+        expect(thrown).toBeInstanceOf(BadRequestException);
+        expect((thrown as BadRequestException).getResponse()).toMatchObject({
+          code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+          field_issues: [
+            {
+              field: 'items[0].taxRate',
+              code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+            },
+          ],
+        });
+      },
+    );
+
+    it.each(accepted)('%s accepts rate %s', (taxCode, rate) => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        line(taxCode, rate),
+        't',
+      );
+      expect(cents(totalAmount)).toBe(cents(100 + rate));
+      expect(linesData[0].tax_code).toBe(taxCode);
     });
 
     it.each(codes)('defaults a missing rate for %s', (taxCode) => {
