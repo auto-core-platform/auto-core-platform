@@ -578,6 +578,12 @@ test.describe('Legal entities seller settings', () => {
       return problems;
     }
 
+    async function mockBranding(page: import('@playwright/test').Page) {
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/document-branding(\?.*)?$/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BRANDING) }),
+      );
+    }
+
     async function mockEmptyCustomers(page: import('@playwright/test').Page) {
       await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
@@ -594,6 +600,7 @@ test.describe('Legal entities seller settings', () => {
       page,
     }, testInfo) => {
       const problems = trackLeaveFlowErrors(page);
+      await mockBranding(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
       await expect(page.locator('#seller-iban-error')).toBeVisible();
@@ -622,6 +629,7 @@ test.describe('Legal entities seller settings', () => {
       page,
     }, testInfo) => {
       const problems = trackLeaveFlowErrors(page);
+      await mockBranding(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
       await expect(page.locator('#seller-iban-error')).toBeVisible();
@@ -649,6 +657,7 @@ test.describe('Legal entities seller settings', () => {
 
     test('AUT-2276 WHEN the dialog is confirmed THEN the sidebar navigation goes through', async ({ page }, testInfo) => {
       const problems = trackLeaveFlowErrors(page);
+      await mockBranding(page);
       await mockEmptyCustomers(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
@@ -665,6 +674,7 @@ test.describe('Legal entities seller settings', () => {
 
     test('AUT-2276 WHEN nothing is open THEN the sidebar navigates without a dialog', async ({ page }, testInfo) => {
       const problems = trackLeaveFlowErrors(page);
+      await mockBranding(page);
       await mockEmptyCustomers(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await expect(page.getByLabel(f.iban)).toBeVisible();
