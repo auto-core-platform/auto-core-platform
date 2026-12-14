@@ -255,6 +255,31 @@ for (const width of [375, 1280] as const) {
       })
     }
 
+    test('AUT-2279: searching an invoice number lists its entries with the number as a link instead of the UUID', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests: URL[] = []
+      const invoiceId = '8f1d2c3a-0b6e-4e7a-9a52-3c1f5d7e2b44'
+      const matchRow: Row = { ...rows[0]!, id: 'audit-invoice-0007', entityId: invoiceId, entityLabel: 'RE-2026-0007' }
+      await installApi(page, requests)
+      await page.route(/\/api\/audit-logs\?.*/, (route) => {
+        const url = new URL(route.request().url())
+        requests.push(url)
+        const match = (url.searchParams.get('search') ?? '').toLowerCase() === 're-2026-0007'
+        return route.fulfill(json({ data: match ? [matchRow] : [], meta: { total: match ? 1 : 0, page: 1, limit: 20, totalPages: 1 } }))
+      })
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill('RE-2026-0007')
+      const cell = page.getByTestId('audit-entity-cell').first()
+      await expect(cell).toBeVisible()
+      const link = cell.getByRole('link', { name: 'RE-2026-0007' })
+      await expect(link).toHaveAttribute('href', `/sales/invoices/${invoiceId}`)
+      await expect(cell).not.toContainText(invoiceId)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-logs-invoice-number-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
     test('AUT-1648: a removed member shows as a DELETE row for TenantMember with the acting admin', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const removedMemberId = 'member-removed-1'
