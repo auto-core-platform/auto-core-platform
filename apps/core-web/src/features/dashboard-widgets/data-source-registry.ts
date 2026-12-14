@@ -2,7 +2,7 @@ import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-nor
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
-import { fetchCursorListCount, fetchCursorListPage } from '@/api/cursor-list-fetch'
+import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
   activeWorkshopOrderQuickFilter,
   resolveWorkshopOrderDays,
@@ -273,12 +273,8 @@ async function fetchScopedWidgetRows(apiUrl: string, countPath: string): Promise
     const value = searchParams.get(key)
     if (value) countParams.set(key, value)
   }
-  const signal = new AbortController().signal
-  const [page, count] = await Promise.all([
-    fetchCursorListPage<unknown>(apiUrl, signal),
-    fetchCursorListCount<{ count: number; scopeContextDigest?: string }>(`${countPath}?${countParams.toString()}`, signal),
-  ])
-  return { rows: page.data, total: Math.max(count.count, page.data.length) }
+  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${countParams.toString()}`)
+  return { rows, total: Math.max(count, rows.length) }
 }
 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
