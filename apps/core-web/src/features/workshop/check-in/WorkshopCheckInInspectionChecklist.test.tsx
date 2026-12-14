@@ -8,6 +8,7 @@ const mutateAsync = vi.fn()
 const refetchRecord = vi.fn()
 const refetchInspection = vi.fn()
 const toastError = vi.fn()
+let items: Array<{ id: string; label_snapshot: string; passed: boolean | null; notes: string | null }> = []
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -34,9 +35,7 @@ vi.mock('@/api/workshop-check-in', () => ({
     isError: false,
     data: {
       title: 'Annahme-Check',
-      items: [
-        { id: 'item-1', label_snapshot: 'Warnweste', passed: null, notes: null },
-      ],
+      items,
     },
     refetch: refetchInspection,
   }),
@@ -45,6 +44,10 @@ vi.mock('@/api/workshop-check-in', () => ({
     mutateAsync,
   }),
 }))
+
+beforeEach(() => {
+  items = [{ id: 'item-1', label_snapshot: 'Warnweste', passed: null, notes: null }]
+})
 
 function renderChecklist(onRevisionConflict?: () => void) {
   const queryClient = new QueryClient()
@@ -96,5 +99,53 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
       expect(toastError).toHaveBeenCalledWith('checkIn.inspection.saveError'),
     )
     expect(onRevisionConflict).not.toHaveBeenCalled()
+  })
+
+  describe('Alle OK', () => {
+    it('sets every unset item to OK in one save', async () => {
+      items = [
+        { id: 'a', label_snapshot: 'A', passed: null, notes: null },
+        { id: 'b', label_snapshot: 'B', passed: null, notes: null },
+      ]
+      mutateAsync.mockResolvedValue(undefined)
+      renderChecklist()
+      fireEvent.click(screen.getByRole('button', { name: 'checkIn.inspection.passAll' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+      expect(mutateAsync.mock.calls[0][0].items).toEqual([
+        { id: 'a', passed: true },
+        { id: 'b', passed: true },
+      ])
+    })
+
+    it('keeps items already marked Mangel and does not complete the check-in', async () => {
+      items = [
+        { id: 'a', label_snapshot: 'A', passed: false, notes: null },
+        { id: 'b', label_snapshot: 'B', passed: null, notes: null },
+      ]
+      mutateAsync.mockResolvedValue(undefined)
+      renderChecklist()
+      fireEvent.click(screen.getByRole('button', { name: 'checkIn.inspection.passAll' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+      expect(mutateAsync.mock.calls[0][0].items).toEqual([{ id: 'b', passed: true }])
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('complete')
+    })
+
+    it('saves a single item switch to Mangel on its own', async () => {
+      items = [
+        { id: 'a', label_snapshot: 'A', passed: true, notes: null },
+        { id: 'b', label_snapshot: 'B', passed: true, notes: null },
+      ]
+      mutateAsync.mockResolvedValue(undefined)
+      renderChecklist()
+      fireEvent.click(screen.getAllByRole('button', { name: 'checkIn.inspection.failAria' })[0])
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+      expect(mutateAsync.mock.calls[0][0].items).toEqual([{ id: 'a', passed: false }])
+    })
+
+    it('hides the button when nothing is unset', () => {
+      items = [{ id: 'a', label_snapshot: 'A', passed: true, notes: null }]
+      renderChecklist()
+      expect(screen.queryByRole('button', { name: 'checkIn.inspection.passAll' })).toBeNull()
+    })
   })
 })

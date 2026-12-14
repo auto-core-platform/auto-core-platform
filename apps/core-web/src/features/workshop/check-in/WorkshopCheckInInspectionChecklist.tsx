@@ -34,6 +34,7 @@ export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict
       sectionAriaLabel: t('checkIn.inspection.sectionLabel'),
       passButton: t('checkIn.inspection.pass'),
       failButton: t('checkIn.inspection.fail'),
+      passAllButton: t('checkIn.inspection.passAll'),
       passAriaLabel: (label) => t('checkIn.inspection.passAria', { label }),
       failAriaLabel: (label) => t('checkIn.inspection.failAria', { label }),
       noteAriaLabel: (label) => t('checkIn.inspection.noteFor', { label }),
@@ -63,6 +64,23 @@ export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict
 
   const readOnly = checkIn.status === 'COMPLETED'
 
+  const saveItems = async (items: Array<{ id: string; passed?: boolean; notes?: string }>) => {
+    const cached = queryClient.getQueryData<WorkshopCheckIn | null>(
+      workshopCheckInKeys.record(orderId),
+    )
+    const revision = cached?.revision ?? checkIn.revision
+    try {
+      await updateInspection.mutateAsync({ orderId, expectedRevision: revision, items })
+    } catch (error) {
+      if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') {
+        await Promise.all([checkInQuery.refetch(), inspectionQuery.refetch()])
+        onRevisionConflict?.()
+        return
+      }
+      toast.error(t('checkIn.inspection.saveError'))
+    }
+  }
+
   return (
     <WorkshopTaskInspectionChecklistView
       checklist={inspectionQuery.data}
@@ -70,32 +88,16 @@ export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict
       readOnly={readOnly}
       touchFriendly
       saving={updateInspection.isPending}
-      onSave={async (itemId, values) => {
-        const cached = queryClient.getQueryData<WorkshopCheckIn | null>(
-          workshopCheckInKeys.record(orderId),
-        )
-        const revision = cached?.revision ?? checkIn.revision
-        try {
-          await updateInspection.mutateAsync({
-            orderId,
-            expectedRevision: revision,
-            items: [
-              {
-                id: itemId,
-                ...(values.passed !== undefined && { passed: values.passed }),
-                ...(values.notes !== undefined && { notes: values.notes }),
-              },
-            ],
-          })
-        } catch (error) {
-          if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_CONFLICT') {
-            await Promise.all([checkInQuery.refetch(), inspectionQuery.refetch()])
-            onRevisionConflict?.()
-            return
-          }
-          toast.error(t('checkIn.inspection.saveError'))
-        }
-      }}
+      onPassAll={(itemIds) => saveItems(itemIds.map((id) => ({ id, passed: true })))}
+      onSave={(itemId, values) =>
+        saveItems([
+          {
+            id: itemId,
+            ...(values.passed !== undefined && { passed: values.passed }),
+            ...(values.notes !== undefined && { notes: values.notes }),
+          },
+        ])
+      }
     />
   )
 }

@@ -2646,6 +2646,7 @@
       "description": "Visual checks recorded during vehicle intake.",
       "pass": "OK",
       "fail": "Issue",
+      "passAll": "All OK",
       "noteFor": "Note: {{label}}",
       "passAria": "OK: {{label}}",
       "failAria": "Issue: {{label}}",

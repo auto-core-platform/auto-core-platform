@@ -19,6 +19,8 @@ export type InspectionChecklistViewLabels = {
   description?: string;
   passButton: string;
   failButton: string;
+  /** Bulk action label; the bulk button renders only when this and onPassAll are set. */
+  passAllButton?: string;
   passAriaLabel: (itemLabel: string) => string;
   failAriaLabel: (itemLabel: string) => string;
   noteAriaLabel: (itemLabel: string) => string;
@@ -33,6 +35,8 @@ type Props = {
   /** When true, pass/fail and note controls meet the 44px tablet touch target. */
   touchFriendly?: boolean;
   labels?: InspectionChecklistViewLabels;
+  /** Sets every item without a verdict to OK; items already marked Mangel stay untouched. */
+  onPassAll?: (itemIds: string[]) => Promise<void>;
   onSave: (
     itemId: string,
     values: { passed?: boolean; notes?: string },
@@ -115,6 +119,7 @@ export function WorkshopTaskInspectionChecklistView({
   saving = false,
   touchFriendly = false,
   labels,
+  onPassAll,
   onSave,
 }: Props) {
   const { t } = useTranslation("workshop");
@@ -138,6 +143,7 @@ export function WorkshopTaskInspectionChecklistView({
   );
 
   const resolvedLabels = labels ?? defaultLabels;
+  const unsetIds = checklist.items.filter((item) => item.passed === null).map((item) => item.id);
 
   return (
     <section
@@ -150,6 +156,17 @@ export function WorkshopTaskInspectionChecklistView({
           <p className="text-xs text-muted-foreground">{resolvedLabels.description}</p>
         ) : null}
       </div>
+      {onPassAll && resolvedLabels.passAllButton && !readOnly && unsetIds.length > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          className={touchFriendly ? "min-h-11" : undefined}
+          disabled={saving}
+          onClick={() => void onPassAll(unsetIds)}
+        >
+          {resolvedLabels.passAllButton}
+        </Button>
+      ) : null}
       <ul className="space-y-2">
         {checklist.items.map((item) => (
           <InspectionItemRow

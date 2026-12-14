@@ -17,7 +17,7 @@ test.use({
 test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.addInitScript((siteId) => {
       window.localStorage.setItem('e2e-active-site-id', siteId)
     }, E2E_SITE_ID)
@@ -211,9 +211,19 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
 
     const signatureMediaId = 'media-signature-1'
+    let failNextComplete = true
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/complete`),
       async (route) => {
+        if (failNextComplete) {
+          failNextComplete = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: 'INTERNAL_ERROR', message: 'boom' }),
+          })
+          return
+        }
         const body = route.request().postDataJSON() as {
           signature_media_id: string
           signed_by_name: string
@@ -306,9 +316,24 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     )
 
     await page.getByTestId('check-in-complete').click()
-    await expect(page.getByText(deWorkshop.checkIn.complete.success)).toBeVisible({
-      timeout: 5000,
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+    await testInfo.attach('check-in-finish-failed-stays-de-834', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     })
+
+    await page.getByTestId('check-in-complete').click()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
+
+    const nextStep = page.getByTestId('workshop-order-next-step')
+    await expect(nextStep).toBeVisible({ timeout: 10_000 })
+    await expect(nextStep).not.toHaveText(deWorkshop.orderHeader.startCheckIn)
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
+    await testInfo.attach('check-in-finished-order-next-step-de-834', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })

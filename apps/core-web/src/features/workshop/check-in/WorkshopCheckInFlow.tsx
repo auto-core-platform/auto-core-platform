@@ -653,6 +653,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       })
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
+      navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
     } catch (error: unknown) {
       toast.error(describeWorkshopCheckInError(error))
     }

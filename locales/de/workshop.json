@@ -2646,6 +2646,7 @@
       "description": "Sichtprüfung bei der Fahrzeugannahme.",
       "pass": "OK",
       "fail": "Mangel",
+      "passAll": "Alle OK",
       "noteFor": "Notiz: {{label}}",
       "passAria": "OK: {{label}}",
       "failAria": "Mangel: {{label}}",
