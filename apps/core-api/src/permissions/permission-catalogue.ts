@@ -373,6 +373,11 @@ const DEFINITIONS = [
     'Export legacy open items',
   ],
   [
+    'legacy_open_item.flag.read',
+    'Hinweis auf überfällige Altposten ansehen',
+    'View overdue legacy items flag',
+  ],
+  [
     'legacy_open_item.read',
     'Offene Posten Vorsystem ansehen',
     'View legacy open items',

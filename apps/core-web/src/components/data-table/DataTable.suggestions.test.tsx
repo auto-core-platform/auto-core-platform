@@ -1,0 +1,111 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchSearchGroups, type SearchResultType } from '@/api/search'
+import { DataTable } from './DataTable'
+
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: vi.fn(),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+function hit(type: SearchResultType, id: string, title: string, href: string) {
+  return { type, id, title, subtitle: null, href, score: 0.3, fuzzy: true as const }
+}
+
+function mockHits(type: SearchResultType, results: ReturnType<typeof hit>[]) {
+  vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+    yield { type, results }
+  })
+}
+
+function Probe() {
+  return <output data-testid="location">{useLocation().pathname}</output>
+}
+
+function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.fn(), searchColumn?: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/list']}>
+        <DataTable
+          columns={[{ accessorKey: 'name', header: 'Name' }]}
+          data={[]}
+          setColumnFilters={vi.fn()}
+          sorting={[]}
+          setSorting={vi.fn()}
+          pagination={{ pageIndex: 0, pageSize: 10 }}
+          setPagination={vi.fn()}
+          columnFilters={searchColumn ? [{ id: searchColumn, value: 'Musterman' }] : []}
+          globalFilter={searchColumn ? '' : 'Musterman'}
+          searchColumn={searchColumn}
+          setGlobalFilter={setGlobalFilter}
+          suggestionType={suggestionType}
+        />
+        <Probe />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return setGlobalFilter
+}
+
+describe('DataTable "Meinten Sie" (AUT-1249)', () => {
+  it.each([
+    ['customer', 'Max Mustermann', '/customers/c1'],
+    ['vehicle', 'VW Golf', '/vehicles/v1'],
+    ['part', 'Bremsscheibe', '/inventory/p1/ledger?sku=BS-1'],
+    ['vendor', 'Mahle Parts Direct', '/vendors/s1'],
+  ] as const)('%s: links the similar record in the empty state', async (type, title, href) => {
+    mockHits(type, [hit(type, 'x1', title, href)])
+    renderEmptyList(type)
+
+    const link = await screen.findByRole('link', { name: title })
+    expect(screen.getByTestId('list-suggestions')).toHaveTextContent('Meinten Sie:')
+    expect(link).toHaveAttribute('href', href)
+    expect(fetchSearchGroups).toHaveBeenCalledWith('Musterman', [type], expect.any(AbortSignal))
+  })
+
+  it('employee: a hit without a record page narrows the list instead', async () => {
+    mockHits('employee', [hit('employee', 'e1', 'Max Mustermann', '/list')])
+    const setGlobalFilter = renderEmptyList('employee')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Max Mustermann' }))
+
+    expect(setGlobalFilter).toHaveBeenCalledWith('Max Mustermann')
+  })
+
+  it('reads the term from the search column filter when the table has a searchColumn', async () => {
+    mockHits('vendor', [hit('vendor', 's1', 'Mahle Parts Direct', '/vendors/s1')])
+    renderEmptyList('vendor', vi.fn(), 'name')
+
+    expect(await screen.findByRole('link', { name: 'Mahle Parts Direct' })).toBeInTheDocument()
+    expect(fetchSearchGroups).toHaveBeenCalledWith('Musterman', ['vendor'], expect.any(AbortSignal))
+  })
+
+  it('shows no suggestion block without hits', async () => {
+    mockHits('customer', [])
+    renderEmptyList('customer')
+
+    expect(await screen.findByText('Keine Ergebnisse.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(fetchSearchGroups).toHaveBeenCalled())
+    expect(screen.queryByTestId('list-suggestions')).toBeNull()
+  })
+
+  it('shows no suggestion block when the suggestion request fails', async () => {
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+      yield* []
+      throw new Error('boom')
+    })
+    renderEmptyList('customer')
+
+    expect(await screen.findByText('Keine Ergebnisse.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(fetchSearchGroups).toHaveBeenCalled())
+    expect(screen.queryByTestId('list-suggestions')).toBeNull()
+  })
+})

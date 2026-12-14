@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -136,18 +137,25 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: async function* () {},
+}))
+
 const ALL_COLUMNS_URL = '/hr/employees?cols=motherLanguageCode,sortOrder,hiredOn,annualLeaveMinutes'
 
 function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO', url: string | undefined = ALL_COLUMNS_URL) {
   session.role = role
   return render(
-    <MemoryRouter initialEntries={url ? [url] : undefined}>
-      <EmployeeTable
-        canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
-        createOpen={false}
-        onCreateOpenChange={vi.fn()}
-      />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={url ? [url] : undefined}>
+        <EmployeeTable
+          canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
+          createOpen={false}
+          onCreateOpenChange={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

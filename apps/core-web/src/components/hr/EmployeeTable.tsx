@@ -507,6 +507,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         onRetry={() => void refetch()}
         fetchErrorMessage={t('employees.loadFailed')}
         searchPlaceholder={t('employees.searchPlaceholder')}
+        suggestionType="employee"
         toolbarFilters={
           <EmployeeListFilters
             status={statusFilter}
