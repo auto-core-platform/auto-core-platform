@@ -103,8 +103,9 @@ for (const viewport of viewports) {
       const laborOption = page.getByRole('option', { name: /BRK-001/ });
       await expect(laborOption).toContainText('1,00 Std.');
       await expect(laborOption).not.toContainText(/\bAW\b/);
+      await laborOption.scrollIntoViewIfNeeded();
       await testInfo.attach(`labor-line-search-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),
         contentType: 'image/png',
       });
       await laborOption.click();
