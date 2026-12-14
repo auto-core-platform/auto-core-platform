@@ -659,12 +659,18 @@ describe('EmployeeService', () => {
       .mockResolvedValueOnce({ id: 'emp-2' })
       .mockResolvedValueOnce({ ...baseEmployee, is_active: false });
     mockPrisma.site.findMany.mockResolvedValueOnce([{ id: 'site-1' }]);
-    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 4 });
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { id: 'o1' },
+      { id: 'o2' },
+    ]);
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 2 });
 
-    await service.update('emp-1', {
+    const result = await service.update('emp-1', {
       isActive: false,
       reassignOpenOrdersTo: 'emp-2',
     });
+
+    expect(result.reassignedOrderIds).toEqual(['o1', 'o2']);
 
     expect(mockPrisma.employee.findFirst).toHaveBeenNthCalledWith(2, {
       where: {
@@ -684,6 +690,82 @@ describe('EmployeeService', () => {
       },
       data: { mechanic_id: 'emp-2' },
     });
+  });
+
+  it('gives handed-over orders back on undo, only those still with the new mechanic', async () => {
+    mockPrisma.employee.findFirst
+      .mockResolvedValueOnce({ ...baseEmployee, is_active: false })
+      .mockResolvedValueOnce(baseEmployee);
+    mockPrisma.site.findMany.mockResolvedValueOnce([{ id: 'site-1' }]);
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 2 });
+
+    const result = await service.update('emp-1', {
+      isActive: true,
+      restoreOrderIds: ['o1', 'o2', 'o3'],
+      restoreFromMechanicId: 'emp-2',
+    });
+
+    expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['o1', 'o2', 'o3'] },
+        tenant_id: 'tenant-1',
+        OR: [{ site_id: { in: ['site-1'] } }, { site_id: null }],
+        mechanic_id: 'emp-2',
+        status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+      },
+      data: { mechanic_id: 'emp-1' },
+    });
+    expect(result.restoredOrderCount).toBe(2);
+  });
+
+  it('restores orders that were left unassigned when the assignment was cleared', async () => {
+    mockPrisma.employee.findFirst
+      .mockResolvedValueOnce({ ...baseEmployee, is_active: false })
+      .mockResolvedValueOnce(baseEmployee);
+    mockPrisma.site.findMany.mockResolvedValueOnce([]);
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.update('emp-1', {
+      isActive: true,
+      restoreOrderIds: ['o1'],
+      restoreFromMechanicId: null,
+    });
+
+    expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ mechanic_id: null }),
+      }),
+    );
+  });
+
+  it.each([
+    [
+      'without isActive=true',
+      baseEmployee,
+      { restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+    ],
+    [
+      'on an already active employee',
+      baseEmployee,
+      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+    ],
+    [
+      'on a non-mechanic',
+      { ...baseEmployee, is_active: false, role: EmployeeRole.SALES },
+      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+    ],
+    [
+      'without restoreFromMechanicId',
+      { ...baseEmployee, is_active: false },
+      { isActive: true, restoreOrderIds: ['o1'] },
+    ],
+  ])('rejects restoring orders %s', async (_label, employee, dto) => {
+    mockPrisma.employee.findFirst.mockResolvedValue(employee);
+
+    await expect(service.update('emp-1', dto)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
   });
 
   it('clears the mechanic of open orders when reassignOpenOrdersTo is null', async () => {

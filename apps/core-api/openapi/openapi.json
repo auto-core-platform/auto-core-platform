@@ -61442,6 +61442,18 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "reassignedOrderIds": {
+            "description": "Update with reassignOpenOrdersTo: ids of the open orders taken from this employee.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restoredOrderCount": {
+            "type": "number",
+            "description": "Update with restoreOrderIds: number of orders given back to this employee."
           }
         },
         "required": [
@@ -61615,6 +61627,20 @@
             "format": "uuid",
             "nullable": true,
             "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
+          },
+          "restoreOrderIds": {
+            "description": "Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restoreFromMechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Mechanic the orders were handed to on deactivation (null: they were left unassigned)."
           },
           "sortOrder": {
             "type": "number",

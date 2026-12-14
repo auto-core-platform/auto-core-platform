@@ -18401,6 +18401,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Update with reassignOpenOrdersTo: ids of the open orders taken from this employee. */
+            reassignedOrderIds?: string[];
+            /** @description Update with restoreOrderIds: number of orders given back to this employee. */
+            restoredOrderCount?: number;
         };
         EmployeesListMetaDto: {
             total: number;
@@ -18452,6 +18456,13 @@ export interface components {
              * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
              */
             reassignOpenOrdersTo?: string | null;
+            /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
+            restoreOrderIds?: string[];
+            /**
+             * Format: uuid
+             * @description Mechanic the orders were handed to on deactivation (null: they were left unassigned).
+             */
+            restoreFromMechanicId?: string | null;
             sortOrder?: number;
             /**
              * Format: uuid
