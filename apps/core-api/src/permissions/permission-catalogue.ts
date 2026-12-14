@@ -227,6 +227,16 @@ const DEFINITIONS = [
     'Abwesenheit für Mitarbeiter anlegen',
     'Create leave for employee',
   ],
+  [
+    'hr.leave.decide',
+    'Urlaubsanträge genehmigen oder ablehnen',
+    'Approve or reject leave requests',
+  ],
+  [
+    'hr.leave.settings.update',
+    'Urlaubsfreigabe einstellen',
+    'Configure leave approval',
+  ],
   ['hr.leave.read', 'Team-Abwesenheiten ansehen', 'View team leave'],
   ['hr.leave.update', 'Abwesenheit ändern', 'Edit leave'],
   ['hr.leave_balance.update', 'Urlaubskonto ändern', 'Edit leave balance'],
@@ -600,8 +610,13 @@ const DEFINITIONS = [
   ],
   [
     'report.workshop_kpi.read',
-    'Werkstatt-Kennzahlen ansehen',
-    'View workshop KPIs',
+    'Werkstatt-Kennzahlen (Summen) ansehen',
+    'View workshop KPI totals',
+  ],
+  [
+    'report.workshop_kpi.mechanic.read',
+    'Werkstatt-Kennzahlen je Mitarbeiter ansehen',
+    'View workshop KPIs per employee',
   ],
   ['sales.order.create', 'Kundenauftrag anlegen', 'Create sales order'],
   ['sales.order.delete', 'Kundenauftrag löschen', 'Delete sales order'],

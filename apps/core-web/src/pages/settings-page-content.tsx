@@ -68,6 +68,7 @@ import {
     getVisibleTabsForSession,
     isTabReadOnly,
     isRestrictedSection,
+    isAdminOnlyRestriction,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -333,11 +334,11 @@ function SettingsSectionPanel({
 }
 
 /** Redirects to the settings overview and says why (no silent jump, AUT-1844). */
-function RestrictedSectionRedirect({ notify }: { notify: boolean }) {
+function RestrictedSectionRedirect({ notify, adminOnly }: { notify: boolean; adminOnly: boolean }) {
     const { t } = useTranslation(['settings'])
     React.useEffect(() => {
-        if (notify) toast.info(t('page.sectionRestricted'), { id: 'settings-section-restricted' })
-    }, [notify, t])
+        if (notify) toast.info(t(adminOnly ? 'page.sectionRestrictedAdmin' : 'page.sectionRestricted'), { id: 'settings-section-restricted' })
+    }, [notify, adminOnly, t])
     return <Navigate to={APP_ROUTE_PATHS.settings} replace />
 }
 
@@ -391,7 +392,7 @@ export default function SettingsPage() {
 
     const activeSection = visibleTabs.find((tab) => tab === section)
     if (!activeSection) {
-        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} />
+        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} adminOnly={isAdminOnlyRestriction(section, canManageTeam)} />
     }
 
     const sectionTitle = t(SETTINGS_SECTION_META[activeSection].labelKey)

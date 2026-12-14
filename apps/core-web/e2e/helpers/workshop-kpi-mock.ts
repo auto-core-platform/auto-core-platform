@@ -44,7 +44,7 @@ export async function openMockedKpiReport(page: Page, report: unknown, status = 
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [kpiSite] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: { siteId: kpiSite.id, ...targets } }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) =>
     status === 200 ? route.fulfill({ json: report }) : route.fulfill({ status, json: { message: 'boom' } }))
   await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 }

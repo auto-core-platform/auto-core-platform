@@ -12,6 +12,8 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+const MECHANICS_PATH = '/api/reports/workshop-kpis/mechanics';
+
 describe('Workshop KPI reports (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -78,9 +80,9 @@ describe('Workshop KPI reports (e2e)', () => {
     await teardownTestApp(app);
   });
 
-  function report(token: string, siteId = tenantSiteId) {
+  function report(token: string, siteId = tenantSiteId, path = '/api/reports/workshop-kpis') {
     return request(app.getHttpServer())
-      .get('/api/reports/workshop-kpis')
+      .get(path)
       .query({ siteId, from: '2026-01-01', to: '2026-01-31', groupBy: 'mechanic' })
       .set('Authorization', `Bearer ${token}`);
   }
@@ -105,6 +107,25 @@ describe('Workshop KPI reports (e2e)', () => {
 
   it('denies TECH', async () => {
     await report(techToken).expect(403);
+    await report(techToken, tenantSiteId, MECHANICS_PATH).expect(403);
+  });
+
+  // AUT-1988: per-employee figures need report.workshop_kpi.mechanic.read (OWNER/ADMIN); SALES keeps totals only.
+  it.each(['OWNER', 'ADMIN'])('permits %s on the mechanics route', async (role) => {
+    await report(role === 'OWNER' ? ownerToken : adminToken, tenantSiteId, MECHANICS_PATH).expect(200);
+  });
+
+  it('denies SALES the mechanics route', async () => {
+    await report(salesToken, tenantSiteId, MECHANICS_PATH).expect(403);
+  });
+
+  it('gives SALES totals without mechanic rows, names or running entries', async () => {
+    const { body } = await report(salesToken).expect(200);
+    expect(body.data).toEqual([]);
+    expect(body.totals).toBeDefined();
+    expect(body.meta.unassigned_mechanics).toEqual([]);
+    expect(body.open_labor_entries).toEqual([]);
+    expect(JSON.stringify(body)).not.toContain('"mechanic_name":"');
   });
 
   it('isolates unauthorized sites within and across tenants', async () => {

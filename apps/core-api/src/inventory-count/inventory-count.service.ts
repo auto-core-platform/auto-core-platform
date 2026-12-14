@@ -520,6 +520,15 @@ export class InventoryCountService {
       totalValue: preview.totalValue.toString(),
       effectiveDate: preview.effectiveDate,
       movementsSinceEffectiveDate: preview.movementsSinceEffectiveDate,
+      surplusCount: preview.surplusCount,
+      surplusValue: preview.surplusValue.toString(),
+      shortageCount: preview.shortageCount,
+      shortageValue: preview.shortageValue.toString(),
+      topDeviations: preview.topDeviations.map((row) => ({
+        lineId: row.lineId,
+        difference: row.difference.toString(),
+        value: row.value.toString(),
+      })),
     };
   }
 

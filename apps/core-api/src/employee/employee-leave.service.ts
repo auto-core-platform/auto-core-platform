@@ -6,7 +6,10 @@ import {
   averageExpectedMinutesPerWorkday,
   FALLBACK_AVG_WORKDAY_MINUTES,
 } from '../hr/hr-work-schedule.time.js';
-import { entitledAllowanceMinutes } from '../hr/hr-leave.helpers.js';
+import {
+  ACTIVE_LEAVE_STATUSES,
+  entitledAllowanceMinutes,
+} from '../hr/hr-leave.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   accountDisplayName,
@@ -99,7 +102,7 @@ export class EmployeeLeaveService {
         where: {
           tenant_id: tenantId,
           employee_id: { in: employeeIds },
-          status: 'BOOKED',
+          status: { in: ACTIVE_LEAVE_STATUSES },
           start_on: {
             gte: new Date(Date.UTC(year, 0, 1)),
             lt: new Date(Date.UTC(year + 1, 0, 1)),

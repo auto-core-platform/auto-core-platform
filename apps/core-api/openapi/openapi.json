@@ -2442,6 +2442,14 @@
             }
           },
           {
+            "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -2649,6 +2657,14 @@
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
           {
+            "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -2694,6 +2710,45 @@
           }
         },
         "summary": "Bounded match count for the incoming bill list (ADR-0035)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/summary": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_summary",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -7085,7 +7140,17 @@
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -7104,7 +7169,17 @@
       },
       "patch": {
         "operationId": "FinanceController_updateSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11991,6 +12066,85 @@
           }
         },
         "summary": "Read workshop KPIs for a site and date range",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
+    "/api/reports/workshop-kpis/mechanics": {
+      "get": {
+        "operationId": "WorkshopKpiReportsController_getWorkshopKpisByMechanic",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "mechanic",
+              "type": "string",
+              "enum": [
+                "mechanic",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read workshop KPIs including per-employee rows",
         "tags": [
           "Workshop reports"
         ]
@@ -22447,6 +22601,155 @@
           }
         },
         "summary": "Get team leave bookings for date range (OWNER/ADMIN/SALES)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/settings": {
+      "get": {
+        "operationId": "HrController_getLeaveSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Leave approval setting of the tenant",
+        "tags": [
+          "HR"
+        ]
+      },
+      "patch": {
+        "operationId": "HrController_updateLeaveSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set whether self-booked leave needs approval (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/pending": {
+      "get": {
+        "operationId": "HrController_listPendingLeave",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open leave requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/approve": {
+      "post": {
+        "operationId": "HrController_approveLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve an open leave request (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/reject": {
+      "post": {
+        "operationId": "HrController_rejectLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open leave request with a reason (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -34616,6 +34919,42 @@
           "createdAt"
         ]
       },
+      "PurchaseInvoiceSummaryBucketDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "amount": {
+            "type": "string",
+            "example": "763.20"
+          }
+        },
+        "required": [
+          "count",
+          "amount"
+        ]
+      },
+      "PurchaseInvoiceSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "due_soon": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          }
+        },
+        "required": [
+          "open",
+          "overdue",
+          "due_soon"
+        ]
+      },
       "PurchaseInvoicePaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -40758,6 +41097,21 @@
           "orderedIds"
         ]
       },
+      "FinanceLegalEntityOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "FinanceSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -40766,6 +41120,18 @@
           },
           "fiscal_year_start_month": {
             "type": "number"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Legal entity whose invoice number series and lock date this response carries."
+          },
+          "legal_entities": {
+            "description": "Active legal entities to pick from; the picker is shown for two or more.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceLegalEntityOptionDto"
+            }
           },
           "lock_date": {
             "type": "string",
@@ -40817,6 +41183,8 @@
         "required": [
           "id",
           "fiscal_year_start_month",
+          "legal_entity_id",
+          "legal_entities",
           "next_invoice_number",
           "invoice_prefix",
           "next_sales_order_number",
@@ -61792,7 +62160,9 @@
             "type": "string",
             "enum": [
               "BOOKED",
-              "CANCELLED"
+              "CANCELLED",
+              "REQUESTED",
+              "REJECTED"
             ]
           },
           "minutesCharged": {
@@ -61804,6 +62174,10 @@
             "nullable": true
           },
           "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
             "type": "string",
             "nullable": true
           },
@@ -61853,6 +62227,15 @@
             "type": "number",
             "example": 10025
           },
+          "pendingMinutes": {
+            "type": "number",
+            "example": 0,
+            "description": "Minutes of open requests (already deducted from remaining)"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Tenant setting: self-booked leave needs approval"
+          },
           "bookings": {
             "type": "array",
             "items": {
@@ -61865,6 +62248,8 @@
           "allowanceMinutes",
           "carryoverMinutes",
           "remainingMinutes",
+          "pendingMinutes",
+          "requiresApproval",
           "bookings"
         ]
       },
@@ -61925,6 +62310,31 @@
           "startOn",
           "endOn",
           "employeeId"
+        ]
+      },
+      "LeaveSettingsDto": {
+        "type": "object",
+        "properties": {
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Self-booked leave needs OWNER/ADMIN approval"
+          }
+        },
+        "required": [
+          "requiresApproval"
+        ]
+      },
+      "RejectLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CancelLeaveDto": {
@@ -63758,6 +64168,28 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingDeviationDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Count line the posting books a difference for."
+          },
+          "difference": {
+            "type": "string",
+            "description": "Difference that is booked (negative = shortage)."
+          },
+          "value": {
+            "type": "string",
+            "description": "Value of the difference at the booking cost."
+          }
+        },
+        "required": [
+          "lineId",
+          "difference",
+          "value"
+        ]
+      },
       "InventoryCountPostingPreviewDto": {
         "type": "object",
         "properties": {
@@ -63776,13 +64208,41 @@
           "movementsSinceEffectiveDate": {
             "type": "number",
             "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
+          },
+          "surplusCount": {
+            "type": "number",
+            "description": "Lines with a surplus (counted above on-hand)."
+          },
+          "surplusValue": {
+            "type": "string",
+            "description": "Value of all surpluses (positive)."
+          },
+          "shortageCount": {
+            "type": "number",
+            "description": "Lines with a shortage (counted below on-hand)."
+          },
+          "shortageValue": {
+            "type": "string",
+            "description": "Value of all shortages (negative)."
+          },
+          "topDeviations": {
+            "description": "Up to five lines with the largest absolute value.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingDeviationDto"
+            }
           }
         },
         "required": [
           "positionCount",
           "totalValue",
           "effectiveDate",
-          "movementsSinceEffectiveDate"
+          "movementsSinceEffectiveDate",
+          "surplusCount",
+          "surplusValue",
+          "shortageCount",
+          "shortageValue",
+          "topDeviations"
         ]
       },
       "CancelInventoryCountDto": {

@@ -928,6 +928,10 @@ describe('HrAttendanceService', () => {
       const result = await service.getMeProfile();
 
       expect(result.timezone).toBe('America/Los_Angeles');
+      // AUT-1425: remaining leave counts open requests as reserved.
+      expect(
+        prisma.leaveRequest.aggregate.mock.calls[0][0].where.status,
+      ).toEqual({ in: ['BOOKED', 'REQUESTED'] });
     });
 
     it('returns the average workday of the current schedule, 480 without one', async () => {

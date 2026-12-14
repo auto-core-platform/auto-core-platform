@@ -3,6 +3,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList } from './utils/cursor-list-mock'
 import { e2eActiveScopeContextDigest } from './utils/scope-context-handshake'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
@@ -35,6 +36,7 @@ async function mockSearchingApi(page: Page) {
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
   }
+  await mockPurchaseInvoiceSummary(page)
   const matches = (url: URL) => {
     const search = (url.searchParams.get('search') ?? '').toLowerCase()
     return ROWS.filter(

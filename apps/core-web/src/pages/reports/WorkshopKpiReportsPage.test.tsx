@@ -15,10 +15,11 @@ import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
 
+const accessRole = vi.hoisted(() => ({ current: 'ADMIN' as 'ADMIN' | 'SALES' }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  const access = accessForRole('ADMIN')
-  return { useAccess: () => access }
+  const accesses = { ADMIN: accessForRole('ADMIN'), SALES: accessForRole('SALES') }
+  return { useAccess: () => accesses[accessRole.current] }
 })
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -107,7 +108,24 @@ describe('WorkshopKpiReportsPage', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getAllByText(deReports.workshopKpi.laborPerformance.empty)).not.toHaveLength(0)
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }), true, expect.anything())
+  })
+
+  it('SALES without the per-employee right gets month rows and no mechanic option (AUT-1988)', () => {
+    accessRole.current = 'SALES'
+    try {
+      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+      vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: { ...reportData, data: [], meta: { ...reportData.meta, groupBy: 'month' } } } as never)
+      render(<MemoryRouter initialEntries={['/workshop/reports/kpis?groupBy=mechanic']}><WorkshopKpiReportsPage /></MemoryRouter>)
+      expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ groupBy: 'month' }), true, { mechanicDetail: false })
+      expect(useWorkshopKpiReport).not.toHaveBeenCalledWith(expect.objectContaining({ groupBy: 'mechanic' }), true, expect.anything())
+      fireEvent.click(screen.getByLabelText(deReports.workshopKpi.groupBy))
+      expect(screen.queryByRole('option', { name: deReports.workshopKpi.groupByOptions.mechanic })).not.toBeInTheDocument()
+      expect(screen.getByRole('option', { name: deReports.workshopKpi.groupByOptions.week })).toBeInTheDocument()
+    } finally {
+      accessRole.current = 'ADMIN'
+    }
   })
 
   it('shows the page description, renamed column and a hint per KPI column', () => {
@@ -598,18 +616,18 @@ describe('WorkshopKpiReportsPage KPI target link for another site (AUT-1979)', (
 describe('WorkshopKpiReportsPage URL state', () => {
   it('loads range, site and grouping from the URL', () => {
     setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=site-2&groupBy=week')
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' })
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' }, true, expect.anything())
   })
 
   it('ignores invalid parameters and falls back to the defaults', () => {
     setupAt('/workshop/reports/kpis?from=bad&groupBy=year')
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }), true, expect.anything())
     expect(vi.mocked(useWorkshopKpiReport).mock.calls.at(-1)?.[0].from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('falls back to the active site when the URL site is not accessible', () => {
     setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=gone')
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }))
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }), true, expect.anything())
   })
 
   it('keeps the previous date when a date field is cleared', () => {

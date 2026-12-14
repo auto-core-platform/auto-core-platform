@@ -90,6 +90,7 @@ VALUES
   ('labor_price_group_rates'),
   ('leave_requests'),
   ('legal_entity_accounting_profiles'),
+  ('legal_entity_finance_settings'),
   ('margin_rules'),
   ('migration_runs'),
   ('parts_requisitions'),
@@ -545,6 +546,8 @@ VALUES
   ('legal_entities', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_accounting_profiles', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_accounting_profiles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('legal_entity_finance_settings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('legal_entity_finance_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'employees', 'tenant_id,licence_checked_by_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('loaner_bookings', 'loaner_vehicles', 'tenant_id,loaner_vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1390,6 +1393,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."migration_runs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."margin_rules"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."legal_entity_finance_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_accounting_profiles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -14,6 +14,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 const candidateIds = (body: { data: { invoiceId: string }[] }) =>
   body.data.map(({ invoiceId }) => invoiceId);
@@ -228,10 +229,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       const previous = await state();
       const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
       const where = { tenant_id: fixture.ownership.tenant_id };
-      await prisma.financeSettings.update({
-        where,
-        data: { lock_date: lockDate },
-      });
+      await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {
         const attempt =
           operation === 'confirm'
@@ -241,10 +239,7 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect(result.body.code).toBe('FISCAL_PERIOD_LOCKED');
         expect(await state()).toEqual(previous);
       } finally {
-        await prisma.financeSettings.update({
-          where,
-          data: { lock_date: null },
-        });
+        await seedTenantLockDate(prisma, where.tenant_id, null);
       }
     },
   );

@@ -272,6 +272,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  // AUT-1988: per-employee performance figures are a monitoring measure; SALES holds only the totals.
+  'WorkshopKpiReportsController.getWorkshopKpisByMechanic': op(
+    'report.workshop_kpi.mechanic.read',
+    ADMINS,
+    'site',
+  ),
   'WorkshopEstimateController.listMechanicFindings': op(
     'workshop.finding.read',
     BACK_OFFICE,

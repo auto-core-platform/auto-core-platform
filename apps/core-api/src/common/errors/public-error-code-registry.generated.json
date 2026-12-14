@@ -1811,6 +1811,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": true,
       "params": []
@@ -1922,6 +1926,10 @@
         "remainingHours"
       ]
     },
+    "LEAVE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_NO_WORKDAYS": {
       "public": true,
       "params": []
@@ -1932,6 +1940,10 @@
         "startOn",
         "endOn"
       ]
+    },
+    "LEAVE_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "LEAVE_SPANS_TWO_YEARS": {
       "public": true,

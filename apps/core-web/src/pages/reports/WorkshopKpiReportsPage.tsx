@@ -8,6 +8,8 @@ import { useActionParamDispatch } from '@/features/actions/use-action-dialog-par
 import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport, type WorkshopKpiReport } from '@/api/workshop-kpi-reports'
@@ -157,7 +159,10 @@ function serializeKpiExport(report: WorkshopKpiReport, metric: KpiMatrixMetric, 
 function useKpiFilterState() {
   const session = useAuthSession()
   const sites = useMySites()
-  const { siteId, from, to, groupBy, update } = useWorkshopKpiUrlState()
+  const { siteId, from, to, groupBy: urlGroupBy, update } = useWorkshopKpiUrlState()
+  // Per-employee grouping needs report.workshop_kpi.mechanic.read; without it a mechanic link falls back to months.
+  const canGroupByMechanic = can(useAccess(), 'report.workshop_kpi.mechanic.read')
+  const groupBy: KpiGroupBy = urlGroupBy === 'mechanic' && !canGroupByMechanic ? 'month' : urlGroupBy
   const [period, setPeriod] = useState<KpiPeriodMode>('range')
   const [matrixMetric, setMatrixMetric] = useState<KpiMatrixMetric>('utilisation')
   const knownSites = sites.data ?? []
@@ -168,7 +173,7 @@ function useKpiFilterState() {
   const setFrom = (value: string) => update('from', value)
   const setTo = (value: string) => update('to', value)
   const setGroupBy = (value: KpiGroupBy) => update('groupBy', value)
-  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
+  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
 }
 
 /** File name carries the report info (site, range) that is no longer a data row in the CSV. */
@@ -231,8 +236,8 @@ export default function WorkshopKpiReportsPage() {
   const state = useKpiFilterState()
   const { siteId: selectedSiteId, from, to, groupBy, period, matrixMetric } = state
   const sites = state.sites
-  const report = useWorkshopKpiReport(kpiFilters(selectedSiteId, from, to, groupBy, period))
-  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
+  const report = useWorkshopKpiReport(kpiFilters(selectedSiteId, from, to, groupBy, period), true, { mechanicDetail: state.canGroupByMechanic })
+  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy }, state.canGroupByMechanic)
   const missingValue = t('common:placeholders.missing')
   const siteCode = sites.find((site) => site.id === selectedSiteId)?.code ?? ''
   const { exportWork, exportStock } = useKpiCsvExport(report.data, matrixMetric, siteCode)
@@ -254,6 +259,7 @@ export default function WorkshopKpiReportsPage() {
         from={from}
         to={to}
         groupBy={groupBy}
+        canGroupByMechanic={state.canGroupByMechanic}
         period={period}
         compare={compare}
         onSiteChange={state.setSiteId}
