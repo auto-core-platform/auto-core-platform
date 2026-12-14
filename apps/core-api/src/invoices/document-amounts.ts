@@ -28,7 +28,7 @@ export type DocumentAmounts = {
   totalGross: Prisma.Decimal;
   /**
    * The invoice's own gross-price rounding (`computeStandardInvoiceTotals`): net + VAT + this row = total. The shown
-   * line grosses add up to net + VAT, so the shown lines plus this row add up to the total as well.
+   * line grosses add up to the total itself (gross-priced lines show quantity × gross price).
    */
   roundingAmount: Prisma.Decimal;
 };
@@ -48,7 +48,6 @@ export function computeDocumentAmounts(
   const standard = computeStandardInvoiceBilledLineAmounts(billed, null, null);
   const lineAmounts = new Map<string, DocumentLineAmounts>();
   const adjustable: Array<{ id: string; exactTax: Prisma.Decimal }> = [];
-  const grossPriced: string[] = [];
   let shownGross = new Prisma.Decimal(0);
   for (const line of billed) {
     const amounts = standard.get(line.id);
@@ -62,8 +61,7 @@ export function computeDocumentAmounts(
       : net.add(amounts.tax.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
     lineAmounts.set(line.id, { net, tax: gross.sub(net), gross });
     shownGross = shownGross.add(gross);
-    if (isGrossPriced) grossPriced.push(line.id);
-    else if (!net.isZero()) {
+    if (!isGrossPriced && !net.isZero()) {
       adjustable.push({
         id: line.id,
         exactTax: net.mul(line.taxRate).div(100),
@@ -74,8 +72,7 @@ export function computeDocumentAmounts(
   reconcileLinesWithTotals(
     lineAmounts,
     adjustable,
-    grossPriced,
-    totals.totalNet.add(totals.totalTax).sub(shownGross),
+    totals.totalGross.sub(shownGross),
   );
   return {
     lines: lineAmounts,
@@ -123,45 +120,24 @@ function pickLineToAdjust(
   return bestId;
 }
 
-function largestLine(
-  lineAmounts: Map<string, DocumentLineAmounts>,
-  ids: string[],
-): string {
-  return ids.reduce((a, b) =>
-    (lineAmounts.get(b)?.gross ?? CENT).greaterThan(
-      lineAmounts.get(a)?.gross ?? CENT,
-    )
-      ? b
-      : a,
-  );
-}
-
 /**
- * Per-line VAT is rounded line by line, the invoice total per tax rate. The difference (in cents) is moved onto the
- * net-priced lines whose rounding was furthest off (largest remainder), so the shown line grosses add up to net + VAT.
- * Only when every line is gross-priced, the largest such line takes it.
+ * Per-line VAT is rounded line by line, the invoice total per tax rate and with the gross-price rounding. The
+ * difference to the document total (in cents) is moved onto the net-priced lines whose rounding was furthest off
+ * (largest remainder), so the shown line grosses add up to the total. A gross-priced line always shows quantity ×
+ * gross price and is never changed.
  */
 function reconcileLinesWithTotals(
   lineAmounts: Map<string, DocumentLineAmounts>,
   adjustable: AdjustableLine[],
-  grossPriced: string[],
   difference: Prisma.Decimal,
 ): void {
+  if (adjustable.length === 0) return;
   const cents = difference.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
   const step = cents.isNegative() ? CENT.neg() : CENT;
   const stepCount = cents.abs().div(CENT).toNumber();
-  const absorber =
-    adjustable.length === 0 && grossPriced.length > 0
-      ? largestLine(lineAmounts, grossPriced)
-      : null;
   for (let i = 0; i < stepCount; i++) {
-    const id =
-      absorber ??
-      (adjustable.length > 0
-        ? pickLineToAdjust(lineAmounts, adjustable, step)
-        : null);
-    const shown = id ? lineAmounts.get(id) : undefined;
-    if (!id || !shown) return;
-    lineAmounts.set(id, withCents(shown, step));
+    const id = pickLineToAdjust(lineAmounts, adjustable, step);
+    const shown = lineAmounts.get(id);
+    if (shown) lineAmounts.set(id, withCents(shown, step));
   }
 }

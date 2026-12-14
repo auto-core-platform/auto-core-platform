@@ -147,7 +147,7 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
       { createDraft: jest.fn(), createRevision: jest.fn() } as never,
     );
 
-  it('previews the gross price of the FEE line and a total the lines plus rounding add up to', async () => {
+  it('previews the gross price of the FEE line and a total the lines add up to', async () => {
     const service = build(lineItems);
     const preview = await runEstimateSendPreview(
       bindEstimateSendPreviewHost(service),
@@ -155,14 +155,14 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
       { site_id: SITE_ID },
     );
     const { lines, totals } = preview;
-    expect(lines.map((l) => l.gross)).toEqual(['215.98', '44.46', '9.99']);
+    expect(lines.map((l) => l.gross)).toEqual(['215.97', '44.46', '9.99']);
     expect(totals.gross).toBe('270.42');
     expect(totals.rounding).toBe('-0.01');
     const shown = lines.reduce(
       (sum, l) => sum.add(l.gross),
       new Prisma.Decimal(0),
     );
-    expect(shown.add(totals.rounding).toFixed(2)).toBe(totals.gross);
+    expect(shown.toFixed(2)).toBe(totals.gross);
     expect(
       await service.buildPolicyContext({
         workshop_order_id: ORDER_ID,

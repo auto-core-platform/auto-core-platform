@@ -94,7 +94,7 @@ describe('PublicEstimateApprovalPage', () => {
     asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
       ...VIEW,
       lines: [
-        { ...VIEW.lines[0], gross: '215.98' },
+        { ...VIEW.lines[0], gross: '215.97' },
         { ...VIEW.lines[0], item_no: 'A2', gross: '44.46' },
         { ...VIEW.lines[0], item_no: 'A3', gross: '9.99' },
       ],

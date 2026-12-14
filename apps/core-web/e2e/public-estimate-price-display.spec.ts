@@ -86,7 +86,7 @@ for (const width of [375, 1280]) {
     const line = (item_no: string, gross: string) => ({ ...base.lines[0], item_no, description: `Position ${item_no}`, gross })
     const body = createMockPublicEstimateView({
       ...base,
-      lines: [line('A1', '215.98'), line('A2', '44.46'), line('A3', '9.99')],
+      lines: [line('A1', '215.97'), line('A2', '44.46'), line('A3', '9.99')],
       totals: { total_net: '225.36', total_tax: '45.07', total_gross: '270.42', rounding_amount: '-0.01', tax_breakdown: [] },
     })
     await page.route('**/api/public/estimate-approvals/**', (route) =>

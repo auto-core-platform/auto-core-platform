@@ -78,7 +78,7 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
     expect(totals.total_gross).toBe('270.42');
   });
 
-  it('gives every line the same net as the invoice line, and the same tax where no gross price is set', () => {
+  it('gives every line the same net as the invoice line, and the same tax within the one cent moved onto it', () => {
     const lines = buildWorkshopEstimateLines(QA_LINES);
     const invoiceLines = computeStandardInvoiceBilledLineAmounts(
       QA_LINES.map((line) => ({
@@ -97,8 +97,10 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
       const onInvoice = invoiceLines.get(line.source_line_id);
       expect(line.net).toBe(onInvoice?.net.toFixed(2));
       if (!line.gross_unit_price) {
-        expect(line.tax).toBe(onInvoice?.tax.toFixed(2));
-        expect(line.gross).toBe(onInvoice?.net.add(onInvoice.tax).toFixed(2));
+        const taxDiff = D(line.tax)
+          .sub(onInvoice?.tax ?? 0)
+          .abs();
+        expect(taxDiff.lessThanOrEqualTo('0.01')).toBe(true);
       }
     }
     // A gross-priced line shows its gross price (AUT-2528 scenario 1); the invoice's net + VAT of that line is 10,00,
@@ -113,18 +115,16 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
     ).toBe('10.00');
   });
 
-  it('shown lines plus the rounding row add up to the total (270,43 vs 270,44 case)', () => {
+  it('shown lines add up to the total, the rounding row only bridges net + VAT to it (270,43 vs 270,44 case)', () => {
     const lines = buildWorkshopEstimateLines(QA_LINES);
     const totals = buildWorkshopEstimateTotals(lines);
     expect(lines.map((line) => line.gross)).toEqual([
-      '215.98',
+      '215.97',
       '44.46',
       '9.99',
     ]);
     const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
-    expect(shown.add(totals.rounding_amount ?? '0').toFixed(2)).toBe(
-      totals.total_gross,
-    );
+    expect(shown.toFixed(2)).toBe(totals.total_gross);
     expect(totals.rounding_amount).toBe('-0.01');
   });
 
@@ -192,24 +192,6 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
       invoiceTotalsFor(mixed).totalGross.toFixed(2),
     );
     const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
-    expect(shown.add(totals.rounding_amount ?? '0').toFixed(2)).toBe(
-      totals.total_gross,
-    );
-  });
-
-  it('keeps net + VAT + rounding = total and the invoice rounding for net-only lines (no rounding row)', () => {
-    const netOnly = [
-      source('l', WorkshopLineItemType.LABOR, '1', '89.99'),
-      source('p1', WorkshopLineItemType.PART, '1', '12.35'),
-      source('p2', WorkshopLineItemType.PART, '1', '3.33'),
-    ];
-    const lines = buildWorkshopEstimateLines(netOnly);
-    const totals = buildWorkshopEstimateTotals(lines);
-    const invoice = invoiceTotalsFor(netOnly);
-    expect(totals.total_gross).toBe('126.80');
-    expect(totals.rounding_amount).toBeUndefined();
-    expect((invoice.roundingAmount ?? D('0')).toFixed(2)).toBe('0.00');
-    const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
     expect(shown.toFixed(2)).toBe(totals.total_gross);
   });
 
@@ -238,23 +220,61 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
       const totals = buildWorkshopEstimateTotals(lines);
       const invoice = invoiceTotalsFor(sources);
       const rounding = D(totals.rounding_amount ?? '0');
-      expect(rounding.toFixed(2)).toBe((invoice.roundingAmount ?? D('0')).toFixed(2));
+      expect(rounding.toFixed(2)).toBe(
+        (invoice.roundingAmount ?? D('0')).toFixed(2),
+      );
       expect(
         D(totals.total_net).add(totals.total_tax).add(rounding).toFixed(2),
       ).toBe(totals.total_gross);
       const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
-      expect(shown.add(rounding).toFixed(2)).toBe(totals.total_gross);
+      expect(shown.toFixed(2)).toBe(totals.total_gross);
     },
   );
 
-  it('lets the only line take the cent when every line is gross-priced, so lines + rounding still add up', () => {
-    const only = [source('fee', WorkshopLineItemType.FEE, '1', '8.33', '9.99')];
-    const lines = buildWorkshopEstimateLines(only);
-    const totals = buildWorkshopEstimateTotals(lines);
-    expect(totals.total_gross).toBe('9.99');
-    expect(totals.rounding_amount).toBe('-0.01');
-    expect(lines[0].gross).toBe('10.00');
-  });
+  it.each([
+    [
+      'one gross-priced line',
+      [source('f', WorkshopLineItemType.FEE, '1', '8.33', '9.99')],
+    ],
+    [
+      'two gross-priced lines',
+      [
+        source('f1', WorkshopLineItemType.FEE, '1', '8.33', '9.99'),
+        source('f2', WorkshopLineItemType.PART, '1', '16.66', '19.99'),
+      ],
+    ],
+    [
+      'net 100,00 and gross 9,99',
+      [
+        source('l', WorkshopLineItemType.LABOR, '1', '100.00'),
+        source('f', WorkshopLineItemType.FEE, '1', '8.33', '9.99'),
+      ],
+    ],
+  ])(
+    'never changes a gross-priced line and keeps the lines adding up to the total: %s',
+    (_name, sources) => {
+      const lines = buildWorkshopEstimateLines(sources);
+      const totals = buildWorkshopEstimateTotals(lines);
+      for (const line of lines) {
+        const original = sources.find((s) => s.id === line.source_line_id);
+        if (original?.gross_unit_price) {
+          expect(line.gross).toBe(
+            original.quantity.mul(original.gross_unit_price).toFixed(2),
+          );
+        } else {
+          // Net-priced line: VAT as the invoice line shows it, no cent moved here.
+          expect(line.tax).toBe(
+            D(line.net).mul('0.2').toDecimalPlaces(2).toFixed(2),
+          );
+        }
+      }
+      const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
+      expect(shown.toFixed(2)).toBe(totals.total_gross);
+      expect(totals.total_gross).toBe(
+        invoiceTotalsFor(sources).totalGross.toFixed(2),
+      );
+    },
+  );
 
   it('prints the same amounts in the PDF as the preview: gross line 9,99 and a rounding row', () => {
     const lines = buildWorkshopEstimateLines(QA_LINES);
