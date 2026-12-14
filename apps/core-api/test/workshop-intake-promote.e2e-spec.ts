@@ -156,6 +156,9 @@ describe('Workshop intake promote (e2e)', () => {
       }),
     ]);
 
+    // Derived from the clock so the appointment is always in the future.
+    const startAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const endAt = new Date(startAt.getTime() + 4 * 60 * 60 * 1000);
     const scheduled = await request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${authToken}`)
@@ -164,9 +167,8 @@ describe('Workshop intake promote (e2e)', () => {
         vehicleId: vehicle.id,
         status: 'SCHEDULED',
         bayId: bay.id,
-        scheduledStartAt: '2026-08-24T08:00:00.000Z',
-        allowPastStart: true, // fixed legacy fixture date
-        scheduledEndAt: '2026-08-24T12:00:00.000Z',
+        scheduledStartAt: startAt.toISOString(),
+        scheduledEndAt: endAt.toISOString(),
       })
       .expect(201);
 

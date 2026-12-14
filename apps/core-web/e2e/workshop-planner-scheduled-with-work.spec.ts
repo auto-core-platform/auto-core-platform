@@ -48,6 +48,9 @@ test.describe('AUT-2408: scheduled appointment with work stays plannable', () =>
       onlineRequests: [],
       bookings: [SCHEDULED_WITH_WORK],
     }
+    for (const url of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(url), (route) => route.fulfill({ json: [] }))
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
       route.fulfill({
         json: { timezone: planner.timezone, slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: OPENINGS },
@@ -76,9 +79,6 @@ test.describe('AUT-2408: scheduled appointment with work stays plannable', () =>
     await expect(page.getByTestId('planner-booking-0021')).toHaveCount(1)
     await testInfo.attach('aut-2408-scheduled-with-work-dragged-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    for (const url of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(url), (route) => route.fulfill({ json: [] }))
-    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
       route.fulfill({
         json: {
