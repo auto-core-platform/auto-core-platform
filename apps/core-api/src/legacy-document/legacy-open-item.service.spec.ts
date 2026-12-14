@@ -85,3 +85,33 @@ describe('LegacyOpenItemService.exportCsv', () => {
     }
   });
 });
+
+describe('LegacyOpenItemService.customerOverdueFlag', () => {
+  function build(count: number) {
+    const countMock = jest.fn(() => Promise.resolve(count));
+    const service = new LegacyOpenItemService(
+      { legacyDocument: { count: countMock } } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    return { service, countMock };
+  }
+
+  it('flags a customer with overdue legacy items without exposing amounts, scoped to the tenant', async () => {
+    const { service, countMock } = build(2);
+    const result = await service.customerOverdueFlag('c1');
+    expect(result).toEqual({ customer_id: 'c1', has_overdue: true });
+    const [args] = countMock.mock.calls[0] as unknown as [
+      { where: { tenant_id: string; customer_id: string } },
+    ];
+    expect(args.where.tenant_id).toBe('t1');
+    expect(args.where.customer_id).toBe('c1');
+  });
+
+  it('does not flag a customer without overdue legacy items', async () => {
+    const { service } = build(0);
+    await expect(service.customerOverdueFlag('c1')).resolves.toEqual({
+      customer_id: 'c1',
+      has_overdue: false,
+    });
+  });
+});

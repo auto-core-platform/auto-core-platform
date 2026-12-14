@@ -8416,6 +8416,36 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/customers/{customerId}/overdue-flag": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOverdueFlag",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemOverdueFlagDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
       "get": {
         "operationId": "BankReconciliationController_listSuggestions",
@@ -42533,6 +42563,21 @@
           "overdue_count",
           "net_open_amount",
           "currency"
+        ]
+      },
+      "LegacyOpenItemOverdueFlagDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "has_overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customer_id",
+          "has_overdue"
         ]
       },
       "BankMatchReasonDto": {
