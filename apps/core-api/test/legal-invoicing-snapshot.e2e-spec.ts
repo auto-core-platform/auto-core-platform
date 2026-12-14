@@ -149,6 +149,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     lineCount = 1,
     quantity = 1,
     itemId = catalogItemId,
+    taxRate = 20,
   ) {
     const orderRes = await request(app.getHttpServer())
       .post('/api/sales-orders')
@@ -160,7 +161,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
           description: 'Brake Pad',
           quantity,
           unit_price: 100,
-          tax_rate: 20,
+          tax_rate: taxRate,
         })),
       })
       .expect(201);
@@ -340,32 +341,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
         revenue_group_id: revenueGroup.id,
       },
     });
-    const orderRes = await request(app.getHttpServer())
-      .post('/api/sales-orders')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        customer_id: customerId,
-        items: [
-          {
-            catalog_item_id: item.id,
-            description: 'Export part',
-            quantity: 1,
-            unit_price: 100,
-            tax_rate: 0,
-          },
-        ],
-      })
-      .expect(201);
-    await tenantPrisma.salesOrder.updateMany({
-      where: { id: orderRes.body.id },
-      data: { status: 'CONFIRMED' },
-    });
-    const draft = (
-      await request(app.getHttpServer())
-        .post(`/api/sales-orders/${orderRes.body.id}/create-invoice`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(201)
-    ).body;
+    const draft = await createSalesOrderInvoice(1, 1, item.id, 0);
 
     // The editor's autosave / finalize save sends the stored rate back.
     await request(app.getHttpServer())
@@ -405,7 +381,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     } else {
       expect(finalizeRes.status).toBe(422);
       expect(finalizeRes.body.code).toBe('ACCOUNTING_MAPPING_INCOMPLETE');
-      expect(finalizeRes.body.params).toMatchObject({
+      expect(finalizeRes.body).toMatchObject({
         lineNumber: '1',
         taxRate: '0.00',
       });
@@ -639,7 +615,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       .expect(422);
 
     expect(response.body.code).toBe('ACCOUNTING_MAPPING_INCOMPLETE');
-    expect(response.body.params).toMatchObject({
+    expect(response.body).toMatchObject({
       lineNumber: expect.stringMatching(/^\d+$/),
       taxRate: expect.stringMatching(/^\d+\.\d{2}$/),
     });

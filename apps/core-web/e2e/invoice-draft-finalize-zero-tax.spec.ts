@@ -80,7 +80,7 @@ test('WHEN a 0 % draft is finalized without an accounting mapping THEN the saved
 
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
   await page.getByRole('button', { name: deSales.invoices.draft.finalize }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoices.finalizeDialog.confirm }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
 
   const message = deSales.finalize.mappingIncompleteLine.replace('{{line}}', '1').replace('{{taxRate}}', '0.00')
   await expect(page.getByRole('alertdialog').getByText(message)).toBeVisible()
