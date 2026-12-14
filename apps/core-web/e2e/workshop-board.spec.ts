@@ -1113,8 +1113,10 @@ test.describe('Blueprint: Workshop Board', () => {
       const errors = await openBoardWith(page, [
         scheduled('o-none', 'WO-2026-0010', 'SCHEDULED', null, null),
         scheduled('o-tomorrow', 'WO-2026-0001', 'SCHEDULED', '2026-12-08T07:00:00.000Z', null),
-        scheduled('o-missed', 'WO-2026-0004', 'SCHEDULED', '2026-12-07T08:00:00.000Z', '2026-12-07T11:30:00.000Z'),
+        scheduled('o-missed', 'WO-2026-0004', 'INTAKE', '2026-12-07T08:00:00.000Z', '2026-12-07T11:30:00.000Z'),
         scheduled('o-overdue', 'WO-2026-0003', 'INTAKE', '2026-12-07T07:00:00.000Z', '2026-12-07T09:00:00.000Z'),
+        // AUT-2408: a planned (not yet accepted) appointment never shows "Start verpasst".
+        scheduled('o-planned', 'WO-2026-0005', 'SCHEDULED', '2026-12-07T08:30:00.000Z', '2026-12-07T11:30:00.000Z'),
       ])
 
       const overdue = page.getByTestId('workshop-order-card-o-overdue')
@@ -1123,6 +1125,7 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('workshop-order-card-o-missed').getByTestId('order-schedule-delay')).toHaveText(
         'Start verpasst',
       )
+      await expect(page.getByTestId('workshop-order-card-o-planned').getByTestId('order-schedule-delay')).toHaveCount(0)
       const tomorrow = page.getByTestId('workshop-order-card-o-tomorrow')
       await expect(tomorrow.getByTestId('order-schedule-window')).toHaveText('08.12. 08:00')
       await expect(tomorrow.getByTestId('order-schedule-delay')).toHaveCount(0)
@@ -1136,6 +1139,7 @@ test.describe('Blueprint: Workshop Board', () => {
       expect(ids).toEqual([
         'workshop-order-card-o-overdue',
         'workshop-order-card-o-missed',
+        'workshop-order-card-o-planned',
         'workshop-order-card-o-tomorrow',
         'workshop-order-card-o-none',
       ])

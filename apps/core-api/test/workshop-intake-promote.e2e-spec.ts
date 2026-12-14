@@ -133,6 +133,77 @@ describe('Workshop intake promote (e2e)', () => {
     );
   });
 
+  it('keeps a scheduled booking SCHEDULED when a task and labor line are added', async () => {
+    const [vehicle, bay] = await Promise.all([
+      prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Tiguan',
+          year: 2022,
+          vin: `VIN-KEEP-SCHED-${Date.now()}`,
+        },
+      }),
+      prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Keep Scheduled Bay ${Date.now()}`,
+          is_active: true,
+          sort_order: 3,
+          site_id: siteId,
+        },
+      }),
+    ]);
+
+    // Derived from the clock so the appointment is always in the future.
+    const startAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const endAt = new Date(startAt.getTime() + 4 * 60 * 60 * 1000);
+    const scheduled = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId: bay.id,
+        scheduledStartAt: startAt.toISOString(),
+        scheduledEndAt: endAt.toISOString(),
+      })
+      .expect(201);
+
+    const taskRes = await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${scheduled.body.id}/tasks`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Kupplung' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(
+        `/api/workshop/orders/${scheduled.body.id}/tasks/${taskRes.body.id}/line-items`,
+      )
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expectedLineItemsVersion: 0,
+        items: [
+          {
+            type: 'LABOR',
+            itemNo: 'LAB-CLUTCH',
+            description: 'Kupplung',
+            qty: 14,
+            unitPrice: 100,
+          },
+        ],
+      })
+      .expect(200);
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${scheduled.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detail.body.status).toBe('SCHEDULED');
+  });
+
   it('defaults the first task scheduled_date from the booking start date', async () => {
     const [vehicle, bay] = await Promise.all([
       prisma.vehicle.create({

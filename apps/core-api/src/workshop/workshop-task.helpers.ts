@@ -212,7 +212,14 @@ export async function recalculateAndApplyOrderStatus(
     select: { status: true },
   });
 
-  const nextOrderStatus = deriveOrderStatus(tasks.map((t) => t.status));
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    select: { status: true },
+  });
+  const nextOrderStatus = deriveOrderStatus(
+    tasks.map((t) => t.status),
+    order?.status,
+  );
   return applyDerivedStatus(tx, tenantId, orderId, nextOrderStatus);
 }
 
@@ -325,7 +332,7 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
   });
 
   const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
-  const nextOrderStatus = deriveOrderStatus(allTaskStatuses);
+  const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
 
   return { order, task, nextOrderStatus };
 }
@@ -631,6 +638,11 @@ function shouldSkipOrderStatusTransition(
   }
   if (orderStatus === nextOrderStatus) {
     return { skip: true, result: true };
+  }
+  // Derivation only yields SCHEDULED for an order that was SCHEDULED when read.
+  // If the order moved on meanwhile (e.g. "Service starten"), never revert it.
+  if (nextOrderStatus === WorkshopOrderStatus.SCHEDULED) {
+    return { skip: true, result: false };
   }
   return { skip: false, result: false };
 }

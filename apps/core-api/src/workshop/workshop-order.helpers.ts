@@ -74,7 +74,17 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
   }>[];
 };
 
-export function deriveOrderStatus(taskStatuses: WorkshopTaskStatus[]) {
+export function deriveOrderStatus(
+  taskStatuses: WorkshopTaskStatus[],
+  currentStatus?: WorkshopOrderStatus,
+) {
+  // A planned appointment stays SCHEDULED until the vehicle is accepted or work starts.
+  if (
+    currentStatus === WorkshopOrderStatus.SCHEDULED &&
+    taskStatuses.every((status) => status === WorkshopTaskStatus.NOT_STARTED)
+  ) {
+    return WorkshopOrderStatus.SCHEDULED;
+  }
   if (taskStatuses.length === 0) return WorkshopOrderStatus.INTAKE;
   if (taskStatuses.every((status) => status === WorkshopTaskStatus.DONE)) {
     return WorkshopOrderStatus.COMPLETED;
