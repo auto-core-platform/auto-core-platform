@@ -554,6 +554,29 @@ describe('Settlement credit-note block (e2e)', () => {
     },
   );
 
+  it.each([
+    ['POST', '/api/invoices/:invoice/settlement', { method: 'CASH' }],
+    ['POST', '/api/invoices/:invoice/settlement/reconcile', {}],
+    ['POST', '/api/fiscal-receipts/:invoice/cancellation', { reason: 'x' }],
+  ] as const)(
+    'WHEN SALES calls %s %s THEN it stays 403 (AUT-1602)',
+    async (_verb, path, body) => {
+      const invoice = await createIssuedWorkshopInvoice();
+      const token = await createRoleBearer(
+        app,
+        prisma,
+        tenant,
+        siteId,
+        TenantMemberRole.SALES,
+      );
+      await request(app.getHttpServer())
+        .post(path.replace(':invoice', invoice.id))
+        .set('Authorization', `Bearer ${token}`)
+        .send({ idempotencyKey: randomUUID(), ...body })
+        .expect(403);
+    },
+  );
+
   it.each([TenantMemberRole.SALES, TenantMemberRole.TECH])(
     'WHEN %s reads settlement THEN the API returns 403',
     async (role) => {

@@ -33,14 +33,14 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
   })
 
-  it('renders nothing for read-only roles while fiscal settlement is off', () => {
+  it('renders nothing for roles that cannot issue invoices while fiscal settlement is off', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
     const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('SALES')} />,
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('TECH')} />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -62,6 +62,33 @@ describe('ACCOUNTING without settlement record permission (AUT-1352)', () => {
 
     const { container } = render(
       <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ACCOUNTING')} />,
+    )
+
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('SALES may issue but not collect (AUT-1602)', () => {
+  it.each(['ISSUED', 'FINALIZED'])('shows the cashier/admin hint and no record button on a %s invoice', (status) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('SALES')} />)
+
+    expect(screen.getByText(deFinance.settlement.adminOnly)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows no hint on a paid invoice', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    const { container } = render(
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" access={accessForRole('SALES')} />,
     )
 
     expect(container).toBeEmptyDOMElement()

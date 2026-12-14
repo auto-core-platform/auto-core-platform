@@ -298,6 +298,7 @@
   "settlement": {
     "title": "Settlement",
     "fiscalOff": "Fiscal settlement disabled.",
+    "adminOnly": "Payment by cashier/admin",
     "outstanding": "Outstanding: {{amount}}",
     "nothingOutstanding": "Nothing outstanding",
     "openReceiptHint": "The same provider receipt id is read with GET before any new sign. Use Reconcile to finish this attempt.",

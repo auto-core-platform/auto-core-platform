@@ -298,6 +298,7 @@
   "settlement": {
     "title": "Abrechnung",
     "fiscalOff": "Fiskalische Abrechnung deaktiviert.",
+    "adminOnly": "Zahlung durch Kassa/Admin",
     "outstanding": "Offen: {{amount}}",
     "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",
