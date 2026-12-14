@@ -479,6 +479,8 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "warehouseRequired": "Ziellager wählen",
+        "warehouseSpecial": "Spezial-Lager",
         "toTote": "→ Auftragskiste {{code}}",
         "toStock": "→ Lager",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",

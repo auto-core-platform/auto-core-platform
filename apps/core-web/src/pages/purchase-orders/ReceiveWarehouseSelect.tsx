@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { StorageLocation } from "@/api/locations";
+import { isSpecialWarehouse } from "./receive-warehouse";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -38,6 +39,9 @@ export function ReceiveWarehouseSelect({
           {warehouses.map((warehouse) => (
             <SelectItem key={warehouse.id} value={warehouse.id}>
               {warehouse.code} · {warehouse.name}
+              {isSpecialWarehouse(warehouse)
+                ? ` · ${t("purchaseOrders.detail.receiveDialog.warehouseSpecial")}`
+                : ""}
             </SelectItem>
           ))}
         </SelectContent>

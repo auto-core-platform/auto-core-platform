@@ -552,16 +552,20 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("spinbutton").fill("10");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
-      await expect(confirm).toBeDisabled();
-      await expect(dialog.getByText(DE_FINANCE.purchaseOrders.detail.receiveDialog.warehousePlaceholder)).toBeVisible();
-      await testInfo.attach(`receipt-warehouse-required-de-${viewport.name}`, {
+      await expect(dialog.getByRole("combobox")).toContainText("WH-VIE-01");
+      await expect(confirm).toBeEnabled();
+      await testInfo.attach(`receipt-warehouse-preselected-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
       });
 
       await dialog.getByRole("combobox").click();
+      await expect(page.getByRole("option", { name: /WH-TIRE-01.*Spezial-Lager/ })).toBeVisible();
+      await testInfo.attach(`receipt-warehouse-tire-special-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
       await page.getByRole("option", { name: /WH-VIE-01/ }).click();
-      await expect(confirm).toBeEnabled();
       const box = await confirm.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
       await testInfo.attach(`receipt-warehouse-chosen-de-${viewport.name}`, {

@@ -479,6 +479,8 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "warehouseRequired": "Select a target warehouse",
+        "warehouseSpecial": "Special warehouse",
         "toTote": "→ Job tote {{code}}",
         "toStock": "→ Stock",
         "noTote": "No job tote – receipt not possible",

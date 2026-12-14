@@ -52,6 +52,11 @@ import {
   type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import {
+  defaultReceiveWarehouseId,
+  readLastWarehouseId,
+  rememberWarehouseId,
+} from "./receive-warehouse";
 import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
 import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
@@ -265,9 +270,15 @@ function ReceiveGoodsDialog({
   const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
-  const [warehouseId, setWarehouseId] = useState("");
+  const [chosenWarehouseId, setChosenWarehouseId] = useState<string | null>(null);
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
+  const warehouseId =
+    chosenWarehouseId ?? defaultReceiveWarehouseId(warehouses, readLastWarehouseId());
+  const setWarehouseId = (id: string) => {
+    setChosenWarehouseId(id);
+    rememberWarehouseId(id);
+  };
   const needsWarehouse = warehouses.length > 1;
   const receiveDocument = useReceiveDocument();
 
@@ -420,9 +431,11 @@ function ReceiveGoodsDialog({
         />
 
         <DialogFooter>
-          {!hasQuantity ? (
+          {!hasQuantity || (needsWarehouse && !warehouseId) ? (
             <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
-              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
+              {!hasQuantity
+                ? t("purchaseOrders.detail.receiveDialog.quantityRequired")
+                : t("purchaseOrders.detail.receiveDialog.warehouseRequired")}
             </p>
           ) : null}
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
