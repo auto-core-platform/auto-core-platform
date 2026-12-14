@@ -1,0 +1,339 @@
+import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import type { PermissionResolver } from '../permissions/permission-resolver.js';
+import { toMcpTyreSetRow } from '../mcp/mcp-compliance-read.mapper.js';
+import { dueForSwapCsvLine } from './tyre-storage-csv.helpers.js';
+import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
+import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
+import { TyreStorageService } from './tyre-storage.service.js';
+
+const PII_KEYS = [
+  'customerId',
+  'customerName',
+  'customerPhone',
+  'customerEmail',
+] as const;
+
+function row(): any {
+  return {
+    id: 'set-1',
+    number: 'TS-000007',
+    tenant_id: 't1',
+    site_id: 's1',
+    customer_id: 'cust-1',
+    vehicle_id: 'veh-1',
+    location_id: null,
+    label: 'Winter',
+    season: 'WINTER',
+    tyre_count: 4,
+    rim_type: null,
+    brand: null,
+    model: null,
+    dimension: null,
+    dot_codes: [],
+    tread_depth_mm_json: null,
+    condition_notes: null,
+    status: 'IN_STORAGE',
+    stored_since: null,
+    planned_swap_on: null,
+    swap_reminded_at: null,
+    bin_label: null,
+    storage_fee_period: null,
+    updatedAt: new Date(),
+    events: [],
+    customer: {
+      first_name: 'Test',
+      last_name: 'Kunde',
+      phone: '+43 660 0000000',
+      email: 'kunde@example.test',
+    },
+    vehicle: { plate: 'W-TEST1' },
+    location: null,
+  };
+}
+
+function expectNoPii(value: unknown) {
+  const json = JSON.stringify(value);
+  for (const key of PII_KEYS) {
+    expect(json).not.toContain(`"${key}"`);
+  }
+  expect(json).not.toContain('+43 660');
+  expect(json).not.toContain('kunde@example.test');
+  expect(json).not.toContain('Test Kunde');
+}
+
+/** Authenticated user of the call; the legacy role adapter decides when no resolver is wired. */
+function tenantContext(role: string) {
+  return {
+    getTenantId: jest.fn().mockResolvedValue('t1'),
+    getAuthenticatedUser: jest
+      .fn()
+      .mockReturnValue({ userId: 'u1', tenantId: 't1', role }),
+  } as never;
+}
+
+function resolverWith(permissions: string[]): PermissionResolver {
+  return {
+    resolve: jest.fn().mockResolvedValue({
+      role: null,
+      permissions: new Set(permissions),
+    }),
+  } as unknown as PermissionResolver;
+}
+
+describe('tyre set customer data needs customer.read (AUT-2493)', () => {
+  describe('canReadCustomerData', () => {
+    it('is true for BACK_OFFICE roles through the legacy adapter', async () => {
+      await expect(
+        canReadCustomerData(tenantContext('SALES'), undefined),
+      ).resolves.toBe(true);
+    });
+
+    it('is false for TECH through the legacy adapter', async () => {
+      await expect(
+        canReadCustomerData(tenantContext('TECH'), undefined),
+      ).resolves.toBe(false);
+    });
+
+    it('follows the permission, not the role name (custom role without customer.read)', async () => {
+      const ctx = tenantContext('CUSTOM');
+      await expect(
+        canReadCustomerData(ctx, resolverWith(['tyre.set.detail.read'])),
+      ).resolves.toBe(false);
+      await expect(
+        canReadCustomerData(ctx, resolverWith(['customer.read'])),
+      ).resolves.toBe(true);
+    });
+
+    it('is false without an authenticated user or membership', async () => {
+      const anonymous = {
+        getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+      } as never;
+      await expect(canReadCustomerData(anonymous, undefined)).resolves.toBe(
+        false,
+      );
+      const noMembership = {
+        resolve: jest.fn().mockResolvedValue(null),
+      } as unknown as PermissionResolver;
+      await expect(
+        canReadCustomerData(tenantContext('TECH'), noMembership),
+      ).resolves.toBe(false);
+    });
+  });
+
+  describe('toTyreSetListRowDto', () => {
+    it('keeps name, id, phone and e-mail for readers', () => {
+      expect(toTyreSetListRowDto(row(), true)).toMatchObject({
+        customerId: 'cust-1',
+        customerName: 'Test Kunde',
+        customerPhone: '+43 660 0000000',
+        customerEmail: 'kunde@example.test',
+        number: 'TS-000007',
+        vehiclePlate: 'W-TEST1',
+      });
+    });
+
+    it('omits the keys (not null) without permission and keeps number and plate', () => {
+      const dto = toTyreSetListRowDto(row(), false);
+      for (const key of PII_KEYS) {
+        expect(Object.hasOwn(dto, key)).toBe(false);
+      }
+      expectNoPii(dto);
+      expect(dto).toMatchObject({
+        number: 'TS-000007',
+        vehiclePlate: 'W-TEST1',
+        label: 'Winter',
+      });
+    });
+
+    it('cannot be called without the permission argument', () => {
+      // Optional parameters widen the tuple length to 1 | 2, which would fail to compile here.
+      type FlagIsRequired = Parameters<
+        typeof toTyreSetListRowDto
+      >['length'] extends 2
+        ? true
+        : false;
+      const flagIsRequired: FlagIsRequired = true;
+      expect(flagIsRequired).toBe(true);
+      // A defaulted parameter would shorten the runtime arity.
+      expect(toTyreSetListRowDto.length).toBe(2);
+    });
+  });
+
+  describe('TyreStorageService', () => {
+    function build(
+      role: string,
+      resolver?: PermissionResolver,
+      rows: unknown[] = [row()],
+    ) {
+      const prisma = {
+        tyreSet: {
+          findFirst: jest.fn().mockResolvedValue(row()),
+          findMany: jest.fn().mockResolvedValue(rows),
+          count: jest.fn().mockResolvedValue(1),
+        },
+        tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
+        $transaction: jest.fn(async (ops: Promise<unknown>[]) =>
+          Promise.all(ops),
+        ),
+        tyreStorageSettings: {
+          upsert: jest.fn().mockResolvedValue({
+            tenant_id: 't1',
+            due_for_swap_days: 30,
+          }),
+        },
+        user: { findUnique: jest.fn().mockResolvedValue({ locale: 'de' }) },
+        site: { findUnique: jest.fn().mockResolvedValue(null) },
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never;
+      return new TyreStorageService(
+        prisma,
+        tenantContext(role),
+        { getSiteId: jest.fn().mockResolvedValue('s1') } as never,
+        { now: () => new Date('2030-01-01T00:00:00Z') } as never,
+        resolver,
+      );
+    }
+
+    it('findOne for TECH returns neither name, id, phone nor e-mail', async () => {
+      const result = await build('TECH').findOne('set-1');
+      expectNoPii(result);
+      expect(result.number).toBe('TS-000007');
+      expect(result.vehiclePlate).toBe('W-TEST1');
+    });
+
+    it('findOne for a reader keeps every customer field', async () => {
+      const result = await build('SALES').findOne('set-1');
+      expect(result).toMatchObject({
+        customerId: 'cust-1',
+        customerName: 'Test Kunde',
+        customerPhone: '+43 660 0000000',
+        customerEmail: 'kunde@example.test',
+      });
+    });
+
+    it('findOne for a custom role without customer.read omits the fields', async () => {
+      const result = await build(
+        'SALES',
+        resolverWith(['tyre.set.detail.read']),
+      ).findOne('set-1');
+      expectNoPii(result);
+    });
+
+    it('findByVehicle for TECH returns 200-shaped data without customer fields', async () => {
+      const result = await build('TECH').findByVehicle('veh-1');
+      expect(result.data).toHaveLength(1);
+      expectNoPii(result);
+    });
+
+    it('findByVehicle for a reader keeps the customer fields', async () => {
+      const result = await build('SALES').findByVehicle('veh-1');
+      expect(result.data[0]).toMatchObject({ customerName: 'Test Kunde' });
+    });
+
+    it('list for TECH has no customer fields, for a reader it has them', async () => {
+      expectNoPii(await build('TECH').list({}));
+      const readers = await build('SALES').list({});
+      expect(readers.data[0]).toMatchObject({
+        customerEmail: 'kunde@example.test',
+      });
+    });
+
+    it('due-for-swap CSV export for TECH has empty customer columns', async () => {
+      const dueRow = { ...row(), planned_swap_on: new Date('2029-12-31') };
+      const service = build('TECH', undefined, [dueRow]);
+      const csv = await service.exportDueForSwapCsv('de');
+      expect(csv).not.toContain('Test Kunde');
+      expect(csv).not.toContain('+43 660');
+      expect(csv).not.toContain('kunde@example.test');
+      expect(csv).toContain('W-TEST1');
+    });
+
+    it('CSV line keeps the columns aligned when the customer fields are absent', () => {
+      const dto = toTyreSetListRowDto(row(), false);
+      const line = dueForSwapCsvLine(dto, 'Winter');
+      expect(line.split(',').length).toBe(
+        dueForSwapCsvLine(toTyreSetListRowDto(row(), true), 'Winter').split(',')
+          .length,
+      );
+    });
+  });
+
+  describe('TyreSetListReadService (MCP list_tyre_sets and offset list)', () => {
+    function build(role: string) {
+      const prisma = {
+        tyreSet: {
+          findMany: jest.fn().mockResolvedValue([row()]),
+          count: jest.fn().mockResolvedValue(1),
+        },
+        $transaction: jest.fn(async (ops: Promise<unknown>[]) =>
+          Promise.all(ops),
+        ),
+      } as never;
+      return new TyreSetListReadService(prisma, tenantContext(role), {
+        getSiteId: jest.fn().mockResolvedValue('s1'),
+      } as never);
+    }
+
+    it('omits the customer fields for TECH, also in the MCP row', async () => {
+      const page = await build('TECH').list({});
+      expectNoPii(page);
+      const mcp = toMcpTyreSetRow(page.data[0]);
+      for (const key of [
+        'customer_id',
+        'customer_name',
+        'customer_phone',
+        'customer_email',
+      ]) {
+        expect(JSON.stringify(mcp)).not.toContain(`"${key}"`);
+      }
+    });
+
+    it('keeps the customer fields for a reader', async () => {
+      const page = await build('SALES').list({});
+      expect(toMcpTyreSetRow(page.data[0])).toMatchObject({
+        customer_name: 'Test Kunde',
+        customer_phone: '+43 660 0000000',
+        customer_email: 'kunde@example.test',
+      });
+    });
+  });
+
+  describe('TyreSetCursorListService', () => {
+    function build(role: string) {
+      const tx = {
+        tyreSet: { findMany: jest.fn().mockResolvedValue([row()]) },
+      };
+      const scopeContext = {
+        read: jest.fn(async (_header: unknown, _op: unknown, fn: any) =>
+          fn({
+            tx,
+            tenantId: 't1',
+            siteId: 's1',
+            scopeContextDigest: 'digest',
+          }),
+        ),
+      } as never;
+      const prisma = {
+        tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
+      } as never;
+      return new TyreSetCursorListService(
+        scopeContext,
+        prisma,
+        { now: () => new Date('2030-01-01T00:00:00Z') } as never,
+        tenantContext(role),
+      );
+    }
+
+    it('omits the customer fields for TECH', async () => {
+      const page = await build('TECH').findAllWithCursor({}, undefined);
+      expect(page.data).toHaveLength(1);
+      expectNoPii(page);
+    });
+
+    it('keeps the customer fields for a reader', async () => {
+      const page = await build('SALES').findAllWithCursor({}, undefined);
+      expect(page.data[0]).toMatchObject({ customerName: 'Test Kunde' });
+    });
+  });
+});

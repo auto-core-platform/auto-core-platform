@@ -748,7 +748,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'TyreStorageController.byCustomer': op('tyre.set.read', BACK_OFFICE, 'site'),
-  'TyreStorageController.byVehicle': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.byVehicle': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
   'TyreStorageController.list': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.resolve': op(
     'tyre.set.detail.read',

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -43,6 +44,8 @@ import {
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
+import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
 import { assertTyreSetInput, normalizeTyreSetLabel } from './tyre-set-input.js';
@@ -145,6 +148,8 @@ export class TyreStorageService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly clock: TyreStorageClock,
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async getSettings(): Promise<TyreStorageSettingsResponseDto> {
@@ -199,12 +204,13 @@ export class TyreStorageService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const settings = query.feeOpen ? await this.ensureSettings(tenantId) : null;
+    const canReadCustomer = await this.canReadCustomer();
     const result = await queryTyreSetsForList(
       this.prisma,
       tenantId,
       siteId,
       query,
-      toTyreSetListRowDto,
+      (row) => toTyreSetListRowDto(row, canReadCustomer),
       settings ? feeOpenPeriod(settings, this.clock.now()) : null,
     );
     const latest = await loadLatestTyreMeasurements(
@@ -270,9 +276,10 @@ export class TyreStorageService {
       filtered.map((row) => row.vehicle_id),
     );
 
+    const canReadCustomer = await this.canReadCustomer();
     return {
       data: filtered.map((row) => ({
-        ...this.toResponse(row, latest.get(row.id)),
+        ...this.toResponse(row, canReadCustomer, latest.get(row.id)),
         nextWorkshopOrder: row.vehicle_id
           ? (nextOrders.get(row.vehicle_id) ?? null)
           : null,
@@ -328,8 +335,11 @@ export class TyreStorageService {
       { tenantId, siteId },
       rows.map((row) => row.id),
     );
+    const canReadCustomer = await this.canReadCustomer();
     return {
-      data: rows.map((row) => this.toResponse(row, latest.get(row.id))),
+      data: rows.map((row) =>
+        this.toResponse(row, canReadCustomer, latest.get(row.id)),
+      ),
     };
   }
 
@@ -410,7 +420,11 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
-    const response = this.toResponse(row, latestMeasurement);
+    const response = this.toResponse(
+      row,
+      await this.canReadCustomer(),
+      latestMeasurement,
+    );
     if (latestMeasurement) return response;
     return {
       ...response,
@@ -1156,12 +1170,20 @@ export class TyreStorageService {
     };
   }
 
+  private canReadCustomer(): Promise<boolean> {
+    return canReadCustomerData(this.tenantContext, this.permissionResolver);
+  }
+
   private toResponse(
     row: TyreSetWithRelations,
+    canReadCustomer: boolean,
     latestMeasurement?: TyreMeasurementWithWheels,
   ): TyreSetResponseDto {
     return {
-      ...withLatestMeasurement(toTyreSetListRowDto(row), latestMeasurement),
+      ...withLatestMeasurement(
+        toTyreSetListRowDto(row, canReadCustomer),
+        latestMeasurement,
+      ),
       events: row.events?.map((event) => ({
         id: event.id,
         eventType: event.event_type,

@@ -52561,35 +52561,35 @@
           },
           "phone": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressStreet": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressZip": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressCity": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           },
           "addressCountry": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Omitted without customer.read."
           }
         },
         "required": [
           "id",
           "firstName",
           "lastName",
-          "companyName",
-          "phone",
-          "addressStreet",
-          "addressZip",
-          "addressCity",
-          "addressCountry"
+          "companyName"
         ]
       },
       "LoanerBookingFleetVehicleDto": {
@@ -67338,7 +67338,8 @@
             "example": "TS-000042"
           },
           "customerId": {
-            "type": "string"
+            "type": "string",
+            "description": "Omitted without customer.read."
           },
           "vehicleId": {
             "type": "string",
@@ -67485,7 +67486,6 @@
         "required": [
           "id",
           "number",
-          "customerId",
           "siteId",
           "label",
           "season",

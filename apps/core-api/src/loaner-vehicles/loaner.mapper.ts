@@ -101,11 +101,11 @@ export type LoanerBookingResponse = {
     firstName: string;
     lastName: string;
     companyName: string | null;
-    phone: string | null;
-    addressStreet: string | null;
-    addressZip: string | null;
-    addressCity: string | null;
-    addressCountry: string | null;
+    phone?: string | null;
+    addressStreet?: string | null;
+    addressZip?: string | null;
+    addressCity?: string | null;
+    addressCountry?: string | null;
   };
   licenceCheckedByName: string | null;
   loanerVehicle?: {
@@ -181,8 +181,10 @@ function mapLoanerLegalEntity(
   };
 }
 
+/** Customer phone and address need `customer.read`; without it the fields are omitted (ADR-0014 §8.2). */
 export function mapLoanerBooking(
   row: LoanerBookingWithRelations,
+  canReadCustomer: boolean,
 ): LoanerBookingResponse {
   return {
     id: row.id,
@@ -212,11 +214,15 @@ export function mapLoanerBooking(
             firstName: row.customer.first_name,
             lastName: row.customer.last_name,
             companyName: row.customer.company_name,
-            phone: row.customer.phone ?? null,
-            addressStreet: row.customer.address_street ?? null,
-            addressZip: row.customer.address_zip ?? null,
-            addressCity: row.customer.address_city ?? null,
-            addressCountry: row.customer.address_country ?? null,
+            ...(canReadCustomer
+              ? {
+                  phone: row.customer.phone ?? null,
+                  addressStreet: row.customer.address_street ?? null,
+                  addressZip: row.customer.address_zip ?? null,
+                  addressCity: row.customer.address_city ?? null,
+                  addressCountry: row.customer.address_country ?? null,
+                }
+              : {}),
           },
         }
       : {}),

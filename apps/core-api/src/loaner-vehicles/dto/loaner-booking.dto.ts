@@ -229,20 +229,40 @@ export class LoanerBookingCustomerSummaryDto {
   @ApiProperty({ type: String, nullable: true })
   companyName!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  phone!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  phone?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressStreet!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressStreet?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressZip!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressZip?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressCity!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressCity?: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  addressCountry!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Omitted without customer.read.',
+  })
+  addressCountry?: string | null;
 }
 
 export class LoanerBookingFleetVehicleDto {

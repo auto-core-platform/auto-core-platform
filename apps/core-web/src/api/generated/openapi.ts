@@ -15819,11 +15819,16 @@ export interface components {
             firstName: string;
             lastName: string;
             companyName: string | null;
-            phone: string | null;
-            addressStreet: string | null;
-            addressZip: string | null;
-            addressCity: string | null;
-            addressCountry: string | null;
+            /** @description Omitted without customer.read. */
+            phone?: string | null;
+            /** @description Omitted without customer.read. */
+            addressStreet?: string | null;
+            /** @description Omitted without customer.read. */
+            addressZip?: string | null;
+            /** @description Omitted without customer.read. */
+            addressCity?: string | null;
+            /** @description Omitted without customer.read. */
+            addressCountry?: string | null;
         };
         LoanerBookingFleetVehicleDto: {
             make: string;
@@ -20369,7 +20374,8 @@ export interface components {
             id: string;
             /** @example TS-000042 */
             number: string;
-            customerId: string;
+            /** @description Omitted without customer.read. */
+            customerId?: string;
             vehicleId?: string | null;
             siteId: string;
             locationId?: string | null;

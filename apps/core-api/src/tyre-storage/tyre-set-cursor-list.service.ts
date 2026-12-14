@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedTyreSetListCount,
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { feeOpenPeriod } from './tyre-storage-fee.helpers.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
@@ -33,6 +36,9 @@ export class TyreSetCursorListService {
     private readonly scopeContext: ScopeContextSnapshotService,
     private readonly prisma: PrismaService,
     private readonly clock: TyreStorageClock,
+    private readonly tenantContext: TenantContextService,
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async findAllWithCursor(
@@ -44,6 +50,10 @@ export class TyreSetCursorListService {
       { id: 'TyreStorageController.list' },
       async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertNoTyreSetOffsetParams(query);
+        const canReadCustomer = await canReadCustomerData(
+          this.tenantContext,
+          this.permissionResolver,
+        );
         const { field, direction, config } = resolveTyreSetCursorSort(
           query.sortField,
           query.sortDirection,
@@ -77,7 +87,7 @@ export class TyreSetCursorListService {
                 orderBy,
                 take,
               }),
-            mapRow: (row) => toTyreSetListRowDto(row),
+            mapRow: (row) => toTyreSetListRowDto(row, canReadCustomer),
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
           },
