@@ -1,13 +1,13 @@
 ---
 title: "Werkstatt-Annahme"
-description: "Fahrzeug per FIN, Kennzeichen oder Name finden und den Auftrag anlegen — oder Kunde und Fahrzeug per Schnellanlage neu anlegen."
+description: "Fahrzeug per FIN, Kennzeichen, Name, Telefon oder E-Mail finden und den Auftrag anlegen — oder Kunde und Fahrzeug per Schnellanlage neu anlegen."
 ---
 
-**Annahme** (`/workshop/intake`) ist der Einstieg am Empfang. Oben rechts: **Schnellanlage**.
+**Annahme** (`/workshop/intake`) ist ein eigener Menüpunkt und der Einstieg am Empfang. Oben rechts: **Schnellanlage**. Unter der Suche die Listen **Heute erwartet** (leer: **Keine offenen Termine.**) und **Heute angenommen** (leer: **Noch nichts angenommen.**).
 
 <Steps>
   <Step title="Suchen">
-    **Annahme-Suche**, Platzhalter **FIN, Kennzeichen, Kunde**. Fahrzeuge und passende Kunden erscheinen in zwei Spalten.
+    **Annahme-Suche**, Platzhalter **FIN, Kennzeichen, Kunde**. Die Suche findet auch Telefon (auch `0664…` und `+43 …`), E-Mail und ein Kennzeichen ohne Bindestrich. Mehrere Wörter im Namen dürfen in beliebiger Reihenfolge stehen. Fahrzeuge und passende Kunden erscheinen in zwei Spalten. Ohne Halter: **Kein Halter hinterlegt** und **Kunde zuordnen**.
   </Step>
   <Step title="Annehmen">
     Auf der Fahrzeugzeile öffnet **Annehmen** den Dialog **Werkstattauftrag anlegen**. Hat das Fahrzeug einen im [Werkstattplaner](/workflows/workshop-planner) gebuchten Termin, heißt der Knopf **Termin annehmen**. Im Dialog wählen Sie dann **Termin annehmen** oder **Neuen Auftrag anlegen**; ein Termin von heute ist vorausgewählt. **Termin annehmen** setzt den Status von **Geplant** auf **Annahme**. Die Auftragsnummer bleibt. Läuft schon ein Auftrag, steht dort **Auftrag öffnen**.

@@ -1,13 +1,13 @@
 ---
 title: "Workshop intake"
-description: "Find the car by VIN, plate, or name, then create the order — or quick-register a new customer."
+description: "Find the car by VIN, plate, name, phone or email, then create the order — or quick-register a new customer."
 ---
 
-**Intake** (`/workshop/intake`) is the door workflow. Top-right: **Quick register**.
+**Intake** (`/workshop/intake`) is its own menu item and the door workflow. Top-right: **Quick register**. Below the search: **Expected today** (empty: **No open appointments.**) and **Accepted today** (empty: **Nothing accepted yet.**).
 
 <Steps>
   <Step title="Search">
-    **Intake search**, placeholder **VIN, plate, customer**. Vehicles and matching customers show in two columns.
+    **Intake search**, placeholder **VIN, plate, customer**. Search also finds a phone (including `0664…` and `+43 …`), an email and a plate without a hyphen. Several words in a name may be in any order. Vehicles and matching customers show in two columns. Without an owner: **No owner on file** and **Assign customer**.
   </Step>
   <Step title="Accept">
     On the vehicle row, **Accept** opens **Create Workshop Order**. If the vehicle has an appointment booked on the [Workshop Planner](/en/workflows/workshop-planner), the button reads **Accept appointment**. In the dialog, pick **Take appointment** or **Create new order**; an appointment for today is preselected. **Take appointment** moves the order from **Scheduled** to **Check-in**. The order number stays. If an order is already running, the row shows **Open order**.
