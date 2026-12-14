@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
+import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -26,11 +27,20 @@ type PartLineRowProps = {
   receivingLineId: string | null
 }
 
-function PartLineName({ description, toteCode }: { description: string; toteCode?: string | null }) {
+function PartLineName({
+  description,
+  requestedText,
+  toteCode,
+}: {
+  description: string
+  requestedText?: string | null
+  toteCode?: string | null
+}) {
   const { t } = useTranslation('workshop')
   return (
     <div className="flex min-w-0 flex-col">
       <span className="text-sm font-medium">{description}</span>
+      <RequestedTextNote requestedText={requestedText} description={description} />
       {toteCode ? (
         <span className="text-sm font-medium text-success">{t('mechanic.taskDetail.parts.tote', { code: toteCode })}</span>
       ) : null}
@@ -47,7 +57,7 @@ function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivi
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-      <PartLineName description={lineItem.description} toteCode={isStaged ? stagingToteCode : null} />
+      <PartLineName description={lineItem.description} requestedText={lineItem.requestedText} toteCode={isStaged ? stagingToteCode : null} />
       <div className="flex flex-wrap items-center gap-3 shrink-0">
         <span className="text-sm text-muted-foreground">
           {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}

@@ -190,6 +190,7 @@ export class MechanicExecutionService {
             type: true,
             item_no: true,
             description: true,
+            requested_text: true,
             quantity: true,
             part_execution_status: true,
             catalog_item_id: true,
@@ -915,6 +916,8 @@ export class MechanicExecutionService {
             : WorkshopPartLineExecutionStatus.REQUESTED,
           item_no: catalogItem?.sku ?? itemNo,
           description: catalogItem?.name ?? dto.description,
+          // A catalog hit renames the line: keep what the mechanic wrote (AUT-2309).
+          requested_text: catalogItem ? dto.description : null,
           quantity: new Prisma.Decimal(dto.qty),
           catalog_item_id: catalogItem?.id ?? null,
           // Mechanics never set or see prices (ADR-0014 §6.3): catalog lines take the catalog price,

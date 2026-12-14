@@ -32,6 +32,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
+import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -47,6 +48,8 @@ export interface TaskLineItem {
   type: WorkshopLineItemType
   itemNo: string
   description: string
+  /** The mechanic's own request text (AUT-2309). */
+  requestedText?: string | null
   qty: number
   unitPrice: number
   laborOperationId?: string | null
@@ -504,6 +507,7 @@ export function TaskLineItemEditor({
                     <TableCell>
                       <div className='space-y-1'>
                         <div className='text-muted-foreground'>{item.description}</div>
+                        <RequestedTextNote requestedText={item.requestedText} description={item.description} />
                         <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>

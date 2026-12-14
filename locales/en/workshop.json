@@ -942,6 +942,10 @@
     "requests": {
       "title": "Open requests",
       "assign": "Assign article",
+      "requestedText": "Requested: {{text}}",
+      "stockLine": "Stock: {{count}}",
+      "noStock": "Out of stock",
+      "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",

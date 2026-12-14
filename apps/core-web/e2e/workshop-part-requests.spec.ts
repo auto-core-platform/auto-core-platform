@@ -61,7 +61,12 @@ function collectBrowserErrors(page: Page) {
   return errors
 }
 
-async function mockPickList(page: Page, requests: unknown[]) {
+const STOCK_HITS = [
+  { id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5, quantity_available: 13, default_location: 'A-01-02' },
+  { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_available: 0, default_location: null },
+]
+
+async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }]) {
   await mockScopeContextHandshake(page)
   await mockInventoryPageChrome(page)
   let open = requests
@@ -86,7 +91,7 @@ async function mockPickList(page: Page, requests: unknown[]) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse([{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }])),
+      body: JSON.stringify(createMockListResponse(hits)),
     })
   })
   return assigned
@@ -123,5 +128,20 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(button).toBeVisible()
     expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('part-requests-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('free-text request shows no leading separator; hits show stock and location (AUT-2309)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await mockPickList(page, [{ ...REQUEST, itemNo: '', description: 'Kennzeichenhalter vorne' }], STOCK_HITS)
+
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText('Kennzeichenhalter vorne × 1', { exact: true })).toBeVisible()
+    await testInfo.attach('part-requests-free-text-no-separator-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: R.assign }).click()
+    await expect(page.getByText('Bestand: 13 · Lagerplatz: A-01-02')).toBeVisible()
+    await expect(page.getByText(R.noStock)).toBeVisible()
+    await testInfo.attach('part-requests-assign-stock-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })

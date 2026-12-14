@@ -6251,6 +6251,8 @@ model WorkshopTaskLineItem {
   /// Generated: item_no without separators (AUT-2050); never written by the app.
   item_no_search            String?                          @default(dbgenerated())
   description               String
+  /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
+  requested_text            String?
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)

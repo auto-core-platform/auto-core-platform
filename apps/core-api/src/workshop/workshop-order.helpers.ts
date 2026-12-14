@@ -178,6 +178,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             type: line.type,
             itemNo: line.item_no,
             description: line.description,
+            requestedText: line.requested_text ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
             unitPrice: Number(line.unit_price),

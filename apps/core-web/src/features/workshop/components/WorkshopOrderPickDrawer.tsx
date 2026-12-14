@@ -57,6 +57,7 @@ import { parseDecimalInput } from '@/lib/decimal-input'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
+import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
 
@@ -787,6 +788,7 @@ function WorkshopOrderPickDrawerBody({
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
+                      <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}

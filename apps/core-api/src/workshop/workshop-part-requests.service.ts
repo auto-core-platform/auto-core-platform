@@ -122,6 +122,8 @@ export class WorkshopPartRequestsService {
         select: {
           id: true,
           workshop_task_id: true,
+          description: true,
+          requested_text: true,
           part_execution_status: true,
           catalog_item_id: true,
           workshop_task: {
@@ -173,6 +175,8 @@ export class WorkshopPartRequestsService {
           catalog_item_id: catalogItem.id,
           item_no: catalogItem.sku,
           description: catalogItem.name,
+          // The mechanic's words stay on the line (AUT-2309).
+          requested_text: line.requested_text ?? line.description,
           unit_price: catalogItem.retail_price ?? new Prisma.Decimal(0),
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
         },

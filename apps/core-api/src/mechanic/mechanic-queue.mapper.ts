@@ -114,6 +114,7 @@ export type RawTaskDetailRecord = {
     type: import('@prisma/client').WorkshopLineItemType;
     item_no: string;
     description: string;
+    requested_text?: string | null;
     quantity: Prisma.Decimal | number;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
   }>;
@@ -253,6 +254,7 @@ export function mapToMechanicTaskDetail(
       type: li.type,
       itemNo: li.item_no,
       description: li.description,
+      requestedText: li.requested_text ?? null,
       qty: Number(li.quantity),
       partExecutionStatus: li.part_execution_status ?? null,
       blocksCompletion: blockingLineIds.has(li.id),

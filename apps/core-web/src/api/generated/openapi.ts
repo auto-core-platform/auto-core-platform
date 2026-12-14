@@ -14479,6 +14479,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
+            /** @description The mechanic's own request text kept after linking a catalog article. */
+            requestedText?: string | null;
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
@@ -16585,6 +16587,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo?: string | null;
             description: string;
+            /** @description The mechanic's own request text when it differs from the linked article name. */
+            requestedText?: string | null;
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;

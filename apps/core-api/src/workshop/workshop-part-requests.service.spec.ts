@@ -108,6 +108,8 @@ describe('WorkshopPartRequestsService', () => {
   const requestedLine = {
     id: 'li-1',
     workshop_task_id: 't-1',
+    description: 'Kennzeichenhalter vorne',
+    requested_text: null,
     part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
     catalog_item_id: null,
     workshop_task: {
@@ -150,6 +152,8 @@ describe('WorkshopPartRequestsService', () => {
     });
     expect(tx.workshopTaskLineItem.updateMany.mock.calls[0][0].data).toMatchObject({
       catalog_item_id: 'c-1',
+      description: 'Wischerblatt',
+      requested_text: 'Kennzeichenhalter vorne',
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
     });
     expect(atp.reserveOnHand).toHaveBeenCalledTimes(1);
