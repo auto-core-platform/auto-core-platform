@@ -19,6 +19,9 @@ const BILLS = [
   bill('pi-creditor', 'LR-2026-002', { status: 'BLOCKED', blockerCode: 'MISSING_CREDITOR_ACCOUNT' }),
 ];
 
+// The profile link is offered to roles that may open the profile (AUT-2297).
+const ADMIN_SESSION = { session: { role: 'ADMIN' as const } };
+
 const UNSUPPORTED_BILLS = [
   bill('pi-profile', 'ER-2026-0001', { status: 'BLOCKED', blockerCode: 'PURCHASE_PROFILE_UNSUPPORTED' }),
   bill('pi-rate', 'ER-2026-0002', { status: 'BLOCKED', blockerCode: 'PURCHASE_TAX_RATE_UNSUPPORTED' }),
@@ -26,7 +29,7 @@ const UNSUPPORTED_BILLS = [
 
 test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
   test('WHEN the profile or tax rate cannot carry bills THEN they are blocked with reason and next step, not left out (AUT-2430)', async ({ page }, testInfo) => {
-    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, UNSUPPORTED_BILLS);
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, UNSUPPORTED_BILLS, ADMIN_SESSION);
     await page.goto(READINESS_URL);
     await page.waitForLoadState('networkidle');
 
@@ -76,7 +79,7 @@ test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
     test.use({ viewport: { width: 375, height: 900 }, hasTouch: true });
 
     test('WHEN opened at 375px THEN an unsupported-profile bill shows its reason and a 44px link to the export profile (AUT-2430)', async ({ page }, testInfo) => {
-      await mockAccountingReadinessPage(page, UNSUPPORTED_BILLS);
+      await mockAccountingReadinessPage(page, UNSUPPORTED_BILLS, ADMIN_SESSION);
       await page.goto(READINESS_URL);
       await page.waitForLoadState('networkidle');
 
