@@ -31,13 +31,13 @@ export function rememberWarehouseId(id: string): void {
   }
 }
 
-/** Last chosen warehouse of this site, else the only non-special one; otherwise no guess. */
+/** Last chosen general warehouse, else the only non-special one; otherwise no guess. */
 export function defaultReceiveWarehouseId(
   warehouses: StorageLocation[],
   lastId: string | null,
 ): string {
   const last = warehouses.find((warehouse) => warehouse.id === lastId);
-  if (last) return last.id;
+  if (last && !isSpecialWarehouse(last)) return last.id;
   const general = warehouses.filter((warehouse) => !isSpecialWarehouse(warehouse));
   return general.length === 1 ? general[0].id : "";
 }

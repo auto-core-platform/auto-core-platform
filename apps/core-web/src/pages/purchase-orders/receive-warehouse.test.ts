@@ -19,6 +19,9 @@ describe("receive warehouse default", () => {
   it("prefers the last chosen warehouse", () => {
     expect(defaultReceiveWarehouseId([tire, parts, other], "wh-other")).toBe("wh-other");
   });
+  it("never preselects a remembered special warehouse", () => {
+    expect(defaultReceiveWarehouseId([tire, parts], "wh-tire")).toBe("wh-parts");
+  });
   it("does not guess between several general warehouses", () => {
     expect(defaultReceiveWarehouseId([parts, other], "gone")).toBe("");
   });

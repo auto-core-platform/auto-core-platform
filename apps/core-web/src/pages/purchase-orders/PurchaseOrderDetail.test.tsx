@@ -1297,13 +1297,20 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     describe('two warehouses at the site', () => {
-      beforeEach(() =>
+      beforeEach(() => {
+        window.localStorage.clear()
         setLocations([
           warehouse('wh-tire', 'WH-TIRE-01', 'Reifenhotel'),
           warehouse('wh-parts', 'WH-VIE-01', 'Teilelager'),
           { id: 'bin-1', code: 'WH-VIE-01-A01', name: 'Bin', type: 'bin' },
-        ]),
-      )
+        ])
+      })
+
+      it('ignores a remembered tire hotel and still preselects the general warehouse', () => {
+        window.localStorage.setItem('receive-warehouse:last', 'wh-tire')
+        const dialog = openDialog()
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-VIE-01/)
+      })
 
       it('preselects the general warehouse, not the tire hotel, and sends it', () => {
         succeedWith(receiveMutate)
