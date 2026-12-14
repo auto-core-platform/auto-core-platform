@@ -45,8 +45,6 @@ import {
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../sales/helpers/invoice-number.helpers.js';
 
-export { halfUpTax };
-
 export type DecimalLike = Prisma.Decimal | number | string;
 
 export const toMoney = (value: DecimalLike): Prisma.Decimal =>

@@ -1,3 +1,4 @@
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -472,7 +473,11 @@ export class WorkshopEstimateSendProposeService {
         blockers: sendBlockers,
       });
     }
-    const pricedLines = buildWorkshopEstimateLines(sourceLines);
+    const pricedLines = buildWorkshopEstimateLines(
+      sourceLines,
+      undefined,
+      await loadShopSuppliesSettings(this.prisma, tenantId, siteId),
+    );
     if (pricedLines.length === 0) {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_NO_LINES',

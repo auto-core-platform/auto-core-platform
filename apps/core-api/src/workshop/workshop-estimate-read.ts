@@ -27,6 +27,7 @@ import {
   toWorkshopEstimateVersionDetailDto,
 } from './workshop-estimate-response.mapper.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   expireDueEstimateVersions,
   isDueForExpiry,
@@ -65,7 +66,7 @@ export async function readWorkshopEstimate(
     throw new NotFoundException('Workshop estimate not found');
   }
 
-  const [order, approved, settings] = await Promise.all([
+  const [order, approved, settings, shopSupplies] = await Promise.all([
     findOrderInScope(prisma, scope, estimate.workshop_order_id),
     prisma.workshopEstimateVersion.findFirst({
       where: {
@@ -80,6 +81,7 @@ export async function readWorkshopEstimate(
       where: { tenant_id: scope.tenantId },
       select: { estimate_overrun_threshold_pct: true },
     }),
+    loadShopSuppliesSettings(prisma, scope.tenantId, scope.siteId),
   ]);
 
   const thresholdPct =
@@ -95,6 +97,8 @@ export async function readWorkshopEstimate(
         },
         currentLines: buildWorkshopEstimateLines(
           collectEstimateSourceLines(order.tasks),
+          undefined,
+          shopSupplies,
         ),
         thresholdPct,
       })
@@ -164,6 +168,8 @@ export async function readWorkshopEstimateVersion(
     );
     const lines = buildWorkshopEstimateLines(
       collectEstimateSourceLines(order.tasks),
+      undefined,
+      await loadShopSuppliesSettings(prisma, scope.tenantId, scope.siteId),
     );
     draftPreview = toWorkshopEstimateDraftPreviewDto(
       lines,

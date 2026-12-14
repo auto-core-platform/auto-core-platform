@@ -56,6 +56,11 @@ export async function refreshSiteOverrunState(
   }
 }
 
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
+
 type Detection = {
   row: Prisma.WorkshopEstimateOverrunCreateManyInput & { id: string };
   audit: Prisma.InputJsonObject;
@@ -83,6 +88,7 @@ async function refreshChunk(
     scope.tenantId,
     thresholdPct,
     new Date(),
+    await loadShopSuppliesSettings(prisma, scope.tenantId, scope.siteId),
   );
   if (created.length > 0) {
     await recordFirstDetections(prisma, scope.tenantId, created);
@@ -166,6 +172,7 @@ function planChunk(
   tenantId: string,
   thresholdPct: string,
   detectedAt: Date,
+  shopSupplies: ShopSuppliesSettings | null,
 ): { created: Detection[]; updates: StoredUpdate[] } {
   const orderById = new Map(chunk.orders.map((order) => [order.id, order]));
   const storedByVersion = new Map(
@@ -180,6 +187,7 @@ function planChunk(
       baseline,
       order,
       thresholdPct,
+      shopSupplies,
     );
     const row = storedByVersion.get(baseline.id);
     if (!row) {

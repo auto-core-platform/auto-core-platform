@@ -1,3 +1,4 @@
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   NotFoundException,
   UnprocessableEntityException,
@@ -80,7 +81,11 @@ export async function buildEstimateSnapshotInTx(
       blockers: sendBlockers,
     });
   }
-  const lines = buildWorkshopEstimateLines(sourceLines);
+  const lines = buildWorkshopEstimateLines(
+    sourceLines,
+    undefined,
+    await loadShopSuppliesSettings(tx, scope.tenantId, scope.siteId),
+  );
   if (lines.length === 0) {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_NO_LINES',

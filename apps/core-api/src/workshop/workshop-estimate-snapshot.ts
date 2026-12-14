@@ -110,6 +110,8 @@ export type WorkshopEstimateSnapshot = {
     total_net: string;
     total_tax: string;
     total_gross: string;
+    /** AUT-2528: total minus the shown line grosses; absent when zero (older versions never have it). */
+    rounding_amount?: string;
     tax_breakdown: InvoiceSnapshotV2TaxBucket[];
   };
   branding: WorkshopEstimateBranding;

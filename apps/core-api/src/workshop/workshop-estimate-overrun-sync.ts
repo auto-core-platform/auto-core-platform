@@ -17,6 +17,11 @@ import {
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
+
 const logger = new Logger('WorkshopEstimateOverrunSync');
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
@@ -34,6 +39,7 @@ export const ORDER_LINES_SELECT = {
           description: true,
           quantity: true,
           unit_price: true,
+          gross_unit_price: true,
           part_execution_status: true,
           package_version_id: true,
         },
@@ -98,6 +104,7 @@ async function detectOverrunForOrder(
     { id: baseline.id, snapshot: baseline.snapshot },
     order,
     await readOverrunThresholdPct(prisma, tenantId),
+    await loadShopSuppliesSettings(prisma, tenantId, siteId),
   );
 }
 
@@ -106,6 +113,7 @@ export function evaluateOverrun(
   baseline: { snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
+  shopSupplies: ShopSuppliesSettings | null = null,
 ): {
   warning: WorkshopEstimateOverrunWarning | null;
   currentGross: Prisma.Decimal;
@@ -113,6 +121,8 @@ export function evaluateOverrun(
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
   const currentLines = buildWorkshopEstimateLines(
     collectEstimateSourceLines(order.tasks),
+    undefined,
+    shopSupplies,
   );
   const warning = computeWorkshopEstimateOverrun({
     approved: {
@@ -135,11 +145,13 @@ export async function applyOverrunState(
   baseline: { id: string; snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
+  shopSupplies: ShopSuppliesSettings | null = null,
 ): Promise<void> {
   const { warning, currentGross } = evaluateOverrun(
     baseline,
     order,
     thresholdPct,
+    shopSupplies,
   );
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);

@@ -59,6 +59,7 @@ function prismaStub() {
     },
     workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
     $transaction: jest.fn(
       async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),

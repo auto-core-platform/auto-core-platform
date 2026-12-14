@@ -13,6 +13,7 @@ import { ORDER_LINES_SELECT } from './workshop-estimate-overrun-sync.js';
 import { needsCustomerNotice } from './workshop-estimate-overrun-tracking.helpers.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.types.js';
+import type { ShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
 
 /** What the estimates list shows next to an approved estimate (AUT-1928). */
@@ -121,6 +122,7 @@ export async function loadEstimateDeviations(
   scope: EstimateScope,
   rows: SiteEstimateVersionListRow[],
   thresholdPct: string,
+  shopSupplies: ShopSuppliesSettings | null = null,
 ): Promise<Map<string, EstimateListDeviation>> {
   const approved = rows.filter(
     (row) => row.status === WorkshopEstimateStatus.APPROVED && row.total_gross,
@@ -147,6 +149,8 @@ export async function loadEstimateDeviations(
     if (!order) continue;
     const lines = buildWorkshopEstimateLines(
       collectEstimateSourceLines(order.tasks),
+      undefined,
+      shopSupplies,
     );
     result.set(row.id, {
       ...NO_ESTIMATE_DEVIATION,
@@ -165,6 +169,8 @@ export async function loadEstimateDeviations(
       continue;
     const currentGross = buildWorkshopEstimateLines(
       collectEstimateSourceLines(order.tasks),
+      undefined,
+      shopSupplies,
     ).reduce(
       (sum, line) => sum.add(toMoney(line.gross)),
       new Prisma.Decimal(0),

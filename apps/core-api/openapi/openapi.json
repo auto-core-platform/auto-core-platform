@@ -50463,6 +50463,10 @@
           "unit_price": {
             "type": "string"
           },
+          "gross_unit_price": {
+            "type": "object",
+            "nullable": true
+          },
           "tax_rate": {
             "type": "string"
           },
@@ -50522,6 +50526,9 @@
             "type": "string"
           },
           "total_gross": {
+            "type": "string"
+          },
+          "rounding_amount": {
             "type": "string"
           },
           "tax_breakdown": {
