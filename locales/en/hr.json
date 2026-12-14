@@ -212,6 +212,7 @@
       "time": "Time",
       "note": "Note",
       "reason": "Reason",
+      "dateInFuture": "Date is in the future",
       "timeInFuture": "Time is in the future",
       "close": "Cancel",
       "failed": "Could not save the entry",

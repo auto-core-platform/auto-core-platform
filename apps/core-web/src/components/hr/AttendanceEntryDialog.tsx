@@ -63,10 +63,11 @@ type TimeFieldsProps = {
   draft: AttendanceEntryDraft
   timezone: string
   timeInFuture: boolean
+  dateInFuture: boolean
   patch: (next: Partial<AttendanceEntryDraft>) => void
 }
 
-function TimeFields({ draft, timezone, timeInFuture, patch }: TimeFieldsProps) {
+function TimeFields({ draft, timezone, timeInFuture, dateInFuture, patch }: TimeFieldsProps) {
   const { t } = useTranslation('hr')
   return (
     <div className='grid gap-3 sm:grid-cols-3'>
@@ -85,7 +86,8 @@ function TimeFields({ draft, timezone, timeInFuture, patch }: TimeFieldsProps) {
       </div>
       <div className='space-y-1 sm:col-span-2'>
         <label htmlFor='entry-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
-        <DateField id='entry-date' className='min-h-11' value={draft.date} maxDate={todayInZone(timezone)} onChange={(date) => patch({ date })} />
+        <DateField id='entry-date' className='min-h-11' value={draft.date} maxDate={todayInZone(timezone)} aria-invalid={dateInFuture || undefined} aria-describedby={dateInFuture ? 'entry-date-error' : undefined} onChange={(date) => patch({ date })} />
+        {dateInFuture ? <p id='entry-date-error' role='alert' className='text-sm text-destructive'>{t('clock.entry.dateInFuture')}</p> : null}
       </div>
       <div className='space-y-1'>
         <label htmlFor='entry-time' className='text-sm font-medium'>{t('clock.entry.time')}</label>
@@ -135,13 +137,14 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
   const cancel = useCancelAttendanceEvent()
   const pending = punch.isPending || correct.isPending || cancel.isPending
   const withTime = target.mode !== 'cancel'
-  const timeInFuture = withTime && isOccurredAtInFuture(timezone, draft.date, draft.time)
+  const dateInFuture = withTime && draft.date > todayInZone(timezone)
+  const timeInFuture = withTime && !dateInFuture && isOccurredAtInFuture(timezone, draft.date, draft.time)
   const patch = (next: Partial<AttendanceEntryDraft>) => setDraft((current) => ({ ...current, ...next }))
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     const occurredAt = withTime ? (toOccurredAt(timezone, draft.date, draft.time) ?? undefined) : undefined
-    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture) return
+    if (!isDraftComplete(draft, withTime) || (withTime && !occurredAt) || timeInFuture || dateInFuture) return
     const options = {
       onSuccess: () => {
         toast.success(t(`clock.entry.${target.mode}.success`))
@@ -160,7 +163,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
         <DialogTitle>{t(`clock.entry.${target.mode}.title`)}</DialogTitle>
       </DialogHeader>
 
-      {withTime ? <TimeFields draft={draft} timezone={timezone} timeInFuture={timeInFuture} patch={patch} /> : null}
+      {withTime ? <TimeFields draft={draft} timezone={timezone} timeInFuture={timeInFuture} dateInFuture={dateInFuture} patch={patch} /> : null}
 
       <div className='space-y-1'>
         <label htmlFor='entry-reason' className='text-sm font-medium'>
@@ -175,7 +178,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
         </Alert>
       ) : null}
 
-      <EntryFooter mode={target.mode} disabled={pending || timeInFuture || !isDraftComplete(draft, withTime)} onClose={onClose} />
+      <EntryFooter mode={target.mode} disabled={pending || timeInFuture || dateInFuture || !isDraftComplete(draft, withTime)} onClose={onClose} />
     </form>
   )
 }

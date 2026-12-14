@@ -171,6 +171,13 @@ for (const viewport of [
       await dialog.getByLabel('Uhrzeit').fill('11:30')
       await expect(dialog.getByText('Uhrzeit liegt in der Zukunft')).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: 'Korrigieren' })).toBeEnabled()
+
+      await dialog.getByLabel('Datum', { exact: true }).fill(isoOffset(1).split('-').reverse().join('.'))
+      await expect(dialog.getByText('Datum liegt in der Zukunft')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Korrigieren' })).toBeDisabled()
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-correct-future-date-blocked-de-${w}`)
+      expect(corrected).toBe(false)
       expect(problems).toEqual([])
     })
 
