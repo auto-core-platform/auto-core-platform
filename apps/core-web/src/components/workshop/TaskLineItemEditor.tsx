@@ -218,12 +218,12 @@ export function TaskLineItemEditor({
       unitPrice: operation.hourlyRate,
       label: `${operation.code} · ${operation.description}`,
       laborOperationId: operation.id,
-      standardAw: operation.standardAw,
+      standardAw: operation.standardHours,
     })
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    setNewQty(String(operation.standardAw))
+    setNewQty(String(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -382,7 +382,7 @@ export function TaskLineItemEditor({
                                   </div>
                                 </div>
                                 <div className='shrink-0 text-xs text-muted-foreground'>
-                                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardAw) })}
+                                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
                                 </div>
                               </div>
                             </CommandItem>

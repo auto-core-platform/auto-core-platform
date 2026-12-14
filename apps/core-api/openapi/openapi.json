@@ -57003,6 +57003,10 @@
           "standardAw": {
             "type": "number"
           },
+          "standardHours": {
+            "type": "number",
+            "description": "Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines"
+          },
           "hourlyRate": {
             "type": "number"
           },
@@ -57016,6 +57020,7 @@
           "code",
           "description",
           "standardAw",
+          "standardHours",
           "hourlyRate",
           "categoryName"
         ]
@@ -57215,6 +57220,9 @@
           "standardAw": {
             "type": "number"
           },
+          "standardHours": {
+            "type": "number"
+          },
           "hourlyRate": {
             "type": "number"
           },
@@ -57235,6 +57243,7 @@
         },
         "required": [
           "standardAw",
+          "standardHours",
           "hourlyRate",
           "timeSource",
           "rateSource"
@@ -58348,6 +58357,10 @@
           "standardAw": {
             "type": "number"
           },
+          "standardHours": {
+            "type": "number",
+            "description": "Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines"
+          },
           "hourlyRate": {
             "type": "number"
           },
@@ -58361,6 +58374,7 @@
           "code",
           "description",
           "standardAw",
+          "standardHours",
           "hourlyRate",
           "categoryName"
         ]

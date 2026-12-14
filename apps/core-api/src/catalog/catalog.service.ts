@@ -9,6 +9,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { normalizeVehicleMakeAlias } from './vehicle-make-alias.util.js';
+import {
+  awToHours,
+  loadTenantAwMinutes,
+  resolveAwMinutes,
+} from '../labor/labor-aw-hours.js';
 import { buildMakeBrandWhere } from '../labor/labor-resolve.helpers.js';
 
 const SEARCH_LIMIT = 20;
@@ -106,11 +111,18 @@ export class CatalogService {
       );
 
     const partResults = this.transformPartResults(catalogItems, masterParts);
+    const awMinutes = await resolveAwMinutes(
+      this.prisma,
+      tenantId,
+      vehicle.id,
+      await loadTenantAwMinutes(this.prisma, tenantId),
+    );
     const labor = laborOperations.map((operation) => ({
       id: operation.id,
       code: operation.code,
       description: operation.description,
       standardAw: Number(operation.standard_aw),
+      standardHours: awToHours(operation.standard_aw, awMinutes).toNumber(),
       hourlyRate: Number(operation.hourly_rate),
       categoryName: operation.category?.name ?? null,
     }));
@@ -148,6 +160,7 @@ export class CatalogService {
       select: {
         vehicle: {
           select: {
+            id: true,
             make: true,
             model: true,
             year: true,

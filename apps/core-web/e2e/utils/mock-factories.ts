@@ -518,6 +518,7 @@ type MockLaborOperation = {
   code: string;
   description: string;
   standardAw: number;
+  standardHours: number;
   hourlyRate: number;
 };
 
@@ -528,6 +529,7 @@ export const createMockLaborOperation = (
   code: 'L001',
   description: 'Standard Service',
   standardAw: 1.0,
+  standardHours: 1.0,
   hourlyRate: 100,
   ...overrides,
 });

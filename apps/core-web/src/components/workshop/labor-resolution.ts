@@ -42,7 +42,7 @@ export function applyResolvedLabor<T extends ResolvableLaborDraft>(
   return {
     ...draft,
     unitPrice: resolved.hourlyRate,
-    standardAw: resolved.standardAw,
+    standardAw: resolved.standardHours,
     hint: laborResolvedHint(resolved),
   }
 }
@@ -64,8 +64,8 @@ export function isStagedLaborLoading(
 }
 
 /**
- * Standard time of a labor line in hours. Internal operations bill `standardAw` as hours; catalog lines
- * (no labor operation) keep the provider's raw AW there and carry the converted hours in `qty`.
+ * Standard time of a labor line in hours. Internal lines store the hours converted from AW (AUT-1917);
+ * older catalog lines (no labor operation) keep the provider's raw AW there and carry the hours in `qty`.
  */
 export function laborStandardHours(item: {
   laborOperationId?: string | null
