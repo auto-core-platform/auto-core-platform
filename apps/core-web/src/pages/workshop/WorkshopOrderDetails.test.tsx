@@ -2407,7 +2407,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       ).toHaveTextContent("Hohe Priorität");
     });
 
-    it("saves a chosen priority and clears it again (AUT-1938)", async () => {
+    it("saves a chosen priority (AUT-1938)", async () => {
       const mutateAsync = vi.fn().mockResolvedValue({});
       asMock(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue(
         createMutationMock({ mutateAsync }),

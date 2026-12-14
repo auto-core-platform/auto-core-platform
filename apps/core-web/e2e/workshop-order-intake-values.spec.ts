@@ -84,22 +84,33 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     const browserErrors = collectBrowserErrors(page)
     await openOrder(page, { odometer: null, fuel_level: null })
     const patches: unknown[] = []
+    // Stateful mock: after the PATCH the server returns the saved priority on every GET (round trip).
+    let savedPriority: string | null = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback()
-      patches.push(route.request().postDataJSON())
+      const method = route.request().method()
+      if (method !== 'PATCH' && method !== 'GET') return route.fallback()
+      if (method === 'PATCH') {
+        const body = route.request().postDataJSON() as { priority?: string }
+        patches.push(body)
+        savedPriority = body.priority ?? null
+      }
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-1815' }), priority: 'HIGH' }),
+        body: JSON.stringify({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-1815' }), priority: savedPriority }),
       })
     })
 
     const picker = page.getByRole('combobox', { name: deWorkshopLocale.taskList.priorityAria })
     await expect(picker).toContainText(deWorkshopLocale.taskList.priority.none)
     await picker.click()
+    const refetch = page.waitForResponse(
+      (response) => response.request().method() === 'GET' && response.url().endsWith(`/api/workshop/orders/${ORDER_ID}`) && savedPriority === 'HIGH',
+    )
     await page.getByRole('option', { name: deWorkshopLocale.taskList.priority.HIGH }).click()
 
     await expect.poll(() => patches).toEqual([{ priority: 'HIGH' }])
+    await refetch
     await expect(picker).toContainText(deWorkshopLocale.taskList.priority.HIGH)
     await picker.scrollIntoViewIfNeeded()
     expect(browserErrors).toEqual([])
