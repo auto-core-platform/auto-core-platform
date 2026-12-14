@@ -358,6 +358,31 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
   })
 })
 
+describe('SettingsPage characterization: finance export tab by role (AUT-2297)', () => {
+  it.each(['ACCOUNTING', 'ADMIN'] as const)('WHEN role %s opens finance THEN the export tab is visible', (role) => {
+    setRole(role)
+    renderSettings('/finance')
+
+    expect(screen.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens the export deep link THEN the export panel is shown, not the fiscal tab', () => {
+    setRole('ACCOUNTING')
+    renderSettings('/finance?subtab=accounting-export&preview=1')
+
+    expect(screen.getByText('Accounting export tab content')).toBeInTheDocument()
+    expect(screen.queryByLabelText(deSettings.finance.fiscal.lockDate)).not.toBeInTheDocument()
+  })
+
+  it.each(['TECH', 'SALES'] as const)('WHEN role %s has no accounting_export rights THEN no export tab is offered', (role) => {
+    setRole(role)
+    renderSettings('/finance')
+
+    expect(screen.queryByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).not.toBeInTheDocument()
+    expect(screen.queryByText('Accounting export tab content')).not.toBeInTheDocument()
+  })
+})
+
 describe('SettingsPage characterization: finance tab', () => {
   it('WHEN the finance settings load THEN a Skeleton is shown instead of the form and a spinner', () => {
     financeSettingsResult.isLoading = true

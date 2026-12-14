@@ -132,7 +132,7 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
       ).toBe(invoicesBefore);
     });
 
-    /** One money write per area: vehicle sale, credit note, invoice, purchase invoice, settlement, workshop. */
+    /** One money write per area: vehicle sale, credit note, invoice, purchase invoice create (pay is open since AUT-1521), settlement, workshop. */
     const moneyWrites: Array<[string, Method, () => string]> = [
       ['vehicle sale create', 'post', () => '/api/vehicle-sales'],
       [
@@ -147,11 +147,6 @@ describe('ACCOUNTING write restriction (AUT-2420 e2e)', () => {
       ],
       ['invoice draft', 'post', () => '/api/invoices/drafts'],
       ['purchase invoice create', 'post', () => '/api/purchase-invoices'],
-      [
-        'purchase invoice pay',
-        'patch',
-        () => `/api/purchase-invoices/${MISSING}/pay`,
-      ],
       [
         'settlement record',
         'post',

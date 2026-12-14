@@ -336,6 +336,34 @@ describe('client-safe HTTP error codes', () => {
     expect(pickClientSafeHttpErrorDetails({ code: 'ONLINE_BOOKING_REQUEST_EXPIRED', orderId: 'x' })).toEqual({});
   });
 
+  it('AUT-2330: forwards only the scalar vehicle fields of an owner-mismatch conflict', () => {
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+        vehicle: {
+          id: 'v1',
+          plate: 'W-1',
+          label: 'VW Golf',
+          ownerName: 'Max Mustermann',
+          customer_id: 'secret',
+        },
+      }),
+    ).toEqual({
+      vehicle: {
+        id: 'v1',
+        plate: 'W-1',
+        label: 'VW Golf',
+        ownerName: 'Max Mustermann',
+      },
+    });
+    expect(
+      pickClientSafeHttpErrorStructuredDetails({
+        code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+        vehicle: 'x',
+      }),
+    ).toEqual({});
+  });
+
   it('keeps a value from params when a non-nullable detail is null at the top level', () => {
     expect(
       pickClientSafeHttpErrorParams({
