@@ -34,6 +34,9 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
     financeSettings: {
       findFirst: jest.fn(),
     },
+    legalEntityFinanceSettings: {
+      findFirst: jest.fn(),
+    },
   };
 
   beforeEach(() => {
@@ -70,6 +73,45 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
       response: {
         code: 'FISCAL_PERIOD_LOCKED',
       },
+    });
+  });
+
+  describe('with a legal entity (AUT-1651)', () => {
+    it('uses only the lock date of that entity, not the tenant-wide one', async () => {
+      tx.financeSettings.findFirst.mockResolvedValue({
+        lock_date: new Date('2026-06-30'),
+      });
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: null,
+      });
+
+      await expect(
+        lockFinanceSettingsAndAssertOpen(
+          tx as never,
+          'tenant-1',
+          new Date('2026-06-01'),
+          'le-workshop',
+        ),
+      ).resolves.toBeUndefined();
+      expect(tx.legalEntityFinanceSettings.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', legal_entity_id: 'le-workshop' },
+        select: { lock_date: true },
+      });
+    });
+
+    it('rejects a date in the locked period of that entity', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: new Date('2026-06-30'),
+      });
+
+      await expect(
+        lockFinanceSettingsAndAssertOpen(
+          tx as never,
+          'tenant-1',
+          new Date('2026-06-01'),
+          'le-sales',
+        ),
+      ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
     });
   });
 

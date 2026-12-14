@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531) */
+        get: operations["PurchaseInvoiceController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}": {
         parameters: {
             query?: never;
@@ -6679,6 +6696,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leave approval setting of the tenant */
+        get: operations["HrController_getLeaveSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set whether self-booked leave needs approval (OWNER/ADMIN only) */
+        patch: operations["HrController_updateLeaveSettings"];
+        trace?: never;
+    };
+    "/api/hr/leave/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open leave requests (OWNER/ADMIN only) */
+        get: operations["HrController_listPendingLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve an open leave request (OWNER/ADMIN only) */
+        post: operations["HrController_approveLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open leave request with a reason (OWNER/ADMIN only) */
+        post: operations["HrController_rejectLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/{id}/cancel": {
         parameters: {
             query?: never;
@@ -10574,6 +10660,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PurchaseInvoiceSummaryBucketDto: {
+            count: number;
+            /** @example 763.20 */
+            amount: string;
+        };
+        PurchaseInvoiceSummaryResponseDto: {
+            open: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+        };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -12356,9 +12452,17 @@ export interface components {
             entity: components["schemas"]["CustomFieldEntity"];
             orderedIds: string[];
         };
+        FinanceLegalEntityOptionDto: {
+            id: string;
+            name: string;
+        };
         FinanceSettingsResponseDto: {
             id: string;
             fiscal_year_start_month: number;
+            /** @description Legal entity whose invoice number series and lock date this response carries. */
+            legal_entity_id: string | null;
+            /** @description Active legal entities to pick from; the picker is shown for two or more. */
+            legal_entities: components["schemas"]["FinanceLegalEntityOptionDto"][];
             lock_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
@@ -18467,11 +18571,12 @@ export interface components {
              */
             endOn: string;
             /** @enum {string} */
-            status: "BOOKED" | "CANCELLED";
+            status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
             /** @example 2850 */
             minutesCharged: number;
             note?: string | null;
             cancelReason?: string | null;
+            rejectReason?: string | null;
             createdByUserId?: string | null;
             employee?: components["schemas"]["LeaveRequestEmployeeDto"];
             /** Format: date-time */
@@ -18488,6 +18593,13 @@ export interface components {
             carryoverMinutes: number;
             /** @example 10025 */
             remainingMinutes: number;
+            /**
+             * @description Minutes of open requests (already deducted from remaining)
+             * @example 0
+             */
+            pendingMinutes: number;
+            /** @description Tenant setting: self-booked leave needs approval */
+            requiresApproval: boolean;
             bookings: components["schemas"]["LeaveRequestResponseDto"][];
         };
         CreateMyLeaveDto: {
@@ -18527,6 +18639,13 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        LeaveSettingsDto: {
+            /** @description Self-booked leave needs OWNER/ADMIN approval */
+            requiresApproval: boolean;
+        };
+        RejectLeaveDto: {
+            reason: string;
         };
         CancelLeaveDto: {
             /** @description Optional reason for the cancellation */
@@ -19111,6 +19230,14 @@ export interface components {
             /** @description Count lines to count again. */
             lineIds: string[];
         };
+        InventoryCountPostingDeviationDto: {
+            /** @description Count line the posting books a difference for. */
+            lineId: string;
+            /** @description Difference that is booked (negative = shortage). */
+            difference: string;
+            /** @description Value of the difference at the booking cost. */
+            value: string;
+        };
         InventoryCountPostingPreviewDto: {
             /** @description Lines posting would book an adjustment for. */
             positionCount: number;
@@ -19120,6 +19247,16 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+            /** @description Lines with a surplus (counted above on-hand). */
+            surplusCount: number;
+            /** @description Value of all surpluses (positive). */
+            surplusValue: string;
+            /** @description Lines with a shortage (counted below on-hand). */
+            shortageCount: number;
+            /** @description Value of all shortages (negative). */
+            shortageValue: string;
+            /** @description Up to five lines with the largest absolute value. */
+            topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };
         CancelInventoryCountDto: {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */
@@ -23577,6 +23714,7 @@ export interface operations {
             query: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 order: string;
@@ -23666,6 +23804,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                due?: string;
                 search?: string;
                 status?: string;
                 vendorId?: string;
@@ -23684,6 +23823,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_summary: {
+        parameters: {
+            query?: {
+                search?: string;
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceSummaryResponseDto"];
                 };
             };
         };
@@ -26325,7 +26486,10 @@ export interface operations {
     };
     FinanceController_getSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26344,7 +26508,10 @@ export interface operations {
     };
     FinanceController_updateSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -35091,6 +35258,113 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_getLeaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveSettingsDto"];
+                };
+            };
+        };
+    };
+    HrController_updateLeaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveSettingsDto"];
+                };
+            };
+        };
+    };
+    HrController_listPendingLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_approveLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_rejectLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLeaveDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

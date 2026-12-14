@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockBookablePreview, mockEmptyPlanner } from './fixtures/hr-leave'
+import { mockBookablePreview, mockEmptyPlanner, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /**
  * AUT-1419: WHEN a leave booking spans New Year THEN the dialog announces the split per calendar year,
@@ -85,6 +85,7 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       await mockBookablePreview(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
       await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
+      await mockLeaveApprovalDefaults(page)
       await page.route(LEAVE_URL, (route) => {
         if (route.request().method() !== 'POST') {
           const query = new URL(route.request().url()).searchParams

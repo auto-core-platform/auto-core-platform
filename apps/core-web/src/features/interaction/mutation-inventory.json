@@ -1060,6 +1060,20 @@
       "serverConfirmedReason": "Merge re-points every link in one server transaction and deletes the old brand; the result is only known after the server answers."
     },
     {
+      "operationId": "hr.leave.decide",
+      "owningHook": "useDecideLeave",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving or rejecting a leave request is a server-side compare-and-set on the open status; the server enforces OWNER/ADMIN, tenant scope and the required reject reason."
+    },
+    {
+      "operationId": "hr.leave-settings.update",
+      "owningHook": "useUpdateLeaveSettings",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tenant setting is stored by the server, which enforces the OWNER/ADMIN role; the checkbox shows the saved value."
+    },
+    {
       "operationId": "bankReconciliation.export.create",
       "owningHook": "useCreateBankExport",
       "sourceFile": "api/useBankAccounting.ts",

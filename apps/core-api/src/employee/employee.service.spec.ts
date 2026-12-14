@@ -263,7 +263,7 @@ describe('EmployeeService', () => {
       where: {
         tenant_id: 'tenant-1',
         employee_id: { in: ['emp-1'] },
-        status: 'BOOKED',
+        status: { in: ['BOOKED', 'REQUESTED'] },
         start_on: {
           gte: new Date(Date.UTC(2026, 0, 1)),
           lt: new Date(Date.UTC(2027, 0, 1)),

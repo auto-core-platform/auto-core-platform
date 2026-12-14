@@ -35,6 +35,8 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
+  LEAVE_NOT_PENDING: "Request was already decided.",
+  LEAVE_REJECT_REASON_REQUIRED: "Please give a reason.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:
@@ -222,6 +224,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The fiscal lock date must be before today.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  INVOICE_PREFIX_IN_USE:
+    'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   IMPORT_AMBIGUOUS_VENDOR:

@@ -61,6 +61,8 @@ model Tenant {
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
   public_api_write_enabled  Boolean                      @default(false)
+  /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
+  leave_requires_approval   Boolean                      @default(false)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -127,6 +129,7 @@ model Tenant {
   salesOrderItems                  SalesOrderItem[]
   invoices                         Invoice[]
   invoiceSequences                 InvoiceSequence[]
+  legalEntityFinanceSettings       LegalEntityFinanceSettings[]
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
@@ -683,6 +686,7 @@ model LegalEntity {
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
   accountingProfile                LegalEntityAccountingProfile?
+  financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
@@ -4498,12 +4502,32 @@ model InvoiceSequence {
   id        String @id @default(uuid())
   tenant_id String
   tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  /// AUT-1651: one gap-free number series per legal entity.
+  legal_entity_id String
   year      Int
   current   Int    @default(0)
 
-  @@unique([tenant_id, year]) // tenant-scoped
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
   @@map("invoice_sequences")
+}
+
+/// AUT-1651: invoice number series and fiscal lock date per legal entity. finance_settings keeps the tenant-wide rest.
+model LegalEntityFinanceSettings {
+  id                  String      @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  invoice_prefix      String      @default("RE-{YYYY}-")
+  next_invoice_number Int         @default(1)
+  lock_date           DateTime?
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id]) // tenant-scoped
+  @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
+  @@index([tenant_id])
+  @@map("legal_entity_finance_settings")
 }
 
 model InvoiceItem {
@@ -4913,6 +4937,10 @@ model EmployeeWorkScheduleDay {
 enum LeaveRequestStatus {
   BOOKED
   CANCELLED
+  /// AUT-1425: self-booked while the tenant requires approval; not yet confirmed.
+  REQUESTED
+  /// AUT-1425: declined by OWNER/ADMIN (reject_reason).
+  REJECTED
 }
 
 model EmployeeLeaveBalance {
@@ -4945,6 +4973,11 @@ model LeaveRequest {
   minutes_charged    Int
   note               String?
   cancel_reason      String?
+  /// AUT-1425 reason given when an approval request is rejected.
+  reject_reason      String?
+  /// AUT-1425 approve/reject audit trail.
+  decided_by_user_id String?
+  decided_at         DateTime?
   created_by_user_id String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -4952,6 +4985,7 @@ model LeaveRequest {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, start_on])
+  @@index([tenant_id, status])
   @@map("leave_requests")
 }
 

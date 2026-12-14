@@ -484,7 +484,12 @@
         "by": "by {{name}}",
         "at": "on {{date}}"
       },
-      "cancelReason": "Cancellation reason"
+      "cancelReason": "Cancellation reason",
+      "sort": "Sort",
+      "sorts": {
+        "default": "Default",
+        "value": "Difference value"
+      }
     },
     "post": {
       "success_one": "{{count}} correction posted.",
@@ -499,7 +504,12 @@
       "bookingDate": "Posted with today's date {{date}}.",
       "stichtagWarning_one": "Count date {{stichtag}}: {{count}} stock movement since.",
       "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
-      "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since."
+      "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since.",
+      "surplus_one": "Surplus ({{count}} line)",
+      "surplus_other": "Surplus ({{count}} lines)",
+      "shortage_one": "Shortage ({{count}} line)",
+      "shortage_other": "Shortage ({{count}} lines)",
+      "topDeviations": "Largest deviations"
     },
     "finish": {
       "title": "Report count as done?",
@@ -569,6 +579,13 @@
         "minus": "Total minus",
         "balance": "Balance"
       }
+    },
+    "summary": {
+      "surplus": "Surplus",
+      "shortage": "Shortage",
+      "balance": "Balance",
+      "differences": "Differences",
+      "uncounted": "Uncounted"
     }
   },
   "stockTransfers": {

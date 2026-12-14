@@ -89,6 +89,23 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
     ['employee_identity', 'own_record'],
   ),
+  'HrController.getLeaveSettings': op(
+    'hr.leave.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'HrController.updateLeaveSettings': op(
+    'hr.leave.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.listPendingLeave': op('hr.leave.decide', ADMINS, 'tenant'),
+  'HrController.approveLeave': op('hr.leave.decide', ADMINS, 'tenant', [
+    'business_state',
+  ]),
+  'HrController.rejectLeave': op('hr.leave.decide', ADMINS, 'tenant', [
+    'business_state',
+  ]),
   'HrController.updateLeave': op('hr.leave.update', ADMINS, 'tenant', [
     'business_state',
   ]),

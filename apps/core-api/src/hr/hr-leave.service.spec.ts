@@ -28,6 +28,12 @@ describe('HrLeaveService', () => {
       aggregate: jest.fn(),
     },
     user: { findFirst: jest.fn() },
+    tenant: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue({ leave_requires_approval: false }),
+      update: jest.fn(),
+    },
     $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
       cb(mockPrisma),
     ),

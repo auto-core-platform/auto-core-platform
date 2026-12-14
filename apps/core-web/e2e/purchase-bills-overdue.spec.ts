@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
@@ -37,6 +38,7 @@ for (const viewport of [
 
     test('list marks overdue and due-soon posted bills, never paid or draft', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
+      await mockPurchaseInvoiceSummary(page)
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [OVERDUE, SOON, PAID, DRAFT] })
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))

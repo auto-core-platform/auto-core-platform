@@ -80,6 +80,11 @@ export function isRestrictedSection(section: string, access: Access | null | und
     return (ADMIN_ONLY_TABS.has(section) && !canManage) || !canReadTab(access, section)
 }
 
+/** Admin-only sections get a toast that names who may open them. */
+export function isAdminOnlyRestriction(section: string, canManage: boolean): boolean {
+    return isValidSettingsTab(section) && ADMIN_ONLY_TABS.has(section) && !canManage
+}
+
 export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage): readonly SettingsTab[] {
     return SETTINGS_TABS.filter((tab) => {
         if (!canManage && ADMIN_ONLY_TABS.has(tab)) return false

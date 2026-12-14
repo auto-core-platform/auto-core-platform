@@ -14,3 +14,12 @@ export function purchaseInvoiceStatusFilter(query: FilterSource) {
 export function purchaseInvoiceVendorFilter(query: FilterSource): string | undefined {
   return query.filters.find((filter) => filter.field === 'vendorId')?.value.trim() || undefined
 }
+
+export const PURCHASE_INVOICE_DUE_FILTERS = ['overdue', 'due_soon'] as const
+export type PurchaseInvoiceDueFilter = (typeof PURCHASE_INVOICE_DUE_FILTERS)[number]
+
+/** Due filter (`filter_due`): posted bills that are overdue or due within 7 days; any other value is ignored. */
+export function purchaseInvoiceDueFilter(query: FilterSource): PurchaseInvoiceDueFilter | undefined {
+  const value = query.filters.find((filter) => filter.field === 'due')?.value
+  return PURCHASE_INVOICE_DUE_FILTERS.find((due) => due === value)
+}

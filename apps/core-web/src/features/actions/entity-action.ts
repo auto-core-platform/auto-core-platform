@@ -251,6 +251,8 @@ export const ENTITY_ACTION_IDS = {
   hrLeavePreviousYear: 'hrLeave.previousYear',
   hrLeaveNextYear: 'hrLeave.nextYear',
   hrLeaveCancel: 'hrLeave.cancel',
+  hrLeaveApprove: 'hrLeave.approve',
+  hrLeaveReject: 'hrLeave.reject',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -340,6 +342,8 @@ export type EntityActionConfirmReason = {
   label: string
   placeholder?: string
   maxLength: number
+  /** The confirm button stays disabled until the field has text. */
+  required?: boolean
 }
 
 export type EntityActionRunInput = { reason?: string }

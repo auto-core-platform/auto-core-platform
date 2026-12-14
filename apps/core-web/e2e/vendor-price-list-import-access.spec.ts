@@ -62,7 +62,7 @@ test.describe('AUT-1844 price list import access', () => {
   test('SALES opening the import link gets a hint on the settings overview', async ({ page }, testInfo) => {
     const errors = await openAs(page, 'SALES', '/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=' + VENDOR_ID)
     await expect(page).toHaveURL(/\/settings$/)
-    const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: DE_SETTINGS.page.sectionRestricted })
+    const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: DE_SETTINGS.page.sectionRestrictedAdmin })
     await expect(toastEl).toBeVisible()
     await expect(toastEl).toHaveAttribute('data-mounted', 'true')
     await page.waitForTimeout(500)

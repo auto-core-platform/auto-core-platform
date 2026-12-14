@@ -484,7 +484,12 @@
         "by": "von {{name}}",
         "at": "am {{date}}"
       },
-      "cancelReason": "Grund der Stornierung"
+      "cancelReason": "Grund der Stornierung",
+      "sort": "Sortierung",
+      "sorts": {
+        "default": "Standard",
+        "value": "Differenzwert"
+      }
     },
     "post": {
       "success_one": "{{count}} Korrektur gebucht.",
@@ -499,7 +504,12 @@
       "bookingDate": "Buchung mit heutigem Datum {{date}}.",
       "stichtagWarning_one": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegung.",
       "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
-      "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
+      "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem.",
+      "surplus_one": "Mehr ({{count}} Pos.)",
+      "surplus_other": "Mehr ({{count}} Pos.)",
+      "shortage_one": "Minder ({{count}} Pos.)",
+      "shortage_other": "Minder ({{count}} Pos.)",
+      "topDeviations": "Größte Abweichungen"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -569,6 +579,13 @@
         "minus": "Summe Minus",
         "balance": "Saldo"
       }
+    },
+    "summary": {
+      "surplus": "Mehrmenge",
+      "shortage": "Fehlmenge",
+      "balance": "Saldo",
+      "differences": "Differenzen",
+      "uncounted": "Ungezählt"
     }
   },
   "stockTransfers": {
