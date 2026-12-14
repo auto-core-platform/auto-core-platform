@@ -269,6 +269,29 @@
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "No break recorded after 6 h.",
       "unavailable": "Daily totals unavailable."
+    },
+    "view": {
+      "label": "View",
+      "day": "Day",
+      "month": "Month"
+    },
+    "month": {
+      "title": "Monthly report",
+      "hintLabel": "Monthly report hint",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "export": "Export CSV",
+      "workDays": "Work days",
+      "incompleteDays": "Incomplete",
+      "autoClosed": "Auto-closed",
+      "corrections": "Corrections",
+      "csv": {
+        "in": "In",
+        "out": "Out",
+        "status": "Status",
+        "total": "Total",
+        "incomplete": "Incomplete"
+      },
+      "unknownEmployee": "Former employee"
     }
   },
   "punchBar": {
@@ -385,7 +408,15 @@
       "weekRange": "Week {{start}}–{{end}}",
       "weekPrevious": "Previous week",
       "weekNext": "Next week",
-      "weekdays": {"0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun"}
+      "weekdays": {
+        "0": "Mon",
+        "1": "Tue",
+        "2": "Wed",
+        "3": "Thu",
+        "4": "Fri",
+        "5": "Sat",
+        "6": "Sun"
+      }
     },
     "mechanic": {
       "title": "My leave",

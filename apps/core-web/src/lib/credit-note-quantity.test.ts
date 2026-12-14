@@ -3,7 +3,7 @@ import { accessForRole } from '@/access/test-access'
 import { canManageCreditNotes, canReadCreditNotes, validateCreditQuantity } from './credit-note-quantity'
 
 describe('credit note permissions', () => {
-  it.each(['OWNER', 'ADMIN'] as const)('lets %s manage and read credit notes', (role) => {
+  it.each(['OWNER', 'ADMIN', 'ACCOUNTING'] as const)('lets %s manage and read credit notes', (role) => {
     expect(canManageCreditNotes(accessForRole(role))).toBe(true)
     expect(canReadCreditNotes(accessForRole(role))).toBe(true)
   })

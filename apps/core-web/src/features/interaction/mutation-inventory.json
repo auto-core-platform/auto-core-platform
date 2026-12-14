@@ -1058,6 +1058,20 @@
       "sourceFile": "api/brands.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Merge re-points every link in one server transaction and deletes the old brand; the result is only known after the server answers."
+    },
+    {
+      "operationId": "bankReconciliation.export.create",
+      "owningHook": "useCreateBankExport",
+      "sourceFile": "api/useBankAccounting.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server locks finance settings and decides which allocations and reversals the next batch holds; the batch is only known after the server response."
+    },
+    {
+      "operationId": "bankReconciliation.followUp.markHandled",
+      "owningHook": "useMarkBankFollowUpHandled",
+      "sourceFile": "api/useBankAccounting.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
     }
   ]
 }

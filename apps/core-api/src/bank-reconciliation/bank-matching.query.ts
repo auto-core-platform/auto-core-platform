@@ -1,3 +1,4 @@
+import { BANK_RECONCILIATION_ROLES } from './bank-access.js';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   CreditNoteStatus,
@@ -31,12 +32,13 @@ export async function loadBankAccess(
     where: {
       tenant_id: tenantId,
       is_active: true,
-      role: { in: ['OWNER', 'ADMIN'] },
+      role: { in: BANK_RECONCILIATION_ROLES },
       user: { firebaseUid: auth?.userId ?? '' },
     },
     select: { user_id: true },
   });
-  if (!member) throw new ForbiddenException('Tenant admin access is required.');
+  if (!member)
+    throw new ForbiddenException('Bank reconciliation access is required.');
 
   const sites = await db.siteMembership.findMany({
     where: {

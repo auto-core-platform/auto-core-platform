@@ -40,6 +40,8 @@
     "retry": "Erneut laden"
   },
   "dataTable": {
+    "didYouMean": "Meinten Sie:",
+    "didYouMeanLabel": "Vorschläge",
     "noResults": "Keine Ergebnisse.",
     "rowsPerPage": "Zeilen pro Seite",
     "rowsPerPageAria": "Zeilen pro Seite",

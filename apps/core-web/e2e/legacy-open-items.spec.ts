@@ -286,7 +286,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
       route.fulfill({
-        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', count: 1, overdue_count: 1, net_open_amount: '70.00' },
+        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', count: 2, overdue_count: 1, net_open_amount: '58.00' },
       }),
     )
     const orphan = { ...ITEMS[2], id: 'oi-5', customer_id: null, customer_name: 'Ohne Kunde' }
@@ -326,6 +326,19 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(rows.getByText('OLD-001')).toBeVisible()
     await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
     await attach(page, testInfo, 'legacy-open-items-back-keeps-filter-de-1280')
+
+    // AUT-1360: the customer badge is a keyboard-reachable link to the list filtered on this customer.
+    await page.goto(`/customers/${CUSTOMER_ID}`)
+    const badge = page.getByTestId('legacy-open-items-badge')
+    await expect(badge).toHaveAttribute('href', `/finance/legacy-open-items?customerId=${CUSTOMER_ID}`)
+    await expect(page.getByTestId('legacy-open-items-badge-detail')).toHaveText('2 Posten, davon 1 überfällig, Stand 01. Nov. 2026')
+    for (let i = 0; i < 120 && !(await badge.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(badge).toBeFocused()
+    await attach(page, testInfo, 'legacy-open-items-badge-link-focused-de-1280')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/finance/legacy-open-items\\?customerId=${CUSTOMER_ID}$`))
+    await expect(rows).toHaveCount(2)
+    await attach(page, testInfo, 'legacy-open-items-badge-opens-filtered-list-de-1280')
     expect(errors).toEqual([])
   })
 
@@ -574,4 +587,75 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(14)
     await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
   })
+
+  const FLAG_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`
+  const SUMMARY_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`
+
+  async function openCustomerAsSales(page: Page, flag: { status: number; json: unknown }) {
+    const errors = trackErrors(page, flag.status >= 400 ? { status: flag.status, urlSuffix: '/overdue-flag' } : undefined)
+    const summaryCalls: string[] = []
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      )
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/.+`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(SUMMARY_URL), (route) => {
+      summaryCalls.push(route.request().url())
+      return route.fulfill({ status: 403, json: {} })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(FLAG_URL), (route) => route.fulfill(flag))
+    await page.goto(`/customers/${CUSTOMER_ID}`)
+    return { summaryCalls, errors }
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 800 },
+  ]) {
+    test(`AUT-1362: SALES sees an amount-free overdue hint at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const { summaryCalls, errors } = await openCustomerAsSales(page, {
+        status: 200,
+        json: { customer_id: CUSTOMER_ID, has_overdue: true },
+      })
+      const hint = page.getByTestId('legacy-overdue-flag')
+      await expect(hint).toHaveText(deCustomers.detail.legacyOverdueFlag)
+      await expect(hint).not.toContainText(/\d/)
+      await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
+      expect(summaryCalls).toHaveLength(0)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-overdue-flag-sales-de-${viewport.width}`)
+    })
+  }
+
+  for (const noHint of [
+    { name: 'the customer has no overdue legacy items', flag: { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } }, shot: 'none' },
+    { name: 'the flag request fails', flag: { status: 500, json: { message: 'boom' } }, shot: 'error' },
+  ]) {
+    test(`AUT-1362: SALES sees no hint when ${noHint.name}`, async ({ page }, testInfo) => {
+      const { errors } = await openCustomerAsSales(page, noHint.flag)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-overdue-flag-sales-${noHint.shot}-de-1280`)
+    })
+  }
 })

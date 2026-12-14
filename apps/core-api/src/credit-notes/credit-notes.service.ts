@@ -28,13 +28,11 @@ import type {
 } from '../invoices/invoice-snapshot-v2.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import {
-  assertSiteReadAccess,
-  assertTenantAdmin,
-} from '../site/site.authorization.js';
+import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   allocateCreditLineAmounts,
+  allocateCreditNetAmount,
   computeRemainingLineBalances,
   type AllocatedLineAmounts,
   type LineBalance,
@@ -47,8 +45,15 @@ import {
   parseCalendarDateInTimeZone,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
-import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
-import { parseCreditQuantity } from './credit-note-quantity.js';
+import {
+  assertCreditNoteReadAccess,
+  assertCreditNoteWriteRole,
+} from './credit-note-read-access.js';
+import {
+  parseCreditNetAmount,
+  parseCreditQuantity,
+} from './credit-note-quantity.js';
+import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
 import { customerLabel } from '../search/providers/search-format.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
@@ -73,7 +78,20 @@ type CreditNoteWithItems = CreditNote & { items: CreditNoteItem[] };
 type DraftLineInput = {
   originalItemId: string;
   quantity: Prisma.Decimal;
+  /** Net amount of an amount-only credit (price reduction); quantity is zero then. */
+  netAmount?: Prisma.Decimal;
 };
+
+/** Rebuilds the draft line of a stored item; amount credits keep their net amount in the line snapshot. */
+function toDraftLine(item: CreditNoteItem): DraftLineInput {
+  const amount = (item.snapshot as { credit_amount_net?: string } | null)
+    ?.credit_amount_net;
+  return {
+    originalItemId: item.original_invoice_item_id,
+    quantity: item.quantity,
+    ...(amount ? { netAmount: new Prisma.Decimal(amount) } : {}),
+  };
+}
 
 const ELIGIBLE_INVOICE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.FINALIZED,
@@ -402,10 +420,7 @@ export class CreditNotesService {
           originalLines,
           invoiceItemIds: new Set(invoice.items.map((item) => item.id)),
         })
-      : creditNote.items.map((item) => ({
-          originalItemId: item.original_invoice_item_id,
-          quantity: item.quantity,
-        }));
+      : creditNote.items.map(toDraftLine);
 
     if (dto.lines && isMarginSchemeSnapshot(originalSnapshot)) {
       this.assertFullCreditDraft(draftLines, remaining);
@@ -563,10 +578,7 @@ export class CreditNotesService {
           id,
         );
         const originalLines = extractOriginalLineSnapshots(originalSnapshot);
-        const draftLines = creditNote.items.map((item) => ({
-          originalItemId: item.original_invoice_item_id,
-          quantity: item.quantity,
-        }));
+        const draftLines = creditNote.items.map(toDraftLine);
         this.validateDraftLinesWithinRemaining({
           draftLines,
           originalSnapshot,
@@ -758,7 +770,7 @@ export class CreditNotesService {
   }
 
   private async assertCreditWriteAccess(tenantId: string, siteId: string) {
-    assertTenantAdmin(this.tenantContext);
+    assertCreditNoteWriteRole(this.tenantContext);
     await assertSiteReadAccess(
       this.prisma,
       this.tenantContext,
@@ -914,7 +926,11 @@ export class CreditNotesService {
   }
 
   private resolveExplicitLines(input: {
-    lines: Array<{ originalItemId: string; quantity: string }>;
+    lines: Array<{
+      originalItemId: string;
+      quantity?: string;
+      netAmount?: string;
+    }>;
     originalSnapshot: InvoiceSnapshotV2;
     remaining: Map<string, LineBalance>;
     priorCredits: PriorCreditLine[];
@@ -940,34 +956,87 @@ export class CreditNotesService {
       }
       seen.add(line.originalItemId);
 
-      const quantity = parseCreditQuantity(line.quantity);
-      if (quantity.lte(0)) {
-        throw new BadRequestException(
-          'Credit quantity must be greater than zero.',
-        );
-      }
-
-      const balance = input.remaining.get(line.originalItemId);
-      if (
-        !this.lineHasRemainingCredit(input.remaining, {
-          originalItemId: line.originalItemId,
-          quantity,
-        })
-      ) {
-        throw new ConflictException({
-          code: 'CREDIT_LIMIT_EXCEEDED',
-          message: 'No remaining creditable amount is available for this line.',
-        });
-      }
-      if (!balance || quantity.gt(balance.quantity)) {
-        throw new ConflictException({
-          code: 'CREDIT_LIMIT_EXCEEDED',
-          message: 'Credit quantity exceeds the remaining balance.',
-        });
-      }
-
-      return { originalItemId: line.originalItemId, quantity };
+      return this.resolveLineKind(input.remaining, line);
     });
+  }
+
+  private resolveLineKind(
+    remaining: Map<string, LineBalance>,
+    line: { originalItemId: string; quantity?: string; netAmount?: string },
+  ): DraftLineInput {
+    if (line.quantity !== undefined && line.netAmount === undefined) {
+      return this.resolveQuantityLine(
+        remaining,
+        line.originalItemId,
+        parseCreditQuantity(line.quantity),
+      );
+    }
+    if (line.netAmount !== undefined && line.quantity === undefined) {
+      return this.resolveAmountLine(
+        remaining,
+        line.originalItemId,
+        parseCreditNetAmount(line.netAmount),
+      );
+    }
+    throw new BadRequestException({
+      code: 'CREDIT_LINE_KIND_INVALID',
+      message: 'Send either a quantity or a net amount for a credit line.',
+    });
+  }
+
+  private resolveQuantityLine(
+    remaining: Map<string, LineBalance>,
+    originalItemId: string,
+    quantity: Prisma.Decimal,
+  ): DraftLineInput {
+    if (quantity.lte(0)) {
+      throw new BadRequestException(
+        'Credit quantity must be greater than zero.',
+      );
+    }
+
+    const balance = remaining.get(originalItemId);
+    if (!this.lineHasRemainingCredit(remaining, { originalItemId, quantity })) {
+      throw new ConflictException({
+        code: 'CREDIT_LIMIT_EXCEEDED',
+        message: 'No remaining creditable amount is available for this line.',
+      });
+    }
+    if (!balance || quantity.gt(balance.quantity)) {
+      throw new ConflictException({
+        code: 'CREDIT_LIMIT_EXCEEDED',
+        message: 'Credit quantity exceeds the remaining balance.',
+      });
+    }
+
+    return { originalItemId, quantity };
+  }
+
+  private resolveAmountLine(
+    remaining: Map<string, LineBalance>,
+    originalItemId: string,
+    netAmount: Prisma.Decimal,
+  ): DraftLineInput {
+    if (netAmount.lte(0)) {
+      throw new BadRequestException({
+        code: 'CREDIT_AMOUNT_INVALID',
+        message: 'Credit amount must be greater than zero.',
+      });
+    }
+    const balance = remaining.get(originalItemId);
+    if (!balance || balance.quantity.lte(0) || balance.net.lte(0)) {
+      throw new ConflictException({
+        code: 'CREDIT_LIMIT_EXCEEDED',
+        message: 'No remaining creditable amount is available for this line.',
+      });
+    }
+    if (netAmount.gt(balance.net)) {
+      throw new ConflictException({
+        code: 'CREDIT_LIMIT_EXCEEDED',
+        message: 'Credit amount exceeds the remaining balance.',
+      });
+    }
+    return { originalItemId, quantity: new Prisma.Decimal(0), netAmount };
   }
 
   private buildDraftItemPayloads(input: {
@@ -1001,11 +1070,18 @@ export class CreditNotesService {
 
       let amounts: AllocatedLineAmounts;
       try {
-        amounts = allocateCreditLineAmounts({
-          original,
-          creditQuantity: line.quantity,
-          priorCredits: input.priorCredits,
-        });
+        amounts = line.netAmount
+          ? allocateCreditNetAmount({
+              original,
+              netAmount: line.netAmount,
+              taxRate: new Prisma.Decimal(snapshotItem.tax_rate),
+              priorCredits: input.priorCredits,
+            })
+          : allocateCreditLineAmounts({
+              original,
+              creditQuantity: line.quantity,
+              priorCredits: input.priorCredits,
+            });
       } catch (error) {
         if (error instanceof Error) {
           throw new ConflictException({
@@ -1022,6 +1098,8 @@ export class CreditNotesService {
         net: amounts.net,
         tax: amounts.tax,
         gross: amounts.gross,
+        isAmountCredit: line.netAmount !== undefined,
+        language: resolveDocumentLanguage(input.originalSnapshot),
       });
 
       return {
@@ -1072,6 +1150,12 @@ export class CreditNotesService {
           message: 'Credit quantity exceeds the remaining balance.',
         });
       }
+      if (line.netAmount?.gt(balance.net)) {
+        throw new ConflictException({
+          code: 'CREDIT_LIMIT_EXCEEDED',
+          message: 'Credit amount exceeds the remaining balance.',
+        });
+      }
     }
     if (isMarginSchemeSnapshot(input.originalSnapshot)) {
       this.assertFullCreditDraft(input.draftLines, remaining);
@@ -1088,7 +1172,7 @@ export class CreditNotesService {
   ): boolean {
     const balance = remaining.get(line.originalItemId);
     return (
-      line.quantity.gt(0) &&
+      (line.quantity.gt(0) || line.netAmount !== undefined) &&
       balance !== undefined &&
       balance.quantity.gt(0) &&
       !this.hasNoRemainingMoney(balance)
@@ -1215,13 +1299,15 @@ export class CreditNotesService {
       return [];
     }
 
+    const originalLines = extractOriginalLineSnapshots(originalSnapshot);
+    const originalById = new Map(originalLines.map((line) => [line.id, line]));
     return [
-      ...computeRemainingLineBalances(
-        extractOriginalLineSnapshots(originalSnapshot),
-        priorCredits,
-      ).entries(),
+      ...computeRemainingLineBalances(originalLines, priorCredits).entries(),
     ].map(([originalItemId, balance]) => ({
       originalItemId,
+      originalQuantity: originalById.get(originalItemId)!.quantity.toFixed(3),
+      originalNet: originalById.get(originalItemId)!.net.toFixed(2),
+      originalTax: originalById.get(originalItemId)!.tax.toFixed(2),
       remainingQuantity: balance.quantity.toFixed(3),
       remainingNet: balance.net.toFixed(2),
       remainingTax: balance.tax.toFixed(2),
@@ -1230,7 +1316,7 @@ export class CreditNotesService {
   }
 
   private resolveCoverageStatus(
-    remainingLines: Array<{ remainingQuantity: string }>,
+    remainingLines: Array<{ remainingQuantity: string; remainingNet: string }>,
     priorCredits: PriorCreditLine[],
   ): 'NONE' | 'PARTIALLY_CREDITED' | 'FULLY_CREDITED' {
     if (priorCredits.length === 0) {
@@ -1238,7 +1324,9 @@ export class CreditNotesService {
     }
 
     const hasRemaining = remainingLines.some(
-      (line) => Number.parseFloat(line.remainingQuantity) > 0,
+      (line) =>
+        Number.parseFloat(line.remainingQuantity) > 0 &&
+        Number.parseFloat(line.remainingNet) > 0,
     );
     return hasRemaining ? 'PARTIALLY_CREDITED' : 'FULLY_CREDITED';
   }
