@@ -148,7 +148,7 @@ describe('WorkshopKpiDashboardWidget', () => {
       vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-1', utilisationTargetPercent: null, productivityTargetPercent: null } } as never)
       render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
       expect(screen.queryByTestId('kpi-target-utilisation')).not.toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor')
+      expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-1')
     })
   })
 

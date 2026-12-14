@@ -213,7 +213,7 @@ export function WorkshopKpiDashboardWidget() {
       </CardHeader>
       <CardContent>
         <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} targets={targets} />
-        {current.data ? <KpiTargetMissingHint targets={targets} className="mt-3" /> : null}
+        {current.data ? <KpiTargetMissingHint targets={targets} siteId={siteId} className="mt-3" /> : null}
         <Link
           to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"

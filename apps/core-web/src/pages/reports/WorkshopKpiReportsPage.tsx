@@ -276,7 +276,7 @@ export default function WorkshopKpiReportsPage() {
       <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
       <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
-      <ReportTargetMissingHint />
+      {report.data && <ReportTargetMissingHint siteId={selectedSiteId} />}
       <KpiLaborSection
         groupBy={groupBy}
         period={period}

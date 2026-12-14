@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SETTINGS } from './helpers/de-settings'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { kpiEmptyTurnover, kpiRow, openMockedKpiReport } from './helpers/workshop-kpi-mock'
-import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
+import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 
 /** AUT-1979: target values per site give the KPI report a traffic light (text plus icon); without a target a note links to the setting. API mocked. */
 const report = {
@@ -43,12 +43,13 @@ for (const width of [375, 1280]) {
     const hint = page.getByTestId('kpi-target-missing')
     await expect(hint).toContainText('Kein Ziel hinterlegt.')
     const link = hint.getByRole('link', { name: 'Ziel festlegen' })
-    await expect(link).toHaveAttribute('href', '/settings/labor')
+    await expect(link).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id')
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await expect(page.getByTestId('kpi-target-utilisation')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
-    await testInfo.attach(`kpi-targets-missing-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await hint.scrollIntoViewIfNeeded()
+    await testInfo.attach(`kpi-targets-missing-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 }
 
@@ -58,49 +59,71 @@ async function json(page: Page, path: string | RegExp, body: unknown) {
   )
 }
 
-test('WHEN an admin saves targets in the settings THEN they are sent per site and a toast confirms', async ({ page }, testInfo) => {
+const noTargets = { siteId: 'e2e-site-id', utilisationTargetPercent: null, productivityTargetPercent: null }
+
+/** Opens Settings > Arbeit as an admin with two sites; all APIs of the tab are mocked, so any API error is a real regression. */
+async function openLaborSettings(page: Page, url = '/settings/labor') {
   await page.setViewportSize({ width: 375, height: 900 })
-  await json(page, '/api/finance/settings', createMockFinanceSettings())
-  await json(page, '/api/finance/revenue-groups', [])
-  await json(page, '/api/brands', createMockListResponse([]))
+  await mockCommonSettingsApi(page)
+  await json(page, '/api/me/sites', [
+    { id: 'e2e-site-id', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' },
+    { id: 'site-2', code: 'GRZ', name: 'Graz', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' },
+  ])
+  await json(page, '/api/saved-views', [])
   await json(page, '/api/inventory/locations/tree', [])
+  await json(page, '/api/labor/packages', { items: [], nextCursor: null })
   await json(page, '/api/labor/price-groups', { data: [] })
   await json(page, '/api/labor/categories', { data: [], meta: { total: 0, topLevelCount: 0, childCount: 0 } })
+  await json(page, '/api/labor/operations', { data: [], meta: { total: 0, page: 1, limit: 25, totalPages: 1 } })
+  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate(url)
+}
+
+test('WHEN an admin saves targets in the settings THEN they are sent for the named site and a toast confirms', async ({ page }, testInfo) => {
+  const errors = collectFlowErrors(page)
   let saved: unknown
+  let savedSite: string | null = null
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), async (route) => {
     if (route.request().method() === 'PUT') {
       saved = route.request().postDataJSON()
-      return route.fulfill({ json: { siteId: 'e2e-site-id', utilisationTargetPercent: '85.00', productivityTargetPercent: '100.00' } })
+      savedSite = new URL(route.request().url()).searchParams.get('siteId')
+      return route.fulfill({ json: { siteId: savedSite, utilisationTargetPercent: '85.00', productivityTargetPercent: '100.00' } })
     }
-    return route.fulfill({ json: { siteId: 'e2e-site-id', utilisationTargetPercent: null, productivityTargetPercent: null } })
+    return route.fulfill({ json: noTargets })
   })
-  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor')
+  await openLaborSettings(page, '/settings/labor?siteId=site-2')
 
   const card = page.getByTestId('kpi-targets-card')
   await card.scrollIntoViewIfNeeded()
+  await expect(card.getByTestId('kpi-targets-site')).toHaveText('Gilt nur für den Standort: Graz')
   await card.getByLabel('Ziel Auslastung (%)').fill('85')
   await card.getByLabel('Ziel Leistungsgrad (%)').fill('100')
   await card.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByText('Zielwerte gespeichert.')).toBeVisible()
   expect(saved).toEqual({ utilisationTargetPercent: 85, productivityTargetPercent: 100 })
+  expect(savedSite).toBe('site-2')
+  await page.waitForLoadState('networkidle')
+  expect(errors, 'no console, page or API errors').toEqual([])
+  await card.scrollIntoViewIfNeeded()
   await testInfo.attach('kpi-targets-saved-settings-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN a target is out of range THEN the field shows the error and nothing is sent', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 900 })
-  await json(page, '/api/finance/settings', createMockFinanceSettings())
-  await json(page, '/api/finance/revenue-groups', [])
-  await json(page, '/api/brands', createMockListResponse([]))
-  await json(page, '/api/inventory/locations/tree', [])
-  await json(page, '/api/labor/price-groups', { data: [] })
-  await json(page, '/api/labor/categories', { data: [], meta: { total: 0, topLevelCount: 0, childCount: 0 } })
-  await json(page, '/api/reports/workshop-kpi-targets', { siteId: 'e2e-site-id', utilisationTargetPercent: null, productivityTargetPercent: null })
-  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor')
+  const errors = collectFlowErrors(page)
+  let puts = 0
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => {
+    if (route.request().method() === 'PUT') puts += 1
+    return route.fulfill({ json: noTargets })
+  })
+  await openLaborSettings(page)
 
   const card = page.getByTestId('kpi-targets-card')
   await card.scrollIntoViewIfNeeded()
+  await expect(card.getByTestId('kpi-targets-site')).toHaveText('Gilt nur für den Standort: Wien')
   await card.getByLabel('Ziel Auslastung (%)').fill('500')
   await expect(card.getByText('Zahl von 1 bis 200 eingeben.')).toBeVisible()
   await expect(card.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+  expect(puts).toBe(0)
+  await page.waitForLoadState('networkidle')
+  expect(errors, 'no console, page or API errors').toEqual([])
   await testInfo.attach('kpi-targets-invalid-settings-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })

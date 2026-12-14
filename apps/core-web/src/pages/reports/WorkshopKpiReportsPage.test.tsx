@@ -84,7 +84,7 @@ describe('WorkshopKpiReportsPage KPI targets (AUT-1979)', () => {
     expect(screen.queryByTestId('kpi-target-utilisation')).not.toBeInTheDocument()
     const hint = screen.getByTestId('kpi-target-missing')
     expect(hint).toHaveTextContent('Kein Ziel hinterlegt.')
-    expect(within(hint).getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor')
+    expect(within(hint).getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-1')
   })
 
   it('shows neither hint nor light while the targets are not loaded', () => {
@@ -582,6 +582,18 @@ function setupAt(url: string) {
 function SearchProbe() {
   return <span data-testid="search">{useLocation().search}</span>
 }
+
+describe('WorkshopKpiReportsPage KPI target link for another site (AUT-1979)', () => {
+  it('WHEN the report shows a site other than the active one THEN "Ziel festlegen" opens the settings for that site', () => {
+    vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-2', utilisationTargetPercent: null, productivityTargetPercent: null } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }, { id: 'site-2', name: 'Graz' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter initialEntries={['/workshop/reports/kpis?siteId=site-2']}><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(useWorkshopKpiTargets).toHaveBeenLastCalledWith('site-2', true)
+    expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-2')
+  })
+})
 
 describe('WorkshopKpiReportsPage URL state', () => {
   it('loads range, site and grouping from the URL', () => {

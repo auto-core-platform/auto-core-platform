@@ -2942,7 +2942,7 @@
     "title": "Werkstatt-Zielwerte",
     "infoLabel": "Ampel erklären",
     "info": "Ohne Zielwert gibt es keine Ampel. Grün ab Ziel, gelb ab 90 % vom Ziel, rot darunter. Gilt für KPI-Bericht und Dashboard.",
-    "site": "Standort: {{site}}",
+    "site": "Gilt nur für den Standort: {{site}}",
     "utilisation": "Ziel Auslastung (%)",
     "productivity": "Ziel Leistungsgrad (%)",
     "placeholder": "z. B. 85",
@@ -2950,6 +2950,7 @@
     "save": "Speichern",
     "saved": "Zielwerte gespeichert.",
     "saveFailed": "Zielwerte konnten nicht gespeichert werden.",
-    "loadFailed": "Zielwerte konnten nicht geladen werden."
+    "loadFailed": "Zielwerte konnten nicht geladen werden.",
+    "siteSwitch": "Standort wechseln"
   }
 }

@@ -1,6 +1,8 @@
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
@@ -18,6 +20,8 @@ registerGermanUiForTests()
 
 const mutateAsync = vi.fn()
 
+const render = (ui: ReactElement, url = '/settings/labor') => rtlRender(<MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>)
+
 beforeEach(() => {
   mutateAsync.mockReset().mockResolvedValue({})
   vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
@@ -34,6 +38,21 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('WorkshopKpiTargetsCard (AUT-1979)', () => {
+  it('always names the site it edits and edits the site from the link, not the active one', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }, { id: 'site-2', name: 'Graz' }] } as never)
+    render(<WorkshopKpiTargetsCard />, '/settings/labor?siteId=site-2')
+    expect(screen.getByTestId('kpi-targets-site')).toHaveTextContent('Gilt nur für den Standort: Graz')
+    expect(useWorkshopKpiTargets).toHaveBeenLastCalledWith('site-2')
+    expect(useUpdateWorkshopKpiTargets).toHaveBeenLastCalledWith('site-2')
+    expect(screen.getByLabelText('Standort wechseln')).toBeInTheDocument()
+  })
+
+  it('falls back to the active site for an unknown siteId in the link', () => {
+    render(<WorkshopKpiTargetsCard />, '/settings/labor?siteId=other')
+    expect(screen.getByTestId('kpi-targets-site')).toHaveTextContent('Wien')
+    expect(useWorkshopKpiTargets).toHaveBeenLastCalledWith('site-1')
+  })
+
   it('loads the saved targets and saves changed and cleared values', async () => {
     render(<WorkshopKpiTargetsCard />)
     const utilisation = screen.getByLabelText('Ziel Auslastung (%)')

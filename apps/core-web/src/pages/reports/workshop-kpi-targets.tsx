@@ -10,7 +10,12 @@ import { cn } from '@/lib/utils'
 import { kpiTargetStatus, type KpiTargetMetric, type KpiTargetState } from './workshop-kpi-target-status'
 
 /** Where the targets are maintained (settings tab "Arbeit"). */
-export const KPI_TARGET_SETTINGS_PATH = '/settings/labor'
+const KPI_TARGET_SETTINGS_PATH = '/settings/labor'
+
+/** Settings link that opens the targets of the given site (the report's site may differ from the active one). */
+export function kpiTargetSettingsPath(siteId: string): string {
+  return siteId ? `${KPI_TARGET_SETTINGS_PATH}?${new URLSearchParams({ siteId })}` : KPI_TARGET_SETTINGS_PATH
+}
 
 /** `loaded` is false until the targets arrived (or failed to load): no hint and no traffic light then. */
 export type KpiTargetValues = Record<KpiTargetMetric, string | null> & { loaded: boolean }
@@ -75,7 +80,7 @@ export function KpiRowTargetBadge({ metric, value }: { metric: KpiTargetMetric; 
 }
 
 /** "No target yet" note with the link to the setting (plain text for members who cannot change targets). */
-export function KpiTargetMissingHint({ targets, className }: { targets: KpiTargetValues | undefined; className?: string }) {
+export function KpiTargetMissingHint({ targets, siteId, className }: { targets: KpiTargetValues | undefined; siteId: string; className?: string }) {
   const { t } = useTranslation('reports')
   const canManage = can(useAccess(), 'workshop.kpi_target.manage')
   if (!targets?.loaded || (targets.utilisation != null && targets.productivity != null)) return null
@@ -83,7 +88,7 @@ export function KpiTargetMissingHint({ targets, className }: { targets: KpiTarge
     <p role="status" className={cn('flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground', className)} data-testid="kpi-target-missing">
       <span>{t('workshopKpi.target.missing')}</span>
       {canManage && (
-        <Link to={KPI_TARGET_SETTINGS_PATH} className="inline-flex min-h-11 items-center font-medium text-primary underline">
+        <Link to={kpiTargetSettingsPath(siteId)} className="inline-flex min-h-11 items-center font-medium text-primary underline">
           {t('workshopKpi.target.set')}
         </Link>
       )}
@@ -92,6 +97,6 @@ export function KpiTargetMissingHint({ targets, className }: { targets: KpiTarge
 }
 
 /** Report-page variant: reads the targets from the provider. */
-export function ReportTargetMissingHint() {
-  return <KpiTargetMissingHint targets={useKpiTargets()} />
+export function ReportTargetMissingHint({ siteId }: { siteId: string }) {
+  return <KpiTargetMissingHint targets={useKpiTargets()} siteId={siteId} />
 }
