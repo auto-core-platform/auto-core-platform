@@ -11,7 +11,9 @@ import type { OperationTable } from './operation-types.js';
  * Role decision (AUT-1521): ACCOUNTING reads purchase invoices and posts, cancels and pays them (clerk captures,
  * accounting checks, posts and pays). Create, update and delete stay with back office.
  * Role decision (AUT-1826): ACCOUNTING reads vendors (list, detail, payables, invoices, bank history, unbilled
- * receipts) and updates them (bank and tax data). Create and delete stay with back office.
+ * receipts) and updates them (vendor.update: bank and tax data, but also contact data, payment terms, brands and
+ * activate/deactivate). Create, duplicate check and delete stay with back office. ACCOUNTING holds no brand.read
+ * (AUT-2138): the web loads no brands for it.
  * Role decision (AUT-1554): purchase order read (list, capped count, detail, items) stays with back office and
  * DEMO. ACCOUNTING holds none, so the web hides the menu entry, closes list and detail to the no-access state
  * and offers no order action. Giving ACCOUNTING read access (invoice matching) needs a change here first.

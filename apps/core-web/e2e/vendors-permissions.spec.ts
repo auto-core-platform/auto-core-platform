@@ -3,6 +3,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockVendor } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockVendorDetailApi } from './utils/vendor-detail-mocks'
+import { collectFlowErrors } from './helpers/flow-errors'
 
 /**
  * AUT-1827: vendors follow vendor.read; DEMO reads but neither creates nor edits. AUT-1826: ACCOUNTING reads and
@@ -10,8 +12,21 @@ import { mockCursorList } from './utils/cursor-list-mock'
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
+/** Mocks every vendor endpoint with 200s; any non-2xx API answer or any brand request (no brand.read) fails the test. */
+async function mockAccountingFlow(page: Page) {
+  const errors = collectFlowErrors(page)
+  const vendor = createMockVendor({ id: 'vendor-acc', name: 'Nordstern Ersatzteile GmbH' })
+  await mockVendorDetailApi(page, [vendor], { deleteMode: 'refuse' })
+  let brandRequests = 0
+  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => {
+    brandRequests += 1
+    return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })
+  })
+  return { errors, brandRequests: () => brandRequests }
+}
+
 async function openAs(page: Page, role: 'ACCOUNTING' | 'DEMO', path: string) {
-  const result = { consoleErrors: [] as string[], vendorRequests: 0 }
+  const result = { consoleErrors: [] as string[] }
   // No backend runs here: unmocked endpoints answer 502, so only page errors and vendor calls count.
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().includes('status of 502')) result.consoleErrors.push(message.text())
@@ -35,26 +50,28 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test.use({ viewport: { width, height: 812 } })
 
     test('ACCOUNTING reads the list without a create button', async ({ page }, testInfo) => {
-      await mockCursorList(page, { path: '/api/vendors', rows: [createMockVendor({ id: 'vendor-acc-1', name: 'Nordstern Ersatzteile GmbH' })] })
+      const flow = await mockAccountingFlow(page)
       const result = await openAs(page, 'ACCOUNTING', '/vendors')
       await expect(page.getByRole('heading', { name: 'Lieferanten', exact: true })).toBeVisible()
       await expect(page.getByText('Nordstern Ersatzteile GmbH').first()).toBeVisible()
       await expect(page.getByRole('status').filter({ hasText: 'Kein Zugriff' })).toHaveCount(0)
       await expect(page.locator('[data-action-id="vendor.create"]')).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
+      expect(flow.errors).toEqual([])
+      expect(flow.brandRequests()).toBe(0)
       await testInfo.attach(`vendors-accounting-list-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('ACCOUNTING opens the detail with the bank form and no delete', async ({ page }, testInfo) => {
-      const vendor = createMockVendor({ id: 'vendor-acc-1', name: 'Nordstern Ersatzteile GmbH' })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-acc-1'), (route) => route.fulfill({ json: vendor }))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-acc-1/articles'), (route) => route.fulfill({ json: [] }))
-      const result = await openAs(page, 'ACCOUNTING', '/vendors/vendor-acc-1')
+      const flow = await mockAccountingFlow(page)
+      const result = await openAs(page, 'ACCOUNTING', '/vendors/vendor-acc')
       await expect(page.getByRole('heading', { name: 'Nordstern Ersatzteile GmbH', exact: true })).toBeVisible()
       await expect(page.getByRole('status').filter({ hasText: 'Kein Zugriff' })).toHaveCount(0)
       await expect(page.getByTestId('vendor-bank-form')).toBeVisible()
       await expect(page.locator('[data-action-id="vendor.delete"]')).toHaveCount(0)
       expect(result.consoleErrors).toEqual([])
+      expect(flow.errors).toEqual([])
+      expect(flow.brandRequests()).toBe(0)
       await testInfo.attach(`vendors-accounting-detail-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
 

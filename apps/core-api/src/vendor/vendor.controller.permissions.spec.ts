@@ -86,7 +86,7 @@ describe('VendorController permissions (AUT-1829)', () => {
   });
 
   it.each(
-    ['ACCOUNTING', 'MECHANIC', 'DEMO'].flatMap((role) =>
+    ['ACCOUNTING', 'MECHANIC', 'DEMO', 'TECH'].flatMap((role) =>
       WRITES.filter(
         (route) => role !== 'ACCOUNTING' || route.handler !== 'update',
       ).map((route) => [role, route.handler, route] as const),

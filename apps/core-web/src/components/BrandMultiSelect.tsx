@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/popover"
 import { Badge } from "@/components/ui/badge"
 import { useBrands } from "@/api/brands"
+import { can } from "@/access/access"
+import { useAccess } from "@/access/use-access"
 import { ensureNamespaceLoaded, i18n } from "@/lib/i18n"
 
 /** True once the lazy `settings` bundle is in the store, so copy never renders as a raw key. */
@@ -55,8 +57,10 @@ export function BrandMultiSelect({
   const { t } = useTranslation('settings')
   const namespaceReady = useSettingsNamespaceReady()
   const [open, setOpen] = React.useState(false)
+  const canReadBrands = can(useAccess(), 'brand.read')
   const { data: brands, isLoading: brandsLoading } = useBrands(
     vehicleMakesOnly ? { isVehicleMake: true } : undefined,
+    { enabled: canReadBrands },
   )
   const isLoading = brandsLoading || !namespaceReady
 
@@ -78,7 +82,7 @@ export function BrandMultiSelect({
     }
   }
 
-  const isDisabled = disabled || isUpdating
+  const isDisabled = disabled || isUpdating || !canReadBrands
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isDisabled) return
