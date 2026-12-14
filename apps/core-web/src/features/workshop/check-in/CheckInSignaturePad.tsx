@@ -121,12 +121,6 @@ function CheckInAcknowledgement({
   return (
     <>
       <p className="mt-1 text-sm text-muted-foreground">{t('checkIn.review.signatureSimpleEsignNotice')}</p>
-      <p
-        className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
-        data-testid="check-in-signature-legal-placeholder"
-      >
-        {t('checkIn.review.signatureAcknowledgementLegal')}
-      </p>
       <div className="mt-4 flex items-start gap-3">
         <Checkbox
           id="check-in-acknowledged"

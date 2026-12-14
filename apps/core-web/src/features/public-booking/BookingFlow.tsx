@@ -102,6 +102,21 @@ function SlotSection({ flow, profile }: { flow: Flow; profile: PublicBookingProf
   )
 }
 
+function CodeActions({ flow }: { flow: Flow }) {
+  const { t } = useTranslation('workshop')
+  const linkClass = cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-11 justify-start px-0')
+  return (
+    <div className='flex flex-col items-start'>
+      <button type='button' className={linkClass} disabled={flow.busy || flow.resending} onClick={() => void flow.resendCode()}>
+        {flow.resending ? t('publicBooking.resending') : t('publicBooking.resendCode')}
+      </button>
+      <button type='button' className={linkClass} disabled={flow.busy || flow.resending} onClick={flow.changeEmail}>
+        {t('publicBooking.changeEmail')}
+      </button>
+    </div>
+  )
+}
+
 function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
@@ -122,6 +137,13 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
             onChange={(event) => flow.setCode(event.target.value.replace(/\D/g, ''))}
           />
         </div>
+        <p className='text-sm text-muted-foreground'>{t('publicBooking.codeSpamHint')}</p>
+        {flow.resent && (
+          <p role='status' className='text-sm text-muted-foreground' data-testid='booking-code-resent'>
+            {t('publicBooking.resendDone')}
+          </p>
+        )}
+        <CodeActions flow={flow} />
         {flow.slotStart && (
           <p className='text-sm font-medium'>
             {t('publicBooking.chosen', {

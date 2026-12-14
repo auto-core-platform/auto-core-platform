@@ -58,6 +58,35 @@ describe('purchase order document layout (AUT-1568)', () => {
     expect(html).toContain('Liefertermin: nach Vereinbarung');
   });
 
+  it('prints a dash for a line without purchase price and leaves it out of the total (AUT-2327)', () => {
+    const doc = buildPurchaseOrderDocumentData(
+      {
+        order_number: 'PO-1',
+        createdAt: new Date('2026-03-02T10:00:00Z'),
+        site: null,
+        vendor: { name: 'Mahle', email: null, customer_number: null },
+        delivery_date: null,
+        items: [
+          {
+            catalog_item_id: 'c1',
+            quantity: 2,
+            unit_cost: 5,
+            catalog_item: { sku: 'A', name: 'A', unit: 'pcs' },
+          },
+          {
+            catalog_item_id: 'c2',
+            quantity: 1,
+            unit_cost: null,
+            catalog_item: { sku: 'B', name: 'B', unit: 'pcs' },
+          },
+        ],
+      } as unknown as Parameters<typeof buildPurchaseOrderDocumentData>[0],
+      new Map(),
+    );
+    expect(doc.lines[1]).toMatchObject({ unitCost: '–', lineTotal: '–' });
+    expect(doc.total).toBe(doc.lines[0].lineTotal);
+  });
+
   it.each([
     ['de', new Date('2027-01-15T00:00:00Z'), 'Liefertermin: 15.1.2027'],
     ['en', new Date('2027-01-15T00:00:00Z'), 'Delivery date: 15/01/2027'],

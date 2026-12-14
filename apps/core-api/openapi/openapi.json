@@ -29769,6 +29769,48 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}/requests/{requestId}/resend-code": {
+      "post": {
+        "description": "The old code stops working. At most once per minute and 3 times per request.",
+        "operationId": "OnlineBookingPublicController_resendCode",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "A new code was sent."
+          },
+          "404": {
+            "description": "Unknown slug or online booking off."
+          },
+          "410": {
+            "description": "Request expired."
+          },
+          "429": {
+            "description": "Too soon, or the resend limit is reached."
+          }
+        },
+        "summary": "Send a new confirmation code",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -34003,15 +34045,14 @@
           },
           "unitCost": {
             "type": "number",
-            "description": "Unit cost",
+            "description": "Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.",
             "example": 10.5,
             "minimum": 0
           }
         },
         "required": [
           "catalogItemId",
-          "quantity",
-          "unitCost"
+          "quantity"
         ]
       },
       "CreatePurchaseOrderDto": {
@@ -34299,7 +34340,9 @@
           },
           "unit_cost": {
             "type": "string",
-            "example": "12.50"
+            "nullable": true,
+            "example": "12.50",
+            "description": "Purchase price per unit; null while no price is known."
           },
           "job_reservation": {
             "nullable": true,
@@ -34863,6 +34906,7 @@
           },
           "unit_cost": {
             "type": "string",
+            "nullable": true,
             "example": "17.00"
           },
           "purchase_order": {
@@ -35327,7 +35371,9 @@
             "type": "number"
           },
           "lastUnitCost": {
-            "type": "number"
+            "type": "number",
+            "nullable": true,
+            "description": "Order unit cost; null while the order line has no price."
           },
           "unit": {
             "type": "string",
@@ -49715,6 +49761,10 @@
             "format": "date",
             "description": "Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future."
           },
+          "effective_at": {
+            "type": "string",
+            "description": "Site-local \"now\" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. Approximation: the elapsed share of the start-to-end span scales net hours, breaks and leave are spread evenly."
+          },
           "timezone": {
             "type": "string"
           },
@@ -49756,6 +49806,7 @@
           "from",
           "to",
           "effective_to",
+          "effective_at",
           "timezone",
           "groupBy",
           "unassigned_mechanic_count",

@@ -171,29 +171,34 @@ function InventoryLedgerDialogs({
   )
 }
 
-/** Receive dialog state, optionally opened and prefilled by a deep link (`?receive=1&quantity=N`); the link params are consumed once. */
+/**
+ * Receive dialog state lives in the URL (`?receive=1&quantity=N`, set by the credit-note link), so a remount during
+ * in-app navigation cannot lose it. The params leave the URL when the dialog closes.
+ */
 function useReceiveDeepLink() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [initial] = React.useState(() => ({
-    open: searchParams.get('receive') === '1',
-    quantity: searchParams.get('quantity') ?? undefined,
-  }))
-  const [receiveOpen, setReceiveOpen] = React.useState(initial.open)
-  const [receiveQuantity, setReceiveQuantity] = React.useState(initial.quantity)
+  const [manualOpen, setManualOpen] = React.useState(false)
+  const linkOpen = searchParams.get('receive') === '1'
+  const receiveQuantity = linkOpen ? (searchParams.get('quantity') ?? undefined) : undefined
 
-  React.useEffect(() => {
-    if (!searchParams.has('receive') && !searchParams.has('quantity')) return
-    const next = new URLSearchParams(searchParams)
-    next.delete('receive')
-    next.delete('quantity')
-    setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams])
-
-  const changeReceiveOpen = (open: boolean) => {
-    setReceiveOpen(open)
-    if (!open) setReceiveQuantity(undefined)
-  }
-  return { receiveOpen, setReceiveOpen: changeReceiveOpen, receiveQuantity }
+  const setReceiveOpen = React.useCallback(
+    (open: boolean) => {
+      setManualOpen(open)
+      if (open) return
+      setSearchParams(
+        (prev) => {
+          if (!prev.has('receive') && !prev.has('quantity')) return prev
+          const next = new URLSearchParams(prev)
+          next.delete('receive')
+          next.delete('quantity')
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+  return { receiveOpen: linkOpen || manualOpen, setReceiveOpen, receiveQuantity }
 }
 
 function useInventoryLedgerData(itemId: string) {

@@ -134,7 +134,7 @@ interface StageReservationParams {
   reservation: ReceiptReservation;
   quantity: Decimal;
   quantityReceived: Decimal;
-  unitCost: Decimal;
+  unitCost: Decimal | null;
   toteId: string;
 }
 
@@ -540,7 +540,8 @@ export class PurchaseReceiptService {
           reservation,
           quantity: validatedItem.quantity,
           quantityReceived: validatedItem.quantityReceived,
-          unitCost: new Decimal(poItem.unit_cost),
+          unitCost:
+            poItem.unit_cost === null ? null : new Decimal(poItem.unit_cost),
           toteId,
         });
         affectedTaskIds.add(
@@ -623,7 +624,10 @@ export class PurchaseReceiptService {
       status: nextStatus,
       location_id: params.toteId,
     };
-    if (new Decimal(params.reservation.quantity_received).eq(0)) {
+    if (
+      params.unitCost !== null &&
+      new Decimal(params.reservation.quantity_received).eq(0)
+    ) {
       data.tote_cost_basis = params.unitCost;
     }
 

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import * as React from 'react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
@@ -123,7 +124,39 @@ describe('InventoryLedgerPage', () => {
     renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+  })
+
+  it('removes the link params once the dialog is closed, so going back does not reopen it', async () => {
+    renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?sku=DEMO-SKU$/)
+  })
+
+  it('keeps the prefilled dialog open when the page is mounted a second time', () => {
+    function Remountable() {
+      const [mount, setMount] = React.useState(0)
+      return (
+        <>
+          <button type="button" onClick={() => setMount((n) => n + 1)}>
+            remount
+          </button>
+          <InventoryLedgerPage key={mount} />
+        </>
+      )
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/inventory/item-1/ledger?receive=1&quantity=2']}>
+          <Routes>
+            <Route path="/inventory/:itemId/ledger" element={<Remountable />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'remount', hidden: true }))
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
   })
 
   it.each([

@@ -4,7 +4,7 @@ export type BankSuggestionConfidence = 'SURE' | 'CHECK' | 'WEAK'
 
 export type BankSuggestionAssessment = {
   confidence: BankSuggestionConfidence
-  /** Reference text names an invoice number other than the suggested one. */
+  /** Reference text names other invoice numbers but not the suggested one. */
   hasReferenceConflict: boolean
 }
 
@@ -17,18 +17,24 @@ function hasReason(suggestion: BankSuggestion, code: string): boolean {
 /**
  * A token only conflicts when it has the same number prefix as the suggested invoice
  * (e.g. RE-); other documents (work order, vehicle sale, ...) use their own prefixes.
+ * Naming the suggested invoice too is no conflict: literally, or (`ownNamed`) in any spelling
+ * the backend accepted (INVOICE_NO_IN_REFERENCE, e.g. "RE 2026 0021").
  */
 export function findOtherInvoiceNumber(
   referenceText: string | null | undefined,
   invoiceNumber: string,
+  ownNamed = false,
 ): string | null {
+  if (ownNamed) return null
   const ownPrefix = new RegExp(DOCUMENT_NUMBER_PATTERN.source, 'iu').exec(invoiceNumber)?.[1]
   if (!ownPrefix) return null
   const own = invoiceNumber.toLowerCase()
-  const other = Array.from(referenceText?.matchAll(DOCUMENT_NUMBER_PATTERN) ?? []).find(
-    ([number, prefix]) =>
-      number.toLowerCase() !== own && prefix.toUpperCase() === ownPrefix.toUpperCase(),
+  const samePrefix = Array.from(referenceText?.matchAll(DOCUMENT_NUMBER_PATTERN) ?? []).filter(
+    ([, prefix]) => prefix.toUpperCase() === ownPrefix.toUpperCase(),
   )
+  // The suggested invoice is named too: other numbers are additional, not contradicting.
+  if (samePrefix.some(([number]) => number.toLowerCase() === own)) return null
+  const other = samePrefix[0]
   return other?.[0] ?? null
 }
 
@@ -36,7 +42,11 @@ export function assessBankSuggestion(
   suggestion: BankSuggestion,
   referenceText: string | null | undefined,
 ): BankSuggestionAssessment {
-  const hasReferenceConflict = findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber) !== null
+  const hasReferenceConflict = findOtherInvoiceNumber(
+      referenceText,
+      suggestion.invoiceNumber,
+      hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE'),
+    ) !== null
   if (hasReferenceConflict) return { confidence: 'WEAK', hasReferenceConflict }
   if (hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE')) return { confidence: 'SURE', hasReferenceConflict }
   const supported = hasReason(suggestion, 'NAME_SIMILAR') || hasReason(suggestion, 'IBAN_SEEN_BEFORE')

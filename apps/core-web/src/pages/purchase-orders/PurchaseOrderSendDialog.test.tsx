@@ -21,6 +21,7 @@ const po = {
   id: 'po-1',
   order_number: 'PO-2026-0006',
   vendor: { id: 'v1', name: 'Beispiel Teilehandel', email: 'sales@teilehandel.example' },
+  items: [{ id: 'i1', unit_cost: '12.50' }],
 } as unknown as PurchaseOrder
 
 describe('PurchaseOrderSendDialog (AUT-1568)', () => {
@@ -44,6 +45,21 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     render(
       <PurchaseOrderSendDialog open onOpenChange={onOpenChange} po={po} beforeSend={beforeSend} onMarkOnly={onMarkOnly} />,
     )
+
+  it('warns about lines without purchase price but still allows sending', async () => {
+    const unpriced = { ...po, items: [{ id: 'i1', unit_cost: '12.50' }, { id: 'i2', unit_cost: null }] } as unknown as PurchaseOrder
+    render(
+      <PurchaseOrderSendDialog open onOpenChange={onOpenChange} po={unpriced} beforeSend={beforeSend} onMarkOnly={onMarkOnly} />,
+    )
+    expect(screen.getByTestId('po-missing-cost-send')).toHaveTextContent('1 Position ohne EK')
+    fireEvent.click(screen.getByRole('button', { name: copy.submit }))
+    await waitFor(() => expect(sendAsync).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows no price warning when every line is priced', () => {
+    renderDialog()
+    expect(screen.queryByTestId('po-missing-cost-send')).not.toBeInTheDocument()
+  })
 
   it('prefills the vendor e-mail and sends to it', async () => {
     renderDialog()

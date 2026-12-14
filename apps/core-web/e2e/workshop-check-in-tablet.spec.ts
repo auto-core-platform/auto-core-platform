@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'ws-check-in-tablet-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000000557'
@@ -206,6 +207,13 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-review')).toBeVisible()
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
+    // AUT-2438: step 3 shows the confirmation line, never a developer placeholder.
+    await expect(page.getByText(deWorkshop.checkIn.review.signatureAcknowledgementLabel)).toBeVisible()
+    await expect(page.getByTestId('check-in-step-review')).not.toContainText(/TODO\(|Platzhalter/)
+    await testInfo.attach(`aut-2438-check-in-step3-confirmation-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     const signatureMediaId = 'media-signature-1'
     let failNextComplete = true
@@ -354,3 +362,73 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
   })
 })
 }
+
+test.describe('AUT-2438: workshop check-in step 3 in English at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('shows the English confirmation line without placeholder text', async ({ page }, testInfo) => {
+    await page.addInitScript((siteId) => {
+      window.localStorage.setItem('e2e-active-site-id', siteId)
+      window.localStorage.setItem('acp:ui-language', 'en')
+    }, E2E_SITE_ID)
+
+    const order = createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: 'WO-2026-1017',
+      status: 'INTAKE',
+      odometer: 88000,
+      fuel_level: 60,
+    })
+    const checkIn = {
+      id: CHECK_IN_ID,
+      workshop_order_id: ORDER_ID,
+      status: 'DRAFT',
+      revision: 1,
+      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      damage_markers_json: [] as unknown[],
+      items_left: '',
+      key_count: 0,
+      warning_lights: [] as string[],
+      odometer: 88000,
+      fuel_level: 60,
+      inspection_id: null,
+      content_sha256: null,
+      completed_at: null,
+      pdf_sha256: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkIn) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/inspection`), (route) =>
+      route.fulfill({ status: 404 }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+    await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+    await page.getByTestId('check-in-next').click()
+    await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
+    await page.getByTestId('check-in-next').click()
+
+    const review = page.getByTestId('check-in-step-review')
+    await expect(review).toBeVisible()
+    const label = review.getByText(enWorkshop.checkIn.review.signatureAcknowledgementLabel)
+    await expect(label).toBeVisible()
+    await expect(review).not.toContainText(/TODO\(|Placeholder|Platzhalter/i)
+    await expect(
+      page.getByRole('checkbox', { name: enWorkshop.checkIn.review.signatureAcknowledgementAria, exact: true }),
+    ).toBeVisible()
+    await label.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2438-check-in-step3-confirmation-en-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

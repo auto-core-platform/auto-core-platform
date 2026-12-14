@@ -31,12 +31,12 @@ export function UnitCostCell({
     inputRef.current?.select();
   }, [isEditing]);
 
-  const label =
-    item.unit_cost === null || item.unit_cost === undefined
-      ? t("placeholders.missing", { ns: "common" })
-      : formatCurrency(item.unit_cost);
+  const costMissing = item.unit_cost === null || item.unit_cost === undefined;
+  const label = costMissing ? t("purchaseOrders.detail.unitCostMissing") : formatCurrency(item.unit_cost);
 
-  if (!editable) return <span>{label}</span>;
+  const labelClass = costMissing ? "font-medium text-warning" : undefined;
+
+  if (!editable) return <span className={labelClass}>{label}</span>;
 
   if (item.quantity_received > 0) {
     return (
@@ -106,7 +106,7 @@ export function UnitCostCell({
         settled.current = false;
         setDraft(item.unit_cost == null ? "" : String(Number(item.unit_cost)).replace(".", ","));
       }}
-      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end hover:text-primary"
+      className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end hover:text-primary ${labelClass ?? ""}`}
     >
       {label}
     </button>

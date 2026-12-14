@@ -120,7 +120,7 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
 
   for (const item of unbilledItems) {
     const existing = grouped.get(item.purchaseOrderId)
-    const pendingAmount = item.quantityPending * item.lastUnitCost
+    const pendingAmount = item.quantityPending * (item.lastUnitCost ?? 0)
 
     if (existing) {
       existing.lineCount += 1
@@ -167,7 +167,7 @@ export function summarizeReceiptInBill(
   }
 }
 
-function parseOrderUnitCost(value: string | undefined): number | undefined {
+function parseOrderUnitCost(value: string | null | undefined): number | undefined {
   if (value == null) return undefined
   const parsed = parseFloat(value)
   return Number.isFinite(parsed) ? parsed : undefined
@@ -244,9 +244,14 @@ export function hasOverDelivery(lines: BillLine[]): boolean {
   return lines.some((line) => getOverDelivery(line) !== null)
 }
 
-/** A manually added line without a purchase cost must be filled in before saving. */
+/** A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt). */
+export function isUnitCostRequired(line: Pick<BillLine, 'source' | 'orderUnitCost'>): boolean {
+  return line.source === 'manual' || line.orderUnitCost === undefined
+}
+
+/** A line that needs a price but has none must be filled in before saving. */
 export function hasMissingUnitCost(lines: BillLine[]): boolean {
-  return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
+  return lines.some((line) => isUnitCostRequired(line) && !(line.unitCost > 0))
 }
 
 /** Purchase cost (EK) of an inventory item; 0 = unknown (never fall back to the retail price). */

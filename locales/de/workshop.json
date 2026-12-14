@@ -1281,6 +1281,8 @@
     "soldHours": "Fakturierte Stunden",
     "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "asOfYesterday": "Stand: bis gestern ({{date}})",
+    "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
     "reportLink": "Zum Werkstatt-Bericht"
@@ -2687,7 +2689,6 @@
       "signatureSectionAria": "Kundenunterschrift",
       "signatureTitle": "Kundenunterschrift",
       "signatureSimpleEsignNotice": "Einfache elektronische Signatur nur als Nachweis — keine qualifizierte elektronische Signatur (QES).",
-      "signatureAcknowledgementLegal": "TODO(legal-review): Platzhalter-Bestätigungstext. Vor Kundenfreigabe durch Rechtsberatung freigeben.",
       "signatureAcknowledgementLabel": "Ich bestätige, dass die oben dokumentierten Angaben zum Fahrzeugzustand und zu den übergebenen Gegenständen gemeinsam aufgenommen wurden. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
       "signatureAcknowledgementAria": "Bestätigungsfeld",
       "signedByName": "Name der unterzeichnenden Person",
@@ -2969,6 +2970,11 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "codeSpamHint": "Keine Mail? Spam-Ordner prüfen.",
+    "resendCode": "Code erneut senden",
+    "resending": "Wird gesendet …",
+    "resendDone": "Neuer Code gesendet.",
+    "changeEmail": "E-Mail-Adresse ändern",
     "callAria": "{{phone}} anrufen",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",

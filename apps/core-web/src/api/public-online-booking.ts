@@ -50,6 +50,7 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
     }
     throw new PublicBookingError(response.status, typeof payload.code === 'string' ? payload.code : null)
   }
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
@@ -102,5 +103,12 @@ export function verifyBookingRequest(
 ): Promise<PublicBookingHold> {
   return postJson(bookingUrl(slug, `/requests/${encodeURIComponent(requestId)}/verify`), body, {
     'Idempotency-Key': idempotencyKey,
+  })
+}
+
+export async function resendBookingCode(slug: string, requestId: string): Promise<void> {
+  await request<void>(bookingUrl(slug, `/requests/${encodeURIComponent(requestId)}/resend-code`), {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
   })
 }

@@ -13,7 +13,7 @@ export interface PaginatedPurchaseOrderResult {
 export type PurchaseOrderItemInput = {
   catalogItemId: string;
   quantity: number;
-  unitCost: number;
+  unitCost?: number;
 };
 
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -106,7 +106,7 @@ export class PurchaseService {
 
   async addItemsToPurchaseOrder(
     orderId: string,
-    items: { catalogItemId: string; quantity: number; unitCost: number }[],
+    items: { catalogItemId: string; quantity: number; unitCost?: number }[],
   ) {
     const [tenantId, siteId] = await this.getScope();
     return helpers.executeAddItemsToPurchaseOrder(
