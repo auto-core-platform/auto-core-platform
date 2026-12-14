@@ -57,7 +57,8 @@ describe('handlePickFailure', () => {
 
   it('names a coded conflict instead of blaming another user', () => {
     setup(apiError(409, { code: 'WORKSHOP_PICK_TOTE_MISMATCH', message: 'x' }))
-    expect(toast.error).not.toHaveBeenCalledWith('conflict')
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith('Auftrag nutzt andere Box.')
   })
 
   it('blames another user only for the real version conflict', () => {

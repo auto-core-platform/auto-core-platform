@@ -123,7 +123,7 @@ export const CANONICAL_EN_MESSAGES = {
   EXPORT_RANGE_REVERSED: 'To is before From.',
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: 'The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).',
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
-  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: "{{itemNo}}: {{open}} open, {{requested}} entered.",
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: "{{itemNo}}: {{requested}} entered, max. {{open}} open.",
   WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
   WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",
   WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",

@@ -33,17 +33,20 @@ export function getTotalOpenQuantity(lines: WorkshopPickDrawerLine[]): number {
   return lines.reduce((sum, line) => sum + line.openQuantity, 0)
 }
 
-/** Row error for a quantity above the open one; `available` offers the open quantity when it is whole and > 0. */
+const toThousandths = (value: number) => Math.round(value * 1000)
+
+/** Row error for a quantity above the open one (compared at the 3 decimals a pick allows); `available` offers the whole units still open, like the server. */
 function overOpenLineError(
   line: WorkshopPickDrawerLine,
   quantity: number,
   text: (values: { itemNo: string; requested: string; open: string }) => string,
 ) {
-  if (quantity <= line.openQuantity) return null
-  const open = line.openQuantity
+  if (toThousandths(quantity) <= toThousandths(line.openQuantity)) return null
+  const open = toThousandths(line.openQuantity) / 1000
+  const whole = Math.floor(open)
   return {
     lineId: line.workshopTaskLineItemId,
-    available: open > 0 && Number.isInteger(open) ? open : null,
+    available: whole > 0 ? whole : null,
     text: text({ itemNo: line.itemNo, requested: formatQuantity(quantity), open: formatQuantity(open) }),
   }
 }

@@ -260,7 +260,6 @@ describe('WorkshopOrderPickDrawer', () => {
     )
   })
 
-  // AUT-2045: one tote per open order; the free tote is preselected and an occupied one is marked.
   // AUT-2306: more than open is stopped in the row before the request, with the part number and both quantities.
   it('marks the row and sends nothing when more than the open quantity is entered', async () => {
     await changeUiLanguage('de')
@@ -287,6 +286,7 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(input).toHaveValue(2)
   })
 
+  // AUT-2045: one tote per open order; the free tote is preselected and an occupied one is marked.
   describe('staging tote occupancy', () => {
     const totes = {
       totes: [
