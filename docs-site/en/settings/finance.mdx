@@ -71,13 +71,15 @@ The preview reads **Next invoice: …**. The default prefix `RE-{YYYY}-` becomes
   </Accordion>
 </AccordionGroup>
 
+## Post stocktake
+
+For **OWNER** and **ADMIN**, **Fiscal control** also shows **Post stocktake** with **Four-eyes principle**. Hint: *Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.* Only **OWNER** can tick the box. When it is ticked, posting your own completed count shows **Cannot post: a second person must post a count completed by you.**
+
 ## Export Readiness
 
 Export Readiness is a page in the sidebar, not a tab on this screen. Open it before you run an accounting export. For one legal entity and one period, it shows which invoices, credit notes, purchase bills and **Stock adjustment** rows can go out, and which are held back with the reason for each.
 
 **OWNER**, **ADMIN** and **ACCOUNTING** see the link. Other roles do not.
-
-Under **Fiscal control** there is also **Post stocktake** with **Four-eyes principle**. Hint: *Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.* When the switch is on, posting your own completed count shows **Cannot post: a second person must post a count completed by you.**
 
 <Steps>
   <Step title="Open Export Readiness">
@@ -90,7 +92,7 @@ Under **Fiscal control** there is also **Post stocktake** with **Four-eyes princ
     **Exportable** counts documents with no blocking reason. **Blocked** counts documents with at least one. **Period** reads **Closed** when the lock date covers the period end.
   </Step>
   <Step title="Open a blocked document">
-    Click its row. The invoice or credit note opens, so you can fix the cause there.
+    Click its row. The invoice, credit note or purchase bill opens, so you can fix the cause there.
   </Step>
 </Steps>
 
