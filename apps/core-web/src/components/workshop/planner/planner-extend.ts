@@ -16,5 +16,13 @@ export const EXTENDABLE_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS']
 
 /** Whether a day card carries the extend trigger (its 44px corner is kept free of card text). */
 export function hasExtendTrigger(booking: Pick<PlannerBooking, 'occupancyKind' | 'status'>): boolean {
-  return booking.occupancyKind === 'BOOKING' && EXTENDABLE_STATUSES.includes(booking.status)
+  return booking.occupancyKind !== 'UNSCHEDULED_ON_FLOOR' && EXTENDABLE_STATUSES.includes(booking.status)
+}
+
+/**
+ * Where an extension starts: the planned end of a booking. An overdue order on the floor carries the closing time
+ * as its card end, so it starts from now (its planned end has passed) instead.
+ */
+export function extendBaseIso(booking: Pick<PlannerBooking, 'occupancyKind' | 'scheduledEndAt'>, now: Date = new Date()): string {
+  return booking.occupancyKind === 'OVERDUE_ON_FLOOR' ? now.toISOString() : booking.scheduledEndAt
 }

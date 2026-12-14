@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
-import { BellRing, Clock, TriangleAlert, UserX } from 'lucide-react'
+import { BellRing, Hourglass, TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
@@ -114,7 +114,7 @@ function OverdueMarker({ booking, timezone }: { booking: PlannerBooking; timezon
   const date = formatIsoDateOnly(formatIsoDateTimeInZone(booking.overdueSince, timezone)?.slice(0, 10))
   return (
     <p data-testid="planner-booking-overdue" className="flex max-w-full items-center gap-1 font-medium text-warning">
-      <Clock className="size-3 shrink-0" aria-hidden />
+      <Hourglass className="size-3 shrink-0" aria-hidden />
       <span className="truncate">{t('planner.grid.overdueSince', { date })}</span>
     </p>
   )
