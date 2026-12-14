@@ -45,6 +45,7 @@ describe('PurchaseReceiptService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
+      createMany: jest.fn(),
     },
     purchaseReceipt: {
       create: jest.fn(),
@@ -232,12 +233,18 @@ describe('PurchaseReceiptService', () => {
 
     it('creates warehouse and general bin if the site has none', async () => {
       const createdWarehouse = { ...warehouse, id: 'wh-created' };
-      const createdBin = { ...generalBin, id: 'bin-created' };
+      const createdBin = {
+        ...generalBin,
+        id: 'bin-created',
+        parent_id: 'wh-created',
+      };
       mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([]);
-      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(null);
-      mockPrismaService.storageLocation.create
-        .mockResolvedValueOnce(createdWarehouse)
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(createdBin);
+      mockPrismaService.storageLocation.create.mockResolvedValueOnce(
+        createdWarehouse,
+      );
 
       const result = await service.resolveWarehouseAndGeneralBin(
         mockPrismaService as any,
@@ -249,10 +256,112 @@ describe('PurchaseReceiptService', () => {
         warehouse: createdWarehouse,
         generalBin: createdBin,
       });
-      expect(mockPrismaService.storageLocation.create).toHaveBeenCalledTimes(2);
+      expect(mockPrismaService.storageLocation.create).toHaveBeenCalledTimes(1);
+      expect(
+        mockPrismaService.storageLocation.createMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ skipDuplicates: true }),
+      );
       expect(
         mockPrismaService.storageLocation.create.mock.calls[0][0].data.site_id,
       ).toBe('site-b');
+    });
+
+    it('reuses the bin with code <warehouse>-GEN even when it was renamed', async () => {
+      const renamed = { ...generalBin, name: 'Allgemeines Fach' };
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(
+        renamed,
+      );
+
+      const result = await service.resolveWarehouseAndGeneralBin(
+        mockPrismaService as any,
+        'tenant-1',
+        'site-b',
+      );
+
+      expect(result.generalBin).toBe(renamed);
+      expect(
+        mockPrismaService.storageLocation.findFirst,
+      ).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          site_id: warehouse.site_id,
+          code: `${warehouse.code}-GEN`,
+        },
+      });
+      expect(
+        mockPrismaService.storageLocation.createMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('answers RECEIPT_GENERAL_BIN_CONFLICT when the code belongs to another location', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce({
+        ...generalBin,
+        parent_id: 'other-parent',
+      });
+
+      await expect(
+        service.resolveWarehouseAndGeneralBin(
+          mockPrismaService as any,
+          'tenant-1',
+          'site-b',
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'RECEIPT_GENERAL_BIN_CONFLICT' },
+        status: 409,
+      });
+      expect(
+        mockPrismaService.storageLocation.createMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('uses the winner when a concurrent receipt created the bin first (duplicate skipped)', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(generalBin);
+      mockPrismaService.storageLocation.createMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      const result = await service.resolveWarehouseAndGeneralBin(
+        mockPrismaService as any,
+        'tenant-1',
+        'site-b',
+      );
+
+      expect(result.generalBin).toBe(generalBin);
+    });
+
+    it('answers RECEIPT_GENERAL_BIN_CONFLICT when the skipped duplicate is a foreign location', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...generalBin, type: 'zone' });
+      mockPrismaService.storageLocation.createMany.mockResolvedValueOnce({
+        count: 0,
+      });
+
+      await expect(
+        service.resolveWarehouseAndGeneralBin(
+          mockPrismaService as any,
+          'tenant-1',
+          'site-b',
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'RECEIPT_GENERAL_BIN_CONFLICT' },
+        status: 409,
+      });
     });
 
     it('rejects two warehouses at one site without a choice and never guesses', async () => {
@@ -278,7 +387,7 @@ describe('PurchaseReceiptService', () => {
       const parts = { ...warehouse, id: 'wh-parts', code: 'WH-VIE-01' };
       mockPrismaService.storageLocation.findFirst
         .mockResolvedValueOnce(parts)
-        .mockResolvedValueOnce(generalBin);
+        .mockResolvedValueOnce({ ...generalBin, parent_id: 'wh-parts' });
 
       const result = await service.resolveWarehouseAndGeneralBin(
         mockPrismaService as any,

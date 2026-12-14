@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { LeaveRequest } from '@/api/hr'
-import { StatusBadge } from '@/components/status/StatusBadge'
+import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { statusClassMap } from '@/components/status/status-class-map'
 import { cn } from '@/lib/utils'
@@ -36,6 +36,15 @@ export type TeamLeaveCellProps = {
   onBookedCellClick: (booking: LeaveRequest) => void
 }
 
+/** Open requests are hatched, confirmed bookings solid. */
+const REQUESTED_HATCH =
+  'bg-[repeating-linear-gradient(135deg,transparent_0_4px,hsl(var(--info)/0.25)_4px_8px)]'
+
+function useBookingStatusLabel(booking: LeaveRequest): string {
+  const { t } = useTranslation('hr')
+  return booking.status === 'REQUESTED' ? t('leave.status.REQUESTED') : formatStatusLabel(booking.status)
+}
+
 type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
   booking: LeaveRequest
   bar: { span: number }
@@ -44,19 +53,21 @@ type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employe
 function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBookedCellClick }: TeamLeaveBookingBarProps) {
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
+  const statusLabel = useBookingStatusLabel(booking)
   return (
     <button
       type='button'
       data-testid={`leave-cell-${employeeId}-${date}`}
       data-booking-bar='true'
+      data-status={booking.status}
       className={cn(
         'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        statusClassMap.BOOKED,
+        booking.status === 'REQUESTED' ? [statusClassMap.REQUESTED, REQUESTED_HATCH] : statusClassMap.BOOKED,
       )}
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
-        status: formatStatusLabel('BOOKED'),
+        status: statusLabel,
       })}
       title={booking.note || holidayName || t('leave.grid.bookedLeave')}
       onClick={() => onBookedCellClick(booking)}
@@ -67,7 +78,7 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
           className='pointer-events-none absolute left-0 top-1/2 z-[1] -translate-y-1/2 truncate px-1 text-xs font-medium'
           style={{ width: `${bar.span * 100}%` }}
         >
-          {formatStatusLabel('BOOKED')}
+          {statusLabel}
         </span>
       )}
     </button>
@@ -81,20 +92,22 @@ type TeamLeaveBadgeCellProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employee
 function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCellClick }: TeamLeaveBadgeCellProps) {
   const { t } = useTranslation('hr')
   const { date, holidayName, longDate } = day
+  const statusLabel = useBookingStatusLabel(booking)
   return (
     <button
       type='button'
       data-testid={`leave-cell-${employeeId}-${date}`}
+      data-status={booking.status}
       className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
-        status: formatStatusLabel('BOOKED'),
+        status: statusLabel,
       })}
       title={booking.note || holidayName || t('leave.grid.bookedLeave')}
       onClick={() => onBookedCellClick(booking)}
     >
-      <StatusBadge status='BOOKED' className='px-1 py-0.5 text-xs' />
+      <LeaveStatusBadge status={booking.status} className='px-1 py-0.5 text-xs' />
     </button>
   )
 }

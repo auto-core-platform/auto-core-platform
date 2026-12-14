@@ -86,3 +86,12 @@ ACP Accounting decided (decisions 6/7/9, delegated by Dejan) that `FINALIZED` in
 3. [BR-1](https://linear.app/auto-core-platform/issue/AUT-1002) implements account ownership, permissions, the tenant switch, and import. [BR-2](https://linear.app/auto-core-platform/issue/AUT-1003) implements suggestions, settlement, undo, follow-up, and reconciliation export. [BR-3](https://linear.app/auto-core-platform/issue/AUT-1004) implements the review and accounting workflows, including keyboard confirmation for the reviewed split. This ADR supersedes the initial owner-only switch and single-invoice assumptions in those tickets.
 
 The implementation must prove tenant and legal-entity isolation, duplicate-import protection, atomic allocation and undo, and export replay. A human confirmation is required for every allocation. Use synthetic fixtures and refer to the pilot deployment as the pilot customer.
+
+## Amendment (2026-12-14) — Role `ACCOUNTING` runs the reconciliation
+
+Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-1328): the role `ACCOUNTING`, which did not exist when this ADR was written, is the accountant the ADR names. It gets `bank_reconciliation.read`, `.import` and `.manage`, so accounting can import, review, confirm, ignore and undo without tenant-admin rights.
+
+- **One role set.** `ADMINS_ACCOUNTING` in the operation table, the service check (`assertBankReconciliationRole`) and `loadBankAccess` (`BANK_RECONCILIATION_ROLES`) use the same roles `OWNER`, `ADMIN`, `ACCOUNTING`. Menu, page and API agree.
+- **Scope.** The role `ACCOUNTING` has tenant-wide operating scope, like admins, including import for every receiving account. This replaces the grant and legal-entity model above until custom roles (ADR-0034) exist. Every query stays bound to `tenant_id`; the site checks in `loadBankAccess` apply to suggestions, candidates, confirm and undo.
+- **Settings switch.** Who may switch the reconciliation on in the finance settings is unchanged.
+- **No access.** With the flag on and without `bank_reconciliation.read`, the route shows the no-access state instead of "page not found". With the flag off it stays "page not found".

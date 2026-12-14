@@ -77,6 +77,8 @@ describe('Bank Reconciliation Import (e2e)', () => {
   let legalEntityAId: string;
   let ownerHeaderA: string;
   let salesHeaderA: string;
+  let accountingHeaderA: string;
+  let techHeaderA: string;
   let ownerHeaderB: string;
 
   const receivingIbanA = 'AT611904300234573201';
@@ -115,6 +117,18 @@ describe('Bank Reconciliation Import (e2e)', () => {
       authService,
       tenantA,
       'SALES',
+    );
+    accountingHeaderA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'ACCOUNTING',
+    );
+    techHeaderA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'TECH',
     );
     ownerHeaderB = `Bearer ${createTestAuthToken(authService, tenantB)}`;
 
@@ -244,6 +258,19 @@ describe('Bank Reconciliation Import (e2e)', () => {
     await request(app.getHttpServer())
       .get('/api/bank-reconciliation/transactions')
       .set('Authorization', salesHeaderA)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/transactions')
+      .set('Authorization', techHeaderA)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/transactions')
+      .set('Authorization', accountingHeaderA)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', techHeaderA)
+      .attach('file', Buffer.from('<x/>'), 'x.xml')
       .expect(403);
 
     const [invoiceCountBefore, paymentCountBefore] = await runWithTenantContext(
@@ -682,5 +709,41 @@ describe('Bank Reconciliation Import (e2e)', () => {
         process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET = previousSecret;
       }
     }
+  });
+
+  it('lets ACCOUNTING import a statement (AUT-1328)', async () => {
+    await runWithTenantContext(tenantAId, async () => {
+      await prismaA.financeSettings.update({
+        where: { tenant_id: tenantAId },
+        data: { bank_reconciliation_enabled: true },
+      });
+    });
+    const accountingImport = await request(app.getHttpServer())
+      .post('/api/bank-reconciliation/imports')
+      .set('Authorization', accountingHeaderA)
+      .attach(
+        'file',
+        buildCamt053Fixture({
+          receivingIban: 'AT61 1904 3002 3457 3201',
+          statementId: 'STMT-A-ACCOUNTING',
+          entries: [
+            {
+              amount: '10.00',
+              currency: 'EUR',
+              cdtDbtInd: 'DBIT',
+              bookingDate: new Date(Date.now() - 86_400_000)
+                .toISOString()
+                .slice(0, 10),
+              bankRef: 'BANK-REF-A-ACCOUNTING',
+            },
+          ],
+        }),
+        'camt053-accounting.xml',
+      )
+      .expect(200);
+    expect(accountingImport.body).toMatchObject({
+      receivingIban: receivingIbanA,
+      importedCount: 1,
+    });
   });
 });

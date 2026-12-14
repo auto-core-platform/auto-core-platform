@@ -9,6 +9,7 @@ const LEGACY_OPEN_ITEMS_API = '/api/finance/legacy-open-items'
 
 export type LegacyOpenItem = components['schemas']['LegacyOpenItemResponseDto']
 export type LegacyOpenItemList = components['schemas']['LegacyOpenItemListResponseDto']
+export type LegacyOpenItemOverdueFlag = components['schemas']['LegacyOpenItemOverdueFlagDto']
 export type LegacyOpenItemCustomerSummary = components['schemas']['LegacyOpenItemCustomerSummaryDto']
 
 export interface LegacyOpenItemFilter {
@@ -23,6 +24,7 @@ export const LEGACY_OPEN_ITEMS_PAGE_SIZE = 50
 export const legacyOpenItemKeys = {
   all: ['legacy-open-items'] as const,
   list: (filter: LegacyOpenItemFilter, page: number) => [...legacyOpenItemKeys.all, 'list', filter, page] as const,
+  overdueFlag: (customerId: string) => [...legacyOpenItemKeys.all, 'overdue-flag', customerId] as const,
   summary: (customerId: string) => [...legacyOpenItemKeys.all, 'summary', customerId] as const,
 }
 
@@ -65,6 +67,22 @@ export function useLegacyOpenItemCustomerSummary(customerId: string, enabled: bo
         await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
       }
       return response.json() as Promise<LegacyOpenItemCustomerSummary>
+    },
+  })
+}
+
+/** Amount-free "has overdue legacy items" hint for roles that may not read the items. */
+export function useLegacyOpenItemOverdueFlag(customerId: string, enabled: boolean) {
+  return useQuery<LegacyOpenItemOverdueFlag>({
+    queryKey: legacyOpenItemKeys.overdueFlag(customerId),
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/customers/${customerId}/overdue-flag`)
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
+      }
+      return response.json() as Promise<LegacyOpenItemOverdueFlag>
     },
   })
 }

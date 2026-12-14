@@ -618,30 +618,34 @@ describe('Legacy open item import (e2e)', () => {
     await get(`?search=${'x'.repeat(101)}`).expect(400);
   });
 
-  it('is limited to admins and accountants and isolated per tenant', async () => {
-    await importSnapshot(SNAPSHOT());
-    const salesUid = `e2e-sales-${suite.tenant.tenantId}`;
-    const salesEmail = `${salesUid}@example.com`;
+  async function tokenForRole(role: 'SALES' | 'TECH') {
+    const uid = `e2e-${role.toLowerCase()}-${suite.tenant.tenantId}`;
+    const email = `${uid}@example.com`;
     await suite.basePrisma.user.create({
       data: {
-        firebaseUid: salesUid,
-        email: salesEmail,
+        firebaseUid: uid,
+        email,
         active_tenant_id: suite.tenant.tenantId,
         memberships: {
           create: {
             tenant_id: suite.tenant.tenantId,
-            role: 'SALES',
+            role,
             is_active: true,
           },
         },
       },
     });
-    const sales = createTestAuthToken(suite.app.get(AuthService), {
+    return createTestAuthToken(suite.app.get(AuthService), {
       tenantId: suite.tenant.tenantId,
-      firebaseUid: salesUid,
-      email: salesEmail,
-      role: 'SALES',
+      firebaseUid: uid,
+      email,
+      role,
     });
+  }
+
+  it('is limited to admins and accountants and isolated per tenant', async () => {
+    await importSnapshot(SNAPSHOT());
+    const sales = await tokenForRole('SALES');
     await get('', sales).expect(403);
     await get('/export', sales).expect(403);
     await get(`/customers/${customerIds.C001}/summary`, sales).expect(403);
@@ -649,5 +653,49 @@ describe('Legacy open item import (e2e)', () => {
     const other = (await get('', suite.otherToken).expect(200)).body;
     expect(other.items).toEqual([]);
     expect(other.totals.remaining_amount).toBe('0.00');
+  });
+
+  describe('overdue flag (amount-free)', () => {
+    const flagPath = (customerId: string) =>
+      `/customers/${customerId}/overdue-flag`;
+
+    it('gives SALES only the flag, and TECH nothing', async () => {
+      await importSnapshot(SNAPSHOT());
+      const sales = await tokenForRole('SALES');
+      const tech = await tokenForRole('TECH');
+      for (const token of [undefined, sales]) {
+        const body = (
+          await get(flagPath(customerIds.C001), token).expect(200)
+        ).body;
+        expect(body).toEqual({
+          customer_id: customerIds.C001,
+          has_overdue: true,
+        });
+      }
+      await get(flagPath(customerIds.C001), tech).expect(403);
+    });
+
+    it('is false for items that are not overdue or settled, and in another tenant', async () => {
+      await importSnapshot([
+        ...SNAPSHOT(),
+        item({
+          external_id: 'OI005',
+          doc_no: 'OLD-SETTLED',
+          original_amount: '50.00',
+          remaining_amount: '0.00',
+          customer_external_id: 'C002',
+        }),
+      ]);
+      const sales = await tokenForRole('SALES');
+      // C002 has only an item due in the future and a settled overdue one.
+      expect(
+        (await get(flagPath(customerIds.C002), sales).expect(200)).body,
+      ).toEqual({ customer_id: customerIds.C002, has_overdue: false });
+      expect(
+        (
+          await get(flagPath(customerIds.C001), suite.otherToken).expect(200)
+        ).body,
+      ).toEqual({ customer_id: customerIds.C001, has_overdue: false });
+    });
   });
 });

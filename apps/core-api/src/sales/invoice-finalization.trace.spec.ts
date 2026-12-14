@@ -4,6 +4,7 @@ import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import type { StockMoveService } from '../inventory/stock-move.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 function asyncMock() {
   return jest.fn<(args: unknown) => Promise<unknown>>();
@@ -57,6 +58,8 @@ describe('InvoiceFinalizationService span', () => {
 
   const tx = {
     $queryRaw: jest.fn(async () => []),
+    ...invoiceNumberTableMocks(),
+    financeSettings: { updateMany: jest.fn() },
     invoiceSequence: { upsert: jest.fn(async () => ({ current: 1 })) },
     inventoryStock: {
       findMany: jest.fn(async () => []),

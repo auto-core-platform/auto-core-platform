@@ -414,6 +414,9 @@ describe('SettlementService', () => {
           financeSettings: {
             findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
           },
+          legalEntityFinanceSettings: {
+            findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+          },
           invoice: {
             findFirstOrThrow: jest.fn().mockResolvedValue({
               total_gross: '120.00',
@@ -642,6 +645,9 @@ describe('SettlementService', () => {
         callback({
           $queryRaw: jest.fn().mockResolvedValue([]),
           financeSettings: {
+            findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+          },
+          legalEntityFinanceSettings: {
             findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
           },
           invoice: { findFirstOrThrow: jest.fn().mockResolvedValue(txInvoice) },

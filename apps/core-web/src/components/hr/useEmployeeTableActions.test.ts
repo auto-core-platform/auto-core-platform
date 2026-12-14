@@ -585,6 +585,66 @@ describe('useEmployeeTableActions handleDeactivate', () => {
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
   })
 
+  it.each([
+    ['all orders come back', 3, 'Florian', deHr.employees.toast.activatedRestored_other.replace('{{count}}', '3')],
+    [
+      'names count and new mechanic for orders that moved on',
+      1,
+      'Florian',
+      deHr.employees.toast.activatedKept_other.replace('{{count}}', '2').replace('{{name}}', 'Florian'),
+    ],
+    [
+      'stays generic without the mechanic name',
+      1,
+      undefined,
+      deHr.employees.toast.activatedKeptOther_other.replace('{{count}}', '2'),
+    ],
+  ])('undo of a handover: %s', async (_label, restoredOrderCount, name, expected) => {
+    vi.mocked(toast.success).mockClear()
+    const orderIds = ['o1', 'o2', 'o3']
+    const mutateAsync = vi
+      .fn()
+      .mockResolvedValueOnce({ reassignedOrderIds: orderIds })
+      .mockResolvedValueOnce({ restoredOrderCount })
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', 'emp-2', name)
+    })
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+    })
+
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'emp-1',
+      data: { isActive: true, restoreOrderIds: orderIds, restoreFromMechanicId: 'emp-2' },
+    })
+    expect(vi.mocked(toast.success).mock.calls.at(-1)?.[0]).toBe(expected)
+  })
+
+  it('undo of a cleared assignment restores from null', async () => {
+    vi.mocked(toast.success).mockClear()
+    const mutateAsync = vi
+      .fn()
+      .mockResolvedValueOnce({ reassignedOrderIds: ['o1'] })
+      .mockResolvedValueOnce({ restoredOrderCount: 1 })
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', null)
+    })
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+    })
+
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'emp-1',
+      data: { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: null },
+    })
+  })
+
   it('undo after the employee was deleted meanwhile shows an error and does not reactivate', async () => {
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()

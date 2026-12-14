@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531) */
+        get: operations["PurchaseInvoiceController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}": {
         parameters: {
             query?: never;
@@ -2573,6 +2590,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items/customers/{customerId}/overdue-flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerOverdueFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
         parameters: {
             query?: never;
@@ -2647,6 +2680,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_ignore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/accounting-handled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_markHandled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listExports"];
+        put?: never;
+        post: operations["BankReconciliationController_createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_downloadExport"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3516,6 +3597,41 @@ export interface paths {
         /** Read workshop KPIs for a site and date range */
         get: operations["WorkshopKpiReportsController_getWorkshopKpis"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/workshop-kpis/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read workshop KPIs including per-employee rows */
+        get: operations["WorkshopKpiReportsController_getWorkshopKpisByMechanic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/workshop-kpi-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the KPI target values of a site */
+        get: operations["WorkshopKpiTargetsController_getTargets"];
+        /** Set or clear the KPI target values of a site */
+        put: operations["WorkshopKpiTargetsController_updateTargets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6609,6 +6725,75 @@ export interface paths {
         put?: never;
         /** Book leave for an employee (OWNER/ADMIN only) */
         post: operations["HrController_createEmployeeLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leave approval setting of the tenant */
+        get: operations["HrController_getLeaveSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set whether self-booked leave needs approval (OWNER/ADMIN only) */
+        patch: operations["HrController_updateLeaveSettings"];
+        trace?: never;
+    };
+    "/api/hr/leave/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open leave requests (OWNER/ADMIN only) */
+        get: operations["HrController_listPendingLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve an open leave request (OWNER/ADMIN only) */
+        post: operations["HrController_approveLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open leave request with a reason (OWNER/ADMIN only) */
+        post: operations["HrController_rejectLeave"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10510,6 +10695,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        PurchaseInvoiceSummaryBucketDto: {
+            count: number;
+            /** @example 763.20 */
+            amount: string;
+        };
+        PurchaseInvoiceSummaryResponseDto: {
+            open: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+        };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -12292,9 +12487,17 @@ export interface components {
             entity: components["schemas"]["CustomFieldEntity"];
             orderedIds: string[];
         };
+        FinanceLegalEntityOptionDto: {
+            id: string;
+            name: string;
+        };
         FinanceSettingsResponseDto: {
             id: string;
             fiscal_year_start_month: number;
+            /** @description Legal entity whose invoice number series and lock date this response carries. */
+            legal_entity_id: string | null;
+            /** @description Active legal entities to pick from; the picker is shown for two or more. */
+            legal_entities: components["schemas"]["FinanceLegalEntityOptionDto"][];
             lock_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
@@ -12816,6 +13019,10 @@ export interface components {
             net_open_amount: string;
             currency: string;
         };
+        LegacyOpenItemOverdueFlagDto: {
+            customer_id: string;
+            has_overdue: boolean;
+        };
         BankMatchReasonDto: {
             /** @enum {string} */
             code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
@@ -12903,6 +13110,39 @@ export interface components {
             expectedVersion: number;
             reason: string;
         };
+        HandleBankFollowUpDto: {
+            /** @description Required accounting note. */
+            note: string;
+        };
+        BankFollowUpHandledDto: {
+            /** Format: uuid */
+            id: string;
+            accounting_handled_at: string;
+        };
+        CreateBankExportDto: {
+            /** Format: uuid */
+            legal_entity_id: string;
+        };
+        BankExportBatchDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legal_entity_id: string;
+            /** @description Running number per legal entity. */
+            sequence: number;
+            file_name: string;
+            allocation_count: number;
+            reversal_count: number;
+            created_by: string | null;
+            createdAt: string;
+        };
+        BankExportPageMetaDto: {
+            nextCursor: string | null;
+        };
+        ListBankExportBatchesResponseDto: {
+            data: components["schemas"]["BankExportBatchDto"][];
+            meta: components["schemas"]["BankExportPageMetaDto"];
+        };
         BankStatementImportResponseDto: {
             /** Format: uuid */
             importId: string;
@@ -12929,6 +13169,8 @@ export interface components {
             unmatchedOpenAmount: string;
             matchedCount: number;
             ignoredCount: number;
+            /** @description Matched credits with an open remainder not yet handled in accounting (follow-up). */
+            followUpCount: number;
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
@@ -13490,7 +13732,7 @@ export interface components {
              */
             bookedHours: number;
             /**
-             * @description Site-wide available hours that day: open window times the number of active bays.
+             * @description Site-wide available hours that day: net hours of the present mechanics (work schedule minus break and leave), capped by the open window times the active bays. Without any mechanic the open window times the active bays.
              * @example 28.5
              */
             availableHours: number;
@@ -13505,6 +13747,20 @@ export interface components {
              */
             utilizationPercent: number | null;
             holidayName?: string | null;
+            /** @description True on an open day when planned hours exceed the available hours, also when nothing is available (no mechanic works) and utilizationPercent is null. */
+            isOverbooked: boolean;
+            /**
+             * @description Mechanics of the site that day. Null when the site has no mechanics (availability then follows the bays).
+             * @example 3
+             */
+            mechanicCount: number | null;
+            /**
+             * @description Mechanics who work that day (scheduled and not on leave). Null without mechanics.
+             * @example 2
+             */
+            presentMechanicCount: number | null;
+            /** @description Mechanics on booked leave that day. */
+            absentMechanicNames: string[];
         };
         WorkshopCapacityTotalsDto: {
             /** @example 171 */
@@ -14744,6 +15000,18 @@ export interface components {
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
             /** @description Completed, not yet invoiced orders of the site up to the end of the range. */
             unbilled_work: components["schemas"]["WorkshopKpiUnbilledWorkDto"];
+        };
+        WorkshopKpiTargetsResponseDto: {
+            /** Format: uuid */
+            siteId: string;
+            /** @example 85.00 */
+            utilisationTargetPercent: string | null;
+            /** @example 100.00 */
+            productivityTargetPercent: string | null;
+        };
+        UpdateWorkshopKpiTargetsDto: {
+            utilisationTargetPercent?: number | null;
+            productivityTargetPercent?: number | null;
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */
@@ -16767,6 +17035,12 @@ export interface components {
         };
         CreditNoteRemainingLineDto: {
             originalItemId: string;
+            /** @description Original line quantity from the invoice snapshot. */
+            originalQuantity: string;
+            /** @description Original line net (incl. discount shares). */
+            originalNet: string;
+            /** @description Original line VAT from the invoice snapshot. */
+            originalTax: string;
             remainingQuantity: string;
             remainingNet: string;
             remainingTax: string;
@@ -16796,8 +17070,16 @@ export interface components {
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
-            /** @example 1.000 */
-            quantity: string;
+            /**
+             * @description Quantity to credit. Send either quantity or netAmount.
+             * @example 1.000
+             */
+            quantity?: string;
+            /**
+             * @description Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.
+             * @example 200.00
+             */
+            netAmount?: string;
         };
         UpdateCreditNoteDto: {
             expectedVersion: number;
@@ -18151,6 +18433,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Update with reassignOpenOrdersTo: ids of the open orders taken from this employee. */
+            reassignedOrderIds?: string[];
+            /** @description Update with restoreOrderIds: number of orders given back to this employee. */
+            restoredOrderCount?: number;
         };
         EmployeesListMetaDto: {
             total: number;
@@ -18202,6 +18488,13 @@ export interface components {
              * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
              */
             reassignOpenOrdersTo?: string | null;
+            /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
+            restoreOrderIds?: string[];
+            /**
+             * Format: uuid
+             * @description Mechanic the orders were handed to on deactivation (null: they were left unassigned).
+             */
+            restoreFromMechanicId?: string | null;
             sortOrder?: number;
             /**
              * Format: uuid
@@ -18338,11 +18631,12 @@ export interface components {
              */
             endOn: string;
             /** @enum {string} */
-            status: "BOOKED" | "CANCELLED";
+            status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
             /** @example 2850 */
             minutesCharged: number;
             note?: string | null;
             cancelReason?: string | null;
+            rejectReason?: string | null;
             createdByUserId?: string | null;
             employee?: components["schemas"]["LeaveRequestEmployeeDto"];
             /** Format: date-time */
@@ -18359,6 +18653,13 @@ export interface components {
             carryoverMinutes: number;
             /** @example 10025 */
             remainingMinutes: number;
+            /**
+             * @description Minutes of open requests (already deducted from remaining)
+             * @example 0
+             */
+            pendingMinutes: number;
+            /** @description Tenant setting: self-booked leave needs approval */
+            requiresApproval: boolean;
             bookings: components["schemas"]["LeaveRequestResponseDto"][];
         };
         CreateMyLeaveDto: {
@@ -18398,6 +18699,13 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+        };
+        LeaveSettingsDto: {
+            /** @description Self-booked leave needs OWNER/ADMIN approval */
+            requiresApproval: boolean;
+        };
+        RejectLeaveDto: {
+            reason: string;
         };
         CancelLeaveDto: {
             /** @description Optional reason for the cancellation */
@@ -18982,6 +19290,14 @@ export interface components {
             /** @description Count lines to count again. */
             lineIds: string[];
         };
+        InventoryCountPostingDeviationDto: {
+            /** @description Count line the posting books a difference for. */
+            lineId: string;
+            /** @description Difference that is booked (negative = shortage). */
+            difference: string;
+            /** @description Value of the difference at the booking cost. */
+            value: string;
+        };
         InventoryCountPostingPreviewDto: {
             /** @description Lines posting would book an adjustment for. */
             positionCount: number;
@@ -18991,6 +19307,16 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+            /** @description Lines with a surplus (counted above on-hand). */
+            surplusCount: number;
+            /** @description Value of all surpluses (positive). */
+            surplusValue: string;
+            /** @description Lines with a shortage (counted below on-hand). */
+            shortageCount: number;
+            /** @description Value of all shortages (negative). */
+            shortageValue: string;
+            /** @description Up to five lines with the largest absolute value. */
+            topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };
         CancelInventoryCountDto: {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */
@@ -23448,6 +23774,7 @@ export interface operations {
             query: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 order: string;
@@ -23537,6 +23864,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                due?: string;
                 search?: string;
                 status?: string;
                 vendorId?: string;
@@ -23555,6 +23883,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_summary: {
+        parameters: {
+            query?: {
+                search?: string;
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceSummaryResponseDto"];
                 };
             };
         };
@@ -26196,7 +26546,10 @@ export interface operations {
     };
     FinanceController_getSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26215,7 +26568,10 @@ export interface operations {
     };
     FinanceController_updateSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26797,6 +27153,27 @@ export interface operations {
             };
         };
     };
+    LegacyOpenItemController_customerOverdueFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemOverdueFlagDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listSuggestions: {
         parameters: {
             query?: never;
@@ -26916,6 +27293,97 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_markHandled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandleBankFollowUpDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankFollowUpHandledDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listExports: {
+        parameters: {
+            query: {
+                /** @description Sequence of the last batch seen. */
+                cursor?: string;
+                legal_entity_id: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBankExportBatchesResponseDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBankExportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankExportBatchDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     BankReconciliationController_listImports: {
         parameters: {
             query?: {
@@ -26999,6 +27467,8 @@ export interface operations {
                 dateTo?: string;
                 /** @description Only credits (incoming) or only debits (outgoing, skipped on import). */
                 direction?: "CREDIT" | "DEBIT";
+                /** @description Follow-up filter: matched credits with an open remainder not yet handled in accounting. */
+                followUp?: boolean;
                 /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
                 includePartial?: boolean;
                 legal_entity_id?: string;
@@ -28784,6 +29254,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopKpiReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiReportsController_getWorkshopKpisByMechanic: {
+        parameters: {
+            query: {
+                from: string;
+                groupBy?: "mechanic" | "week" | "month";
+                /** @description With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping. */
+                period?: "range" | "week" | "month";
+                siteId: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiTargetsController_getTargets: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiTargetsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiTargetsController_updateTargets: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopKpiTargetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiTargetsResponseDto"];
                 };
             };
         };
@@ -34848,6 +35390,113 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_getLeaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveSettingsDto"];
+                };
+            };
+        };
+    };
+    HrController_updateLeaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveSettingsDto"];
+                };
+            };
+        };
+    };
+    HrController_listPendingLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_approveLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_rejectLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLeaveDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

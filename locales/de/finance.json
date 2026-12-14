@@ -39,7 +39,13 @@
     "lineCountPendingMixed_one": "{{count}} Position",
     "lineCountPendingMixed_other": "{{count}} Positionen",
     "quantityWithUnit": "{{qty}} {{unit}}",
-    "unitShort": { "pcs": "Stk.", "l": "l", "m": "m", "kg": "kg", "set": "Satz" },
+    "unitShort": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
     "stock": "Bestand: {{count}}",
     "notAvailable": "k. A.",
     "unknownItem": "Unbekannte Position",
@@ -212,6 +218,7 @@
       "create": "Gutschrift anlegen"
     },
     "detail": {
+      "priceReduction": "Preisnachlass: {{description}}",
       "loading": "Gutschrift wird geladen…",
       "notFound": "Gutschrift nicht gefunden",
       "creditInfo": "Gutschrift-Info",
@@ -275,14 +282,28 @@
         "partialRequired": "Geben Sie mindestens eine gutgeschriebene Menge für eine Teilgutschrift ein.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
-        "createFailed": "Gutschrift konnte nicht angelegt werden"
+        "createFailed": "Gutschrift konnte nicht angelegt werden",
+        "amountRequired": "Geben Sie für mindestens eine Position einen Nachlass ein.",
+        "fixAmounts": "Korrigieren Sie ungültige Nachlässe, bevor Sie den Entwurf anlegen."
       },
       "lineGross": "Brutto",
-      "previewGross": "Gutschrift ca. {{amount}} brutto"
+      "previewGross": "Gutschrift ca. {{amount}} brutto",
+      "lineItem": "Position",
+      "modeAmount": "Preisnachlass (Betrag oder %)",
+      "amountUnit": "Eingabe",
+      "unitEur": "Betrag (€ netto)",
+      "unitPercent": "Prozent (vom Rest netto)",
+      "noAmountLines": "Keine Position mit offenem Betrag.",
+      "remainingNet": "Rest netto",
+      "discountAmount": "Nachlass netto",
+      "discountPercent": "Nachlass in %"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
-      "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
+      "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten.",
+      "invalidAmount": "Geben Sie einen Wert größer als null ein.",
+      "invalidPercent": "Der Prozentsatz darf höchstens 100 betragen.",
+      "exceedsRemainingAmount": "Der Nachlass darf den Restbetrag ({{remaining}}) nicht überschreiten."
     },
     "quantityInputAria": "Gutschriftenmenge für {{description}}",
     "picker": {
@@ -293,11 +314,15 @@
       "error": "Rechnungen konnten nicht geladen werden",
       "fullyCredited": "Vollständig gutgeschrieben",
       "loadFailed": "Rechnung konnte nicht geladen werden"
-    }
+    },
+    "amountInputAria": "Nachlass für {{description}}"
   },
   "settlement": {
     "title": "Abrechnung",
-    "fiscalOff": "Fiskalische Abrechnung deaktiviert.",
+    "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
+    "adminOnly": "Zahlung durch Kassa/Admin",
+    "fiscalOffNext": "Über Bankabgleich verbuchen",
+    "fiscalOffSettings": "Fiskalisierung aktivieren",
     "outstanding": "Offen: {{amount}}",
     "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",
@@ -525,7 +550,16 @@
       "statusUnpaid": "Offen",
       "statusPartiallyPaid": "Teilweise bezahlt",
       "openAmount": "Offen {{amount}}",
-      "vendorFilterAll": "Alle Lieferanten"
+      "vendorFilterAll": "Alle Lieferanten",
+      "summary": {
+        "title": "Summen",
+        "open": "Offen",
+        "overdue": "Überfällig",
+        "due_soon": "Fällig in 7 Tagen",
+        "count_one": "{{count}} Rechnung",
+        "count_other": "{{count}} Rechnungen",
+        "loadFailed": "Summen konnten nicht geladen werden"
+      }
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
@@ -1155,6 +1189,42 @@
       "loadMore": "Mehr laden",
       "unknownUser": "Unbekannt",
       "account": "Konto {{iban}}"
+    },
+    "accounting": {
+      "open": "Buchhaltung",
+      "title": "Buchhaltung",
+      "exportHeading": "Abgleich-Export",
+      "exportHintLabel": "Hinweis zum Abgleich-Export",
+      "exportHint": "Jeder Export enthält alle neuen Zuordnungen und Rücknahmen seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
+      "account": "Konto {{iban}}",
+      "export": "Abgleich exportieren",
+      "exported": "Export {{number}} erstellt",
+      "exportFailed": "Export konnte nicht erstellt werden.",
+      "downloadFailed": "Datei konnte nicht geladen werden.",
+      "download": "Herunterladen",
+      "downloadAria": "Export {{number}} herunterladen",
+      "batch": "Export {{number}}",
+      "historyEmpty": "Noch kein Export erstellt.",
+      "noAccounts": "Noch kein Konto mit Kontoauszug.",
+      "loadFailed": "Daten konnten nicht geladen werden.",
+      "followUpHeading": "Nacharbeit",
+      "followUpHintLabel": "Hinweis zur Nacharbeit",
+      "followUpHint": "Umsätze mit Rest, der keiner Rechnung zugeordnet ist. Nach Klärung in der Buchhaltung als erledigt markieren; die Notiz ist Pflicht und wird protokolliert. Zuordnungen bleiben unverändert.",
+      "followUpEmpty": "Keine Umsätze in der Nacharbeit.",
+      "remainder": "Rest: {{amount}}",
+      "handled": "In Buchhaltung erledigt",
+      "handledTitle": "In Buchhaltung erledigt",
+      "noteLabel": "Notiz",
+      "notePlaceholder": "Notiz (Pflicht), z. B. Rest als Anzahlung verbucht",
+      "handledConfirm": "Als erledigt markieren",
+      "handledDone": "Als erledigt markiert",
+      "handledFailed": "Konnte nicht als erledigt markiert werden.",
+      "readinessLink": "Zur Exportbereitschaft",
+      "batchAllocations_one": "{{count}} Zuordnung",
+      "batchAllocations_other": "{{count}} Zuordnungen",
+      "batchReversals_one": "{{count}} Rücknahme",
+      "batchReversals_other": "{{count}} Rücknahmen",
+      "loadMore": "Mehr laden"
     }
   },
   "legacyOpenItems": {

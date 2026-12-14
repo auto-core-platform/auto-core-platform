@@ -4,6 +4,8 @@ import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { toAccess } from '@/access/access'
 import {
   overdueDays,
+  differenceTotals,
+  sortLines,
   canEnterCounts,
   counterProgress,
   unfinishedCounters,
@@ -280,5 +282,27 @@ describe('AUT-2119: capped item list note', () => {
 
   it('shows everything when there are few items', () => {
     expect(capListedItems(['a', 'b'])).toEqual({ shown: ['a', 'b'], more: 0 })
+  })
+})
+
+describe('difference totals and value sort (AUT-2125)', () => {
+  const over = line({ id: 'over', countedQty: '90', expectedQtySnapshot: '10', unitCost: '10' })
+  const short = line({ id: 'short', countedQty: '0', expectedQtySnapshot: '80', unitCost: '10' })
+  const small = line({ id: 'small', countedQty: '11', expectedQtySnapshot: '10', unitCost: '1' })
+
+  it('keeps surplus and shortage apart so equal amounts do not net to an invisible zero', () => {
+    const totals = differenceTotals([over, short, small, line({ id: 'same', countedQty: '10' }), line({ id: 'open', countedQty: null })])
+    expect(totals).toEqual({ surplusValue: 801, shortageValue: -800, balance: 1, differenceCount: 3, uncounted: 1 })
+  })
+
+  it('is all zero for no lines', () => {
+    expect(differenceTotals([])).toEqual({ surplusValue: 0, shortageValue: 0, balance: 0, differenceCount: 0, uncounted: 0 })
+  })
+
+  it('sorts by absolute difference value, unvalued and equal lines after, and keeps the server order by default', () => {
+    const unvalued = line({ id: 'unvalued', countedQty: '50', expectedQtySnapshot: '10', unitCost: null })
+    const lines = [small, unvalued, short, over]
+    expect(sortLines(lines, 'value').map((l) => l.id)).toEqual(['short', 'over', 'small', 'unvalued'])
+    expect(sortLines(lines, 'default').map((l) => l.id)).toEqual(['small', 'unvalued', 'short', 'over'])
   })
 })

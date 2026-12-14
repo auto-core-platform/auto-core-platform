@@ -14,6 +14,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 const candidateIds = (body: { data: { invoiceId: string }[] }) =>
   body.data.map(({ invoiceId }) => invoiceId);
@@ -25,6 +26,8 @@ describe('Bank reconciliation matching (e2e)', () => {
   let fixture: Awaited<ReturnType<typeof bankFixture>>;
   let admin: string;
   let sales: string;
+  let accounting: string;
+  let tech: string;
   const path = (id: string) => `/api/bank-reconciliation/transactions/${id}`;
 
   beforeAll(async () => {
@@ -44,6 +47,25 @@ describe('Bank reconciliation matching (e2e)', () => {
       tenant,
       'SALES',
     );
+    accounting = await createMemberBearer(
+      base,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
+    );
+    tech = await createMemberBearer(base, app.get(AuthService), tenant, 'TECH');
+    // Like an admin, an accounting member sees invoices of the sites they belong to.
+    const accountingUser = await base.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-accounting-${tenant.tenantId}` },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: accountingUser.id,
+        site_id: fixture.site.id,
+      },
+    });
     await fixture.enable(true);
   });
 
@@ -130,6 +152,60 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  it('lets ACCOUNTING suggest, search, confirm, undo and ignore, and keeps TECH out (AUT-1328)', async () => {
+    const number = `RE-ROLE-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const invoice = await fixture.invoice(number);
+    const transfer = await fixture.transfer(number);
+    const withAuth = (req: request.Test, header: string) =>
+      req.set('Authorization', header);
+    const get = (url: string, header: string) =>
+      withAuth(request(app.getHttpServer()).get(url), header);
+    const post = (url: string, header: string, body: object) =>
+      withAuth(request(app.getHttpServer()).post(url), header).send(body);
+
+    for (const header of [tech, sales]) {
+      await get(`${path(transfer.id)}/suggestions`, header).expect(403);
+      await get(`${path(transfer.id)}/candidates?q=RE`, header).expect(403);
+      await get('/api/bank-reconciliation/transactions', header).expect(403);
+      await get('/api/bank-reconciliation/transactions/summary', header).expect(
+        403,
+      );
+      await post(`${path(transfer.id)}/confirm`, header, {
+        invoiceId: invoice.id,
+        transactionVersion: 1,
+      }).expect(403);
+    }
+
+    const suggestions = await get(
+      `${path(transfer.id)}/suggestions`,
+      accounting,
+    ).expect(200);
+    expect(candidateIds(suggestions.body)).toContain(invoice.id);
+    await get(`${path(transfer.id)}/candidates?q=RE-ROLE`, accounting).expect(
+      200,
+    );
+    await get('/api/bank-reconciliation/transactions', accounting).expect(200);
+    await get(
+      '/api/bank-reconciliation/transactions/summary',
+      accounting,
+    ).expect(200);
+
+    const confirmed = await post(`${path(transfer.id)}/confirm`, accounting, {
+      invoiceId: invoice.id,
+      transactionVersion: 1,
+    }).expect(200);
+    expect(confirmed.body).toMatchObject({ status: 'MATCHED', version: 2 });
+    const undone = await post(`${path(transfer.id)}/undo`, accounting, {
+      expectedVersion: 2,
+    }).expect(200);
+    expect(undone.body).toMatchObject({ status: 'UNMATCHED', version: 3 });
+    const ignored = await post(`${path(transfer.id)}/ignore`, accounting, {
+      expectedVersion: 3,
+      reason: 'Unrelated transfer',
+    }).expect(200);
+    expect(ignored.body).toMatchObject({ status: 'IGNORED', version: 4 });
+  });
+
   it.each(['confirm', 'undo'] as const)(
     'rejects %s in a closed fiscal period without changing the allocation',
     async (operation) => {
@@ -153,10 +229,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       const previous = await state();
       const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
       const where = { tenant_id: fixture.ownership.tenant_id };
-      await prisma.financeSettings.update({
-        where,
-        data: { lock_date: lockDate },
-      });
+      await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {
         const attempt =
           operation === 'confirm'
@@ -166,10 +239,7 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect(result.body.code).toBe('FISCAL_PERIOD_LOCKED');
         expect(await state()).toEqual(previous);
       } finally {
-        await prisma.financeSettings.update({
-          where,
-          data: { lock_date: null },
-        });
+        await seedTenantLockDate(prisma, where.tenant_id, null);
       }
     },
   );
@@ -482,7 +552,10 @@ describe('Bank reconciliation matching (e2e)', () => {
         action: 'UPDATE',
         actor_type: 'USER',
         actor_email: 'foreign@example.com',
-        after: { event: 'bank_reconciliation.ignore', reason: 'Foreign reason' },
+        after: {
+          event: 'bank_reconciliation.ignore',
+          reason: 'Foreign reason',
+        },
       },
     });
 
@@ -497,7 +570,9 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(ids).not.toContain(foreignCredit.id);
       expect(ids).not.toContain(foreignDebit.id);
       expect(JSON.stringify(response.body)).not.toContain('Foreign reason');
-      expect(JSON.stringify(response.body)).not.toContain('foreign@example.com');
+      expect(JSON.stringify(response.body)).not.toContain(
+        'foreign@example.com',
+      );
     }
     const credits = await request(app.getHttpServer())
       .get(
@@ -697,7 +772,11 @@ describe('Bank reconciliation matching (e2e)', () => {
       };
       expect(row.allocations).toMatchObject([
         { invoice_id: first.id, invoice_number: 'RE-ALLOC-A', amount: '80.00' },
-        { invoice_id: second.id, invoice_number: 'RE-ALLOC-B', amount: '40.00' },
+        {
+          invoice_id: second.id,
+          invoice_number: 'RE-ALLOC-B',
+          amount: '40.00',
+        },
       ]);
       expect(row.allocations[0].confirmed_at).toEqual(expect.any(String));
     });

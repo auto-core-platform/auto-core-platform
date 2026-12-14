@@ -122,7 +122,7 @@ function readPhoneConsentFilter(columnFilters: ColumnFiltersState): 'yes' | 'no'
   return value === 'yes' || value === 'no' ? value : undefined
 }
 
-function formatCustomerName(
+export function formatCustomerName(
   customer: components['schemas']['VehicleResponseDto']['customer'],
 ): string {
   if (!customer) return ''

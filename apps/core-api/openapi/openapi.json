@@ -2442,6 +2442,14 @@
             }
           },
           {
+            "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -2649,6 +2657,14 @@
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
           {
+            "name": "due",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -2694,6 +2710,45 @@
           }
         },
         "summary": "Bounded match count for the incoming bill list (ADR-0035)",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/summary": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_summary",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -7085,7 +7140,17 @@
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -7104,7 +7169,17 @@
       },
       "patch": {
         "operationId": "FinanceController_updateSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -8416,6 +8491,36 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/customers/{customerId}/overdue-flag": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOverdueFlag",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemOverdueFlagDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
       "get": {
         "operationId": "BankReconciliationController_listSuggestions",
@@ -8598,6 +8703,149 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/accounting-handled": {
+      "post": {
+        "operationId": "BankReconciliationController_markHandled",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandleBankFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankFollowUpHandledDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/exports": {
+      "post": {
+        "operationId": "BankReconciliationController_createExport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBankExportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankExportBatchDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      },
+      "get": {
+        "operationId": "BankReconciliationController_listExports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Sequence of the last batch seen.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legal_entity_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBankExportBatchesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/exports/{id}/download": {
+      "get": {
+        "operationId": "BankReconciliationController_downloadExport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
           }
         },
         "tags": [
@@ -8793,6 +9041,15 @@
                 "CREDIT",
                 "DEBIT"
               ]
+            }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "description": "Follow-up filter: matched credits with an open remainder not yet handled in accounting.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -11809,6 +12066,157 @@
           }
         },
         "summary": "Read workshop KPIs for a site and date range",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
+    "/api/reports/workshop-kpis/mechanics": {
+      "get": {
+        "operationId": "WorkshopKpiReportsController_getWorkshopKpisByMechanic",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "mechanic",
+              "type": "string",
+              "enum": [
+                "mechanic",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read workshop KPIs including per-employee rows",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
+    "/api/reports/workshop-kpi-targets": {
+      "get": {
+        "operationId": "WorkshopKpiTargetsController_getTargets",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiTargetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the KPI target values of a site",
+        "tags": [
+          "Workshop reports"
+        ]
+      },
+      "put": {
+        "operationId": "WorkshopKpiTargetsController_updateTargets",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopKpiTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiTargetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or clear the KPI target values of a site",
         "tags": [
           "Workshop reports"
         ]
@@ -22193,6 +22601,155 @@
           }
         },
         "summary": "Get team leave bookings for date range (OWNER/ADMIN/SALES)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/settings": {
+      "get": {
+        "operationId": "HrController_getLeaveSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Leave approval setting of the tenant",
+        "tags": [
+          "HR"
+        ]
+      },
+      "patch": {
+        "operationId": "HrController_updateLeaveSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set whether self-booked leave needs approval (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/pending": {
+      "get": {
+        "operationId": "HrController_listPendingLeave",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open leave requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/approve": {
+      "post": {
+        "operationId": "HrController_approveLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve an open leave request (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/reject": {
+      "post": {
+        "operationId": "HrController_rejectLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open leave request with a reason (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -34362,6 +34919,42 @@
           "createdAt"
         ]
       },
+      "PurchaseInvoiceSummaryBucketDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "amount": {
+            "type": "string",
+            "example": "763.20"
+          }
+        },
+        "required": [
+          "count",
+          "amount"
+        ]
+      },
+      "PurchaseInvoiceSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          },
+          "due_soon": {
+            "$ref": "#/components/schemas/PurchaseInvoiceSummaryBucketDto"
+          }
+        },
+        "required": [
+          "open",
+          "overdue",
+          "due_soon"
+        ]
+      },
       "PurchaseInvoicePaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -40504,6 +41097,21 @@
           "orderedIds"
         ]
       },
+      "FinanceLegalEntityOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "FinanceSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -40512,6 +41120,18 @@
           },
           "fiscal_year_start_month": {
             "type": "number"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Legal entity whose invoice number series and lock date this response carries."
+          },
+          "legal_entities": {
+            "description": "Active legal entities to pick from; the picker is shown for two or more.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceLegalEntityOptionDto"
+            }
           },
           "lock_date": {
             "type": "string",
@@ -40563,6 +41183,8 @@
         "required": [
           "id",
           "fiscal_year_start_month",
+          "legal_entity_id",
+          "legal_entities",
           "next_invoice_number",
           "invoice_prefix",
           "next_sales_order_number",
@@ -42383,6 +43005,21 @@
           "currency"
         ]
       },
+      "LegacyOpenItemOverdueFlagDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "has_overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customer_id",
+          "has_overdue"
+        ]
+      },
       "BankMatchReasonDto": {
         "type": "object",
         "properties": {
@@ -42690,6 +43327,120 @@
           "reason"
         ]
       },
+      "HandleBankFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "Required accounting note."
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "BankFollowUpHandledDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accounting_handled_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "accounting_handled_at"
+        ]
+      },
+      "CreateBankExportDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "legal_entity_id"
+        ]
+      },
+      "BankExportBatchDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "number",
+            "description": "Running number per legal entity."
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "allocation_count": {
+            "type": "number"
+          },
+          "reversal_count": {
+            "type": "number"
+          },
+          "created_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_entity_id",
+          "sequence",
+          "file_name",
+          "allocation_count",
+          "reversal_count",
+          "created_by",
+          "createdAt"
+        ]
+      },
+      "BankExportPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "nextCursor"
+        ]
+      },
+      "ListBankExportBatchesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankExportBatchDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/BankExportPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "BankStatementImportResponseDto": {
         "type": "object",
         "properties": {
@@ -42768,13 +43519,18 @@
           },
           "ignoredCount": {
             "type": "number"
+          },
+          "followUpCount": {
+            "type": "number",
+            "description": "Matched credits with an open remainder not yet handled in accounting (follow-up)."
           }
         },
         "required": [
           "unmatchedCount",
           "unmatchedOpenAmount",
           "matchedCount",
-          "ignoredCount"
+          "ignoredCount",
+          "followUpCount"
         ]
       },
       "BankTransactionStatus": {
@@ -44635,7 +45391,7 @@
           "availableHours": {
             "type": "number",
             "example": 28.5,
-            "description": "Site-wide available hours that day: open window times the number of active bays."
+            "description": "Site-wide available hours that day: net hours of the present mechanics (work schedule minus break and leave), capped by the open window times the active bays. Without any mechanic the open window times the active bays."
           },
           "freeHours": {
             "type": "number",
@@ -44651,6 +45407,29 @@
           "holidayName": {
             "type": "string",
             "nullable": true
+          },
+          "isOverbooked": {
+            "type": "boolean",
+            "description": "True on an open day when planned hours exceed the available hours, also when nothing is available (no mechanic works) and utilizationPercent is null."
+          },
+          "mechanicCount": {
+            "type": "number",
+            "nullable": true,
+            "example": 3,
+            "description": "Mechanics of the site that day. Null when the site has no mechanics (availability then follows the bays)."
+          },
+          "presentMechanicCount": {
+            "type": "number",
+            "nullable": true,
+            "example": 2,
+            "description": "Mechanics who work that day (scheduled and not on leave). Null without mechanics."
+          },
+          "absentMechanicNames": {
+            "description": "Mechanics on booked leave that day.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -44660,7 +45439,11 @@
           "bookedHours",
           "availableHours",
           "freeHours",
-          "utilizationPercent"
+          "utilizationPercent",
+          "isOverbooked",
+          "mechanicCount",
+          "presentMechanicCount",
+          "absentMechanicNames"
         ]
       },
       "WorkshopCapacityTotalsDto": {
@@ -48837,6 +49620,47 @@
           "open_labor_entries",
           "unbilled_work"
         ]
+      },
+      "WorkshopKpiTargetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "utilisationTargetPercent": {
+            "type": "string",
+            "nullable": true,
+            "example": "85.00"
+          },
+          "productivityTargetPercent": {
+            "type": "string",
+            "nullable": true,
+            "example": "100.00"
+          }
+        },
+        "required": [
+          "siteId",
+          "utilisationTargetPercent",
+          "productivityTargetPercent"
+        ]
+      },
+      "UpdateWorkshopKpiTargetsDto": {
+        "type": "object",
+        "properties": {
+          "utilisationTargetPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 200
+          },
+          "productivityTargetPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
       },
       "WorkshopMechanicFindingMediaDto": {
         "type": "object",
@@ -55897,6 +56721,18 @@
           "originalItemId": {
             "type": "string"
           },
+          "originalQuantity": {
+            "type": "string",
+            "description": "Original line quantity from the invoice snapshot."
+          },
+          "originalNet": {
+            "type": "string",
+            "description": "Original line net (incl. discount shares)."
+          },
+          "originalTax": {
+            "type": "string",
+            "description": "Original line VAT from the invoice snapshot."
+          },
           "remainingQuantity": {
             "type": "string"
           },
@@ -55912,6 +56748,9 @@
         },
         "required": [
           "originalItemId",
+          "originalQuantity",
+          "originalNet",
+          "originalTax",
           "remainingQuantity",
           "remainingNet",
           "remainingTax",
@@ -56026,12 +56865,17 @@
           },
           "quantity": {
             "type": "string",
-            "example": "1.000"
+            "example": "1.000",
+            "description": "Quantity to credit. Send either quantity or netAmount."
+          },
+          "netAmount": {
+            "type": "string",
+            "example": "200.00",
+            "description": "Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount."
           }
         },
         "required": [
-          "originalItemId",
-          "quantity"
+          "originalItemId"
         ]
       },
       "UpdateCreditNoteDto": {
@@ -60716,6 +61560,18 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "reassignedOrderIds": {
+            "description": "Update with reassignOpenOrdersTo: ids of the open orders taken from this employee.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restoredOrderCount": {
+            "type": "number",
+            "description": "Update with restoreOrderIds: number of orders given back to this employee."
           }
         },
         "required": [
@@ -60889,6 +61745,20 @@
             "format": "uuid",
             "nullable": true,
             "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
+          },
+          "restoreOrderIds": {
+            "description": "Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restoreFromMechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Mechanic the orders were handed to on deactivation (null: they were left unassigned)."
           },
           "sortOrder": {
             "type": "number",
@@ -61321,7 +62191,9 @@
             "type": "string",
             "enum": [
               "BOOKED",
-              "CANCELLED"
+              "CANCELLED",
+              "REQUESTED",
+              "REJECTED"
             ]
           },
           "minutesCharged": {
@@ -61333,6 +62205,10 @@
             "nullable": true
           },
           "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
             "type": "string",
             "nullable": true
           },
@@ -61382,6 +62258,15 @@
             "type": "number",
             "example": 10025
           },
+          "pendingMinutes": {
+            "type": "number",
+            "example": 0,
+            "description": "Minutes of open requests (already deducted from remaining)"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Tenant setting: self-booked leave needs approval"
+          },
           "bookings": {
             "type": "array",
             "items": {
@@ -61394,6 +62279,8 @@
           "allowanceMinutes",
           "carryoverMinutes",
           "remainingMinutes",
+          "pendingMinutes",
+          "requiresApproval",
           "bookings"
         ]
       },
@@ -61454,6 +62341,31 @@
           "startOn",
           "endOn",
           "employeeId"
+        ]
+      },
+      "LeaveSettingsDto": {
+        "type": "object",
+        "properties": {
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Self-booked leave needs OWNER/ADMIN approval"
+          }
+        },
+        "required": [
+          "requiresApproval"
+        ]
+      },
+      "RejectLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CancelLeaveDto": {
@@ -63287,6 +64199,28 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingDeviationDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Count line the posting books a difference for."
+          },
+          "difference": {
+            "type": "string",
+            "description": "Difference that is booked (negative = shortage)."
+          },
+          "value": {
+            "type": "string",
+            "description": "Value of the difference at the booking cost."
+          }
+        },
+        "required": [
+          "lineId",
+          "difference",
+          "value"
+        ]
+      },
       "InventoryCountPostingPreviewDto": {
         "type": "object",
         "properties": {
@@ -63305,13 +64239,41 @@
           "movementsSinceEffectiveDate": {
             "type": "number",
             "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
+          },
+          "surplusCount": {
+            "type": "number",
+            "description": "Lines with a surplus (counted above on-hand)."
+          },
+          "surplusValue": {
+            "type": "string",
+            "description": "Value of all surpluses (positive)."
+          },
+          "shortageCount": {
+            "type": "number",
+            "description": "Lines with a shortage (counted below on-hand)."
+          },
+          "shortageValue": {
+            "type": "string",
+            "description": "Value of all shortages (negative)."
+          },
+          "topDeviations": {
+            "description": "Up to five lines with the largest absolute value.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingDeviationDto"
+            }
           }
         },
         "required": [
           "positionCount",
           "totalValue",
           "effectiveDate",
-          "movementsSinceEffectiveDate"
+          "movementsSinceEffectiveDate",
+          "surplusCount",
+          "surplusValue",
+          "shortageCount",
+          "shortageValue",
+          "topDeviations"
         ]
       },
       "CancelInventoryCountDto": {

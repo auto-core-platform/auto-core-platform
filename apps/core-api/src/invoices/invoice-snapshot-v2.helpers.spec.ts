@@ -13,6 +13,7 @@ import {
   AT_RECIPIENT_UID_REQUIRED_CODE,
   computeInvoiceDates,
   resolveInvoicePaymentTermsDays,
+  resolveInvoiceLineAllocations,
 } from './invoice-snapshot-v2.helpers.js';
 import { CustomerType, DiscountType, InvoiceTaxMode, Prisma } from '@prisma/client';
 import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
@@ -751,6 +752,46 @@ describe('invoice-snapshot-v2.helpers', () => {
       expect(caught).toBeInstanceOf(UnprocessableEntityException);
       expect((caught as UnprocessableEntityException).getResponse()).toMatchObject({
         code: 'INVOICE_PAYMENT_TERMS_MISSING',
+      });
+    });
+  });
+  describe('resolveInvoiceLineAllocations', () => {
+    it('AUT-2376: names the line and tax rate when the accounting mapping is missing', async () => {
+      const tx = {
+        catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as Prisma.TransactionClient;
+      const invoice = {
+        tax_mode: InvoiceTaxMode.STANDARD,
+        workshop_order_id: null,
+        items: [
+          {
+            id: 'line-1',
+            description: 'BP-1044-AUD',
+            catalog_item_id: null,
+            revenue_group_name: null,
+            tax_rate: new Prisma.Decimal(0),
+          },
+        ],
+      };
+      const profile = { mapping_rules: [], default_debtor_account: '2000' };
+      const seller = { country_iso: 'AT' };
+
+      const error = await resolveInvoiceLineAllocations(
+        tx,
+        'tenant-1',
+        invoice as never,
+        seller as never,
+        profile as never,
+      ).then(
+        () => null,
+        (e: unknown) => e,
+      );
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+        lineNumber: '1',
+        taxRate: '0.00',
       });
     });
   });

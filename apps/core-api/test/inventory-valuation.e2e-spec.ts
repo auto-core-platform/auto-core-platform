@@ -756,7 +756,7 @@ describe('Inventory Valuation (e2e)', () => {
           from: '2026-06-10',
           to: '2026-06-11',
           groupBy: 'month',
-        }),
+        }, { mechanicDetail: true }),
       kpiSite.id,
     );
 
@@ -790,7 +790,7 @@ describe('Inventory Valuation (e2e)', () => {
           from: '2026-06-10',
           to: '2026-06-11',
           groupBy: 'month',
-        }),
+        }, { mechanicDetail: true }),
       kpiSite.id,
     );
 

@@ -22,6 +22,7 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 describe('Legal invoicing credit notes (e2e)', () => {
   let app: INestApplication;
@@ -216,11 +217,12 @@ describe('Legal invoicing credit notes (e2e)', () => {
     creditNoteId: string,
     idempotencyKey: string,
     bearer = `Bearer ${authToken}`,
+    expectedVersion = 1,
   ) {
     return request(app.getHttpServer())
       .post(`/api/credit-notes/${creditNoteId}/finalize`)
       .set('Authorization', bearer)
-      .send({ expectedVersion: 1, idempotencyKey });
+      .send({ expectedVersion, idempotencyKey });
   }
 
   /**
@@ -299,10 +301,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
   }
 
   afterEach(async () => {
-    await tenantPrisma.financeSettings.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: null },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
   });
 
   async function patchInvoiceSnapshotForLowCentLine(invoiceId: string) {
@@ -541,6 +540,86 @@ describe('Legal invoicing credit notes (e2e)', () => {
     }).expect(409);
   });
 
+  it('AUT-1348: amount credit (Kulanz) credits a net amount, keeps the quantity and the rest closes exactly', async () => {
+    const invoice = await finalizeSalesInvoice(3, 33.33);
+    const lineId = invoice.items[0].id;
+
+    const draft = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Kulanz',
+      mode: 'PARTIAL',
+      lines: [{ originalItemId: lineId, netAmount: '10.00' }],
+    }).expect(201);
+    expect(draft.body.totalNet).toBe('10.00');
+    expect(draft.body.items[0].quantity).toBe('0.000');
+    expect(draft.body.items[0].snapshot).toMatchObject({
+      quantity: '1.000',
+      unit_price: '10.00',
+      credit_amount_net: '10.00',
+    });
+    expect(draft.body.items[0].snapshot.description).toMatch(
+      /^Preisnachlass: /,
+    );
+
+    // Updating the reason alone must keep the amount line.
+    const updated = await request(app.getHttpServer())
+      .patch(`/api/credit-notes/${draft.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ expectedVersion: draft.body.version, reason: 'Kulanz Montage' })
+      .expect(200);
+    expect(updated.body.totalNet).toBe('10.00');
+
+    const first = await finalizeCredit(
+      draft.body.id,
+      'amount-1',
+      `Bearer ${authToken}`,
+      updated.body.version,
+    ).expect(201);
+    const remaining = first.body.remainingLines.find(
+      (line: { originalItemId: string }) => line.originalItemId === lineId,
+    );
+    expect(remaining.remainingQuantity).toBe('3.000');
+
+    const rest = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Rest',
+      mode: 'PARTIAL',
+      lines: [{ originalItemId: lineId, quantity: '3.000' }],
+    }).expect(201);
+    const restFinal = await finalizeCredit(rest.body.id, 'amount-2').expect(
+      201,
+    );
+
+    const original = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id },
+    });
+    const originalGross = (original.snapshot as { total_gross: string })
+      .total_gross;
+    expect(
+      (
+        Number(first.body.totalGross) + Number(restFinal.body.totalGross)
+      ).toFixed(2),
+    ).toBe(originalGross);
+  });
+
+  it('AUT-1348: amount credit rejects an amount above the remaining net, a missing kind and both kinds', async () => {
+    const invoice = await finalizeSalesInvoice(1, 50);
+    const lineId = invoice.items[0].id;
+    const draftWith = (line: Record<string, string>) =>
+      createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Kulanz',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: lineId, ...line }],
+      });
+
+    await draftWith({ netAmount: '50.01' }).expect(409);
+    await draftWith({ netAmount: '0.00' }).expect(400);
+    await draftWith({ netAmount: '1,5' }).expect(400);
+    await draftWith({}).expect(400);
+    await draftWith({ netAmount: '5.00', quantity: '1.000' }).expect(400);
+  });
+
   it('LI-08: sequential penny partials never exceed remaining net', async () => {
     const invoice = await finalizeSalesInvoice(10, 0.01);
     const patched = await patchInvoiceSnapshotForLowCentLine(invoice.id);
@@ -645,10 +724,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
     const invoice = await finalizeSalesInvoice();
 
-    await tenantPrisma.financeSettings.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: new Date('2026-09-21T23:59:59.999Z') },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2026-09-21T23:59:59.999Z'));
 
     try {
       const locked = await createDraftCredit(invoice.id, {
@@ -667,20 +743,14 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
       await finalizeCredit(openPeriodDraft.body.id, 'open-period').expect(201);
     } finally {
-      await tenantPrisma.financeSettings.updateMany({
-        where: { tenant_id: tenant.tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
   });
 
   it('AUT-1068: rejects creating a credit note on date-only lock_date (UTC midnight) with FISCAL_PERIOD_LOCKED', async () => {
     const invoice = await finalizeSalesInvoice();
 
-    await tenantPrisma.financeSettings.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: new Date('2026-09-21T00:00:00.000Z') },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2026-09-21T00:00:00.000Z'));
 
     try {
       const locked = await createDraftCredit(invoice.id, {
@@ -691,10 +761,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
       expect(locked.body.code).toBe('FISCAL_PERIOD_LOCKED');
     } finally {
-      await tenantPrisma.financeSettings.updateMany({
-        where: { tenant_id: tenant.tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
   });
 
@@ -1096,6 +1163,122 @@ describe('Legal invoicing credit notes (e2e)', () => {
     expect(unchanged.status).toBe('FINALIZED');
     expect(unchanged.pdf_generated_at).toBeNull();
   });
+
+  it('AUT-1352: an ACCOUNTING member creates, edits, finalizes, prints and voids credit notes', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const bearer = await siteMemberBearer('ACCOUNTING', 'write-happy');
+    const auth = (req: request.Test) => req.set('Authorization', bearer);
+    const spyAutoPdf = jest
+      .spyOn(app.get(CreditNotePdfService), 'requestGenerationAfterFinalize')
+      .mockResolvedValue(undefined);
+    const generated = {
+      creditNoteId: 'pending',
+      bucket: 'e2e-credit-note-pdf',
+      key: 'credit-notes/e2e.pdf',
+      generatedAt: new Date(),
+    };
+    const spyGenerate = jest
+      .spyOn(app.get(CreditNotePdfService), 'generateNow')
+      .mockResolvedValue(generated);
+    try {
+      const draft = await createDraftCredit(
+        invoice.id,
+        { date: '2026-09-22', reason: 'ACCOUNTING creates', mode: 'FULL' },
+        bearer,
+      ).expect(201);
+
+      const edited = await auth(
+        request(app.getHttpServer()).patch(
+          `/api/credit-notes/${draft.body.id}`,
+        ),
+      )
+        .send({ expectedVersion: 1, reason: 'ACCOUNTING edits the reason' })
+        .expect(200);
+      expect(edited.body.reason).toBe('ACCOUNTING edits the reason');
+
+      const finalized = await auth(
+        request(app.getHttpServer()).post(
+          `/api/credit-notes/${draft.body.id}/finalize`,
+        ),
+      )
+        .send({
+          expectedVersion: edited.body.version,
+          idempotencyKey: 'aut1352-accounting-finalize',
+        })
+        .expect(201);
+      expect(finalized.body.status).toBe('FINALIZED');
+
+      await auth(
+        request(app.getHttpServer()).post(
+          `/api/credit-notes/${draft.body.id}/pdf`,
+        ),
+      )
+        .send({})
+        .expect(201);
+      expect(spyGenerate).toHaveBeenCalledTimes(1);
+
+      const second = await finalizeSalesInvoice();
+      const voidDraft = await createDraftCredit(
+        second.id,
+        { date: '2026-09-22', reason: 'ACCOUNTING voids', mode: 'FULL' },
+        bearer,
+      ).expect(201);
+      await auth(
+        request(app.getHttpServer()).post(
+          `/api/credit-notes/${voidDraft.body.id}/void`,
+        ),
+      )
+        .send({ expectedVersion: 1 })
+        .expect(201);
+      const voided = await tenantPrisma.creditNote.findFirstOrThrow({
+        where: { id: voidDraft.body.id },
+        select: { status: true },
+      });
+      expect(voided.status).toBe('VOID');
+    } finally {
+      spyAutoPdf.mockRestore();
+      spyGenerate.mockRestore();
+    }
+  });
+
+  it.each(['create from invoice', 'finalize'] as const)(
+    'AUT-1352: an ACCOUNTING member without site membership is refused %s with 403',
+    async (operation) => {
+      const invoice = await finalizeSalesInvoice();
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Admin draft, ACCOUNTING has no site',
+        mode: 'FULL',
+      }).expect(201);
+      const outsider = await siteMemberBearer(
+        'ACCOUNTING',
+        `no-site-${operation.split(' ').join('-')}`,
+        { withSiteMembership: false },
+      );
+
+      const attempt =
+        operation === 'finalize'
+          ? {
+              path: `/api/credit-notes/${draft.body.id}/finalize`,
+              body: { expectedVersion: 1, idempotencyKey: randomUUID() },
+            }
+          : {
+              path: `/api/invoices/${invoice.id}/credit-notes`,
+              body: { date: '2026-09-23', reason: 'No site', mode: 'FULL' },
+            };
+      await request(app.getHttpServer())
+        .post(attempt.path)
+        .set('Authorization', outsider)
+        .send(attempt.body)
+        .expect(403);
+
+      const untouched = await tenantPrisma.creditNote.findMany({
+        where: { original_invoice_id: invoice.id },
+        select: { id: true, status: true },
+      });
+      expect(untouched).toEqual([{ id: draft.body.id, status: 'DRAFT' }]);
+    },
+  );
 
   async function setFirstSnapshotItem(
     invoiceId: string,
