@@ -42,7 +42,7 @@ const EMAIL_TAKEN = {
     code: 'CUSTOMER_EMAIL_TAKEN',
     message: 'Another customer already uses this email address.',
     existingCustomerId: 'cust-existing',
-    existingCustomerName: 'Petra Pendler',
+    existingCustomerName: 'Max Mustermann',
   },
 };
 
@@ -85,7 +85,7 @@ for (const viewport of [
 
       await test.step('the refused row names the existing customer and links to it', async () => {
         const alert = page.getByRole('alert');
-        await expect(alert).toContainText('Diese E-Mail gehört bereits zu Petra Pendler.');
+        await expect(alert).toContainText('Diese E-Mail gehört bereits zu Max Mustermann.');
         await expect(alert).not.toContainText('PRISMA');
         const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
         await expect(link).toHaveAttribute('href', '/customers/cust-existing');
@@ -131,7 +131,7 @@ for (const viewport of [
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).press('Enter');
 
       const dialog = page.getByRole('dialog');
-      await expect(dialog.getByText('Diese E-Mail gehört bereits zu Petra Pendler.')).toBeVisible();
+      await expect(dialog.getByText('Diese E-Mail gehört bereits zu Max Mustermann.')).toBeVisible();
       const link = dialog.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
       await expect(link).toHaveAttribute('href', '/customers/cust-existing');
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -140,6 +140,34 @@ for (const viewport of [
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-email-taken-dialog-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN the UID is invalid THEN the UID field shows the reason, not the generic toast (AUT-2369)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      await mockCustomers(page, {
+        status: 400,
+        body: { statusCode: 400, code: 'CUSTOMER_VAT_ID_INVALID', message: 'vat_id is not valid', field: 'vat_id' },
+      });
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByRole('combobox', { name: DE_CUSTOMERS.dialog.type }).click();
+      await page.getByRole('option', { name: DE_CUSTOMERS.dialog.company }).click();
+      await page.getByLabel(DE_CUSTOMERS.dialog.companyName).fill('Firma');
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
+      await page.getByLabel(DE_CUSTOMERS.dialog.vatId).fill('123');
+      await page.getByLabel(DE_CUSTOMERS.dialog.companyName).press('Enter');
+
+      const message = page.getByText(/Die UID ist ungültig/);
+      await expect(message).toBeVisible();
+      await expect(page.getByLabel(DE_CUSTOMERS.dialog.vatId)).toHaveValue('123');
+      await expect(page.getByText(DE_CUSTOMERS.dialog.saveFailed)).toHaveCount(0);
+      await message.scrollIntoViewIfNeeded();
+      expect(problems.filter((p) => !p.includes('400'))).toEqual([]);
+      await testInfo.attach(`customer-vat-invalid-dialog-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });

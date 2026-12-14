@@ -238,7 +238,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                             <Input type="email" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.email} />
                                         </FormControl>
                                         <FormMessage />
-                                        {existingCustomer ? (
+                                        {existingCustomer && form.formState.errors.email?.type === 'server' ? (
                                             <Button asChild variant="outline" size="sm" className="min-h-11">
                                                 <Link to={`/customers/${existingCustomer.id}`}>{t('dialog.openExisting')}</Link>
                                             </Button>

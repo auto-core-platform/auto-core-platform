@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -445,6 +446,36 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
   })
 
+  it('drops the existing-customer link when the dialog is closed and reopened', async () => {
+    const taken = Object.assign(new Error('conflict'), {
+      status: 409,
+      data: { statusCode: 409, code: 'CUSTOMER_EMAIL_TAKEN', existingCustomerId: 'c-1', existingCustomerName: 'Max Mustermann' },
+    })
+    mockMutations({ create: vi.fn().mockRejectedValue(taken) })
+
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return (
+        <MemoryRouter>
+          <button onClick={() => setOpen(true)}>reopen</button>
+          <CustomerDialog open={open} onOpenChange={setOpen} />
+        </MemoryRouter>
+      )
+    }
+    render(<Harness />)
+    fillNames()
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.email), { target: { value: 'max@example.at' } })
+    fireEvent.submit(screen.getByLabelText(deCustomers.dialog.email).closest('form') as HTMLFormElement)
+    expect(await screen.findByRole('link', { name: deCustomers.dialog.openExisting })).toBeInTheDocument()
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByText('reopen'))
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deCustomers.dialog.openExisting })).not.toBeInTheDocument()
+  })
+
   it('marks the UID field for CUSTOMER_VAT_ID_INVALID instead of the generic toast', async () => {
     const invalid = Object.assign(new Error('bad'), {
       status: 400,
@@ -454,14 +485,14 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
 
     render(
       <MemoryRouter>
-        <CustomerDialog open={true} onOpenChange={vi.fn()} />
+        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: '123' }} />
       </MemoryRouter>,
     )
-    fireEvent.change(screen.getByLabelText(deCustomers.dialog.type), { target: { value: 'COMPANY' } })
-    fillNames()
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.dialog.checkFields))
+    expect(await screen.findByText(/Die UID ist ungültig/)).toBeInTheDocument()
+    expect(screen.getByLabelText(deCustomers.dialog.vatId)).toHaveValue('123')
+    expect(toast.error).toHaveBeenCalledWith(deCustomers.dialog.checkFields)
     expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
   })
 
