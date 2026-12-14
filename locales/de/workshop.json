@@ -91,6 +91,8 @@
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
     "includeSpare": "Reserverad erfassen",
     "invalidField": "Bitte prüfen Sie diesen Wert.",
+    "treadRequired": "Profiltiefe angeben",
+    "treadNotNumber": "Zahl eingeben, z. B. 6,5",
     "seasonRequired": "Saison wählen",
     "treadMin": "Profiltiefe min. 0 mm",
     "treadMax": "Profiltiefe max. 20 mm",
@@ -721,6 +723,13 @@
       "bayOccupiedTitle": "Arbeitsplatz belegt",
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
       "vehicleNoCustomer": "Kein Kunde verknüpft.",
+      "reason": {
+        "vehicle": "Fahrzeug wählen",
+        "noCustomer": "Fahrzeug braucht einen verknüpften Kunden",
+        "bay": "Arbeitsplatz wählen",
+        "window": "Ende muss nach dem Beginn liegen",
+        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen"
+      },
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
@@ -1129,6 +1138,8 @@
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
+      "reasonFormat": "Zeit als HH:mm eingeben",
+      "reasonLater": "Ende muss später als bisher liegen",
       "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
     },
     "loanerBook": "Ersatzwagen buchen",
@@ -3111,6 +3122,9 @@
     "title": "Ersatzwagen buchen",
     "summary": "{{customer}} · Auftrag {{order}}",
     "freeVehicles": "Freie Wagen",
+    "reason": {
+      "select": "Freien Wagen wählen"
+    },
     "noneFree": "Kein Wagen frei im Zeitraum.",
     "book": "Buchen"
   }

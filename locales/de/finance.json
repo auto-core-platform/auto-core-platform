@@ -480,11 +480,11 @@
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
         "toTote": "→ Auftragskiste {{code}}",
-        "toStock": "→ Lager",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
         "receiveAll": "Alles erhalten",
         "takeRest": "Rest übernehmen",
-        "quantityRequired": "Mindestens eine Menge eintragen",
+        "quantityRequired": "Menge eingeben",
+        "warehouseRequired": "Ziellager wählen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -1364,6 +1364,11 @@
     "noVendors": "Kein Lieferant für diese Marke.",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",
+    "reason": {
+      "vendor": "Lieferant wählen",
+      "cost": "Stückpreis eingeben",
+      "lines": "Position wählen"
+    },
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
     "orderFailed": "Bestellung konnte nicht angelegt werden.",

@@ -10,11 +10,12 @@ import {
   useWorkshopResources,
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
+import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
-import { canSubmitPlannerSheet, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
+import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
   usePlannerScheduledOrder,
   usePlannerSheetLabels,
@@ -27,9 +28,9 @@ import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDura
 import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Sheet,
   SheetContent,
@@ -158,15 +159,16 @@ export function PlannerCreateSheet({
     ignoreOrderId: scheduledOrderId,
   })
 
-  const canSubmit = canSubmitPlannerSheet({
+  const submitReason = plannerSubmitReason({
     orderId: scheduledOrderId,
+    vehicleSelected: Boolean(selectedVehicle),
     customerId: selectedVehicle?.customer?.id,
     bayId,
     startAt,
     endAt,
     bayCollision,
-    pending: createOrder.isPending || isScheduling,
   })
+  const submitPending = createOrder.isPending || isScheduling
 
   async function handleCreate() {
     if (scheduledOrderId) {
@@ -210,17 +212,17 @@ export function PlannerCreateSheet({
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
           </div>
-          <Button className="max-sm:hidden" onClick={handleCreate} disabled={!canSubmit}>
-            {labels.submit}
-          </Button>
+          <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="max-w-44 shrink-0 max-sm:hidden" label={labels.submit}
+            reason={submitReason} pending={submitPending} onClick={handleCreate} />
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
           {!scheduledOrderId && (
           <div className="space-y-2">
-            <Label htmlFor="planner-search">{t('planner.createSheet.searchLabel')}</Label>
+            <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
             <Input
               id="planner-search"
+              aria-required
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('planner.createSheet.searchPlaceholder')}
@@ -262,9 +264,10 @@ export function PlannerCreateSheet({
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="planner-start">{t('planner.createSheet.start')}</Label>
+              <Label htmlFor="planner-start" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.start')}</Label>
               <Input
                 id="planner-start"
+                aria-required
                 type="datetime-local"
                 value={toLocalInputValue(startAt, timezone)}
                 onChange={(event) =>
@@ -273,9 +276,10 @@ export function PlannerCreateSheet({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="planner-end">{t('planner.createSheet.end')}</Label>
+              <Label htmlFor="planner-end" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.end')}</Label>
               <Input
                 id="planner-end"
+                aria-required
                 type="datetime-local"
                 value={toLocalInputValue(endAt, timezone)}
                 onChange={(event) =>
@@ -336,9 +340,8 @@ export function PlannerCreateSheet({
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
-          <Button className="min-h-11" onClick={handleCreate} disabled={!canSubmit}>
-            {labels.submit}
-          </Button>
+          <PlannerSubmitButton id="planner-submit-reason-mobile" wrapperClassName="flex flex-col" className="min-h-11" label={labels.submit}
+            reason={submitReason} pending={submitPending} onClick={handleCreate} />
         </SheetFooter>
       </SheetContent>
     </Sheet>

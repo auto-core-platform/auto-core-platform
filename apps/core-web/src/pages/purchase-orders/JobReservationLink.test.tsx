@@ -30,6 +30,11 @@ describe('receive target', () => {
     expect(receiveTargetOf(item({ ...job, status: 'CANCELLED' }))).toEqual({ kind: 'stock' })
   })
 
+  it('names no target for stock items: the default is not repeated on every row', () => {
+    const { container } = render(<ReceiveTarget item={item(null)} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('warns instead of naming the stock when a live reservation has no tote (the receipt would be rejected)', () => {
     const noTote = item({ ...job, toteId: null, toteCode: null })
     expect(receiveTargetOf(noTote)).toEqual({ kind: 'no-tote' })

@@ -135,7 +135,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   })
 
   const receiveDialogCases = [
-    { name: 'stock', job: null, target: '→ Lager' },
+    { name: 'stock', job: null, target: null },
     { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: 'Keine Auftragskiste – Wareneingang nicht möglich' },
   ]
   for (const { name, job, target } of receiveDialogCases) {
@@ -148,7 +148,8 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await page.setViewportSize(DESKTOP)
       await page.goto('/purchase-orders/po-shortage')
       await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
-      await expect(page.getByTestId('receive-target')).toHaveText(target)
+      if (target) await expect(page.getByTestId('receive-target')).toHaveText(target)
+      else await expect(page.getByTestId('receive-target')).toHaveCount(0)
       await testInfo.attach(`receive-target-${name}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
@@ -163,6 +164,40 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('shortages-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  for (const { width, size } of [{ width: 375, size: PHONE }, { width: 1280, size: DESKTOP }]) {
+    test(`WHEN no vendor is chosen THEN Bestellen is disabled and "Lieferant wählen" stands under it (de-${width})`, async ({ page }, testInfo) => {
+      await mockQueue(page, [shortage])
+      await page.setViewportSize(size)
+      await page.goto('/purchase-orders/shortages')
+      const order = page.getByRole('button', { name: text.order })
+      await expect(order).toBeDisabled()
+      await expect(order).not.toHaveAttribute('title')
+      const reason = page.getByTestId('disabled-reason')
+      await expect(reason).toHaveText(text.reason.vendor)
+      const [orderBox, reasonBox] = [await order.boundingBox(), await reason.boundingBox()]
+      expect(reasonBox!.y).toBeGreaterThanOrEqual(orderBox!.y + orderBox!.height - 1)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`shortages-order-no-vendor-reason-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await pickVendor(page)
+      await expect(order).toBeEnabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await testInfo.attach(`shortages-order-vendor-chosen-no-reason-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
+
+  test('no disabled Bestellen button is ever without a visible reason line', async ({ page }) => {
+    await mockQueue(page, [shortage])
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toBeVisible()
+    await pickVendor(page)
+    await page.getByLabel(DE_FINANCE.columns.unitCost).fill('abc')
+    await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.cost)
   })
 
   test('shows the empty state', async ({ page }, testInfo) => {

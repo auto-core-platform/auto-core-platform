@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Button } from '@/components/ui/button'
 import { DISABLED_REASON_MAX_LENGTH, DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import deCustomers from '../../../../../locales/de/customers.json'
+import deInventory from '../../../../../locales/de/inventory.json'
 import { deWorkshop } from '@/test/de-workshop'
 
 function Action({ reason }: { reason: string | null }) {
@@ -35,6 +37,8 @@ describe('DisabledReason', () => {
       ...Object.values(deWorkshop.orderIntake.reason),
       ...Object.values(deWorkshop.checkIn.complete.reason),
       deWorkshop.mechanic.taskDetail.header.completeBlocked,
+      ...Object.values(deCustomers.dialog.reason),
+      ...Object.values(deInventory.tyreStorage.einlagern.reason),
     ]
     for (const reason of reasons) expect(reason.length).toBeLessThanOrEqual(DISABLED_REASON_MAX_LENGTH)
   })

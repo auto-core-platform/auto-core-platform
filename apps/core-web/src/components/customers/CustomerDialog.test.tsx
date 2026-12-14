@@ -302,7 +302,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect((screen.getByLabelText(deCustomers.dialog.email) as HTMLInputElement).value).toBe('ada@example.test')
     expect(createCustomer).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
-  }) 
+  })
   it('shows no name message before the first submit while a first name is typed', async () => {
     mockMutations({ create: vi.fn() })
     render(
@@ -334,7 +334,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Muster' } })
     await waitFor(() => expect(create).toBeEnabled())
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
-  }) 
+  })
   it('keeps create disabled with the reason for a name made of spaces only', async () => {
     const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
     mockMutations({ create: createCustomer })
@@ -352,7 +352,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(create).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deCustomers.dialog.reason.name)
     expect(createCustomer).not.toHaveBeenCalled()
-  }) 
+  })
   it('refuses a private customer with only a last name: reason shown, nothing sent', async () => {
     const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
     mockMutations({ create: createCustomer })
@@ -369,7 +369,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(create).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deCustomers.dialog.reason.name)
     expect(createCustomer).not.toHaveBeenCalled()
-  }) 
+  })
   it('keeps save disabled with the company reason for a company without a company name', async () => {
     const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockMutations({ update: updateCustomer })
@@ -390,7 +390,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(save).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deCustomers.dialog.reason.company)
     expect(updateCustomer).not.toHaveBeenCalled()
-  }) 
+  })
   it('clears the e-mail of an existing customer with null when the field is emptied', async () => {
     const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockMutations({ update: updateCustomer })

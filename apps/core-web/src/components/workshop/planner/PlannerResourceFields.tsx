@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 type Option = { id: string; name: string }
@@ -26,9 +27,9 @@ export function PlannerResourceFields({
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-2">
-        <Label>{t('planner.createSheet.bay')}</Label>
+        <Label className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.bay')}</Label>
         <Select value={bayId} onValueChange={onBayChange}>
-          <SelectTrigger>
+          <SelectTrigger aria-required>
             <SelectValue placeholder={t('planner.createSheet.selectBay')} />
           </SelectTrigger>
           <SelectContent>

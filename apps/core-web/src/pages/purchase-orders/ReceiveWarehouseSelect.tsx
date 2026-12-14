@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { StorageLocation } from "@/api/locations";
 import { Label } from "@/components/ui/label";
+import { REQUIRED_LABEL_CLASS } from "@/components/ui/required-label";
 import {
   Select,
   SelectContent,
@@ -27,11 +28,11 @@ export function ReceiveWarehouseSelect({
   if (warehouses.length < 2) return null;
   return (
     <div className="grid gap-2 pt-4">
-      <Label htmlFor="receive-warehouse">
+      <Label htmlFor="receive-warehouse" className={REQUIRED_LABEL_CLASS}>
         {t("purchaseOrders.detail.receiveDialog.warehouse")}
       </Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id="receive-warehouse" className="max-sm:min-h-11">
+        <SelectTrigger id="receive-warehouse" aria-required="true" className="max-sm:min-h-11">
           <SelectValue placeholder={t("purchaseOrders.detail.receiveDialog.warehousePlaceholder")} />
         </SelectTrigger>
         <SelectContent>

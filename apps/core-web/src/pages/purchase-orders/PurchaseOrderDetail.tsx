@@ -10,6 +10,7 @@ import {
 import { useLocations } from "@/api/locations";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
+import { DisabledReason, disabledReasonDescribedBy } from "@/components/ui/disabled-reason";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
@@ -60,6 +61,11 @@ import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+
+function receiveBlockedReason(t: TFunction<"finance">, state: { needsWarehouse: boolean; warehouseId: string; hasQuantity: boolean }) {
+  if (state.needsWarehouse && !state.warehouseId) return t("purchaseOrders.detail.receiveDialog.warehouseRequired");
+  return state.hasQuantity ? null : t("purchaseOrders.detail.receiveDialog.quantityRequired");
+}
 
 function usePurchaseOrderActionParams(
   po: PurchaseOrder | undefined,
@@ -277,6 +283,7 @@ function ReceiveGoodsDialog({
   };
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
+  const blockedReason = receiveBlockedReason(t, { needsWarehouse, warehouseId, hasQuantity });
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
   const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
 
@@ -352,7 +359,7 @@ function ReceiveGoodsDialog({
                   {t("purchaseOrders.detail.receiveDialog.receiveNow")}
                 </TableHead>
                 <TableHead className="w-12 sm:w-[140px]">
-                  <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                  <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -386,8 +393,8 @@ function ReceiveGoodsDialog({
                           variant="outline"
                           onClick={() => handleQuantityChange(item.id, remaining)}
                         >
-                          <ListChecksIcon aria-hidden="true" className="size-4 sm:hidden" />
-                          <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                          <ListChecksIcon aria-hidden="true" className="size-4" />
+                          <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                         </ReceiveQuantityButton>
                       </TableCell>
                     </TableRow>
@@ -420,21 +427,20 @@ function ReceiveGoodsDialog({
         />
 
         <DialogFooter>
-          {!hasQuantity ? (
-            <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
-              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
-            </p>
-          ) : null}
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
-          <SubmitButtonPending
-            pending={receiveGoods.isPending}
-            label={t("actions.confirmReceipt")}
-            onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || undecided}
-            className="min-h-11"
-          />
+          <div className="grid gap-1 sm:justify-items-end">
+            <SubmitButtonPending
+              pending={receiveGoods.isPending}
+              label={t("actions.confirmReceipt")}
+              onClick={handleSubmit}
+              disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || undecided}
+              describedBy={disabledReasonDescribedBy("receive-confirm-reason", blockedReason)}
+              className="min-h-11"
+            />
+            <DisabledReason id="receive-confirm-reason" reason={blockedReason} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

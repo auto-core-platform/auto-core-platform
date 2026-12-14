@@ -347,6 +347,7 @@ export function WorkshopOrderIntakeDialog({
   const canSubmit = canSubmitOrder(submitInput)
   const pending = createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending
   const submitDisabled = !canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'
+  // A blocked customer without owner rights is not user-fixable here (needs the owner), so no reason line.
   const submitReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner)
 
   return (

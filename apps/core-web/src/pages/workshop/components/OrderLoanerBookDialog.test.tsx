@@ -90,6 +90,20 @@ describe('OrderLoanerBookDialog', () => {
     expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeDisabled()
   })
 
+  // AUT-2480: a disabled "Buchen" says why as a visible line, never only as title; the line is gone once a car is chosen.
+  it('shows the reason under the disabled book button until a car is chosen', () => {
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    const book = screen.getByRole('button', { name: 'orderLoaner.book' })
+    expect(book).not.toHaveAttribute('title')
+    const reason = screen.getByTestId('disabled-reason')
+    expect(reason.textContent).toBe('orderLoaner.reason.select')
+    expect(book.getAttribute('aria-describedby')).toBe(reason.id)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
   it('renders nothing without a target', () => {
     const { container } = render(<OrderLoanerBookDialog target={null} onClose={vi.fn()} />)
     expect(container.innerHTML).toBe('')

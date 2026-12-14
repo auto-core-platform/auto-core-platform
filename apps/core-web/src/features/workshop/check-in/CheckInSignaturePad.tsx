@@ -1,3 +1,5 @@
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { cn } from '@/lib/utils'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -76,6 +78,8 @@ function clientPoint(
   }
 }
 
+const requiredClass = (readOnly: boolean | undefined) => (readOnly ? undefined : REQUIRED_LABEL_CLASS)
+
 function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange'>) {
   const { t } = useTranslation('workshop')
   return (
@@ -109,8 +113,9 @@ function CheckInAcknowledgement({
           disabled={readOnly}
           onCheckedChange={(value) => onAcknowledgedChange(value === true)}
           aria-label={t('checkIn.review.signatureAcknowledgementAria')}
+          aria-required={!readOnly}
         />
-        <Label htmlFor="check-in-acknowledged" className="text-sm leading-snug">
+        <Label htmlFor="check-in-acknowledged" className={cn('text-sm leading-snug', requiredClass(readOnly))}>
           {t('checkIn.review.signatureAcknowledgementLabel')}
         </Label>
       </div>
@@ -269,12 +274,13 @@ export function CheckInSignaturePad({
       )}
 
       <div className="mt-4 space-y-2">
-        <Label htmlFor="check-in-signed-by-name">{t('checkIn.review.signedByName')}</Label>
+        <Label htmlFor="check-in-signed-by-name" className={requiredClass(readOnly)}>{t('checkIn.review.signedByName')}</Label>
         <Input
           id="check-in-signed-by-name"
           className="min-h-11"
           value={signedByName}
           disabled={readOnly}
+          aria-required={!readOnly}
           maxLength={200}
           onChange={(event) => onSignedByNameChange(event.target.value)}
           autoComplete="name"
@@ -284,7 +290,7 @@ export function CheckInSignaturePad({
 
       <div className="mt-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label>{t('checkIn.review.signatureDrawLabel')}</Label>
+          <Label className={requiredClass(readOnly)}>{t('checkIn.review.signatureDrawLabel')}</Label>
           {!readOnly && (
             <Button
               type="button"

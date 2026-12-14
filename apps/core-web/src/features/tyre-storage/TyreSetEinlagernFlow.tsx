@@ -107,7 +107,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}
               draft={draft} update={update} hydrate={hydrate} vehicles={vehicles} locations={storageLocations}
-              showErrors={showErrors} bin={bin} measurement={measurement.body}
+              showErrors={showErrors} touched={touched} bin={bin} measurement={measurement.body}
               sameSeasonSets={sameSeasonSets} onReuse={onReuse} />
             {measurement.footer}
           </form>

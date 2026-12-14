@@ -118,6 +118,24 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('TyreSetEinlagernFlow', () => {
+  it('marks Saison, Bezeichnung and Regal as required and shows the concrete error at the field once the user edits', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    for (const name of [e.season, e.label]) {
+      expect(screen.getByLabelText(name)).toHaveAttribute('aria-required', 'true')
+      expect(screen.getByText(name, { selector: 'label' })).toHaveClass("after:content-['*']")
+    }
+    expect(screen.getByRole('combobox', { name: e.rack })).toHaveAttribute('aria-required', 'true')
+    expect(document.getElementById('einlagern-season-error')).toBeNull()
+    chooseSeason('WINTER')
+    await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
+    fireEvent.change(screen.getByLabelText(e.label), { target: { value: '' } })
+    expect(screen.getByText(e.errors.label)).toHaveAttribute('id', 'einlagern-label-error')
+    expect(screen.getByText(e.errors.rack)).toBeVisible()
+    expect(screen.getByRole('button', { name: e.submit })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.set)
+  })
+
   it.each([
     ['no customer_storage location', [{ id: 'wh-1', code: 'WH', type: 'warehouse' }], true],
     ['one customer_storage location', [{ id: 'rack-1', code: 'R1', type: 'customer_storage' }], false],

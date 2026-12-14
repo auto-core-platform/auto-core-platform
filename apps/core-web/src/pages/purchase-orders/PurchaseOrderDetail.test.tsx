@@ -1280,6 +1280,20 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(receiveMutate.mock.calls[0][0].items[0]).not.toHaveProperty('overDelivery')
     })
 
+    it('says "Menge eingeben" under the disabled confirm button and shows no reason once a quantity is entered', () => {
+      const dialog = openDialog()
+      expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
+      expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeEnabled()
+      expect(dialog.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+    })
+
+    it('shows "Rest übernehmen" once as column header, not as text in every row', () => {
+      const dialog = openDialog()
+      expect(dialog.getAllByText(detail.receiveDialog.takeRest, { selector: ':not(.sr-only)' })).toHaveLength(1)
+    })
+
     it('blocks the receipt while the warehouses are still loading', () => {
       asMock(locationsApi.useLocations).mockReturnValue({ data: undefined, isLoading: true })
       const dialog = openDialog()
@@ -1313,6 +1327,19 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(confirm).toBeDisabled()
         fireEvent.click(confirm)
         expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('marks the target warehouse as required and says "Ziellager wählen" under the confirm button', () => {
+        const dialog = openDialog()
+        const label = dialog.getByText(detail.receiveDialog.warehouse)
+        expect(label.className).toContain("after:content-['*']")
+        expect(dialog.getByRole('combobox')).toHaveAttribute('aria-required', 'true')
+        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+        const reason = dialog.getByTestId('disabled-reason')
+        expect(reason).toHaveTextContent(detail.receiveDialog.warehouseRequired)
+        expect(confirm).toHaveAttribute('aria-describedby', reason.id)
+        expect(confirm).not.toHaveAttribute('title')
       })
 
       it('sends the chosen warehouse with the receipt', async () => {

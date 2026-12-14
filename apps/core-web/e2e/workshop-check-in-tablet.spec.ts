@@ -8,13 +8,10 @@ const ORDER_ID = 'ws-check-in-tablet-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000000557'
 const E2E_SITE_ID = 'e2e-site-1'
 
-test.use({
-  viewport: { width: 834, height: 1194 },
-  isMobile: true,
-  hasTouch: true,
-})
+for (const width of [375, 834, 1280]) {
+test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
+  test.use({ viewport: { width, height: width === 375 ? 812 : 1194 }, isMobile: width < 1000, hasTouch: true })
 
-test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
   }, testInfo) => {
@@ -244,7 +241,11 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await expect(complete).not.toHaveAttribute('title')
     await complete.click({ force: true })
     await expect(page.getByText(deWorkshop.checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED)).toHaveCount(0)
-    await testInfo.attach('check-in-complete-disabled-reason-de-834', {
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await expect(page.getByTestId('check-in-signed-by-name')).toHaveAttribute('aria-required', 'true')
+    await expect(page.locator('label[for="check-in-signed-by-name"]')).toHaveClass(/after:content/)
+    await expect(page.locator('label[for="check-in-acknowledged"]')).toHaveClass(/after:content/)
+    await testInfo.attach(`check-in-complete-disabled-reason-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
@@ -261,7 +262,8 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await page.mouse.up()
     await expect(complete).toBeEnabled()
     await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
-    await testInfo.attach('check-in-complete-enabled-de-834', {
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
@@ -321,3 +323,4 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
   })
 })
+}

@@ -33,8 +33,9 @@ async function openIntake(page: Page, search: unknown) {
   await new AutoCorePage(page, '').navigate('/workshop/intake')
 }
 
-test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+for (const width of [375, 1280]) {
+test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
+  test.use({ viewport: { width, height: width === 375 ? 812 : 900 } })
 
   test('Schnellanlage opens the shared dialog on the new vehicle tab with a new customer', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
@@ -45,7 +46,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await expect(dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabNewVehicle })).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.getByPlaceholder(deWorkshop.orderIntake.firstName, { exact: true })).toBeVisible()
     expect(problems, 'console, page and network errors').toEqual([])
-    await testInfo.attach('intake-page-shared-dialog-new-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`intake-page-shared-dialog-new-vehicle-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     // AUT-2480: a private customer needs first AND last name; the missing one is named under the button.
     const oi = deWorkshop.orderIntake
@@ -61,12 +62,12 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.names)
     await expect(create).not.toHaveAttribute('title')
     await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
-    await testInfo.attach('quick-intake-last-name-missing-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`quick-intake-last-name-missing-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByPlaceholder(oi.lastName, { exact: true }).fill('Customer')
     await expect(create).toBeEnabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
-    await testInfo.attach('quick-intake-both-names-enabled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`quick-intake-both-names-enabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('Annehmen preselects the vehicle in the shared dialog', async ({ page }, testInfo) => {
@@ -79,7 +80,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await expect(dialog.getByText('Anna Muster').first()).toBeVisible()
     await expect(dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder })).toBeDisabled()
     expect(problems, 'console, page and network errors').toEqual([])
-    await testInfo.attach('intake-page-shared-dialog-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`intake-page-shared-dialog-vehicle-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     // AUT-2480: km and fuel carry the required marker and the reason is visible under the button.
     const oi = deWorkshop.orderIntake
@@ -89,12 +90,12 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.fuel)
     await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
-    await testInfo.attach('intake-disabled-reason-fuel-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`intake-disabled-reason-fuel-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
     await expect(create).toBeEnabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
-    await testInfo.attach('intake-enabled-no-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`intake-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('a blocked customer needs the owner override with a reason before the order is created', async ({ page }, testInfo) => {
@@ -130,7 +131,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await reason.fill('Barzahlung vereinbart')
     await expect(reason).toBeInViewport()
     await expect(create).toBeEnabled()
-    await testInfo.attach('intake-blocked-customer-override-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`intake-blocked-customer-override-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     await create.click()
 
     await expect.poll(() => bodies.length).toBe(1)
@@ -138,6 +139,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     expect(problems.filter((problem) => !/wo-block/.test(problem)), 'console, page and network errors').toEqual([])
   })
 })
+}
 
 test.describe('AUT-1965: Tastaturfluss der Annahme', () => {
   test.use({ viewport: { width: 375, height: 812 } })

@@ -91,6 +91,8 @@
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
+    "treadRequired": "Enter tread depth",
+    "treadNotNumber": "Enter a number, e.g. 6.5",
     "seasonRequired": "Choose season",
     "treadMin": "Tread depth min. 0 mm",
     "treadMax": "Tread depth max. 20 mm",
@@ -721,6 +723,13 @@
       "bayOccupiedTitle": "Bay occupied",
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
       "vehicleNoCustomer": "No customer linked.",
+      "reason": {
+        "vehicle": "Choose a vehicle",
+        "noCustomer": "Vehicle needs a linked customer",
+        "bay": "Choose a bay",
+        "window": "End must be after the start",
+        "collision": "Bay is taken: choose another time"
+      },
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
@@ -1129,6 +1138,8 @@
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
+      "reasonFormat": "Enter the time as HH:mm",
+      "reasonLater": "End must be later than before",
       "endOnly": "Running order: only the end can be extended"
     },
     "loanerBook": "Book loaner",
@@ -3111,6 +3122,9 @@
     "title": "Book loaner",
     "summary": "{{customer}} · Order {{order}}",
     "freeVehicles": "Free cars",
+    "reason": {
+      "select": "Choose a free car"
+    },
     "noneFree": "No car free in this period.",
     "book": "Book"
   }

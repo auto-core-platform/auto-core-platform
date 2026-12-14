@@ -85,6 +85,7 @@ const completeButton = (page: Page) => page.getByRole('button', { name: taskDeta
 for (const viewport of [
   { name: '375', width: 375, height: 812 },
   { name: '1024', width: 1024, height: 768 },
+  { name: '1280', width: 1280, height: 900 },
 ]) {
   test.describe(`Mechanic task with open parts (AUT-1479, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })

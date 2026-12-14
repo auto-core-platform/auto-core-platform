@@ -1047,6 +1047,13 @@
       }
     },
     "einlagern": {
+      "errors": {
+        "customer": "Select a customer",
+        "vehicle": "Select a vehicle",
+        "season": "Select a season",
+        "label": "Enter a name",
+        "rack": "Select a rack"
+      },
       "reason": {
         "set": "Complete the set details",
         "storage": "Check storage location and bin"
