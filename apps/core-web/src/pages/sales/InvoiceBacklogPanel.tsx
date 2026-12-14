@@ -35,7 +35,11 @@ function BacklogRowItem({ row }: { row: BacklogRow }) {
     mutation.mutate(row.id, {
       onSuccess: (invoice: { id: string }) => {
         void queryClient.invalidateQueries({ queryKey: billableOrdersKey })
-        navigate(APP_ROUTE_PATHS.salesInvoiceEdit.replace(':id', invoice.id))
+        navigate(
+          row.kind === 'sales'
+            ? APP_ROUTE_PATHS.salesInvoiceEdit.replace(':id', invoice.id)
+            : APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', row.id),
+        )
       },
       onError: (error) => {
         toast.error(getErrorMessage(error, t('invoices.list.backlog.createFailed')))

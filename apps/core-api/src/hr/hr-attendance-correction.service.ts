@@ -3,8 +3,10 @@ import {
   AttendanceEvent,
   AttendanceEventSource,
   AttendanceEventType,
+  AuditLogAction,
   Prisma,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -16,11 +18,15 @@ import { PunchResponseDto } from './dto/hr-clock.dto.js';
 import {
   ATTENDANCE_CORRECTIONS_INCLUDE,
   ATTENDANCE_EVENT_ALREADY_CANCELLED,
+  ATTENDANCE_EVENT_ALREADY_CORRECTED,
   ATTENDANCE_EVENT_NOT_FOUND,
+  ATTENDANCE_PARTNER_MISMATCH,
   deriveAttendanceState,
   assertNotInFuture,
   EFFECTIVE_ATTENDANCE_WHERE,
+  findCancelPartner,
   findSequenceViolation,
+  loadAttendanceTimezone,
   loadSequenceWindow,
   requireNote,
   sequenceInvalid,
@@ -44,6 +50,7 @@ export class HrAttendanceCorrectionService {
     private readonly prisma: PrismaService,
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
+    private readonly audit: AuditService,
   ) {}
 
   async cancel(
@@ -52,7 +59,12 @@ export class HrAttendanceCorrectionService {
   ): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const reason = requireNote(dto.reason);
-    return this.apply(eventId, reason, null);
+    return this.apply(
+      eventId,
+      reason,
+      null,
+      dto.withPartner === true ? { expectedId: dto.partnerEventId } : null,
+    );
   }
 
   async correct(
@@ -73,7 +85,7 @@ export class HrAttendanceCorrectionService {
       }
       assertNotInFuture(occurredAt);
     }
-    return this.apply(eventId, reason, { type: dto.type, occurredAt });
+    return this.apply(eventId, reason, { type: dto.type, occurredAt }, null);
   }
 
   private async apply(
@@ -83,6 +95,7 @@ export class HrAttendanceCorrectionService {
       type?: AttendanceEventType;
       occurredAt?: Date;
     } | null,
+    partnerRequest: { expectedId?: string } | null,
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
@@ -90,25 +103,46 @@ export class HrAttendanceCorrectionService {
       this.prisma.$transaction(
         async (tx) => {
           const original = await this.loadOriginal(tx, tenantId, eventId);
+          const partner = partnerRequest
+            ? await this.loadPartner(
+                tx,
+                tenantId,
+                original,
+                partnerRequest.expectedId,
+              )
+            : null;
+          const removed = partner ? [original, partner] : [original];
           const next = this.replacementOf(original, replacement);
-          await this.assertSequence(tx, tenantId, original, next);
+          await this.assertSequence(tx, tenantId, removed, next);
 
-          await tx.attendanceEvent.create({
-            data: this.row(original, reason, true),
-          });
-          if (!next) {
-            return { employeeId: original.employee_id, eventId: original.id };
+          let replacementId: string | null = null;
+          for (const event of removed) {
+            await tx.attendanceEvent.create({
+              data: this.row(event, reason, true),
+            });
           }
-          const replacementRow = await tx.attendanceEvent.create({
-            data: {
-              ...this.row(original, reason, false),
-              type: next.type,
-              occurred_at: next.occurredAt,
-            },
-          });
+          if (next) {
+            const replacementRow = await tx.attendanceEvent.create({
+              data: {
+                ...this.row(original, reason, false),
+                type: next.type,
+                occurred_at: next.occurredAt,
+              },
+            });
+            replacementId = replacementRow.id;
+          }
+          for (const event of removed) {
+            await this.recordAudit(
+              tx,
+              event,
+              reason,
+              event === original ? next : null,
+              replacementId,
+            );
+          }
           return {
             employeeId: original.employee_id,
-            eventId: replacementRow.id,
+            eventId: replacementId ?? original.id,
           };
         },
         { isolationLevel: 'Serializable' },
@@ -142,7 +176,7 @@ export class HrAttendanceCorrectionService {
   ) {
     const original = await tx.attendanceEvent.findFirst({
       where: { id: eventId, tenant_id: tenantId, voids_original: false },
-      include: { corrections: { select: { voids_original: true } } },
+      include: { corrections: { select: { id: true, voids_original: true } } },
     });
     if (!original) {
       throw apiError(
@@ -152,6 +186,19 @@ export class HrAttendanceCorrectionService {
       );
     }
     if (original.corrections.some((c) => c.voids_original)) {
+      // A correction writes a marker plus a replacement row; a plain cancel only the marker.
+      const replacement = original.corrections.find((c) => !c.voids_original);
+      if (replacement) {
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.CONFLICT,
+            code: ATTENDANCE_EVENT_ALREADY_CORRECTED,
+            message: 'Attendance event is already corrected',
+            replacementEventId: replacement.id,
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
       throw apiError(
         HttpStatus.CONFLICT,
         ATTENDANCE_EVENT_ALREADY_CANCELLED,
@@ -159,6 +206,63 @@ export class HrAttendanceCorrectionService {
       );
     }
     return original;
+  }
+
+  /** The entry that goes with `original` when a whole pair is cancelled; null when there is none. */
+  private async loadPartner(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    original: AttendanceEvent,
+    expectedId: string | undefined,
+  ): Promise<AttendanceEvent | null> {
+    const window = await loadSequenceWindow(
+      tx,
+      tenantId,
+      original.employee_id,
+      original.occurred_at,
+    );
+    const partner = findCancelPartner(window, original.id);
+    // The dialog names the partner it shows; cancel exactly that one or nothing (the history may differ, e.g. across midnight).
+    if (expectedId !== undefined && partner?.id !== expectedId) {
+      throw apiError(
+        HttpStatus.CONFLICT,
+        ATTENDANCE_PARTNER_MISMATCH,
+        'The partner entry changed; reload the day and try again',
+      );
+    }
+    return partner ? this.loadOriginal(tx, tenantId, partner.id) : null;
+  }
+
+  /** Every cancel or correction leaves an audit entry with old value, new value, user (actor) and reason. */
+  private async recordAudit(
+    tx: Prisma.TransactionClient,
+    original: AttendanceEvent,
+    reason: string,
+    next: SequenceEvent | null,
+    replacementId: string | null,
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'AttendanceEvent',
+        entityId: original.id,
+        action: AuditLogAction.UPDATE,
+        source: next ? 'ATTENDANCE_CORRECT' : 'ATTENDANCE_CANCEL',
+        before: {
+          type: original.type,
+          occurred_at: original.occurred_at.toISOString(),
+          employee_id: original.employee_id,
+        },
+        after: next
+          ? {
+              type: next.type,
+              occurred_at: next.occurredAt.toISOString(),
+              replacement_event_id: replacementId,
+              reason,
+            }
+          : { voided: true, reason },
+      },
+      tx,
+    );
   }
 
   private replacementOf(
@@ -179,30 +283,32 @@ export class HrAttendanceCorrectionService {
   private async assertSequence(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    original: AttendanceEvent,
+    removed: AttendanceEvent[],
     next: SequenceEvent | null,
   ): Promise<void> {
     const from = new Date(
       Math.min(
-        original.occurred_at.getTime(),
+        ...removed.map((e) => e.occurred_at.getTime()),
         next?.occurredAt.getTime() ?? Infinity,
       ),
     );
     const window = await loadSequenceWindow(
       tx,
       tenantId,
-      original.employee_id,
+      removed[0].employee_id,
       from,
     );
+    const removedIds = new Set(removed.map((e) => e.id));
     const remaining: SequenceEvent[] = window.filter(
-      (e) => e.id !== original.id,
+      (e) => !removedIds.has(e.id),
     );
     if (next) {
       remaining.push(next);
     }
     const violation = findSequenceViolation(remaining);
     if (violation) {
-      throw sequenceInvalid(violation);
+      const timezone = await loadAttendanceTimezone(tx, tenantId);
+      throw sequenceInvalid(violation, timezone, next === null);
     }
   }
 

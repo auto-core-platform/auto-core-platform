@@ -10,6 +10,8 @@ type Props = {
   padRef: RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
+  onInkChange?: (hasInk: boolean) => void
+  missing?: { acknowledged: boolean; name: boolean; signature: boolean }
 }
 
 export function CheckInSignatureSlot(props: Props) {

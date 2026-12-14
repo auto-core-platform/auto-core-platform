@@ -22,7 +22,6 @@ import {
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
 import { CHECK_IN_SIGNATURE_MAX_BYTES } from '../../workshop/workshop-check-in-signature-limits.js';
-import { MechanicAccessible } from '../../common/decorators/mechanic-accessible.decorator.js';
 import {
   TyreReceiptResponseDto,
   TyreReceiptSignatureDto,
@@ -51,7 +50,6 @@ export class TyreReceiptController {
   }
 
   @Get()
-  @MechanicAccessible()
   @ApiOperation({ summary: 'Download the frozen Einlagerungsschein PDF' })
   @ApiProduces('application/pdf')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })

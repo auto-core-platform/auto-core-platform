@@ -82,7 +82,10 @@ describe('LoanerVehiclesService', () => {
     it('createBooking rejects a past end before touching the database', async () => {
       const svc = new LoanerVehiclesService(
         {} as never,
-        { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+        {
+          getTenantId: jest.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        } as never,
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
         { assertWriteAccess: jest.fn() } as never,
       );
@@ -330,7 +333,10 @@ describe('LoanerVehiclesService', () => {
     };
     const returnService = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('t1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertWriteAccess: jest.fn() } as never,
     );
@@ -396,6 +402,7 @@ describe('LoanerVehiclesService', () => {
 
     const tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const siteContext = {
       getSiteId: jest.fn().mockResolvedValue('site-1'),
@@ -462,7 +469,10 @@ describe('LoanerVehiclesService', () => {
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -494,7 +504,10 @@ describe('LoanerVehiclesService', () => {
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -529,7 +542,10 @@ describe('LoanerVehiclesService', () => {
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -553,7 +569,10 @@ describe('LoanerVehiclesService', () => {
     };
     const notPickedUpService = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -687,6 +706,7 @@ describe('LoanerVehiclesService', () => {
       prisma as never,
       {
         getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),

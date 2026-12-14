@@ -976,6 +976,13 @@
       "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
     },
     {
+      "operationId": "hr.attendance.createShift",
+      "owningHook": "useCreateAttendanceShift",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
+    },
+    {
       "operationId": "platform-tenant.inviteAdmin",
       "owningHook": "useInvitePlatformTenantAdmin",
       "sourceFile": "api/platform-tenants.ts",

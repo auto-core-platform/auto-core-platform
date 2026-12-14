@@ -35,7 +35,7 @@ test.describe('AUT-1942/AUT-1961: Annahme mit vorhandener FIN', () => {
       year: 2017,
       vin: 'ZFA31200000999001',
       plate: 'W-12345AB',
-      customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann', block_level: 'NONE' },
+      customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann', block_level: 'NONE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
     })
     // Continuing with the found vehicle selects it on the existing-vehicle tab, which looks up its appointments
     // (AUT-1955) and searches its plate; unmocked, both answered 502 whenever they landed before the error check.

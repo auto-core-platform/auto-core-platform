@@ -124,4 +124,23 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('part-requests-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('WHEN requests were cancelled within 7 days THEN the "Storniert" filter lists them without an assign button (AUT-2506)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await mockPickList(page, [REQUEST])
+    const cancelled = { ...REQUEST, lineItemId: 'line-9', description: 'Dichtung', status: 'CANCELLED', cancelledAt: '2026-03-02T09:00:00.000Z' }
+    await page.route(/\/api\/workshop\/part-requests\?status=cancelled/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [cancelled] }) })
+    })
+
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText(/WB-1009-BOS · Wischerblatt × 1/)).toBeVisible()
+    await page.getByRole('radio', { name: R.filter.cancelled }).click()
+
+    await expect(page.getByText(/WB-1009-BOS · Dichtung × 1/)).toBeVisible()
+    await expect(page.getByText(/ · storniert /)).toBeVisible()
+    await expect(page.getByRole('button', { name: R.assign })).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('part-requests-cancelled-filter-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

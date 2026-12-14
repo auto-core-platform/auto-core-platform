@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SALES } from './helpers/de-sales';
 import { draftTitlePattern } from './utils/invoice-draft';
 import deSales from '../../../locales/de/sales.json' with { type: 'json' };
+import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks';
 import { mockCursorList } from './utils/cursor-list-mock';
 
 /** AUT-1594: "Abzurechnen (n)" above the invoice list. Demo data only, every API response is mocked. */
@@ -114,5 +115,21 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await expect(page.getByRole('heading', { name: draftTitlePattern(deSales, 'RE-D-4') })).toBeVisible();
     expect(problems).toEqual([]);
     await testInfo.attach('invoice-backlog-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN Rechnung erstellen is clicked on a workshop order THEN the workshop order opens, not the dead-end editor', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const problems = watchForErrors(page);
+    await openList(page, backlog);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-5/create-invoice'), (route) =>
+      route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'inv-ws' }) }),
+    );
+    await mockWorkshopOrderPage(page, 'wo-5', 'WO-2026-0005');
+    await page.getByTestId('invoice-backlog-row-WO-2026-0005').getByRole('button', { name: copy.createInvoice }).click();
+    await page.waitForURL('**/workshop/orders/wo-5');
+    expect(page.url()).not.toContain('/edit');
+    await expect(page.getByRole('heading', { name: /WO-2026-0005/ })).toBeVisible();
+    expect(problems).toEqual([]);
+    await testInfo.attach('invoice-backlog-workshop-order-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

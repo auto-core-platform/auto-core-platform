@@ -47,7 +47,7 @@ type BookingFields = {
 
 /** Only what differs from the saved booking, so a note-only edit does not touch (and re-check) the period. */
 export function changedBookingFields(
-  saved: { plannedFrom: string; plannedTo: string; workshopOrderId: string | null; notes: string | null },
+  saved: { plannedFrom: string; plannedTo: string; workshopOrderId: string | null; notes?: string | null },
   next: BookingFields,
 ): Partial<BookingFields> {
   // `datetime-local` has minute precision: a stored seconds value must not count as a changed period.

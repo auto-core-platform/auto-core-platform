@@ -251,8 +251,10 @@
     "errors": {
       "email": "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.",
       "invalid": "Bitte diese Angabe prüfen.",
-      "nameRequired": "Bitte Nachnamen oder Vornamen eingeben.",
-      "companyNameRequired": "Bitte Firmennamen eingeben."
+      "nameRequired": "Bitte Nachnamen eingeben.",
+      "companyNameRequired": "Bitte Firmennamen eingeben.",
+      "firstNameRequired": "Bitte Vornamen eingeben.",
+      "required": "Pflichtfeld"
     },
     "type": "Typ",
     "selectType": "Typ wählen",
@@ -293,7 +295,8 @@
       "label": "Preisgruppe",
       "none": "Keine",
       "inactiveSuffix": "inaktiv"
-    }
+    },
+    "blockedReason": "Pflichtfelder fehlen: {{fields}}"
   },
   "activity": {
     "loading": "Verlauf wird geladen…",

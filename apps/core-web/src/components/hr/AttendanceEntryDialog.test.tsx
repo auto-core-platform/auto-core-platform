@@ -11,12 +11,14 @@ const mocks = vi.hoisted(() => ({
   punch: vi.fn(),
   correct: vi.fn(),
   cancel: vi.fn(),
+  shift: vi.fn(),
 }))
 
 vi.mock('@/api/hr', () => ({
   usePunchEmployeeClock: () => ({ mutate: mocks.punch, isPending: false }),
   useCorrectAttendanceEvent: () => ({ mutate: mocks.correct, isPending: false }),
   useCancelAttendanceEvent: () => ({ mutate: mocks.cancel, isPending: false }),
+  useCreateAttendanceShift: () => ({ mutate: mocks.shift, isPending: false }),
 }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -37,7 +39,11 @@ const event = {
 }
 
 describe('AttendanceEntryDialog', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.cancel.mockReset()
+    mocks.correct.mockReset()
+  })
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
@@ -167,5 +173,102 @@ describe('AttendanceEntryDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.add.submit }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Stempelfolge')
+  })
+
+  describe('AUT-2399 pair cancel and named conflicts', () => {
+    const pause = { ...event, id: 'pause', type: 'PAUSE' as const, source: 'MANAGER' as const, occurredAt: '2026-12-08T11:00:00.000Z', needsReview: false }
+    const back = { ...pause, id: 'back', type: 'CLOCK_IN' as const, occurredAt: '2026-12-08T11:30:00.000Z' }
+
+    it('cancels Pause and the following Kommen in one step with one reason', () => {
+      render(<AttendanceEntryDialog target={{ mode: 'cancel', event: pause, partner: back }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+      expect(screen.getByLabelText(/Pause 12:00 \+ Kommen 12:30 zusammen stornieren/)).toBeChecked()
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Falscher Tag' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
+
+      expect(mocks.cancel).toHaveBeenCalledWith(
+        { eventId: 'pause', payload: { reason: 'Falscher Tag', withPartner: true, partnerEventId: 'back' } },
+        expect.any(Object),
+      )
+    })
+
+    it('cancels only the single entry when the pair option is switched off', () => {
+      render(<AttendanceEntryDialog target={{ mode: 'cancel', event: pause, partner: back }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Nur Pause' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
+
+      expect(mocks.cancel).toHaveBeenCalledWith(
+        { eventId: 'pause', payload: { reason: 'Nur Pause' } },
+        expect.any(Object),
+      )
+    })
+
+    it('names the blocking entry when a cancel fails on the sequence', () => {
+      mocks.cancel.mockImplementation((_payload, options) =>
+        options.onError({
+          status: 409,
+          data: {
+            statusCode: 409,
+            code: 'ATTENDANCE_CANCEL_BREAKS_SEQUENCE',
+            message: 'x',
+            conflictingEventId: 'back',
+            conflictingType: 'CLOCK_IN',
+            conflictingAt: '08.12. 12:30',
+          },
+        }),
+      )
+      render(<AttendanceEntryDialog target={{ mode: 'cancel', event: pause }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Falscher Tag' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Kommen 08.12. 12:30')
+    })
+
+    it('offers the replacement row when the entry was already corrected and shows its values after opening it', () => {
+      mocks.correct.mockImplementation((_payload, options) =>
+        options.onError({
+          status: 409,
+          data: { statusCode: 409, code: 'ATTENDANCE_EVENT_ALREADY_CORRECTED', message: 'x', replacementEventId: 'back' },
+        }),
+      )
+      const props = { dayEvents: [pause, back], timezone: 'Europe/Vienna', onClose: vi.fn() }
+      const { rerender } = render(<AttendanceEntryDialog target={{ mode: 'correct', event: pause }} onRetarget={vi.fn()} {...props} />)
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'nochmal' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.correct.submit }))
+      expect(screen.getByRole('alert')).toHaveTextContent('bereits korrigiert')
+
+      rerender(<AttendanceEntryDialog target={{ mode: 'correct', event: back }} onRetarget={vi.fn()} {...props} />)
+
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByLabelText(deHr.clock.entry.time)).toHaveValue('12:30')
+      expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_IN')
+      expect(screen.getByLabelText(deHr.clock.entry.reason)).toHaveValue('')
+    })
+  })
+
+  describe('AUT-2399 add a whole shift', () => {
+    it('says why the button is disabled and sends Kommen and Gehen in one call', () => {
+      render(<AttendanceEntryDialog target={{ mode: 'shift', employeeId: 'emp-1', day: '2026-12-09' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+      const submit = screen.getByRole('button', { name: deHr.clock.entry.shift.submit })
+      expect(submit).toBeDisabled()
+      expect(screen.getByTestId('attendance-shift-blocker')).toHaveTextContent(deHr.clock.entry.shift.blocker.fillAll)
+
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.from), { target: { value: '08:00' } })
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.to), { target: { value: '07:00' } })
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'Vergessen' } })
+      expect(screen.getByTestId('attendance-shift-blocker')).toHaveTextContent(deHr.clock.entry.shift.blocker.order)
+
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.to), { target: { value: '16:00' } })
+      expect(screen.queryByTestId('attendance-shift-blocker')).toBeNull()
+      fireEvent.click(submit)
+
+      expect(mocks.shift).toHaveBeenCalledWith(
+        { employeeId: 'emp-1', clockInAt: '2026-12-09T07:00:00.000Z', clockOutAt: '2026-12-09T15:00:00.000Z', note: 'Vergessen' },
+        expect.any(Object),
+      )
+    })
   })
 })

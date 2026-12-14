@@ -63,7 +63,8 @@ export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggl
         </Link>
       </div>
       <p className="text-sm">
-        <span className="font-medium">{item.plate ?? emDash}</span> · {item.customerName}
+        <span className="font-medium">{item.plate ?? emDash}</span>
+        {item.customerName ? <> · {item.customerName}</> : null}
       </p>
       <p className="text-sm">
         {item.setLabel}

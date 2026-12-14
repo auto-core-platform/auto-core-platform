@@ -26,6 +26,7 @@ import {
   pickerlOrderMatch,
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
+import { assertCustomerCompleteForOrder } from '../customer/customer-order-identity.js';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import {
   assertCustomerNotBlocked,
@@ -79,6 +80,8 @@ export async function validateCreatePrerequisites(
   tenantId: string,
   dto: CreateWorkshopOrderDto,
   purpose: WorkshopOrderPurpose,
+  /** AUT-2479: no order for a customer with an incomplete invoice identity (names, Straße, PLZ, Ort). */
+  requireCompleteCustomer = true,
 ) {
   const vehicle = await prisma.vehicle.findFirst({
     where: { id: dto.vehicleId, tenant_id: tenantId },
@@ -94,6 +97,9 @@ export async function validateCreatePrerequisites(
       tenantId,
       dto.customerId,
     );
+    if (requireCompleteCustomer) {
+      assertCustomerCompleteForOrder(customer);
+    }
   } else {
     validateStockPrepVehicle(vehicle);
   }
@@ -287,6 +293,7 @@ export async function executeCreateWorkshopOrder(
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
   expectedSiteId?: string,
   omitIntakeValues = false,
+  requireCompleteCustomer = true,
 ): Promise<WorkshopOrderWithRelations> {
   const tenantId = await services.tenantContext.getTenantId();
   const siteId = await authorizeAndResolveCreateSite(
@@ -303,6 +310,7 @@ export async function executeCreateWorkshopOrder(
     tenantId,
     dto,
     purpose,
+    requireCompleteCustomer,
   );
 
   const billToCustomerId = await resolveCreateBillToCustomerId(

@@ -251,8 +251,10 @@
     "errors": {
       "email": "Please enter a valid e-mail address or leave the field empty.",
       "invalid": "Please check this entry.",
-      "nameRequired": "Please enter a last or first name.",
-      "companyNameRequired": "Please enter a company name."
+      "nameRequired": "Please enter a last name.",
+      "companyNameRequired": "Please enter a company name.",
+      "firstNameRequired": "Please enter a first name.",
+      "required": "Required"
     },
     "type": "Type",
     "selectType": "Select type",
@@ -293,7 +295,8 @@
       "label": "Price group",
       "none": "None",
       "inactiveSuffix": "inactive"
-    }
+    },
+    "blockedReason": "Required fields missing: {{fields}}"
   },
   "activity": {
     "loading": "Loading activity…",

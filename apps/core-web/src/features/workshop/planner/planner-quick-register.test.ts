@@ -33,6 +33,9 @@ describe('canSubmitQuickRegister', () => {
     form.vehicle.make = 'VW'
     form.vehicle.model = 'Golf'
     form.vehicle.year = '2020'
+    form.customer.addressStreet = 'Hauptstraße 1'
+    form.customer.addressZip = '1010'
+    form.customer.addressCity = 'Wien'
     return form
   }
   it('accepts a complete form', () => expect(canSubmitQuickRegister(valid())).toBe(true))
@@ -46,6 +49,9 @@ describe('canSubmitQuickRegister', () => {
     const noName = valid()
     noName.customer.lastName = ' '
     expect(canSubmitQuickRegister(noName)).toBe(false)
+    const noAddress = valid()
+    noAddress.customer.addressCity = ' '
+    expect(canSubmitQuickRegister(noAddress)).toBe(false)
   })
 })
 

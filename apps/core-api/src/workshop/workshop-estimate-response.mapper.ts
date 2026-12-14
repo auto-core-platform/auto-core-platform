@@ -60,6 +60,7 @@ type Totals = {
   total_net: string;
   total_tax: string;
   total_gross: string;
+  rounding_amount?: string;
   tax_breakdown: Array<{
     rate: string;
     net: string;
