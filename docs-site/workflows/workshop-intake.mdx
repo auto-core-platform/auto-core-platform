@@ -1,29 +1,29 @@
 ---
 title: "Werkstatt-Annahme"
-description: "Fahrzeug per FIN, Kennzeichen oder Name finden und den Service starten — oder Kunde und Fahrzeug per Schnellanlage neu anlegen."
+description: "Fahrzeug per FIN, Kennzeichen oder Name finden und den Auftrag anlegen — oder Kunde und Fahrzeug per Schnellanlage neu anlegen."
 ---
 
-**Werkstatt-Annahme** (`/workshop/intake`) ist der Einstieg am Empfang. Oben rechts: **Schnellanlage**.
+**Annahme** (`/workshop/intake`) ist der Einstieg am Empfang. Oben rechts: **Schnellanlage**.
 
 <Steps>
   <Step title="Suchen">
-    **Annahme-Suche**: FIN, Kennzeichen oder Kundenname. Fahrzeuge und passende Kunden erscheinen in zwei Spalten.
+    **Annahme-Suche**, Platzhalter **FIN, Kennzeichen, Kunde**. Fahrzeuge und passende Kunden erscheinen in zwei Spalten.
   </Step>
-  <Step title="Service starten">
-    Bei einem Fahrzeug mit Halter öffnet **Service starten** den Dialog zum Servicebeginn. Wurde im [Werkstattplaner](/workflows/workshop-planner) ein Termin gebucht, übernimmt der Servicebeginn automatisch diese Buchung und setzt den Status von **Geplant** auf **Annahme** — die ursprüngliche Auftragsnummer bleibt erhalten.
+  <Step title="Annehmen">
+    Auf der Fahrzeugzeile öffnet **Annehmen** den Dialog **Werkstattauftrag anlegen**. Hat das Fahrzeug einen im [Werkstattplaner](/workflows/workshop-planner) gebuchten Termin, heißt der Knopf **Termin annehmen**. Im Dialog wählen Sie dann **Termin annehmen** oder **Neuen Auftrag anlegen**; ein Termin von heute ist vorausgewählt. **Termin annehmen** setzt den Status von **Geplant** auf **Annahme**. Die Auftragsnummer bleibt. Läuft schon ein Auftrag, steht dort **Auftrag öffnen**.
   </Step>
-  <Step title="Zulassungsschein scannen (optional)">
-    Im Dialog können Sie die Vorderseite (und optional die Rückseite) des österreichischen Zulassungsscheins hochladen. ACP liest Kennzeichen, FIN und Halterdaten vor. Prüfen Sie die Felder, bestätigen Sie Kunde und Fahrzeug, legen Sie den Auftrag an und nutzen Sie **Fahrzeugannahme starten** oder **Fahrzeugannahme fortsetzen**, um direkt in die [Tablet-Annahme](/workflows/workshop-check-in) zu wechseln.
+  <Step title="Auftrag anlegen">
+    Tabs: **Bestand suchen**, **Fahrzeug anlegen**, **Zulassungsschein**. Pflicht sind **Kilometerstand (km)** und **Tankfüllung (%)**. Optional: **Hinweise zum Problem…**, **Interne Notiz (optional)**, **Abholung zugesagt** (**Heute 17:00**, **Morgen 17:00** oder freie Zeit), **Rückruf unter**, **Freigabe ohne Rückruf bis (€)** und **Ersatzwagen benötigt**. **Auftrag anlegen** öffnet direkt die [Fahrzeugannahme](/workflows/workshop-check-in). **Check-in später** bleibt auf der Annahme; der Toast bietet **Öffnen**.
   </Step>
-  <Step title="Niemand in der Akte">
-    Mit **Schnellanlage** legen Sie Kunde und Fahrzeug neu an und können danach den Service starten.
+  <Step title="Schnellanlage">
+    Derselbe Dialog. Beim Kunden **Bestand wählen** oder **Neu anlegen**. Ein neuer Kunde braucht **Vorname** und **Nachname**. Ein neues Fahrzeug braucht **Kennzeichen** oder **FIN**, dazu **Marke**, **Modell** und **Baujahr**.
   </Step>
 </Steps>
 
-Alternativ können Sie unter [Werkstattaufträge](/workflows/workshop-orders) **+ Auftrag** wählen (Annahme-Dialog). Gleicher Vorgang, anderer Einstieg.
+Unter [Werkstattaufträge](/workflows/workshop-orders) heißt der Knopf **Auftrag** und öffnet denselben Dialog. Dort fehlt **Check-in später**, und **Auftrag anlegen** öffnet den Auftrag statt der Fahrzeugannahme.
 
 <Check>
-**Service starten** ist deaktiviert, solange dem Fahrzeug kein Kunde zugeordnet ist. Bitte ergänzen Sie zuerst die Fahrzeugakte. **Schnellanlage** und **Werkstattauftrag anlegen** erscheinen nur mit dem passenden Recht.
+**Annehmen** fehlt, solange dem Fahrzeug kein Kunde zugeordnet ist. Dann **Kunde zuordnen**. **Schnellanlage** und **Werkstattauftrag anlegen** erscheinen nur mit dem passenden Recht.
 </Check>
 
-Suche: **FIN, Kennzeichen, Kunde**. **Schnellanlage** verlangt keine E-Mail. Trifft die E-Mail einen Kunden mit anderem Namen, erscheint **Kunde mit dieser E-Mail vorhanden** mit **Diesen Kunden verwenden** oder **Trotzdem neu anlegen**. Sonst: **Diese E-Mail gehört bereits einem Kunden mit anderem Namen.** Eine vorhandene FIN öffnet **Fahrzeug existiert bereits** (**Dieses Fahrzeug verwenden** / **Halter wechseln**). Der Halter wechselt nur über **Halter wechseln**; der bisherige Kunde bleibt im Verlauf. Am Auftrag heißen die Parteien **Auftraggeber** und **Rechnungsempfänger** (**Wie Auftraggeber**, oder **Rechnungsempfänger gesperrt**). Die Werkstattrechnung geht an den Rechnungsempfänger.
+**Schnellanlage** verlangt keine E-Mail. Trifft die E-Mail einen Kunden mit anderem Namen, erscheint **Kunde evtl. schon vorhanden** mit **Diesen Kunden verwenden** oder **Trotzdem neu anlegen**. Sonst: **Diese E-Mail gehört bereits einem Kunden mit anderem Namen.** Bei einer vorhandenen FIN meldet die App **Fahrzeug existiert bereits: …** und wechselt auf **Bestand suchen** mit diesem Fahrzeug. Den Halter wechseln Sie nur in der Fahrzeugakte über **Halter wechseln**; der bisherige Kunde bleibt im Verlauf. Am Auftrag heißen die Parteien **Auftraggeber** und **Rechnungsempfänger** (**Wie Auftraggeber**, oder **Rechnungsempfänger gesperrt**). Die Werkstattrechnung geht an den Rechnungsempfänger.

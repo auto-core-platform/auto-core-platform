@@ -35,7 +35,7 @@ Klicken Sie auf eine freie Zelle im Raster, um Hebebühne und Zeitfenster zu res
     Start- und Endzeit standardmäßig 60 Minuten (begrenzt auf Werkstatt-Schluss). Optional Mechaniker, wenn bereits feststeht, wer den Auftrag übernimmt, und bei Bedarf ein gemeldetes Problem.
   </Step>
   <Step title="Buchung speichern">
-    Im Panel **+ Werkstattauftrag** wählen. Der Auftrag wird mit Status **Geplant** angelegt und reserviert die Hebebühne.
+    Im Panel **Termin anlegen** wählen. Der Auftrag wird mit Status **Geplant** angelegt und reserviert die Hebebühne.
   </Step>
 </Steps>
 
@@ -48,7 +48,7 @@ Termine außerhalb der Öffnungszeiten oder Doppelbuchungen eines Mechanikers ze
 </Tip>
 
 <Check>
-Kommt das Fahrzeug vor Ort an, öffnen Sie die [Werkstatt-Annahme](/workflows/workshop-intake). **Service starten** für dieses Fahrzeug übernimmt automatisch die geplante Buchung und setzt sie auf **Annahme** — ohne doppelte Auftragsnummer.
+Kommt das Fahrzeug vor Ort an, öffnen Sie die [Annahme](/workflows/workshop-intake). **Termin annehmen** für dieses Fahrzeug übernimmt automatisch die geplante Buchung und setzt sie auf **Annahme** — ohne doppelte Auftragsnummer.
 </Check>
 
 ## Buchung verschieben
@@ -81,7 +81,7 @@ Das Planer-Raster folgt Ihren Zeiten und dem Feiertagskalender unter **Einstellu
 
 <AccordionGroup>
   <Accordion title="Was passiert, wenn der Kunde in der Werkstatt ankommt?">
-    **Werkstatt-Annahme** (`/workshop/intake`) öffnen und Fahrzeug oder Kennzeichen suchen. Beim Servicestart erkennt das System den geplanten Termin, setzt den Auftrag von **Geplant** auf **Annahme** und lässt Kilometerstand und Tankfüllung erfassen. Die Auftragsnummer (`WO-…`) bleibt unverändert.
+    **Annahme** (`/workshop/intake`) öffnen und Fahrzeug oder Kennzeichen suchen. **Termin annehmen** übernimmt den geplanten Termin, setzt den Auftrag von **Geplant** auf **Annahme** und fragt Kilometerstand und Tankfüllung ab. Die Auftragsnummer (`WO-…`) bleibt unverändert.
   </Accordion>
   <Accordion title="Kann ich außerhalb der Öffnungszeiten oder an Feiertagen buchen?">
     Ja. Das Anlege-Panel zeigt einen Hinweis („Außerhalb der Öffnungszeiten“), Sie können den Auftrag trotzdem anlegen. Der Block erscheint im Kalender, damit Nacharbeit nicht verloren geht.
@@ -94,6 +94,6 @@ Das Planer-Raster folgt Ihren Zeiten und dem Feiertagskalender unter **Einstellu
   </Accordion>
 </AccordionGroup>
 
-Verwandt: [Annahme](/workflows/workshop-intake), [Aufträge](/workflows/workshop-orders), [Board](/workflows/workshop-board), [Hebebühnen](/settings/bays).
+Verwandt: [Annahme](/workflows/workshop-intake), [Aufträge](/workflows/workshop-orders), [Board](/workflows/workshop-board), [Arbeitsplätze](/settings/bays).
 
 Ein Termin auf einem geschlossenen Tag wird abgelehnt: **Werkstatt am … geschlossen**. Vergangene Zellen sind **Vergangen**. In der Tagesansicht zeigt das Ziehen Bühne und Uhrzeit der Zielzelle. Eine Doppelbelegung öffnet **Mechaniker doppelt gebucht**. **Abwesenheiten** markiert **Abwesend** und **… Auftrag betroffen** bzw. **… Aufträge betroffen**, Filter **Nur betroffene**. Die Terminsuche lautet **FIN, Kennzeichen oder Kundenname** und kann **Kein Fahrzeug** anbieten. Reifensätze am Block zeigen Regal und **Dringend**, siehe [Reifenlager](/workflows/tyre-storage).
