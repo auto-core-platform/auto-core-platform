@@ -358,10 +358,11 @@ describe('purchaseCostOf', () => {
 })
 
 describe('hasMissingUnitCost', () => {
-  it('flags manual lines without a purchase cost only', () => {
+  it('flags manual lines and receipt lines without an order price when no cost is typed', () => {
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
-    expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
+    expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0, orderUnitCost: 0 }])).toBe(false)
+    expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(true)
   })
 })
 

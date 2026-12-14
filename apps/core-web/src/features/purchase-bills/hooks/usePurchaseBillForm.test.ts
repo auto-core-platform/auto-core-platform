@@ -8,6 +8,7 @@ import {
   getRequiredFieldErrors,
 } from './usePurchaseBillForm'
 import type { BillLine } from '../types'
+import { hasMissingUnitCost, isUnitCostRequired } from '../bill-utils'
 
 const staged = (unitCost: number) => ({ id: 'cat-oil', sku: 'OF-1007-MAH', name: 'Oil Filter', unitCost })
 
@@ -122,6 +123,25 @@ describe('addReceiptLines order price (AUT-1535)', () => {
       },
     ])
     expect(line).toMatchObject({ unitCost: 17, orderUnitCost: 17 })
+  })
+
+  it('leaves the order price undefined for an unpriced order line and requires a typed price (AUT-2327)', () => {
+    const [line] = addReceiptLines([], 'po-1', [
+      {
+        purchaseOrderId: 'po-1',
+        purchaseOrderNumber: 'PO-2026-0002',
+        catalogItemId: 'cat-1',
+        purchaseOrderItemId: 'poi-1',
+        catalogItemName: 'Oil',
+        quantityPending: 4,
+        lastUnitCost: null,
+        unit: 'l',
+      },
+    ])
+    expect(line.orderUnitCost).toBeUndefined()
+    expect(isUnitCostRequired(line)).toBe(true)
+    expect(hasMissingUnitCost([line])).toBe(true)
+    expect(hasMissingUnitCost([{ ...line, unitCost: 12 }])).toBe(false)
   })
 })
 

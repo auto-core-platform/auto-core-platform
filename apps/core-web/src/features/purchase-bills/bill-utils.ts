@@ -231,9 +231,14 @@ export function hasOverDelivery(lines: BillLine[]): boolean {
   return lines.some((line) => getOverDelivery(line) !== null)
 }
 
-/** A manually added line without a purchase cost must be filled in before saving. */
+/** A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt). */
+export function isUnitCostRequired(line: Pick<BillLine, 'source' | 'orderUnitCost'>): boolean {
+  return line.source === 'manual' || line.orderUnitCost === undefined
+}
+
+/** A line that needs a price but has none must be filled in before saving. */
 export function hasMissingUnitCost(lines: BillLine[]): boolean {
-  return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
+  return lines.some((line) => isUnitCostRequired(line) && !(line.unitCost > 0))
 }
 
 /** Purchase cost (EK) of an inventory item; 0 = unknown (never fall back to the retail price). */

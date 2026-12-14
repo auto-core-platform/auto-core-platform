@@ -20,7 +20,7 @@ import { formatCurrency } from '@/lib/utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, getOverDelivery, parseNumber } from '../bill-utils'
+import { getBillLineLimitError, getOverDelivery, isUnitCostRequired, parseNumber } from '../bill-utils'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -193,9 +193,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <TableCell data-label={t('columns.unitCost')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                     <Input
                       type="number"
-                      value={line.unitCost > 0 || line.source !== 'manual' ? line.unitCost : ''}
-                      required={line.source === 'manual'}
-                      aria-invalid={line.source === 'manual' && !(line.unitCost > 0)}
+                      value={line.unitCost > 0 || !isUnitCostRequired(line) ? line.unitCost : ''}
+                      required={isUnitCostRequired(line)}
+                      aria-invalid={isUnitCostRequired(line) && !(line.unitCost > 0)}
                       aria-label={t('columns.unitCost')}
                       className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>

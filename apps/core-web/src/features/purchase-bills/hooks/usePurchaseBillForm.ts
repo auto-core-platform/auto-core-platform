@@ -171,7 +171,7 @@ export function addReceiptLines(
       purchaseOrderItemId: item.purchaseOrderItemId,
       description: item.catalogItemName,
       quantity: item.quantityPending,
-      // Unpriced order line: nothing to prefill and no price check against it.
+      // Unpriced order line: price must be typed in (field stays empty), no price check against it.
       unitCost: item.lastUnitCost ?? 0,
       orderUnitCost: item.lastUnitCost ?? undefined,
       ...taxDefaults,
