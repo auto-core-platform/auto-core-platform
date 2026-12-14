@@ -7,7 +7,6 @@ import {
   useReceiveGoods,
   useMarkPOSent,
 } from "@/api/purchase-orders";
-import { useLocations } from "@/api/locations";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
 import { Button } from "@/components/ui/button";
@@ -51,7 +50,8 @@ import {
   overDeliveryExcess,
   type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
-import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
+import { ReceiveBlockedReason, useReceiveWarehouse } from "./receive-warehouse";
 import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
 import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
@@ -265,10 +265,8 @@ function ReceiveGoodsDialog({
   const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
-  const [warehouseId, setWarehouseId] = useState("");
-  const locations = useLocations({ enabled: open });
-  const warehouses = warehousesOf(locations.data);
-  const needsWarehouse = warehouses.length > 1;
+  const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
+    useReceiveWarehouse(open);
   const receiveDocument = useReceiveDocument();
 
 
@@ -420,11 +418,10 @@ function ReceiveGoodsDialog({
         />
 
         <DialogFooter>
-          {!hasQuantity ? (
-            <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
-              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
-            </p>
-          ) : null}
+          <ReceiveBlockedReason
+            hasQuantity={hasQuantity}
+            missingWarehouse={needsWarehouse && !warehouseId}
+          />
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
