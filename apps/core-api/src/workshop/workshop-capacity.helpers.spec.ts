@@ -136,6 +136,10 @@ describe('workshop-capacity.helpers', () => {
           freeHours: 28.5,
           utilizationPercent: 0,
           holidayName: null,
+          isOverbooked: false,
+          mechanicCount: null,
+          presentMechanicCount: null,
+          absentMechanicNames: [],
         },
         {
           date: '2026-10-26',
@@ -148,6 +152,10 @@ describe('workshop-capacity.helpers', () => {
           freeHours: 0,
           utilizationPercent: null,
           holidayName: 'Nationalfeiertag',
+          isOverbooked: false,
+          mechanicCount: null,
+          presentMechanicCount: null,
+          absentMechanicNames: [],
         },
       ]);
     });

@@ -567,9 +567,24 @@ describe('Workshop capacity week (e2e)', () => {
 
   it('AUT-1905: returns pooled day and week totals from the API', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
-    const activeBays = week.bays.filter((bay) => bay.isActive).length;
-
-    expect(week.days[0].availableHours).toBe(9.5 * activeBays);
+    // AUT-1903: the one active mechanic (8 h net) limits the pooled hours; leave
+    // on Tue/Wed and the Saturday day off leave nothing available.
+    expect(week.days[0]).toMatchObject({
+      availableHours: 8,
+      mechanicCount: 1,
+      presentMechanicCount: 1,
+      absentMechanicNames: [],
+    });
+    expect(week.days[1]).toMatchObject({
+      availableHours: 0,
+      mechanicCount: 1,
+      presentMechanicCount: 0,
+      absentMechanicNames: ['Capacity Mechanic'],
+    });
+    expect(week.days[5]).toMatchObject({
+      availableHours: 0,
+      presentMechanicCount: 0,
+    });
     expect(week.days[0].freeHours).toBe(
       Math.max(0, week.days[0].availableHours - week.days[0].bookedHours),
     );

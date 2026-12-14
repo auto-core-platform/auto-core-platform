@@ -3,7 +3,10 @@
   "codes": {
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
-      "params": []
+      "params": [
+        "lineNumber",
+        "taxRate"
+      ]
     },
     "ACP_RKSV_UNAVAILABLE": {
       "public": true,

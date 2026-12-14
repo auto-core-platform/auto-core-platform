@@ -843,6 +843,7 @@ export const PUBLIC_API_ERROR_CODES = [
 ] as const
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number]
 export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, readonly string[]>> = {
+  ACCOUNTING_MAPPING_INCOMPLETE: ["lineNumber","taxRate"],
   BANK_STATEMENT_INVALID_ENTRY: ["entry"],
   BRAND_IN_USE_CATALOG_ITEMS: ["brandName","count"],
   BRAND_IN_USE_LABOR_OPERATIONS: ["brandName","count"],

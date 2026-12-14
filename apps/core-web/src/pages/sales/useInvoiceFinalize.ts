@@ -1,4 +1,5 @@
 import * as React from "react"
+import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
@@ -7,6 +8,7 @@ import { toast } from "sonner"
 import { invoiceKeys, useFinalizeInvoice, type CreateInvoicePayload, type useUpdateInvoice } from "@/api/sales"
 import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
+import { normalizeApiError } from "@/api/api-error"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
@@ -19,6 +21,16 @@ interface UseInvoiceFinalizeOptions {
   autosave: DraftAutosave
   buildPayload: () => CreateInvoicePayload | null
   updateInvoiceMutation: UpdateInvoiceMutation
+}
+
+/** AUT-2376: names the invoice line that lacks an accounting mapping for its tax rate. */
+function finalizeErrorText(t: TFunction<"sales">, error: unknown): string {
+  const apiError = normalizeApiError(error)
+  const { lineNumber, taxRate } = apiError?.params ?? {}
+  if (apiError?.code === "ACCOUNTING_MAPPING_INCOMPLETE" && lineNumber && taxRate) {
+    return t("finalize.mappingIncompleteLine", { line: lineNumber, taxRate })
+  }
+  return translateSalesApiError(t, error, "errors.generic")
 }
 
 /** The finalize dialog and its flow: save the draft, finalize it, then open the invoice. */
@@ -112,7 +124,7 @@ export function useInvoiceFinalize({
       setFinalizeOpen(false)
       navigate(detailPath)
     } catch (finalizeError) {
-      const message = translateSalesApiError(t, finalizeError, "errors.generic")
+      const message = finalizeErrorText(t, finalizeError)
       setFinalizeErrorMessage(message)
       toast.error(message)
     } finally {
