@@ -28,5 +28,6 @@ describe('pick-units', () => {
   it('uses a decimal text field for litres and a whole-number field for pieces', () => {
     expect(getPickQuantityInputProps('l')).toEqual({ type: 'text', inputMode: 'decimal' })
     expect(getPickQuantityInputProps('pcs')).toMatchObject({ type: 'number', step: '1' })
+    expect(getPickQuantityInputProps('pcs', 2)).toMatchObject({ max: '2' })
   })
 })

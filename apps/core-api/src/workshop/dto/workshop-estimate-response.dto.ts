@@ -263,6 +263,9 @@ export class WorkshopEstimateLineDto {
   @ApiProperty()
   unit_price!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  gross_unit_price?: string | null;
+
   @ApiProperty()
   tax_rate!: string;
 
@@ -299,6 +302,9 @@ export class WorkshopEstimateTotalsDto {
 
   @ApiProperty()
   total_gross!: string;
+
+  @ApiPropertyOptional()
+  rounding_amount?: string;
 
   @ApiProperty({ type: [WorkshopEstimateTaxBucketDto] })
   tax_breakdown!: WorkshopEstimateTaxBucketDto[];

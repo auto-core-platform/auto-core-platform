@@ -470,7 +470,7 @@ describe('Tyre storage receipt (e2e)', () => {
   it.each([
     ['generate', 403],
     ['addSignature', 403],
-    ['download', 200],
+    ['download', 403],
   ] as const)(
     'TECH %s answers %s',
     async (

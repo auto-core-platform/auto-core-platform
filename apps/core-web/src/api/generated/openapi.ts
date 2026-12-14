@@ -14606,6 +14606,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
+            /** @description The mechanic's own request text kept after linking a catalog article. */
+            requestedText?: string | null;
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
@@ -15395,6 +15397,7 @@ export interface components {
             description: string;
             quantity: string;
             unit_price: string;
+            gross_unit_price?: string | null;
             tax_rate: string;
             net: string;
             tax: string;
@@ -15410,6 +15413,7 @@ export interface components {
             total_net: string;
             total_tax: string;
             total_gross: string;
+            rounding_amount?: string;
             tax_breakdown: components["schemas"]["WorkshopEstimateTaxBucketDto"][];
         };
         WorkshopEstimateSnapshotDto: {
@@ -15889,8 +15893,8 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
-            dailyRateCents: number | null;
-            insuranceNote: string | null;
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
             active: boolean;
             prepareAfterReturn: boolean;
             /** Format: date-time */
@@ -15957,11 +15961,16 @@ export interface components {
             firstName: string;
             lastName: string;
             companyName: string | null;
-            phone: string | null;
-            addressStreet: string | null;
-            addressZip: string | null;
-            addressCity: string | null;
-            addressCountry: string | null;
+            /** @description Omitted without customer.read. */
+            phone?: string | null;
+            /** @description Omitted without customer.read. */
+            addressStreet?: string | null;
+            /** @description Omitted without customer.read. */
+            addressZip?: string | null;
+            /** @description Omitted without customer.read. */
+            addressCity?: string | null;
+            /** @description Omitted without customer.read. */
+            addressCountry?: string | null;
         };
         LoanerBookingFleetVehicleDto: {
             make: string;
@@ -15984,10 +15993,10 @@ export interface components {
             id: string;
             displayName: string;
             siteId: string;
-            dailyRateCents: number | null;
-            insuranceNote: string | null;
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
-            legalEntity: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
+            legalEntity?: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
         LoanerBookingWorkshopOrderSummaryDto: {
             id: string;
@@ -15998,7 +16007,7 @@ export interface components {
             id: string;
             loanerVehicleId: string;
             workshopOrderId: string | null;
-            customerId: string;
+            customerId?: string;
             /** Format: date-time */
             plannedFrom: string;
             /** Format: date-time */
@@ -16015,10 +16024,10 @@ export interface components {
             fuelIn: number | null;
             damageNotesOut: string | null;
             damageNotesIn: string | null;
-            driverLicenceChecked: boolean;
-            licenceCheckedById: string | null;
-            licenceCheckedByName: string | null;
-            notes: string | null;
+            driverLicenceChecked?: boolean;
+            licenceCheckedById?: string | null;
+            licenceCheckedByName?: string | null;
+            notes?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16667,6 +16676,8 @@ export interface components {
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line blocks completing the task (same rule as the task detail). */
+            blocksCompletion: boolean;
         };
         MechanicQueueItemDto: {
             taskId: string;
@@ -16723,6 +16734,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo?: string | null;
             description: string;
+            /** @description The mechanic's own request text when it differs from the linked article name. */
+            requestedText?: string | null;
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
@@ -17051,6 +17064,8 @@ export interface components {
             site_name: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
+            /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
+            is_locked: boolean;
         };
         AgentProposalResponseDto: {
             id: string;
@@ -17078,6 +17093,8 @@ export interface components {
             decided_by_email: string | null;
             decided_at: string | null;
             reason: string | null;
+            /** @description Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it. */
+            reason_code: string | null;
             expires_at: string;
             created_at: string;
             updated_at: string;
@@ -17093,6 +17110,8 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "failed";
             error?: string;
+            /** @description Stable code of the failure when it is a known one. */
+            error_code?: string;
             proposal?: Record<string, never>;
         };
         BatchApplyAgentProposalsResponseDto: {
@@ -20530,7 +20549,8 @@ export interface components {
             id: string;
             /** @example TS-000042 */
             number: string;
-            customerId: string;
+            /** @description Omitted without customer.read. */
+            customerId?: string;
             vehicleId?: string | null;
             siteId: string;
             locationId?: string | null;
@@ -20605,7 +20625,8 @@ export interface components {
             scheduledStartAt: string;
             bayName?: string | null;
             plate?: string | null;
-            customerName: string;
+            /** @description Omitted without customer.read. */
+            customerName?: string;
             tyreSetId: string;
             setLabel: string;
             season: components["schemas"]["TyreSeason"];
@@ -20636,7 +20657,8 @@ export interface components {
             id: string;
             /** @example TS-000004 */
             number: string;
-            customerName: string;
+            /** @description Only with customer.read; the key is absent otherwise */
+            customerName?: string;
         };
         TyreBinOccupancyResponseDto: {
             /** @description Sets with status IN_STORAGE in the same bin of the rack */

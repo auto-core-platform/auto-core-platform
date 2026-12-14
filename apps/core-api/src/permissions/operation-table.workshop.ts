@@ -5,6 +5,7 @@ import {
   BACK_OFFICE_DEMO_ACCOUNTING,
   BACK_OFFICE_TECH,
   EVERY_ROLE,
+  EVERY_ROLE_EXCEPT_TECH,
   TECH_ONLY,
   op,
 } from './operation-helpers.js';
@@ -518,32 +519,32 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'LoanerVehiclesController.list': op(
     'loaner.vehicle.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerVehiclesController.availability': op(
     'loaner.vehicle.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerVehiclesController.lastOdometer': op(
     'loaner.vehicle.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerVehiclesController.getOne': op(
     'loaner.vehicle.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerVehiclesController.damagePhoto': op(
     'loaner.vehicle.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerVehiclesController.damages': op(
     'loaner.vehicle.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerVehiclesController.create': op(
@@ -564,22 +565,22 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerBookingsController.overdue': op(
     'loaner.booking.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerBookingsController.notPickedUp': op(
     'loaner.booking.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerBookingsController.getOne': op(
     'loaner.booking.read',
-    EVERY_ROLE,
+    EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
   'LoanerBookingsController.create': op(
@@ -726,7 +727,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
-  'TyreStorageController.prepareList': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.prepareList': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
   'TyreStorageController.tickPreparation': op(
     'tyre.set.inspect',
     BACK_OFFICE_TECH,
@@ -760,7 +765,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'TyreStorageController.byCustomer': op('tyre.set.read', BACK_OFFICE, 'site'),
-  'TyreStorageController.byVehicle': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.byVehicle': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
   'TyreStorageController.list': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.resolve': op(
     'tyre.set.detail.read',
@@ -814,11 +823,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
-  'TyreReceiptController.download': op(
-    'tyre.set.detail.read',
-    BACK_OFFICE_TECH,
-    'site',
-  ),
+  'TyreReceiptController.download': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreReceiptController.addSignature': op(
     'tyre.set.check_in',
     BACK_OFFICE,

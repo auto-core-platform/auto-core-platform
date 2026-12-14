@@ -29,3 +29,12 @@ export function sortLinesByLocation<T extends { workshopTaskLineItemId: string }
     return a.localeCompare(b, undefined, { numeric: true })
   })
 }
+
+/** Largest quantity bookable now: the open quantity capped by remaining minus Fehlmenge (AUT-2307). */
+export function getPickableQuantity(openQuantity: number, entry: WorkshopPickAvailabilityLine | undefined): number {
+  if (!entry) return openQuantity
+  const remaining = Number(entry.remaining)
+  const shortage = Number(entry.shortage)
+  if (!Number.isFinite(remaining) || !Number.isFinite(shortage) || shortage <= 0) return openQuantity
+  return Math.max(0, Math.min(openQuantity, remaining - shortage))
+}

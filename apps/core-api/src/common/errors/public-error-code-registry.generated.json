@@ -32,6 +32,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ORDER_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ORDER_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "AIR_CONDITIONING": {
       "public": false,
       "params": []
@@ -2781,6 +2797,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
       "params": []
@@ -4212,6 +4232,15 @@
     "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE": {
+      "public": true,
+      "params": [
+        "lineId",
+        "itemNo",
+        "requested",
+        "open"
+      ]
     },
     "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": {
       "public": true,

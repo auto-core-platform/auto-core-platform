@@ -410,5 +410,5 @@ export function getLoanerBookingCustomerLabel(booking: LoanerBooking) {
   if (booking.customer) {
     return `${booking.customer.firstName} ${booking.customer.lastName}`.trim()
   }
-  return booking.customerId
+  return booking.customerId ?? ''
 }

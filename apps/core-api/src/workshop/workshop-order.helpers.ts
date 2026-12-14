@@ -103,23 +103,26 @@ export function deriveOrderStatus(
   return WorkshopOrderStatus.IN_PROGRESS;
 }
 
+export const ORDER_INVOICED_MESSAGE = 'Workshop order is already invoiced';
+export const ORDER_CANCELLED_MESSAGE = 'Workshop order is cancelled';
+export const STOCK_PREP_LOCKED_MESSAGE =
+  'Completed stock-prep orders cannot be edited';
+
 export function assertOrderEditable(order: {
   status: WorkshopOrderStatus;
   purpose?: WorkshopOrderPurpose | null;
 }) {
   if (order.status === WorkshopOrderStatus.INVOICED) {
-    throw new BadRequestException('Workshop order is already invoiced');
+    throw new BadRequestException(ORDER_INVOICED_MESSAGE);
   }
   if (order.status === WorkshopOrderStatus.CANCELLED) {
-    throw new BadRequestException('Workshop order is cancelled');
+    throw new BadRequestException(ORDER_CANCELLED_MESSAGE);
   }
   if (
     order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
     order.status === WorkshopOrderStatus.COMPLETED
   ) {
-    throw new BadRequestException(
-      'Completed stock-prep orders cannot be edited',
-    );
+    throw new BadRequestException(STOCK_PREP_LOCKED_MESSAGE);
   }
 }
 
@@ -206,6 +209,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             type: line.type,
             itemNo: line.item_no,
             description: line.description,
+            requestedText: line.requested_text ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
             ...blocksCompletionField(

@@ -24,18 +24,28 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
   };
 }>;
 
-export const tyreSetListInclude = {
-  customer: {
-    select: {
-      first_name: true,
-      last_name: true,
-      phone: true,
-      email: true,
-    },
-  },
-  vehicle: { select: { plate: true } },
-  location: { select: { code: true } },
-} satisfies Prisma.TyreSetInclude;
+/**
+ * Customer columns are read only with `customer.read` (defense in depth next to the mapper projection). The
+ * flag is typed `boolean`, so the row type still lists the columns; the mapper never reads them without it.
+ */
+export function tyreSetCustomerSelect(canReadCustomer: boolean) {
+  return {
+    // Prisma rejects a select without a truthy value; the id is not customer data.
+    id: true,
+    first_name: canReadCustomer,
+    last_name: canReadCustomer,
+    phone: canReadCustomer,
+    email: canReadCustomer,
+  } satisfies Prisma.CustomerSelect;
+}
+
+export function tyreSetListInclude(canReadCustomer: boolean) {
+  return {
+    customer: { select: tyreSetCustomerSelect(canReadCustomer) },
+    vehicle: { select: { plate: true } },
+    location: { select: { code: true } },
+  } satisfies Prisma.TyreSetInclude;
+}
 
 /** Paginated tyre-set list (REST page index or MCP row skip). */
 export async function queryTyreSetsForList<T>(
@@ -44,6 +54,7 @@ export async function queryTyreSetsForList<T>(
   siteId: string,
   query: TyreSetListQueryDto | TyreSetListQuery,
   toResponse: (row: TyreSetListRow) => T,
+  canReadCustomer: boolean,
   feeOpenPeriod?: TyreSetFeeOpenPeriod,
 ): Promise<{
   data: T[];
@@ -59,7 +70,7 @@ export async function queryTyreSetsForList<T>(
     prisma.tyreSet.count({ where }),
     prisma.tyreSet.findMany({
       where,
-      include: tyreSetListInclude,
+      include: tyreSetListInclude(canReadCustomer),
       orderBy: buildTyreSetListOrderBy(query.sortField, query.sortDirection),
       skip,
       take: pageSize,

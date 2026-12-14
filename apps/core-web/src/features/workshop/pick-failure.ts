@@ -13,11 +13,17 @@ export interface PickLineError {
 
 const PICK_LINE_ERROR_CODES = new Set([
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
   'WORKSHOP_PICK_INSUFFICIENT_STOCK',
   'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
   'PICK_STOCK_SHORTAGE',
 ])
+
+/** First quantity the server named (pickable, open or available), floored to whole units; NaN when none. */
+function wholePickable(...candidates: Array<string | undefined>): number {
+  return Math.floor(Number(candidates.find((value) => value !== undefined)))
+}
 
 /** Maps a coded pick failure to the drawer row it concerns (by line id, else by part number). */
 function resolvePickLineError(
@@ -26,7 +32,7 @@ function resolvePickLineError(
 ): PickLineError | null {
   const normalized = normalizeApiError(error)
   if (!normalized?.code || !PICK_LINE_ERROR_CODES.has(normalized.code)) return null
-  const { lineId, itemNo, available, pickable } = normalized.params
+  const { lineId, itemNo, available, pickable, open } = normalized.params
   const line = lines.find(
     (candidate) =>
       candidate.workshopTaskLineItemId === lineId || (!lineId && candidate.itemNo === itemNo),
@@ -35,7 +41,7 @@ function resolvePickLineError(
   // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
   // available quantity (`pickable` = open reservation + free stock, when the server names it) cannot be attributed to one line, so mark the row but do not offer a quantity.
   const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
-  const whole = Math.floor(Number(pickable ?? available))
+  const whole = wholePickable(pickable, open, available)
   return {
     lineId: line.workshopTaskLineItemId,
     available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,
@@ -53,13 +59,11 @@ export interface PickFailureContext {
   onLineError: (error: PickLineError & { text: string }) => void
 }
 
+/** Only the real version conflict (or an uncoded 409) says "changed by another user"; other coded conflicts name their cause. */
 function handlePickConflict({ error, orderId, texts, queryClient }: PickFailureContext) {
-  const conflictText = texts.conflict
-  toast.error(
-    getErrorCode(error) === 'WORKSHOP_PICK_TOTE_MISMATCH'
-      ? getErrorMessage(error, conflictText)
-      : conflictText,
-  )
+  const code = getErrorCode(error)
+  const isVersionConflict = !code || code === 'HTTP_409' || code === 'WORKSHOP_PICK_CHANGED_CONCURRENTLY'
+  toast.error(isVersionConflict ? texts.conflict : getErrorMessage(error, texts.conflict))
   void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
   void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
 }

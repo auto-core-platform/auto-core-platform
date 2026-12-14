@@ -25,6 +25,10 @@ import {
   pinCustomerEstimateRecipientEmail,
   resolveCustomerEstimateRecipientEmail,
 } from './workshop-estimate-customer-email.js';
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { assertBackOfficeRole } from './workshop-estimate-scope.js';
 import {
@@ -49,7 +53,8 @@ export type EstimateSendProposePreview = {
   estimate_version_id: string;
   recipient_email_masked: string;
   lines: EstimateSendProposeLinePreview[];
-  totals: { net: string; vat: string; gross: string };
+  /** `rounding`: the row that makes the shown line grosses add up to `gross` (AUT-2528), "0.00" when none. */
+  totals: { net: string; vat: string; gross: string; rounding: string };
   valid_until: string | null;
 };
 
@@ -84,6 +89,7 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
           description: true,
           quantity: true,
           unit_price: true,
+          gross_unit_price: true,
           part_execution_status: true,
           fitment_notes: true,
           package_version_id: true,
@@ -235,6 +241,7 @@ export class WorkshopEstimateSendProposeService {
         net: sent.total_net ?? plan.preview.totals.net,
         vat: sent.total_tax ?? plan.preview.totals.vat,
         gross: sent.total_gross ?? plan.preview.totals.gross,
+        rounding: plan.preview.totals.rounding,
       },
       valid_until: sent.valid_until ?? null,
     };
@@ -271,7 +278,7 @@ export class WorkshopEstimateSendProposeService {
       status: version.status,
       recipient_email_masked: maskEmailAddress(plan.recipientEmail),
       lines: plan.preview.lines,
-      totals: { net, vat, gross },
+      totals: { net, vat, gross, rounding: plan.preview.totals.rounding },
       valid_until: version.valid_until?.toISOString() ?? null,
     };
   }
@@ -472,7 +479,16 @@ export class WorkshopEstimateSendProposeService {
         blockers: sendBlockers,
       });
     }
-    const pricedLines = buildWorkshopEstimateLines(sourceLines);
+    const shopSupplies = await loadShopSuppliesSettings(
+      this.prisma,
+      tenantId,
+      siteId,
+    );
+    const pricedLines = buildWorkshopEstimateLines(
+      sourceLines,
+      undefined,
+      shopSupplies,
+    );
     if (pricedLines.length === 0) {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_NO_LINES',
@@ -480,7 +496,7 @@ export class WorkshopEstimateSendProposeService {
       });
     }
 
-    const digest = this.digestSourceLines(sourceLines);
+    const digest = this.digestSourceLines(sourceLines, shopSupplies);
     const totals = buildWorkshopEstimateTotals(pricedLines);
     const validUntilIso = parsed.valid_until ?? null;
 
@@ -511,6 +527,7 @@ export class WorkshopEstimateSendProposeService {
         net: totals.total_net,
         vat: totals.total_tax,
         gross: totals.total_gross,
+        rounding: totals.rounding_amount ?? '0.00',
       },
       valid_until: validUntilIso,
     };
@@ -616,7 +633,9 @@ export class WorkshopEstimateSendProposeService {
       description: string;
       quantity: Prisma.Decimal;
       unit_price: Prisma.Decimal;
+      gross_unit_price?: Prisma.Decimal | null;
     }>,
+    shopSupplies: ShopSuppliesSettings | null,
   ): string {
     const payload = lines.map((line) => ({
       id: line.id,
@@ -625,7 +644,16 @@ export class WorkshopEstimateSendProposeService {
       description: line.description,
       quantity: line.quantity.toString(),
       unit_price: line.unit_price.toString(),
+      gross_unit_price: line.gross_unit_price?.toString() ?? null,
     }));
-    return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const supplies = shopSupplies && {
+      percent: shopSupplies.percent.toString(),
+      base: shopSupplies.base,
+      cap_net: shopSupplies.cap_net?.toString() ?? null,
+      revenue_group: shopSupplies.revenue_group,
+    };
+    return createHash('sha256')
+      .update(JSON.stringify({ lines: payload, shop_supplies: supplies }))
+      .digest('hex');
   }
 }

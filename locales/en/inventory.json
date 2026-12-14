@@ -966,12 +966,24 @@
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
+      "sameBin": "Choose a different bin or rack.",
       "odometerInvalid": "Whole kilometres only, e.g. 45,300",
       "odometer": "Odometer",
       "note": "Note",
       "workshopOrderId": "Workshop order",
       "success": "Updated",
-      "failed": "Action failed"
+      "failed": "Action failed",
+      "outboundWarning": {
+        "title": "Safety notice",
+        "belowWinter": "Tread below {{value}} mm: not a winter tyre in Austria",
+        "belowLegal": "Tread below the legal minimum",
+        "urgent": "Condition urgent: check tyres",
+        "tooOld": "Tyre age over the limit",
+        "values": "Lowest tread {{tread}} mm",
+        "age": "Tyre age {{count}} months",
+        "customer": "Inform the customer?",
+        "noteMark": "Released despite warning ({{details}})"
+      }
     },
     "summary": {
       "title": "Tyre storage",
