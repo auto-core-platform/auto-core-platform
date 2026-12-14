@@ -32,21 +32,24 @@ test.describe('Bank reconciliation reference naming two invoices (AUT-2303)', ()
     await expect(page.getByText(/Verwendungszweck nennt/)).toHaveCount(0)
     await expect(page.getByText(fin.confidence.weak)).toHaveCount(0)
     await testInfo.attach('two-invoices-own-named-best-match-de-1280', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
     await page.keyboard.press('Enter')
     await expect.poll(() => confirms.length).toBe(1)
+    expect(JSON.stringify(confirms[0])).toContain('inv-21')
     expect(errors).toEqual([])
   })
 
   test('reference naming only other invoices keeps the weak warning', async ({ page }, testInfo) => {
+    const errors = watchBankErrors(page)
     await open(page, 'RE-2026-0048 und RE-2026-0049')
     await expect(page.getByText(fin.confidence.weak)).toBeVisible()
-    await expect(page.getByText('Verwendungszweck nennt RE-2026-0048')).toBeVisible()
+    await expect(page.locator('[data-reference-conflict]')).toContainText('RE-2026-0048')
     await testInfo.attach('two-invoices-only-others-weak-de-1280', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
   })
 })

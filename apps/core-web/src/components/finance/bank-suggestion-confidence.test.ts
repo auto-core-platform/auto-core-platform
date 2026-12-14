@@ -33,6 +33,8 @@ describe('assessBankSuggestion', () => {
     ['RE-2026-0010', ['NAME_SIMILAR'], 'RE-2026-0009 Anzahlung', 'WEAK', true],
     ['RE-2026-0010', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0010 und RE-2026-0009', 'SURE', false],
     ['RE-2026-0021', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0048 und RE-2026-0021', 'SURE', false],
+    ['RE-2026-0021', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0048 und RE 2026 0021', 'SURE', false],
+    ['RE-2026-0021', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0048 und RG 2026/0021', 'SURE', false],
     ['RE-2026-0021', ['AMOUNT_EXACT', 'NAME_SIMILAR'], 'RE-2026-0048 und RE-2026-0049', 'WEAK', true],
   ])('%s %j with reference %j -> %s (conflict %s)', (number, codes, reference, confidence, conflict) => {
     expect(assessBankSuggestion(suggestion(number, codes), reference)).toEqual({

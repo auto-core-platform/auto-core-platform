@@ -4,7 +4,7 @@ export type BankSuggestionConfidence = 'SURE' | 'CHECK' | 'WEAK'
 
 export type BankSuggestionAssessment = {
   confidence: BankSuggestionConfidence
-  /** Reference text names an invoice number other than the suggested one. */
+  /** Reference text names other invoice numbers but not the suggested one. */
   hasReferenceConflict: boolean
 }
 
@@ -16,12 +16,16 @@ function hasReason(suggestion: BankSuggestion, code: string): boolean {
 
 /**
  * A token only conflicts when it has the same number prefix as the suggested invoice
- * (e.g. RE-) and the suggested invoice itself is not named in the text; other documents (work order, vehicle sale, ...) use their own prefixes.
+ * (e.g. RE-); other documents (work order, vehicle sale, ...) use their own prefixes.
+ * Naming the suggested invoice too is no conflict: literally, or (`ownNamed`) in any spelling
+ * the backend accepted (INVOICE_NO_IN_REFERENCE, e.g. "RE 2026 0021").
  */
 export function findOtherInvoiceNumber(
   referenceText: string | null | undefined,
   invoiceNumber: string,
+  ownNamed = false,
 ): string | null {
+  if (ownNamed) return null
   const ownPrefix = new RegExp(DOCUMENT_NUMBER_PATTERN.source, 'iu').exec(invoiceNumber)?.[1]
   if (!ownPrefix) return null
   const own = invoiceNumber.toLowerCase()
@@ -38,7 +42,11 @@ export function assessBankSuggestion(
   suggestion: BankSuggestion,
   referenceText: string | null | undefined,
 ): BankSuggestionAssessment {
-  const hasReferenceConflict = findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber) !== null
+  const hasReferenceConflict = findOtherInvoiceNumber(
+      referenceText,
+      suggestion.invoiceNumber,
+      hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE'),
+    ) !== null
   if (hasReferenceConflict) return { confidence: 'WEAK', hasReferenceConflict }
   if (hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE')) return { confidence: 'SURE', hasReferenceConflict }
   const supported = hasReason(suggestion, 'NAME_SIMILAR') || hasReason(suggestion, 'IBAN_SEEN_BEFORE')
