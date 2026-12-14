@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getErrorMessage } from '@/lib/error-utils'
+import { IntakeBlockedReason } from './IntakeCustomerCompletion'
 
 type RegistrationFieldEvidence = {
   raw: string | null
@@ -39,6 +40,10 @@ type Props = {
   onContinueCheckIn: (workshopOrderId: string) => void
   onAbort: () => Promise<void>
   onDelete: () => Promise<void>
+  /** The holder customer lacks required fields: the inline completion, shown above the buttons. */
+  completion?: ReactNode
+  /** Names the missing fields; the check-in stays disabled while it is set. */
+  checkInBlockedReason?: string
 }
 
 const LOW_CONFIDENCE = 0.34
@@ -59,6 +64,8 @@ export function RegistrationDocumentReview({
   onContinueCheckIn,
   onAbort,
   onDelete,
+  completion,
+  checkInBlockedReason,
 }: Props) {
   const { t } = useTranslation('workshop')
   const [error, setError] = useState<string | null>(null)
@@ -235,6 +242,7 @@ export function RegistrationDocumentReview({
           </div>
         ))}
       </dl>
+      {completion}
       <div className="flex flex-wrap gap-2">
         {canApply && (
           <Button disabled={busy} onClick={() => run(() => onApply(buildApplyBody()))}>
@@ -253,7 +261,8 @@ export function RegistrationDocumentReview({
         {intake.state === 'APPLIED' && !intake.appliedWorkshopOrderId ? (
           <Button
             variant="secondary"
-            disabled={busy}
+            disabled={busy || Boolean(checkInBlockedReason)}
+            aria-describedby={checkInBlockedReason ? 'registration-check-in-blocked' : undefined}
             onClick={() => run(() => onStartCheckIn())}
           >
             {t('registrationReview.startCheckIn')}
@@ -270,6 +279,7 @@ export function RegistrationDocumentReview({
           </>
         )}
       </div>
+      <IntakeBlockedReason reason={checkInBlockedReason} />
     </div>
   )
 }

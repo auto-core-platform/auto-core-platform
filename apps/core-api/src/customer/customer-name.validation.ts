@@ -54,3 +54,51 @@ export function assertCustomerNameOnUpdate(
   }
   assertCustomerNamePresent(merged);
 }
+
+const FULL_NAME_KEYS = [...NAME_KEYS] as const;
+
+/**
+ * AUT-2479: invoicing needs the full identity, so a private customer needs BOTH first and last name and a company a
+ * company name. Used on the customer create/update paths; legacy rows with one name stay readable.
+ */
+export function assertCustomerFullNamePresent(
+  fields: CustomerNameFields,
+): void {
+  const company = fields.type === CustomerType.COMPANY;
+  const missing = company
+    ? hasText(fields.company_name)
+      ? []
+      : ['company_name']
+    : [
+        ...(hasText(fields.first_name) ? [] : ['first_name']),
+        ...(hasText(fields.last_name) ? [] : ['last_name']),
+      ];
+  if (missing.length === 0) {
+    return;
+  }
+  throw new BadRequestException({
+    code: CUSTOMER_NAME_REQUIRED_CODE,
+    message: company
+      ? 'company_name is required for a company customer'
+      : 'first_name and last_name are required for a private customer',
+    field: missing[0],
+    field_issues: missing.map((field) => ({ field, code: 'blank' })),
+  });
+}
+
+/** On a PATCH the full-name rule applies to the merged result, and only when the patch touches a name field or the type. */
+export function assertCustomerFullNameOnUpdate(
+  existing: CustomerNameFields,
+  patch: CustomerNameFields,
+): void {
+  if (FULL_NAME_KEYS.every((key) => patch[key] === undefined)) {
+    return;
+  }
+  const merged: CustomerNameFields = {};
+  for (const key of FULL_NAME_KEYS) {
+    Object.assign(merged, {
+      [key]: patch[key] !== undefined ? patch[key] : existing[key],
+    });
+  }
+  assertCustomerFullNamePresent(merged);
+}

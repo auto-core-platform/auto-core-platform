@@ -51,6 +51,10 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     customerId = (
       await tp().customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           tenant_id: tenant.tenantId,
           first_name: 'Erika',
           last_name: 'Werkstatt',

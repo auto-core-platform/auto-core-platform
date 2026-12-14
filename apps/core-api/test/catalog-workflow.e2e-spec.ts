@@ -163,6 +163,9 @@ describe('Catalog Workflow Search (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         firstName: 'Workflow',
+        addressStreet: 'Teststraße 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
         lastName: 'Tester',
         email: `${PREFIX}${ts}@test.com`,
         phone: '+43 664 0000000',

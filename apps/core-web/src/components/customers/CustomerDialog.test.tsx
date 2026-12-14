@@ -8,6 +8,7 @@ import * as customersApi from '@/api/customers'
 import type { Customer } from '@/api/types'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import deCommon from '../../../../../locales/de/common.json'
+import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 
 const mockNavigate = vi.fn()
@@ -33,6 +34,12 @@ vi.mock('sonner', () => ({
   },
 }))
 
+const D_FIRST = deCustomers.dialog.firstName
+const D_LAST = deCustomers.dialog.lastName
+const D_STREET = deCustomers.dialog.street
+const D_ZIP = deCustomers.dialog.zip
+const D_CITY = deCustomers.dialog.city
+const ADDRESS = { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' }
 const settleTicks = () => new Promise((done) => setTimeout(done, 50))
 
 describe('CustomerDialog create flow', () => {
@@ -63,6 +70,7 @@ describe('CustomerDialog create flow', () => {
 
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Ada' } })
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Lovelace' } })
+    fillRequiredCustomerFields()
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
     await waitFor(() => {
@@ -118,6 +126,7 @@ describe('CustomerDialog email contact confirmation', () => {
 
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Ada' } })
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Lovelace' } })
+    fillRequiredCustomerFields()
     fireEvent.click(checkbox)
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
@@ -147,6 +156,7 @@ describe('CustomerDialog email contact confirmation', () => {
               type: 'PRIVATE',
               first_name: 'Ada',
               last_name: 'Lovelace',
+              ...ADDRESS,
               email: 'ada@example.test',
               contact_email_ok: true,
             } as never
@@ -186,6 +196,7 @@ describe('CustomerDialog email contact confirmation', () => {
               type: 'PRIVATE',
               first_name: 'Ada',
               last_name: 'Lovelace',
+              ...ADDRESS,
               email: 'ada@example.test',
               contact_email_ok: true,
             } as never
@@ -263,6 +274,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
   function fillNames() {
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Ada' } })
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Lovelace' } })
+    fillRequiredCustomerFields()
   }
 
   it('creates a customer without an e-mail and sends no empty string for it', async () => {
@@ -282,7 +294,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(createCustomer.mock.calls[0][0].email).toBeUndefined()
   })
 
-  it('refuses an empty form with a field message, keeps the dialog open and sends nothing', async () => {
+  it('keeps the create button disabled and names the missing required fields under it', async () => {
     const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
     const onOpenChange = vi.fn()
     mockMutations({ create: createCustomer })
@@ -293,11 +305,14 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
       </MemoryRouter>,
     )
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.email), { target: { value: 'ada@example.test' } })
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
-    expect(await screen.findByText(deCustomers.dialog.errors.nameRequired)).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(deCustomers.dialog.lastName)))
-    expect((screen.getByLabelText(deCustomers.dialog.email) as HTMLInputElement).value).toBe('ada@example.test')
+    const create = screen.getByRole('button', { name: deCustomers.dialog.createCustomer })
+    expect(create).toBeDisabled()
+    const fields = [D_FIRST, D_LAST, D_STREET, D_ZIP, D_CITY].join(', ')
+    expect(screen.getByText(deCustomers.dialog.blockedReason.replace('{{fields}}', fields))).toBeTruthy()
+    for (const label of [D_FIRST, D_LAST, D_STREET, D_ZIP, D_CITY]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true')
+    }
     expect(createCustomer).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
@@ -315,19 +330,18 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(screen.queryByText(deCustomers.dialog.errors.nameRequired)).toBeNull()
   })
 
-  it('clears the name message once a first name is entered', async () => {
+  it('drops a field from the reason once it is filled', async () => {
     mockMutations({ create: vi.fn() })
     render(
       <MemoryRouter>
         <CustomerDialog open={true} onOpenChange={vi.fn()} />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
-    expect(await screen.findByText(deCustomers.dialog.errors.nameRequired)).toBeTruthy()
+    expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).toContain(D_FIRST)
 
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Max' } })
 
-    await waitFor(() => expect(screen.queryByText(deCustomers.dialog.errors.nameRequired)).toBeNull())
+    await waitFor(() => expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).not.toContain(D_FIRST))
   })
 
   it('refuses a name made of spaces only', async () => {
@@ -340,13 +354,17 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
       </MemoryRouter>,
     )
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: '   ' } })
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+    fillRequiredCustomerFields()
 
-    expect(await screen.findByText(deCustomers.dialog.errors.nameRequired)).toBeTruthy()
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createCustomer })).toBeDisabled()
+    expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).toContain(D_LAST)
     expect(createCustomer).not.toHaveBeenCalled()
   })
 
-  it('saves a private customer with only a last name', async () => {
+  it.each([
+    ['only a last name', '', 'Muster', D_FIRST],
+    ['only a first name', 'Max', '', D_LAST],
+  ])('blocks a private customer with %s', async (_label, firstName, lastName, missingLabel) => {
     const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
     mockMutations({ create: createCustomer })
 
@@ -355,11 +373,29 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
         <CustomerDialog open={true} onOpenChange={vi.fn()} />
       </MemoryRouter>,
     )
-    fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Muster' } })
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: firstName } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: lastName } })
+    fillRequiredCustomerFields({ firstName: true })
 
-    await waitFor(() => expect(createCustomer).toHaveBeenCalled())
-    expect(createCustomer.mock.calls[0][0]).toMatchObject({ first_name: '', last_name: 'Muster' })
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createCustomer })).toBeDisabled()
+    expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).toContain(missingLabel)
+    expect(createCustomer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['street', 'address_street', deCustomers.dialog.street],
+    ['zip', 'address_zip', deCustomers.dialog.zip],
+    ['city', 'address_city', deCustomers.dialog.city],
+  ] as const)('blocks a company customer without %s (AUT-2479)', (_field, key, label) => {
+    mockMutations({ create: vi.fn() })
+    const initialValues = { type: 'COMPANY' as const, company_name: 'Muster GmbH', ...ADDRESS, [key]: '' }
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={initialValues} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createCustomer })).toBeDisabled()
+    expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).toContain(label)
   })
 
   it('refuses a company without a company name', async () => {
@@ -371,14 +407,14 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
         <CustomerDialog
           open={true}
           onOpenChange={vi.fn()}
-          customer={{ id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster' } as never}
+          customer={{ id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster', ...ADDRESS } as never}
         />
       </MemoryRouter>,
     )
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.companyName), { target: { value: '  ' } })
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
 
-    expect(await screen.findByText(deCustomers.dialog.errors.companyNameRequired)).toBeTruthy()
+    expect(screen.getByRole('button', { name: deCustomers.dialog.saveChanges })).toBeDisabled()
+    expect(screen.getByText(/^Pflichtfelder fehlen: /).textContent).toContain(deCustomers.dialog.companyName)
     expect(updateCustomer).not.toHaveBeenCalled()
   })
 
@@ -391,7 +427,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
         <CustomerDialog
           open={true}
           onOpenChange={vi.fn()}
-          customer={{ id: 'cust-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.test', contact_email_ok: true } as never}
+          customer={{ id: 'cust-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.test', contact_email_ok: true, ...ADDRESS } as never}
         />
       </MemoryRouter>,
     )
@@ -485,7 +521,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
 
     render(
       <MemoryRouter>
-        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: '123' }} />
+        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: '123', ...ADDRESS }} />
       </MemoryRouter>,
     )
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
@@ -590,6 +626,7 @@ describe('CustomerDialog payment terms (AUT-1170)', () => {
               type: 'PRIVATE',
               first_name: 'Ada',
               last_name: 'Lovelace',
+              ...ADDRESS,
               payment_terms_days: 30,
               payment_terms_text: 'Netto 30',
             } as never
@@ -655,6 +692,7 @@ describe('CustomerDialog salutation fields (AUT-1168)', () => {
     type: 'PRIVATE',
     first_name: 'Max',
     last_name: 'Muster',
+    ...ADDRESS,
     salutation: 'MR',
     title: 'Dr.',
     title_suffix: 'BSc',
@@ -737,6 +775,7 @@ describe('CustomerDialog create and open (AUT-1241)', () => {
       </MemoryRouter>,
     )
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Pendler' } })
+    fillRequiredCustomerFields()
     return { onCreate, onOpenChange }
   }
 

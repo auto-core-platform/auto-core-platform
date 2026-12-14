@@ -3,6 +3,13 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 
+async function fillRequiredAddress(page: Page) {
+  await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
+  await page.getByLabel(DE_CUSTOMERS.dialog.zip, { exact: true }).fill('1010');
+  await page.getByLabel(DE_CUSTOMERS.dialog.city, { exact: true }).fill('Wien');
+}
+
+
 /** AUT-1241: "Anlegen und öffnen" waits for the server and lands on the new customer's page. */
 
 async function mockJson(page: Page, path: string | RegExp, body: unknown) {
@@ -97,13 +104,14 @@ for (const viewport of [
       await corePage.createButton.first().click();
       await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
+      await fillRequiredAddress(page);
       await expect(page.getByRole('button', { name: DE_CUSTOMERS.dialog.createAndOpen })).toBeVisible();
       await testInfo.attach(`customer-create-and-open-dialog-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
 
-      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).press('Enter');
+      await page.getByLabel(DE_CUSTOMERS.dialog.city, { exact: true }).press('Enter');
 
       await expect.poll(() => created).toMatchObject({ last_name: 'Pendler' });
       await expect(page).toHaveURL(/\/customers\/cust-new$/);
@@ -124,6 +132,7 @@ for (const viewport of [
       await corePage.createButton.first().click();
       await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
+      await fillRequiredAddress(page);
 
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createAndOpen }).click();
 
