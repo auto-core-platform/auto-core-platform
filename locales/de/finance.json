@@ -218,6 +218,7 @@
       "create": "Gutschrift anlegen"
     },
     "detail": {
+      "priceReduction": "Preisnachlass: {{description}}",
       "loading": "Gutschrift wird geladen…",
       "notFound": "Gutschrift nicht gefunden",
       "creditInfo": "Gutschrift-Info",
@@ -281,14 +282,28 @@
         "partialRequired": "Geben Sie mindestens eine gutgeschriebene Menge für eine Teilgutschrift ein.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
-        "createFailed": "Gutschrift konnte nicht angelegt werden"
+        "createFailed": "Gutschrift konnte nicht angelegt werden",
+        "amountRequired": "Geben Sie für mindestens eine Position einen Nachlass ein.",
+        "fixAmounts": "Korrigieren Sie ungültige Nachlässe, bevor Sie den Entwurf anlegen."
       },
       "lineGross": "Brutto",
-      "previewGross": "Gutschrift ca. {{amount}} brutto"
+      "previewGross": "Gutschrift ca. {{amount}} brutto",
+      "lineItem": "Position",
+      "modeAmount": "Preisnachlass (Betrag oder %)",
+      "amountUnit": "Eingabe",
+      "unitEur": "Betrag (€ netto)",
+      "unitPercent": "Prozent (vom Rest netto)",
+      "noAmountLines": "Keine Position mit offenem Betrag.",
+      "remainingNet": "Rest netto",
+      "discountAmount": "Nachlass netto",
+      "discountPercent": "Nachlass in %"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
-      "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
+      "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten.",
+      "invalidAmount": "Geben Sie einen Wert größer als null ein.",
+      "invalidPercent": "Der Prozentsatz darf höchstens 100 betragen.",
+      "exceedsRemainingAmount": "Der Nachlass darf den Restbetrag ({{remaining}}) nicht überschreiten."
     },
     "quantityInputAria": "Gutschriftenmenge für {{description}}",
     "picker": {
@@ -299,7 +314,8 @@
       "error": "Rechnungen konnten nicht geladen werden",
       "fullyCredited": "Vollständig gutgeschrieben",
       "loadFailed": "Rechnung konnte nicht geladen werden"
-    }
+    },
+    "amountInputAria": "Nachlass für {{description}}"
   },
   "settlement": {
     "title": "Abrechnung",

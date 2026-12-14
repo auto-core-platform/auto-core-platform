@@ -56235,6 +56235,18 @@
           "originalItemId": {
             "type": "string"
           },
+          "originalQuantity": {
+            "type": "string",
+            "description": "Original line quantity from the invoice snapshot."
+          },
+          "originalNet": {
+            "type": "string",
+            "description": "Original line net (incl. discount shares)."
+          },
+          "originalTax": {
+            "type": "string",
+            "description": "Original line VAT from the invoice snapshot."
+          },
           "remainingQuantity": {
             "type": "string"
           },
@@ -56250,6 +56262,9 @@
         },
         "required": [
           "originalItemId",
+          "originalQuantity",
+          "originalNet",
+          "originalTax",
           "remainingQuantity",
           "remainingNet",
           "remainingTax",
@@ -56364,12 +56379,17 @@
           },
           "quantity": {
             "type": "string",
-            "example": "1.000"
+            "example": "1.000",
+            "description": "Quantity to credit. Send either quantity or netAmount."
+          },
+          "netAmount": {
+            "type": "string",
+            "example": "200.00",
+            "description": "Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount."
           }
         },
         "required": [
-          "originalItemId",
-          "quantity"
+          "originalItemId"
         ]
       },
       "UpdateCreditNoteDto": {

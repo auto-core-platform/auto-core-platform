@@ -16882,6 +16882,12 @@ export interface components {
         };
         CreditNoteRemainingLineDto: {
             originalItemId: string;
+            /** @description Original line quantity from the invoice snapshot. */
+            originalQuantity: string;
+            /** @description Original line net (incl. discount shares). */
+            originalNet: string;
+            /** @description Original line VAT from the invoice snapshot. */
+            originalTax: string;
             remainingQuantity: string;
             remainingNet: string;
             remainingTax: string;
@@ -16911,8 +16917,16 @@ export interface components {
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
-            /** @example 1.000 */
-            quantity: string;
+            /**
+             * @description Quantity to credit. Send either quantity or netAmount.
+             * @example 1.000
+             */
+            quantity?: string;
+            /**
+             * @description Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.
+             * @example 200.00
+             */
+            netAmount?: string;
         };
         UpdateCreditNoteDto: {
             expectedVersion: number;

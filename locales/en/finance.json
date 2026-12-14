@@ -218,6 +218,7 @@
       "create": "Create credit note"
     },
     "detail": {
+      "priceReduction": "Price reduction: {{description}}",
       "loading": "Loading credit note…",
       "notFound": "Credit note not found",
       "creditInfo": "Credit info",
@@ -281,14 +282,28 @@
         "partialRequired": "Enter at least one credited quantity for a partial credit.",
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
-        "createFailed": "Failed to create credit note"
+        "createFailed": "Failed to create credit note",
+        "amountRequired": "Enter a reduction for at least one line.",
+        "fixAmounts": "Fix invalid reductions before creating the draft."
       },
       "lineGross": "Gross",
-      "previewGross": "Credit note approx. {{amount}} gross"
+      "previewGross": "Credit note approx. {{amount}} gross",
+      "lineItem": "Line",
+      "modeAmount": "Price reduction (amount or %)",
+      "amountUnit": "Input",
+      "unitEur": "Amount (€ net)",
+      "unitPercent": "Percent (of remaining net)",
+      "noAmountLines": "No line with an open amount.",
+      "remainingNet": "Remaining net",
+      "discountAmount": "Reduction net",
+      "discountPercent": "Reduction in %"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
-      "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}})."
+      "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}}).",
+      "invalidAmount": "Enter a value greater than zero.",
+      "invalidPercent": "The percentage cannot exceed 100.",
+      "exceedsRemainingAmount": "The reduction cannot exceed the remaining amount ({{remaining}})."
     },
     "quantityInputAria": "Credited quantity for {{description}}",
     "picker": {
@@ -299,7 +314,8 @@
       "error": "Invoices could not be loaded",
       "fullyCredited": "Fully credited",
       "loadFailed": "Invoice could not be loaded"
-    }
+    },
+    "amountInputAria": "Reduction for {{description}}"
   },
   "settlement": {
     "title": "Settlement",
