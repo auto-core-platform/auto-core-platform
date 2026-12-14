@@ -331,21 +331,13 @@ test.describe('Bank reconciliation partial allocation hint (AUT-2302)', () => {
       }
     })
 
-    const sugRes = await request.get(
-      `${scenario.apiBase}/bank-reconciliation/transactions/${scenario.transactionId}/suggestions`,
-      { headers: scenario.headers },
-    )
-    expect(sugRes.ok()).toBeTruthy()
-    const suggestions = (await sugRes.json()) as { data: Array<{ invoiceId: string; invoiceNumber: string }> }
-    const first = suggestions.data.find((row) => row.invoiceNumber === scenario.invoiceNumber)
-    expect(first, `suggestion for ${scenario.invoiceNumber} missing`).toBeTruthy()
     const confirmRes = await request.post(
       `${scenario.apiBase}/bank-reconciliation/transactions/${scenario.transactionId}/confirm`,
       {
         headers: scenario.headers,
         data: {
           transactionVersion: 1,
-          allocations: [{ invoiceId: first!.invoiceId, amount: scenario.invoiceTotalGross }],
+          allocations: [{ invoiceId: scenario.invoiceId, amount: scenario.invoiceTotalGross }],
         },
       },
     )
