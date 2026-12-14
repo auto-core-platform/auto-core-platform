@@ -17,7 +17,22 @@ test.describe('Bank reconciliation role access (AUT-1328)', () => {
     await mockBankReconciliationApis(page, { transaction: bankTransaction({ id: 'tx-acct-1', bank_ref: 'REF-ACCT-1' }), suggestions: [] })
 
     await page.goto('/dashboard')
-    await expect(page.locator('a[href="/finance/bank-reconciliation"]')).toBeVisible()
+    const menuLink = page.locator('a[href="/finance/bank-reconciliation"]')
+    await expect(menuLink).toBeVisible()
+    await menuLink.scrollIntoViewIfNeeded()
+    await testInfo.attach('bank-reconciliation-accounting-menu-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.getByRole('button', { name: deNav.phoneNav.more, exact: true }).click()
+    await expect(menuLink).toBeVisible()
+    await menuLink.scrollIntoViewIfNeeded()
+    await testInfo.attach('bank-reconciliation-accounting-menu-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/finance/bank-reconciliation')
     await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
     await testInfo.attach('bank-reconciliation-accounting-allowed-de-1280', {

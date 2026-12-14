@@ -92,5 +92,6 @@ The implementation must prove tenant and legal-entity isolation, duplicate-impor
 Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-1328): the role `ACCOUNTING`, which did not exist when this ADR was written, is the accountant the ADR names. It gets `bank_reconciliation.read`, `.import` and `.manage`, so accounting can import, review, confirm, ignore and undo without tenant-admin rights.
 
 - **One role set.** `ADMINS_ACCOUNTING` in the operation table, the service check (`assertBankReconciliationRole`) and `loadBankAccess` (`BANK_RECONCILIATION_ROLES`) use the same roles `OWNER`, `ADMIN`, `ACCOUNTING`. Menu, page and API agree.
-- **Isolation unchanged.** Every query stays bound to `tenant_id`, and the site and legal-entity checks in `loadBankAccess` apply to accounting like to admins.
+- **Scope.** The role `ACCOUNTING` has tenant-wide operating scope, like admins, including import for every receiving account. This replaces the grant and legal-entity model above until custom roles (ADR-0034) exist. Every query stays bound to `tenant_id`; the site checks in `loadBankAccess` apply to suggestions, candidates, confirm and undo.
+- **Settings switch.** Who may switch the reconciliation on in the finance settings is unchanged.
 - **No access.** With the flag on and without `bank_reconciliation.read`, the route shows the no-access state instead of "page not found". With the flag off it stays "page not found".

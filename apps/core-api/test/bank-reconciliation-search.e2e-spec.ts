@@ -23,7 +23,14 @@ function daysAgo(days: number): string {
 }
 
 const ENTRIES = [
-  ['250.00', daysAgo(1), 'REF-S-1', 'Johanna Huber', 'Anzahlung Auftrag', 'EUR'],
+  [
+    '250.00',
+    daysAgo(1),
+    'REF-S-1',
+    'Johanna Huber',
+    'Anzahlung Auftrag',
+    'EUR',
+  ],
   ['1250.50', daysAgo(10), 'REF-S-2', 'Muster GmbH', 'RE-2026-0001', 'EUR'],
   ['2076.80', daysAgo(40), 'REF-S-3', 'Huber Bau KG', 'Sammelzahlung', 'EUR'],
   // Foreign-currency credit: listed under Offen, but never part of the EUR open sum.
@@ -93,7 +100,12 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
         createMemberBearer(basePrisma, authService, tenantA, role),
       ),
     );
-    ownerB = await createMemberBearer(basePrisma, authService, tenantB, 'OWNER');
+    ownerB = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantB,
+      'OWNER',
+    );
 
     await runWithTenantContext(tenantAId, async () => {
       const entity = await prismaA.legalEntity.findFirstOrThrow({
@@ -145,7 +157,10 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
     body.data.map((row) => row.remitter_name).sort();
 
   it('finds by name, reference and bank reference', async () => {
-    const byName = await get('transactions?status=UNMATCHED&q=huber', ownerA).expect(200);
+    const byName = await get(
+      'transactions?status=UNMATCHED&q=huber',
+      ownerA,
+    ).expect(200);
     expect(names(byName.body)).toEqual(['Huber Bau KG', 'Johanna Huber']);
     const byRef = await get('transactions?q=RE-2026-0001', ownerA).expect(200);
     expect(names(byRef.body)).toEqual(['Muster GmbH']);
@@ -155,7 +170,10 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
 
   it('matches an amount exactly, "250" and "250,00" alike', async () => {
     for (const q of ['250', '250,00', 'huber 250']) {
-      const res = await get(`transactions?q=${encodeURIComponent(q)}`, ownerA).expect(200);
+      const res = await get(
+        `transactions?q=${encodeURIComponent(q)}`,
+        ownerA,
+      ).expect(200);
       expect(names(res.body)).toEqual(['Johanna Huber']);
     }
   });
@@ -163,7 +181,11 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
   it('filters by booking date range', async () => {
     const range = `dateFrom=${daysAgo(15)}&dateTo=${daysAgo(0)}`;
     const res = await get(`transactions?${range}`, ownerA).expect(200);
-    expect(names(res.body)).toEqual(['Johanna Huber', 'Muster GmbH', 'Swiss AG']);
+    expect(names(res.body)).toEqual([
+      'Johanna Huber',
+      'Muster GmbH',
+      'Swiss AG',
+    ]);
     const summary = await get(`transactions/summary?${range}`, ownerA).expect(
       200,
     );
@@ -180,13 +202,20 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       matchedCount: 0,
       ignoredCount: 0,
     });
-    const filtered = await get('transactions/summary?q=huber', ownerA).expect(200);
+    const filtered = await get('transactions/summary?q=huber', ownerA).expect(
+      200,
+    );
     expect(filtered.body).toMatchObject({
       unmatchedCount: 2,
       unmatchedOpenAmount: '2326.80',
     });
-    const empty = await get('transactions/summary?q=nobody', ownerA).expect(200);
-    expect(empty.body).toMatchObject({ unmatchedCount: 0, unmatchedOpenAmount: '0.00' });
+    const empty = await get('transactions/summary?q=nobody', ownerA).expect(
+      200,
+    );
+    expect(empty.body).toMatchObject({
+      unmatchedCount: 0,
+      unmatchedOpenAmount: '0.00',
+    });
   });
 
   it('counts a partially allocated credit as open and moves it to the matched tab', async () => {
@@ -229,7 +258,9 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       .set('Authorization', ownerB)
       .send({ bank_reconciliation_enabled: true })
       .expect(200);
-    const summary = await get('transactions/summary?q=huber', ownerB).expect(200);
+    const summary = await get('transactions/summary?q=huber', ownerB).expect(
+      200,
+    );
     expect(summary.body).toEqual({
       unmatchedCount: 0,
       unmatchedOpenAmount: '0.00',
