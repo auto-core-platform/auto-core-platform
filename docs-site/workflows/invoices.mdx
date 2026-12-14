@@ -46,9 +46,13 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
 
     Ist **Geteilte Rechnungen** / **Nach Kostenträger teilen** unter Finanzen an, trägt jede Auftragszeile einen **Kostenträger**. **Rechnung ausstellen** kann mehrere Rechnungen erzeugen (Toast **… Rechnungen erstellt**).
 
-    Vor dem Ausstellen in der Werkstatt-Abrechnung und beim Fahrzeugverkauf kommt eine Rückfrage. In der Abrechnung heißen Titel und Button **Rechnung ausstellen**, mit *Die Rechnungsnummer wird endgültig vergeben.* und **Empfänger**. Beim Verkauf: **Rechnung ausstellen?** und **Ausstellen bestätigen**.
+    Vor dem Ausstellen in der Werkstatt-Abrechnung kommt eine Rückfrage. Titel und Button heißen beide **Rechnung ausstellen**, mit *Die Rechnungsnummer wird endgültig vergeben.*, **Empfänger**, **Netto**, **USt.** und **Brutto**. Im Rechnungseditor eines Kundenauftrags lautet der Titel **Rechnung ausstellen?** und der Button **Rechnung ausstellen**. Beim Fahrzeugverkauf: **Rechnung ausstellen?** und **Ausstellen bestätigen**.
 
-    Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst steht **Fiskalische Abrechnung deaktiviert.**
+    Zum Ausstellen braucht der Kunde Vor- und Nachname (bei Firmen auch den Firmennamen) und eine vollständige Adresse (Straße, PLZ, Ort, Land). Die Adresse steht unter **Weitere Angaben** am Kunden. Fehlt sie, erscheint **Die Kundenidentität ist für die Rechnungsstellung unvollständig.** In der Werkstatt-Abrechnung danach **Entwurf neu erzeugen**.
+
+    Ist die Fiskalisierung aus, gibt es **Abrechnung erfassen** nicht. In der Kopfzeile stehen **Zahlung hier nicht erfassbar (Fiskalisierung aus)** und **Über Bankabgleich verbuchen**, dazu der Link **Fiskalisierung aktivieren**, wenn Sie die Einstellungen öffnen dürfen.
+
+    Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst gilt der Hinweis oben. Verkauf, der ausstellen darf, aber keine Zahlung erfassen darf, sieht statt der Kasse **Zahlung durch Kassa/Admin**. Kassieren können **OWNER** und **ADMIN**.
 
     Ein Link mit Statusfilter öffnet die Liste mit diesem Filter. Unbekannte Werte: **Unbekannter Statusfilter ignoriert:** Gibt es zum Auftrag schon einen Entwurf, öffnet **Rechnungsentwurf öffnen** ihn; der Toast lautet **Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.**
   </Accordion>

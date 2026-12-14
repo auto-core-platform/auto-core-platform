@@ -52,6 +52,14 @@ describe('PlannerUnassignedBar', () => {
     expect(onSchedule).toHaveBeenCalledWith(order)
   })
 
+  it('AUT-2521: WHEN the order is running THEN the action reads "Bühne zuweisen" instead of "Einplanen"', () => {
+    const running = { ...order, status: 'IN_PROGRESS' as const }
+    const onSchedule = renderBar([running])
+    expect(screen.queryByRole('button', { name: 'WO-2026-0009 einplanen' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Bühne für WO-2026-0009 zuweisen' }))
+    expect(onSchedule).toHaveBeenCalledWith(running)
+  })
+
   it('WHEN an order has neither mechanic nor slot THEN placeholders show', () => {
     renderBar([{ ...order, mechanicName: null, scheduledStartAt: null, scheduledEndAt: null }])
     const row = screen.getByTestId('planner-unassigned-wo-9')

@@ -17,7 +17,7 @@ description: "Check bay availability on a day or week clock, book appointments, 
 Top-right controls let you switch between **Day** and **Week** view, move the date range with previous and next buttons, and open **+ Workshop Order**.
 
 - In **Day** view, each bay has a row with time columns based on your slot size (15, 30, or 60 minutes). Overlapping orders use separate lanes. The order number and license plate appear on separate lines.
-- **Week** view shows Monday through Sunday. Each bay shows up to two orders per day, stacked by start time. Each card shows the order number, license plate, and scheduled time. The colored dot shows the status. Select **+N** to see all orders in Day view for that date.
+- **Week** view shows Monday through Sunday. **Rows** switches between **Bay** and **Mechanic** (plus **No mechanic**). Each row shows up to two orders per day, stacked by start time. Each card shows the order number, license plate, and scheduled time. The colored dot shows the status. **Today** and **Jump to date** move the grid. Select **+N** to see all orders in Day view for that date.
 - **Closed days**: When the shop is closed for a weekend or holiday, the grid displays a notice with a direct link to adjust your hours in Settings.
 
 ## Book an appointment
@@ -35,7 +35,7 @@ Click any empty cell on the grid to hold that stall and time window.
     Start and end times default to a 60-minute window (clamped to workshop closing time). Pick an optional mechanic if you already know who gets the job, and add a reported issue if needed.
   </Step>
   <Step title="Save the booking">
-    Click **+ Workshop Order** in the sheet header. The job is created in **SCHEDULED** status and reserves the bay.
+    Click **Create appointment** in the sheet. Optional **Send appointment confirmation by email** (toast **Appointment confirmation is being sent.**; without contact **Appointment confirmation not sent: customer cannot be contacted.**). The job is created in **Scheduled** status and reserves the bay.
   </Step>
 </Steps>
 
@@ -48,15 +48,15 @@ Scheduling outside normal opening hours or double-booking a mechanic shows an am
 </Tip>
 
 <Check>
-When the car arrives on site, go to [Workshop Intake](/en/workflows/workshop-intake). Starting service on that vehicle automatically claims and promotes the scheduled booking to **INTAKE**—no duplicate order number is created.
+When the car arrives on site, go to [Intake](/en/workflows/workshop-intake). **Accept appointment** on that vehicle automatically claims the scheduled booking and moves it to **Check-in**—no duplicate order number is created.
 </Check>
 
 ## Reschedule a booking
 
 You can move appointments directly on the grid:
 
-- **Drag and drop**: Drag a **SCHEDULED** booking block onto another free time slot or a different bay. On a touch device, press and drag; a tap opens the order, a short swipe scrolls. If the new stall is already taken, the move rolls back with an alert. **Enter** and **Space** open the order and do not start a keyboard drag.
-- **Active jobs**: Jobs already in **INTAKE** or **IN_PROGRESS** occupy the bay for today so stalls never look empty while a car is in them, but active cars cannot be dragged on the planner. Reassign them on the [Workshop Board](/en/workflows/workshop-board) or the order page.
+- **Drag and drop**: Drag a **Scheduled** or **Check-in** booking block onto another free time slot or a different bay. On a touch device, press and drag; a tap opens the order, a short swipe scrolls. If the new stall is already taken, the move rolls back with an alert. **Enter** and **Space** open the order and do not start a keyboard drag. If the mechanic is away or already booked, the dialog offers **Move anyway**, **Change mechanic** or **Without mechanic**. Toast **… moved: …** with **Undo**. If the start of a scheduled customer appointment changes, **Inform customer** follows (**Send email**, **I'll call**, **Not needed**, **Later**). In Day view the end can be lengthened with **+30 min**, **+1 h** or **Until closing**.
+- **Active jobs**: Jobs already in **Check-in** or **In Progress** occupy the bay for today so stalls never look empty while a car is in them. Jobs **In Progress** cannot be dragged on the planner (hint **Already running – extend the end**), nor can cars without an appointment. Reassign them on the [Workshop Board](/en/workflows/workshop-board) or the order page.
 
 ## Opening hours and holidays
 
@@ -81,16 +81,16 @@ The planner grid is shaped by your hours and holiday calendar in **Settings → 
 
 <AccordionGroup>
   <Accordion title="What happens when the customer arrives at the workshop?">
-    Open **Workshop Intake** (`/workshop/intake`) and search for the vehicle or license plate. When you start service, the system detects the scheduled appointment, promotes the order from **SCHEDULED** to **INTAKE**, and lets you record odometer and fuel levels. The order keeps its original `WO-` number.
+    Open **Intake** (`/workshop/intake`) and search for the vehicle or license plate. **Accept appointment** claims the scheduled appointment, moves the order from **Scheduled** to **Check-in**, and asks for odometer and fuel. The order keeps its original `WO-` number.
   </Accordion>
   <Accordion title="Can I book outside workshop hours or on holidays?">
     Yes. The create sheet displays an alert ("Outside workshop hours"), but you can still submit the order. The block will appear on the calendar so after-hours work is never lost.
   </Accordion>
   <Accordion title="How do I cancel a scheduled appointment?">
-    Open the order from the calendar or the **Workshop Orders** list. While the order is still in **SCHEDULED** status, you can delete it if the customer cancels or fails to show up.
+    Open the order from the calendar or the **Workshop Orders** list. While the order is still in **Scheduled** status, you can delete it if the customer cancels or fails to show up.
   </Accordion>
   <Accordion title="Why is a stall blocked when no appointment is scheduled today?">
-    A vehicle on the shop floor in **INTAKE** or **IN_PROGRESS** status with an assigned bay automatically reserves that stall for the day, ensuring the planner accurately reflects real bay occupancy.
+    A vehicle on the shop floor in **Check-in** or **In Progress** status with an assigned bay automatically reserves that stall for the day, ensuring the planner accurately reflects real bay occupancy.
   </Accordion>
 </AccordionGroup>
 
