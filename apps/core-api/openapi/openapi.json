@@ -45915,6 +45915,18 @@
           "lastName": {
             "type": "string"
           },
+          "addressStreet": {
+            "type": "string"
+          },
+          "addressZip": {
+            "type": "string"
+          },
+          "addressCity": {
+            "type": "string"
+          },
+          "addressCountry": {
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },

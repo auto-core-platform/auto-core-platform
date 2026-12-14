@@ -29,6 +29,18 @@ import {
   workshopPositionPlanProvider,
 } from './workshop.spec.support.js';
 
+// AUT-2479: an order needs a customer with names and address.
+const COMPLETE_CUSTOMER = {
+  id: 'c-1',
+  type: 'PRIVATE',
+  first_name: 'Max',
+  last_name: 'Muster',
+  address_street: 'Hauptstraße 1',
+  address_zip: '1010',
+  address_city: 'Wien',
+  address_country: 'AT',
+};
+
 describe('WorkshopIntakeService', () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -74,7 +86,7 @@ describe('WorkshopIntakeService', () => {
     rescheduleOrder.mockReset();
   });
   it('creates workshop order with generated order number', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
@@ -112,7 +124,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('clears identity fields when intake changes an existing vehicle plate', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: 'v-1',
@@ -208,7 +220,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('does not expose identity resolution state from a registered vehicle response', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
@@ -243,7 +255,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('does not clear identity fields when intake reuses a vehicle with an equivalent normalized plate', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: 'v-1',
@@ -278,7 +290,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('rejects a stale intake update after identity resolution advances the generation', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({
       id: 'v-1',
       vin: 'WVWZZZ1KZAW000001',
@@ -319,7 +331,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('strips spaces and hyphens and upper-cases the VIN when looking up and creating a registered vehicle', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
@@ -372,7 +384,7 @@ describe('WorkshopIntakeService', () => {
 
   it('does not expose identity resolution state from a workshop order vehicle', async () => {
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
     mockPrisma.financeSettings.upsert.mockResolvedValue({ id: 1 });
@@ -444,7 +456,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('looks up and creates a registered vehicle with a nullable blank VIN', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
@@ -494,7 +506,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('creates a new VIN-less vehicle when no plate matches', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
@@ -531,7 +543,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('registers a plate-only vehicle without a VIN and keeps the tenant scope', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
@@ -567,7 +579,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('answers 409 when a VIN-less intake hits an existing plate', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValueOnce({
       id: 'v-9',
       plate: 'W 778 NEU',
@@ -595,7 +607,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('lets the owner register a VIN-only intake of their own vehicle without a 409', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: 'v-1',
@@ -638,7 +650,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('keeps the stored plate when a VIN-only intake matches a known vehicle', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: 'v-1',
@@ -669,7 +681,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('rejects a concurrent vehicle creation instead of overwriting its intake identity', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue(null);
     mockPrisma.vehicle.create.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('duplicate VIN', {
@@ -693,7 +705,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('promotes the closest scheduled order instead of minting a new number', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
@@ -765,7 +777,7 @@ describe('WorkshopIntakeService', () => {
         'queueMicrotask',
       ],
     });
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     const now = Date.now();
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
@@ -803,7 +815,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('rejects a second active order on the same vehicle', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
@@ -831,7 +843,7 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('rejects concurrent promote when another request already moved the order', async () => {
-    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
@@ -1121,6 +1133,9 @@ describe('WorkshopIntakeService', () => {
         lastName: 'Smith',
         email: 'alice@example.com',
         phone: '+43123456',
+        addressStreet: 'Hauptstraße 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
         plate: 'PL-2',
         make: 'VW',
       }),
@@ -1135,6 +1150,10 @@ describe('WorkshopIntakeService', () => {
         phone: '+43123456',
         phone_digits: '0123456',
         type: 'PRIVATE',
+        address_street: 'Hauptstraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
       },
     });
     expect(mockPrisma.vehicleParty.create).toHaveBeenCalledWith({

@@ -221,7 +221,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
             make: 'VW',
             model: 'Golf',
             plate: 'W-57A-1',
-            customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE' },
+            customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
             pickerl_due: { status: 'OVERDUE', due_month: '2026-01', warnings: [] },
           },
         ], 1)),
@@ -234,7 +234,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
         body: JSON.stringify({
           id: 'vehicle-57a', make: 'VW', model: 'Golf', year: 2020,
           plate: 'W-57A-1', vin: 'VIN-57A-1234567890',
-          customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE' },
+          customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
         }),
       })
     })
@@ -282,7 +282,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
             make: 'VW',
             model: 'Golf',
             plate: 'W-57A-1',
-            customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE' },
+            customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
             pickerl_due: { status: 'OVERDUE', due_month: '2026-01', warnings: [] },
           },
         ], 1)),
@@ -295,7 +295,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
         body: JSON.stringify({
           id: 'vehicle-57a', make: 'VW', model: 'Golf', year: 2020,
           plate: 'W-57A-1', vin: 'VIN-57A-1234567890',
-          customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE' },
+          customer: { id: 'customer-57a', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
         }),
       })
     })
@@ -818,7 +818,7 @@ test.describe('Neue Plakette eintragen: suggested next plaque (AUT-1803)', () =>
             make: 'VW',
             model: 'Golf',
             plate,
-            customer: { id: 'customer-suggest', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE' },
+            customer: { id: 'customer-suggest', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
             pickerl_due: { status: 'DUE_SOON', due_month: '2026-08', warnings: [] },
           },
         ], 1)),

@@ -13954,6 +13954,10 @@ export interface components {
             createNewCustomer?: boolean;
             firstName?: string;
             lastName?: string;
+            addressStreet?: string;
+            addressZip?: string;
+            addressCity?: string;
+            addressCountry?: string;
             email?: string;
             phone?: string;
             confirmOwnerChange?: boolean;

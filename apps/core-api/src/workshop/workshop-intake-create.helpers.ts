@@ -26,6 +26,7 @@ import {
   pickerlOrderMatch,
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
+import { assertCustomerCompleteForOrder } from '../customer/customer-order-identity.js';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import {
   assertCustomerNotBlocked,
@@ -79,6 +80,8 @@ export async function validateCreatePrerequisites(
   tenantId: string,
   dto: CreateWorkshopOrderDto,
   purpose: WorkshopOrderPurpose,
+  /** AUT-2479: no order for a customer with an incomplete invoice identity (names, Straße, PLZ, Ort). */
+  requireCompleteCustomer = false,
 ) {
   const vehicle = await prisma.vehicle.findFirst({
     where: { id: dto.vehicleId, tenant_id: tenantId },
@@ -94,6 +97,9 @@ export async function validateCreatePrerequisites(
       tenantId,
       dto.customerId,
     );
+    if (requireCompleteCustomer) {
+      assertCustomerCompleteForOrder(customer);
+    }
   } else {
     validateStockPrepVehicle(vehicle);
   }
@@ -303,6 +309,8 @@ export async function executeCreateWorkshopOrder(
     tenantId,
     dto,
     purpose,
+    // Online-booking accept does not ask for it: a public booking brings no address.
+    true,
   );
 
   const billToCustomerId = await resolveCreateBillToCustomerId(

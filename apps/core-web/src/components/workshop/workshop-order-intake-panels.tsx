@@ -9,6 +9,7 @@ import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
 import { Textarea } from '@/components/ui/textarea'
+import { RequiredField } from './IntakeRequiredField'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -274,12 +275,16 @@ function IntakeNewCustomerFields({
   newCustomer: NewCustomerForm
   onCustomerChange: (customer: NewCustomerForm) => void
 }) {
+  const set = (patch: Partial<NewCustomerForm>) => onCustomerChange({ ...newCustomer, ...patch })
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <Input placeholder={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(event) => onCustomerChange({ ...newCustomer, firstName: event.target.value })} />
-      <Input placeholder={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(event) => onCustomerChange({ ...newCustomer, lastName: event.target.value })} />
+      <RequiredField label={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(firstName) => set({ firstName })} autoComplete="given-name" />
+      <RequiredField label={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(lastName) => set({ lastName })} autoComplete="family-name" />
       <Input placeholder={t('orderIntake.email')} type="email" value={newCustomer.email} onChange={(event) => onCustomerChange({ ...newCustomer, email: event.target.value })} />
       <Input placeholder={t('orderIntake.phone')} type="tel" autoComplete="tel" value={newCustomer.phone} onChange={(event) => onCustomerChange({ ...newCustomer, phone: event.target.value })} />
+      <RequiredField className="md:col-span-2" label={t('orderIntake.street')} value={newCustomer.addressStreet} onChange={(addressStreet) => set({ addressStreet })} autoComplete="street-address" />
+      <RequiredField label={t('orderIntake.zip')} value={newCustomer.addressZip} onChange={(addressZip) => set({ addressZip })} autoComplete="postal-code" />
+      <RequiredField label={t('orderIntake.city')} value={newCustomer.addressCity} onChange={(addressCity) => set({ addressCity })} autoComplete="address-level2" />
     </div>
   )
 }

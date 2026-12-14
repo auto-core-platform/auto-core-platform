@@ -112,6 +112,10 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     customerId = (
       await tenantPrisma().customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           tenant_id: tenant.tenantId,
           first_name: 'Max',
           last_name: 'Mustermann',

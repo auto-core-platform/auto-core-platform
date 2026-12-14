@@ -2362,7 +2362,18 @@
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
     "na": "N/A",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
-    "pickerlOtherSiteConfirm": "Create anyway"
+    "pickerlOtherSiteConfirm": "Create anyway",
+    "street": "Street",
+    "zip": "ZIP",
+    "city": "City",
+    "completeCustomer": {
+      "title": "Complete address",
+      "save": "Save",
+      "saveFailed": "Failed to save customer"
+    },
+    "blocked": {
+      "customerFields": "Required fields missing: {{fields}}"
+    }
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
