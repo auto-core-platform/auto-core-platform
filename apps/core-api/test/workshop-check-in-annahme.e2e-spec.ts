@@ -328,12 +328,12 @@ describe('Workshop check-in Annahme checklist (e2e)', () => {
       .expect(200);
 
     const completeBody = (revision: number) => ({
-      expected_revision: revision,
-      signature_media_id: signatureMediaId,
-      signed_by_name: 'Signer Example',
-      acknowledgement_version: 'check-in-signature-v1',
-      acknowledgement_locale: 'de',
       acknowledged: true,
+      acknowledgement_locale: 'de',
+      acknowledgement_version: 'check-in-signature-v1',
+      signed_by_name: 'Annahme Signer',
+      signature_media_id: signatureMediaId,
+      expected_revision: revision,
     });
 
     // AUT-2481: required checklist items need a verdict before completion.

@@ -32,6 +32,40 @@ type Props = {
   missing: CheckInMissingField[]
 }
 
+function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.odometer')}</dt>
+        <dd className="text-base font-medium">{formatOdometerKm(draft.odometer)}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.fuelLevel')}</dt>
+        <dd className="text-base font-medium">
+          {formatPercent(draft.fuel_level)}
+        </dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.itemsLeft')}</dt>
+        <dd className="text-base">{draft.items_left || t('checkIn.review.none')}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.keyCount')}</dt>
+        <dd className="text-base">{draft.key_count}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{t('checkIn.fields.warningLights')}</dt>
+        <dd className="text-base">
+          {draft.warning_lights.length > 0
+            ? draft.warning_lights.join(', ')
+            : t('checkIn.review.none')}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
 type DamageListProps = {
   draft: CheckInDraftSnapshot
   media: WorkshopCheckInMedia[]
@@ -111,34 +145,7 @@ export function CheckInReviewStep({
         <p className="text-sm text-muted-foreground">
           {t('checkIn.steps.review.subtitle', { orderNumber, vehicle: vehicleLabel })}
         </p>
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.odometer')}</dt>
-            <dd className="text-base font-medium">{formatOdometerKm(draft.odometer)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.fuelLevel')}</dt>
-            <dd className="text-base font-medium">
-              {formatPercent(draft.fuel_level)}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.itemsLeft')}</dt>
-            <dd className="text-base">{draft.items_left || t('checkIn.review.none')}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.keyCount')}</dt>
-            <dd className="text-base">{draft.key_count}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-muted-foreground">{t('checkIn.fields.warningLights')}</dt>
-            <dd className="text-base">
-              {draft.warning_lights.length > 0
-                ? draft.warning_lights.join(', ')
-                : t('checkIn.review.none')}
-            </dd>
-          </div>
-        </dl>
+        <VehicleFacts draft={draft} />
         <DamageList draft={draft} media={media} localPreviewUrls={localPreviewUrls} />
         {record.status === 'COMPLETED' && record.completed_at && (
           <p className="mt-4 text-sm text-success" data-testid="check-in-completed-banner">

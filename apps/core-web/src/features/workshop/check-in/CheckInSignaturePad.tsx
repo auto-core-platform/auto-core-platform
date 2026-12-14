@@ -150,20 +150,12 @@ function CheckInAcknowledgement({
   )
 }
 
-export function CheckInSignaturePad({
+function useSignatureCanvas({
   readOnly,
-  signedByName,
-  onSignedByNameChange,
-  acknowledged,
-  onAcknowledgedChange,
   padRef,
-  signaturePreviewUrl,
-  onSignatureCanvasClear,
   onInkChange,
-  missing,
-  intro,
-}: Props) {
-  const { t } = useTranslation('workshop')
+  onSignatureCanvasClear,
+}: Pick<Props, 'readOnly' | 'padRef' | 'onInkChange' | 'onSignatureCanvasClear'>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const drawingRef = useRef(false)
   const hasInkRef = useRef(false)
@@ -291,6 +283,30 @@ export function CheckInSignaturePad({
       canvas.releasePointerCapture(event.pointerId)
     }
   }
+
+  return { canvasRef, hasInk, clearCanvas, startStroke, continueStroke, endStroke }
+}
+
+export function CheckInSignaturePad({
+  readOnly,
+  signedByName,
+  onSignedByNameChange,
+  acknowledged,
+  onAcknowledgedChange,
+  padRef,
+  signaturePreviewUrl,
+  onSignatureCanvasClear,
+  onInkChange,
+  missing,
+  intro,
+}: Props) {
+  const { t } = useTranslation('workshop')
+  const { canvasRef, hasInk, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
+    readOnly,
+    padRef,
+    onInkChange,
+    onSignatureCanvasClear,
+  })
 
   return (
     <section

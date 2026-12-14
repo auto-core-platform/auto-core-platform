@@ -28,6 +28,7 @@ import { CheckInConditionStep } from './CheckInConditionStep'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
+import { CheckInFooter } from './CheckInFooter'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
@@ -638,7 +639,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
           })
         : null
-  const completeBlockedReason = reason?.kind === 'complete' ? footerReason : null
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -828,65 +828,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         show={step === 'review' && !readOnly && tyreMeasurementPending}
         message={t('tyreReport.unsavedCheckIn')}
       />
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))}
-        >
-          {t('checkIn.actions.exit')}
-        </Button>
-        <div className="flex flex-col items-end gap-2">
-        <div className="flex flex-wrap justify-end gap-2">
-          {stepIndex > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => void goToStep(STEPS[stepIndex - 1])}
-            >
-              {t('checkIn.actions.back')}
-            </Button>
-          )}
-          {stepIndex < STEPS.length - 1 && (
-            <Button
-              type="button"
-              className="min-h-11"
-              data-testid="check-in-next"
-              disabled={nextBlockedByChecklist}
-              aria-describedby={nextBlockedByChecklist ? 'check-in-footer-reason' : undefined}
-              onClick={() => void goToStep(STEPS[stepIndex + 1])}
-            >
-              {t('checkIn.actions.next')}
-            </Button>
-          )}
-          {step === 'review' && !readOnly && (
-            <Button
-              type="button"
-              className="min-h-11"
-              data-testid="check-in-complete"
-              disabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
-              aria-describedby={completeBlockedReason ? 'check-in-footer-reason' : undefined}
-              onClick={() => void handleComplete()}
-            >
-              {completeCheckIn.isPending
-                ? t('checkIn.complete.pending')
-                : t('checkIn.complete.action')}
-            </Button>
-          )}
-        </div>
-        {footerReason && (
-          <p
-            id="check-in-footer-reason"
-            className="text-right text-sm text-destructive"
-            data-testid="check-in-footer-reason"
-          >
-            {footerReason}
-          </p>
-        )}
-        </div>
-      </footer>
+      <CheckInFooter
+        onExit={() => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))}
+        onBack={stepIndex > 0 ? () => void goToStep(STEPS[stepIndex - 1]) : undefined}
+        onNext={stepIndex < STEPS.length - 1 ? () => void goToStep(STEPS[stepIndex + 1]) : undefined}
+        nextDisabled={nextBlockedByChecklist}
+        onComplete={step === 'review' && !readOnly ? () => void handleComplete() : undefined}
+        completeDisabled={completeCheckIn.isPending || tyreMeasurementPending || missingFields.length > 0}
+        completePending={completeCheckIn.isPending}
+        reason={footerReason}
+      />
 
       <CheckInConflictDialogHost
         open={conflictOpen}
