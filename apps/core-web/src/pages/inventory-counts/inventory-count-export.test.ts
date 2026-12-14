@@ -32,10 +32,23 @@ describe('buildInventoryProtocolRows', () => {
     expect(rows.slice(-3).map((row) => [row[2], row[7]])).toEqual([['Plus', '11,00'], ['Minus', '-6,00'], ['Saldo', '5,00']])
   })
 
-  it('leaves blind-count expected and difference empty and uses the booked difference', () => {
+  it('leaves blind-count expected empty and uses the booked difference', () => {
     const [, row] = buildInventoryProtocolRows({ lines: [line({ expectedQtySnapshot: null, bookingDifference: '-1' })] }, labels)
     expect(row[3]).toBe('')
     expect(row[5]).toBe('-1')
+  })
+})
+
+describe('buildInventoryProtocolRows quantities and empty counts', () => {
+  it('rounds fractional differences to the quantity scale', () => {
+    const rows = buildInventoryProtocolRows({ lines: [line({ expectedQtySnapshot: '1.000', countedQty: '1.100' }), line({ expectedQtySnapshot: '2.000', countedQty: '2.300' })] }, labels)
+    expect([rows[1][5], rows[2][5]]).toEqual(['0,1', '0,3'])
+  })
+
+  it('writes header and zero totals for a count without lines', () => {
+    const rows = buildInventoryProtocolRows({ lines: [] }, labels)
+    expect(rows).toHaveLength(4)
+    expect(rows[3][7]).toBe('0,00')
   })
 })
 

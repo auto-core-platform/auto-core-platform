@@ -1662,11 +1662,15 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
-  test('AUT-2124: ACCOUNTING exports the count report as de-AT CSV with all lines and totals', async ({ page }, testInfo) => {
+  test('AUT-2124: ACCOUNTING exports the count report as de-AT CSV with all lines (beyond page 1) and totals', async ({ page }, testInfo) => {
     await setRole(page, 'ACCOUNTING')
     await page.setViewportSize({ width: 375, height: 812 })
     const flow = collectFlowErrors(page)
-    const count = countIn('POSTED')
+    const base = countIn('POSTED')
+    const bulk = Array.from({ length: 120 }, (_, index) =>
+      createMockInventoryCountLine({ id: `bulk-${index}`, sku: `BULK-${index}`, itemName: `Bulk ${index}`, locationCode: `BIN-${String(index).padStart(3, '0')}`, countedQty: '9', entries: ENTRIES }),
+    )
+    const count = { ...base, lines: bulk, lineCount: 120, countedLineCount: 120 }
     await mockCounts(page, count)
     await page.goto(`/inventory-counts/${COUNT_ID}`)
 
@@ -1680,27 +1684,56 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     const rows = bytes.toString('utf8').slice(1).split('\r\n').map((row) => row.split(';'))
     expect(rows[0]).toEqual([T.export.csv.location, T.export.csv.sku, T.export.csv.item, T.export.csv.expected, T.export.csv.counted, T.export.csv.difference, T.export.csv.unitValue, T.export.csv.differenceValue, T.export.csv.source, T.export.csv.counter, T.export.csv.countedAt])
-    expect(rows).toHaveLength(1 + count.lines.length + 3)
-    expect(rows[1].slice(0, 9)).toEqual(['BIN-A1', 'FILTER-01', 'Oil Filter', '10', '9', '-1', '5,00', '-5,00', T.detail.valueSource.AVG])
+    expect(rows).toHaveLength(1 + 120 + 3)
+    expect(rows[1].slice(0, 9)).toEqual([rows[1][0], 'BULK-0', 'Bulk 0', '10', '9', '-1', '5,00', '-5,00', T.detail.valueSource.AVG])
     expect(rows[1][9]).toBe('Ben Berger')
-    expect(rows.slice(-3).map((row) => [row[2], row[7]])).toEqual([[T.export.csv.plus, '0,00'], [T.export.csv.minus, '-5,00'], [T.export.csv.balance, '-5,00']])
+    expect(rows.some((row) => row[1] === 'BULK-119')).toBe(true)
+    expect(rows.slice(-3).map((row) => [row[2], row[7]])).toEqual([[T.export.csv.plus, '0,00'], [T.export.csv.minus, '-600,00'], [T.export.csv.balance, '-600,00']])
     expect(flow.errors).toEqual([])
   })
 
-  test('AUT-2124: no export for a count without lines or before it is completed', async ({ page }, testInfo) => {
+  test('AUT-2124: Cmd+K on the detail page offers the export', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('POSTED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toBeVisible()
+    await page.keyboard.press('Control+k')
+    await expect(page.getByRole('dialog').getByText(T.actions.export, { exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-export-palette-de-1280')
+  })
+
+  test('AUT-2124: no export before completion or for a count without lines', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockCounts(page, countIn('COUNTING'))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await expect(page.getByTestId('inventory-count-line').first()).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-export-hidden-counting-de-1280')
+
+    await mockCounts(page, countIn('POSTED', { lines: [], lineCount: 0, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-empty')).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-export-hidden-empty-de-1280')
   })
 
-  test('AUT-2124: a role without stocktake read access gets no export button', async ({ page }, testInfo) => {
-    await setRole(page, 'TECH')
+  test('AUT-2124: ACCOUNTING sees the export (positive control)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
+    await setRole(page, 'ACCOUNTING')
     await mockCounts(page, countIn('POSTED'))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toBeVisible()
+  })
+
+  test('AUT-2124: TECH (no stocktake read access) reaches no count detail and no export', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await setRole(page, 'TECH')
+    await mockCounts(page, countIn('POSTED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByText('Bürozugang eingeschränkt')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: T.actions.export, exact: true })).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-export-forbidden-tech-de-1280')
   })

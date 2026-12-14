@@ -12,12 +12,15 @@ export type InventoryProtocolLabels = {
   sources: Record<string, string>
 }
 
+/** Quantities are Decimal(10,3): rounding drops float noise like 0.10000000000000009. */
+const QUANTITY_SCALE = 3
+
 /** Plain decimal comma without thousands separators, so Excel (de-AT) reads the cell as a number. */
 function decimal(value: number | string | null | undefined, digits?: number): string {
   if (value == null || value === '') return ''
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return ''
-  return (digits == null ? String(parsed) : parsed.toFixed(digits)).replace('.', ',')
+  return (digits == null ? String(Number(parsed.toFixed(QUANTITY_SCALE))) : parsed.toFixed(digits)).replace('.', ',')
 }
 
 /** Last entry of the line: who counted it and when (the entry that stands as the count). */

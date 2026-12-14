@@ -23,6 +23,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
 import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, unfinishedCounters, type LineFilter } from './inventory-count-logic'
@@ -41,6 +42,8 @@ function CountHeader({ count, context, filter, onShowUncounted }: { count: Inven
   const { t } = useTranslation('inventory')
   const access = useAccess()
   const actions = useMemo(() => createInventoryCountDetailActions(t), [t])
+  const paletteActions = useMemo(() => actions.filter((candidate) => candidate.id === ENTITY_ACTION_IDS.inventoryCountExport), [actions])
+  usePublishCurrentRecordActions('inventory_count', count, paletteActions, context, access, count.countNumber)
   const button = (id: string, variant?: 'default' | 'outline') => {
     const action = actions.find((candidate) => candidate.id === id)
     return action ? (
@@ -153,6 +156,37 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
   )
 }
 
+function useDetailDialogs() {
+  const [postOpen, setPostOpen] = useState(false)
+  const [completeOpen, setCompleteOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  return { postOpen, setPostOpen, completeOpen, setCompleteOpen, cancelOpen, setCancelOpen }
+}
+
+type DialogSetters = ReturnType<typeof useDetailDialogs>
+
+/** Page-level action context: status moves, dialogs, print and the CSV export of the loaded count. */
+function useDetailContext(count: InventoryCount | undefined, runAction: ReturnType<typeof useInventoryCountAction>['mutate'], dialogs: DialogSetters): InventoryCountDetailContext {
+  const { t } = useTranslation('inventory')
+  const { setPostOpen, setCompleteOpen, setCancelOpen } = dialogs
+  return useMemo<InventoryCountDetailContext>(
+    () => ({
+      run: (action) =>
+        runAction(action, {
+          onError: (error) => toast.error(getErrorMessage(error, t(`inventoryCounts.errors.${action}Failed`))),
+        }),
+      openComplete: () => setCompleteOpen(true),
+      openPost: () => setPostOpen(true),
+      openCancel: () => setCancelOpen(true),
+      print: () => window.print(),
+      exportProtocol: () => {
+        if (count) exportInventoryProtocol(count, t)
+      },
+    }),
+    [count, runAction, t, setPostOpen, setCompleteOpen, setCancelOpen],
+  )
+}
+
 export default function InventoryCountDetail() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -161,25 +195,11 @@ export default function InventoryCountDetail() {
   const { id = '' } = useParams<{ id: string }>()
   const { data: count, isLoading, error } = useInventoryCount(id)
   useDocumentTitle(count?.countNumber)
-  const [postOpen, setPostOpen] = useState(false)
-  const [completeOpen, setCompleteOpen] = useState(false)
-  const [cancelOpen, setCancelOpen] = useState(false)
+  const dialogs = useDetailDialogs()
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
   const actionMutation = useInventoryCountAction(id)
 
-  const context: InventoryCountDetailContext = {
-    run: (action) =>
-      actionMutation.mutate(action, {
-        onError: (error) => toast.error(getErrorMessage(error, t(`inventoryCounts.errors.${action}Failed`))),
-      }),
-    openComplete: () => setCompleteOpen(true),
-    openPost: () => setPostOpen(true),
-    openCancel: () => setCancelOpen(true),
-    print: () => window.print(),
-    exportProtocol: () => {
-      if (count) exportInventoryProtocol(count, t)
-    },
-  }
+  const context = useDetailContext(count, actionMutation.mutate, dialogs)
 
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
@@ -201,14 +221,14 @@ export default function InventoryCountDetail() {
       <InventoryCountCompleteDialog
         uncounted={uncountedLineCount(count.lines)}
         unfinished={unfinishedCounters(count).map((counter) => counter.name ?? t('inventoryCounts.detail.unknownCounter'))}
-        open={completeOpen}
-        onOpenChange={setCompleteOpen}
+        open={dialogs.completeOpen}
+        onOpenChange={dialogs.setCompleteOpen}
         onShowUncounted={() => setLineFilter('uncounted')}
         onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
-      <InventoryCountCancelDialog open={cancelOpen} onOpenChange={setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
-      <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
+      <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
+      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
       <InventoryCountPrintSheet count={count} />
     </div>
   )
