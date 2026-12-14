@@ -535,6 +535,7 @@
     "LOANER_FORBIDDEN_WRITE": "Ihre Rolle darf Ersatzfahrzeuge und Buchungen nicht ändern.",
     "LOANER_INVALID_HANDOVER_STATE": "Nur reservierte Buchungen können übergeben oder geändert werden.",
     "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",
+    "LOANER_NO_SHOW_TOO_EARLY": "Nicht erschienen ist erst nach der geplanten Abholzeit möglich. Vorher bitte stornieren.",
     "LOANER_ODOMETER_IN_INVALID": "Der Kilometerstand muss mindestens {{minOdometer}} sein (Stand bei Übergabe).",
     "LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED": "Der Kilometerstand liegt über 1.000 km über dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
     "LOANER_ODOMETER_OUT_BELOW_LAST": "Der Kilometerstand muss mindestens {{minOdometer}} sein (letzter bekannter Stand).",

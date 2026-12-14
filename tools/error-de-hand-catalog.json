@@ -517,6 +517,7 @@
   "LOANER_VEHICLE_CUSTOMER_OWNED": "Fahrzeug gehört {{ownerName}} – kein Ersatzwagen möglich.",
   "LOANER_VEHICLE_ON_LOAN": "Der Wagen ist noch auf einer anderen Buchung verliehen.",
   "LOANER_FLEET_DELETE_BLOCKED": "Wagen hat Buchungen. Bitte „Außer Dienst“ statt löschen.",
+  "LOANER_NO_SHOW_TOO_EARLY": "Nicht erschienen ist erst nach der geplanten Abholzeit möglich. Vorher bitte stornieren.",
   "LOANER_FLEET_NOT_BOOKABLE": "Wagen ist inaktiv, in Wartung, in Aufbereitung oder ausgemustert.",
   "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",
   "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
