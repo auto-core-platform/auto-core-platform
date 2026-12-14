@@ -367,6 +367,7 @@ function TyreSetActionDialogHost({
       tyreSetId={tyreSet.id}
       action={action}
       currentLocationId={tyreSet.locationId}
+      currentBinLabel={tyreSet.binLabel}
       vehicleId={tyreSet.vehicleId}
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}

@@ -11,6 +11,7 @@ describe('TyreStorageService', () => {
   const userId = '00000000-0000-0000-0000-000000000003';
   const customerId = '00000000-0000-0000-0000-000000000004';
   const locationId = '00000000-0000-0000-0000-000000000005';
+  const otherLocationId = '00000000-0000-0000-0000-000000000006';
   const setId = '00000000-0000-0000-0000-000000000006';
 
   let service: TyreStorageService;
@@ -519,6 +520,47 @@ describe('TyreStorageService', () => {
       await expect(
         service.move(setId, { locationId, binLabel: ' a3 ' }),
       ).rejects.toThrow('Destination must differ from the current location.');
+    });
+
+    it('clears the old Fach when moving to another rack without a Fach', async () => {
+      await service.create({
+        customerId,
+        label: 'Move Clears Bin',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+      const moved = await service.move(setId, { locationId: otherLocationId });
+      expect(moved.locationId).toBe(otherLocationId);
+      expect(moved.binLabel).toBeNull();
+    });
+
+    it('moves to another rack with the new Fach', async () => {
+      await service.create({
+        customerId,
+        label: 'Move With Bin',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+      const moved = await service.move(setId, {
+        locationId: otherLocationId,
+        binLabel: ' c-02 ',
+      });
+      expect(moved.binLabel).toBe('C-02');
+    });
+
+    it('changes the Fach within the same rack', async () => {
+      await service.create({
+        customerId,
+        label: 'Same Rack Move',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+      const moved = await service.move(setId, { locationId, binLabel: 'A4' });
+      expect(moved.locationId).toBe(locationId);
+      expect(moved.binLabel).toBe('A4');
     });
 
     it('throws ConflictException with TYRE_SET_STATE_CHANGED on concurrent state change', async () => {
