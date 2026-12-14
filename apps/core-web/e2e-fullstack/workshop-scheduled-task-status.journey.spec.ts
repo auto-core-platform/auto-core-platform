@@ -71,6 +71,13 @@ test.describe('Full-stack AUT-2408: scheduled appointment keeps "Geplant" when w
     await page.reload()
     await expect(page.getByText('Kupplung').first()).toBeVisible()
     await expect(page.getByText(DE_FULLSTACK_STATUS.SCHEDULED, { exact: true }).first()).toBeVisible()
+    await testInfo.attach('aut-2408-order-detail-scheduled-badge-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // The task row sits below the fold: scroll it into view for the second image.
+    await page.getByText('Kupplung').first().scrollIntoViewIfNeeded()
+    await expect(page.getByText('Kupplung').first()).toBeInViewport()
     await testInfo.attach('aut-2408-order-detail-scheduled-after-task-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
