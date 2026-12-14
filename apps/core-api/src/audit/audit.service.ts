@@ -7,6 +7,7 @@ import {
   QueryAuditLogsDto,
   AuditLogListResponseDto,
   AuditEntityTypeListResponseDto,
+  AuditIntegrityResponseDto,
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
@@ -27,6 +28,9 @@ export type RecordTenantAuditParams = {
   after?: unknown;
   diff?: unknown;
 };
+
+/** Minimum retention shown to users; nothing in the app purges audit entries (ADR-0048). */
+export const AUDIT_RETENTION_YEARS = 7;
 
 @Injectable()
 export class AuditService {
@@ -101,6 +105,29 @@ export class AuditService {
     });
     return {
       data: canonicalAuditEntityTypes(rows.map((row) => row.entity_type)),
+    };
+  }
+
+  /**
+   * Re-verifies the tenant's hash chain and returns the result. The database trigger on audit_integrity_checks
+   * runs audit_logs_verify_chain on every write, so the chain hash is defined in one place only (SQL).
+   */
+  async verifyIntegrity(): Promise<AuditIntegrityResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const check = await this.prisma.auditIntegrityCheck.upsert({
+      where: { tenant_id: tenantId },
+      create: { tenant_id: tenantId },
+      update: { checked_at: new Date() },
+    });
+    return {
+      status: check.status === 'OK' ? 'OK' : 'BROKEN',
+      checkedEntries: Number(check.checked_entries),
+      checkedAt: check.checked_at.toISOString(),
+      firstBrokenIndex:
+        check.first_broken_index === null
+          ? null
+          : Number(check.first_broken_index),
+      retentionYears: AUDIT_RETENTION_YEARS,
     };
   }
 

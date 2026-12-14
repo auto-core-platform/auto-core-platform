@@ -12,6 +12,7 @@ describe('AuditService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
     };
+    auditIntegrityCheck: { upsert: jest.Mock };
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -51,6 +52,7 @@ describe('AuditService', () => {
         ),
         count: jest.fn().mockResolvedValue(1),
       },
+      auditIntegrityCheck: { upsert: jest.fn() },
     };
 
     tenantContext = {
@@ -263,6 +265,62 @@ describe('AuditService', () => {
         distinct: ['entity_type'],
       }),
     );
+  });
+
+  describe('verifyIntegrity', () => {
+    const checkedAt = new Date('2026-12-14T10:00:00.000Z');
+
+    it('reports OK with the verified count and retention for the tenant', async () => {
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
+        status: 'OK',
+        checked_entries: BigInt(193),
+        first_broken_index: null,
+        checked_at: checkedAt,
+      });
+
+      await expect(service.verifyIntegrity()).resolves.toEqual({
+        status: 'OK',
+        checkedEntries: 193,
+        checkedAt: checkedAt.toISOString(),
+        firstBrokenIndex: null,
+        retentionYears: 7,
+      });
+      expect(prisma.auditIntegrityCheck.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-123' },
+          create: { tenant_id: 'tenant-123' },
+        }),
+      );
+    });
+
+    it('reports BROKEN with the first broken chain position', async () => {
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
+        status: 'BROKEN',
+        checked_entries: BigInt(4),
+        first_broken_index: BigInt(5),
+        checked_at: checkedAt,
+      });
+
+      await expect(service.verifyIntegrity()).resolves.toMatchObject({
+        status: 'BROKEN',
+        checkedEntries: 4,
+        firstBrokenIndex: 5,
+      });
+    });
+
+    it('reports OK with zero entries for an empty log', async () => {
+      prisma.auditIntegrityCheck.upsert.mockResolvedValue({
+        status: 'OK',
+        checked_entries: BigInt(0),
+        first_broken_index: null,
+        checked_at: checkedAt,
+      });
+
+      await expect(service.verifyIntegrity()).resolves.toMatchObject({
+        status: 'OK',
+        checkedEntries: 0,
+      });
+    });
   });
 
   describe('recordTenantMutation', () => {

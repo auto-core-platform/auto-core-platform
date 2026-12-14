@@ -1619,6 +1619,29 @@
         ]
       }
     },
+    "/api/audit-logs/integrity": {
+      "get": {
+        "description": "Verifies the hash chain of the tenant audit log and returns the result together with the retention period.",
+        "operationId": "AuditController_verifyIntegrity",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Integrity check result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditIntegrityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Verify audit log integrity",
+        "tags": [
+          "Audit Logs"
+        ]
+      }
+    },
     "/api/purchase-orders": {
       "post": {
         "operationId": "PurchaseController_createPurchaseOrder",
@@ -33560,6 +33583,42 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "AuditIntegrityResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "BROKEN"
+            ],
+            "description": "OK when every entry of the hash chain verifies"
+          },
+          "checkedEntries": {
+            "type": "number",
+            "description": "Entries verified before the check ended"
+          },
+          "checkedAt": {
+            "type": "string",
+            "description": "When the check ran (ISO 8601)"
+          },
+          "firstBrokenIndex": {
+            "type": "number",
+            "nullable": true,
+            "description": "Chain position of the first broken entry, null when OK"
+          },
+          "retentionYears": {
+            "type": "number",
+            "description": "Minimum retention of audit entries in years"
+          }
+        },
+        "required": [
+          "status",
+          "checkedEntries",
+          "checkedAt",
+          "retentionYears"
         ]
       },
       "PurchaseOrderItemDto": {

@@ -5,6 +5,7 @@ import { assertTenantAdmin } from '../site/site.authorization.js';
 import { AuditService } from './audit.service.js';
 import {
   AuditEntityTypeListResponseDto,
+  AuditIntegrityResponseDto,
   AuditLogListResponseDto,
   QueryAuditLogsDto,
 } from './dto/index.js';
@@ -45,5 +46,20 @@ export class AuditController {
   findEntityTypes(): Promise<AuditEntityTypeListResponseDto> {
     assertTenantAdmin(this.tenantContext);
     return this.auditService.findEntityTypes();
+  }
+
+  @Get('integrity')
+  @ApiOperation({
+    summary: 'Verify audit log integrity',
+    description:
+      'Verifies the hash chain of the tenant audit log and returns the result together with the retention period.',
+  })
+  @ApiOkResponse({
+    type: AuditIntegrityResponseDto,
+    description: 'Integrity check result',
+  })
+  verifyIntegrity(): Promise<AuditIntegrityResponseDto> {
+    assertTenantAdmin(this.tenantContext);
+    return this.auditService.verifyIntegrity();
   }
 }

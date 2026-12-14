@@ -202,6 +202,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'agent_proposals', clean: (p) => p.agentProposal.deleteMany() },
   { table: 'attendance_events', clean: (p) => p.attendanceEvent.deleteMany() },
+  {
+    table: 'audit_integrity_checks',
+    clean: (p) => p.auditIntegrityCheck.deleteMany(),
+  },
   { table: 'audit_logs', clean: (p) => p.auditLog.deleteMany() },
   {
     table: 'credit_note_sequences',

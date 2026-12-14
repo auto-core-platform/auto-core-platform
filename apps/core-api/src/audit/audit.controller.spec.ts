@@ -11,6 +11,7 @@ describe('AuditController', () => {
   let service: {
     findAll: jest.Mock;
     findEntityTypes: jest.Mock;
+    verifyIntegrity: jest.Mock;
   };
   let tenantContext: {
     getAuthenticatedUser: jest.Mock;
@@ -54,6 +55,7 @@ describe('AuditController', () => {
       findEntityTypes: jest
         .fn()
         .mockResolvedValue({ data: ['Customer', 'Invoice'] }),
+      verifyIntegrity: jest.fn().mockResolvedValue({ status: 'OK' }),
     };
     tenantContext = {
       getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
@@ -103,5 +105,18 @@ describe('AuditController', () => {
 
     expect(() => controller.findEntityTypes()).toThrow(ForbiddenException);
     expect(service.findEntityTypes).not.toHaveBeenCalled();
+  });
+
+  it('returns the integrity check from the service', async () => {
+    await expect(controller.verifyIntegrity()).resolves.toEqual({
+      status: 'OK',
+    });
+  });
+
+  it('refuses a member outside OWNER/ADMIN with 403 on the integrity check', () => {
+    tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'SALES' });
+
+    expect(() => controller.verifyIntegrity()).toThrow(ForbiddenException);
+    expect(service.verifyIntegrity).not.toHaveBeenCalled();
   });
 });

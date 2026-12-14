@@ -186,6 +186,7 @@ model Tenant {
   catalogOemConcernMakes           CatalogOemConcernMake[]
   vehicleMakeAliases               VehicleMakeAlias[]
   auditLogs                        AuditLog[]
+  auditIntegrityCheck              AuditIntegrityCheck?
   customerNotes                    CustomerNote[]
   invoiceDunningStates             InvoiceDunningState[]
   customerDunningBlocks            CustomerDunningBlock[]
@@ -1954,11 +1955,29 @@ model AuditLog {
   changed_fields  Json?
   redacted_fields Json?
   occurred_at     DateTime       @default(now())
+  /// AUT-2197 per-tenant hash chain, set by the audit_logs_chain_insert trigger (never by the app).
+  chain_index     BigInt?
+  prev_hash       String?
+  hash            String?
 
+  @@unique([tenant_id, chain_index])
   @@index([tenant_id, occurred_at])
   @@index([tenant_id, entity_type, entity_id, occurred_at])
   @@index([request_id])
   @@map("audit_logs")
+}
+
+/// AUT-2197 last integrity check per tenant; a database trigger runs audit_logs_verify_chain on every write and fills the result.
+model AuditIntegrityCheck {
+  tenant_id          String   @id
+  tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  status             String   @default("PENDING")
+  checked_entries    BigInt   @default(0)
+  first_broken_index BigInt?
+  broken_reason      String?
+  checked_at         DateTime @default(now())
+
+  @@map("audit_integrity_checks")
 }
 
 enum AgentActionLogActorType {

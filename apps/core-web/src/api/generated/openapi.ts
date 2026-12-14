@@ -563,6 +563,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify audit log integrity
+         * @description Verifies the hash chain of the tenant audit log and returns the result together with the retention period.
+         */
+        get: operations["AuditController_verifyIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -10284,6 +10304,21 @@ export interface components {
         AuditEntityTypeListResponseDto: {
             /** @description Entity types that have audit entries in this tenant */
             data: string[];
+        };
+        AuditIntegrityResponseDto: {
+            /**
+             * @description OK when every entry of the hash chain verifies
+             * @enum {string}
+             */
+            status: "OK" | "BROKEN";
+            /** @description Entries verified before the check ended */
+            checkedEntries: number;
+            /** @description When the check ran (ISO 8601) */
+            checkedAt: string;
+            /** @description Chain position of the first broken entry, null when OK */
+            firstBrokenIndex?: number | null;
+            /** @description Minimum retention of audit entries in years */
+            retentionYears: number;
         };
         PurchaseOrderItemDto: {
             /**
@@ -23270,6 +23305,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntityTypeListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_verifyIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
                 };
             };
         };

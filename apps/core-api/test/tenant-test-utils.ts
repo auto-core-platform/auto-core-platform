@@ -503,6 +503,19 @@ export async function purgeTestInventoryTransactions(
   });
 }
 
+/** audit_logs is append-only (AUT-2197): test cleanup deletes inside a transaction that sets the purge flag. */
+export async function deleteAuditLogsForTest(
+  prisma: PrismaService,
+  tenantId?: string,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
+    await tx.auditLog.deleteMany({
+      where: tenantId ? { tenant_id: tenantId } : {},
+    });
+  });
+}
+
 export async function cleanupTestTenantGraph(
   prisma: PrismaService,
   tenantId: string,
@@ -728,10 +741,7 @@ export async function cleanupTestTenantGraph(
     `DELETE FROM mcp_write_command_receipts WHERE tenant_id = $1`,
     tenantId,
   );
-  await prisma.$executeRawUnsafe(
-    `DELETE FROM audit_logs WHERE tenant_id = $1`,
-    tenantId,
-  );
+  await deleteAuditLogsForTest(prisma, tenantId);
   await prisma.$executeRawUnsafe(
     `DELETE FROM tenant_api_keys WHERE tenant_id = $1`,
     tenantId,
