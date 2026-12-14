@@ -34098,8 +34098,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OpenPickerlOrderDto"] | null;
+                    "application/json": components["schemas"]["OpenPickerlOrderDto"];
                 };
+            };
+            /** @description No open Pickerl order */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
