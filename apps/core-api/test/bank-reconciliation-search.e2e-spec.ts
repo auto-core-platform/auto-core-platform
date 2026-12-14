@@ -201,6 +201,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       unmatchedOpenAmount: '3577.30',
       matchedCount: 0,
       ignoredCount: 0,
+      followUpCount: 0,
     });
     const filtered = await get('transactions/summary?q=huber', ownerA).expect(
       200,
@@ -238,6 +239,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
         unmatchedOpenAmount: '3577.30',
         matchedCount: 1,
         ignoredCount: 0,
+        followUpCount: 1,
       });
       const list = await get(
         'transactions?status=UNMATCHED&includePartial=true',
@@ -266,6 +268,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       unmatchedOpenAmount: '0.00',
       matchedCount: 0,
       ignoredCount: 0,
+      followUpCount: 0,
     });
     const list = await get('transactions?q=huber', ownerB).expect(200);
     expect(list.body.data).toEqual([]);

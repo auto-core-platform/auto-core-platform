@@ -96,6 +96,14 @@
       "public": false,
       "params": []
     },
+    "BANK_EXPORT_NOTHING_NEW": {
+      "public": true,
+      "params": []
+    },
+    "BANK_FOLLOW_UP_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
       "params": []
