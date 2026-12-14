@@ -26,6 +26,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [error, setError] = useState<string | null>(null)
   const [slotTaken, setSlotTaken] = useState(false)
   const [resent, setResent] = useState(false)
+  const [resending, setResending] = useState(false)
   const keyRef = useRef<{ signature: string; key: string } | null>(null)
   const slots = useBookingSlots(slug, profile, typeId, page, now)
 
@@ -101,7 +102,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
 
   const resendCode = async () => {
     if (!requestId) return
-    setBusy(true)
+    setResending(true)
     setError(null)
     setResent(false)
     try {
@@ -111,7 +112,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     } catch (caught) {
       setError(bookingErrorMessage(caught))
     } finally {
-      setBusy(false)
+      setResending(false)
     }
   }
 
@@ -144,6 +145,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     error,
     slotTaken,
     resent,
+    resending,
     slots,
     chooseType,
     chooseSlot,

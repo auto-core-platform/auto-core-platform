@@ -923,6 +923,7 @@
       "qtyInvalidDecimal": "Quantity for {{itemNo}}: number ≥ 0, up to 3 decimals.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
+      "qtyExceedsOpen": "{{itemNo}}: {{requested}} entered, max. {{open}} open.",
       "useAvailable": "Set to {{available}}",
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
@@ -942,6 +943,10 @@
     "requests": {
       "title": "Part requests",
       "assign": "Assign article",
+      "requestedText": "Requested: {{text}}",
+      "stockLine": "Stock: {{count}}",
+      "noStock": "Out of stock",
+      "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",
@@ -2944,9 +2949,11 @@
     "resending": "Sending …",
     "resendDone": "New code sent.",
     "changeEmail": "Change email address",
+    "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",
-      "body": "Confirmation codes cannot be sent right now. Please call us."
+      "body": "Confirmation codes cannot be sent right now.",
+      "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",

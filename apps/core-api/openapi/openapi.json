@@ -48052,6 +48052,11 @@
           "description": {
             "type": "string"
           },
+          "requestedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mechanic's own request text kept after linking a catalog article."
+          },
           "qty": {
             "type": "number"
           },
@@ -55630,6 +55635,11 @@
           "description": {
             "type": "string"
           },
+          "requestedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mechanic's own request text when it differs from the linked article name."
+          },
           "qty": {
             "type": "number"
           },
@@ -56545,6 +56555,10 @@
           "in_active_site": {
             "type": "boolean",
             "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
+          },
+          "is_locked": {
+            "type": "boolean",
+            "description": "True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected."
           }
         },
         "required": [
@@ -56556,7 +56570,8 @@
           "vehicle_registration",
           "vehicle_description",
           "site_name",
-          "in_active_site"
+          "in_active_site",
+          "is_locked"
         ]
       },
       "AgentProposalResponseDto": {
@@ -56641,6 +56656,11 @@
             "type": "string",
             "nullable": true
           },
+          "reason_code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it."
+          },
           "expires_at": {
             "type": "string"
           },
@@ -56668,6 +56688,7 @@
           "decided_by_email",
           "decided_at",
           "reason",
+          "reason_code",
           "expires_at",
           "created_at",
           "updated_at"
@@ -56719,6 +56740,10 @@
           },
           "error": {
             "type": "string"
+          },
+          "error_code": {
+            "type": "string",
+            "description": "Stable code of the failure when it is a known one."
           },
           "proposal": {
             "type": "object"
@@ -70967,6 +70992,11 @@
             "type": "string",
             "nullable": true
           },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public workshop phone (legal entity); null when none is maintained"
+          },
           "timezone": {
             "type": "string"
           },
@@ -70998,6 +71028,7 @@
           "addressStreet",
           "addressZip",
           "addressCity",
+          "phone",
           "timezone",
           "maxDaysAhead",
           "minLeadHours",

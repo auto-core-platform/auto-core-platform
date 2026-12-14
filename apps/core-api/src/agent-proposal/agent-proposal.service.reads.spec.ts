@@ -132,6 +132,8 @@ describe('AgentProposalService reads', () => {
       customer_id: 'cu-demo-1',
       vehicle_id: 've-demo-1',
       site_id: 'site-1',
+      status: 'IN_PROGRESS',
+      purpose: 'CUSTOMER_REPAIR',
       site: { name: 'Wien' },
       customer: {
         type: CustomerType.PRIVATE,
@@ -183,6 +185,7 @@ describe('AgentProposalService reads', () => {
         vehicle_description: '2019 Volkswagen Golf',
         site_name: 'Wien',
         in_active_site: true,
+        is_locked: false,
       });
     });
 
@@ -198,6 +201,17 @@ describe('AgentProposalService reads', () => {
         site_name: 'Graz',
         in_active_site: false,
       });
+    });
+
+    it('AUT-2323: marks the order of a proposal as locked when it is invoiced', async () => {
+      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        { ...demoOrder, status: 'INVOICED' },
+      ]);
+
+      const result = await service.listProposals({});
+
+      expect(summaryOf(result.data[0])).toMatchObject({ is_locked: true });
     });
 
     it('looks up a page of orders in one query scoped to tenant and authorized sites', async () => {
@@ -269,6 +283,7 @@ describe('AgentProposalService reads', () => {
         vehicle_description: '2019 Volkswagen Golf',
         site_name: 'Wien',
         in_active_site: true,
+        is_locked: false,
       });
     });
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetActionDialog } from './TyreSetActionDialog'
+import type { TyreOutboundWarning } from './tyre-outbound-warning'
 import { fillTreads } from '@/features/tyre-report/tyre-report.test-helpers'
 
 const { mutateAsync, occupancy, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
@@ -73,13 +74,48 @@ beforeEach(() => {
   useBays.mockClear()
 })
 
-function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1') {
+function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1', outboundWarning?: TyreOutboundWarning) {
   const onOpenChange = vi.fn()
-  render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" />)
+  render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" outboundWarning={outboundWarning} />)
   return onOpenChange
 }
 
 describe('TyreSetActionDialog', () => {
+  describe('safety warning on Auslagern (AUT-2313)', () => {
+    const warning: TyreOutboundWarning = { minTreadMm: 3.6, ageMonths: 115, belowWinter: true, winterLimitMm: 4, urgentOther: false, belowLegal: false, tooOld: true }
+
+    it('shows tread and age and still confirms with the decision noted on the event', async () => {
+      const close = renderDialog('check-out', 'vehicle-1', warning)
+      const notice = await screen.findByTestId('tyre-outbound-warning')
+      expect(notice).toHaveTextContent('Profil unter 4 mm: kein Winterreifen in Österreich')
+      expect(notice).toHaveTextContent('Niedrigste Profiltiefe 3,6 mm')
+      expect(notice).toHaveTextContent('Reifenalter 115 Monate')
+      fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.note), { target: { value: 'Kunde wartet' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-out', body: expect.objectContaining({
+        note: expect.stringMatching(/^Kunde wartet · Trotz Warnung ausgegeben \(.*3,6 mm.*115 Monate.*\)$/),
+      }) }))
+      expect(close).toHaveBeenCalledWith(false)
+    })
+
+    it('names the profile limit and the urgent state', async () => {
+      renderDialog('check-out', 'vehicle-1', { ...warning, winterLimitMm: 6, belowWinter: false, urgentOther: true })
+      const notice = await screen.findByTestId('tyre-outbound-warning')
+      expect(notice).toHaveTextContent('Zustand dringend: Reifen prüfen')
+      cleanup()
+      renderDialog('check-out', 'vehicle-1', { ...warning, winterLimitMm: 6 })
+      expect(await screen.findByTestId('tyre-outbound-warning')).toHaveTextContent('Profil unter 6 mm: kein Winterreifen')
+    })
+
+    it('keeps the dialog unchanged without a warning', async () => {
+      renderDialog('check-out')
+      await screen.findByRole('dialog')
+      expect(screen.queryByTestId('tyre-outbound-warning')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-out', body: expect.objectContaining({ note: undefined }) }))
+    })
+  })
+
   it.each([
     ['check-in', true], ['move', true], ['check-out', false], ['dispose', false], ['inspect', false],
   ] as const)('enables location fetching only when needed for %s', async (action, enabled) => {

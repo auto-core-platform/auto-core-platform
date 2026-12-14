@@ -307,6 +307,51 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       expect(await mailRows(requestId)).toHaveLength(4);
     });
 
+    it('WHEN another tenant resends for this request THEN it answers 410 and changes nothing', async () => {
+      const requestId = await submitRequest('fremd@example.com');
+      await ageCode(requestId);
+      const before = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id: requestId },
+        select: { otp_hash: true, otp_issued_at: true },
+      });
+      const otherTenant = await createTestTenant(basePrisma, 'aut2331b');
+      try {
+        const otherPrisma = createTenantAwarePrisma(
+          basePrisma,
+          otherTenant.tenantId,
+        );
+        const otherSiteId = await resolveTestMainSiteId(
+          basePrisma,
+          otherTenant.tenantId,
+        );
+        const otherSlug = `aut2331b-${randomUUID().slice(0, 8)}`;
+        await otherPrisma.tenant.update({
+          where: { id: otherTenant.tenantId },
+          data: { online_booking_enabled: true },
+        });
+        await otherPrisma.workshopOnlineBookingSettings.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            site_id: otherSiteId,
+            public_slug: otherSlug,
+          },
+        });
+        await request(app.getHttpServer())
+          .post(
+            `/api/public/online-booking/${otherSlug}/requests/${requestId}/resend-code`,
+          )
+          .expect(410);
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId);
+      }
+      expect(await mailRows(requestId)).toHaveLength(1);
+      const after = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id: requestId },
+        select: { otp_hash: true, otp_issued_at: true },
+      });
+      expect(after).toEqual(before);
+    });
+
     it('WHEN the request is unknown THEN resend answers 410 and writes no row', async () => {
       const requestId = randomUUID();
       await resend(requestId).expect(410);

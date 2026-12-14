@@ -183,7 +183,7 @@ export function renderOnlineBookingRejectedEmail(
   );
 }
 
-/** The code, its validity and the workshop name only. No marketing, no links; the code stays out of logs and payload. */
+/** The code, its validity and the workshop name and contact (address, phone) only. No marketing, no links; the code stays out of logs and payload. */
 export function renderOnlineBookingOtpEmail(
   input: OnlineBookingOtpEmailInput,
 ): EmailDraft {
@@ -192,6 +192,24 @@ export function renderOnlineBookingOtpEmail(
   }
   const t = createEmailTranslator(input.locale);
   const workshop = singleLine('workshop', input.workshop.name);
+  const address = input.workshop.address?.trim();
+  const phone = input.workshop.phone?.trim();
+  const contact = [
+    ...(address
+      ? [
+          t('onlineBooking.accepted.place', {
+            address: singleLine('address', address),
+          }),
+        ]
+      : []),
+    ...(phone
+      ? [
+          t('onlineBooking.accepted.phone', {
+            phone: singleLine('phone', phone),
+          }),
+        ]
+      : []),
+  ];
   return assemble(
     input,
     ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.otp,
@@ -201,6 +219,7 @@ export function renderOnlineBookingOtpEmail(
       t('onlineBooking.otp.code', { code: input.code }),
       t('onlineBooking.otp.validity', { minutes: input.validityMinutes }),
       t('onlineBooking.otp.ignore'),
+      ...(contact.length > 0 ? [contact.join('\n')] : []),
     ],
   );
 }

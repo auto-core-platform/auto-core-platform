@@ -20,15 +20,17 @@ import {
   type GroupedRow,
   type ProposalGroup,
 } from '../proposal-groups'
+import { useReasonLocalizer, type ReasonLocalizer } from '../proposal-reason'
 
-/** The server sends English text; the card shows localized copy for the known cases, never the raw message. */
-export const isStaleTargetMessage = (message: string | undefined): boolean =>
-  !!message && /Order changed since the proposal was made/i.test(message)
-
-function failureReason(error: string | undefined, t: TFunction<'agent'>): string {
-  if (isStaleTargetMessage(error)) return t('approvals.batch.reasonStale')
-  if (error && /cannot be approved/i.test(error)) return t('approvals.batch.reasonNotPending')
-  if (error && /HUMAN_ONLY/.test(error)) return t('approvals.batch.reasonHumanOnly')
+function failureReason(
+  result: { error?: string; error_code?: string },
+  t: TFunction<'agent'>,
+  localize: ReasonLocalizer,
+): string {
+  const known = localize(result.error_code, result.error)
+  if (known) return known
+  if (result.error && /cannot be approved/i.test(result.error)) return t('approvals.batch.reasonNotPending')
+  if (result.error && /HUMAN_ONLY/.test(result.error)) return t('approvals.batch.reasonHumanOnly')
   return t('approvals.batch.unknownError')
 }
 
@@ -40,12 +42,17 @@ const orderLabel = (group: ProposalGroup) =>
 type BatchResult = Awaited<ReturnType<ReturnType<typeof useBatchApplyAgentProposals>['mutateAsync']>>
 
 /** Splits a batch answer into applied ids, per-card reasons and the failed cards (shown as FAILED, like the server stores them). */
-function settleBatch(results: BatchResult, proposals: AgentProposal[], t: TFunction<'agent'>) {
+function settleBatch(
+  results: BatchResult,
+  proposals: AgentProposal[],
+  t: TFunction<'agent'>,
+  localize: ReasonLocalizer,
+) {
   const failed = results.filter((result) => result.status === 'failed')
   const failedIds = new Set(failed.map((result) => result.id))
   return {
     appliedIds: results.filter((result) => result.status === 'applied').map((result) => result.id),
-    failures: new Map(failed.map((result) => [result.id, failureReason(result.error, t)])),
+    failures: new Map(failed.map((result) => [result.id, failureReason(result, t, localize)])),
     retained: new Map(
       proposals
         .filter((proposal) => failedIds.has(proposal.id))
@@ -85,6 +92,7 @@ export function useBatchApproval(
   enabled: boolean,
 ) {
   const { t } = useTranslation('agent')
+  const localize = useReasonLocalizer()
   const access = useActionAccess()
   const { mutateAsync, isPending } = useBatchApplyAgentProposals()
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
@@ -116,7 +124,7 @@ export function useBatchApproval(
       if (sendable.length === 0 || isPending) return
       try {
         const results = await mutateAsync(sendable)
-        const settled = settleBatch(results, proposals, t)
+        const settled = settleBatch(results, proposals, t, localize)
         setFailureState(settled)
         setPicked((current) => new Set([...current].filter((id) => !settled.appliedIds.includes(id))))
         const message = t('approvals.batch.result', {
@@ -129,7 +137,7 @@ export function useBatchApproval(
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, proposals, mutateAsync, isPending, setFailureState, t],
+    [approvableIds, proposals, mutateAsync, isPending, setFailureState, t, localize],
   )
 
   const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])

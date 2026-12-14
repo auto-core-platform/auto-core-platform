@@ -923,6 +923,7 @@
       "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
+      "qtyExceedsOpen": "{{itemNo}}: {{requested}} eingegeben, max. {{open}} offen.",
       "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
@@ -942,6 +943,10 @@
     "requests": {
       "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
+      "requestedText": "Angefordert: {{text}}",
+      "stockLine": "Bestand: {{count}}",
+      "noStock": "Kein Bestand",
+      "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",
@@ -2944,9 +2949,11 @@
     "resending": "Wird gesendet …",
     "resendDone": "Neuer Code gesendet.",
     "changeEmail": "E-Mail-Adresse ändern",
+    "callAria": "{{phone}} anrufen",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",
-      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+      "body": "Bestätigungscodes können gerade nicht versendet werden.",
+      "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",

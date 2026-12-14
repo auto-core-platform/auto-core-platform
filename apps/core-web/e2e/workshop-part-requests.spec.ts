@@ -61,11 +61,16 @@ function collectBrowserErrors(page: Page) {
   return errors
 }
 
-async function mockPickList(page: Page, requests: unknown[]) {
+const STOCK_HITS = [
+  { id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5, quantity_available: 13, default_location: 'A-01-02' },
+  { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_available: 0, default_location: null },
+]
+
+async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }], initialOrders: unknown[] = []) {
   await mockScopeContextHandshake(page)
   await mockInventoryPageChrome(page)
   let open = requests
-  let orders: unknown[] = []
+  let orders: unknown[] = initialOrders
   const assigned: unknown[] = []
   await page.route(/\/api\/workshop\/part-requests\/[^/]+\/assign/, async (route) => {
     assigned.push(route.request().postDataJSON())
@@ -86,7 +91,7 @@ async function mockPickList(page: Page, requests: unknown[]) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse([{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }])),
+      body: JSON.stringify(createMockListResponse(hits)),
     })
   })
   return assigned
@@ -123,6 +128,45 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(button).toBeVisible()
     expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('part-requests-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('free-text request shows no leading separator; hits show stock and location (AUT-2309)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await mockPickList(page, [{ ...REQUEST, itemNo: '', description: 'Kennzeichenhalter vorne' }], STOCK_HITS)
+
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText('Kennzeichenhalter vorne × 1', { exact: true })).toBeVisible()
+    await testInfo.attach('part-requests-free-text-no-separator-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: R.assign }).click()
+    await expect(page.getByText('Bestand: 13 · Lagerplatz: A-01-02')).toBeVisible()
+    await expect(page.getByText(R.noStock)).toBeVisible()
+    await testInfo.attach('part-requests-assign-stock-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('assigned line keeps the mechanic text in the pick drawer (AUT-2309)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    const order = createMockWorkshopOrder({
+      ...ASSIGNED_ORDER,
+      tasks: [
+        {
+          ...ASSIGNED_ORDER.tasks[0],
+          lineItems: [{ ...ASSIGNED_ORDER.tasks[0].lineItems[0], requestedText: 'Kennzeichenhalter vorne' }],
+        },
+      ],
+    })
+    await mockPickList(page, [], undefined, [order])
+    await page.route(/\/api\/workshop\/orders\/order-1\/pick-availability/, (route) => route.fulfill({ json: { lines: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/workshop\/orders\/order-1\/staging-totes/, (route) => route.fulfill({ json: { totes: [], suggestedLocationId: null } }))
+    await page.route(/\/api\/workshop\/orders\/order-1(\?.*)?$/, (route) => route.fulfill({ json: order }))
+
+    await page.goto('/workshop/pick-list')
+    await page.getByRole('row', { name: /WO-2026-0003/ }).click()
+    await expect(page.getByTestId('requested-text-note')).toHaveText('Angefordert: Kennzeichenhalter vorne')
+    await testInfo.attach('part-requests-requested-text-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   test('WHEN requests were cancelled within 7 days THEN the "Storniert" filter lists them without an assign button (AUT-2506)', async ({ page }, testInfo) => {

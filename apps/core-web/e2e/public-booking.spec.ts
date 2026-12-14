@@ -20,6 +20,7 @@ const PROFILE = {
   addressStreet: 'Hauptstrasse 1',
   addressZip: '1010',
   addressCity: 'Wien',
+  phone: '+43 1 234567',
   timezone: 'Europe/Vienna',
   maxDaysAhead: 42,
   minLeadHours: 24,
@@ -39,6 +40,8 @@ const VIEWPORTS = [
 type MockOptions = {
   profileStatus?: number
   emailDeliveryAvailable?: boolean
+  /** Overrides the profile phone; `null` = none maintained. */
+  phone?: string | null
   slotCount?: number
   /** How many verify calls answer 409 ONLINE_BOOKING_SLOT_TAKEN before one succeeds. */
   slotTakenCount?: number
@@ -85,7 +88,11 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
     if (path === '') {
       return options.profileStatus
         ? json(route, options.profileStatus, { code: 'ONLINE_BOOKING_NOT_FOUND' })
-        : json(route, 200, { ...PROFILE, emailDeliveryAvailable: options.emailDeliveryAvailable ?? true })
+        : json(route, 200, {
+            ...PROFILE,
+            emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
+            ...(options.phone === undefined ? {} : { phone: options.phone }),
+          })
     }
     if (path === '/slots') {
       slotsRequests += 1
@@ -153,14 +160,20 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
 async function expectTargetsAtLeast44(page: Page, selector: string) {
-  const heights = await page.locator(selector).evaluateAll((elements) =>
-    elements.filter((element) => element.getBoundingClientRect().width > 0).map((element) => element.getBoundingClientRect().height),
-  )
+  const heights = await page
+    .locator(selector)
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => element.getBoundingClientRect().width > 0)
+        .map((element) => element.getBoundingClientRect().height),
+    )
   expect(heights.length).toBeGreaterThan(0)
   for (const height of heights) expect(height).toBeGreaterThanOrEqual(43.5)
 }
@@ -187,7 +200,9 @@ async function completeBooking(page: Page, copy: typeof deWorkshop.publicBooking
 
 test.describe('Public booking page /book/<slug>', () => {
   for (const viewport of VIEWPORTS) {
-    test(`valid slug shows types and free slots without overflow at ${viewport.label}px`, async ({ page }, testInfo) => {
+    test(`valid slug shows types and free slots without overflow at ${viewport.label}px`, async ({
+      page,
+    }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const state = await mockBookingApi(page)
       await page.goto(`/book/${SLUG}`)
@@ -211,8 +226,8 @@ test.describe('Public booking page /book/<slug>', () => {
     })
   }
 
-  test('without outgoing email the page says so instead of promising a code', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 })
+  test('without outgoing email the notice and the header show the phone as a tel link', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
     await mockBookingApi(page, { emailDeliveryAvailable: false })
     const errors = watchBrowserErrors(page)
     await page.goto(`/book/${SLUG}`)
@@ -220,23 +235,64 @@ test.describe('Public booking page /book/<slug>', () => {
     const notice = page.getByTestId('booking-email-unavailable')
     await expect(notice).toContainText(deWorkshop.publicBooking.emailUnavailable.title)
     await expect(notice).toContainText(deWorkshop.publicBooking.emailUnavailable.body)
-    await expect(page.getByRole('button', { name: deWorkshop.publicBooking.submit, exact: true })).toHaveCount(0)
+    await expect(notice).toContainText(deWorkshop.publicBooking.emailUnavailable.callUs)
+    const noticeLink = notice.getByTestId('booking-phone-link')
+    await expect(noticeLink).toHaveAttribute('href', 'tel:+431234567')
+    const headerLink = page.locator('header').getByTestId('booking-phone-link')
+    await expect(headerLink).toHaveAttribute('href', 'tel:+431234567')
+    for (const link of [noticeLink, headerLink]) {
+      const box = await link.boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    await expect(
+      page.getByRole('button', {
+        name: deWorkshop.publicBooking.submit,
+        exact: true,
+      }),
+    ).toHaveCount(0)
     await expect(page.getByText(/Code gesendet/)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     expect(errors).toEqual([])
-    await attach(page, testInfo, 'booking-email-unavailable-de-375')
+    await attach(page, testInfo, 'booking-email-unavailable-phone-de-390')
   })
 
-  test('the email notice is translated in English', async ({ page }, testInfo) => {
+  test('without outgoing email and without a phone the page never asks to call', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page, { emailDeliveryAvailable: false, phone: null })
+    const errors = watchBrowserErrors(page)
+    await page.goto(`/book/${SLUG}`)
+
+    const notice = page.getByTestId('booking-email-unavailable')
+    await expect(notice).toContainText(deWorkshop.publicBooking.emailUnavailable.body)
+    await expect(notice).not.toContainText(deWorkshop.publicBooking.emailUnavailable.callUs)
+    await expect(notice).not.toContainText(/rufen Sie uns an/i)
+    await expect(page.getByTestId('booking-phone-link')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'booking-email-unavailable-no-phone-de-390')
+  })
+
+  test('the email notice and phone link are translated in English', async ({ page }, testInfo) => {
     await useEnglish(page)
     await page.setViewportSize({ width: 375, height: 800 })
     await mockBookingApi(page, { emailDeliveryAvailable: false })
     const errors = watchBrowserErrors(page)
     await page.goto(`/book/${SLUG}`)
 
-    await expect(page.getByTestId('booking-email-unavailable')).toContainText(enWorkshop.publicBooking.emailUnavailable.title)
+    const notice = page.getByTestId('booking-email-unavailable')
+    await expect(notice).toContainText(enWorkshop.publicBooking.emailUnavailable.title)
+    await expect(notice).toContainText(enWorkshop.publicBooking.emailUnavailable.callUs)
+    await expect(notice.getByTestId('booking-phone-link')).toHaveAttribute('aria-label', 'Call +43 1 234567')
     expect(errors).toEqual([])
-    await attach(page, testInfo, 'booking-email-unavailable-en-375')
+    await attach(page, testInfo, 'booking-email-unavailable-phone-en-375')
+  })
+
+  test('with mail available the header shows the phone and no call prompt', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    await expect(page.locator('header').getByTestId('booking-phone-link')).toHaveAttribute('href', 'tel:+431234567')
+    await expect(page.getByTestId('booking-email-unavailable')).toHaveCount(0)
+    await attach(page, testInfo, 'booking-header-phone-de-390')
   })
 
   test('submit bar is pinned inside the viewport at 375px', async ({ page }, testInfo) => {
@@ -251,8 +307,13 @@ test.describe('Public booking page /book/<slug>', () => {
     await attach(page, testInfo, 'booking-pinned-submit-de-375')
   })
 
-  for (const viewport of [{ label: '375', width: 375, height: 640 }, { label: '1280', width: 1280, height: 800 }]) {
-    test(`AUT-2270: booking root uses dvh, has no overflow and the submit action is reachable at ${viewport.label}px`, async ({ page }, testInfo) => {
+  for (const viewport of [
+    { label: '375', width: 375, height: 640 },
+    { label: '1280', width: 1280, height: 800 },
+  ]) {
+    test(`AUT-2270: booking root uses dvh, has no overflow and the submit action is reachable at ${viewport.label}px`, async ({
+      page,
+    }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await mockBookingApi(page)
       await page.goto(`/book/${SLUG}`)
@@ -301,7 +362,9 @@ test.describe('Public booking page /book/<slug>', () => {
   })
 
   for (const viewport of VIEWPORTS) {
-    test(`verified submit creates a hold and shows success without an order number at ${viewport.label}px`, async ({ page }, testInfo) => {
+    test(`verified submit creates a hold and shows success without an order number at ${viewport.label}px`, async ({
+      page,
+    }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const state = await mockBookingApi(page)
       const errors = watchBrowserErrors(page)
@@ -376,7 +439,7 @@ test.describe('Public booking page /book/<slug>', () => {
     await page.getByLabel(copy.fields.code, { exact: true }).fill('654321')
     await page.getByRole('button', { name: copy.verify, exact: true }).click()
     await expect(page.getByTestId('booking-done')).toBeVisible()
-    expect(errors.filter((message) => !message.includes('429'))).toEqual([])
+    expect(errors).toEqual([])
   })
 
   test('"Resend code" too early shows the throttle message', async ({ page }, testInfo) => {
@@ -393,12 +456,16 @@ test.describe('Public booking page /book/<slug>', () => {
   test('"Change email address" goes back with all inputs and the slot kept', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await useEnglish(page)
+    const errors = watchBrowserErrors(page)
     const state = await mockBookingApi(page)
     await page.goto(`/book/${SLUG}`)
     const copy = enWorkshop.publicBooking
     await pickTypeAndSlot(page)
     await fillContact(page, copy.fields)
     await page.getByRole('button', { name: copy.submit, exact: true }).click()
+    await expect(page.getByText(copy.codeSpamHint)).toBeVisible()
+    await expect(page.getByRole('button', { name: copy.resendCode, exact: true })).toBeVisible()
+    await attach(page, testInfo, 'booking-code-step-en-375')
     await page.getByRole('button', { name: copy.changeEmail, exact: true }).click()
 
     await expect(page.getByLabel(copy.fields.email, { exact: true })).toHaveValue('erika@example.com')
@@ -412,6 +479,7 @@ test.describe('Public booking page /book/<slug>', () => {
     await page.getByRole('button', { name: copy.submit, exact: true }).click()
     await expect(page.getByText('Code sent to erika.neu@example.com.')).toBeVisible()
     expect(state.submitCalls).toBe(2)
+    expect(errors).toEqual([])
   })
 
   test('a wrong code shows the API error and keeps the form', async ({ page }, testInfo) => {
@@ -426,7 +494,9 @@ test.describe('Public booking page /book/<slug>', () => {
   })
 
   for (const viewport of VIEWPORTS) {
-    test(`the privacy notice is visible above the submit button, with no marketing box, at ${viewport.label}px`, async ({ page }, testInfo) => {
+    test(`the privacy notice is visible above the submit button, with no marketing box, at ${viewport.label}px`, async ({
+      page,
+    }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await mockBookingApi(page)
       await page.goto(`/book/${SLUG}`)
@@ -440,7 +510,9 @@ test.describe('Public booking page /book/<slug>', () => {
       // The submit bar is sticky: at the end of the page it sits in its natural place, below the notice.
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
       const noticeBox = await notice.boundingBox()
-      const submitBox = await page.getByRole('button', { name: deWorkshop.publicBooking.submit, exact: true }).boundingBox()
+      const submitBox = await page
+        .getByRole('button', { name: deWorkshop.publicBooking.submit, exact: true })
+        .boundingBox()
       expect((noticeBox?.y ?? 0) + (noticeBox?.height ?? 0)).toBeLessThanOrEqual((submitBox?.y ?? 0) + 1)
       const lastField = await page.getByLabel(deWorkshop.publicBooking.fields.message).boundingBox()
       expect(noticeBox?.y ?? 0).toBeGreaterThan(lastField?.y ?? 0)

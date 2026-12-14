@@ -290,6 +290,47 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(ok.body.lines[0].tax_code).toBe('REVERSE_CHARGE');
   });
 
+  it('rejects VAT on an intra-community line with 400 and a field, and pays the net at rate 0 (AUT-2570)', async () => {
+    const base = {
+      vendorId: vendorId,
+      invoiceDate: new Date().toISOString(),
+      dueDate: new Date().toISOString(),
+    };
+    const line = (taxRate: number) => ({
+      description: 'EU',
+      quantity: 1,
+      unitPrice: 100,
+      taxRate,
+      taxCode: 'INTRA_COMMUNITY',
+    });
+    const bad = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ ...base, vendorInvoiceNumber: 'INV-IG-20', items: [line(20)] })
+      .expect(400);
+    expect(bad.body.code).toBe(
+      'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+    );
+    expect(bad.body.field_issues).toEqual([
+      {
+        field: 'items[0].taxRate',
+        code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+      },
+    ]);
+    expect(
+      await prisma.purchaseInvoice.count({
+        where: { vendor_invoice_number: 'INV-IG-20' },
+      }),
+    ).toBe(0);
+
+    const ok = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ ...base, vendorInvoiceNumber: 'INV-IG-0', items: [line(0)] })
+      .expect(201);
+    expect(Number(ok.body.total_amount)).toBe(100);
+  });
+
   it('Post Invoice', async () => {
     // Reset for isolation
     await prisma.purchaseOrderItem.updateMany({
