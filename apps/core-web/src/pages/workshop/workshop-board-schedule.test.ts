@@ -23,12 +23,20 @@ describe('workshop-board-schedule', () => {
     expect(delay).toEqual({ kind: 'overdue', minutes: 30 })
   })
 
-  it('flags start missed for planned orders without end passed', () => {
+  it('flags start missed for accepted (INTAKE) orders without end passed', () => {
     const delay = getBoardScheduleDelay(
-      { status: 'SCHEDULED', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: null },
+      { status: 'INTAKE', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: null },
       NOW,
     )
     expect(delay).toEqual({ kind: 'startMissed' })
+  })
+
+  it('does not flag start missed for a planned (SCHEDULED) order whose start has passed', () => {
+    const delay = getBoardScheduleDelay(
+      { status: 'SCHEDULED', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: '2026-12-07T15:00:00.000Z' },
+      NOW,
+    )
+    expect(delay).toBeNull()
   })
 
   it('shows no delay for in-progress orders within window and unplanned orders', () => {

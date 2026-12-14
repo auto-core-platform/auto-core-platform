@@ -179,6 +179,10 @@ describe('Operational Document Retarget (e2e)', () => {
     // Create shared customer, vehicle, vendor, catalog item
     const customer = await tenantPrisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Jane',
         last_name: 'Doe',

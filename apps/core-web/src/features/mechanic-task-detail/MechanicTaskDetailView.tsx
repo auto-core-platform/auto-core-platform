@@ -187,6 +187,8 @@ export function MechanicTaskDetailView({
         onRequestPart={partRequest.openRequestPart}
         onReceivePart={(lineItemId) => void partReceive.handleReceive(lineItemId)}
         receivingLineId={partReceive.receivingLineId}
+        onCancelRequest={(lineItemId) => void partReceive.handleCancelRequest(lineItemId)}
+        cancelingLineId={partReceive.cancelingLineId}
       />
 
       <div className="flex justify-center">

@@ -155,7 +155,9 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence missing",
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
-      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing"
+      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -176,7 +178,9 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Not exported, no action needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
-      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only)."
+      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -425,7 +429,7 @@
       "otherBrandNoVendor": "No vendor for {{brand}}",
       "partsGroup": "Parts",
       "unitCostLabel": "Cost {{price}}",
-      "unitCostMissing": "No cost",
+      "unitCostMissing": "Cost missing",
       "qtyPlaceholder": "Qty",
       "addButton": "+ Add",
       "quickAddLabel": "Add item",
@@ -459,7 +463,6 @@
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",
-        "unitCostMissing": "No purchase cost on file",
         "cannotReduceBelowReceived": "Cannot reduce quantity below {{received}} already received",
         "itemDeleted": "Item deleted",
         "deleteItemFailed": "Failed to delete item",
@@ -471,10 +474,14 @@
         "receiveFailed": "Failed to receive goods"
       },
       "receiveDialog": {
+        "missingCost_one": "{{count}} line without cost – stock stays unvalued",
+        "missingCost_other": "{{count}} lines without cost – stock stays unvalued",
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "warehouseRequired": "Select a target warehouse",
+        "warehouseSpecial": "Special warehouse",
         "toTote": "→ Job tote {{code}}",
         "toStock": "→ Stock",
         "noTote": "No job tote – receipt not possible",
@@ -507,6 +514,8 @@
         "recipient": "Recipient (e-mail)",
         "preview": "View PDF",
         "submit": "Send",
+        "missingCost_one": "{{count}} line without cost – price missing on the document",
+        "missingCost_other": "{{count}} lines without cost – price missing on the document",
         "markOnly": "Only mark as sent",
         "previewFailed": "PDF could not be generated",
         "sent": "Order sent to {{email}}",
@@ -621,7 +630,7 @@
       },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
-      "unitCostRequired": "Enter the purchase cost for manually added lines",
+      "unitCostRequired": "Enter the purchase cost for the marked lines",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
       "ofDelivered": "of {{max}}",
       "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
@@ -966,6 +975,7 @@
         "vendorRequired": "Vendor is required",
         "vendorInvRequired": "Vendor invoice number is required",
         "atLeastOneLine": "Add at least one line",
+        "unitPriceRequired": "Enter a price for lines without cost",
         "created": "Purchase invoice created",
         "createFailed": "Failed to create invoice",
         "duplicatesSkipped_one": "{{count}} receipt line was already present and was not added again",
@@ -1355,7 +1365,12 @@
     "appointment": "Appt. {{date}}",
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
-    "noCatalogItem": "No catalog item assigned.",
+    "assign": "Assign article",
+    "blocked": {
+      "noLines": "No orderable line selected.",
+      "noVendor": "Choose a vendor to order.",
+      "unitCost": "Enter a unit cost for every selected line."
+    },
     "noBrand": "Vehicle make unknown.",
     "noVendors": "No vendor for this make.",
     "vendorPlaceholder": "Choose vendor",

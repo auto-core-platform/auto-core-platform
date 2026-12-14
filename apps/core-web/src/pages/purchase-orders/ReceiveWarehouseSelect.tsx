@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { StorageLocation } from "@/api/locations";
+import { isSpecialWarehouse } from "./receive-warehouse";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -8,11 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-/** Warehouses of the active site; a receipt needs an explicit choice once there are several. */
-export function warehousesOf(locations: StorageLocation[] | undefined): StorageLocation[] {
-  return (locations ?? []).filter((location) => location.type === "warehouse");
-}
 
 export function ReceiveWarehouseSelect({
   warehouses,
@@ -38,6 +34,9 @@ export function ReceiveWarehouseSelect({
           {warehouses.map((warehouse) => (
             <SelectItem key={warehouse.id} value={warehouse.id}>
               {warehouse.code} · {warehouse.name}
+              {isSpecialWarehouse(warehouse)
+                ? ` · ${t("purchaseOrders.detail.receiveDialog.warehouseSpecial")}`
+                : ""}
             </SelectItem>
           ))}
         </SelectContent>

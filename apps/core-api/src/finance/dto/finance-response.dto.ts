@@ -102,6 +102,34 @@ export class RevenueGroupResponseDto {
   margin_rule_count!: number;
 }
 
+export class RevenueGroupTaxRatesResponseDto {
+  @ApiProperty({
+    type: [Number],
+    example: [0, 10, 13, 20],
+    description: 'VAT rates allowed for new revenue groups of this tenant',
+  })
+  allowed_tax_rates!: number[];
+}
+
+export class RevenueGroupWarningDto {
+  @ApiProperty({ example: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE' })
+  code!: string;
+
+  @ApiProperty({ example: 'account_number' })
+  field!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Groups that use the same account with another tax rate',
+  })
+  group_names!: string[];
+}
+
+export class RevenueGroupCreatedResponseDto extends RevenueGroupResponseDto {
+  @ApiProperty({ type: [RevenueGroupWarningDto] })
+  warnings!: RevenueGroupWarningDto[];
+}
+
 export class RevenueAnalyticsSliceDto {
   @ApiProperty()
   name!: string;

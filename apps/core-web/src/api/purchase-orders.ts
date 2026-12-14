@@ -250,7 +250,7 @@ export function useAddPOItems() {
       items,
     }: {
       orderId: string;
-      items: { catalogItemId: string; quantity: number; unitCost: number }[];
+      items: { catalogItemId: string; quantity: number; unitCost?: number }[];
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/items`, {
         method: "POST",

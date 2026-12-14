@@ -40,11 +40,12 @@ export function useInventoryListState(queryParams: DataTableQueryParams, filters
     },
   )
   if (infiniteMode) {
-    return { rows: cursorList.rows, dataUpdatedAt: cursorList.dataUpdatedAt, tableProps: cursorList.tableProps }
+    return { rows: cursorList.rows, dataUpdatedAt: cursorList.dataUpdatedAt, episodeKey, tableProps: cursorList.tableProps }
   }
   return {
     rows: scope.hidden ? [] : (offsetList.data?.data ?? []),
     dataUpdatedAt: offsetList.dataUpdatedAt,
+    episodeKey,
     tableProps: scopedOffsetTableProps(offsetList, scope, offsetList.data?.meta.pageCount ?? 1),
   }
 }

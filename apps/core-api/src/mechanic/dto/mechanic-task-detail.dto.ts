@@ -47,6 +47,15 @@ export class MechanicTaskLineItemDto {
   @ApiProperty()
   description!: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      "The mechanic's own request text when it differs from the linked article name.",
+  })
+  requestedText?: string | null;
+
   @ApiProperty()
   qty!: number;
 

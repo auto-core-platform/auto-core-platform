@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -14,18 +16,25 @@ export class TyreSetListReadService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async list(query: TyreSetListQuery) {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
+    const canReadCustomer = await canReadCustomerData(
+      this.tenantContext,
+      this.permissionResolver,
+    );
     return queryTyreSetsForList(
       this.prisma,
       tenantId,
       siteId,
       query,
-      toTyreSetListRowDto,
+      (row) => toTyreSetListRowDto(row, canReadCustomer),
+      canReadCustomer,
     );
   }
 }

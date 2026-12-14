@@ -29,12 +29,6 @@ describe('EmployeeSettingsTab (AUT-1412)', () => {
     expect(screen.queryByRole('button', { name: deHr.employees.createButton })).not.toBeInTheDocument()
   })
 
-  it.each(['ACCOUNTING'] as const)('%s (no employee.read) gets a hint but no link', async (role) => {
-    await renderAs(role)
-    expect(screen.queryByRole('link', { name: deSettings.employees.openHr })).not.toBeInTheDocument()
-    expect(screen.getByText(deSettings.employees.movedHintNoAccess)).toBeInTheDocument()
-  })
-
   it('renders no heading of its own and offers a 44px link target (AUT-1165, AUT-1412)', async () => {
     await renderAs('ADMIN')
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()

@@ -6,6 +6,7 @@ import { parsePaginationParams } from './workshop-controller.http-helpers.js';
 import { WorkshopController } from './workshop.controller.js';
 import { WorkshopOrderPdfController } from './workshop-order-pdf.controller.js';
 import { WorkshopOrderTasksController } from './workshop-order-tasks.controller.js';
+import { WorkshopPartLineActionsService } from './workshop-part-line-actions.service.js';
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
 import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
@@ -191,6 +192,7 @@ describe('WorkshopOrderTasksController', () => {
         { provide: WorkshopTaskService, useValue: {} },
         { provide: WorkshopNoticeTaskService, useValue: {} },
         { provide: WorkshopPartRequestsService, useValue: {} },
+        { provide: WorkshopPartLineActionsService, useValue: {} },
       ],
     }).compile();
 

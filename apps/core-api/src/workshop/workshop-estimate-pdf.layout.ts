@@ -382,14 +382,19 @@ function buildTotalsSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const { total_net, total_tax, total_gross } = snapshot.totals;
+  const { total_net, total_tax, total_gross, rounding_amount } =
+    snapshot.totals;
+  const roundingLabel = t ? t('invoice.roundingLabel') : 'Rundung';
+  const roundingRow = rounding_amount
+    ? `\n    <div class="total-row"><span>${escape(roundingLabel)}</span><span>${escape(formatEstimateMoney(rounding_amount))}</span></div>`
+    : '';
   const netLabel = t ? t('estimate.totalsNetAmount') : 'Nettobetrag';
   const taxLabel = t ? t('estimate.totalsTax') : 'Umsatzsteuer';
   const grossLabel = t ? t('estimate.totalsGross') : 'Gesamtbetrag brutto';
   return `
   <div class="totals">
     <div class="total-row"><span>${escape(netLabel)}</span><span>${escape(formatEstimateMoney(total_net))}</span></div>
-    <div class="total-row"><span>${escape(taxLabel)}</span><span>${escape(formatEstimateMoney(total_tax))}</span></div>
+    <div class="total-row"><span>${escape(taxLabel)}</span><span>${escape(formatEstimateMoney(total_tax))}</span></div>${roundingRow}
     <div class="total-row grand"><span>${escape(grossLabel)}</span><span>${escape(formatEstimateMoney(total_gross))}</span></div>
   </div>`;
 }

@@ -333,9 +333,9 @@ export function canGenerateTyreReceipt(access: Access | null | undefined): boole
   return can(access, 'tyre.set.check_in')
 }
 
-/** Download and reprint of a generated Einlagerungsschein, also for TECH. */
+/** Download and reprint of a generated Einlagerungsschein; TECH gets 403 (AUT-2493). */
 export function canReadTyreReceipt(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.detail.read')
+  return can(access, 'tyre.set.read')
 }
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */

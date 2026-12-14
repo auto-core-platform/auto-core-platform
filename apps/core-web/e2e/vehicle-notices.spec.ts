@@ -903,7 +903,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
         route.fulfill({
-          json: { data: { vehicles: [{ id: vehicle.id, year: 2020, make: 'Skoda', model: 'Octavia', vin: null, plate: 'W-642QA', customer: { id: 'cus-1', first_name: 'Jane', last_name: 'Smith' } }], customers: [] } },
+          json: { data: { vehicles: [{ id: vehicle.id, year: 2020, make: 'Skoda', model: 'Octavia', vin: null, plate: 'W-642QA', customer: { id: 'cus-1', first_name: 'Jane', last_name: 'Smith', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } }], customers: [] } },
         }),
       )
       await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [recall, campaign], open_count: 2 })

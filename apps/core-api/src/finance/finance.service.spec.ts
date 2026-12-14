@@ -149,6 +149,10 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
     const { service, prisma } = createService();
     (prisma as unknown as Record<string, unknown>).revenueGroup = {
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    };
+    (prisma as unknown as Record<string, unknown>).legalEntity = {
+      findMany: jest.fn().mockResolvedValue([{ country_iso: 'AT' }]),
     };
     (prisma as unknown as Record<string, unknown>).$transaction = jest.fn(
       async (fn: (c: typeof tx) => Promise<unknown>) => fn(tx),
@@ -177,9 +181,21 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
 describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   const dto = { name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
 
-  function build(revenueGroup: Record<string, jest.Mock>) {
+  function build(
+    group: Record<string, jest.Mock>,
+    countries: Array<'AT' | 'DE'> = ['AT'],
+  ) {
+    const revenueGroup = {
+      findMany: jest.fn().mockResolvedValue([]),
+      ...group,
+    };
     const prisma = {
       revenueGroup,
+      legalEntity: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(countries.map((country_iso) => ({ country_iso }))),
+      },
       $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
         fn({ revenueGroup }),
     } as unknown as PrismaService;
@@ -231,6 +247,110 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
     await expect(
       build({ findFirst, create }).createRevenueGroup(dto),
     ).rejects.toMatchObject({ response: { code: 'REVENUE_GROUP_NAME_TAKEN' } });
+  });
+});
+
+describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', () => {
+  const dto = { name: 'Teile', tax_rate: 20, account_number: '4110' };
+  const created = {
+    id: 9,
+    account_number: '4110',
+    tax_rate: new Prisma.Decimal(20),
+    _count: { catalog_items: 0, marginRules: 0 },
+  };
+  function build(countries: Array<'AT' | 'DE'>, others: unknown[] = []) {
+    const create = jest.fn().mockResolvedValue(created);
+    const findMany = jest.fn().mockResolvedValue(others);
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const prisma = {
+      revenueGroup: { findFirst, findMany, create },
+      legalEntity: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(countries.map((country_iso) => ({ country_iso }))),
+      },
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ revenueGroup: { create } }),
+    } as unknown as PrismaService;
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    } as unknown as TenantContextService;
+    const service = new FinanceService(
+      prisma,
+      tenantContext,
+      {} as unknown as SiteContextService,
+    );
+    return { service, create, findMany };
+  }
+
+  it.each([7.5, 19, 5])(
+    'rejects %s % for an AT-only tenant with REVENUE_GROUP_TAX_RATE_INVALID',
+    async (rate) => {
+      const { service, create } = build(['AT']);
+      await expect(
+        service.createRevenueGroup({ ...dto, tax_rate: rate }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: {
+          code: 'REVENUE_GROUP_TAX_RATE_INVALID',
+          field_issues: [
+            { field: 'tax_rate', code: 'REVENUE_GROUP_TAX_RATE_INVALID' },
+          ],
+        },
+      });
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([0, 10, 13, 20])('accepts %s % for AT', async (rate) => {
+    const { service } = build(['AT']);
+    await expect(
+      service.createRevenueGroup({ ...dto, tax_rate: rate }),
+    ).resolves.toMatchObject({ warnings: [] });
+  });
+
+  it('accepts 19 % when the tenant has legal entities in AT and DE', async () => {
+    const { service, create } = build(['AT', 'DE']);
+    await service.createRevenueGroup({ ...dto, tax_rate: 19 });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects 20 % for a DE-only tenant', async () => {
+    const { service } = build(['DE']);
+    await expect(service.createRevenueGroup(dto)).rejects.toMatchObject({
+      response: { code: 'REVENUE_GROUP_TAX_RATE_INVALID' },
+    });
+  });
+
+  it.each([
+    [['AT'], [0, 10, 13, 20]],
+    [['DE'], [0, 7, 19]],
+    [['AT', 'DE'], [0, 7, 10, 13, 19, 20]],
+  ] as const)('lists the allowed rates for %j', async (countries, rates) => {
+    const { service } = build([...countries]);
+    await expect(service.getAllowedRevenueGroupTaxRates()).resolves.toEqual({
+      allowed_tax_rates: rates,
+    });
+  });
+
+  it('warns, but still creates, when the account is used with another rate', async () => {
+    const { service, findMany } = build(['AT'], [{ name: 'Teile 10' }]);
+    const result = await service.createRevenueGroup(dto);
+    expect(result.warnings).toEqual([
+      {
+        code: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE',
+        field: 'account_number',
+        group_names: ['Teile 10'],
+      },
+    ]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          account_number: '4110',
+        }),
+      }),
+    );
   });
 });
 

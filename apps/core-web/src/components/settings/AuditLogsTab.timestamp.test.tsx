@@ -38,6 +38,10 @@ vi.mock('@/api/audit', () => ({
   }),
 }))
 
+vi.mock('@/api/audit-integrity', () => ({
+  useAuditIntegrity: () => ({ data: undefined, isLoading: true, isError: false }),
+}))
+
 vi.mock('@/api/tenant-members', () => ({
   useTenantMembers: () => ({ data: { data: [] } }),
 }))

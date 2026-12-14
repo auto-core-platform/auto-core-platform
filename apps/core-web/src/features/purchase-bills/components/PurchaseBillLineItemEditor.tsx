@@ -20,7 +20,7 @@ import { formatCurrency } from '@/lib/utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, getOverDelivery, parseNumber } from '../bill-utils'
+import { getBillLineLimitError, getOverDelivery, isUnitCostRequired, lineNetAmount, parseNumber } from '../bill-utils'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -127,15 +127,13 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               <TableHead className="w-[110px] min-w-[7.5rem]">{t('columns.unitCost')}</TableHead>
               <TableHead className="w-[100px]">{t('columns.taxPercent')}</TableHead>
               <TableHead className="w-[170px]">{t('columns.taxCode')}</TableHead>
-              <TableHead className="text-right">{t('columns.lineTotal')}</TableHead>
+              <TableHead className="text-right">{t('columns.netColumn')}</TableHead>
               <TableHead className="w-[48px]" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {form.lines.map((line, index) => {
-              const lineNet = line.quantity * line.unitCost
-              const lineTax = lineNet * (line.taxRate / 100)
-              const lineTotal = lineNet + lineTax
+              const lineNet = lineNetAmount(line)
               const limitError = getBillLineLimitError(line)
               const overDelivery = getOverDelivery(line)
               return (
@@ -193,9 +191,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <TableCell data-label={t('columns.unitCost')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                     <Input
                       type="number"
-                      value={line.unitCost > 0 || line.source !== 'manual' ? line.unitCost : ''}
-                      required={line.source === 'manual'}
-                      aria-invalid={line.source === 'manual' && !(line.unitCost > 0)}
+                      value={line.unitCost > 0 || !isUnitCostRequired(line) ? line.unitCost : ''}
+                      required={isUnitCostRequired(line)}
+                      aria-invalid={isUnitCostRequired(line) && !(line.unitCost > 0)}
                       aria-label={t('columns.unitCost')}
                       className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
@@ -209,10 +207,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     onChange={(updates) => form.updateLine(line.tempId, updates)}
                   />
                   <TableCell
-                    data-label={t('columns.lineTotal')}
+                    data-label={t('columns.netColumn')}
                     className="text-right font-medium @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:text-base @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]"
                   >
-                    {formatCurrency(lineTotal)}
+                    {formatCurrency(lineNet)}
                     {limitError && (
                       <p role="alert" className="text-xs font-normal text-destructive">
                         {t(`purchaseBills.form.lineLimit.${limitError.key}`, {

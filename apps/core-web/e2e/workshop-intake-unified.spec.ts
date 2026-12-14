@@ -10,7 +10,7 @@ const SEARCH_RESULT = {
     vehicles: [
       {
         id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-1961',
-        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', block_level: 'NONE' },
+        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', block_level: 'NONE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
       },
     ],
     customers: [],
@@ -43,7 +43,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
 
     const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
     await expect(dialog.getByRole('tab', { name: deWorkshop.orderIntake.tabNewVehicle })).toHaveAttribute('aria-selected', 'true')
-    await expect(dialog.getByPlaceholder(deWorkshop.orderIntake.firstName, { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel(deWorkshop.orderIntake.firstName, { exact: true })).toBeVisible()
     expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('intake-page-shared-dialog-new-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -66,7 +66,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'OWNER'))
     const blocked = {
       ...SEARCH_RESULT.data.vehicles[0],
-      customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', block_level: 'ALL', block_reason: 'Offene Rechnungen' },
+      customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', block_level: 'ALL', block_reason: 'Offene Rechnungen', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
     }
     await openIntake(page, { data: { vehicles: [blocked], customers: [] } })
     await mockJson(page, '/api/vehicles/veh-1', blocked)

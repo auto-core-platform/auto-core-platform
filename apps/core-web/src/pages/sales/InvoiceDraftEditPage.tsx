@@ -25,7 +25,9 @@ import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
 import { InvoiceInternalNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
+import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
@@ -52,6 +54,56 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo">
+
+// CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
+function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
+  if (!editor.customer) return null
+  return {
+    customerId: editor.customer.id,
+    items: editor.items.map((item) => ({
+      ...invoiceEditorLineToPayloadItem(item),
+      taxRate: item.tax_rate,
+    })),
+    ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
+    notes,
+    ...(internalNotes ? { internalNotes } : {}),
+  }
+}
+
+/** The finalize dialog may be opened by URL param only for a valid, unblocked editable draft. */
+function canOpenInvoiceFinalize(state: {
+  isEditable: boolean
+  isValid: boolean
+  salesOrderBlocksFinalize: boolean
+  isFinalizeBusy: boolean
+  canOpenDetail: boolean
+}): boolean {
+  return state.isEditable && state.isValid && !state.salesOrderBlocksFinalize && !state.isFinalizeBusy && state.canOpenDetail
+}
+
+/** Notes refs plus the memoized payload builder. */
+function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof invoiceInternalNote>[0]) {
+  const draftNotesRef = React.useRef<string | undefined>(undefined)
+  const internalNotesRef = React.useRef<string | undefined>(undefined)
+  React.useEffect(() => {
+    internalNotesRef.current = invoiceInternalNote(invoice)
+  })
+  // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
+  const { customer, items, supplyDate, supplyDateTo } = editor
+  const buildPayload = React.useCallback(
+    () => draftPayload({ customer, items, supplyDate, supplyDateTo }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, supplyDate, supplyDateTo],
+  )
+  return { draftNotesRef, buildPayload }
+}
+
+function useFinalizeParamOpen(state: Parameters<typeof canOpenInvoiceFinalize>[0], openDialog: () => void) {
+  const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
+  useActionParamOpen(canOpenInvoiceFinalize(state) ? ENTITY_ACTION_IDS.invoiceFinalize : [], openDialog)
+  return finalizeParam
+}
+
 export default function InvoiceDraftEditPage() {
   const { t } = useTranslation("sales")
   const activeRole = useAuthSession().data?.activeRole
@@ -62,25 +114,8 @@ export default function InvoiceDraftEditPage() {
   const record = useInvoiceDraftRecord(invoiceId)
   useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
   const { editor, updateInvoiceMutation } = record
-  const draftNotesRef = React.useRef<string | undefined>(undefined)
-  const internalNotesRef = React.useRef<string | undefined>(undefined)
-  React.useEffect(() => {
-    internalNotesRef.current = invoiceInternalNote(record.invoice)
-  })
-  // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const buildPayload = React.useCallback(() => {
-    if (!editor.customer) return null
-    return {
-      customerId: editor.customer.id,
-      items: editor.items.map((item) => ({
-        ...invoiceEditorLineToPayloadItem(item),
-        taxRate: item.tax_rate,
-      })),
-      ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
-      notes: draftNotesRef.current,
-      ...(internalNotesRef.current ? { internalNotes: internalNotesRef.current } : {}),
-    }
-  }, [editor.customer, editor.items, editor.supplyDate, editor.supplyDateTo])
+  const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
+  const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,
@@ -88,6 +123,7 @@ export default function InvoiceDraftEditPage() {
     updateInvoiceMutation,
     buildPayload,
     draftNotesRef,
+    paused: hasPendingUndo,
   })
   const finalize = useInvoiceFinalize({
     invoiceId,
@@ -97,7 +133,7 @@ export default function InvoiceDraftEditPage() {
     updateInvoiceMutation,
   })
   const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
-
+  useBeforeUnloadGuard(hasPendingUndo)
   const draft = getInvoiceDraftView({
     invoiceId,
     invoice: record.invoice,
@@ -105,10 +141,13 @@ export default function InvoiceDraftEditPage() {
     error: record.error,
   })
   const access = useAccess()
-  const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
-  const canOpenFinalize = draft.view === "editable" && editor.isValid && !record.salesOrderBlocksFinalize
-    && !finalize.isFinalizeBusy && canOpenBackOfficeDetail(access)
-  useActionParamOpen(canOpenFinalize ? ENTITY_ACTION_IDS.invoiceFinalize : [], finalize.openDialog)
+  const finalizeParam = useFinalizeParamOpen({
+    isEditable: draft.view === "editable",
+    isValid: editor.isValid,
+    salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
+    isFinalizeBusy: finalize.isFinalizeBusy,
+    canOpenDetail: canOpenBackOfficeDetail(access),
+  }, finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
   }
@@ -134,7 +173,7 @@ export default function InvoiceDraftEditPage() {
           items={editor.items}
           allowedTaxRates={editor.allowedTaxRates}
           onUpdateItem={editor.updateItem}
-          onRemoveItem={editor.removeItem}
+          onRemoveItem={removeItemWithUndo}
           onOpenPartSearch={partSearch.openPartSearch}
           onAddItem={editor.addItem}
         />

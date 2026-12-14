@@ -37,6 +37,8 @@ async function mockVehicles(page: Page) {
     const rows = isPlateLookup ? [golf] : calls.posts > 0 ? [created] : []
     return route.fulfill(json(createMockListResponse(rows)))
   })
+  // The created vehicle is loaded once so it stays visible wherever the sort puts it (AUT-2289).
+  await page.route(/\/api\/vehicles\/veh-new$/, (route) => route.fulfill(json(created)))
   return calls
 }
 

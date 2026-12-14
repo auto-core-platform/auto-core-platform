@@ -10,7 +10,9 @@ export type AccountingExportBlockerCode =
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
   | 'INACTIVE_SITE_BLOCKED'
-  | 'MISSING_CREDITOR_ACCOUNT';
+  | 'MISSING_CREDITOR_ACCOUNT'
+  | 'PURCHASE_PROFILE_UNSUPPORTED'
+  | 'PURCHASE_TAX_RATE_UNSUPPORTED';
 
 export type AccountingExportBlocker = {
   code: AccountingExportBlockerCode;
@@ -40,6 +42,8 @@ export type AccountingExportBookingRow = {
   net: string;
   tax: string;
   taxRate: string;
+  /** Purchase tax code (DOMESTIC, INTRA_COMMUNITY, ...); only set on purchase invoice rows. */
+  taxCode?: string;
   gross: string;
   debtorAccount: string;
   revenueAccount: string;

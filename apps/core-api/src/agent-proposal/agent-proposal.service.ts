@@ -1,3 +1,4 @@
+import { agentProposalReasonCode } from './agent-proposal-reason-code.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { AgentPolicyTier } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -91,10 +92,14 @@ export class AgentProposalService {
           error instanceof Error ? error.message : String(error)
         }`,
       );
+      const message =
+        error instanceof HttpException ? error.message : 'Apply failed';
+      const errorCode = agentProposalReasonCode(message);
       return {
         id,
         status: 'failed',
-        error: error instanceof HttpException ? error.message : 'Apply failed',
+        error: message,
+        ...(errorCode ? { error_code: errorCode } : {}),
       };
     }
   }

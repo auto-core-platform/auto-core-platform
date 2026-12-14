@@ -182,6 +182,26 @@ describe('permission coverage', () => {
     ).toEqual([expect.stringContaining('FixtureController.publicRoute')]);
   });
 
+  it('lists TECH for the mechanic-accessible tyre report route of a guard-exempt controller (AUT-2493)', () => {
+    const route = realRoutes.find(
+      (candidate) => candidate.id === 'TyreStorageController.byVehicle',
+    );
+    expect(route?.mechanicAccessible).toBe(true);
+    expect(OPERATION_TABLE['TyreStorageController.byVehicle']).toMatchObject({
+      legacy: expect.arrayContaining(['TECH']),
+    });
+  });
+
+  it('keeps the storage receipt download closed to TECH (AUT-2493)', () => {
+    const route = realRoutes.find(
+      (candidate) => candidate.id === 'TyreReceiptController.download',
+    );
+    expect(route?.mechanicAccessible).toBe(false);
+    expect(OPERATION_TABLE['TyreReceiptController.download']).toMatchObject({
+      legacy: expect.not.arrayContaining(['TECH']),
+    });
+  });
+
   it('records legacy access that respects the global TECH and DEMO restrictions', () => {
     const byId = new Map(realRoutes.map((route) => [route.id, route]));
     const violations: string[] = [];

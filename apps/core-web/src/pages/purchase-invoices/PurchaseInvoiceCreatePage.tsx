@@ -26,6 +26,7 @@ import { VendorCombobox } from "@/components/purchase-invoices/VendorCombobox"
 import { UnbilledReceiptsModal } from "@/components/purchase-invoices/UnbilledReceiptsModal"
 import type { UnbilledReceiptItem } from "@/api/types"
 import { formatCurrency } from "@/lib/format"
+import { hasUnpricedLine, needsUnitPrice } from "./invoice-line-price"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
 
 interface InvoiceLine {
@@ -34,6 +35,7 @@ interface InvoiceLine {
     description: string
     quantity: number
     unitPrice: number
+    priceMissing?: boolean
 }
 
 export default function PurchaseInvoiceCreatePage() {
@@ -98,7 +100,8 @@ export default function PurchaseInvoiceCreatePage() {
                     purchaseOrderItemId: item.purchaseOrderItemId,
                     description: `${item.catalogItemName} (${item.purchaseOrderNumber})`,
                     quantity: quantity,
-                    unitPrice: item.lastUnitCost
+                    unitPrice: item.lastUnitCost ?? 0,
+                    priceMissing: item.lastUnitCost === null
                 })
                 existingPoItemIds.add(item.purchaseOrderItemId)
             }
@@ -138,6 +141,7 @@ export default function PurchaseInvoiceCreatePage() {
         if (!vendorId) return toast.error(t('purchaseInvoices.create.toast.vendorRequired'))
         if (!vendorInvoiceNumber) return toast.error(t('purchaseInvoices.create.toast.vendorInvRequired'))
         if (lines.length === 0) return toast.error(t('purchaseInvoices.create.toast.atLeastOneLine'))
+        if (hasUnpricedLine(lines)) return toast.error(t('purchaseInvoices.create.toast.unitPriceRequired'))
 
         try {
             await createInvoiceMutation.mutateAsync({
@@ -246,7 +250,9 @@ export default function PurchaseInvoiceCreatePage() {
                                     <TableCell>
                                         <Input
                                             type="number"
-                                            value={line.unitPrice}
+                                            value={needsUnitPrice(line) ? '' : line.unitPrice}
+                                            required={line.priceMissing}
+                                            aria-invalid={needsUnitPrice(line) || undefined}
                                             onChange={e => updateLine(index, { unitPrice: parseFloat(e.target.value) || 0 })}
                                         />
                                     </TableCell>

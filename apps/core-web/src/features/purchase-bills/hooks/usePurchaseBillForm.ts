@@ -23,7 +23,7 @@ import {
   hasOverDelivery,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
-  calculateBillTotals,
+  serverBillTotals,
   DEFAULT_TAX_CODE,
   taxDefaultsForVendor,
   type LineTaxDefaults,
@@ -155,7 +155,7 @@ export function addReceiptLines(
     purchaseOrderItemId: string
     catalogItemName: string
     quantityPending: number
-    lastUnitCost: number
+    lastUnitCost: number | null
     unit: string
   }>,
   taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
@@ -171,8 +171,9 @@ export function addReceiptLines(
       purchaseOrderItemId: item.purchaseOrderItemId,
       description: item.catalogItemName,
       quantity: item.quantityPending,
-      unitCost: item.lastUnitCost,
-      orderUnitCost: item.lastUnitCost,
+      // Unpriced order line: price must be typed in (field stays empty), no price check against it.
+      unitCost: item.lastUnitCost ?? 0,
+      orderUnitCost: item.lastUnitCost ?? undefined,
       ...taxDefaults,
       maxQuantity: item.quantityPending,
     }))
@@ -507,7 +508,7 @@ export function usePurchaseBillLines(params: {
     purchaseOrderItemId: string
     catalogItemName: string
     quantityPending: number
-    lastUnitCost: number
+    lastUnitCost: number | null
     unit: string
   }>
   stagedItem: StagedBillItem | null
@@ -672,6 +673,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
   const [documentTotal, setDocumentTotal] = useState(() =>
     formatDocumentTotalInput(initialData?.document_total),
   )
+  // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
+  const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
@@ -694,7 +697,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
       enabled: isEdit,
       save: async (snapshot) => {
         if (!initialData) return
-        await updateMutation.mutateAsync({
+        const saved = (await updateMutation.mutateAsync({
           id: initialData.id,
           payload: buildPurchaseInvoiceMutationPayload(
             snapshot.vendorId,
@@ -706,7 +709,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
             vendorData.selectedVendor,
           ),
           signal: snapshot.signal,
-        })
+        })) as PurchaseInvoice | undefined
+        if (saved?.total_amount != null) setServerInvoice(saved)
       },
     })
 
@@ -754,13 +758,13 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
-  const totalDifference = calculateTotalDifference(documentTotal, totals.grandTotal)
+  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+  const totalDifference = totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     invoiceDate,
     vendor: vendorData.selectedVendor,
-    grossTotal: totals.grandTotal,
+    grossTotal: totals?.grandTotal ?? 0,
   })
 
   const handleVendorChange = (nextVendorId: string) => {

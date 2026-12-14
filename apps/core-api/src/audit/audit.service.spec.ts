@@ -15,6 +15,7 @@ describe('AuditService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
     };
+    auditIntegrityCheck: { upsert: jest.Mock; findFirst: jest.Mock };
     invoice: { findMany: jest.Mock };
     workshopOrder: { findMany: jest.Mock };
     vehicle: { findMany: jest.Mock };
@@ -58,6 +59,7 @@ describe('AuditService', () => {
         ),
         count: jest.fn().mockResolvedValue(1),
       },
+      auditIntegrityCheck: { upsert: jest.fn(), findFirst: jest.fn() },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
@@ -371,6 +373,66 @@ describe('AuditService', () => {
         where: { tenant_id: 'tenant-123' },
         distinct: ['entity_type'],
       }),
+    );
+  });
+
+  describe('integrity', () => {
+    const checkedAt = new Date('2026-12-14T10:00:00.000Z');
+    const row = (status: string, entries: number, broken: number | null) => ({
+      status,
+      checked_entries: entries,
+      first_broken_index: broken,
+      checked_at: checkedAt,
+    });
+
+    it('reads the stored result for the tenant without writing', async () => {
+      prisma.auditIntegrityCheck.findFirst.mockResolvedValue(
+        row('OK', 193, null),
+      );
+
+      await expect(service.getIntegrity()).resolves.toEqual({
+        status: 'OK',
+        checkedEntries: 193,
+        checkedAt: checkedAt.toISOString(),
+        firstBrokenIndex: null,
+        retentionYears: 7,
+      });
+      expect(prisma.auditIntegrityCheck.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-123' },
+      });
+      expect(prisma.auditIntegrityCheck.upsert).not.toHaveBeenCalled();
+    });
+
+    it('reports UNCHECKED when no check ran yet', async () => {
+      prisma.auditIntegrityCheck.findFirst.mockResolvedValue(null);
+
+      await expect(service.getIntegrity()).resolves.toMatchObject({
+        status: 'UNCHECKED',
+        checkedAt: null,
+        retentionYears: 7,
+      });
+    });
+
+    it.each([
+      ['OK', row('OK', 0, null), 'OK', 0, null],
+      ['BROKEN', row('BROKEN', 4, 5), 'BROKEN', 4, 5],
+    ])(
+      'runs the check for the tenant and maps %s',
+      async (_name, stored, status, entries, broken) => {
+        prisma.auditIntegrityCheck.upsert.mockResolvedValue(stored);
+
+        await expect(service.runIntegrityCheck()).resolves.toMatchObject({
+          status,
+          checkedEntries: entries,
+          firstBrokenIndex: broken,
+        });
+        expect(prisma.auditIntegrityCheck.upsert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: 'tenant-123' },
+            create: { tenant_id: 'tenant-123' },
+          }),
+        );
+      },
     );
   });
 

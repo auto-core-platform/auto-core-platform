@@ -60,11 +60,13 @@ export function PlannerUnassignedBar({ orders, total, timezone, onSchedule }: Pl
               variant="outline"
               size="sm"
               className="max-md:min-h-11"
-              aria-label={t('planner.unassigned.scheduleFor', { orderNumber: order.orderNumber })}
+              aria-label={t(order.status === 'IN_PROGRESS' ? 'planner.unassigned.assignBayFor' : 'planner.unassigned.scheduleFor', {
+                orderNumber: order.orderNumber,
+              })}
               onClick={() => onSchedule(order)}
             >
               <CalendarPlus className="h-4 w-4" aria-hidden />
-              {t('planner.unassigned.schedule')}
+              {t(order.status === 'IN_PROGRESS' ? 'planner.unassigned.assignBay' : 'planner.unassigned.schedule')}
             </Button>
           </li>
         ))}

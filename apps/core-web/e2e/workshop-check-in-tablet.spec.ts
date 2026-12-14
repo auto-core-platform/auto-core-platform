@@ -17,7 +17,7 @@ test.use({
 test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.addInitScript((siteId) => {
       window.localStorage.setItem('e2e-active-site-id', siteId)
     }, E2E_SITE_ID)
@@ -211,9 +211,19 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
 
     const signatureMediaId = 'media-signature-1'
+    let failNextComplete = true
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/complete`),
       async (route) => {
+        if (failNextComplete) {
+          failNextComplete = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'boom' }),
+          })
+          return
+        }
         const body = route.request().postDataJSON() as {
           signature_media_id: string
           signed_by_name: string
@@ -237,25 +247,22 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    // AUT-2481: missing required entries are marked inline at the field and the disabled button says why.
+    await expect(page.getByTestId('check-in-complete')).toBeDisabled()
+    await expect(page.getByTestId('check-in-name-error')).toHaveText(deWorkshop.checkIn.review.errors.name)
+    await expect(page.getByTestId('check-in-acknowledged-error')).toBeVisible()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveText(deWorkshop.checkIn.review.errors.signature)
+    await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+
     await page.getByTestId('check-in-signed-by-name').fill('Signer Example')
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
 
-    await page.getByTestId('check-in-signature-canvas').evaluate((canvas) => {
-      const element = canvas as HTMLCanvasElement
-      const ctx = element.getContext('2d')
-      if (!ctx) {
-        return
-      }
-      element.width = 320
-      element.height = 160
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(20, 80)
-      ctx.lineTo(140, 40)
-      ctx.lineTo(260, 90)
-      ctx.stroke()
-    })
+    const canvasBox = await page.getByTestId('check-in-signature-canvas').boundingBox()
+    await page.mouse.move(canvasBox!.x + 30, canvasBox!.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(canvasBox!.x + 140, canvasBox!.y + 90, { steps: 6 })
+    await page.mouse.up()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
 
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`),
@@ -305,10 +312,35 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    const failedComplete = page.waitForResponse(
+      (response) => response.url().includes('/check-in/complete') && response.status() === 500,
+    )
     await page.getByTestId('check-in-complete').click()
-    await expect(page.getByText(deWorkshop.checkIn.complete.success)).toBeVisible({
-      timeout: 5000,
+    await failedComplete
+    const errorToast = page.locator('[data-sonner-toast][data-mounted="true"]', {
+      hasText: deWorkshop.checkIn.errors.generic,
     })
+    await expect(errorToast).toBeVisible()
+    await expect(errorToast).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+    await testInfo.attach('check-in-finish-failed-stays-de-834', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    // The error toast overlaps the button; trigger the retry directly.
+    await page.getByTestId('check-in-complete').dispatchEvent('click')
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
+
+    const nextStep = page.getByTestId('workshop-order-next-step')
+    await expect(nextStep).toBeVisible({ timeout: 10_000 })
+    await expect(nextStep).not.toHaveText(deWorkshop.orderHeader.startCheckIn)
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
+    await testInfo.attach('check-in-finished-order-next-step-de-834', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })

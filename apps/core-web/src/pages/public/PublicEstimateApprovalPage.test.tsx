@@ -90,6 +90,39 @@ afterEach(() => {
 })
 
 describe('PublicEstimateApprovalPage', () => {
+  it('shows a rounding row so the gross lines add up to the total (AUT-2528)', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      lines: [
+        { ...VIEW.lines[0], gross: '215.97' },
+        { ...VIEW.lines[0], item_no: 'A2', gross: '44.46' },
+        { ...VIEW.lines[0], item_no: 'A3', gross: '9.99' },
+      ],
+      totals: { ...VIEW.totals, total_gross: '270.42', rounding_amount: '-0.01' },
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+    expect(screen.getByText('Rundung')).toBeTruthy()
+    expect(document.body.textContent).toMatch(/-\s*€\s*0,01/)
+  })
+
+  it('shows the rounding row in NET display too, so net + VAT + rounding = gross', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      document: { ...VIEW.document, price_display: 'NET_WITH_VAT' },
+      totals: { ...VIEW.totals, total_net: '225.36', total_tax: '45.07', total_gross: '270.42', rounding_amount: '-0.01' },
+    } as PublicEstimateView)
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+    expect(screen.getByText('Rundung')).toBeTruthy()
+    expect(document.body.textContent).toMatch(/-\s*€\s*0,01/)
+  })
+
+  it('shows no rounding row without a rounding amount', async () => {
+    await renderLoaded()
+    expect(screen.queryByText('Rundung')).toBeNull()
+  })
+
   it('loads the lazy workshop namespace and renders German copy instead of raw i18n keys', async () => {
     i18n.removeResourceBundle('de', 'workshop')
     asMock(publicApi.fetchPublicEstimate).mockResolvedValue(VIEW)

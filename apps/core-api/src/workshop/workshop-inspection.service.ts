@@ -30,7 +30,9 @@ const orderInspectionInclude = {
       { createdAt: 'asc' as const },
     ],
     include: {
-      inspection_template_item: { select: { sort_order: true } },
+      inspection_template_item: {
+        select: { sort_order: true, is_required: true },
+      },
     },
   },
 };

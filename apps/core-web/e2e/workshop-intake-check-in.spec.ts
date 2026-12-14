@@ -14,7 +14,7 @@ const SEARCH_RESULT = {
     vehicles: [
       {
         id: 'veh-1', year: 2020, make: 'VW', model: 'Golf', vin: 'WVWZZZ1KZAW000001', plate: 'W-12345AB',
-        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster' },
+        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
       },
     ],
     customers: [],
@@ -117,7 +117,8 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
   test('WHEN the check-in is completed THEN the order shows no open marker', async ({ page }, testInfo) => {
     await mockWorkshop(page, 'COMPLETED')
     await page.goto(`/workshop/orders/${ORDER_ID}`)
-    await expect(page.getByTestId('workshop-order-check-in-link')).toBeVisible()
+    await expect(page.getByTestId('workshop-order-next-step')).toBeVisible()
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
     await expect(page.getByTestId('order-check-in-open')).toHaveCount(0)
     await testInfo.attach('aut-1952-order-check-in-done-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
