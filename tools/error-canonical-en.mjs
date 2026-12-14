@@ -80,6 +80,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
+  WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",
   ONLINE_BOOKING_SLUG_INVALID: "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
   PLATFORM_TENANT_NAME_TOO_LONG: "The name may be at most 120 characters long.",
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
@@ -224,6 +226,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The fiscal lock date must be before today.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  INVOICE_PREFIX_IN_USE:
+    'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   IMPORT_AMBIGUOUS_VENDOR:

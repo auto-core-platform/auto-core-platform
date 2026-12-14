@@ -202,6 +202,7 @@
     "registration_intake.read",
     "report.revenue.read",
     "report.weekly_pdf.generate",
+    "report.workshop_kpi.mechanic.read",
     "report.workshop_kpi.read",
     "sales.order.create",
     "sales.order.delete",
@@ -343,6 +344,7 @@
     "workshop.finding.read",
     "workshop.holiday.manage",
     "workshop.holiday.read",
+    "workshop.kpi_target.manage",
     "workshop.order.create",
     "workshop.order.invoice",
     "workshop.order.notes.undo",
@@ -567,6 +569,7 @@
     "registration_intake.read",
     "report.revenue.read",
     "report.weekly_pdf.generate",
+    "report.workshop_kpi.mechanic.read",
     "report.workshop_kpi.read",
     "sales.order.create",
     "sales.order.delete",
@@ -708,6 +711,7 @@
     "workshop.finding.read",
     "workshop.holiday.manage",
     "workshop.holiday.read",
+    "workshop.kpi_target.manage",
     "workshop.order.create",
     "workshop.order.invoice",
     "workshop.order.notes.undo",
@@ -1151,6 +1155,9 @@
     "vehicle.inspection_record.read",
     "vehicle.notice.read",
     "vehicle_sale.read",
+    "vendor.read",
+    "vendor.unbilled_receipts.read",
+    "vendor.update",
     "workshop.order.read"
   ]
 }

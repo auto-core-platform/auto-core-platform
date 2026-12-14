@@ -1811,6 +1811,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": true,
       "params": []
@@ -4064,6 +4068,14 @@
         "candidateName",
         "candidatePhone"
       ]
+    },
+    "WORKSHOP_KPI_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": true,

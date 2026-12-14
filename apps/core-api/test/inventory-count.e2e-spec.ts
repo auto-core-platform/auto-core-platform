@@ -389,6 +389,11 @@ describe('Inventory count (e2e)', () => {
       totalValue: '0',
       effectiveDate: isoDaysFromNow(0),
       movementsSinceEffectiveDate: 0,
+      surplusCount: 0,
+      surplusValue: '0',
+      shortageCount: 0,
+      shortageValue: '0',
+      topDeviations: [],
     });
 
     const posted = await act(created.id, 'post', 200);
@@ -416,6 +421,13 @@ describe('Inventory count (e2e)', () => {
       totalValue: '-18',
       effectiveDate: isoDaysFromNow(0),
       movementsSinceEffectiveDate: 0,
+      surplusCount: 0,
+      surplusValue: '0',
+      shortageCount: 1,
+      shortageValue: '-18',
+      topDeviations: [
+        { lineId: opened.lines[0].id, difference: '-4', value: '-18' },
+      ],
     });
     expect(await countAdjustments()).toHaveLength(0);
     expect((await stockRow()).quantity_on_hand.toString()).toBe('12');

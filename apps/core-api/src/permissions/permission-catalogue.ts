@@ -610,8 +610,13 @@ const DEFINITIONS = [
   ],
   [
     'report.workshop_kpi.read',
-    'Werkstatt-Kennzahlen ansehen',
-    'View workshop KPIs',
+    'Werkstatt-Kennzahlen (Summen) ansehen',
+    'View workshop KPI totals',
+  ],
+  [
+    'report.workshop_kpi.mechanic.read',
+    'Werkstatt-Kennzahlen je Mitarbeiter ansehen',
+    'View workshop KPIs per employee',
   ],
   ['sales.order.create', 'Kundenauftrag anlegen', 'Create sales order'],
   ['sales.order.delete', 'Kundenauftrag löschen', 'Delete sales order'],
@@ -941,6 +946,11 @@ const DEFINITIONS = [
   ['workshop.finding.read', 'Befunde ansehen', 'View findings'],
   ['workshop.holiday.manage', 'Feiertage verwalten', 'Manage holidays'],
   ['workshop.holiday.read', 'Feiertage ansehen', 'View holidays'],
+  [
+    'workshop.kpi_target.manage',
+    'Werkstatt-Zielwerte pflegen',
+    'Manage workshop KPI targets',
+  ],
   [
     'workshop.order.create',
     'Werkstattauftrag anlegen',

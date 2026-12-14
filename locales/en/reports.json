@@ -193,6 +193,14 @@
       "total": "Total",
       "openCell": "Details {{mechanic}} {{period}}",
       "detailsTitle": "Cell metrics"
+    },
+    "target": {
+      "met": "Target met",
+      "near": "Slightly below target",
+      "below": "Below target",
+      "goal": "Target: {{target}} %",
+      "missing": "No target set.",
+      "set": "Set target"
     }
   }
 }

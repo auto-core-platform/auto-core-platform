@@ -10,6 +10,10 @@ import type { OperationTable } from './operation-types.js';
 /**
  * Role decision (AUT-1521): ACCOUNTING reads purchase invoices and posts, cancels and pays them (clerk captures,
  * accounting checks, posts and pays). Create, update and delete stay with back office.
+ * Role decision (AUT-1826): ACCOUNTING reads vendors (list, detail, payables, invoices, bank history, unbilled
+ * receipts) and updates them (vendor.update: bank and tax data, but also contact data, payment terms, brands and
+ * activate/deactivate). Create, duplicate check and delete stay with back office. ACCOUNTING holds no brand.read
+ * (AUT-2138): the web loads no brands for it.
  * Role decision (AUT-1554): purchase order read (list, capped count, detail, items) stays with back office and
  * DEMO. ACCOUNTING holds none, so the web hides the menu entry, closes list and detail to the no-access state
  * and offers no order action. Giving ACCOUNTING read access (invoice matching) needs a change here first.
@@ -194,27 +198,55 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'VendorController.create': op('vendor.create', BACK_OFFICE, 'tenant'),
-  'VendorController.findAll': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
-  'VendorController.cappedCount': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
-  'VendorController.findDuplicates': op('vendor.create', BACK_OFFICE, 'tenant'),
-  'VendorController.findOne': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
-  'VendorController.update': op('vendor.update', BACK_OFFICE, 'tenant'),
-  'VendorController.payablesByVendor': op(
+  'VendorController.findAll': op(
     'vendor.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
-  'VendorController.getPayables': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
-  'VendorController.getInvoices': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
-  'VendorController.getArticles': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.cappedCount': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'VendorController.findDuplicates': op('vendor.create', BACK_OFFICE, 'tenant'),
+  'VendorController.findOne': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'VendorController.update': op(
+    'vendor.update',
+    BACK_OFFICE_ACCOUNTING,
+    'tenant',
+  ),
+  'VendorController.payablesByVendor': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'VendorController.getPayables': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'VendorController.getInvoices': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'VendorController.getArticles': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
   'VendorController.getOpenOrders': op(
     'vendor.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
   'VendorController.getBankHistory': op(
     'vendor.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
   'VendorController.remove': op('vendor.delete', BACK_OFFICE, 'tenant', [
@@ -222,7 +254,7 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ]),
   'VendorUnbilledController.getUnbilledReceipts': op(
     'vendor.unbilled_receipts.read',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
   'BrandController.create': op('brand.create', BACK_OFFICE, 'tenant'),

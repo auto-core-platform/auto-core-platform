@@ -22,6 +22,7 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 describe('Legal invoicing credit notes (e2e)', () => {
   let app: INestApplication;
@@ -300,10 +301,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
   }
 
   afterEach(async () => {
-    await tenantPrisma.financeSettings.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: null },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
   });
 
   async function patchInvoiceSnapshotForLowCentLine(invoiceId: string) {
@@ -726,10 +724,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
     const invoice = await finalizeSalesInvoice();
 
-    await tenantPrisma.financeSettings.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: new Date('2026-09-21T23:59:59.999Z') },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2026-09-21T23:59:59.999Z'));
 
     try {
       const locked = await createDraftCredit(invoice.id, {
@@ -748,20 +743,14 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
       await finalizeCredit(openPeriodDraft.body.id, 'open-period').expect(201);
     } finally {
-      await tenantPrisma.financeSettings.updateMany({
-        where: { tenant_id: tenant.tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
   });
 
   it('AUT-1068: rejects creating a credit note on date-only lock_date (UTC midnight) with FISCAL_PERIOD_LOCKED', async () => {
     const invoice = await finalizeSalesInvoice();
 
-    await tenantPrisma.financeSettings.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: new Date('2026-09-21T00:00:00.000Z') },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2026-09-21T00:00:00.000Z'));
 
     try {
       const locked = await createDraftCredit(invoice.id, {
@@ -772,10 +761,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
       expect(locked.body.code).toBe('FISCAL_PERIOD_LOCKED');
     } finally {
-      await tenantPrisma.financeSettings.updateMany({
-        where: { tenant_id: tenant.tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
   });
 

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EmployeeRole, Prisma } from '@prisma/client';
+import { Employee, EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
@@ -187,22 +187,22 @@ export class EmployeeService {
     }
     this.assertTenantAdminForHrFields(dto);
     await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
+    this.assertRestoreAllowed(existing, dto);
     await this.assertReassignTarget(tenantId, id, dto);
 
     try {
       const updateData = buildEmployeeUpdateData(dto);
-      const updated = await this.saveEmployeeUpdate(
+      const { employee, ...orderChanges } = await this.saveEmployeeUpdate(
         id,
         tenantId,
         updateData,
-        dto.annualLeaveMinutes,
-        dto.reassignOpenOrdersTo,
+        dto,
       );
 
       const [mapped] = await this.leaveService.attachRemaining(tenantId, [
-        updated,
+        employee,
       ]);
-      return mapped;
+      return { ...mapped, ...orderChanges };
     } catch (error) {
       handleEmployeeConflict(error);
     }
@@ -217,14 +217,19 @@ export class EmployeeService {
     id: string,
     tenantId: string,
     updateData: Prisma.EmployeeUncheckedUpdateManyInput,
-    annualLeaveMinutes?: number,
-    reassignOpenOrdersTo?: string | null,
-  ) {
+    dto: UpdateEmployeeDto,
+  ): Promise<{
+    employee: Employee;
+    reassignedOrderIds?: string[];
+    restoredOrderCount?: number;
+  }> {
+    const { annualLeaveMinutes, reassignOpenOrdersTo, restoreOrderIds } = dto;
     if (
       annualLeaveMinutes === undefined &&
-      reassignOpenOrdersTo === undefined
+      reassignOpenOrdersTo === undefined &&
+      !restoreOrderIds?.length
     ) {
-      return this.updateEmployee(id, tenantId, updateData);
+      return { employee: await this.updateEmployee(id, tenantId, updateData) };
     }
 
     return this.prisma.$transaction(async (transaction) => {
@@ -242,19 +247,44 @@ export class EmployeeService {
           annualLeaveMinutes,
         );
       }
+      const result: {
+        employee: Employee;
+        reassignedOrderIds?: string[];
+        restoredOrderCount?: number;
+      } = { employee: updated };
       if (reassignOpenOrdersTo !== undefined) {
         const siteIds = await this.listTenantSiteIds(tenantId, transaction);
+        const where = {
+          tenant_id: tenantId,
+          OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+          mechanic_id: id,
+          status: { in: [...OPEN_ORDER_STATUSES] },
+        };
+        const orders = await transaction.workshopOrder.findMany({
+          where,
+          select: { id: true },
+        });
         await transaction.workshopOrder.updateMany({
-          where: {
-            tenant_id: tenantId,
-            OR: [{ site_id: { in: siteIds } }, { site_id: null }],
-            mechanic_id: id,
-            status: { in: [...OPEN_ORDER_STATUSES] },
-          },
+          where,
           data: { mechanic_id: reassignOpenOrdersTo },
         });
+        result.reassignedOrderIds = orders.map((order) => order.id);
       }
-      return updated;
+      if (restoreOrderIds?.length) {
+        const siteIds = await this.listTenantSiteIds(tenantId, transaction);
+        const restored = await transaction.workshopOrder.updateMany({
+          where: {
+            id: { in: restoreOrderIds },
+            tenant_id: tenantId,
+            OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+            mechanic_id: dto.restoreFromMechanicId ?? null,
+            status: { in: [...OPEN_ORDER_STATUSES] },
+          },
+          data: { mechanic_id: id },
+        });
+        result.restoredOrderCount = restored.count;
+      }
+      return result;
     });
   }
 
@@ -290,6 +320,30 @@ export class EmployeeService {
       select: { id: true },
     });
     return sites.map((site) => site.id);
+  }
+
+  /** Restoring orders is only the undo of a deactivation: the employee is inactive and becomes active now. */
+  private assertRestoreAllowed(
+    existing: Employee,
+    dto: UpdateEmployeeDto,
+  ): void {
+    if (!dto.restoreOrderIds?.length) {
+      return;
+    }
+    if (
+      dto.isActive !== true ||
+      existing.is_active ||
+      existing.role !== EmployeeRole.MECHANIC
+    ) {
+      throw new BadRequestException(
+        'restoreOrderIds requires reactivating an inactive mechanic.',
+      );
+    }
+    if (dto.restoreFromMechanicId === undefined) {
+      throw new BadRequestException(
+        'restoreOrderIds requires restoreFromMechanicId.',
+      );
+    }
   }
 
   private async assertReassignTarget(

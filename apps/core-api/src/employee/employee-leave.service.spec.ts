@@ -109,8 +109,8 @@ describe('EmployeeLeaveService', () => {
       break_minutes: breakMinutes,
     });
     mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
-      { employee_id: 'emp-1', days: [workingDay('08:00', '17:00', 60)] },
-      { employee_id: 'emp-1', days: [workingDay('08:00', '12:30', 30)] },
+      { employee_id: 'emp-1', effective_from: new Date('2020-01-01'), days: [workingDay('08:00', '17:00', 60)] },
+      { employee_id: 'emp-1', effective_from: new Date('2021-01-01'), days: [workingDay('08:00', '12:30', 30)] },
     ]);
 
     const result = await service.attachRemaining('tenant-1', [
@@ -119,6 +119,20 @@ describe('EmployeeLeaveService', () => {
     ]);
 
     expect(result[0].averageWorkdayMinutes).toBe(240);
+    expect(result[1].averageWorkdayMinutes).toBe(480);
+  });
+
+  it('uses the earliest future schedule version when the hire date lies ahead, 480 only without any', async () => {
+    const day = (end: string) => ({ is_working: true, start_time: '08:00', end_time: end, break_minutes: 0 });
+    const future = (from: string) => new Date(`${from}T00:00:00.000Z`);
+    mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+      { employee_id: 'emp-1', effective_from: future('2999-01-04'), days: [day('15:42')] },
+      { employee_id: 'emp-1', effective_from: future('2999-06-01'), days: [day('12:00')] },
+    ]);
+
+    const result = await service.attachRemaining('tenant-1', [baseEmployee, { ...baseEmployee, id: 'emp-2' }]);
+
+    expect(result[0].averageWorkdayMinutes).toBe(462);
     expect(result[1].averageWorkdayMinutes).toBe(480);
   });
 

@@ -79,6 +79,9 @@ describe('InvoiceSnapshotCommitService', () => {
     financeSettings: {
       findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
     },
+    legalEntityFinanceSettings: {
+      findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+    },
   };
 
   let service: InvoiceSnapshotCommitService;
@@ -763,7 +766,7 @@ describe('InvoiceSnapshotCommitService', () => {
   });
 
   it('rejects locked fiscal periods with FISCAL_PERIOD_LOCKED', async () => {
-    tx.financeSettings.findFirst.mockResolvedValue({
+    tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
       lock_date: new Date('2026-12-31'),
     });
 
@@ -827,7 +830,9 @@ describe('InvoiceSnapshotCommitService', () => {
 
   // AUT-1087 Scenario 5: a draft created before the change is recomputed with the per-rate rule on issue
   it('AUT-1087 S5: recomputes pre-change line-summed draft totals (4.96 on 2 x 12.38 at 20%) to per-rate totals (4.95 / 29.71) on commit', async () => {
-    tx.financeSettings.findFirst.mockResolvedValue({ lock_date: null });
+    tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+      lock_date: null,
+    });
     const commitTx = {
       ...tx,
       invoice: { updateMany: jest.fn() },

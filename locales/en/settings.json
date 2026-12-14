@@ -124,6 +124,11 @@
       "fiscal": "Fiscal control",
       "accountingExport": "Accounting export"
     },
+    "legalEntity": {
+      "label": "Legal entity",
+      "infoAria": "Hint on the legal entity",
+      "info": "Prefix, next number and lock date apply per legal entity."
+    },
     "fiscal": {
       "title": "Fiscal Control",
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
@@ -2950,5 +2955,26 @@
       "provider_rejected": "Google rejects the credentials.",
       "test_request_failed": "Test failed. Please try again."
     }
+  },
+  "kpiTargets": {
+    "title": "Workshop targets",
+    "infoLabel": "Explain traffic light",
+    "info": "Without a target there is no traffic light. Green at target, yellow from 90 % of target, red below. Applies to the KPI report and dashboard.",
+    "site": "Applies to this site only: {{site}}",
+    "utilisation": "Utilisation target (%)",
+    "productivity": "Productivity target (%)",
+    "placeholder": "e.g. 85",
+    "invalid": "Enter a number from 1 to 200.",
+    "save": "Save",
+    "saved": "Targets saved.",
+    "saveFailed": "Targets could not be saved.",
+    "loadFailed": "Targets could not be loaded.",
+    "siteSwitch": "Switch site"
+  },
+  "leaveGuard": {
+    "title": "Leave this page?",
+    "body": "Your input is not saved or was rejected and will be lost.",
+    "stay": "Stay",
+    "discard": "Leave"
   }
 }

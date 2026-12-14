@@ -310,7 +310,8 @@
     "scope": "Standort: {{site}}",
     "siteLabel": "Standort",
     "siteAria": "Standort",
-    "allSites": "Alle Standorte"
+    "allSites": "Alle Standorte",
+    "rowReason": "Gewährleistungs-Check vor Ablauf {{date}}"
   },
   "novaPreview": {
     "title": "NoVA-Vorschau",
@@ -696,5 +697,10 @@
   },
   "customerContact": {
     "noCall": "Nicht anrufen"
+  },
+  "dueRowActions": {
+    "plan": "Termin planen",
+    "call": "Anrufen",
+    "openCustomer": "Kunde öffnen"
   }
 }

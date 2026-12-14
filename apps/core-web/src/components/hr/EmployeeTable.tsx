@@ -549,7 +549,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           setDeactivateTarget(null)
         }}
         onConfirm={(id, reassignTo) => {
-          void confirmDeactivate(id, reassignTo)
+          void confirmDeactivate(id, reassignTo, employees.find((entry) => entry.id === reassignTo)?.name)
           setDeactivateTarget(null)
         }}
       />

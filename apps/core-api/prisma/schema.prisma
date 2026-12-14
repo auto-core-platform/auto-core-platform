@@ -66,6 +66,7 @@ model Tenant {
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
+  workshopKpiTargets               WorkshopKpiTarget[]
   bookingRequests                  WorkshopBookingRequest[]
   bookingRequestKeys               WorkshopBookingRequestIdempotency[]
   altchaChallenges                 WorkshopAltchaChallenge[]
@@ -129,6 +130,7 @@ model Tenant {
   salesOrderItems                  SalesOrderItem[]
   invoices                         Invoice[]
   invoiceSequences                 InvoiceSequence[]
+  legalEntityFinanceSettings       LegalEntityFinanceSettings[]
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
@@ -686,6 +688,7 @@ model LegalEntity {
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
   accountingProfile                LegalEntityAccountingProfile?
+  financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
@@ -1173,6 +1176,7 @@ model Site {
   memberships                    SiteMembership[]
   openingHours                   WorkshopOpeningHour[]
   onlineBookingSettings          WorkshopOnlineBookingSettings?
+  workshopKpiTarget              WorkshopKpiTarget?
   bookingRequests                WorkshopBookingRequest[]
   holidays                       WorkshopHoliday[]
   employeeWorkSchedules          EmployeeWorkSchedule[]
@@ -4522,12 +4526,32 @@ model InvoiceSequence {
   id        String @id @default(uuid())
   tenant_id String
   tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  /// AUT-1651: one gap-free number series per legal entity.
+  legal_entity_id String
   year      Int
   current   Int    @default(0)
 
-  @@unique([tenant_id, year]) // tenant-scoped
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
   @@map("invoice_sequences")
+}
+
+/// AUT-1651: invoice number series and fiscal lock date per legal entity. finance_settings keeps the tenant-wide rest.
+model LegalEntityFinanceSettings {
+  id                  String      @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  invoice_prefix      String      @default("RE-{YYYY}-")
+  next_invoice_number Int         @default(1)
+  lock_date           DateTime?
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id]) // tenant-scoped
+  @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
+  @@index([tenant_id])
+  @@map("legal_entity_finance_settings")
 }
 
 model InvoiceItem {
@@ -7573,6 +7597,23 @@ model WorkshopOnlineBookingSettings {
   @@unique([tenant_id, public_slug])
   @@index([tenant_id])
   @@map("workshop_online_booking_settings")
+}
+
+/// AUT-1979: per-site target values of the workshop KPI report (traffic light); null = no target maintained.
+model WorkshopKpiTarget {
+  id                          String   @id @default(uuid())
+  tenant_id                   String
+  tenant                      Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id                     String
+  site                        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  utilisation_target_percent  Decimal? @db.Decimal(5, 2)
+  productivity_target_percent Decimal? @db.Decimal(5, 2)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  @@unique([tenant_id, site_id])
+  @@index([tenant_id])
+  @@map("workshop_kpi_targets")
 }
 
 enum WorkshopBookingRequestStatus {

@@ -29,6 +29,7 @@ import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/auto
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import type { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import type { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 /**
  * Characterizes the public sale flows (create, draft update, correction, finalize) before and
@@ -64,7 +65,13 @@ describe('VehicleSaleService characterization', () => {
     invoiceSequence: { upsert: jest.fn() },
     invoice: { create: jest.fn(), updateMany: jest.fn() },
     user: { findFirst: jest.fn() },
-    financeSettings: { upsert: jest.fn(), update: jest.fn() },
+    ...invoiceNumberTableMocks(),
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    financeSettings: {
+      upsert: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   });

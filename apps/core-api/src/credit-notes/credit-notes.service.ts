@@ -182,6 +182,7 @@ export class CreditNotesService {
         creditDate,
         originalSnapshot.date,
         timeZone,
+        invoice.legal_entity_id,
       );
 
       return tx.creditNote.create({
@@ -449,6 +450,7 @@ export class CreditNotesService {
         nextDate,
         originalSnapshot.date,
         timeZone,
+        creditNote.legal_entity_id,
       );
 
       const result = await tx.creditNote.updateMany({
@@ -569,6 +571,7 @@ export class CreditNotesService {
           creditNote.date,
           originalSnapshot.date,
           siteTimeZone,
+          creditNote.legal_entity_id,
         );
 
         const priorCredits = await this.loadPriorCredits(
@@ -851,6 +854,7 @@ export class CreditNotesService {
     creditDate: Date,
     originalSnapshotDate: string,
     timeZone: string,
+    legalEntityId: string | null,
   ): Promise<void> {
     const creditDay = calendarDateInTimeZone(creditDate, timeZone);
     this.assertCreditDateNotBeforeOriginal(creditDay, originalSnapshotDate);
@@ -858,6 +862,7 @@ export class CreditNotesService {
       tx,
       tenantId,
       new Date(`${creditDay}T00:00:00.000Z`),
+      legalEntityId,
     );
   }
 
