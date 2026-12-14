@@ -15,6 +15,8 @@ registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
+  fetchCursorPageWithCount: vi.fn(),
+  scope: { ready: true, quarantined: false, digest: 'digest-a' as string | undefined },
   widgets: [] as DashboardWidget[],
   store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
   access: null as unknown as Access,
@@ -30,6 +32,12 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
     : { data: { effectiveCapabilities: mocks.capabilities }, isPending: false }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+vi.mock('@/api/cursor-list', () => ({ fetchCursorPageWithCount: mocks.fetchCursorPageWithCount }))
+vi.mock('@/auth/use-scope-context-digest', () => ({
+  useScopeContextReady: () => mocks.scope.ready,
+  useScopeContextQuarantined: () => mocks.scope.quarantined,
+  useScopeContextDigest: () => mocks.scope.digest,
+}))
 vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access }))
 vi.mock('./DashboardWidgetsProvider', () => ({
   useDashboardWidgets: () => ({
@@ -72,12 +80,28 @@ function renderGrid() {
   return queryClient
 }
 
+function renderGridWithRerender() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // A new element per render: the mocked scope hooks are only read again when the tree re-renders.
+  const tree = () => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const { rerender } = render(tree())
+  return { rerender: () => rerender(tree()) }
+}
+
 function requestedUrls() {
   return mocks.fetchWithAuth.mock.calls.map(([url]) => url as string)
 }
 
 beforeEach(() => {
   mocks.store = {}
+  mocks.scope = { ready: true, quarantined: false, digest: 'digest-a' }
+  mocks.fetchCursorPageWithCount.mockResolvedValue({ rows: [{ id: 'i1', invoice_number: 'RE-1', status: 'ISSUED' }], count: 1 })
   mocks.access = NO_ACCESS
   mocks.addWidget.mockReset()
   mocks.sessionPending = false
@@ -90,6 +114,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   mocks.fetchWithAuth.mockReset()
+  mocks.fetchCursorPageWithCount.mockReset()
 })
 
 describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
@@ -580,5 +605,43 @@ describe('DashboardWidgetsGrid list rows link to the record (AUT-1255)', () => {
 
     await waitFor(() => expect(screen.getByText('BMW')).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /BMW/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () => {
+  const invoiceWidget = () => widget('inv', '/sales/invoices?filter_status=OVERDUE', { sourceKey: 'invoices' })
+
+  it('WHEN the scope handshake is not ready THEN the invoice widget sends no request, and reads once it is', async () => {
+    mocks.scope = { ready: false, quarantined: false, digest: undefined }
+    mocks.widgets = [invoiceWidget()]
+    const { rerender } = renderGridWithRerender()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+
+    mocks.scope = { ready: true, quarantined: false, digest: 'digest-a' }
+    rerender()
+    await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(1))
+    const [listUrl, countUrl, , expectedDigest] = mocks.fetchCursorPageWithCount.mock.calls[0]
+    expect(listUrl).toContain('/api/sales/invoices?pagination=cursor')
+    expect(listUrl).toContain('status=OVERDUE')
+    expect(countUrl).toBe('/api/sales/invoices/capped-count?status=OVERDUE')
+    expect(expectedDigest).toBe('digest-a')
+  })
+
+  it('WHEN the scope is quarantined THEN no read is sent', () => {
+    mocks.scope = { ready: true, quarantined: true, digest: 'digest-a' }
+    mocks.widgets = [invoiceWidget()]
+    renderGrid()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the scope digest changes THEN the widget reads again under the new scope', async () => {
+    mocks.widgets = [invoiceWidget()]
+    const { rerender } = renderGridWithRerender()
+    await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(1))
+
+    mocks.scope = { ready: true, quarantined: false, digest: 'digest-b' }
+    rerender()
+    await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(2))
+    expect(mocks.fetchCursorPageWithCount.mock.calls[1][3]).toBe('digest-b')
   })
 })

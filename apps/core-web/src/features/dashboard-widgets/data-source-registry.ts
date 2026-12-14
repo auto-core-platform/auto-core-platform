@@ -239,6 +239,8 @@ export type WidgetRequest = {
    * may not apply it, or only as a looser search term) or a search the API request does not carry.
    */
   hasClientOnlyFilters: boolean
+  /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
+  scoped: boolean
 }
 
 /** The API request behind a widget href, or null when no widget source serves the href. */
@@ -260,27 +262,28 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   return {
     apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams),
+    scoped: source.cappedCountPath !== undefined,
     queryParams: { ...queryParams, filters: clientFilters },
     hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
   }
 }
 
 /** One cursor page and the capped count of the same filter, both read under the active scope context. */
-async function fetchScopedWidgetRows(apiUrl: string, countPath: string): Promise<WidgetRowsResult> {
+async function fetchScopedWidgetRows(apiUrl: string, countPath: string, signal: AbortSignal, scopeDigest?: string): Promise<WidgetRowsResult> {
   const { searchParams } = new URL(apiUrl, 'http://localhost')
   const countParams = new URLSearchParams()
   for (const key of ['status', 'search']) {
     const value = searchParams.get(key)
     if (value) countParams.set(key, value)
   }
-  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${countParams.toString()}`)
+  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${countParams.toString()}`, signal, scopeDigest)
   return { rows, total: Math.max(count, rows.length) }
 }
 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
-export async function fetchWidgetRows(apiUrl: string, sourceKey: string): Promise<WidgetRowsResult> {
+export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?: { signal: AbortSignal; digest?: string }): Promise<WidgetRowsResult> {
   const countPath = widgetSourceDefinitions.find((source) => source.key === sourceKey)?.cappedCountPath
-  if (countPath) return fetchScopedWidgetRows(apiUrl, countPath)
+  if (countPath) return fetchScopedWidgetRows(apiUrl, countPath, scope?.signal ?? new AbortController().signal, scope?.digest)
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {

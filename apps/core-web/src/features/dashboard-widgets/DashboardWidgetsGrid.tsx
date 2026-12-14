@@ -34,6 +34,7 @@ import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/das
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
 
@@ -58,9 +59,17 @@ function useWidgetRows(widget: DashboardWidget) {
     [request],
   )
 
+  const scoped = request?.scoped ?? false
+  const digest = useScopeContextDigest()
+  const handshakeDone = useScopeContextReady()
+  const quarantined = useScopeContextQuarantined()
+  const scopeReady = handshakeDone && !quarantined
+
   return useQuery({
-    queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href),
-    queryFn: () => (request ? fetchWidgetRows(request.apiUrl, widget.sourceKey) : NO_ROWS),
+    queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
+    // Scoped reads wait for the handshake: without the header the API answers 428.
+    enabled: !scoped || scopeReady,
+    queryFn: ({ signal }) => (request ? fetchWidgetRows(request.apiUrl, widget.sourceKey, scoped ? { signal, digest } : undefined) : NO_ROWS),
     select,
     staleTime: 1000 * 60 * 5, // 5 minutes
     // Realtime events and mutations refresh the rows, so returning to the tab does not refetch every widget list. The

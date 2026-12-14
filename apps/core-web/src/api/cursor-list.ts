@@ -36,11 +36,15 @@ export const CURSOR_PAGE_LIMIT = 50
 export type CappedListCount = components['schemas']['CappedListCountResponseDto']
 type CursorListPage<TRow> = { data: TRow[]; meta: { nextCursor: string | null; hasNextPage: boolean } }
 /** One cursor page and the capped count of the same filter, read once (no paging, no recovery): for dashboard widgets. */
-export async function fetchCursorPageWithCount<TRow>(listUrl: string, countUrl: string): Promise<{ rows: TRow[]; count: number }> {
-  const signal = new AbortController().signal
+export async function fetchCursorPageWithCount<TRow>(
+  listUrl: string,
+  countUrl: string,
+  signal: AbortSignal,
+  expectedScopeDigest?: string,
+): Promise<{ rows: TRow[]; count: number }> {
   const [page, count] = await Promise.all([
-    fetchCursorListPage<TRow>(listUrl, signal),
-    fetchCursorListCount<CappedListCount>(countUrl, signal),
+    fetchCursorListPage<TRow>(listUrl, signal, { expectedScopeDigest }),
+    fetchCursorListCount<CappedListCount>(countUrl, signal, { expectedScopeDigest }),
   ])
   return { rows: page.data, count: count.count }
 }
