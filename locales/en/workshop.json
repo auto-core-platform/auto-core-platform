@@ -2723,6 +2723,7 @@
     "net": "(net)",
     "totalNet": "Net total",
     "tax": "VAT",
+    "rounding": "Rounding",
     "totalGross": "Gross total",
     "decisionSectionAria": "Legal notices and decision",
     "legalAccepted": "I have read the notices above.",

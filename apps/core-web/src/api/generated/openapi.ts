@@ -15391,6 +15391,7 @@ export interface components {
             description: string;
             quantity: string;
             unit_price: string;
+            gross_unit_price?: string | null;
             tax_rate: string;
             net: string;
             tax: string;
@@ -15406,6 +15407,7 @@ export interface components {
             total_net: string;
             total_tax: string;
             total_gross: string;
+            rounding_amount?: string;
             tax_breakdown: components["schemas"]["WorkshopEstimateTaxBucketDto"][];
         };
         WorkshopEstimateSnapshotDto: {
