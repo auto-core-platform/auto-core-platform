@@ -1,4 +1,7 @@
 import type { WorkshopOrder } from '@/api/types'
+import type { PickLineError } from '@/features/workshop/pick-failure'
+import { isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
+import { formatQuantity } from '@/lib/format/display'
 import { getRequiredPartLines, type WorkshopRequiredPartLine } from './pick-utils'
 
 /**
@@ -28,4 +31,57 @@ export function getPickDrawerLines(order: WorkshopOrder | null | undefined): Wor
 
 export function getTotalOpenQuantity(lines: WorkshopPickDrawerLine[]): number {
   return lines.reduce((sum, line) => sum + line.openQuantity, 0)
+}
+
+const toThousandths = (value: number) => Math.round(value * 1000)
+
+/** Row error for a quantity above the open one (compared at the 3 decimals a pick allows); `available` offers the whole units still open, like the server. */
+function overOpenLineError(
+  line: WorkshopPickDrawerLine,
+  quantity: number,
+  text: (values: { itemNo: string; requested: string; open: string }) => string,
+) {
+  if (toThousandths(quantity) <= toThousandths(line.openQuantity)) return null
+  const open = toThousandths(line.openQuantity) / 1000
+  const whole = Math.floor(open)
+  return {
+    lineId: line.workshopTaskLineItemId,
+    available: whole > 0 ? whole : null,
+    text: text({ itemNo: line.itemNo, requested: formatQuantity(quantity), open: formatQuantity(open) }),
+  }
+}
+
+export interface PickQuantityTexts {
+  invalid: (itemNo: string) => string
+  invalidDecimal: (itemNo: string) => string
+  exceedsOpen: (values: { itemNo: string; requested: string; open: string }) => string
+}
+
+export interface NormalizedPickItems {
+  items: Array<{ workshopTaskLineItemId: string; quantity: number }>
+  error: string | null
+  overLine?: PickLineError & { text: string }
+}
+
+/** Parses the entered quantities into pick items; stops at the first invalid or over-open line. */
+export function normalizePickItems(
+  lines: WorkshopPickDrawerLine[],
+  quantitiesByLineId: Record<string, string>,
+  texts: PickQuantityTexts,
+): NormalizedPickItems {
+  const items = new Map<string, { workshopTaskLineItemId: string; quantity: number }>()
+  for (const line of lines) {
+    const id = line.workshopTaskLineItemId
+    const rawValue = quantitiesByLineId[id]?.trim() ?? ''
+    if (line.openQuantity <= 0 || !rawValue) continue
+    const quantity = parsePickQuantity(rawValue, line.unit)
+    if (quantity === null) {
+      return { items: [], error: (isFractionalUnit(line.unit) ? texts.invalidDecimal : texts.invalid)(line.itemNo) }
+    }
+    if (quantity === 0) continue
+    const overLine = overOpenLineError(line, quantity, texts.exceedsOpen)
+    if (overLine) return { items: [], error: null, overLine }
+    items.set(id, { workshopTaskLineItemId: id, quantity: (items.get(id)?.quantity ?? 0) + quantity })
+  }
+  return { items: Array.from(items.values()), error: null }
 }

@@ -14,7 +14,7 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
-import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
+import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -50,9 +50,9 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
-import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
+import { getPickDrawerLines, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
-import { getPickQuantityInputProps, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
+import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
@@ -534,42 +534,11 @@ function WorkshopOrderPickDrawerBody({
     setLineError(null)
   }
 
-  const normalizeItems = (): { items: WorkshopPickLineItemPayload[]; error: string | null } => {
-    const normalizedItemsByLineId = new Map<string, WorkshopPickLineItemPayload>()
-
-    for (const line of requiredPartLines) {
-      if (line.openQuantity <= 0) continue
-      const rawValue = quantitiesByLineId[line.workshopTaskLineItemId]?.trim() ?? ''
-      if (!rawValue) continue
-
-      const parsedQuantity = parsePickQuantity(rawValue, line.unit)
-      if (parsedQuantity === null) {
-        const itemNo = line.itemNo
-        const error = isFractionalUnit(line.unit)
-          ? t('pick.drawer.qtyInvalidDecimal', { itemNo })
-          : t('pick.drawer.qtyInvalid', { itemNo })
-        return { items: [], error }
-      }
-
-      if (parsedQuantity === 0) continue
-
-      const existing = normalizedItemsByLineId.get(line.workshopTaskLineItemId)
-      if (existing) {
-        existing.quantity += parsedQuantity
-        continue
-      }
-
-      normalizedItemsByLineId.set(line.workshopTaskLineItemId, {
-        workshopTaskLineItemId: line.workshopTaskLineItemId,
-        quantity: parsedQuantity,
-      })
-    }
-
-    return {
-      items: Array.from(normalizedItemsByLineId.values()),
-      error: null,
-    }
-  }
+  const normalizeItems = () => normalizePickItems(requiredPartLines, quantitiesByLineId, {
+      invalid: (itemNo) => t('pick.drawer.qtyInvalid', { itemNo }),
+      invalidDecimal: (itemNo) => t('pick.drawer.qtyInvalidDecimal', { itemNo }),
+      exceedsOpen: (values) => t('pick.drawer.qtyExceedsOpen', values),
+    })
 
   const handleConfirmPick = async () => {
     if (!orderId || !order || pickPartsMutation.isPending) {
@@ -592,7 +561,11 @@ function WorkshopOrderPickDrawerBody({
       return
     }
 
-    const { items, error } = normalizeItems()
+    const { items, error, overLine } = normalizeItems()
+    if (overLine) {
+      setLineError(overLine)
+      return
+    }
     if (error) {
       setFormError(error)
       return
@@ -814,7 +787,7 @@ function WorkshopOrderPickDrawerBody({
                       ) : (
                       <>
                       <Input
-                        {...getPickQuantityInputProps(line.unit)}
+                        {...getPickQuantityInputProps(line.unit, line.openQuantity)}
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
                         aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
