@@ -62,7 +62,7 @@ export function BlockerActionLink({
     <Link
       to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}
       onClick={(event) => event.stopPropagation()}
-      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0"
+      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0 sm:pointer-coarse:min-h-11"
     >
       {target === 'settings'
         ? t('accountingExportReadiness.actionSettings')
