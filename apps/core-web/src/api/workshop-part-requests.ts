@@ -3,6 +3,7 @@ import { parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { WorkshopPartRequest } from '@/api/types'
 import { fetchWithAuth } from './client'
+import { partsShortageKeys } from './parts-requisitions'
 import { workshopKeys } from './workshop'
 
 const PART_REQUESTS_API = '/api/workshop/part-requests'
@@ -46,6 +47,8 @@ export const useAssignWorkshopPartRequest = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      // A line that just got its article becomes orderable on the shortages page (AUT-2309).
+      queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
     },
   })
 }

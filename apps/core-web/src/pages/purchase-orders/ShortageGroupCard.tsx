@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { PartsShortage, Vendor } from '@/api/types'
+import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -44,6 +46,7 @@ function ShortageRow({
 }) {
   const { t } = useTranslation('finance')
   const orderable = isOrderable(shortage)
+  const [assigning, setAssigning] = useState(false)
   const label = `${shortage.itemNo} ${shortage.description}`
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t py-2 first:border-t-0" data-testid="shortage-row">
@@ -59,12 +62,22 @@ function ShortageRow({
       <div className="min-w-0 flex-1 basis-48">
         <div className="font-medium break-words">{label}</div>
         <JobSummary shortage={shortage} />
-        {orderable ? null : (
-          <div className="text-sm text-warning">
-            {shortage.catalogItemId ? t('shortages.noBrand') : t('shortages.noCatalogItem')}
-          </div>
-        )}
+        {shortage.catalogItemId && !orderable ? <div className="text-sm text-warning">{t('shortages.noBrand')}</div> : null}
       </div>
+      {shortage.catalogItemId ? null : (
+        <>
+          <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => setAssigning(true)}>
+            {t('shortages.assign')}
+          </Button>
+          {assigning ? (
+            <WorkshopPartRequestAssignDialog
+              request={{ lineItemId: shortage.workshopTaskLineItemId, itemNo: shortage.itemNo, description: shortage.description }}
+              open
+              onOpenChange={setAssigning}
+            />
+          ) : null}
+        </>
+      )}
       <div className="text-sm tabular-nums">
         {t('shortages.missing', { quantity: formatQuantity(Number(shortage.shortageQuantity)) })}
       </div>
@@ -134,6 +147,13 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
   const selected = orderable.filter((shortage) => !deselected.has(shortage.workshopTaskLineItemId))
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
   const ready = Boolean(vendorId) && parsed.length > 0 && parsed.every((line) => line.unitCost !== null)
+  const blockedReason = ready
+    ? null
+    : parsed.length === 0
+      ? t('shortages.blocked.noLines')
+      : !vendorId
+        ? t('shortages.blocked.noVendor')
+        : t('shortages.blocked.unitCost')
 
   const submit = () => {
     if (!ready || group.brandId === null) return
@@ -159,6 +179,7 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
     vendorId,
     setVendorId,
     ready,
+    blockedReason,
     submit,
     isPending: order.isPending,
     isSelected: (shortage: PartsShortage) => !deselected.has(shortage.workshopTaskLineItemId),
@@ -208,15 +229,22 @@ export function ShortageGroupCard({
           ))}
         </ul>
         {group.brandId === null ? null : (
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <VendorPicker vendors={brandVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
-            <SubmitButtonPending
-              pending={state.isPending}
-              label={t('shortages.order')}
-              onClick={state.submit}
-              disabled={!state.ready}
-              className="max-sm:min-h-11 max-sm:w-full"
-            />
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <VendorPicker vendors={brandVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
+              <SubmitButtonPending
+                pending={state.isPending}
+                label={t('shortages.order')}
+                onClick={state.submit}
+                disabled={!state.ready}
+                className="max-sm:min-h-11 max-sm:w-full"
+              />
+            </div>
+            {state.blockedReason ? (
+              <p data-testid="order-blocked-reason" className="text-sm text-muted-foreground sm:text-right">
+                {state.blockedReason}
+              </p>
+            ) : null}
           </div>
         )}
       </CardContent>

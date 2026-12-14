@@ -22,7 +22,7 @@ export function WorkshopPartRequestAssignDialog({
   open,
   onOpenChange,
 }: {
-  request: WorkshopPartRequest
+  request: Pick<WorkshopPartRequest, 'lineItemId' | 'itemNo' | 'description'>
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
