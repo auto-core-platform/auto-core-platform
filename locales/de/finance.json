@@ -958,39 +958,12 @@
   },
   "purchaseInvoices": {
     "create": {
-      "title": "Eingangsrechnung anlegen",
-      "vendor": "Lieferant",
-      "vendorInvNumber": "Lieferanten-Rechnungsnr.",
-      "vendorInvPlaceholder": "VND-2026-…",
-      "invoiceDate": "Rechnungsdatum",
-      "dueDate": "Fällig am",
-      "unbilledAvailable_one": "{{count}} offener Wareneingang für diesen Lieferanten",
-      "unbilledAvailable_other": "{{count}} offene Wareneingänge für diesen Lieferanten",
-      "importUnbilled": "Offene Wareneingänge importieren",
-      "linkedToPo": "Mit Bestellung verknüpft",
-      "noLines": "Keine Positionen. Wareneingänge importieren oder manuell hinzufügen.",
-      "subtotal": "Zwischensumme: {{amount}}",
-      "changeVendorConfirm": "Beim Lieferantenwechsel werden vorhandene Positionen gelöscht. Fortfahren?",
-      "toast": {
-        "vendorRequired": "Lieferant ist erforderlich",
-        "vendorInvRequired": "Lieferanten-Rechnungsnummer ist erforderlich",
-        "atLeastOneLine": "Mindestens eine Position hinzufügen",
-        "unitPriceRequired": "Preis für Positionen ohne EK angeben",
-        "created": "Eingangsrechnung angelegt",
-        "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
-        "duplicatesSkipped_one": "{{count}} Wareneingangszeile war bereits vorhanden und wurde nicht erneut hinzugefügt",
-        "duplicatesSkipped_other": "{{count}} Wareneingangszeilen waren bereits vorhanden und wurden nicht erneut hinzugefügt"
-      },
       "removeLineAria": "Position {{index}} entfernen"
     },
     "vendorCombobox": {
       "placeholder": "Lieferant wählen…",
       "searchPlaceholder": "Lieferant suchen…",
       "empty": "Kein Lieferant gefunden."
-    },
-    "unbilledModal": {
-      "title": "Offene Wareneingänge importieren",
-      "addSelected": "Auswahl zur Rechnung hinzufügen"
     }
   },
   "bankReconciliation": {

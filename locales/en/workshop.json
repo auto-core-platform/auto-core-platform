@@ -2948,6 +2948,11 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "codeSpamHint": "No email? Check your spam folder.",
+    "resendCode": "Resend code",
+    "resending": "Sending …",
+    "resendDone": "New code sent.",
+    "changeEmail": "Change email address",
     "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",

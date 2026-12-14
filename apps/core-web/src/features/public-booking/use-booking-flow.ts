@@ -8,6 +8,7 @@ import { bookingErrorMessage, isSlotTaken } from './booking-errors'
 import { EMPTY_CONTACT, firstFormIssue, isValidCode } from './booking-validation'
 import type { ContactValues } from './booking-validation'
 import { useBookingSlots } from './use-booking-slots'
+import { useCodeStepActions } from './use-code-step-actions'
 
 export type BookingStage = 'form' | 'code' | 'done'
 
@@ -27,6 +28,8 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [slotTaken, setSlotTaken] = useState(false)
   const keyRef = useRef<{ signature: string; key: string } | null>(null)
   const slots = useBookingSlots(slug, profile, typeId, page, now)
+
+  const codeActions = useCodeStepActions({ slug, requestId, setStage, setCode, setError })
 
   const chooseType = (id: string) => {
     setTypeId(id)
@@ -118,6 +121,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     busy,
     error,
     slotTaken,
+    ...codeActions,
     slots,
     chooseType,
     chooseSlot,

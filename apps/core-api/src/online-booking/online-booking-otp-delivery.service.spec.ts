@@ -83,6 +83,16 @@ describe('OutboxOnlineBookingOtpDelivery', () => {
     });
   });
 
+  it('AUT-2331: a resend uses its own occurrence, so it writes a new row', async () => {
+    const { delivery, outbox } = setup();
+    await delivery.deliver({ ...MESSAGE, sequence: 2 });
+    const [, input] = outbox.enqueueInTx.mock.calls[0] as [
+      unknown,
+      Record<string, unknown>,
+    ];
+    expect(input.occurrenceId).toBe('request-1:2');
+  });
+
   it('falls back to the legal entity address when the site has none', async () => {
     const { delivery, prisma, outbox } = setup();
     prisma.site.findFirst.mockResolvedValue({

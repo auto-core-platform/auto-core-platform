@@ -1,14 +1,18 @@
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addOrMergeStagedItem,
   addReceiptLines,
+  executeCreatePurchaseBillDraft,
   useBillPaymentTerms,
   validatePurchaseBillForm,
   getRequiredFieldErrors,
 } from './usePurchaseBillForm'
 import type { BillLine } from '../types'
 import { hasMissingUnitCost, isUnitCostRequired } from '../bill-utils'
+
+const uploadMock = vi.hoisted(() => vi.fn())
+vi.mock('@/api/purchase-invoice-document', () => ({ uploadNewPurchaseInvoiceDocument: uploadMock }))
 
 const staged = (unitCost: number) => ({ id: 'cat-oil', sku: 'OF-1007-MAH', name: 'Oil Filter', unitCost })
 
@@ -156,5 +160,49 @@ describe('getRequiredFieldErrors (AUT-1546)', () => {
 
   it('returns nothing when everything is filled', () => {
     expect(getRequiredFieldErrors('v', 'INV-1', 1)).toEqual({})
+  })
+})
+
+describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
+  const line = {
+    tempId: 'l1', source: 'manual', description: 'Fracht', quantity: 1, unitCost: 10, taxRate: 20, taxCode: 'DOMESTIC',
+  } as BillLine
+  const base = () => ({
+    vendorId: 'v1',
+    vendorInvoiceNumber: 'RE-1',
+    invoiceDate: '2026-01-01',
+    dueDate: '2026-02-01',
+    documentTotal: '',
+    lines: [line],
+    createMutation: { mutateAsync: vi.fn().mockResolvedValue({ id: 'bill-1' }) },
+    onSuccess: vi.fn(),
+    setIsCreating: vi.fn(),
+  })
+
+  beforeEach(() => {
+    uploadMock.mockReset()
+  })
+
+  it('uploads the staged file to the created draft before navigating', async () => {
+    uploadMock.mockResolvedValue(undefined)
+    const file = new File(['x'], 'beleg.pdf', { type: 'application/pdf' })
+    const params = base()
+    await executeCreatePurchaseBillDraft({ ...params, documentFile: file })
+    expect(uploadMock).toHaveBeenCalledWith('bill-1', file)
+    expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
+  })
+
+  it('still opens the draft when the upload fails', async () => {
+    uploadMock.mockRejectedValue(new Error('boom'))
+    const params = base()
+    await executeCreatePurchaseBillDraft({ ...params, documentFile: new File(['x'], 'beleg.pdf') })
+    expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
+  })
+
+  it('does not upload without a staged file', async () => {
+    const params = base()
+    await executeCreatePurchaseBillDraft(params)
+    expect(uploadMock).not.toHaveBeenCalled()
+    expect(params.onSuccess).toHaveBeenCalledOnce()
   })
 })

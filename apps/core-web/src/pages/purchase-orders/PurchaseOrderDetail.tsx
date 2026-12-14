@@ -304,7 +304,7 @@ function ReceiveGoodsDialog({
             action: {
               label: t("purchaseOrders.detail.toast.createBill"),
               onClick: () =>
-                navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`),
+                navigate(`/purchase-bills/new?vendorId=${po.vendor_id}&poId=${po.id}`),
             },
           });
           onOpenChange(false);

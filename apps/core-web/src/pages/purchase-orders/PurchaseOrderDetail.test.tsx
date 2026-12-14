@@ -472,7 +472,7 @@ describe('PurchaseOrderDetail behavior', () => {
       const button = screen.getByRole('button', { name: 'Eingangsrechnung anlegen (1 Position)' })
       expect(button).toBeEnabled()
       fireEvent.click(button)
-      expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
     })
   })
 
@@ -1209,7 +1209,7 @@ describe('PurchaseOrderDetail behavior', () => {
       )
       const { action } = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
       action.onClick()
-      expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
