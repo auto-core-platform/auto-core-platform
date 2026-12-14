@@ -45,11 +45,7 @@ describe('PDFs with the bundled demo branding of the UI-Audit seed (e2e)', () =>
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });
-    await seedDemoWorkshopDocumentBranding(
-      basePrisma,
-      tenantId,
-      legalEntity.id,
-    );
+    await seedDemoWorkshopDocumentBranding(prisma, tenantId, legalEntity.id);
   });
 
   afterAll(async () => {
