@@ -9,6 +9,7 @@ import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
+import { isLeftOutOfExport } from './accounting-export-left-out.js';
 import { listAccountingExportSites } from './accounting-export-scope.js';
 import {
   buildPurchaseInvoiceCandidate,
@@ -512,6 +513,86 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     });
   });
 
+  describe('a bill the profile cannot carry does not block the run (AUT-2430)', () => {
+    const dto = {
+      legalEntityId: 'le-1',
+      dateFrom: '2026-03-01',
+      dateTo: '2026-03-31',
+      previewHash: '',
+      profileVersion: 1,
+      idempotencyKey: 'idem',
+      acknowledgeOverlap: false,
+    };
+    const salesInvoice = {
+      ...buildPurchaseInvoiceCandidate(
+        { invoice: bill({ id: 'inv-1' }), legalEntityId: 'le-1', siteId: null },
+        RULES,
+      ),
+      kind: 'INVOICE' as const,
+    };
+    const run = (rules: typeof RULES, bills: ExportPurchaseInvoice[]) => {
+      const candidates = [
+        salesInvoice,
+        ...bills.map((invoice) =>
+          buildPurchaseInvoiceCandidate(
+            { invoice, legalEntityId: 'le-1', siteId: null },
+            rules,
+          ),
+        ),
+      ].filter((candidate) => !isLeftOutOfExport(candidate));
+      const context = {
+        profile: {
+          version: 1,
+          profile_code: DEFAULT_DE_PROFILE_CODE,
+          is_enabled: true,
+        },
+        sites: [],
+        candidates,
+        ownershipBlockers: [],
+        profileBlockers: [],
+        overlaps: [],
+      } as unknown as ValidatedExportContext;
+      const plan = planAccountingExport(dto, context);
+      return { context, plan };
+    };
+
+    it.each([
+      [
+        'a profile without expense account',
+        allocationRulesForProfile(null, {}),
+        bill(),
+      ],
+      [
+        'a rate without input tax key',
+        RULES,
+        bill({ lines: [line('l-1', '20', '100.00')] }),
+      ],
+    ])(
+      'exports the sales invoice and leaves out the bill for %s',
+      (_name, rules, invoice) => {
+        const { context, plan } = run(rules, [invoice]);
+        expect(plan.blockers).toEqual([]);
+        expect(plan.manifest.map((doc) => doc.id)).toEqual(['inv-1']);
+        expect(() =>
+          assertExportGeneratable(
+            { ...dto, previewHash: plan.previewHash },
+            context,
+            plan,
+          ),
+        ).not.toThrow();
+      },
+    );
+
+    it('still blocks the run for a bill that can be fixed: missing creditor account', () => {
+      const { plan } = run(RULES, [
+        bill({ vendor: { name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
+      ]);
+      expect(plan.blockers.map((entry) => entry.code)).toEqual([
+        'MISSING_CREDITOR_ACCOUNT',
+      ]);
+    });
+  });
+
   describe('export scope', () => {
     const inactiveSite = {
       id: 's-9',
@@ -550,7 +631,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     const from = new Date('2026-03-01T00:00:00.000Z');
     const to = new Date('2026-03-31T00:00:00.000Z');
 
-    it('counts the site of a bill', async () => {
+    it('counts the site of a bill, so a blocked bill stays in scope', async () => {
       const { prisma } = scopePrisma();
       const sites = await listAccountingExportSites(
         prisma,
@@ -562,18 +643,6 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       expect(sites).toEqual([
         { id: 's-9', code: 'X', name: 'Alt', isActive: false },
       ]);
-    });
-
-    it('counts the site of a bill whatever the profile, so a blocked bill stays in scope', async () => {
-      const { prisma } = scopePrisma();
-      const sites = await listAccountingExportSites(
-        prisma,
-        't',
-        'le-1',
-        from,
-        to,
-      );
-      expect(sites).toHaveLength(1);
     });
   });
 });

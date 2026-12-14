@@ -1757,6 +1757,10 @@
         "formatVersion": "Format version",
         "system": "Accounting system"
       },
+      "purchaseExpenseAccount": {
+        "label": "Expense account for incoming bills",
+        "hint": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
+      },
       "datev": {
         "title": "DATEV export enabled",
         "description": "Gates CSV export only. Does not block invoice issuance."

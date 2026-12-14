@@ -35778,7 +35778,7 @@
           "purchaseExpenseAccount": {
             "type": "string",
             "nullable": true,
-            "description": "Expense account for incoming bills (DATEV, AUT-1541). 1 to 9 digits."
+            "description": "Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"

@@ -11,6 +11,7 @@ import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
+import { isLeftOutOfExport } from './accounting-export-left-out.js';
 import {
   assertClosedExportPeriod,
   assertValidExportDateRange,
@@ -99,7 +100,10 @@ async function loadCandidateData(
       authorizedSiteIds,
     ),
   ]);
-  return { candidates, ownershipBlockers };
+  return {
+    candidates: candidates.filter((candidate) => !isLeftOutOfExport(candidate)),
+    ownershipBlockers,
+  };
 }
 
 export async function buildValidatedExportContext(

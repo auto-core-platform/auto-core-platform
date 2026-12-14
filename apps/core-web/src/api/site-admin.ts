@@ -161,6 +161,10 @@ export type AccountingProfileReadiness = {
 }
 
 export type AccountingSerializerParams = {
+  /** Expense account for incoming bills (DATEV and RZL), 1 to 9 digits. */
+  purchaseExpenseAccount?: string | null
+  /** Other stored keys (rounding, margin scheme, ...) travel through a save unchanged. */
+  [key: string]: unknown
   rzl?: {
     firmNumber?: string | null
     costCenterLength?: number | null
