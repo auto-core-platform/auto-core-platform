@@ -27,6 +27,7 @@ describe('Bank reconciliation matching (e2e)', () => {
   let admin: string;
   let sales: string;
   let accounting: string;
+  let tenantId: string;
   let tech: string;
   const path = (id: string) => `/api/bank-reconciliation/transactions/${id}`;
 
@@ -38,6 +39,7 @@ describe('Bank reconciliation matching (e2e)', () => {
     await app.init();
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'bank-matching');
+    tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(base, tenant.tenantId);
     fixture = await bankFixture(prisma, tenant.tenantId);
     admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
@@ -198,7 +200,7 @@ describe('Bank reconciliation matching (e2e)', () => {
     // Invited accounts have no first/last name: the allocation shows the e-mail.
     const accountingEmail = (
       await base.user.findFirstOrThrow({
-        where: { firebaseUid: `e2e-accounting-${tenant.tenantId}` },
+        where: { firebaseUid: `e2e-accounting-${tenantId}` },
         select: { email: true },
       })
     ).email;
