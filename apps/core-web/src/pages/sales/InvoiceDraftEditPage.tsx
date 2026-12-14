@@ -179,6 +179,14 @@ export default function InvoiceDraftEditPage() {
         />
 
         <InvoiceInternalNote
+          kind="customer"
+          invoiceId={draft.invoice.id}
+          note={draft.invoice.notes ?? ''}
+          buildPayload={buildPayload}
+          draftNotesRef={draftNotesRef}
+        />
+
+        <InvoiceInternalNote
           invoiceId={draft.invoice.id}
           note={invoiceInternalNote(draft.invoice)}
           buildPayload={buildPayload}

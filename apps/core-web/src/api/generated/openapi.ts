@@ -11529,6 +11529,7 @@ export interface components {
             customerId: string;
             /** Format: uuid */
             vehicleId?: string;
+            /** @description Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes. */
             notes?: string;
             internalNotes?: string;
             /**

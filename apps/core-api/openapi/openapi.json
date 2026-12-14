@@ -37701,7 +37701,9 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500,
+            "description": "Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes."
           },
           "internalNotes": {
             "type": "string"

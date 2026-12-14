@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsUUID,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -56,8 +57,13 @@ export class CreateInvoiceDto {
   @IsOptional()
   vehicleId?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes.',
+  })
   @IsString()
+  @MaxLength(500)
   @IsOptional()
   notes?: string;
 

@@ -548,6 +548,7 @@ describe('SalesOrderService', () => {
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
+        notes: 'INTERNAL-ONLY-sales-order-note',
         items: [
           {
             id: 'item-1',
@@ -646,6 +647,9 @@ describe('SalesOrderService', () => {
       }),
     );
     expect(invoiceTransaction.invoice.create).toHaveBeenCalled();
+    const data = invoiceTransaction.invoice.create.mock.calls[0][0].data;
+    expect(JSON.stringify(data)).not.toContain('INTERNAL-ONLY');
+    expect(data.notes).toBeUndefined();
   });
 
   it('AUT-1629: createInvoiceFromOrder copies line order and position 1:1 for five lines', async () => {
