@@ -23,7 +23,7 @@ type PendingVehicleRow = { id: string; vehicle: string; year: number; vin: strin
 
 /** The vehicle list's create: a pending row until the server answers (ADR-0036 R1), then a reload of the list. */
 export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
-  list: Pick<ReturnType<typeof useVehicleListState>, 'dataUpdatedAt' | 'tableProps'>,
+  list: Pick<ReturnType<typeof useVehicleListState>, 'dataUpdatedAt' | 'tableProps' | 'episodeKey'>,
   serverRows: TRow[],
   /** Maps the loaded vehicle to a list row, so the new vehicle stays visible wherever the sort puts it. */
   toRow: (vehicle: VehicleListApiRow) => TRow,
@@ -60,7 +60,7 @@ export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
     serverRows,
     dataUpdatedAt: list.dataUpdatedAt,
     loadCreated,
-    resetKey: JSON.stringify(infiniteKey),
+    resetKey: list.episodeKey,
     describeError: (error) =>
       parseVinDuplicate(error)
         ? getErrorMessage(error, t('dialog.saveFailed'))

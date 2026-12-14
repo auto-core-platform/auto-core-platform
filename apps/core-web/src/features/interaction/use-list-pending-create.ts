@@ -88,7 +88,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   )
 
   const oldestSettledAt = entries.reduce<number | undefined>(
-    (oldest, { settled }) => (settled && (oldest === undefined || settled.settledAt < oldest) ? settled.settledAt : oldest),
+    (oldest, { settled, confirmed }) => (settled && !confirmed && (oldest === undefined || settled.settledAt < oldest) ? settled.settledAt : oldest),
     undefined,
   )
   useEffect(() => {

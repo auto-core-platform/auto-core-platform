@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -39,11 +40,15 @@ function Harness({ refreshOverride }: { refreshOverride?: () => Promise<void> })
   const list = useInventoryListState({ page: 1, pageSize: 10, filters: [] } as never, {})
   const infinite = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
   const { refresh } = useInfiniteListRefresh(infinite)
-  const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshOverride ?? refresh, JSON.stringify(infinite))
+  const [search, setSearch] = useState('')
+  const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshOverride ?? refresh, `${JSON.stringify(infinite)}|${search}`)
   return (
     <div>
       <button type="button" onClick={() => pending.submit({ sku: serverItem.sku, name: serverItem.name } as never)}>
         create
+      </button>
+      <button type="button" onClick={() => setSearch('brems')}>
+        search
       </button>
       <button type="button" onClick={() => void refresh()}>
         reload
@@ -97,7 +102,7 @@ afterEach(() => {
 async function startCreate() {
   renderHarness()
   await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
-  await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
+    await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
   act(() => screen.getByRole('button', { name: 'create' }).click())
 }
 
@@ -114,7 +119,7 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderHarness(async () => undefined)
     await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
-  await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
+    await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
     act(() => screen.getByRole('button', { name: 'create' }).click())
     await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
     await act(async () => {
@@ -133,7 +138,7 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderHarness()
     await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
-  await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
+    await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
     act(() => screen.getByRole('button', { name: 'create' }).click())
     await waitFor(() => expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument())
     expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(0)
@@ -171,5 +176,16 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
     act(() => screen.getByRole('button', { name: 'reload' }).click())
     await waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(0))
     expect(screen.queryByText('UIA-INV-0002:Pending-Test')).toBeNull()
+  })
+
+  it('drops the pinned row when the list query changes (search, filter, sort)', async () => {
+    showCreatedInList = false
+    loadDetail = true
+    renderHarness()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
+    act(() => screen.getByRole('button', { name: 'create' }).click())
+    await waitFor(() => expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument())
+    act(() => screen.getByRole('button', { name: 'search' }).click())
+    await waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(0))
   })
 })
