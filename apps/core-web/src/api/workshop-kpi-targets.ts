@@ -25,6 +25,7 @@ export function useWorkshopKpiTargets(siteId: string, enabled = true) {
 export function useUpdateWorkshopKpiTargets(siteId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...workshopKpiTargetKeys.all, 'update'],
     mutationFn: (body: WorkshopKpiTargetsInput) =>
       fetchJsonWithAuth<WorkshopKpiTargets>(
         `/api/reports/workshop-kpi-targets?${new URLSearchParams({ siteId })}`,

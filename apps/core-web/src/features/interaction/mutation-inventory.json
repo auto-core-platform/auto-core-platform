@@ -997,6 +997,13 @@
       "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
     },
     {
+      "operationId": "workshop.kpiTargets.update",
+      "owningHook": "useUpdateWorkshopKpiTargets",
+      "sourceFile": "api/workshop-kpi-targets.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving targets is confirmed by the server (range check, site scope); the form shows the saved values from the response."
+    },
+    {
       "operationId": "workshop.order.rescheduleNotice",
       "owningHook": "useRecordRescheduleNotice",
       "sourceFile": "api/workshop-reschedule-notice.ts",
