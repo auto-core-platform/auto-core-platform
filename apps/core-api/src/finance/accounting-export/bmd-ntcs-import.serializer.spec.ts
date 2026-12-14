@@ -244,6 +244,17 @@ describe('bmd-ntcs-import serializer', () => {
   });
 
   describe('fail-closed checks', () => {
+    it.each(['=1+1', '+cmd', '-1', '@SUM(A1)'])(
+      'refuses booking text %s that starts like a spreadsheet formula (AUT-2277)',
+      (bookingText) => {
+        expect(() =>
+          serializeBmdNtcsImport(
+            serializerInput([invoiceRow({ bookingText })]),
+          ),
+        ).toThrow(Error);
+      },
+    );
+
     it('refuses an empty run', () => {
       expect(() => serializeBmdNtcsImport(serializerInput([]))).toThrow(
         'BMD export has no booking rows',

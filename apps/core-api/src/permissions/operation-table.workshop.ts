@@ -215,6 +215,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.cancelPartRequest': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.issuePartLine': op(
+    'workshop.task.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.updateTask': op(
     'workshop.task.update',
     BACK_OFFICE_DEMO,
@@ -936,6 +948,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['employee_identity', 'task_assignment'],
   ),
   'MechanicController.requestPart': op(
+    'mechanic.part.request',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
+  'MechanicController.cancelPartRequest': op(
     'mechanic.part.request',
     TECH_ONLY,
     'site',

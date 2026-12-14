@@ -162,6 +162,10 @@ async function seedBaseTenantData(
   const otherPrisma = createTenantAwarePrisma(prisma, otherTenant.tenantId);
   const otherTenantCustomer = await otherPrisma.customer.create({
     data: {
+      address_street: 'Teststraße 1',
+      address_zip: '1010',
+      address_city: 'Wien',
+      address_country: 'AT',
       tenant_id: otherTenant.tenantId,
       first_name: 'Other',
       last_name: 'Tenant',
@@ -246,6 +250,10 @@ async function seedBaseTenantData(
 
   const workshopCustomer = await tenantPrisma.customer.create({
     data: {
+      address_street: 'Teststraße 1',
+      address_zip: '1010',
+      address_city: 'Wien',
+      address_country: 'AT',
       tenant_id: tenant.tenantId,
       first_name: 'Werkstatt',
       last_name: 'Kundin E2E',
@@ -290,6 +298,10 @@ async function seedBaseTenantData(
   // loaner. The interpreter resolves sentences against these rows only.
   const commandCustomer = await tenantPrisma.customer.create({
     data: {
+      address_street: 'Teststraße 1',
+      address_zip: '1010',
+      address_city: 'Wien',
+      address_country: 'AT',
       tenant_id: tenant.tenantId,
       first_name: E2E_FULLSTACK_COMMAND_CUSTOMER_FIRST,
       last_name: E2E_FULLSTACK_COMMAND_CUSTOMER_LAST,
@@ -322,6 +334,10 @@ async function seedBaseTenantData(
   // AUT-1752: customer_id without an OWNER row (written directly, as old imports did).
   const legacyPrevious = await tenantPrisma.customer.create({
     data: {
+      address_street: 'Teststraße 1',
+      address_zip: '1010',
+      address_city: 'Wien',
+      address_country: 'AT',
       tenant_id: tenant.tenantId,
       first_name: E2E_FULLSTACK_LEGACY_PREVIOUS_FIRST,
       last_name: E2E_FULLSTACK_LEGACY_PREVIOUS_LAST,
@@ -331,6 +347,10 @@ async function seedBaseTenantData(
   });
   await tenantPrisma.customer.create({
     data: {
+      address_street: 'Teststraße 1',
+      address_zip: '1010',
+      address_city: 'Wien',
+      address_country: 'AT',
       tenant_id: tenant.tenantId,
       first_name: E2E_FULLSTACK_LEGACY_NEW_FIRST,
       last_name: E2E_FULLSTACK_LEGACY_NEW_LAST,

@@ -9,12 +9,12 @@ const SEARCH_RESULT = {
     vehicles: [
       {
         id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-1959',
-        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster' },
+        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
       },
     ],
     customers: [
       {
-        id: 'cus-1', first_name: 'Anna', last_name: 'Muster', email: 'anna@example.com',
+        id: 'cus-1', first_name: 'Anna', last_name: 'Muster', email: 'anna@example.com', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT',
         vehicles: [{ id: 'veh-2', make: 'VW', model: 'Golf', plate: 'W-2' }],
       },
     ],
@@ -97,7 +97,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
 const CUSTOMER_WITHOUT_VEHICLE = {
   data: {
     vehicles: [],
-    customers: [{ id: 'cus-max', first_name: 'Max', last_name: 'Mustermann', email: 'max@example.com', vehicles: [] }],
+    customers: [{ id: 'cus-max', first_name: 'Max', last_name: 'Mustermann', email: 'max@example.com', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT', vehicles: [] }],
   },
 }
 const SALES = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create']
@@ -127,7 +127,7 @@ test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
       await addVehicle.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByRole('button', { name: /Max Mustermann/ })).toHaveClass(/bg-accent/)
-      await expect(dialog.getByPlaceholder('Vorname', { exact: true })).toHaveCount(0)
+      await expect(dialog.getByLabel('Vorname', { exact: true })).toHaveCount(0)
       await testInfo.attach(`aut-1944-add-vehicle-customer-preselected-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await dialog.getByPlaceholder('FIN', { exact: true }).fill('WVWZZZ1KZAW000001')
@@ -155,8 +155,8 @@ test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
     await page.getByRole('button', { name: '+ Fahrzeug' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Neu anlegen' }).click()
-    await expect(dialog.getByPlaceholder('Vorname', { exact: true })).toBeVisible()
-    await expect(dialog.getByPlaceholder('Nachname', { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel('Vorname', { exact: true })).toBeVisible()
+    await expect(dialog.getByLabel('Nachname', { exact: true })).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-1944-add-vehicle-new-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

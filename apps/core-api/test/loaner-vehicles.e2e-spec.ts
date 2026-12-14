@@ -64,6 +64,10 @@ describe('Loaner vehicles (e2e)', () => {
 
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'demo',
         last_name: 'customer',
@@ -291,6 +295,10 @@ describe('Loaner vehicles (e2e)', () => {
   it('rejects a workshop order from another site', async () => {
     const foreignCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'demo',
         last_name: 'customer',
@@ -1142,6 +1150,10 @@ describe('Loaner vehicles (e2e)', () => {
   it('rejects an order of another customer and a closed order (AUT-2005)', async () => {
     const otherCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'other',
         last_name: 'customer',

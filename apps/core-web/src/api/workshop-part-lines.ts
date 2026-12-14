@@ -1,0 +1,50 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
+import { fetchWithAuth } from './client'
+import { workshopKeys } from './workshop'
+
+type PartLineTarget = { orderId: string; taskId: string; lineItemId: string }
+
+function useRefreshAfterPartLineChange() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+    void queryClient.invalidateQueries({ queryKey: workshopKeys.details() })
+    void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+    void queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
+  }
+}
+
+/** Back-office issue: books the staged quantity of a part line out of the job tote (AUT-2404). */
+export function useIssueWorkshopPartLine() {
+  const refresh = useRefreshAfterPartLineChange()
+  return useMutation<unknown, Error, PartLineTarget>({
+    mutationKey: ['workshop', 'part-line', 'issue'],
+    mutationFn: async ({ orderId, taskId, lineItemId }) => {
+      const response = await fetchWithAuth(
+        `/api/workshop/orders/${encodeURIComponent(orderId)}/tasks/${encodeURIComponent(taskId)}/line-items/${encodeURIComponent(lineItemId)}/issue`,
+        { method: 'POST' },
+      )
+      if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.issueFailed'))
+      return response.json()
+    },
+    onSuccess: refresh,
+  })
+}
+
+/** Back-office cancel of an open free-text part request (AUT-2506). */
+export function useCancelWorkshopPartRequest() {
+  const refresh = useRefreshAfterPartLineChange()
+  return useMutation<unknown, Error, { lineItemId: string }>({
+    mutationKey: ['workshop', 'part-line', 'cancel'],
+    mutationFn: async ({ lineItemId }) => {
+      const response = await fetchWithAuth(`/api/workshop/part-requests/${encodeURIComponent(lineItemId)}/cancel`, {
+        method: 'POST',
+      })
+      if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.cancelFailed'))
+      return response.json()
+    },
+    onSuccess: refresh,
+  })
+}

@@ -163,4 +163,44 @@ describe('WorkshopBookingPackageService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
+  describe('customer identity (AUT-2479)', () => {
+    const input = {
+      customer_id: '00000000-0000-4000-8000-000000000001',
+      vehicle_id: '00000000-0000-4000-8000-000000000002',
+      bay_id: '00000000-0000-4000-8000-000000000003',
+      scheduled_start_at: '2026-10-12T09:00:00.000Z',
+      scheduled_end_at: '2026-10-12T10:00:00.000Z',
+    };
+
+    beforeEach(() => {
+      mockPositionPlan.hasPlanContent.mockReturnValue(false);
+      mockPositionPlan.parseStoredPlan.mockReturnValue(null);
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        id: 'c-1',
+        type: 'PRIVATE',
+        first_name: 'Pilot',
+        last_name: 'Customer',
+        address_street: null,
+        address_zip: null,
+        address_city: null,
+      });
+    });
+
+    it('refuses a booking for a customer without address and opens no transaction', async () => {
+      const error = await service.applyPackage(input).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
+        code: 'CUSTOMER_IDENTITY_INCOMPLETE',
+        missingFields: ['address_street', 'address_zip', 'address_city'],
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('lets a public appointment through when the caller opts out', async () => {
+      await service.applyPackage(input, undefined, false).catch(() => null);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+  });
 });

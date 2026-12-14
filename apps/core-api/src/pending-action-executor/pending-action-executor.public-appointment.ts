@@ -202,6 +202,8 @@ export async function applyPublicAppointment(
       reported_issue: input.reported_issue,
     },
     context,
+    // A public request brings no address.
+    false,
   );
   return result;
 }

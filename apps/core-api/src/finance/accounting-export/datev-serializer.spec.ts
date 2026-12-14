@@ -95,6 +95,38 @@ describe('datev-serializer', () => {
     expect(DATEV_ENCODING).toBe('win1252');
   });
 
+  it.each(['=1+1', '+cmd', '-1', '@SUM(A1)'])(
+    'refuses booking text %s that starts like a spreadsheet formula (AUT-2277)',
+    (bookingText) => {
+      expect(() =>
+        serializeDatevBuchungsstapel({
+          profile,
+          dateFrom: '2026-01-01',
+          dateTo: '2026-01-31',
+          createdAt: new Date('2026-01-15T10:04:04.000Z'),
+          rows: [
+            {
+              documentId: 'invoice-1',
+              documentKind: 'INVOICE',
+              documentNumber: 'RE-2026-0001',
+              documentDate: '2026-01-10',
+              lineId: 'line-1',
+              polarity: 'S',
+              net: '100.00',
+              tax: '19.00',
+              taxRate: '19.00',
+              gross: '119.00',
+              debtorAccount: '1000',
+              revenueAccount: '8400',
+              buKey: null,
+              bookingText,
+            },
+          ],
+        }),
+      ).toThrow('DATEV field contains unsupported characters');
+    },
+  );
+
   const stockRow = (
     overrides: Partial<
       Parameters<typeof serializeDatevBuchungsstapel>[0]['rows'][number]

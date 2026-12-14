@@ -7,6 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 import deCommon from '../../../../../locales/de/common.json'
 import errorsDe from '../../../../../locales/de/errors.json'
@@ -72,6 +73,7 @@ async function submitCustomer(clicks = 1) {
   fireEvent.click(await screen.findByRole('button', { name: deCustomers.list.addCustomer }))
   fireEvent.change(await screen.findByLabelText(deCustomers.dialog.firstName), { target: { value: 'Pia' } })
   fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Pilot' } })
+  fillRequiredCustomerFields({ firstName: true })
   const submit = screen.getByRole('button', { name: deCustomers.dialog.createCustomer })
   for (let i = 0; i < clicks; i += 1) fireEvent.click(submit)
   // react-hook-form validates asynchronously before it submits, so closing can take longer than 1 s on a loaded runner.

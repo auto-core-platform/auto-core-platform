@@ -1,3 +1,4 @@
+import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -30,6 +31,7 @@ describe('CustomerDialog custom fields', () => {
     )
     fireEvent.change(await screen.findByLabelText('Ansprechpartner'), { target: { value: 'Hr. Huber' } })
     fireEvent.change(screen.getByLabelText(/Nachname/), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
     fireEvent.click(screen.getByRole('button', { name: /anlegen/i }))
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(expect.objectContaining({ custom_fields: { ansprechpartner: 'Hr. Huber' } })),

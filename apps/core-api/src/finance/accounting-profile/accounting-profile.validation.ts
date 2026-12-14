@@ -1,4 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import {
+  ACCOUNT_NUMBER_PATTERN,
+  ACCOUNTING_ACCOUNT_NUMBER_INVALID,
+} from '../revenue-group.rules.js';
 import { assertChartAllowedForProfile } from './accounting-chart-catalog.js';
 import {
   isDatevProfileCode,
@@ -53,6 +57,14 @@ function assertMaxLength(
   }
 }
 
+function assertLedgerAccount(account: string, index: number): void {
+  if (ACCOUNT_NUMBER_PATTERN.test(account)) return;
+  throw new BadRequestException({
+    code: ACCOUNTING_ACCOUNT_NUMBER_INVALID,
+    message: `mappingRules[${index}].revenueAccount must be 1 to 9 digits`,
+  });
+}
+
 function parseMappingRules(value: unknown): AccountingMappingRule[] {
   if (!Array.isArray(value)) {
     throw new BadRequestException('mappingRules must be an array');
@@ -86,6 +98,7 @@ function parseMappingRules(value: unknown): AccountingMappingRule[] {
     if (!revenueAccount) {
       continue;
     }
+    assertLedgerAccount(revenueAccount, index);
 
     const buKey = normalizeOptionalString(
       typeof rule.buKey === 'string' ? rule.buKey : null,
