@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { AutoCorePage } from '../pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './mock-factories'
 
-async function mockJson(page: Page, path: string | RegExp, body: unknown) {
+export async function mockJson(page: Page, path: string | RegExp, body: unknown) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })

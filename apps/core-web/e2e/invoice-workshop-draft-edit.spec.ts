@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
+import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -75,6 +75,9 @@ test.describe('Workshop invoice draft on the editor route (AUT-2425)', () => {
   test('WHEN the editor opens for a vehicle-sale draft THEN Zum Fahrzeugverkauf leads to the vehicle sale (DE)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const problems = watchForErrors(page)
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+    await mockJson(page, '/api/inventory', { data: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-vs-5'), (route) =>
       route.fulfill({
         status: 200,
