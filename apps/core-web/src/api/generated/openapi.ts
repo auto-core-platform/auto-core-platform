@@ -563,6 +563,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit-logs/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the last audit log integrity result
+         * @description Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.
+         */
+        get: operations["AuditController_getIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-logs/integrity/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the audit log integrity check
+         * @description Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.
+         */
+        post: operations["AuditController_runIntegrityCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -3614,6 +3654,24 @@ export interface paths {
         /** Read workshop KPIs including per-employee rows */
         get: operations["WorkshopKpiReportsController_getWorkshopKpisByMechanic"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/workshop-kpi-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the KPI target values of a site */
+        get: operations["WorkshopKpiTargetsController_getTargets"];
+        /** Set or clear the KPI target values of a site */
+        put: operations["WorkshopKpiTargetsController_updateTargets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10302,6 +10360,21 @@ export interface components {
             /** @description Entity types that have audit entries in this tenant */
             data: string[];
         };
+        AuditIntegrityResponseDto: {
+            /**
+             * @description OK when every entry of the hash chain verifies; UNCHECKED when no check ran yet
+             * @enum {string}
+             */
+            status: "OK" | "BROKEN" | "UNCHECKED";
+            /** @description Entries verified before the check ended */
+            checkedEntries: number;
+            /** @description When the last check ran (ISO 8601), null when none ran yet */
+            checkedAt: string | null;
+            /** @description Chain position of the first broken entry, null when OK */
+            firstBrokenIndex?: number | null;
+            /** @description Minimum retention of audit entries in years */
+            retentionYears: number;
+        };
         PurchaseOrderItemDto: {
             /**
              * @description Catalog item ID
@@ -14980,6 +15053,18 @@ export interface components {
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
             /** @description Completed, not yet invoiced orders of the site up to the end of the range. */
             unbilled_work: components["schemas"]["WorkshopKpiUnbilledWorkDto"];
+        };
+        WorkshopKpiTargetsResponseDto: {
+            /** Format: uuid */
+            siteId: string;
+            /** @example 85.00 */
+            utilisationTargetPercent: string | null;
+            /** @example 100.00 */
+            productivityTargetPercent: string | null;
+        };
+        UpdateWorkshopKpiTargetsDto: {
+            utilisationTargetPercent?: number | null;
+            productivityTargetPercent?: number | null;
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */
@@ -23328,6 +23413,46 @@ export interface operations {
             };
         };
     };
+    AuditController_getIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
+    AuditController_runIntegrityCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrity check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseController_findAll: {
         parameters: {
             query?: {
@@ -29248,6 +29373,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopKpiReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiTargetsController_getTargets: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiTargetsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiTargetsController_updateTargets: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopKpiTargetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiTargetsResponseDto"];
                 };
             };
         };

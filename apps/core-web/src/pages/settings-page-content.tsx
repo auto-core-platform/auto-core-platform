@@ -43,6 +43,7 @@ import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
 import { BaySettingsTab } from "@/components/settings/BaySettingsTab"
 import { WorkshopHoursSettingsPanel } from "@/components/settings/workshop-hours-settings-panel"
+import { WorkshopKpiTargetsCard } from "@/components/settings/WorkshopKpiTargetsCard"
 import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
 import { WebhooksSection } from "@/components/settings/WebhooksSection"
@@ -293,6 +294,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
         <LaborOperationsSection />
         <LaborPriceGroupsSection />
         <LaborPackagesSection />
+        <WorkshopKpiTargetsCard />
       </div>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,

@@ -36,6 +36,7 @@ async function openReport(page: Page, width: number) {
   await page.clock.setFixedTime(new Date('2026-12-06T08:00:00+01:00'))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: { siteId: 'site-1', utilisationTargetPercent: null, productivityTargetPercent: null } }))
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) => route.fulfill({ json: report }))
   await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 }

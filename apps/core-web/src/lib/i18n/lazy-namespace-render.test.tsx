@@ -14,6 +14,7 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') 
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: () => ({ data: undefined }) }))
 
 afterEach(() => {
   cleanup()

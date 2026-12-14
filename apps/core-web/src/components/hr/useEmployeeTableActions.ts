@@ -459,7 +459,7 @@ export function useEmployeeTableActions({
   /** Saves all changed master data fields (name, role, hire date, language, account) in one PATCH. */
   const handleSaveMaster = React.useCallback(
     async (draft: MasterDraft, requestDeactivate?: (employee: Employee) => void): Promise<boolean> => {
-      if (!selectedEmployee || !hasHrEditAccess) return false
+      if (!selectedEmployee) return false
       setAccountError(null)
       const plan = prepareMasterSave(draft, selectedEmployee)
       if (plan.kind === 'invalid') {
@@ -493,7 +493,7 @@ export function useEmployeeTableActions({
         return false
       }
     },
-    [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
+    [runUpdate, selectedEmployee, setSelectedEmployee],
   )
 
   return {

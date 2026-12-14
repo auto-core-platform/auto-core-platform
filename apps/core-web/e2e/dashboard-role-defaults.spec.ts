@@ -102,6 +102,7 @@ async function mockDashboardRest(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
