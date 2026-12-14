@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
-import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatDateTime } from '@/lib/format'
 import type { BookingVehicleCheck } from './loaner-booking-vehicle'
 
@@ -63,20 +63,25 @@ export function LoanerBookingVehicleStatus({
           <p className='text-base text-muted-foreground md:text-sm'>
             {alternatives.length > 0 ? t('loaner.bookingForm.freeVehicles') : t('loaner.bookingForm.noneFree')}
           </p>
-          <div className='flex flex-wrap gap-2'>
+          <ToggleGroup
+            type='single'
+            variant='outline'
+            value=''
+            aria-label={t('loaner.bookingForm.freeVehicles')}
+            className='flex-wrap justify-start'
+            onValueChange={(vehicleId) => vehicleId && onSwitch(vehicleId)}
+          >
             {alternatives.map((vehicle) => (
-              <Button
+              <ToggleGroupItem
                 key={vehicle.id}
-                type='button'
-                variant='outline'
-                className='h-11'
+                value={vehicle.id}
+                className='min-h-11'
                 aria-label={t('loaner.bookingForm.switchTo', { name: vehicle.label })}
-                onClick={() => onSwitch(vehicle.id)}
               >
                 {vehicle.label}
-              </Button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         </div>
       ) : null}
     </div>

@@ -836,7 +836,7 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getByTestId('booking-vehicle-status')).toHaveTextContent(/Belegt: Kunde/)
     expect(screen.getByRole('button', { name: 'Buchung anlegen' })).toBeDisabled()
 
-    fireEvent.click(screen.getByRole('button', { name: /Auf 2021 VW Polo/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /Auf 2021 VW Polo/ }))
     expect(screen.getByTestId('booking-vehicle')).toHaveTextContent('W-LOAN 2')
     fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
     await waitFor(() => {

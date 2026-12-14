@@ -1400,7 +1400,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         contentType: 'image/png',
       })
 
-      await dialog.getByRole('button', { name: /Auf .* Polo/ }).click()
+      await dialog.getByRole('radio', { name: /Auf .* Polo/ }).click()
       await expect(dialog.getByTestId('booking-vehicle')).toContainText('VW Polo · W-LOAN 2')
       await expect(dialog.getByRole('button', { name: 'Buchung anlegen' })).toBeEnabled()
       await testInfo.attach(`loaner-booking-dialog-switched-${viewport.name}`, {
