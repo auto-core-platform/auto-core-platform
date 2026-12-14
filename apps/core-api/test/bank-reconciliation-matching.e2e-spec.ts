@@ -27,6 +27,7 @@ describe('Bank reconciliation matching (e2e)', () => {
   let admin: string;
   let sales: string;
   let accounting: string;
+  let tenantId: string;
   let tech: string;
   const path = (id: string) => `/api/bank-reconciliation/transactions/${id}`;
 
@@ -38,6 +39,7 @@ describe('Bank reconciliation matching (e2e)', () => {
     await app.init();
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'bank-matching');
+    tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(base, tenant.tenantId);
     fixture = await bankFixture(prisma, tenant.tenantId);
     admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
@@ -195,6 +197,21 @@ describe('Bank reconciliation matching (e2e)', () => {
       transactionVersion: 1,
     }).expect(200);
     expect(confirmed.body).toMatchObject({ status: 'MATCHED', version: 2 });
+    // Invited accounts have no first/last name: the allocation shows the e-mail.
+    const accountingEmail = (
+      await base.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-accounting-${tenantId}` },
+        select: { email: true },
+      })
+    ).email;
+    const matched = await get(
+      '/api/bank-reconciliation/transactions?status=MATCHED',
+      accounting,
+    ).expect(200);
+    const matchedRow = matched.body.data.find(
+      (row: { id: string }) => row.id === transfer.id,
+    );
+    expect(matchedRow.allocations[0].confirmed_by_name).toBe(accountingEmail);
     const undone = await post(`${path(transfer.id)}/undo`, accounting, {
       expectedVersion: 2,
     }).expect(200);
@@ -498,6 +515,8 @@ describe('Bank reconciliation matching (e2e)', () => {
       ignored_reason: 'Private Einzahlung',
       ignored_by: expect.any(String),
     });
+    // Test users have no first/last name: the actor is shown by e-mail.
+    expect(row.ignored_by).toContain('@');
     expect(new Date(row.ignored_at).getTime()).not.toBeNaN();
     const debits = await list('DEBIT').expect(200);
     const debitRow = debits.body.data.find(
