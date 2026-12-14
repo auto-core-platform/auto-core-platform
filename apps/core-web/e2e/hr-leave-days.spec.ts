@@ -157,6 +157,7 @@ const ownBooking = {
   startOn: '2026-03-02',
   endOn: '2026-03-10',
   status: 'BOOKED',
+  leaveType: 'VACATION',
   minutesCharged: 9 * AVG_MINUTES,
   note: 'Skiurlaub',
   employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker' },

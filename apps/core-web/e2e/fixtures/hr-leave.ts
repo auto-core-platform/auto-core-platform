@@ -25,6 +25,8 @@ export type HrLeaveMockState = {
   edited?: { endOn: string; note: string }
   /** AUT-1430: reason sent with the last successful cancel (the mock stores and returns it). */
   cancelReason?: string
+  /** AUT-1433: type of the foreign (team) booking, default VACATION. */
+  leaveType?: string
 }
 
 export type HrLeaveMockKind = 'own' | 'team'
@@ -50,7 +52,7 @@ export function trackErrors(page: Page): string[] {
   return errors
 }
 
-export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'BOOKED', edited?: { endOn: string; note: string }, cancelReason?: string) {
+export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'BOOKED', edited?: { endOn: string; note: string }, cancelReason?: string, leaveType = 'VACATION') {
   const own = kind === 'own'
   const ownerId = own ? ME_ID : OTHER_ID
   return {
@@ -59,6 +61,7 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
     startOn,
     endOn: edited?.endOn ?? (own ? isoDaysFromNow(16) : `${startOn.slice(0, 8)}02`),
     status,
+    leaveType,
     minutesCharged: 1030,
     note: edited?.note ?? 'Reise',
     ...(cancelReason ? { cancelReason } : {}),
@@ -93,7 +96,7 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => {
     state.from = new URL(route.request().url()).searchParams.get('from') ?? state.from
     const own = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : (state.status ?? 'BOOKED'), state.edited, state.cancelReason)] : []
-    return route.fulfill(json(kind === 'team' && !state.cancelled ? [leaveBooking('team', state.from)] : own))
+    return route.fulfill(json(kind === 'team' && !state.cancelled ? [leaveBooking('team', state.from, 'BOOKED', undefined, undefined, state.leaveType)] : own))
   })
   await page.route(new RegExp(`/api/hr/leave/${BOOKING_ID}$`), (route) => {
     if (state.patchStatus && state.patchStatus !== 200) {

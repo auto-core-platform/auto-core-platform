@@ -100,6 +100,7 @@ export class EmployeeLeaveService {
           tenant_id: tenantId,
           employee_id: { in: employeeIds },
           status: 'BOOKED',
+          leave_type: 'VACATION',
           start_on: {
             gte: new Date(Date.UTC(year, 0, 1)),
             lt: new Date(Date.UTC(year + 1, 0, 1)),

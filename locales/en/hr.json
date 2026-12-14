@@ -313,7 +313,8 @@
       "chargedDays": "Charged (days)",
       "actions": "Actions",
       "status": "Status",
-      "note": "Note"
+      "note": "Note",
+      "type": "Type"
     },
     "missingEmployee": {
       "title": "No employee record linked",
@@ -364,7 +365,9 @@
         "replan": "Reschedule in planner",
         "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
         "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
-      }
+      },
+      "type": "Type",
+      "typeNoDeduction": "Does not reduce leave."
     },
     "preview": {
       "unavailable": "Preview unavailable",
@@ -376,7 +379,6 @@
     },
     "grid": {
       "employee": "Employee",
-      "bookedLeave": "Booked leave",
       "bookFor": "Book leave for {{name}} on {{date}}",
       "cellAria": "{{name}}, {{date}}, status {{status}}",
       "weekRange": "Week {{start}}–{{end}}",
@@ -394,6 +396,15 @@
       "cancelled": "Leave cancelled",
       "bookingsAria": "My leave bookings",
       "keep": "Keep"
+    },
+    "types": {
+      "VACATION": "Vacation",
+      "TIME_OFF_IN_LIEU": "Time off in lieu",
+      "SICK": "Sick leave",
+      "SPECIAL": "Special leave",
+      "VOCATIONAL_SCHOOL": "Vocational school",
+      "OTHER": "Other",
+      "ABSENT": "Absent"
     }
   },
   "mechanicAway": {

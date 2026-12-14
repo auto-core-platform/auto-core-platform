@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { LeaveRequestStatus, type Prisma } from '@prisma/client';
+import { LeaveRequestStatus, LeaveType, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
@@ -31,6 +31,7 @@ import type {
 } from './hr-leave.helpers.js';
 import {
   assertNotBeforeHireDate,
+  deductsFromBalance,
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
@@ -111,7 +112,11 @@ export class HrLeaveService {
     });
 
     const bookedMinutes = bookings
-      .filter((b) => b.status === LeaveRequestStatus.BOOKED)
+      .filter(
+        (b) =>
+          b.status === LeaveRequestStatus.BOOKED &&
+          deductsFromBalance(b.leave_type),
+      )
       .reduce((acc, curr) => acc + curr.minutes_charged, 0);
 
     const allowanceMinutes = entitledAllowanceMinutes(
@@ -149,6 +154,7 @@ export class HrLeaveService {
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
+      leaveType: LeaveType.VACATION,
       createdByUserId,
     });
   }
@@ -192,6 +198,7 @@ export class HrLeaveService {
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
+      leaveType: dto.leaveType ?? LeaveType.VACATION,
       createdByUserId,
     });
   }
@@ -374,7 +381,8 @@ export class HrLeaveService {
       },
     });
 
-    return rows.map((row) => toLeaveRequestDto(row));
+    const maskSick = user?.role !== 'OWNER' && user?.role !== 'ADMIN';
+    return rows.map((row) => toLeaveRequestDto(row, { maskSick }));
   }
 
   async updateLeave(
@@ -427,23 +435,25 @@ export class HrLeaveService {
         existing.id,
       );
 
-      const balance = await this.getOrUpsertBalance(
-        tx,
-        tenantId,
-        existing.employee_id,
-        range.year,
-        existing.employee.annual_leave_minutes,
-      );
+      if (deductsFromBalance(existing.leave_type)) {
+        const balance = await this.getOrUpsertBalance(
+          tx,
+          tenantId,
+          existing.employee_id,
+          range.year,
+          existing.employee.annual_leave_minutes,
+        );
 
-      await this.assertSufficientBalance(
-        tx,
-        tenantId,
-        existing.employee_id,
-        range.year,
-        entitledBalance(balance, existing.employee.hired_on, range.year),
-        minutesCharged,
-        existing.id,
-      );
+        await this.assertSufficientBalance(
+          tx,
+          tenantId,
+          existing.employee_id,
+          range.year,
+          entitledBalance(balance, existing.employee.hired_on, range.year),
+          minutesCharged,
+          existing.id,
+        );
+      }
 
       return this.executeLeaveUpdate(
         tx,
@@ -746,6 +756,7 @@ export class HrLeaveService {
         tenant_id: tenantId,
         employee_id: employeeId,
         status: LeaveRequestStatus.BOOKED,
+        leave_type: LeaveType.VACATION,
         ...(excludeId && { id: { not: excludeId } }),
         start_on: {
           gte: new Date(Date.UTC(year, 0, 1)),
@@ -768,6 +779,7 @@ export class HrLeaveService {
       startOnStr,
       endOnStr,
       note,
+      leaveType,
       createdByUserId,
     } = input;
 
@@ -783,22 +795,24 @@ export class HrLeaveService {
       for (const { range, minutesCharged } of parts) {
         await this.assertNoOverlap(tx, tenantId, employeeId, range);
 
-        const balance = await this.getOrUpsertBalance(
-          tx,
-          tenantId,
-          employeeId,
-          range.year,
-          annualLeaveMinutes,
-        );
+        if (deductsFromBalance(leaveType)) {
+          const balance = await this.getOrUpsertBalance(
+            tx,
+            tenantId,
+            employeeId,
+            range.year,
+            annualLeaveMinutes,
+          );
 
-        await this.assertSufficientBalance(
-          tx,
-          tenantId,
-          employeeId,
-          range.year,
-          entitledBalance(balance, hiredOn, range.year),
-          minutesCharged,
-        );
+          await this.assertSufficientBalance(
+            tx,
+            tenantId,
+            employeeId,
+            range.year,
+            entitledBalance(balance, hiredOn, range.year),
+            minutesCharged,
+          );
+        }
 
         rows.push(
           await tx.leaveRequest.create({
@@ -808,6 +822,7 @@ export class HrLeaveService {
               start_on: range.startOnDate,
               end_on: range.endOnDate,
               status: LeaveRequestStatus.BOOKED,
+              leave_type: leaveType,
               minutes_charged: minutesCharged,
               note: note?.trim() || null,
               created_by_user_id: createdByUserId,

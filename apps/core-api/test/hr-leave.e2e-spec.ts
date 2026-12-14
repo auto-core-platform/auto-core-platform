@@ -542,6 +542,52 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       deskBookingEnd = res.body.endOn;
     });
 
+    it('books SICK leave that SALES sees only as ABSENT while OWNER sees the type (AUT-1433)', async () => {
+      const booked = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: '2026-09-21',
+          endOn: '2026-09-22',
+          note: 'Grippe',
+          leaveType: 'SICK',
+        })
+        .expect(201);
+      expect(booked.body.leaveType).toBe('SICK');
+
+      const ownerRows = await request(app.getHttpServer())
+        .get('/api/hr/leave?from=2026-09-21&to=2026-09-22')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const ownerRow = ownerRows.body.find(
+        (row: { id: string }) => row.id === booked.body.id,
+      );
+      expect(ownerRow).toMatchObject({ leaveType: 'SICK', note: 'Grippe' });
+
+      const salesRows = await request(app.getHttpServer())
+        .get('/api/hr/leave?from=2026-09-21&to=2026-09-22')
+        .set('Authorization', `Bearer ${salesAuthToken}`)
+        .expect(200);
+      const salesRow = salesRows.body.find(
+        (row: { id: string }) => row.id === booked.body.id,
+      );
+      expect(salesRow).toMatchObject({ leaveType: 'ABSENT', note: null });
+    });
+
+    it('rejects an unknown leaveType with 400 (AUT-1433)', async () => {
+      await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: '2026-09-28',
+          endOn: '2026-09-29',
+          leaveType: 'HOLIDAY',
+        })
+        .expect(400);
+    });
+
     it('OWNER gets LEAVE_OVERLAP with the booked period from POST /api/hr/leave', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/hr/leave')

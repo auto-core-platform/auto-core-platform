@@ -264,6 +264,7 @@ describe('EmployeeService', () => {
         tenant_id: 'tenant-1',
         employee_id: { in: ['emp-1'] },
         status: 'BOOKED',
+        leave_type: 'VACATION',
         start_on: {
           gte: new Date(Date.UTC(2026, 0, 1)),
           lt: new Date(Date.UTC(2027, 0, 1)),

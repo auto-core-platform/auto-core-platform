@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EmployeeRole, LeaveRequestStatus } from '@prisma/client';
+import { EmployeeRole, LeaveRequestStatus, LeaveType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsDateString,
@@ -52,6 +52,15 @@ export class CreateEmployeeLeaveDto extends CreateMyLeaveDto {
   })
   @IsUUID()
   employeeId!: string;
+
+  @ApiPropertyOptional({
+    enum: LeaveType,
+    description:
+      'Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance.',
+  })
+  @IsOptional()
+  @IsEnum(LeaveType)
+  leaveType?: LeaveType;
 }
 
 export class UpdateLeaveRequestDto {
@@ -275,7 +284,18 @@ export class LeaveRequestResponseDto {
   @IsEnum(LeaveRequestStatus)
   status!: LeaveRequestStatus;
 
-  @ApiProperty({ example: 2850 })
+  @ApiProperty({
+    enum: [...Object.values(LeaveType), 'ABSENT'],
+    description:
+      'Kind of absence. Other roles see SICK as ABSENT (privacy); only OWNER/ADMIN and the employee see it.',
+  })
+  leaveType!: LeaveType | 'ABSENT';
+
+  @ApiProperty({
+    example: 2850,
+    description:
+      'Working minutes covered by the absence; deducted from the balance only for VACATION',
+  })
   minutesCharged!: number;
 
   @ApiPropertyOptional({ type: String, nullable: true })

@@ -53,6 +53,7 @@ const CANCEL_SUMMARY = {
   employeeName: 'Thomas Brunner',
   startOn: '2026-12-14',
   endOn: '2026-12-18',
+  leaveType: 'VACATION' as const,
   minutesCharged: 2400,
   avgMinutesPerWorkday: 480,
 }
@@ -72,6 +73,7 @@ const foreignBooking = {
   startOn: '2026-12-21',
   endOn: '2026-12-31',
   status: 'BOOKED' as const,
+  leaveType: 'VACATION' as const,
   minutesCharged: 5000,
   note: 'Reise',
   createdAt: '2026-08-01T00:00:00.000Z',
@@ -299,9 +301,77 @@ describe('LeaveBookingSheet', () => {
     await waitFor(() => {
       expect(createEmployeeLeave).toHaveBeenCalledWith({
         employeeId: 'employee-2',
+        leaveType: 'VACATION',
         startOn: '2026-09-01',
         endOn: '2026-09-01',
       })
+    })
+  })
+
+  describe('leave type (AUT-1433)', () => {
+    it('books sick leave with the chosen type, hides the balance preview and says it does not reduce leave', async () => {
+      session.role = 'ADMIN'
+      apiMocks.useLeavePreview.mockClear()
+      const { createEmployeeLeave } = setupMutations()
+      renderSheet({ initialEmployeeId: 'employee-2', initialStartOn: '2026-09-01', initialEndOn: '2026-09-01' })
+
+      expect(screen.queryByText(deHr.leave.bookingSheet.typeNoDeduction)).toBeNull()
+      fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.type), { target: { value: 'SICK' } })
+      expect(screen.getByText(deHr.leave.bookingSheet.typeNoDeduction)).toBeInTheDocument()
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.anything(), false)
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() => {
+        expect(createEmployeeLeave).toHaveBeenCalledWith({
+          employeeId: 'employee-2',
+          leaveType: 'SICK',
+          startOn: '2026-09-01',
+          endOn: '2026-09-01',
+        })
+      })
+    })
+
+    it('offers all six types in German to managers only', () => {
+      session.role = 'ADMIN'
+      const { unmount } = renderSheet()
+      const options = within(screen.getByLabelText(deHr.leave.bookingSheet.type)).getAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        'Urlaub',
+        'Zeitausgleich',
+        'Krankenstand',
+        'Sonderurlaub',
+        'Berufsschule',
+        'Sonstiges',
+      ])
+      unmount()
+
+      session.role = 'SALES'
+      renderSheet()
+      expect(screen.queryByLabelText(deHr.leave.bookingSheet.type)).toBeNull()
+    })
+
+    it('shows a masked sick booking as Abwesend without note or charged days', () => {
+      session.role = 'SALES'
+      renderSheet({
+        booking: {
+          id: 'leave-sick',
+          employeeId: 'employee-1',
+          startOn: '2026-09-01',
+          endOn: '2026-09-02',
+          status: 'BOOKED',
+          leaveType: 'ABSENT',
+          minutesCharged: 960,
+          note: null,
+          cancelReason: null,
+          createdByUserId: null,
+          createdAt: '2026-08-01T00:00:00.000Z',
+          updatedAt: '2026-08-01T00:00:00.000Z',
+        },
+      })
+      expect(screen.getByTestId('leave-booking-type')).toHaveTextContent('Abwesend')
+      expect(screen.queryByText(deHr.leave.bookingSheet.note)).toBeNull()
+      expect(screen.queryByText(deHr.leave.bookingSheet.chargedDays)).toBeNull()
     })
   })
 
@@ -403,6 +473,7 @@ describe('LeaveBookingSheet', () => {
       apiMocks.useLeavePreview.mockReturnValue({
         data: {
           workdays: 8,
+          leaveType: 'VACATION' as const,
           minutesCharged: 4320,
           bookable: true,
           parts: [
@@ -437,6 +508,7 @@ describe('LeaveBookingSheet', () => {
       apiMocks.useLeavePreview.mockReturnValue({
         data: {
           workdays: 2,
+          leaveType: 'VACATION' as const,
           minutesCharged: 1080,
           bookable: false,
           parts: [{ ...okPart, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 0, remainingAfterMinutes: -1080, bookable: false }],
@@ -683,7 +755,7 @@ describe('LeaveBookingSheet', () => {
       fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
       await waitFor(() =>
-        expect(createEmployeeLeave).toHaveBeenCalledWith({ employeeId: 'employee-2', startOn: '2026-12-07', endOn: '2026-12-08' }),
+        expect(createEmployeeLeave).toHaveBeenCalledWith({ employeeId: 'employee-2', leaveType: 'VACATION', startOn: '2026-12-07', endOn: '2026-12-08' }),
       )
       await waitFor(() => expect(plannerMocks.toastWarning).toHaveBeenCalledTimes(1))
       const [message, options] = plannerMocks.toastWarning.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }]

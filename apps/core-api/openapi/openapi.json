@@ -61346,9 +61346,23 @@
               "CANCELLED"
             ]
           },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER",
+              "ABSENT"
+            ],
+            "description": "Kind of absence. Other roles see SICK as ABSENT (privacy); only OWNER/ADMIN and the employee see it."
+          },
           "minutesCharged": {
             "type": "number",
-            "example": 2850
+            "example": 2850,
+            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
           },
           "note": {
             "type": "string",
@@ -61380,6 +61394,7 @@
           "startOn",
           "endOn",
           "status",
+          "leaveType",
           "minutesCharged",
           "createdAt",
           "updatedAt"
@@ -61470,6 +61485,18 @@
             "format": "uuid",
             "example": "d3b07384-d113-4a0b-8d02-861036f32e92",
             "description": "Employee ID to book leave for (OWNER/ADMIN only)"
+          },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER"
+            ],
+            "description": "Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance."
           }
         },
         "required": [

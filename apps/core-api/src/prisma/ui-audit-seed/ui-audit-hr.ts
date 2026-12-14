@@ -1,4 +1,4 @@
-import { AttendanceEventType } from '@prisma/client';
+import { AttendanceEventType, type LeaveType } from '@prisma/client';
 import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
 import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
@@ -17,6 +17,7 @@ type LeaveBookingSpec = {
   from: number;
   to: number;
   note: string;
+  leaveType?: LeaveType;
   cancel?: boolean;
 };
 
@@ -59,6 +60,7 @@ export async function seedUiAuditHr(
       employeeId: master.advisorEmployeeId,
       ...weekdayRange(-21, 3),
       note: 'Zeitausgleich',
+      leaveType: 'TIME_OFF_IN_LIEU',
     },
     {
       key: 'UIA-UR-03',
@@ -66,6 +68,7 @@ export async function seedUiAuditHr(
       // Three weekdays: a weekend-only or holiday-only range has no chargeable minutes (AUT-2273).
       ...weekdayRange(30, 3),
       note: 'Hochzeit Schwester',
+      leaveType: 'SPECIAL',
       cancel: true,
     },
   ];
@@ -81,6 +84,7 @@ export async function seedUiAuditHr(
       startOn: viennaDate(booking.from),
       endOn: viennaDate(booking.to),
       note: `${booking.key} · ${booking.note}`,
+      leaveType: booking.leaveType,
     });
     if (booking.cancel) await leave.cancelLeave(request.id);
     created += 1;

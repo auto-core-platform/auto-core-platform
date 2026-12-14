@@ -6,6 +6,7 @@ import type { LeaveRequest } from '@/api/hr'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveRowActions, type LeaveRowAction } from '@/components/hr/LeaveRowActions'
+import { leaveTypeLabelKey } from '@/components/hr/leave-type'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatIsoDateOnly } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
@@ -23,6 +24,11 @@ export function useLeaveTableColumns(
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.dateRange')} />,
         cell: ({ row }) =>
           `${formatIsoDateOnly(row.original.startOn)} – ${formatIsoDateOnly(row.original.endOn)}`,
+      },
+      {
+        accessorKey: 'leaveType',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.type')} />,
+        cell: ({ row }) => t(leaveTypeLabelKey(row.original.leaveType)),
       },
       {
         accessorKey: 'minutesCharged',

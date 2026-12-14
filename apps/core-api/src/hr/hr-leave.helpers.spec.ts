@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { EmployeeRole, LeaveRequestStatus } from '@prisma/client';
+import { EmployeeRole, LeaveRequestStatus, LeaveType } from '@prisma/client';
 import {
   assertNotBeforeHireDate,
+  deductsFromBalance,
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
@@ -180,6 +181,7 @@ describe('hr-leave.helpers', () => {
         start_on: new Date('2026-07-01T00:00:00.000Z'),
         end_on: new Date('2026-07-05T00:00:00.000Z'),
         status: LeaveRequestStatus.BOOKED,
+        leave_type: LeaveType.VACATION,
         minutes_charged: 2575,
         note: 'Holiday',
         cancel_reason: null,
@@ -208,6 +210,7 @@ describe('hr-leave.helpers', () => {
         start_on: new Date('2026-07-01T00:00:00.000Z'),
         end_on: new Date('2026-07-05T00:00:00.000Z'),
         status: LeaveRequestStatus.BOOKED,
+        leave_type: LeaveType.VACATION,
         minutes_charged: 2575,
         note: null,
         cancel_reason: null,
@@ -227,6 +230,62 @@ describe('hr-leave.helpers', () => {
         name: 'Jane Doe',
         role: EmployeeRole.PARTS_CLERK,
       });
+    });
+
+    describe('leave type and sick privacy (AUT-1433)', () => {
+      const sick = {
+        id: 'req-2',
+        tenant_id: 'tenant-1',
+        employee_id: 'emp-1',
+        start_on: new Date('2026-07-01T00:00:00.000Z'),
+        end_on: new Date('2026-07-02T00:00:00.000Z'),
+        status: LeaveRequestStatus.BOOKED,
+        leave_type: LeaveType.SICK,
+        minutes_charged: 960,
+        note: 'Grippe',
+        cancel_reason: 'Irrtum',
+        created_by_user_id: null,
+        createdAt: new Date('2026-06-01T10:00:00.000Z'),
+        updatedAt: new Date('2026-06-01T10:00:00.000Z'),
+      };
+
+      it('shows the sick type and note unmasked by default', () => {
+        const dto = toLeaveRequestDto(sick);
+        expect(dto.leaveType).toBe('SICK');
+        expect(dto.note).toBe('Grippe');
+      });
+
+      it('masks sick leave as ABSENT without note for other roles', () => {
+        const dto = toLeaveRequestDto(sick, { maskSick: true });
+        expect(dto.leaveType).toBe('ABSENT');
+        expect(dto.note).toBeNull();
+        expect(dto.cancelReason).toBeNull();
+        expect(dto.minutesCharged).toBe(960);
+      });
+
+      it('keeps other types visible when masking', () => {
+        const dto = toLeaveRequestDto(
+          { ...sick, leave_type: LeaveType.SPECIAL },
+          { maskSick: true },
+        );
+        expect(dto.leaveType).toBe('SPECIAL');
+        expect(dto.note).toBe('Grippe');
+      });
+    });
+  });
+
+  describe('deductsFromBalance', () => {
+    it('deducts only VACATION', () => {
+      expect(deductsFromBalance(LeaveType.VACATION)).toBe(true);
+      for (const type of [
+        LeaveType.TIME_OFF_IN_LIEU,
+        LeaveType.SICK,
+        LeaveType.SPECIAL,
+        LeaveType.VOCATIONAL_SCHOOL,
+        LeaveType.OTHER,
+      ]) {
+        expect(deductsFromBalance(type)).toBe(false);
+      }
     });
   });
 });
