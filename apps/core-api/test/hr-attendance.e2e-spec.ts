@@ -626,6 +626,69 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
     });
 
+    it('AUT-2399 adds a whole shift into a gap before later entries, rejects an overlap with the blocking entry and cancels the shift with its partner', async () => {
+      const at = (hour: number) => {
+        const d = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+        d.setUTCHours(hour, 0, 0, 0);
+        return d.toISOString();
+      };
+      const shift = {
+        employeeId,
+        clockInAt: at(7),
+        clockOutAt: at(15),
+        note: 'Schicht vergessen',
+      };
+      await post(techAuthToken, '/api/hr/attendance/shift', shift).expect(403);
+      await post(ownerAuthToken, '/api/hr/attendance/shift', {
+        ...shift,
+        clockOutAt: new Date(
+          Date.parse(shift.clockInAt) + 25 * 3600 * 1000,
+        ).toISOString(),
+      })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_SHIFT_TOO_LONG');
+        });
+      await post(ownerAuthToken, '/api/hr/attendance/shift', shift).expect(201);
+      await post(ownerAuthToken, '/api/hr/attendance/shift', {
+        ...shift,
+        clockInAt: at(10),
+        clockOutAt: at(18),
+      })
+        .expect(409)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_SEQUENCE_INVALID');
+          expect(res.body.conflictingType).toBeDefined();
+          expect(res.body.conflictingAt).toMatch(
+            /^\d{2}\.\d{2}\. \d{2}:\d{2}$/,
+          );
+        });
+
+      const from = shift.clockInAt.slice(0, 10);
+      const day = await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance?from=${from}&to=${from}&employeeId=${employeeId}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const out = day.body.find(
+        (e: { type: string }) => e.type === 'CLOCK_OUT',
+      );
+      await post(ownerAuthToken, `/api/hr/attendance/${out.id}/cancel`, {
+        reason: 'Schicht falsch',
+        withPartner: true,
+      }).expect(200);
+      const after = await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance?from=${from}&to=${from}&employeeId=${employeeId}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(
+        after.body.filter((e: { voided: boolean }) => e.voided),
+      ).toHaveLength(2);
+    });
+
     it.each(['cancel', 'correct'])(
       'TECH receives 403 on %s',
       async (action) => {

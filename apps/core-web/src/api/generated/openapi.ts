@@ -6701,6 +6701,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only) */
+        post: operations["HrController_createShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/{eventId}/cancel": {
         parameters: {
             query?: never;
@@ -18662,8 +18679,26 @@ export interface components {
             occurredAt?: string;
             note?: string;
         };
+        HrAttendanceShiftBreakDto: {
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        CreateHrAttendanceShiftDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: date-time */
+            clockInAt: string;
+            /** Format: date-time */
+            clockOutAt: string;
+            note: string;
+            breaks?: components["schemas"]["HrAttendanceShiftBreakDto"][];
+        };
         CancelHrAttendanceDto: {
             reason: string;
+            /** @description Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason */
+            withPartner?: boolean;
         };
         CorrectHrAttendanceDto: {
             type?: components["schemas"]["AttendanceEventType"];
@@ -35353,6 +35388,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClockResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceShiftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
                 };
             };
         };

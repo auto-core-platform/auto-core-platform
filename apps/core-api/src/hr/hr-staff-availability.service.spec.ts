@@ -28,9 +28,11 @@ function scheduleRow(employeeId: string, effectiveFrom: string, start: string) {
 function createService(role: string) {
   const prisma = {
     employee: {
-      findMany: jest.fn().mockResolvedValue([
-        { id: EMPLOYEE_ID, name: 'Mech Demo', role: 'MECHANIC' },
-      ]),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([
+          { id: EMPLOYEE_ID, name: 'Mech Demo', role: 'MECHANIC' },
+        ]),
     },
     employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
     leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
@@ -51,7 +53,9 @@ function createService(role: string) {
     resolveScheduleForDate: jest.fn().mockResolvedValue({ days: [] }),
   };
   const workshopSettings = {
-    getSettingsForSite: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+    getSettingsForSite: jest
+      .fn()
+      .mockResolvedValue({ timezone: 'Europe/Vienna' }),
   };
   const service = new HrStaffAvailabilityService(
     prisma as never,
@@ -201,9 +205,9 @@ describe('HrStaffAvailabilityService', () => {
     });
 
     expect(result.employees[0].present_now).toBe(false);
-    expect(
-      prisma.attendanceEvent.findMany.mock.calls[0][0].orderBy,
-    ).toEqual([{ createdAt: 'desc' }]);
+    expect(prisma.attendanceEvent.findMany.mock.calls[0][0].orderBy).toEqual([
+      { createdAt: 'desc' },
+    ]);
   });
 
   it('queries versions effective on the date, newest first, and ignores later ones', async () => {

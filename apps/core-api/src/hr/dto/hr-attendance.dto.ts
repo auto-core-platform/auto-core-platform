@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AttendanceEventType } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsNotEmpty,
@@ -8,6 +12,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  ValidateNested,
 } from 'class-validator';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,6 +76,52 @@ export class CancelHrAttendanceDto {
   @IsString()
   @IsNotEmpty()
   reason!: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason',
+  })
+  @IsOptional()
+  @IsBoolean()
+  withPartner?: boolean;
+}
+
+export class HrAttendanceShiftBreakDto {
+  @ApiProperty({ type: String, format: 'date-time' })
+  @IsDateString()
+  startAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  @IsDateString()
+  endAt!: string;
+}
+
+export class CreateHrAttendanceShiftDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  employeeId!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  @IsDateString()
+  clockInAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  @IsDateString()
+  clockOutAt!: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  @IsNotEmpty()
+  note!: string;
+
+  @ApiPropertyOptional({ type: [HrAttendanceShiftBreakDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => HrAttendanceShiftBreakDto)
+  breaks?: HrAttendanceShiftBreakDto[];
 }
 
 export class CorrectHrAttendanceDto {

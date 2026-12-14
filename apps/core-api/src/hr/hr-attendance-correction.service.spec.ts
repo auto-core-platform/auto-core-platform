@@ -4,6 +4,7 @@ import {
   AttendanceEventSource,
   AttendanceEventType as T,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
@@ -20,7 +21,7 @@ const original = {
   createdAt: new Date('2026-08-21T21:59:00Z'),
   corrects_event_id: null,
   voids_original: false,
-  corrections: [] as { voids_original: boolean }[],
+  corrections: [] as { id: string; voids_original: boolean }[],
 };
 const clockIn = {
   id: 'evt-in',
@@ -46,7 +47,9 @@ describe('HrAttendanceCorrectionService', () => {
       create: jest.Mock;
       findFirstOrThrow: jest.Mock;
     };
+    site: { findFirst: jest.Mock };
   };
+  let audit: { recordTenantMutation: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -63,13 +66,18 @@ describe('HrAttendanceCorrectionService', () => {
           .fn()
           .mockResolvedValue({ ...original, corrections: [] }),
       },
+      site: {
+        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      },
     };
+    audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
     identity = { assertOwnerAdmin: jest.fn() };
     const module = await Test.createTestingModule({
       providers: [
         HrAttendanceCorrectionService,
         { provide: PrismaService, useValue: prisma },
         { provide: HrIdentityService, useValue: identity },
+        { provide: AuditService, useValue: audit },
         {
           provide: TenantContextService,
           useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
@@ -186,13 +194,132 @@ describe('HrAttendanceCorrectionService', () => {
   });
 
   it('returns ATTENDANCE_EVENT_ALREADY_CANCELLED for a cancelled event', async () => {
-    stubOriginal({ corrections: [{ voids_original: true }] });
+    stubOriginal({ corrections: [{ id: 'evt-marker', voids_original: true }] });
 
     await expect(
       service.cancel('evt-auto', { reason: 'nochmal' }),
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'ATTENDANCE_EVENT_ALREADY_CANCELLED' },
+    });
+  });
+
+  it('returns ATTENDANCE_EVENT_ALREADY_CORRECTED with the replacement id for a corrected event (AUT-2399)', async () => {
+    stubOriginal({
+      corrections: [
+        { id: 'evt-marker', voids_original: true },
+        { id: 'evt-replacement', voids_original: false },
+      ],
+    });
+
+    await expect(
+      service.correct('evt-auto', { reason: 'nochmal' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'ATTENDANCE_EVENT_ALREADY_CORRECTED',
+        replacementEventId: 'evt-replacement',
+      },
+    });
+  });
+
+  it('writes an audit entry with old value, new value and reason for a cancel and a correction (AUT-2399)', async () => {
+    stubOriginal();
+    await service.cancel('evt-auto', { reason: 'Falsch' });
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'AttendanceEvent',
+        entityId: 'evt-auto',
+        before: expect.objectContaining({ type: T.CLOCK_OUT }),
+        after: { voided: true, reason: 'Falsch' },
+      }),
+      prisma,
+    );
+
+    audit.recordTenantMutation.mockClear();
+    stubOriginal();
+    await service.correct('evt-auto', {
+      occurredAt: '2026-08-21T14:30:00Z',
+      reason: 'Gegangen um 16:30',
+    });
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        before: expect.objectContaining({
+          occurred_at: '2026-08-21T21:59:00.000Z',
+        }),
+        after: expect.objectContaining({
+          occurred_at: '2026-08-21T14:30:00.000Z',
+          reason: 'Gegangen um 16:30',
+        }),
+      }),
+      prisma,
+    );
+  });
+
+  describe('Pause plus Kommen (AUT-2399)', () => {
+    const at = (hhmm: string) => new Date(`2026-12-08T${hhmm}:00Z`);
+    const day = [
+      { id: 'in-1', type: T.CLOCK_IN, occurred_at: at('06:50') },
+      { id: 'pause', type: T.PAUSE, occurred_at: at('11:00') },
+      { id: 'in-2', type: T.CLOCK_IN, occurred_at: at('11:30') },
+    ].map((e) => ({ ...e, createdAt: e.occurred_at }));
+
+    function stubDay() {
+      prisma.attendanceEvent.findMany.mockResolvedValue(day);
+      prisma.attendanceEvent.findFirst.mockImplementation(
+        ({ where }: { where: { id?: string; type?: string } }) => {
+          const hit = day.find((e) => e.id === where.id);
+          if (hit) {
+            return Promise.resolve({
+              ...original,
+              ...hit,
+              tenant_id: 'tenant-1',
+              corrections: [],
+            });
+          }
+          return Promise.resolve(where.type ? null : { type: T.CLOCK_IN });
+        },
+      );
+    }
+
+    it('names the entry that blocks the cancel, with type and local time', async () => {
+      stubDay();
+
+      await expect(
+        service.cancel('pause', { reason: 'Falscher Tag' }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'ATTENDANCE_CANCEL_BREAKS_SEQUENCE',
+          conflictingEventId: 'in-2',
+          conflictingType: T.CLOCK_IN,
+          conflictingAt: '08.12. 12:30',
+        },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('cancels the Pause and the following Kommen in one transaction with one reason', async () => {
+      stubDay();
+
+      await service.cancel('pause', {
+        reason: 'Falscher Tag',
+        withPartner: true,
+      });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      const marked = prisma.attendanceEvent.create.mock.calls.map(
+        ([arg]: [{ data: Record<string, unknown> }]) => [
+          arg.data.corrects_event_id,
+          arg.data.voids_original,
+          arg.data.note,
+        ],
+      );
+      expect(marked).toEqual([
+        ['pause', true, 'Falscher Tag'],
+        ['in-2', true, 'Falscher Tag'],
+      ]);
+      expect(audit.recordTenantMutation).toHaveBeenCalledTimes(2);
     });
   });
 

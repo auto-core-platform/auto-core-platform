@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import { HrController } from './hr.controller.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
+import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
@@ -69,6 +70,7 @@ describe('HrController', () => {
       providers: [
         { provide: HrAttendanceService, useValue: attendanceService },
         { provide: HrAttendanceCorrectionService, useValue: correctionService },
+        { provide: HrAttendanceShiftService, useValue: { createShift: jest.fn() } },
         { provide: HrLeaveService, useValue: leaveService },
         { provide: HrWorkScheduleService, useValue: workScheduleService },
       ],

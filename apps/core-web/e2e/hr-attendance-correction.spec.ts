@@ -208,6 +208,93 @@ for (const viewport of [
       })
     }
 
+    test('AUT-2399 WHEN the manager cancels a wrong Pause that is followed by Kommen THEN one step cancels both with one reason', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const today = isoOffset(0)
+      const events: Row[] = [
+        row({ id: 'in-1', type: 'CLOCK_IN', occurredAt: atVienna(today, '00:10') }),
+        row({ id: 'pause', type: 'PAUSE', source: 'MANAGER', occurredAt: atVienna(today, '00:20'), note: 'nachgetragen' }),
+        row({ id: 'in-2', type: 'CLOCK_IN', source: 'MANAGER', occurredAt: atVienna(today, '00:40'), note: 'nachgetragen' }),
+      ]
+      await mockHr(page, events)
+      let sent: Record<string, unknown> | null = null
+      await page.route(/\/api\/hr\/attendance\/pause\/cancel$/, async (route) => {
+        sent = route.request().postDataJSON() as Record<string, unknown>
+        for (const id of ['pause', 'in-2']) {
+          const i = events.findIndex((e) => e.id === id)
+          events[i] = { ...events[i], voided: true, voidReason: String(sent.reason), voidedAt: new Date().toISOString() }
+        }
+        await route.fulfill(json({ state: 'CLOCKED_IN', event: events[1] }))
+      })
+      await page.clock.setFixedTime(new Date(atVienna(today, '12:00')))
+      await openClock(page)
+
+      await page.getByRole('button', { name: 'Stornieren' }).nth(1).click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await expect(dialog.getByLabel('Pause 00:20 + Kommen 00:40 zusammen stornieren')).toBeChecked()
+      await dialog.getByLabel('Grund').fill('Falscher Tag')
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-cancel-pair-option-de-${w}`)
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect.poll(() => sent).toEqual({ reason: 'Falscher Tag', withPartner: true })
+      await expect(page.getByTestId('attendance-voided')).toHaveCount(2)
+      await attach(page, testInfo, `attendance-cancel-pair-done-de-${w}`)
+      expect(problems.filter((p) => !p.startsWith('409'))).toEqual([])
+    })
+
+    test('AUT-2399 WHEN a single cancel breaks the sequence THEN the message names the blocking entry', async ({ page }, testInfo) => {
+      const today = isoOffset(0)
+      const events: Row[] = [
+        row({ id: 'in-1', type: 'CLOCK_IN', occurredAt: atVienna(today, '00:10') }),
+        row({ id: 'pause', type: 'PAUSE', source: 'MANAGER', occurredAt: atVienna(today, '00:20') }),
+        row({ id: 'in-2', type: 'CLOCK_IN', source: 'MANAGER', occurredAt: atVienna(today, '00:40') }),
+      ]
+      await mockHr(page, events)
+      await page.route(/\/api\/hr\/attendance\/pause\/cancel$/, (route) =>
+        route.fulfill(json({ statusCode: 409, code: 'ATTENDANCE_CANCEL_BREAKS_SEQUENCE', message: 'x', conflictingEventId: 'in-2', conflictingType: 'CLOCK_IN', conflictingAt: '08.12. 00:40' }, 409)),
+      )
+      await page.clock.setFixedTime(new Date(atVienna(today, '12:00')))
+      await openClock(page)
+
+      await page.getByRole('button', { name: 'Stornieren' }).nth(1).click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Pause 00:20 + Kommen 00:40 zusammen stornieren').uncheck()
+      await dialog.getByLabel('Grund').fill('Falscher Tag')
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect(dialog.getByRole('alert')).toContainText('Kommen 08.12. 00:40')
+      await attach(page, testInfo, `attendance-cancel-conflict-names-entry-de-${w}`)
+    })
+
+    test('AUT-2399 WHEN the manager adds a whole shift THEN the button says why it is disabled and one call carries Kommen and Gehen', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const yesterday = isoOffset(-1)
+      await mockHr(page, [])
+      let sent: Record<string, unknown> | null = null
+      await page.route(/\/api\/hr\/attendance\/shift$/, async (route) => {
+        sent = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: row({ id: 'shift-out', type: 'CLOCK_OUT', source: 'MANAGER', occurredAt: String(sent.clockOutAt) }) }, 201))
+      })
+      await openClock(page)
+
+      await page.getByTestId('attendance-add-shift').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await expect(dialog.getByRole('button', { name: 'Nachtragen' })).toBeDisabled()
+      await expect(dialog.getByTestId('attendance-shift-blocker')).toContainText('Datum, Kommen, Gehen und Notiz ausfüllen.')
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-shift-disabled-reason-de-${w}`)
+
+      await dialog.getByLabel('Datum').fill(yesterday)
+      await dialog.getByLabel('Kommen').fill('07:00')
+      await dialog.getByLabel('Gehen').fill('15:00')
+      await dialog.getByLabel('Notiz').fill('Vergessen')
+      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+
+      await expect.poll(() => sent).toMatchObject({ employeeId: EMPLOYEE_ID, note: 'Vergessen', clockInAt: atVienna(yesterday, '07:00'), clockOutAt: atVienna(yesterday, '15:00') })
+      expect(problems).toEqual([])
+    })
+
     if (viewport.width !== 375) {
       test('WHEN a shift was closed automatically THEN it is flagged and listed as open task, and a correction clears it', async ({ page }, testInfo) => {
         const problems = watchForErrors(page)

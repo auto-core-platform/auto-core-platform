@@ -7,6 +7,11 @@ export const ATTENDANCE_NOTE_REQUIRED = 'ATTENDANCE_NOTE_REQUIRED';
 export const ATTENDANCE_EVENT_NOT_FOUND = 'ATTENDANCE_EVENT_NOT_FOUND';
 export const ATTENDANCE_EVENT_ALREADY_CANCELLED =
   'ATTENDANCE_EVENT_ALREADY_CANCELLED';
+export const ATTENDANCE_EVENT_ALREADY_CORRECTED =
+  'ATTENDANCE_EVENT_ALREADY_CORRECTED';
+/** AUT-2399: cancelling would leave a later entry without its partner; names that entry. */
+export const ATTENDANCE_CANCEL_BREAKS_SEQUENCE =
+  'ATTENDANCE_CANCEL_BREAKS_SEQUENCE';
 
 /** Tolerance for clock skew between the client and the server. */
 export const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
@@ -70,6 +75,7 @@ export const ATTENDANCE_CORRECTIONS_INCLUDE = {
 } satisfies Prisma.AttendanceEventInclude;
 
 export type SequenceEvent = {
+  id?: string;
   type: AttendanceEventType;
   occurredAt: Date;
   createdAt?: Date;
@@ -77,11 +83,11 @@ export type SequenceEvent = {
 
 /**
  * Checks a whole run of effective events: strictly increasing times and every step allowed by the state machine.
- * Returns the offending event type or null when the run is valid.
+ * Returns the offending event or null when the run is valid.
  */
 export function findSequenceViolation(
   events: SequenceEvent[],
-): AttendanceEventType | null {
+): SequenceEvent | null {
   const sorted = [...events].sort(
     (a, b) =>
       a.occurredAt.getTime() - b.occurredAt.getTime() ||
@@ -92,7 +98,7 @@ export function findSequenceViolation(
   for (const event of sorted) {
     const tied = previous && event.occurredAt.getTime() <= previous.getTime();
     if (tied || !ALLOWED_NEXT[state].includes(event.type)) {
-      return event.type;
+      return event;
     }
     state = deriveAttendanceState(event.type);
     previous = event.occurredAt;
@@ -100,15 +106,82 @@ export function findSequenceViolation(
   return null;
 }
 
-export function sequenceInvalid(type: AttendanceEventType): HttpException {
+/** "dd.MM. HH:mm" in the tenant time zone, for error texts that name an entry. */
+export function formatConflictTime(at: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('de-AT', {
+    timeZone: timezone,
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('day')}.${get('month')}. ${get('hour')}:${get('minute')}`;
+}
+
+/**
+ * 409 that names the entry that does not fit (AUT-2399): `conflictingEventId` (empty for an entry that is not
+ * saved yet), `conflictingType` and `conflictingAt`. `cancel` picks the cancel-specific code and text.
+ */
+export function sequenceInvalid(
+  conflict: SequenceEvent,
+  timezone: string,
+  cancel = false,
+): HttpException {
+  const code = cancel
+    ? ATTENDANCE_CANCEL_BREAKS_SEQUENCE
+    : ATTENDANCE_SEQUENCE_INVALID;
   return new HttpException(
     {
       statusCode: HttpStatus.CONFLICT,
-      code: ATTENDANCE_SEQUENCE_INVALID,
-      message: `Attendance event ${type} does not fit the sequence of the day`,
+      code,
+      message: `Attendance event ${conflict.type} does not fit the sequence of the day`,
+      conflictingEventId: conflict.id ?? '',
+      conflictingType: conflict.type,
+      conflictingAt: formatConflictTime(conflict.occurredAt, timezone),
     },
     HttpStatus.CONFLICT,
   );
+}
+
+/**
+ * The entry that belongs to `eventId` and should go with it when cancelling a whole pair (AUT-2399): Gehen takes its
+ * Kommen, a Pause or Arzt takes the Kommen that ends it, a Kommen takes the Pause/Arzt before it or else the Gehen
+ * after it. `window` is ordered by time. Null when there is no clear partner.
+ */
+export function findCancelPartner<
+  T extends { id: string; type: AttendanceEventType },
+>(window: T[], eventId: string): T | null {
+  const i = window.findIndex((e) => e.id === eventId);
+  if (i < 0) {
+    return null;
+  }
+  const { type } = window[i];
+  const prev = window[i - 1];
+  const next = window[i + 1];
+  const T = AttendanceEventType;
+  if (type === T.CLOCK_OUT) {
+    return prev?.type === T.CLOCK_IN ? prev : null;
+  }
+  if (type === T.PAUSE || type === T.DOCTOR) {
+    return next?.type === T.CLOCK_IN ? next : null;
+  }
+  if (prev && (prev.type === T.PAUSE || prev.type === T.DOCTOR)) {
+    return prev;
+  }
+  return next?.type === T.CLOCK_OUT ? next : null;
+}
+
+export async function loadAttendanceTimezone(
+  client: { site: Pick<Prisma.SiteDelegate, 'findFirst'> },
+  tenantId: string,
+): Promise<string> {
+  const site = await client.site.findFirst({
+    where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
+    select: { timezone: true },
+  });
+  return site?.timezone || 'Europe/Vienna';
 }
 
 export function noteRequired(): HttpException {

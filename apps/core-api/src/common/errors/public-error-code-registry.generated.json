@@ -56,9 +56,23 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": {
+      "public": true,
+      "params": [
+        "conflictingEventId",
+        "conflictingType",
+        "conflictingAt"
+      ]
+    },
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []
+    },
+    "ATTENDANCE_EVENT_ALREADY_CORRECTED": {
+      "public": true,
+      "params": [
+        "replacementEventId"
+      ]
     },
     "ATTENDANCE_EVENT_NOT_FOUND": {
       "public": true,
@@ -69,6 +83,18 @@
       "params": []
     },
     "ATTENDANCE_SEQUENCE_INVALID": {
+      "public": true,
+      "params": [
+        "conflictingEventId",
+        "conflictingType",
+        "conflictingAt"
+      ]
+    },
+    "ATTENDANCE_SHIFT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_SHIFT_TOO_LONG": {
       "public": true,
       "params": []
     },
