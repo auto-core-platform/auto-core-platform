@@ -34864,6 +34864,7 @@
           },
           "unit_cost": {
             "type": "string",
+            "nullable": true,
             "example": "17.00"
           },
           "purchase_order": {
@@ -35328,7 +35329,9 @@
             "type": "number"
           },
           "lastUnitCost": {
-            "type": "number"
+            "type": "number",
+            "nullable": true,
+            "description": "Order unit cost; null while the order line has no price."
           },
           "unit": {
             "type": "string",

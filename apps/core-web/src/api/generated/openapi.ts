@@ -10752,7 +10752,7 @@ export interface components {
             id: string;
             purchase_order_id: string;
             /** @example 17.00 */
-            unit_cost: string;
+            unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -10893,7 +10893,8 @@ export interface components {
             quantityReceived: number;
             quantityInvoiced: number;
             quantityPending: number;
-            lastUnitCost: number;
+            /** @description Order unit cost; null while the order line has no price. */
+            lastUnitCost: number | null;
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };

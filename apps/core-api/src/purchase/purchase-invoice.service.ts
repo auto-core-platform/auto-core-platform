@@ -118,7 +118,7 @@ export class PurchaseInvoiceService {
         quantityInvoiced: Number(item.quantity_invoiced),
         quantityPending:
           Number(item.quantity_received) - Number(item.quantity_invoiced),
-        lastUnitCost: Number(item.unit_cost),
+        lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
         unit: item.catalog_item.unit,
       }));
   }

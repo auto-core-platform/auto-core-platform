@@ -107,7 +107,7 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
 
   for (const item of unbilledItems) {
     const existing = grouped.get(item.purchaseOrderId)
-    const pendingAmount = item.quantityPending * item.lastUnitCost
+    const pendingAmount = item.quantityPending * (item.lastUnitCost ?? 0)
 
     if (existing) {
       existing.lineCount += 1
@@ -154,7 +154,7 @@ export function summarizeReceiptInBill(
   }
 }
 
-function parseOrderUnitCost(value: string | undefined): number | undefined {
+function parseOrderUnitCost(value: string | null | undefined): number | undefined {
   if (value == null) return undefined
   const parsed = parseFloat(value)
   return Number.isFinite(parsed) ? parsed : undefined

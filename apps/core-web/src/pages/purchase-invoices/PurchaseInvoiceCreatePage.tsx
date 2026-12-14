@@ -98,7 +98,7 @@ export default function PurchaseInvoiceCreatePage() {
                     purchaseOrderItemId: item.purchaseOrderItemId,
                     description: `${item.catalogItemName} (${item.purchaseOrderNumber})`,
                     quantity: quantity,
-                    unitPrice: item.lastUnitCost
+                    unitPrice: item.lastUnitCost ?? 0
                 })
                 existingPoItemIds.add(item.purchaseOrderItemId)
             }

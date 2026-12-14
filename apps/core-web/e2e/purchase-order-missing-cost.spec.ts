@@ -52,6 +52,7 @@ async function mockOrderWithoutCostPart(page: Page) {
     route.fulfill({ json: createMockListResponse(route.request().url().includes("notVendorId") ? [] : [part]) }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), ok(() => []));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory/locations"), ok(() => []));
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), ok(() => []));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), ok(() => []));
   return { posts, patches };
@@ -85,11 +86,18 @@ for (const viewport of [
     expect(calls.posts[0].items[0]).not.toHaveProperty("unitCost");
     const costButton = page.getByRole("button", { name: new RegExp(`^${detail.editCost}: ${detail.unitCostMissing}`) });
     await expect(costButton).toBeVisible();
+    await costButton.scrollIntoViewIfNeeded();
     await testInfo.attach(`po-line-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
 
     await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
     await expect(page.getByTestId("po-missing-cost-send")).toContainText("1 Position ohne EK");
     await testInfo.attach(`po-send-dialog-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    await expect(page.getByTestId("po-missing-cost-receive")).toContainText("1 Position ohne EK");
+    await testInfo.attach(`po-receive-dialog-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
