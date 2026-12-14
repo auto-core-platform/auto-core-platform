@@ -440,6 +440,50 @@ test.describe('Reifenlager', () => {
     })
   })
 
+  test('AUT-2311: WHEN the km in the Einlagern dialog has a decimal separator THEN a field error blocks the save, and "45.300" sends odometer 45300', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const bodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') { await route.continue(); return }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...mockTyreSet, status: 'RETURNED', locationId: null }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-in'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockTyreSet) })
+    })
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    const dialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+    await fillEinlagernTreads(page)
+    await einlagernStep(page, 'storage').click()
+    await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
+    await page.getByRole('option', { name: /RACK-A/ }).click()
+    const odometer = page.locator('#einlagern-odometer')
+    for (const bad of ['45.3', '1.234,5', 'abc']) {
+      await odometer.fill(bad)
+      await expect(odometer).toHaveValue(bad)
+      await expect(odometer).toHaveAttribute('aria-invalid', 'true')
+    }
+    await odometer.fill('45.3')
+    await expect(dialog.getByText(DE_INVENTORY.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(dialog).toBeVisible()
+    expect(bodies).toHaveLength(0)
+    await testInfo.attach('aut-2311-einlagern-odometer-invalid-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await odometer.fill('45.300')
+    await odometer.blur()
+    await expect(odometer).toHaveValue('45.300')
+    await expect(odometer).toHaveAttribute('aria-invalid', 'false')
+    await testInfo.attach('aut-2311-einlagern-odometer-valid-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ odometer: 45300 })
+  })
+
   test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
     let checkedIn = false
