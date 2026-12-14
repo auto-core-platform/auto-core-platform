@@ -527,7 +527,7 @@ function GlobalSearchDialogContent({ open, onOpenChange, onInitialQueryUsed }: G
   const openOrders = () => {
     setCommandMode(false)
     onOpenChange(false)
-    navigate(APP_ROUTE_PATHS.workshopOrders)
+    guardedNavigation(() => navigate(APP_ROUTE_PATHS.workshopOrders))
   }
 
   if (commandMode) {

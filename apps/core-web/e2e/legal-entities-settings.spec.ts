@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
+import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCommonSettingsApi } from './utils/settings-api-mocks';
@@ -8,6 +9,7 @@ import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings';
 import { DE_SHELL } from './helpers/de-shell';
 import {
   createMockAccountingProfile,
+  createMockListResponse,
   createMockLegalEntity,
 } from './utils/mock-factories';
 
@@ -558,9 +560,40 @@ test.describe('Legal entities seller settings', () => {
         .getByRole('link', { name: DE_SHELL.modules.customers, exact: true })
         .first();
 
+    /** Console/page errors and failed flow calls; shell calls without a backend in the smoke run (502) are ignored. */
+    function trackLeaveFlowErrors(page: import('@playwright/test').Page) {
+      const problems: string[] = [];
+      const isShellApi = (url: string) => {
+        const path = new URL(url, 'http://localhost').pathname;
+        return path.startsWith('/api/') && !/^\/api\/(legal-entities|customers)(\/|$)/.test(path);
+      };
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !isShellApi(message.location().url)) problems.push(message.text());
+      });
+      page.on('pageerror', (error) => problems.push(error.message));
+      page.on('response', (response) => {
+        if (response.status() >= 400 && !isShellApi(response.url()) && response.url().includes('/api/'))
+          problems.push(`${response.status()} ${response.url()}`);
+      });
+      return problems;
+    }
+
+    async function mockEmptyCustomers(page: import('@playwright/test').Page) {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, isCapped: false }) }),
+      );
+    }
+
+    const customersLoaded = (page: import('@playwright/test').Page) =>
+      page.getByText('Noch keine Kunden angelegt.').first();
+
     test('AUT-2276 WHEN a field is rejected and the sidebar is used THEN a dialog asks and Stay keeps the input', async ({
       page,
     }, testInfo) => {
+      const problems = trackLeaveFlowErrors(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
       await expect(page.locator('#seller-iban-error')).toBeVisible();
@@ -577,34 +610,73 @@ test.describe('Legal entities seller settings', () => {
       await expect(dialog).toHaveCount(0);
       await expect(page).toHaveURL(/\/settings\/legal-entities/);
       await expect(page.getByLabel(f.iban)).toHaveValue('AT61 1904 3002 3457 3200');
+      await page.getByLabel(f.iban).scrollIntoViewIfNeeded();
       await testInfo.attach('legal-entity-sidebar-leave-stay-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      expect(problems).toEqual([]);
+    });
+
+    test('AUT-2276 WHEN a field is rejected and Strg+K opens Kunden THEN the dialog asks and Stay keeps the input', async ({
+      page,
+    }, testInfo) => {
+      const problems = trackLeaveFlowErrors(page);
+      await openForm(page, () => ({ status: 200, body: {} }));
+      await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
+      await expect(page.locator('#seller-iban-error')).toBeVisible();
+
+      await page.keyboard.press('ControlOrMeta+k');
+      const input = page.getByPlaceholder(deNav.globalSearch.placeholder);
+      await expect(input).toBeVisible();
+      await input.fill(DE_SHELL.modules.customers);
+      await page.getByRole('option', { name: new RegExp(`^${DE_SHELL.modules.customers}`) }).first().click();
+
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/legal-entities/);
+      await testInfo.attach('legal-entity-palette-leave-dialog-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await dialog.getByRole('button', { name: 'Hier bleiben' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/\/settings\/legal-entities/);
+      await expect(page.getByLabel(f.iban)).toHaveValue('AT61 1904 3002 3457 3200');
+      expect(problems).toEqual([]);
     });
 
     test('AUT-2276 WHEN the dialog is confirmed THEN the sidebar navigation goes through', async ({ page }, testInfo) => {
+      const problems = trackLeaveFlowErrors(page);
+      await mockEmptyCustomers(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
       await sidebarCustomers(page).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Verlassen' }).click();
       await expect(page).toHaveURL(/\/customers/);
+      await expect(customersLoaded(page)).toBeVisible();
       await testInfo.attach('legal-entity-sidebar-leave-confirmed-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      expect(problems).toEqual([]);
     });
 
     test('AUT-2276 WHEN nothing is open THEN the sidebar navigates without a dialog', async ({ page }, testInfo) => {
+      const problems = trackLeaveFlowErrors(page);
+      await mockEmptyCustomers(page);
       await openForm(page, () => ({ status: 200, body: {} }));
       await expect(page.getByLabel(f.iban)).toBeVisible();
       await sidebarCustomers(page).click();
       await expect(page).toHaveURL(/\/customers/);
+      await expect(customersLoaded(page)).toBeVisible();
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
       await testInfo.attach('legal-entity-sidebar-leave-clean-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      expect(problems).toEqual([]);
     });
   });
 
