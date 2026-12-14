@@ -279,7 +279,9 @@ function useInventoryNamespace() {
 
 function isSameBin(action: ActionKind, fields: HotelEventFields, currentLocationId?: string | null, currentBinLabel?: string | null): boolean {
   if (action !== 'move' || !currentLocationId || fields.locationId !== currentLocationId) return false
-  return fields.binLabel.trim().toUpperCase() === (currentBinLabel ?? '').trim().toUpperCase()
+  // An empty field sends no Fach, which the API reads as "keep the current one".
+  const typed = fields.binLabel.trim() || currentBinLabel?.trim() || ''
+  return typed.toUpperCase() === (currentBinLabel ?? '').trim().toUpperCase()
 }
 
 function useActionDialogState(tyreSetId: string, action: ActionKind, currentLocationId?: string | null, vehicleId?: string | null, currentBinLabel?: string | null) {

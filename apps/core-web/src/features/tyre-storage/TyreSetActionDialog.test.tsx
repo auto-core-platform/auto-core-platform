@@ -111,11 +111,11 @@ describe('TyreSetActionDialog', () => {
     expect(screen.queryByRole('option', { name: 'Rack 1' })).not.toBeInTheDocument()
   })
 
-  it('rejects the same rack with the same bin at the bin field and accepts a changed bin', async () => {
+  it.each([' b-03 ', ''])('rejects the same rack with the bin "%s" at the bin field and accepts a changed bin', async (typed) => {
     render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentBinLabel="B-03" />)
     fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
     fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
-    fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: ' b-03 ' } })
+    fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: typed } })
     expect(await screen.findByRole('alert')).toHaveTextContent(deInventory.tyreStorage.actionDialog.sameBin)
     expect(screen.getByRole('button', { name: /bestätigen|confirm/i })).toBeDisabled()
     fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: 'C-02' } })
