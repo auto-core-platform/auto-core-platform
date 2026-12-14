@@ -459,6 +459,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
   'WORKSHOP_SCHEDULE_DAY_CLOSED',
+  'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
   'REGISTRATION_EXTRACTION_UNAVAILABLE',
   'REGISTRATION_INTAKE_IDEMPOTENCY_KEY_INVALID',
   'REGISTRATION_INTAKE_IDEMPOTENCY_CONFLICT',

@@ -59,7 +59,7 @@ The accounting profile is configured per legal entity. Its core readiness fields
 
 Source categories can include revenue groups, labor and workshop services, manual invoice lines, and vehicle margin scheme lines. For a manual BU treatment, enter the BU key as well as the revenue account.
 
-The profile also includes fiscal-year start month, chart, profile code, format version, and the **DATEV export enabled** toggle. In the current release, DATEV export activation is available for **DE** legal entities only. An incomplete profile can be saved, but its mapping readiness remains incomplete until the required fields and mappings are present.
+**Accounting system** chooses **DATEV (Germany)**, **RZL (Austria)** or **BMD (Austria)** (placeholder **Select system**). Profile code and format version sit under **Technical details**. **DATEV export enabled** applies only to **DE** legal entities. An incomplete profile can be saved, but its mapping readiness remains incomplete until the required fields and mappings are present.
 
 <Warning>
 Invoice issuance checks both seller identity and accounting mappings before it consumes an invoice number or changes stock. Complete the readiness panels before finalizing or issuing an invoice.
@@ -74,6 +74,6 @@ ACP snapshots the seller identity, payment and supply terms, and accounting allo
     Yes. Use **Deactivate** in the entity table. The same control becomes **Reactivate** for an inactive entity.
   </Accordion>
   <Accordion title="Who can edit legal entities?">
-    Legal entity management is available to **OWNER** and **ADMIN** members. Other team members do not manage seller identity or accounting profiles from Settings. Invalid fields do not block the rest of the form: **Invalid fields are not saved.** The **Lock Date** must be before today: **The lock date must be before today.**
+    Legal entity management is available to **OWNER** and **ADMIN** members. Other team members do not manage seller identity or accounting profiles from Settings. Invalid fields do not block the rest of the form: **Invalid fields are not saved.** **Lock Date** and invoice numbers live under [Finance](/en/settings/finance), per legal entity.
   </Accordion>
 </AccordionGroup>
