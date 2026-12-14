@@ -128,7 +128,7 @@ export function UnbilledReceiptsModal({ open, onOpenChange, items, onAdd, preSel
                                         <div className="font-medium">{item.catalogItemName}</div>
                                     </TableCell>
                                     <TableCell className="text-right">{item.quantityPending}</TableCell>
-                                    <TableCell className="text-right">{formatCurrency(item.lastUnitCost)}</TableCell>
+                                    <TableCell className="text-right">{item.lastUnitCost === null ? t("purchaseOrders.detail.unitCostMissing", { ns: "finance" }) : formatCurrency(item.lastUnitCost)}</TableCell>
                                     <TableCell>
                                         <Input 
                                             type="number"

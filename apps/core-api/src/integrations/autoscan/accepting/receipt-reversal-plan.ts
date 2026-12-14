@@ -6,7 +6,7 @@ import Decimal = Prisma.Decimal;
 export type OpenReceipt = {
   id: string;
   locationId: string;
-  unitCost: Decimal;
+  unitCost: Decimal | null;
   ledgerTransactionId: string;
   open: Decimal;
 };

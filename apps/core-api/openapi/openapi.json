@@ -34003,15 +34003,14 @@
           },
           "unitCost": {
             "type": "number",
-            "description": "Unit cost",
+            "description": "Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.",
             "example": 10.5,
             "minimum": 0
           }
         },
         "required": [
           "catalogItemId",
-          "quantity",
-          "unitCost"
+          "quantity"
         ]
       },
       "CreatePurchaseOrderDto": {
@@ -34299,7 +34298,9 @@
           },
           "unit_cost": {
             "type": "string",
-            "example": "12.50"
+            "nullable": true,
+            "example": "12.50",
+            "description": "Purchase price per unit; null while no price is known."
           },
           "job_reservation": {
             "nullable": true,
@@ -34863,6 +34864,7 @@
           },
           "unit_cost": {
             "type": "string",
+            "nullable": true,
             "example": "17.00"
           },
           "purchase_order": {
@@ -35327,7 +35329,9 @@
             "type": "number"
           },
           "lastUnitCost": {
-            "type": "number"
+            "type": "number",
+            "nullable": true,
+            "description": "Order unit cost; null while the order line has no price."
           },
           "unit": {
             "type": "string",

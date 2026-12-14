@@ -10471,10 +10471,10 @@ export interface components {
              */
             quantity: number;
             /**
-             * @description Unit cost
+             * @description Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.
              * @example 10.5
              */
-            unitCost: number;
+            unitCost?: number;
         };
         CreatePurchaseOrderDto: {
             /**
@@ -10562,8 +10562,11 @@ export interface components {
             quantity_over_accepted: number;
             /** @description Over-delivery returned to the vendor */
             quantity_rejected: number;
-            /** @example 12.50 */
-            unit_cost: string;
+            /**
+             * @description Purchase price per unit; null while no price is known.
+             * @example 12.50
+             */
+            unit_cost: string | null;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
@@ -10749,7 +10752,7 @@ export interface components {
             id: string;
             purchase_order_id: string;
             /** @example 17.00 */
-            unit_cost: string;
+            unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -10890,7 +10893,8 @@ export interface components {
             quantityReceived: number;
             quantityInvoiced: number;
             quantityPending: number;
-            lastUnitCost: number;
+            /** @description Order unit cost; null while the order line has no price. */
+            lastUnitCost: number | null;
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
