@@ -53,6 +53,21 @@ describe('fiscal settlement disabled (AUT-844)', () => {
   })
 })
 
+describe('ACCOUNTING without settlement record permission (AUT-1352)', () => {
+  it('renders no payment panel although it may create credit notes', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    const { container } = render(
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ACCOUNTING')} />,
+    )
+
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
 describe('role without invoice permissions (AUT-852)', () => {
   it('renders no settlement block and no empty card while settlement data is still loading', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({

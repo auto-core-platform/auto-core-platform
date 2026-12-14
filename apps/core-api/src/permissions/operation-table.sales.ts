@@ -139,23 +139,27 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
-  'CreditNotesController.updateDraft': op('credit_note.edit', ADMINS, 'site', [
-    'document_site',
-    'business_state',
-  ]),
-  'CreditNotesController.finalize': op('credit_note.finalize', ADMINS, 'site', [
-    'document_site',
-    'fiscal_lock',
-    'business_state',
-  ]),
-  'CreditNotesController.void': op('credit_note.void', ADMINS, 'site', [
-    'document_site',
-    'fiscal_lock',
-    'business_state',
-  ]),
+  'CreditNotesController.updateDraft': op(
+    'credit_note.edit',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'CreditNotesController.finalize': op(
+    'credit_note.finalize',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'CreditNotesController.void': op(
+    'credit_note.void',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'CreditNotesController.generatePdf': op(
     'credit_note.pdf.generate',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -167,7 +171,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'InvoiceCreditNotesController.createFromInvoice': op(
     'credit_note.create',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),

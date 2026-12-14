@@ -482,6 +482,36 @@ test.describe('Credit notes UI', () => {
     await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toHaveCount(0);
   });
 
+  for (const scenario of [
+    { role: 'ACCOUNTING', visible: true },
+    { role: 'SALES', visible: false },
+  ]) {
+    test(`AUT-1352 ${scenario.role} ${scenario.visible ? 'sees' : 'does not see'} the credit note action on a finalized invoice`, async ({ page }, testInfo) => {
+      await page.addInitScript((role) => {
+        window.localStorage.setItem('e2e-active-role', role);
+      }, scenario.role);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+        route.fulfill({ json: createMockInvoiceCreditContext() }),
+      );
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      const action = page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote });
+      if (scenario.visible) {
+        await expect(action).toBeVisible();
+      } else {
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(action).toHaveCount(0);
+      }
+      await testInfo.attach(`invoice-credit-note-action-${scenario.role.toLowerCase()}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('blocked: locked fiscal date returns actionable error on create', async ({ page }) => {
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
@@ -801,6 +831,7 @@ test.describe('Credit notes UI', () => {
     { name: 'ready', role: 'SALES', pdfGeneratedAt: '2026-09-21T10:00:00.000Z', pdfGenerationError: null },
     { name: 'failed', role: 'SALES', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
     { name: 'failed-admin', role: 'OWNER', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+    { name: 'failed-accounting', role: 'ACCOUNTING', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
   ]) {
     test(`AUT-1351 ${scenario.role} opens a finalized credit note with PDF ${scenario.name}`, async ({ page }, testInfo) => {
       await page.addInitScript((role) => {

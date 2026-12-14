@@ -28,10 +28,7 @@ import type {
 } from '../invoices/invoice-snapshot-v2.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import {
-  assertSiteReadAccess,
-  assertTenantAdmin,
-} from '../site/site.authorization.js';
+import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   allocateCreditLineAmounts,
@@ -47,7 +44,10 @@ import {
   parseCalendarDateInTimeZone,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
-import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
+import {
+  assertCreditNoteReadAccess,
+  assertCreditNoteWriteRole,
+} from './credit-note-read-access.js';
 import { parseCreditQuantity } from './credit-note-quantity.js';
 import { customerLabel } from '../search/providers/search-format.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
@@ -758,7 +758,7 @@ export class CreditNotesService {
   }
 
   private async assertCreditWriteAccess(tenantId: string, siteId: string) {
-    assertTenantAdmin(this.tenantContext);
+    assertCreditNoteWriteRole(this.tenantContext);
     await assertSiteReadAccess(
       this.prisma,
       this.tenantContext,

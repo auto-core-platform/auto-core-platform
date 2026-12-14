@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Access } from '@/access/access'
+import { can, type Access } from '@/access/access'
 import {
   useCancelFiscalReceipt,
   useInvoiceSettlement,
@@ -10,7 +10,6 @@ import type { ComponentProps } from 'react'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { canManageCreditNotes } from '@/lib/credit-note-quantity'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -252,7 +251,7 @@ function InvoiceSettlementActionsLoaded({
     data?.outstanding,
   )
 
-  const visibility = settlementVisibility(canManageCreditNotes(access), rksvMode, invoiceStatus)
+  const visibility = settlementVisibility(can(access, 'invoice.settlement.record'), rksvMode, invoiceStatus)
   if (visibility === 'hidden') return null
   if (visibility === 'fiscalOff') return <SettlementFiscalOffNotice />
 

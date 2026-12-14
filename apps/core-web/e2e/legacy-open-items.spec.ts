@@ -286,7 +286,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
       route.fulfill({
-        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', count: 1, overdue_count: 1, net_open_amount: '70.00' },
+        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', count: 2, overdue_count: 1, net_open_amount: '58.00' },
       }),
     )
     const orphan = { ...ITEMS[2], id: 'oi-5', customer_id: null, customer_name: 'Ohne Kunde' }
@@ -326,6 +326,19 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(rows.getByText('OLD-001')).toBeVisible()
     await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
     await attach(page, testInfo, 'legacy-open-items-back-keeps-filter-de-1280')
+
+    // AUT-1360: the customer badge is a keyboard-reachable link to the list filtered on this customer.
+    await page.goto(`/customers/${CUSTOMER_ID}`)
+    const badge = page.getByTestId('legacy-open-items-badge')
+    await expect(badge).toHaveAttribute('href', `/finance/legacy-open-items?customerId=${CUSTOMER_ID}`)
+    await expect(page.getByTestId('legacy-open-items-badge-detail')).toHaveText('2 Posten, davon 1 überfällig, Stand 01. Nov. 2026')
+    for (let i = 0; i < 120 && !(await badge.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(badge).toBeFocused()
+    await attach(page, testInfo, 'legacy-open-items-badge-link-focused-de-1280')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/finance/legacy-open-items\\?customerId=${CUSTOMER_ID}$`))
+    await expect(rows).toHaveCount(2)
+    await attach(page, testInfo, 'legacy-open-items-badge-opens-filtered-list-de-1280')
     expect(errors).toEqual([])
   })
 
