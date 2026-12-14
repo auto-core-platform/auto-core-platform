@@ -164,13 +164,7 @@ export class WorkshopBookingPackageService {
 
     const purpose = dto.purpose ?? WorkshopOrderPurpose.CUSTOMER_REPAIR;
     validateCreateOrderInput(dto, true);
-    await validateCreatePrerequisites(
-      this.prisma,
-      tenantId,
-      dto,
-      purpose,
-      true,
-    );
+    await validateCreatePrerequisites(this.prisma, tenantId, dto, purpose);
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       const order = await executeCreateOrder({

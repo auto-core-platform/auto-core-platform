@@ -10,6 +10,21 @@ type TextName = 'address_street' | 'address_zip' | 'address_city' | 'address_cou
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
 export const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
+/** The required marker class when the field is required, else nothing. */
+export function requiredLabelClass(required: boolean): string | undefined {
+  return required ? REQUIRED_LABEL_CLASS : undefined
+}
+
+/** Reason line under the disabled create/save button of the customer dialog. */
+export function CustomerBlockedReason({ reason }: { reason?: string }) {
+  if (!reason) return null
+  return (
+    <p id="customer-dialog-blocked-reason" className="text-xs text-destructive sm:text-right">
+      {reason}
+    </p>
+  )
+}
+
 function TextField({
   control,
   name,

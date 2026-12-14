@@ -136,6 +136,7 @@ for (const viewport of [
       await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
       await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
+      await fillRequiredAddress(page);
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).press('Enter');
 
       const dialog = page.getByRole('dialog');
@@ -165,6 +166,7 @@ for (const viewport of [
       await page.getByRole('combobox', { name: DE_CUSTOMERS.dialog.type }).click();
       await page.getByRole('option', { name: DE_CUSTOMERS.dialog.company }).click();
       await page.getByLabel(DE_CUSTOMERS.dialog.companyName).fill('Firma');
+      await fillRequiredAddress(page);
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
       await page.getByLabel(DE_CUSTOMERS.dialog.vatId).fill('123');
       await page.getByLabel(DE_CUSTOMERS.dialog.companyName).press('Enter');

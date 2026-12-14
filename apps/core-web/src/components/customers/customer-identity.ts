@@ -45,3 +45,8 @@ export function customerBlockedReason(
   if (missing.length === 0) return undefined
   return t('dialog.blockedReason', { fields: missing.map((field) => t(CUSTOMER_IDENTITY_LABEL_KEY[field])).join(', ') })
 }
+
+/** A private customer needs both names; a company has no person name. */
+export function isPersonNameRequired(type: string | undefined): boolean {
+  return type !== 'COMPANY'
+}

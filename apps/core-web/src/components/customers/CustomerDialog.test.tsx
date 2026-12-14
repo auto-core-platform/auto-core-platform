@@ -521,7 +521,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
 
     render(
       <MemoryRouter>
-        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: '123' }} />
+        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: '123', ...ADDRESS }} />
       </MemoryRouter>,
     )
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))

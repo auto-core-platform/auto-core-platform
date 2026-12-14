@@ -26,12 +26,12 @@ import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
 import { requiredIdentityRule } from './customer-name-rules'
-import { customerBlockedReason, missingCustomerIdentity } from './customer-identity'
+import { customerBlockedReason, isPersonNameRequired, missingCustomerIdentity } from './customer-identity'
 import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
 import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
-import { CustomerAddressFields, CustomerRequiredAddressFields, REQUIRED_LABEL_CLASS } from './CustomerAddressFields'
+import { CustomerAddressFields, CustomerBlockedReason, CustomerRequiredAddressFields, REQUIRED_LABEL_CLASS, requiredLabelClass } from './CustomerAddressFields'
 import { CustomerMoreDetails } from './CustomerMoreDetails'
 import { hasMoreDetails } from './customer-more-details'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
@@ -124,8 +124,8 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const blockLevel = form.watch('block_level')
     const missing = missingCustomerIdentity(form.watch())
     const blockedReason = customerBlockedReason(missing, t)
-    const personNameRequired = type !== 'COMPANY'
-    const personNameLabelClass = personNameRequired ? REQUIRED_LABEL_CLASS : undefined
+    const personNameRequired = isPersonNameRequired(type)
+    const personNameLabelClass = requiredLabelClass(personNameRequired)
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -305,11 +305,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         onCreateOnly={form.handleSubmit(onSubmit)}
                     />
                 </DialogFooter>
-                {blockedReason ? (
-                    <p id="customer-dialog-blocked-reason" className="text-xs text-destructive sm:text-right">
-                        {blockedReason}
-                    </p>
-                ) : null}
+                <CustomerBlockedReason reason={blockedReason} />
             </DialogContent>
         </Dialog>
     )
