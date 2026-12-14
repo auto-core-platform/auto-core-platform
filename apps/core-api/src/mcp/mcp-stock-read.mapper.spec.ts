@@ -86,3 +86,23 @@ describe('mcp-stock-read.mapper (AUT-428)', () => {
     expect(byItem.get('item-2')?.[0].location_id).toBe('bin-2');
   });
 });
+
+describe('mapInventoryStocksToBinLevels decimal availability (AUT-2552)', () => {
+  const row = (onHand: string, reserved: string) => ({
+    catalog_item_id: 'item-1',
+    location_id: 'bin-1',
+    quantity_on_hand: new Prisma.Decimal(onHand),
+    quantity_reserved: new Prisma.Decimal(reserved),
+    location: { name: 'Bin 1', code: 'B1' },
+  });
+
+  it('computes 0.3 - 0.1 without float drift', () => {
+    const levels = mapInventoryStocksToBinLevels([row('0.3', '0.1')]);
+    expect(levels.get('item-1')?.[0].quantity_available).toBe(0.2);
+  });
+
+  it('keeps 2.5 unchanged (no rounding below 3 decimals)', () => {
+    const levels = mapInventoryStocksToBinLevels([row('2.5', '0')]);
+    expect(levels.get('item-1')?.[0].quantity_available).toBe(2.5);
+  });
+});

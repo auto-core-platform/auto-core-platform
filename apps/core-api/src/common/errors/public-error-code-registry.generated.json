@@ -1,6 +1,10 @@
 {
   "version": 1,
   "codes": {
+    "ACCOUNTING_ACCOUNT_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
       "params": [
@@ -56,9 +60,23 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": {
+      "public": true,
+      "params": [
+        "conflictingEventId",
+        "conflictingType",
+        "conflictingAt"
+      ]
+    },
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []
+    },
+    "ATTENDANCE_EVENT_ALREADY_CORRECTED": {
+      "public": true,
+      "params": [
+        "replacementEventId"
+      ]
     },
     "ATTENDANCE_EVENT_NOT_FOUND": {
       "public": true,
@@ -68,7 +86,23 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_PARTNER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_SEQUENCE_INVALID": {
+      "public": true,
+      "params": [
+        "conflictingEventId",
+        "conflictingType",
+        "conflictingAt"
+      ]
+    },
+    "ATTENDANCE_SHIFT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_SHIFT_TOO_LONG": {
       "public": true,
       "params": []
     },
@@ -427,6 +461,10 @@
       "params": []
     },
     "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_CHECKLIST_INCOMPLETE": {
       "public": true,
       "params": []
     },
@@ -3034,6 +3072,10 @@
       "public": true,
       "params": []
     },
+    "REVENUE_GROUP_TAX_RATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "REVENUE_GROUP_VALIDATION_FAILED": {
       "public": true,
       "params": []
@@ -3400,6 +3442,12 @@
     "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
       "public": true,
       "params": []
+    },
+    "TASK_HAS_OPEN_PART_REQUEST": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
     },
     "TENANT_INACTIVE": {
       "public": true,
@@ -4081,6 +4129,10 @@
         "candidatePhone"
       ]
     },
+    "WORKSHOP_INVALID_CATALOG_ITEM": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_KPI_TARGET_INVALID": {
       "public": true,
       "params": []
@@ -4126,6 +4178,14 @@
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_NOT_STAGED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_REQUEST_NOT_OPEN": {
       "public": true,
       "params": []
     },
@@ -4220,9 +4280,19 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_TASK_CHANGED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_TASK_PARTS_INCOMPLETE": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
     },
     "ZERO_UNIT_PRICE": {
       "public": false,

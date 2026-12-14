@@ -20,6 +20,7 @@ interface E2eLine {
   unitPrice: number
   actualHours?: number
   partExecutionStatus?: 'PENDING_PICK' | 'CONSUMED'
+  blocksCompletion?: boolean
 }
 interface E2eTask {
   id: string
@@ -46,7 +47,7 @@ function buildOrder(options: { withOpenPart?: boolean; lastTaskDone?: boolean } 
       done: options.lastTaskDone ?? false,
       status: options.lastTaskDone ? 'DONE' : 'IN_PROGRESS',
       lineItems: options.withOpenPart
-        ? [{ id: 'l-1', type: 'PART', itemNo: 'BAT-12', description: 'Batterie 12 V', qty: 1, unitPrice: 120, partExecutionStatus: 'PENDING_PICK' }]
+        ? [{ id: 'l-1', type: 'PART', itemNo: 'BAT-12', description: 'Batterie 12 V', qty: 1, unitPrice: 120, partExecutionStatus: 'PENDING_PICK', blocksCompletion: true }]
         : [],
       mechanicNotes: '',
     },
@@ -148,7 +149,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
 
     const items = page.getByRole('alertdialog').getByTestId('finish-order-open-items')
     await expect(items.getByText('KVA KV-2026-0004 nicht freigegeben.')).toBeVisible()
-    await expect(items.getByText('1 Teil noch nicht entnommen.')).toBeVisible()
+    await expect(page.getByRole('alertdialog').getByTestId('part-blocker-l-1')).toContainText('Batterie 12 V')
     await testInfo.attach('aut-2026-finish-dialog-open-items-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

@@ -38,7 +38,7 @@ const vehicle = {
   model: 'Golf VII',
   year: 2018,
   plate: 'W-12345AB',
-  customer: { id: 'customer-1', first_name: 'Pilot', last_name: 'Customer', type: 'PRIVATE' },
+  customer: { id: 'customer-1', first_name: 'Pilot', last_name: 'Customer', type: 'PRIVATE', address_street: 'Teststraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
 }
 
 function serverOrder(id: string, orderNumber: string) {

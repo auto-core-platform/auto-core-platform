@@ -28,7 +28,9 @@ import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
   FinanceSettingsResponseDto,
   RevenueAnalyticsResponseDto,
+  RevenueGroupCreatedResponseDto,
   RevenueGroupResponseDto,
+  RevenueGroupTaxRatesResponseDto,
 } from './dto/finance-response.dto.js';
 
 @UseGuards(PermissionGuard)
@@ -78,8 +80,14 @@ export class FinanceController {
     return this.financeService.getRevenueGroups();
   }
 
+  @Get('revenue-groups/tax-rates')
+  @ApiOkResponse({ type: RevenueGroupTaxRatesResponseDto })
+  getRevenueGroupTaxRates() {
+    return this.financeService.getAllowedRevenueGroupTaxRates();
+  }
+
   @Post('revenue-groups')
-  @ApiCreatedResponse({ type: RevenueGroupResponseDto })
+  @ApiCreatedResponse({ type: RevenueGroupCreatedResponseDto })
   createRevenueGroup(@Body() data: CreateRevenueGroupDto) {
     return this.financeService.createRevenueGroup(data);
   }

@@ -229,7 +229,21 @@
       "cancel": {
         "title": "Stempelung stornieren",
         "submit": "Stornieren",
-        "success": "Stempelung storniert"
+        "success": "Stempelung storniert",
+        "withPartner": "{{first}} + {{second}} zusammen stornieren"
+      },
+      "openReplacement": "Neuen Eintrag öffnen",
+      "shift": {
+        "title": "Schicht nachtragen",
+        "from": "Kommen",
+        "to": "Gehen",
+        "submit": "Nachtragen",
+        "success": "Schicht nachgetragen",
+        "blocker": {
+          "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
+          "order": "Gehen muss nach Kommen liegen.",
+          "future": "Gehen liegt in der Zukunft."
+        }
       }
     },
     "addEntry": "Nachtragen",
@@ -300,7 +314,8 @@
         "incomplete": "Unvollständig"
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
-    }
+    },
+    "addShift": "Schicht nachtragen"
   },
   "punchBar": {
     "clockIn": "Kommen",
@@ -324,7 +339,9 @@
     "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
     "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
     "requestLeave": "+ Urlaub beantragen",
-    "status": { "REQUESTED": "Beantragt" },
+    "status": {
+      "REQUESTED": "Beantragt"
+    },
     "pending": {
       "title_one": "{{count}} offener Antrag",
       "title_other": "{{count}} offene Anträge",

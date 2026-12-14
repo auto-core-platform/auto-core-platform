@@ -334,6 +334,10 @@ export async function computeCustomerId(
       email,
       phone: dto.phone,
       type: 'PRIVATE',
+      address_street: (dto.addressStreet ?? '').trim(),
+      address_zip: (dto.addressZip ?? '').trim(),
+      address_city: (dto.addressCity ?? '').trim(),
+      address_country: dto.addressCountry?.trim() || 'AT',
     }),
   });
   return customer.id;

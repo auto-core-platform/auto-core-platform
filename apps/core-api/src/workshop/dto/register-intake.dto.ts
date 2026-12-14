@@ -5,6 +5,7 @@ import {
   ValidateIf,
   IsEmail,
   IsBoolean,
+  MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -79,6 +80,32 @@ export class RegisterIntakeDto {
   @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   lastName?: string;
+
+  /** AUT-2479: a new customer needs the full address, an existing one keeps its own. */
+  @ApiPropertyOptional()
+  @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  addressStreet?: string;
+
+  @ApiPropertyOptional()
+  @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  addressZip?: string;
+
+  @ApiPropertyOptional()
+  @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  addressCity?: string;
+
+  /** ISO 3166-1 alpha-2; empty means AT. */
+  @ApiPropertyOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || undefined : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  addressCountry?: string;
 
   // A form sends an empty field as ""; blank text means "not provided".
   @ApiPropertyOptional()

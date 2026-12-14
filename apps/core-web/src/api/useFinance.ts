@@ -10,6 +10,7 @@ export const financeKeys = {
     /** Settings with the number series and lock date of one legal entity (AUT-1651). */
     entitySettings: (legalEntityId: string | undefined) => [...financeKeys.settings(), legalEntityId ?? 'default'] as const,
     revenueGroups: () => [...financeKeys.all, 'revenue-groups'] as const,
+    revenueGroupTaxRates: () => [...financeKeys.revenueGroups(), 'tax-rates'] as const,
 }
 
 function financeSettingsUrl(legalEntityId: string | undefined) {
@@ -56,6 +57,19 @@ export function useRevenueGroups(options: { enabled?: boolean } = {}) {
             const response = await fetchWithAuth('/api/finance/revenue-groups')
             if (!response.ok) throw new Error('Failed to fetch revenue groups')
             return response.json()
+        },
+    })
+}
+
+/** VAT rates a new revenue group may use for this tenant; undefined until loaded (fetched only while the dialog is open). */
+export function useRevenueGroupTaxRates(options: { enabled?: boolean } = {}) {
+    return useQuery<number[]>({
+        enabled: options.enabled ?? true,
+        queryKey: financeKeys.revenueGroupTaxRates(),
+        queryFn: async () => {
+            const response = await fetchWithAuth('/api/finance/revenue-groups/tax-rates')
+            if (!response.ok) throw new Error('Failed to fetch revenue group tax rates')
+            return ((await response.json()) as { allowed_tax_rates: number[] }).allowed_tax_rates
         },
     })
 }

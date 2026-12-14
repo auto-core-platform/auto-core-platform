@@ -56,7 +56,7 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     await expect(match.getByRole('button', { name: copy.match.createNew })).toBeInViewport({ ratio: 1 })
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('customerId')
-    await expect(dialog.getByPlaceholder(copy.firstName, { exact: true })).toHaveValue('Susanne')
+    await expect(dialog.getByLabel(copy.firstName, { exact: true })).toHaveValue('Susanne')
     await expect(dialog.getByPlaceholder(copy.phone, { exact: true })).toHaveValue('0699 1111111')
     expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
     await testInfo.attach('quick-register-email-match-de-375', {

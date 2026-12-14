@@ -1,0 +1,221 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
+
+/**
+ * AUT-2404 / AUT-2506: a task with open parts cannot be completed. The finish dialog offers no "Fertigmelden" while a
+ * part blocks, names each part with its next step (pick, issue, cancel the request), and the order line carries the
+ * same actions. The API is mocked; the server gate (409 codes, issue, cancel, audit) is covered by the core-api specs.
+ */
+
+const ORDER_ID = 'order-aut-2404'
+const TASK_PATCH = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1(\\?.*)?$`)
+const ISSUE_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items/l-1/issue$`)
+const CANCEL_POST = /\/api\/workshop\/part-requests\/l-1\/cancel$/
+const checkboxName = 'Aufgabe „Bremsen vorne“ als erledigt markieren'
+
+type PartState = 'PENDING_PICK' | 'STAGED' | 'REQUESTED' | 'CONSUMED' | 'CANCELLED'
+
+function partLine(state: PartState) {
+  const blocks = state === 'PENDING_PICK' || state === 'STAGED' || state === 'REQUESTED'
+  return {
+    id: 'l-1',
+    type: 'PART' as const,
+    itemNo: state === 'REQUESTED' ? '' : 'BP-1014-ZF',
+    description: state === 'REQUESTED' ? 'Wischerblatt' : 'Bremsbelag vorne',
+    qty: 2,
+    unitPrice: 48,
+    catalogItemId: state === 'REQUESTED' ? null : 'cat-1',
+    partExecutionStatus: state,
+    blocksCompletion: blocks,
+  }
+}
+
+function buildOrder(state: PartState, options: { otherTaskOpen?: boolean; finished?: boolean } = {}) {
+  const tasks = [
+    ...(options.otherTaskOpen
+      ? [{ id: 'TASK-0', title: 'Ölwechsel', done: false, status: 'IN_PROGRESS' as const, lineItems: [], mechanicNotes: '' }]
+      : []),
+    {
+      id: 'TASK-1',
+      title: 'Bremsen vorne',
+      done: options.finished ?? false,
+      status: options.finished ? ('DONE' as const) : ('IN_PROGRESS' as const),
+      lineItems: [partLine(state)],
+      mechanicNotes: '',
+    },
+  ]
+  return { ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0059', status: 'IN_PROGRESS' }), tasks }
+}
+
+async function mockOrder(page: Page, start: PartState, options: { otherTaskOpen?: boolean } = {}) {
+  const calls = { patches: [] as unknown[], issues: 0, cancels: 0 }
+  let state = start
+  let finished = false
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+    route.fulfill(json(buildOrder(state, { ...options, finished }))),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/communications`), (route) => route.fulfill(json({ data: [] })))
+  await page.route(ISSUE_POST, async (route) => {
+    calls.issues += 1
+    state = 'CONSUMED'
+    await route.fulfill(json({ id: 'l-1' }))
+  })
+  await page.route(CANCEL_POST, async (route) => {
+    calls.cancels += 1
+    state = 'CANCELLED'
+    await route.fulfill(json({ id: 'l-1' }))
+  })
+  await page.route(TASK_PATCH, async (route) => {
+    calls.patches.push(route.request().postDataJSON())
+    finished = true
+    await route.fulfill(json(buildOrder(state, { ...options, finished: true })))
+  })
+  return calls
+}
+
+/** Page errors and failed requests of the flow's own endpoints (unmocked side endpoints answer 502 in this setup). */
+function watchFlowErrors(page: Page) {
+  const problems: string[] = []
+  const flowUrl = new RegExp(`/api/workshop/(orders/${ORDER_ID}(/(tasks|estimates)[^ ]*)?(\\?.*)?$|part-requests)`)
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => {
+    if (flowUrl.test(request.url())) problems.push(`requestfailed: ${request.url()}`)
+  })
+  page.on('response', (response) => {
+    if (flowUrl.test(response.url()) && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
+  })
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('502')) problems.push(`console: ${message.text()}`)
+  })
+  return problems
+}
+
+async function openOrder(page: Page) {
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+  await expect(page.getByRole('checkbox', { name: checkboxName })).toBeVisible()
+}
+
+for (const viewport of [
+  { name: '1280', width: 1280, height: 800 },
+  { name: '375', width: 375, height: 812 },
+]) {
+  test.describe(`Workshop order: open parts block completion (AUT-2404, ${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+    test('WHEN a part is not picked THEN "Fertigmelden" is disabled with the reason below it and a link to picking', async ({ page }, testInfo) => {
+      const calls = await mockOrder(page, 'PENDING_PICK')
+      const problems = watchFlowErrors(page)
+      await openOrder(page)
+
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      const confirm = dialog.getByRole('button', { name: 'Fertigmelden' })
+      await expect(confirm).toBeDisabled()
+      await expect(dialog.getByTestId('finish-order-blocked-reason')).toHaveText('Erst Teile entnehmen oder Anforderung stornieren.')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Nicht kommissioniert: BP-1014-ZF Bremsbelag vorne × 2')
+      await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toHaveAttribute('href', '/workshop/pick-list')
+      const targetHeight = (await dialog.getByRole('link', { name: 'Kommissionieren' }).boundingBox())!.height
+      expect(targetHeight).toBeGreaterThanOrEqual(44)
+      // Anti-criterion: the button is never clickable when the server would refuse, so no PATCH goes out.
+      await confirm.click({ force: true }).catch(() => undefined)
+      expect(calls.patches).toHaveLength(0)
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-2404-finish-blocked-pending-pick-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a staged part is issued from the dialog THEN "Fertigmelden" becomes possible and DONE is sent without a 409', async ({ page }, testInfo) => {
+      const calls = await mockOrder(page, 'STAGED')
+      const problems = watchFlowErrors(page)
+      await openOrder(page)
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Bereitgelegt, nicht entnommen')
+      await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
+      await dialog.getByRole('button', { name: /^Entnehmen:/ }).click()
+
+      await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeEnabled()
+      await expect(dialog.getByTestId('part-blocker-list')).toHaveCount(0)
+      expect(calls.issues).toBe(1)
+      await testInfo.attach(`aut-2404-finish-issued-enabled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: 'Fertigmelden' }).click()
+      await expect.poll(() => calls.patches.length).toBe(1)
+      expect(calls.patches[0]).toMatchObject({ status: 'DONE' })
+      expect(problems).toEqual([])
+    })
+
+    test('WHEN an open free-text request is cancelled from the dialog THEN the task can be finished', async ({ page }, testInfo) => {
+      const calls = await mockOrder(page, 'REQUESTED')
+      const problems = watchFlowErrors(page)
+      await openOrder(page)
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Anforderung offen: Wischerblatt × 2')
+      await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
+      await testInfo.attach(`aut-2404-finish-blocked-request-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: /^Anforderung stornieren:/ }).click()
+
+      await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeEnabled()
+      expect(calls.cancels).toBe(1)
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-2404-finish-request-cancelled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a task that is not the last one has an open part THEN a dialog names it instead of a bare conflict toast', async ({ page }, testInfo) => {
+      const calls = await mockOrder(page, 'PENDING_PICK', { otherTaskOpen: true })
+      const problems = watchFlowErrors(page)
+      await openOrder(page)
+
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByTestId('task-parts-blocked-dialog')
+      await expect(dialog.getByRole('heading', { name: 'Aufgabe nicht abschließbar' })).toBeVisible()
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('BP-1014-ZF Bremsbelag vorne × 2')
+      await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toBeVisible()
+      await expect(page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.')).toHaveCount(0)
+      expect(calls.patches).toHaveLength(0)
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-2404-task-parts-blocked-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}
+
+test.describe('Workshop order line: part actions (AUT-2404)', () => {
+  test('WHEN a staged part is shown in the order THEN the line offers "Entnehmen" and issuing clears the blocker', async ({ page }, testInfo) => {
+    const calls = await mockOrder(page, 'STAGED')
+    const problems = watchFlowErrors(page)
+    await openOrder(page)
+    await page.getByText('Bremsen vorne', { exact: true }).first().click()
+
+    const row = page.getByTestId('part-blocker-l-1')
+    await expect(row).toContainText('Bereitgelegt, nicht entnommen')
+    await row.getByRole('button', { name: /^Entnehmen:/ }).click()
+
+    await expect(row).toHaveCount(0)
+    expect(calls.issues).toBe(1)
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-2404-order-line-issued-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a free-text request is open THEN the line offers "Anforderung stornieren"', async ({ page }, testInfo) => {
+    const calls = await mockOrder(page, 'REQUESTED')
+    const problems = watchFlowErrors(page)
+    await openOrder(page)
+    await page.getByText('Bremsen vorne', { exact: true }).first().click()
+
+    const row = page.getByTestId('part-blocker-l-1')
+    await expect(row).toContainText('Anforderung offen: Wischerblatt × 2')
+    await testInfo.attach('aut-2404-order-line-request-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await row.getByRole('button', { name: /^Anforderung stornieren:/ }).click()
+
+    await expect(row).toHaveCount(0)
+    expect(calls.cancels).toBe(1)
+    expect(problems).toEqual([])
+  })
+})

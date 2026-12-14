@@ -11,6 +11,8 @@ export type InspectionChecklistData = {
     label_snapshot: string;
     passed: boolean | null;
     notes: string | null;
+    /** Template flag; a required item without a verdict is marked and reported. */
+    is_required?: boolean;
   }>;
 };
 
@@ -19,10 +21,14 @@ export type InspectionChecklistViewLabels = {
   description?: string;
   passButton: string;
   failButton: string;
+  /** Bulk action label; the bulk button renders only when this and onPassAll are set. */
+  passAllButton?: string;
   passAriaLabel: (itemLabel: string) => string;
   failAriaLabel: (itemLabel: string) => string;
   noteAriaLabel: (itemLabel: string) => string;
   notePlaceholder?: string;
+  /** Inline reason shown on a required item that still has no verdict. */
+  requiredError?: string;
 };
 
 type Props = {
@@ -33,6 +39,8 @@ type Props = {
   /** When true, pass/fail and note controls meet the 44px tablet touch target. */
   touchFriendly?: boolean;
   labels?: InspectionChecklistViewLabels;
+  /** Sets every item without a verdict to OK; items already marked Mangel stay untouched. */
+  onPassAll?: (itemIds: string[]) => Promise<void>;
   onSave: (
     itemId: string,
     values: { passed?: boolean; notes?: string },
@@ -52,6 +60,30 @@ type InspectionItemRowProps = {
   onSave: (values: { passed?: boolean; notes?: string }) => Promise<void>;
 };
 
+function isMissingVerdict(item: InspectionItem, readOnly: boolean, requiredError?: string) {
+  return Boolean(requiredError) && !readOnly && item.is_required === true && item.passed === null;
+}
+
+function ItemLabel({ label, error }: { label: string; error?: string }) {
+  return (
+    <div>
+      <span className="text-sm">
+        {label}
+        {error && (
+          <span className="text-destructive" aria-hidden="true">
+            {" *"}
+          </span>
+        )}
+      </span>
+      {error && (
+        <p className="text-xs text-destructive" data-testid="check-in-item-required-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function InspectionItemRow({
   item,
   draftNotes,
@@ -67,10 +99,11 @@ function InspectionItemRow({
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
   const savedNotes = item.notes ?? "";
+  const missingVerdict = isMissingVerdict(item, readOnly, labels.requiredError);
 
   return (
     <li className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
-      <span className="text-sm">{item.label_snapshot}</span>
+      <ItemLabel label={item.label_snapshot} error={missingVerdict ? labels.requiredError : undefined} />
       <div className="flex gap-2">
         <Button
           type="button"
@@ -115,6 +148,7 @@ export function WorkshopTaskInspectionChecklistView({
   saving = false,
   touchFriendly = false,
   labels,
+  onPassAll,
   onSave,
 }: Props) {
   const { t } = useTranslation("workshop");
@@ -138,6 +172,7 @@ export function WorkshopTaskInspectionChecklistView({
   );
 
   const resolvedLabels = labels ?? defaultLabels;
+  const unsetIds = checklist.items.filter((item) => item.passed === null).map((item) => item.id);
 
   return (
     <section
@@ -150,6 +185,17 @@ export function WorkshopTaskInspectionChecklistView({
           <p className="text-xs text-muted-foreground">{resolvedLabels.description}</p>
         ) : null}
       </div>
+      {onPassAll && resolvedLabels.passAllButton && !readOnly && unsetIds.length > 0 ? (
+        <Button
+          type="button"
+          variant="outline"
+          className={touchFriendly ? "min-h-11" : undefined}
+          disabled={saving}
+          onClick={() => void onPassAll(unsetIds)}
+        >
+          {resolvedLabels.passAllButton}
+        </Button>
+      ) : null}
       <ul className="space-y-2">
         {checklist.items.map((item) => (
           <InspectionItemRow

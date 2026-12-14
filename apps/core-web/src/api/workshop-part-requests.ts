@@ -6,15 +6,18 @@ import { fetchWithAuth } from './client'
 import { workshopKeys } from './workshop'
 
 const PART_REQUESTS_API = '/api/workshop/part-requests'
-const partRequestsKey = () => [...workshopKeys.all, 'part-requests'] as const
+const partRequestsKey = (status: PartRequestFilter = 'open') => [...workshopKeys.partRequests(), status] as const
+
+/** `cancelled` lists the requests cancelled within the last 7 days (AUT-2506). */
+export type PartRequestFilter = 'open' | 'cancelled'
 
 /** Open part requests without a catalog article, for parts staff (AUT-2048). */
-export function useWorkshopPartRequests(enabled = true) {
+export function useWorkshopPartRequests(enabled = true, status: PartRequestFilter = 'open') {
   return useQuery<WorkshopPartRequest[]>({
-    queryKey: partRequestsKey(),
+    queryKey: partRequestsKey(status),
     enabled,
     queryFn: async () => {
-      const response = await fetchWithAuth(PART_REQUESTS_API)
+      const response = await fetchWithAuth(status === 'open' ? PART_REQUESTS_API : `${PART_REQUESTS_API}?status=${status}`)
       if (!response.ok) {
         throw await parseHttpError(response, i18n.t('workshop:pick.requests.loadFailed'))
       }
@@ -40,7 +43,7 @@ export const useAssignWorkshopPartRequest = () => {
       return response.json()
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: partRequestsKey() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },

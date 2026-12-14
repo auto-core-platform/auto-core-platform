@@ -12,7 +12,7 @@ export const ANNAHME_CHECK_TEMPLATE_TITLE =
   loadSeedMasterCopy('de').annahme.title;
 export const ANNAHME_CHECK_TEMPLATE_VERSION = 1;
 
-const ANNAHME_ITEM_CODES = [
+export const ANNAHME_ITEM_CODES = [
   'KEYS_COMPLETE',
   'SERVICE_BOOK',
   'REGISTRATION_DOC',
@@ -67,7 +67,7 @@ export async function seedAnnahmeCheckInspectionTemplate(
           label: copy.annahme.items[code],
           response_type: 'PASS_FAIL',
           sort_order: index + 1,
-          is_required: false,
+          is_required: true,
           is_active: true,
         },
       }),

@@ -229,7 +229,21 @@
       "cancel": {
         "title": "Cancel time entry",
         "submit": "Cancel entry",
-        "success": "Entry cancelled"
+        "success": "Entry cancelled",
+        "withPartner": "Cancel {{first}} + {{second}} together"
+      },
+      "openReplacement": "Open new entry",
+      "shift": {
+        "title": "Add shift",
+        "from": "Clock in",
+        "to": "Clock out",
+        "submit": "Add",
+        "success": "Shift added",
+        "blocker": {
+          "fillAll": "Fill in date, clock in, clock out and note.",
+          "order": "Clock out must be after clock in.",
+          "future": "Clock out is in the future."
+        }
       }
     },
     "addEntry": "Add entry",
@@ -300,7 +314,8 @@
         "incomplete": "Incomplete"
       },
       "unknownEmployee": "Former employee"
-    }
+    },
+    "addShift": "Add shift"
   },
   "punchBar": {
     "clockIn": "Come to work",
@@ -324,7 +339,9 @@
     "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
     "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
     "requestLeave": "+ Request leave",
-    "status": { "REQUESTED": "Requested" },
+    "status": {
+      "REQUESTED": "Requested"
+    },
     "pending": {
       "title_one": "{{count}} open request",
       "title_other": "{{count}} open requests",

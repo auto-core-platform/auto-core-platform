@@ -303,6 +303,46 @@ describe('mechanic-task-transitions', () => {
     });
   });
 
+  describe('completeLaborAndTask open part request (AUT-2506)', () => {
+    it('throws TASK_HAS_OPEN_PART_REQUEST for an open free-text request', async () => {
+      const mockTx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopTaskLineItem: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'li-9',
+              item_no: '',
+              description: 'Wischerblatt',
+              quantity: '1.000',
+              catalog_item_id: null,
+              part_execution_status: 'REQUESTED',
+            },
+          ]),
+        },
+        partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as Prisma.TransactionClient;
+
+      await expect(
+        completeLaborAndTask(
+          mockTx,
+          { completeStockPrep: jest.fn() } as unknown as VehicleLedgerService,
+          mockStore,
+          {
+            tenantId,
+            siteId: 'site-1',
+            taskId,
+            orderId: 'order-1',
+            openEntryId: null,
+            allOtherTasksDone: false,
+          },
+        ),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'TASK_HAS_OPEN_PART_REQUEST', parts: 'Wischerblatt ×1' },
+      });
+    });
+  });
+
   describe('completeLaborAndTask', () => {
     it('closes labor entry if open and marks task DONE', async () => {
       const mockTx = {

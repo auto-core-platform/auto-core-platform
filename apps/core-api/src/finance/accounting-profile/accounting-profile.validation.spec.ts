@@ -134,6 +134,36 @@ describe('accounting-profile.validation', () => {
     });
   });
 
+  it.each(['abc', 'ABC%_', '40-10', '1234567890'])(
+    'rejects mapping rule account %s with ACCOUNTING_ACCOUNT_NUMBER_INVALID',
+    (revenueAccount) => {
+      const act = () =>
+        validateAccountingProfilePatch(
+          {
+            mappingRules: [
+              {
+                sourceCategoryKey: 'revenue_group:1',
+                sourceCategoryLabel: 'Parts',
+                taxMode: 'STANDARD',
+                taxRate: '20',
+                revenueAccount,
+                taxTreatment: 'automatic',
+              },
+            ],
+          },
+          deContext,
+        );
+      expect(act).toThrow(BadRequestException);
+      try {
+        act();
+      } catch (error) {
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'ACCOUNTING_ACCOUNT_NUMBER_INVALID',
+        });
+      }
+    },
+  );
+
   it('rejects manual_bu without buKey', () => {
     expect(() =>
       validateAccountingProfilePatch(
