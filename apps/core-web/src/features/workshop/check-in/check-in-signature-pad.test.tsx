@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { I18nextProvider } from 'react-i18next'
@@ -35,25 +35,33 @@ describe('CheckInSignaturePad', () => {
   })
 
   // AUT-2438 regression: no developer placeholder in any locale; one short confirmation line.
-  it.each(['de', 'en'] as const)('shows the %s confirmation line without placeholder text', async (lng) => {
-    await i18n.changeLanguage(lng)
-    const { container } = render(
-      <I18nextProvider i18n={i18n}>
-        <CheckInSignaturePad
-          readOnly={false}
-          signedByName=""
-          onSignedByNameChange={vi.fn()}
-          acknowledged={false}
-          onAcknowledgedChange={vi.fn()}
-          padRef={createRef<CheckInSignaturePadHandle | null>()}
-        />
-      </I18nextProvider>,
-    )
-    const label = i18n.t('checkIn.review.signatureAcknowledgementLabel', { ns: 'workshop', lng })
-    expect(screen.getByText(label)).toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/TODO\(|Platzhalter|placeholder/i)
-    expect(label.split(/[.!?]\s/).length).toBeLessThanOrEqual(2)
-    await i18n.changeLanguage('de')
+  describe.each(['de', 'en'] as const)('%s locale', (lng) => {
+    beforeEach(async () => {
+      await i18n.changeLanguage(lng)
+    })
+    afterEach(async () => {
+      await i18n.changeLanguage('de')
+    })
+
+    it('shows the confirmation line without placeholder text', () => {
+      renderPad()
+      const label = i18n.t('checkIn.review.signatureAcknowledgementLabel', { ns: 'workshop', lng })
+      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(document.body.textContent).not.toMatch(/TODO\(|Platzhalter|placeholder/i)
+      expect(label.split(/[.!?]\s/).length).toBeLessThanOrEqual(2)
+    })
+
+    it('gives the checkbox a short, non-empty accessible name', () => {
+      renderPad()
+      const aria = i18n.t('checkIn.review.signatureAcknowledgementAria', { ns: 'workshop', lng })
+      const label = i18n.t('checkIn.review.signatureAcknowledgementLabel', { ns: 'workshop', lng })
+      const checkbox = screen.getByRole('checkbox', { name: aria })
+      const name = checkbox.getAttribute('aria-label') ?? ''
+      expect(name).toBe(aria)
+      expect(name.length).toBeGreaterThan(0)
+      expect(name.length).toBeLessThanOrEqual(40)
+      expect(name).not.toBe(label)
+    })
   })
 
   // Regression: the pad followed the dark theme while the ink is dark, so the customer saw no ink.
