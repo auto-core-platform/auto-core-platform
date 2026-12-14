@@ -11,6 +11,8 @@ export type InspectionChecklistData = {
     label_snapshot: string;
     passed: boolean | null;
     notes: string | null;
+    /** Template flag; a required item without a verdict is marked and reported. */
+    is_required?: boolean;
   }>;
 };
 
@@ -25,6 +27,8 @@ export type InspectionChecklistViewLabels = {
   failAriaLabel: (itemLabel: string) => string;
   noteAriaLabel: (itemLabel: string) => string;
   notePlaceholder?: string;
+  /** Inline reason shown on a required item that still has no verdict. */
+  requiredError?: string;
 };
 
 type Props = {
@@ -71,10 +75,26 @@ function InspectionItemRow({
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
   const savedNotes = item.notes ?? "";
+  const missingVerdict =
+    Boolean(labels.requiredError) && !readOnly && item.is_required === true && item.passed === null;
 
   return (
     <li className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
-      <span className="text-sm">{item.label_snapshot}</span>
+      <div>
+        <span className="text-sm">
+          {item.label_snapshot}
+          {missingVerdict && (
+            <span className="text-destructive" aria-hidden="true">
+              {" *"}
+            </span>
+          )}
+        </span>
+        {missingVerdict && (
+          <p className="text-xs text-destructive" data-testid="check-in-item-required-error">
+            {labels.requiredError}
+          </p>
+        )}
+      </div>
       <div className="flex gap-2">
         <Button
           type="button"

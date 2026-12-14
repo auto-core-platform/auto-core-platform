@@ -49037,6 +49037,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_required": {
+            "type": "boolean",
+            "description": "Template flag: a required item needs an OK/Mangel verdict before the check-in can complete."
+          },
           "unit": {
             "type": "string",
             "nullable": true
@@ -49047,6 +49051,7 @@
           "label_snapshot",
           "passed",
           "notes",
+          "is_required",
           "unit"
         ]
       },

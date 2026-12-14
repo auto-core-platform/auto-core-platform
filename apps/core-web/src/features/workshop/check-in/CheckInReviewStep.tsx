@@ -4,10 +4,11 @@ import type {
   WorkshopCheckIn,
   WorkshopCheckInMedia,
 } from '@/api/workshop-check-in'
-import { WorkshopCheckInInspectionChecklist } from './WorkshopCheckInInspectionChecklist'
+import { CheckInChecklistSummary } from './CheckInChecklistSummary'
 import { CheckInSignatureSlot } from './CheckInSignatureSlot'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { CheckInMissingField } from './check-in-complete-blocker'
 import type { CheckInZoneId } from './check-in-zones'
 import type { RefObject } from 'react'
 
@@ -27,6 +28,8 @@ type Props = {
   onSignatureCanvasClear?: () => void
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
+  onInkChange?: (hasInk: boolean) => void
+  missing: CheckInMissingField[]
 }
 
 export function CheckInReviewStep({
@@ -45,6 +48,8 @@ export function CheckInReviewStep({
   onSignatureCanvasClear,
   media,
   localPreviewUrls,
+  onInkChange,
+  missing,
 }: Props) {
   const { t } = useTranslation('workshop')
 
@@ -132,7 +137,7 @@ export function CheckInReviewStep({
         )}
       </section>
 
-      <WorkshopCheckInInspectionChecklist orderId={orderId} />
+      <CheckInChecklistSummary orderId={orderId} />
       <CheckInSignatureSlot
         readOnly={readOnly}
         signedByName={signedByName}
@@ -142,6 +147,16 @@ export function CheckInReviewStep({
         padRef={signaturePadRef}
         signaturePreviewUrl={signaturePreviewUrl}
         onSignatureCanvasClear={onSignatureCanvasClear}
+        onInkChange={onInkChange}
+        missing={
+          readOnly
+            ? undefined
+            : {
+                acknowledged: missing.includes('acknowledged'),
+                name: missing.includes('name'),
+                signature: missing.includes('signature'),
+              }
+        }
       />
     </div>
   )

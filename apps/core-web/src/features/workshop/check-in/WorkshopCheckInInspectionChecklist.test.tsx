@@ -8,7 +8,7 @@ const mutateAsync = vi.fn()
 const refetchRecord = vi.fn()
 const refetchInspection = vi.fn()
 const toastError = vi.fn()
-let items: Array<{ id: string; label_snapshot: string; passed: boolean | null; notes: string | null }> = []
+let items: Array<{ id: string; label_snapshot: string; passed: boolean | null; notes: string | null; is_required?: boolean }> = []
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -146,5 +146,19 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
       renderChecklist()
       expect(screen.queryByRole('button', { name: 'checkIn.inspection.passAll' })).toBeNull()
     })
+  })
+})
+
+describe('WorkshopCheckInInspectionChecklist required items', () => {
+  it('marks only required items without a verdict, inline at the item', () => {
+    items = [
+      { id: 'a', label_snapshot: 'Warnweste', passed: null, notes: null, is_required: true },
+      { id: 'b', label_snapshot: 'Radio', passed: null, notes: null, is_required: false },
+      { id: 'c', label_snapshot: 'Reserverad', passed: false, notes: null, is_required: true },
+    ]
+    renderChecklist()
+    const errors = screen.getAllByTestId('check-in-item-required-error')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toHaveTextContent('checkIn.inspection.requiredError')
   })
 })

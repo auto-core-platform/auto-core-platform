@@ -14858,6 +14858,8 @@ export interface components {
             label_snapshot: string;
             passed: boolean | null;
             notes: string | null;
+            /** @description Template flag: a required item needs an OK/Mangel verdict before the check-in can complete. */
+            is_required: boolean;
             unit: string | null;
         };
         WorkshopInspectionResponseDto: {

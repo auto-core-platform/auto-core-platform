@@ -38,6 +38,7 @@ export function WorkshopCheckInInspectionChecklist({ orderId, onRevisionConflict
       passAriaLabel: (label) => t('checkIn.inspection.passAria', { label }),
       failAriaLabel: (label) => t('checkIn.inspection.failAria', { label }),
       noteAriaLabel: (label) => t('checkIn.inspection.noteFor', { label }),
+      requiredError: t('checkIn.inspection.requiredError'),
     }),
     [t],
   )

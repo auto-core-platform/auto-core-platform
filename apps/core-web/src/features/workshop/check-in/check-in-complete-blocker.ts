@@ -22,3 +22,27 @@ export function checkInCompleteBlocker(input: {
   }
   return null
 }
+
+export type CheckInMissingField =
+  | 'checklist'
+  | 'vehicle'
+  | 'acknowledged'
+  | 'name'
+  | 'signature'
+
+/** Every required entry still missing, so each field can show its own reason inline. */
+export function checkInMissingFields(input: {
+  draft: CheckInDraftSnapshot
+  requiredChecksOpen: number
+  acknowledged: boolean
+  signedByName: string
+  hasSignature: boolean
+}): CheckInMissingField[] {
+  const missing: CheckInMissingField[] = []
+  if (input.requiredChecksOpen > 0) missing.push('checklist')
+  if (!hasVehicleValues(input.draft)) missing.push('vehicle')
+  if (!input.acknowledged) missing.push('acknowledged')
+  if (!input.signedByName.trim()) missing.push('name')
+  if (!input.hasSignature) missing.push('signature')
+  return missing
+}

@@ -67,7 +67,7 @@ export async function seedAnnahmeCheckInspectionTemplate(
           label: copy.annahme.items[code],
           response_type: 'PASS_FAIL',
           sort_order: index + 1,
-          is_required: false,
+          is_required: true,
           is_active: true,
         },
       }),

@@ -6,7 +6,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 const ORDER_ID = 'ws-check-in-all-ok-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000002481'
 
-type Item = { id: string; label_snapshot: string; passed: boolean | null; notes: string | null }
+type Item = { id: string; label_snapshot: string; passed: boolean | null; notes: string | null; is_required: boolean }
 type Patch = { items: Array<{ id: string; passed?: boolean }> }
 
 const CASES = [
@@ -68,7 +68,7 @@ async function mockCheckIn(page: Page, items: Item[]) {
 }
 
 const makeItems = (initial: Array<boolean | null>): Item[] =>
-  initial.map((passed, index) => ({ id: `item-${index + 1}`, label_snapshot: `Punkt ${index + 1}`, passed, notes: null }))
+  initial.map((passed, index) => ({ id: `item-${index + 1}`, label_snapshot: `Punkt ${index + 1}`, passed, notes: null, is_required: true }))
 
 for (const width of [375, 1280]) {
   test.describe(`AUT-2481: Alle OK at ${width}px`, () => {
@@ -97,6 +97,35 @@ for (const width of [375, 1280]) {
         })
       })
     }
+
+    test('Weiter stays disabled with a visible reason until every required check is set, step 3 recaps only Mängel', async ({ page }, testInfo) => {
+      const items = makeItems([false, ...Array<boolean | null>(7).fill(null)])
+      await mockCheckIn(page, items)
+      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+      const next = page.getByTestId('check-in-next')
+      await expect(next).toBeDisabled()
+      await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(7)
+
+      await page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true }).click()
+      await expect(next).toBeEnabled()
+      await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
+      await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(0)
+
+      await next.click()
+      await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
+      await next.click()
+      await expect(page.getByTestId('check-in-step-review')).toBeVisible()
+      // Anti-criterion: step 3 never repeats the editable rows, only deviations.
+      await expect(page.getByTestId('check-in-checklist-summary-defects')).toContainText('Punkt 1')
+      await expect(page.getByTestId('check-in-checklist-summary')).not.toContainText('Punkt 2')
+      await expect(page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true })).toHaveCount(0)
+      await testInfo.attach(`check-in-review-summary-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
 
     test('single item can be switched to Mangel after Alle OK', async ({ page }, testInfo) => {
       const items = makeItems(Array<boolean | null>(8).fill(null))

@@ -2594,6 +2594,7 @@
     },
     "actions": {
       "next": "Next",
+      "nextBlockedChecklist": "Set every check to OK or Issue to continue ({{count}} open).",
       "back": "Back",
       "exit": "Back to order",
       "backToOrder": "Go to order",
@@ -2615,10 +2616,23 @@
     },
     "complete": {
       "action": "Complete check-in",
+      "missing": "Still missing: {{fields}}",
+      "fields": {
+        "checklist": "checks",
+        "vehicle": "odometer and fuel level",
+        "acknowledged": "acknowledgement",
+        "name": "name",
+        "signature": "signature"
+      },
       "pending": "Completing…",
       "success": "Check-in completed"
     },
     "review": {
+      "errors": {
+        "acknowledged": "Please confirm.",
+        "name": "Please enter a name.",
+        "signature": "Please sign."
+      },
       "markerPhotosAria": "Photos linked to this damage marker",
       "markerPhotoAlt": "Damage photo",
       "markerPhotoAttached": "Photo attached",
@@ -2647,6 +2661,7 @@
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
       "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
+      "CHECK_IN_CHECKLIST_INCOMPLETE": "Mark every check as OK or Issue before completing.",
       "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media."
     },
     "inspection": {
@@ -2659,7 +2674,13 @@
       "passAria": "OK: {{label}}",
       "failAria": "Issue: {{label}}",
       "loadError": "Could not load the intake checklist.",
-      "saveError": "Could not save the intake checklist."
+      "saveError": "Could not save the intake checklist.",
+      "requiredError": "Choose OK or Issue",
+      "summary": {
+        "aria": "Intake checklist summary",
+        "okCount": "{{ok}} of {{total}} OK",
+        "unchecked": "{{count}} not checked"
+      }
     }
   },
   "publicEstimateApproval": {

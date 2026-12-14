@@ -5,7 +5,11 @@ import type {
 import type { WorkshopInspectionResponseDto } from './dto/workshop-inspection-response.dto.js';
 
 type InspectionWithItems = WorkshopInspection & {
-  items: WorkshopInspectionItem[];
+  items: Array<
+    WorkshopInspectionItem & {
+      inspection_template_item?: { is_required: boolean } | null;
+    }
+  >;
 };
 
 export function toWorkshopInspectionResponse(
@@ -19,6 +23,7 @@ export function toWorkshopInspectionResponse(
       label_snapshot: item.label_snapshot,
       passed: item.passed,
       notes: item.notes,
+      is_required: item.inspection_template_item?.is_required ?? false,
       unit: item.unit,
     })),
   };

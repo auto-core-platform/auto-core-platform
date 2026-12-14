@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckInDraftSnapshot } from './check-in-draft'
-import { checkInCompleteBlocker } from './check-in-complete-blocker'
+import { checkInCompleteBlocker, checkInMissingFields } from './check-in-complete-blocker'
 
 const draft = (odometer: number | null, fuel_level: number | null) =>
   ({ odometer, fuel_level }) as CheckInDraftSnapshot
@@ -29,5 +29,20 @@ describe('checkInCompleteBlocker', () => {
         messageKey: 'checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED',
       })
     }
+  })
+})
+
+describe('checkInMissingFields', () => {
+  const full = { draft: draft(87000, 25), requiredChecksOpen: 0, acknowledged: true, signedByName: 'Max', hasSignature: true }
+
+  it('is empty when everything required is present', () => {
+    expect(checkInMissingFields(full)).toEqual([])
+  })
+
+  it('lists every missing field so each can be marked inline', () => {
+    expect(
+      checkInMissingFields({ draft: draft(null, null), requiredChecksOpen: 2, acknowledged: false, signedByName: ' ', hasSignature: false }),
+    ).toEqual(['checklist', 'vehicle', 'acknowledged', 'name', 'signature'])
+    expect(checkInMissingFields({ ...full, hasSignature: false })).toEqual(['signature'])
   })
 })

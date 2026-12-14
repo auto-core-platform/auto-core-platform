@@ -179,6 +179,7 @@ export const mockPrisma = {
   },
   workshopInspectionItem: {
     findMany: jest.fn(),
+    count: jest.fn().mockResolvedValue(0),
   },
   workshopMedia: {
     findMany: jest.fn(),

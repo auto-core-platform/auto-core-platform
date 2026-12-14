@@ -247,25 +247,22 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    // AUT-2481: missing required entries are marked inline at the field and the disabled button says why.
+    await expect(page.getByTestId('check-in-complete')).toBeDisabled()
+    await expect(page.getByTestId('check-in-name-error')).toHaveText(deWorkshop.checkIn.review.errors.name)
+    await expect(page.getByTestId('check-in-acknowledged-error')).toBeVisible()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveText(deWorkshop.checkIn.review.errors.signature)
+    await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+
     await page.getByTestId('check-in-signed-by-name').fill('Signer Example')
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
 
-    await page.getByTestId('check-in-signature-canvas').evaluate((canvas) => {
-      const element = canvas as HTMLCanvasElement
-      const ctx = element.getContext('2d')
-      if (!ctx) {
-        return
-      }
-      element.width = 320
-      element.height = 160
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(20, 80)
-      ctx.lineTo(140, 40)
-      ctx.lineTo(260, 90)
-      ctx.stroke()
-    })
+    const canvasBox = await page.getByTestId('check-in-signature-canvas').boundingBox()
+    await page.mouse.move(canvasBox!.x + 30, canvasBox!.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(canvasBox!.x + 140, canvasBox!.y + 90, { steps: 6 })
+    await page.mouse.up()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
 
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`),
