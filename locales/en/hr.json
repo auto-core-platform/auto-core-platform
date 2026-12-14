@@ -112,6 +112,12 @@
       "updated": "Employee updated",
       "activated": "Employee activated",
       "undo": "Undo",
+      "activatedRestored_one": "Employee activated, {{count}} order returned",
+      "activatedRestored_other": "Employee activated, {{count}} orders returned",
+      "activatedKept_one": "Employee activated. {{count}} order stays with {{name}}.",
+      "activatedKept_other": "Employee activated. {{count}} orders stay with {{name}}.",
+      "activatedKeptOther_one": "Employee activated. {{count}} order stays assigned elsewhere.",
+      "activatedKeptOther_other": "Employee activated. {{count}} orders stay assigned elsewhere.",
       "deactivated": "Employee deactivated",
       "leaveAllowanceUpdated": "Employee leave allowance updated",
       "created": "Employee created",
@@ -206,6 +212,8 @@
       "time": "Time",
       "note": "Note",
       "reason": "Reason",
+      "dateInFuture": "Date is in the future",
+      "timeInFuture": "Time is in the future",
       "close": "Cancel",
       "failed": "Could not save the entry",
       "add": {
@@ -221,7 +229,21 @@
       "cancel": {
         "title": "Cancel time entry",
         "submit": "Cancel entry",
-        "success": "Entry cancelled"
+        "success": "Entry cancelled",
+        "withPartner": "Cancel {{first}} + {{second}} together"
+      },
+      "openReplacement": "Open new entry",
+      "shift": {
+        "title": "Add shift",
+        "from": "Clock in",
+        "to": "Clock out",
+        "submit": "Add",
+        "success": "Shift added",
+        "blocker": {
+          "fillAll": "Fill in date, clock in, clock out and note.",
+          "order": "Clock out must be after clock in.",
+          "future": "Clock out is in the future."
+        }
       }
     },
     "addEntry": "Add entry",
@@ -292,7 +314,8 @@
         "incomplete": "Incomplete"
       },
       "unknownEmployee": "Former employee"
-    }
+    },
+    "addShift": "Add shift"
   },
   "punchBar": {
     "clockIn": "Come to work",
@@ -315,6 +338,27 @@
     "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
     "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
     "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
+    "requestLeave": "+ Request leave",
+    "status": {
+      "REQUESTED": "Requested"
+    },
+    "pending": {
+      "title_one": "{{count}} open request",
+      "title_other": "{{count}} open requests",
+      "requireApproval": "Leave needs approval",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approved": "Request approved",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision failed",
+      "settingFailed": "Setting not saved",
+      "rejectTitle": "Reject request",
+      "rejectReasonLabel": "Reason",
+      "rejectReasonPlaceholder": "e.g. workshop staffing",
+      "palette": "Leave request",
+      "sectionLabel": "Leave approval",
+      "reserved": "Reserved: {{amount}}"
+    },
     "bookLeave": "+ Leave",
     "myLeave": "My leave {{year}}",
     "previousYear": "Previous year",
@@ -350,6 +394,7 @@
     },
     "holidaysMissingOpenDays": "No holidays set for {{year}} – holidays show as open days.",
     "bookedToast": {
+      "requested": "Leave requested: {{name}}, {{range}} ({{charged}})",
       "message": "Leave booked: {{name}}, {{range}} ({{charged}})",
       "show": "Show",
       "undo": "Undo",
@@ -362,6 +407,7 @@
       "bookTitle": "Book leave",
       "viewDescription": "Review the selected leave booking.",
       "bookDescription": "Book leave for an employee.",
+      "rejectReason": "Rejection reason",
       "employee": "Employee",
       "start": "Start",
       "end": "End",

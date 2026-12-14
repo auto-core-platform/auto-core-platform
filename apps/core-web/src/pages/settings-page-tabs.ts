@@ -48,6 +48,7 @@ export function canSeeTyreSettingsTab(access: Access | null | undefined): boolea
 /** Tabs gated by the read permission of their API; a member without it gets no entry and no deep link. */
 const TAB_READ_PERMISSION: Partial<Record<SettingsTab, PermissionId>> = {
     brands: "brand.read",
+    employees: "employee.read",
     bays: "bay.read",
     labor: "labor.read",
     locations: "stock.location.read",
@@ -78,6 +79,11 @@ export function isTabReadOnly(access: Access | null | undefined, tab: SettingsTa
 export function isRestrictedSection(section: string, access: Access | null | undefined, canManage: boolean): boolean {
     if (!isValidSettingsTab(section)) return false
     return (ADMIN_ONLY_TABS.has(section) && !canManage) || !canReadTab(access, section)
+}
+
+/** Admin-only sections get a toast that names who may open them. */
+export function isAdminOnlyRestriction(section: string, canManage: boolean): boolean {
+    return isValidSettingsTab(section) && ADMIN_ONLY_TABS.has(section) && !canManage
 }
 
 export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage): readonly SettingsTab[] {

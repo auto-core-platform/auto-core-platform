@@ -29,6 +29,7 @@ import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/auto
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import type { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import type { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 /**
  * Characterizes the public sale flows (create, draft update, correction, finalize) before and
@@ -64,7 +65,13 @@ describe('VehicleSaleService characterization', () => {
     invoiceSequence: { upsert: jest.fn() },
     invoice: { create: jest.fn(), updateMany: jest.fn() },
     user: { findFirst: jest.fn() },
-    financeSettings: { upsert: jest.fn(), update: jest.fn() },
+    ...invoiceNumberTableMocks(),
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    financeSettings: {
+      upsert: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   });
@@ -267,6 +274,18 @@ describe('VehicleSaleService characterization', () => {
       expect(error).toBeInstanceOf(ConflictException);
       expect(error).toMatchObject({ message: 'Vehicle is not dealer stock' });
     });
+
+    it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
+      'refuses a %s vehicle with its own error code instead of HTTP_409',
+      async (inventory_role) => {
+        prisma.vehicle.findFirst.mockResolvedValue(vehicleFixture({ inventory_role }));
+        const error = await rejectionOf(service.create(createDto()));
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK',
+        });
+      },
+    );
 
     it('refuses a vehicle that is neither in stock nor reserved', async () => {
       prisma.vehicle.findFirst.mockResolvedValue(

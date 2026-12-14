@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { parseSearchAmount } from './bank-transaction-search.js';
 import type { BankCandidatesDto } from './bank-matching.dto.js';
 import {
   loadBankInvoices,
@@ -16,13 +17,13 @@ import {
 const CANDIDATE_LIMIT = 20;
 const SCAN_PAGE_SIZE = 200;
 const MAX_SCAN_PAGES = 10;
-const AMOUNT_QUERY = /^\d+(?:[.,]\d{1,2})?$/;
 
 /** Text search is pushed to the database; amount search compares computed balances in memory. */
 export function candidateSearch(raw: string) {
   const q = raw.trim();
-  if (AMOUNT_QUERY.test(q)) {
-    const amount = new Prisma.Decimal(q.replace(',', '.'));
+  const parsed = parseSearchAmount(q);
+  if (parsed !== null) {
+    const amount = new Prisma.Decimal(parsed);
     return {
       filter: undefined,
       matches: (invoice: BankInvoice) =>

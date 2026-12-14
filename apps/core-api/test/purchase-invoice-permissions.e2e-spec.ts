@@ -22,7 +22,7 @@ const BILLS = '/api/purchase-invoices';
 
 /**
  * AUT-1520: PurchaseInvoiceController and VendorUnbilledController enforce the operation table.
- * AUT-1521: ACCOUNTING reads, posts, cancels and pays; create, update, copy, delete and unbilled receipts stay closed.
+ * AUT-1521: ACCOUNTING reads, posts, cancels and pays; create, update, copy and delete stay closed; unbilled receipts open since AUT-1826.
  */
 describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   let app: INestApplication;
@@ -131,6 +131,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   > = [
     ['offset list', 'get', () => `${BILLS}?status=DRAFT&page=1`, false],
     ['capped count', 'get', () => `${BILLS}/capped-count`, false],
+    ['summary', 'get', () => `${BILLS}/summary`, false],
     ['detail', 'get', () => `${BILLS}/${invoiceId}`, false],
     ['create', 'post', () => BILLS, true],
     ['update', 'patch', () => `${BILLS}/${invoiceId}`, true],
@@ -156,10 +157,12 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   const accountingAllowed = new Set([
     'offset list',
     'capped count',
+    'summary',
     'detail',
     'post',
     'pay',
     'cancel',
+    'unbilled receipts',
   ]);
 
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
@@ -189,6 +192,14 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       const auth = bearers.ACCOUNTING;
       await call('get', `${BILLS}?status=DRAFT&page=1`, auth).expect(200);
       await call('get', `${BILLS}/${invoiceId}`, auth).expect(200);
+    });
+
+    it('reads unbilled receipts (AUT-1826)', async () => {
+      await call(
+        'get',
+        `/api/vendors/${vendorId}/unbilled-receipts`,
+        bearers.ACCOUNTING,
+      ).expect(200);
     });
 
     it('posts, pays and cancels an invoice created by back office', async () => {

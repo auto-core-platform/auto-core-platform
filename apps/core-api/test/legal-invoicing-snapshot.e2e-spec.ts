@@ -23,6 +23,7 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 function vin(tag: string) {
   return `WVW${tag
@@ -222,7 +223,9 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       .expect(200);
 
     await request(app.getHttpServer())
-      .patch(`/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`)
+      .patch(
+        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`,
+      )
       .set('Authorization', `Bearer ${authToken}`)
       .send({ status: 'DONE' })
       .expect(200);
@@ -588,9 +591,9 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     });
 
     expect(after.snapshot).toEqual(before.snapshot);
-    expect((after.snapshot as { seller: { name: string } }).seller.name).not.toBe(
-      'Changed Seller Name GmbH',
-    );
+    expect(
+      (after.snapshot as { seller: { name: string } }).seller.name,
+    ).not.toBe('Changed Seller Name GmbH');
   });
 
   it('LI-03: returns ACCOUNTING_MAPPING_INCOMPLETE when mapping is missing', async () => {
@@ -833,12 +836,12 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
   });
 
   it('AUT-299: blocks workshop issue when customer identity is incomplete', async () => {
+    // AUT-2479: an order can no longer be created for such a customer; a legacy gap is stripped afterwards.
+    const { invoice } = await createCompletedWorkshopDraftInvoice();
     await tenantPrisma.customer.update({
       where: { id: customerId },
       data: { address_street: null },
     });
-
-    const { invoice } = await createCompletedWorkshopDraftInvoice();
     const sequenceBefore = await tenantPrisma.invoiceSequence.findMany();
 
     const response = await request(app.getHttpServer())
@@ -867,10 +870,11 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     const draft = await createSalesOrderInvoice();
 
     // The API only accepts past lock dates (AUT-1639); seed the future lock directly.
-    await tenantPrisma.financeSettings.update({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: new Date('2099-12-31T00:00:00.000Z') },
-    });
+    await seedTenantLockDate(
+      tenantPrisma,
+      tenant.tenantId,
+      new Date('2099-12-31T00:00:00.000Z'),
+    );
 
     try {
       const response = await request(app.getHttpServer())
@@ -885,10 +889,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       });
       expect(invoiceAfter.status).toBe('DRAFT');
     } finally {
-      await tenantPrisma.financeSettings.update({
-        where: { tenant_id: tenant.tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
   });
 });

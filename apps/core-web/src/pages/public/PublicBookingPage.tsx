@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
 import { fetchBookingProfile, PublicBookingError } from '@/api/public-online-booking'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
+import { BookingPhoneLink } from '@/features/public-booking/BookingPhoneLink'
 import { BookingFlow } from '@/features/public-booking/BookingFlow'
 import { ensureMeta } from './ensure-meta'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -100,6 +101,7 @@ export function PublicBookingPage({ slug }: { slug: string }) {
             <header className='space-y-0.5'>
               <p className='text-sm text-slate-600 break-words'>{state.profile.workshopName}</p>
               <h1 className='text-xl font-semibold break-words'>{t('publicBooking.title')}</h1>
+              <BookingPhoneLink phone={state.profile.phone} />
             </header>
             <BookingFlow slug={slug} profile={state.profile} />
           </div>

@@ -92,6 +92,7 @@ export function useVehicleListState(
       vehicles: cursorList.rows,
       isError: cursorList.tableProps.isError,
       dataUpdatedAt: cursorList.dataUpdatedAt,
+      episodeKey,
       tableProps: cursorList.tableProps,
     }
   }
@@ -100,6 +101,7 @@ export function useVehicleListState(
     vehicles: scope.hidden ? NO_VEHICLES : (offsetList.data?.data ?? NO_VEHICLES),
     isError: offsetList.isError,
     dataUpdatedAt: offsetList.dataUpdatedAt,
+    episodeKey,
     tableProps: {
       ...scopedOffsetTableProps(offsetList, scope, offsetList.data?.meta?.pageCount ?? 1),
       isFetching: offsetList.isFetching,

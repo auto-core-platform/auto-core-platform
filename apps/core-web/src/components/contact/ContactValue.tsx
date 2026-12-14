@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import { contactHref, type ContactKind } from './contact-href'
 
 type ContactValueProps = {
@@ -16,15 +17,31 @@ type ContactValueProps = {
   /** Names the edit field and the edit button. */
   ariaLabel: string
   readOnly?: boolean
+  /** Text at the field for a refused save; null leaves the failure to the caller's toast. */
+  describeSaveError?: (error: unknown) => React.ReactNode
 }
 
-type ContactEditorProps = Pick<ContactValueProps, 'kind' | 'maxLength' | 'placeholder' | 'ariaLabel' | 'onSave'> & {
+type ContactEditorProps = Pick<
+  ContactValueProps,
+  'kind' | 'maxLength' | 'placeholder' | 'ariaLabel' | 'onSave' | 'describeSaveError'
+> & {
   initial: string
   onClose: () => void
 }
 
-function ContactEditor({ kind, initial, maxLength, placeholder, ariaLabel, onSave, onClose }: ContactEditorProps) {
+function ContactEditor({
+  kind,
+  initial,
+  maxLength,
+  placeholder,
+  ariaLabel,
+  onSave,
+  describeSaveError,
+  onClose,
+}: ContactEditorProps) {
+  const errorId = React.useId()
   const [draft, setDraft] = React.useState(initial)
+  const [error, setError] = React.useState<React.ReactNode>(null)
   const [saving, setSaving] = React.useState(false)
   const done = React.useRef(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -37,11 +54,13 @@ function ContactEditor({ kind, initial, maxLength, placeholder, ariaLabel, onSav
     done.current = true
     if (draft === initial) return onClose()
     setSaving(true)
+    setError(null)
     try {
       await onSave(draft)
       onClose()
-    } catch {
+    } catch (saveError) {
       // The save handler reports the failure itself; the editor stays open for a retry.
+      setError(describeSaveError?.(saveError) ?? null)
       done.current = false
       setSaving(false)
       requestAnimationFrame(() => inputRef.current?.focus())
@@ -53,28 +72,37 @@ function ContactEditor({ kind, initial, maxLength, placeholder, ariaLabel, onSav
   }
 
   return (
-    <Input
-      ref={inputRef}
-      type={kind === 'phone' ? 'tel' : 'email'}
-      autoComplete={kind === 'phone' ? 'tel' : 'email'}
-      value={draft}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      disabled={saving}
-      className='h-9 max-sm:h-11'
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          void commit()
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          cancel()
-        }
-      }}
-    />
+    <div>
+      <Input
+        ref={inputRef}
+        type={kind === 'phone' ? 'tel' : 'email'}
+        autoComplete={kind === 'phone' ? 'tel' : 'email'}
+        value={draft}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        disabled={saving}
+        aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
+        className={cn('h-9 max-sm:h-11', error && 'border-destructive focus-visible:ring-destructive')}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            void commit()
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            cancel()
+          }
+        }}
+      />
+      {error && (
+        <p id={errorId} className='mt-1 text-xs text-destructive' role='alert'>
+          {error}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -88,6 +116,7 @@ export function ContactValue({
   emptyText,
   ariaLabel,
   readOnly = false,
+  describeSaveError,
 }: ContactValueProps) {
   const { t } = useTranslation('common')
   const [editing, setEditing] = React.useState(false)
@@ -103,6 +132,7 @@ export function ContactValue({
         emptyText={emptyText}
         ariaLabel={ariaLabel}
         readOnly={readOnly}
+        describeSaveError={describeSaveError}
         phone={kind === 'phone'}
       />
     )
@@ -117,6 +147,7 @@ export function ContactValue({
         placeholder={placeholder}
         ariaLabel={ariaLabel}
         onSave={onSave}
+        describeSaveError={describeSaveError}
         onClose={() => setEditing(false)}
       />
     )

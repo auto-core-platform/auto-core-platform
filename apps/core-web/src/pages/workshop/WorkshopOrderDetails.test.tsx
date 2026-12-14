@@ -2387,17 +2387,44 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(callLinks[0]).toHaveAttribute("href", "tel:+31612345678");
     });
 
-    it("renders Hohe Priorität badge when order is not COMPLETED", () => {
+    it.each([
+      ["an open order without a set priority", undefined],
+      ["a COMPLETED order", completedOrder],
+    ])("shows the reported-issue card and no priority badge on %s", (_label, order) => {
+      if (order) setupDefaultMocks(order);
       renderComponent();
 
-      expect(screen.getAllByText("Hohe Priorität")[0]).toBeInTheDocument();
+      expect(screen.getAllByText("Gemeldetes Problem")[0]).toBeInTheDocument();
+      expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
     });
 
-    it("does not render Hohe Priorität badge when order is COMPLETED", () => {
-      setupDefaultMocks(completedOrder);
+    it("shows a deliberately set priority and nothing else", () => {
+      setupDefaultMocks({ ...baseOrder, priority: "HIGH" });
       renderComponent();
 
-      expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole("combobox", { name: "Priorität" })[0],
+      ).toHaveTextContent("Hohe Priorität");
+    });
+
+    it("saves a chosen priority (AUT-1938)", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({});
+      asMock(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue(
+        createMutationMock({ mutateAsync }),
+      );
+      renderComponent();
+
+      const trigger = screen.getAllByRole("combobox", { name: "Priorität" })[0];
+      expect(trigger).toHaveTextContent("Keine Priorität");
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+      fireEvent.click(await screen.findByRole("option", { name: "Dringend" }));
+
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: baseOrder.id,
+          priority: "URGENT",
+        }),
+      );
     });
 
     it("offers estimate creation to SALES on an open order", async () => {
@@ -2928,7 +2955,10 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         await waitFor(() => expect(screen.getByRole("option", { name: "Alex Tech" })).toHaveAttribute("aria-selected", "true"));
         expect(screen.getByRole("option", { name: "Nicht zugewiesen" })).toHaveAttribute("aria-selected", "false");
-        fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+        const pickerInput = screen
+          .getAllByRole("combobox")
+          .find((element) => element.tagName === "INPUT") as HTMLElement;
+        fireEvent.keyDown(pickerInput, { key: "Enter" });
         expect(assign).not.toHaveBeenCalled();
         expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
       });

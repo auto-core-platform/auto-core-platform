@@ -928,6 +928,10 @@ describe('HrAttendanceService', () => {
       const result = await service.getMeProfile();
 
       expect(result.timezone).toBe('America/Los_Angeles');
+      // AUT-1425: remaining leave counts open requests as reserved.
+      expect(
+        prisma.leaveRequest.aggregate.mock.calls[0][0].where.status,
+      ).toEqual({ in: ['BOOKED', 'REQUESTED'] });
     });
 
     it('AUT-1433: sums only VACATION bookings for the remaining leave', async () => {
@@ -943,7 +947,7 @@ describe('HrAttendanceService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             tenant_id: expect.any(String),
-            status: 'BOOKED',
+            status: { in: ['BOOKED', 'REQUESTED'] },
             leave_type: 'VACATION',
           }),
         }),

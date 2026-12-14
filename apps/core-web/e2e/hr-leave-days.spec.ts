@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
+import { mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /**
@@ -141,6 +142,7 @@ async function mockLeavePage(page: Page, bookings: unknown[], scheduleStatus = 2
       ? route.fulfill(json(schedule))
       : route.fulfill({ status: scheduleStatus, contentType: 'application/json', body: JSON.stringify({ statusCode: scheduleStatus, message: 'Forbidden' }) }),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>

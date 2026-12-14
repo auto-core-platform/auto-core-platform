@@ -16,6 +16,7 @@ import {
   CancelHrAttendanceDto,
   CorrectHrAttendanceDto,
   CreateHrAttendanceDto,
+  CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
 } from './dto/hr-attendance.dto.js';
@@ -31,6 +32,7 @@ import {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewResponseDto,
   LeaveRequestResponseDto,
@@ -39,6 +41,7 @@ import {
   QueryHrLeaveDto,
   QueryLeavePreviewDto,
   QueryMyLeaveDto,
+  RejectLeaveDto,
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import {
@@ -49,6 +52,7 @@ import {
 } from './dto/hr-work-schedule.dto.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
+import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 
@@ -58,6 +62,7 @@ export class HrController {
   constructor(
     private readonly attendance: HrAttendanceService,
     private readonly attendanceCorrection: HrAttendanceCorrectionService,
+    private readonly attendanceShift: HrAttendanceShiftService,
     private readonly leave: HrLeaveService,
     private readonly workSchedule: HrWorkScheduleService,
   ) {}
@@ -139,6 +144,18 @@ export class HrController {
     return this.attendance.punchEmployee(dto);
   }
 
+  @Post('attendance/shift')
+  @ApiOperation({
+    summary:
+      'Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 201, type: PunchResponseDto })
+  async createShift(
+    @Body() dto: CreateHrAttendanceShiftDto,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceShift.createShift(dto);
+  }
+
   @Post('attendance/:eventId/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -200,6 +217,54 @@ export class HrController {
     @Body() dto: CreateEmployeeLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.createEmployeeLeave(dto);
+  }
+
+  @Get('leave/settings')
+  @ApiOperation({ summary: 'Leave approval setting of the tenant' })
+  @ApiResponse({ status: 200, type: LeaveSettingsDto })
+  async getLeaveSettings(): Promise<LeaveSettingsDto> {
+    return this.leave.getLeaveSettings();
+  }
+
+  @Patch('leave/settings')
+  @ApiOperation({
+    summary: 'Set whether self-booked leave needs approval (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeaveSettingsDto })
+  async updateLeaveSettings(
+    @Body() dto: LeaveSettingsDto,
+  ): Promise<LeaveSettingsDto> {
+    return this.leave.updateLeaveSettings(dto);
+  }
+
+  @Get('leave/pending')
+  @ApiOperation({ summary: 'Open leave requests (OWNER/ADMIN only)' })
+  @ApiResponse({ status: 200, type: [LeaveRequestResponseDto] })
+  async listPendingLeave(): Promise<LeaveRequestResponseDto[]> {
+    return this.leave.listPendingLeave();
+  }
+
+  @Post('leave/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve an open leave request (OWNER/ADMIN only)' })
+  @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
+  async approveLeave(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<LeaveRequestResponseDto> {
+    return this.leave.approveLeave(id);
+  }
+
+  @Post('leave/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reject an open leave request with a reason (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
+  async rejectLeave(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
+    return this.leave.rejectLeave(id, dto);
   }
 
   @Post('leave/:id/cancel')

@@ -227,8 +227,8 @@ export function AppRoutes() {
                     </OnlineBookingRequestsGate>
                   }
                 />
-                <Route path={APP_ROUTE_PATHS.workshopLoanerVehicles} element={<Lazy.LoanerVehiclesPage />} />
-                <Route path={APP_ROUTE_PATHS.workshopLoanerBookingPrint} element={<LightDocumentRoute><Lazy.LoanerBookingPrintPage /></LightDocumentRoute>} />
+                <Route path={APP_ROUTE_PATHS.workshopLoanerVehicles} element={<RequirePermission anyOf={['loaner.vehicle.read']}><Lazy.LoanerVehiclesPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.workshopLoanerBookingPrint} element={<RequirePermission anyOf={['loaner.booking.read']}><LightDocumentRoute><Lazy.LoanerBookingPrintPage /></LightDocumentRoute></RequirePermission>} />
                 <Route
                   path={APP_ROUTE_PATHS.workshopOrderCheckIn}
                   element={<Lazy.WorkshopCheckInPage />}

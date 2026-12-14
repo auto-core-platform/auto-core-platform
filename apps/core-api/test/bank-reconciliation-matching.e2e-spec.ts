@@ -14,6 +14,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 const candidateIds = (body: { data: { invoiceId: string }[] }) =>
   body.data.map(({ invoiceId }) => invoiceId);
@@ -26,6 +27,7 @@ describe('Bank reconciliation matching (e2e)', () => {
   let admin: string;
   let sales: string;
   let accounting: string;
+  let tenantId: string;
   let tech: string;
   const path = (id: string) => `/api/bank-reconciliation/transactions/${id}`;
 
@@ -37,6 +39,7 @@ describe('Bank reconciliation matching (e2e)', () => {
     await app.init();
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'bank-matching');
+    tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(base, tenant.tenantId);
     fixture = await bankFixture(prisma, tenant.tenantId);
     admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
@@ -194,6 +197,21 @@ describe('Bank reconciliation matching (e2e)', () => {
       transactionVersion: 1,
     }).expect(200);
     expect(confirmed.body).toMatchObject({ status: 'MATCHED', version: 2 });
+    // Invited accounts have no first/last name: the allocation shows the e-mail.
+    const accountingEmail = (
+      await base.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-accounting-${tenantId}` },
+        select: { email: true },
+      })
+    ).email;
+    const matched = await get(
+      '/api/bank-reconciliation/transactions?status=MATCHED',
+      accounting,
+    ).expect(200);
+    const matchedRow = matched.body.data.find(
+      (row: { id: string }) => row.id === transfer.id,
+    );
+    expect(matchedRow.allocations[0].confirmed_by_name).toBe(accountingEmail);
     const undone = await post(`${path(transfer.id)}/undo`, accounting, {
       expectedVersion: 2,
     }).expect(200);
@@ -228,10 +246,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       const previous = await state();
       const lockDate = new Date(invoice.date.toISOString().slice(0, 10));
       const where = { tenant_id: fixture.ownership.tenant_id };
-      await prisma.financeSettings.update({
-        where,
-        data: { lock_date: lockDate },
-      });
+      await seedTenantLockDate(prisma, where.tenant_id, lockDate);
       try {
         const attempt =
           operation === 'confirm'
@@ -241,10 +256,7 @@ describe('Bank reconciliation matching (e2e)', () => {
         expect(result.body.code).toBe('FISCAL_PERIOD_LOCKED');
         expect(await state()).toEqual(previous);
       } finally {
-        await prisma.financeSettings.update({
-          where,
-          data: { lock_date: null },
-        });
+        await seedTenantLockDate(prisma, where.tenant_id, null);
       }
     },
   );
@@ -503,6 +515,8 @@ describe('Bank reconciliation matching (e2e)', () => {
       ignored_reason: 'Private Einzahlung',
       ignored_by: expect.any(String),
     });
+    // Test users have no first/last name: the actor is shown by e-mail.
+    expect(row.ignored_by).toContain('@');
     expect(new Date(row.ignored_at).getTime()).not.toBeNaN();
     const debits = await list('DEBIT').expect(200);
     const debitRow = debits.body.data.find(
@@ -1025,6 +1039,55 @@ describe('Bank reconciliation matching (e2e)', () => {
         },
       ]);
       expect(JSON.stringify(body)).not.toContain(foreign.id);
+    });
+
+    it('does not flag the invoice a partial allocation just paid; the other one stays a candidate (AUT-2302)', async () => {
+      const paidHere = await fixture.invoice('RE-2026-7041', 60);
+      const rest = await fixture.invoice('RE-2026-7042', 40);
+      const transfer = await fixture.transfer(
+        'RE-2026-7041 und RE-2026-7042',
+        100,
+      );
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: paidHere.id, amount: '60.00' }],
+        })
+        .expect(200);
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
+      expect(candidateIds(body)).toContain(rest.id);
+    });
+
+    it('does not flag a partly credited invoice settled by this transfer (AUT-2302)', async () => {
+      const invoice = await fixture.invoice('RE-2026-7051', 100);
+      await prisma.creditNote.create({
+        data: {
+          ...fixture.ownership,
+          site_id: fixture.site.id,
+          original_invoice_id: invoice.id,
+          status: 'FINALIZED',
+          credit_number: 'CN-2026-7051',
+          date: fixture.date,
+          reason: 'Fixture',
+          total_net: 20,
+          total_tax: '0.00',
+          total_gross: 20,
+        },
+      });
+      const transfer = await fixture.transfer('RE-2026-7051 RE-2026-7052', 80);
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: invoice.id, amount: '80.00' }],
+        })
+        .expect(200);
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
     });
 
     it('rejects a non-admin member', async () => {

@@ -97,7 +97,7 @@ for (const { lang, width } of CASES) {
       await expect(page.getByText(T.order)).toBeVisible()
       await expect(page.getByText(T.pending)).toBeVisible()
       await expect(page.getByPlaceholder(T.filter)).toBeVisible()
-      await expect(page.getByText(T.net, { exact: true })).toBeVisible()
+      await expect(page.getByText(T.net, { exact: true }).first()).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`bill-receipt-terms-${lang}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors.failedResponses).toEqual([])

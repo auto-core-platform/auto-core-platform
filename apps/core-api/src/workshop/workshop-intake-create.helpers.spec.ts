@@ -14,6 +14,18 @@ import {
   ORDER_WITH_RELATIONS,
 } from './workshop-intake-query.helpers.js';
 
+// AUT-2479: an order needs a customer with names and address.
+const COMPLETE_CUSTOMER = {
+  id: 'c-1',
+  type: 'PRIVATE',
+  first_name: 'Max',
+  last_name: 'Muster',
+  address_street: 'Hauptstraße 1',
+  address_zip: '1010',
+  address_city: 'Wien',
+  address_country: 'AT',
+};
+
 const existingOrder = { id: 'wo-7', order_number: 'WO-2026-0007' };
 
 const pickerlDto = {
@@ -38,7 +50,9 @@ function buildServices(role = 'ADMIN') {
         findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
+      customer: {
+        findFirst: jest.fn().mockResolvedValue(COMPLETE_CUSTOMER),
+      },
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn(),
     },
@@ -189,7 +203,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
   it('rejects order creation when customer has block_level = ALL without override', async () => {
     const services = buildServices('ADMIN');
     services.prisma.customer.findFirst.mockResolvedValue({
-      id: 'c-1',
+      ...COMPLETE_CUSTOMER,
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
@@ -206,7 +220,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
   it('allows order creation when customer has block_level = INVOICING', async () => {
     const services = buildServices('ADMIN');
     services.prisma.customer.findFirst.mockResolvedValue({
-      id: 'c-1',
+      ...COMPLETE_CUSTOMER,
       block_level: 'INVOICING',
       block_reason: 'Offene Rechnung',
     });
@@ -220,7 +234,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
   it('rejects override with 403 for non-OWNER role', async () => {
     const services = buildServices('ADMIN');
     services.prisma.customer.findFirst.mockResolvedValue({
-      id: 'c-1',
+      ...COMPLETE_CUSTOMER,
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
@@ -251,7 +265,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       recordTenantMutation: jest.fn().mockResolvedValue(undefined),
     };
     services.prisma.customer.findFirst.mockResolvedValue({
-      id: 'c-1',
+      ...COMPLETE_CUSTOMER,
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
@@ -309,11 +323,13 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       recordTenantMutation: jest.fn().mockResolvedValue(undefined),
     };
     services.prisma.customer.findFirst.mockResolvedValue({
-      id: 'c-1',
+      ...COMPLETE_CUSTOMER,
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
-    services.prisma.workshopOrder.findFirst.mockResolvedValueOnce(existingOrder);
+    services.prisma.workshopOrder.findFirst.mockResolvedValueOnce(
+      existingOrder,
+    );
 
     await expect(
       executeCreateWorkshopOrder(
@@ -351,7 +367,7 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       recordTenantMutation: jest.fn().mockResolvedValue(undefined),
     };
     services.prisma.customer.findFirst.mockResolvedValue({
-      id: 'c-1',
+      ...COMPLETE_CUSTOMER,
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
@@ -407,9 +423,14 @@ describe('resolveCreateBillToCustomerId (AUT-638)', () => {
 
   it('keeps no bill-to when the customer has none (unchanged behaviour)', async () => {
     await expect(
-      resolveCreateBillToCustomerId(prismaWith(null), 'tenant-1', {}, {
-        default_bill_to_customer_id: null,
-      }),
+      resolveCreateBillToCustomerId(
+        prismaWith(null),
+        'tenant-1',
+        {},
+        {
+          default_bill_to_customer_id: null,
+        },
+      ),
     ).resolves.toBeNull();
   });
 
@@ -530,6 +551,34 @@ describe('executeCreateWorkshopOrder §57a order at another site', () => {
       expect(services.prisma.$transaction).toHaveBeenCalledTimes(1);
       // Only the same-site duplicate lookup ran; the other-site query was skipped.
       expect(services.prisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe('executeCreateWorkshopOrder incomplete customer identity (AUT-2479)', () => {
+  it.each([
+    [
+      'no address',
+      { address_street: null, address_zip: '', address_city: null },
+      ['address_street', 'address_zip', 'address_city'],
+    ],
+    ['only a first name', { last_name: '' }, ['last_name']],
+  ])(
+    'rejects an order for a customer with %s and opens no transaction',
+    async (_label, patch, missingFields) => {
+      const services = buildServices('ADMIN');
+      services.prisma.customer.findFirst.mockResolvedValue({
+        ...COMPLETE_CUSTOMER,
+        ...patch,
+      });
+
+      await expect(
+        executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { code: 'CUSTOMER_IDENTITY_INCOMPLETE', missingFields },
+      });
+      expect(services.prisma.$transaction).not.toHaveBeenCalled();
     },
   );
 });

@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, valuationApplies, type LineFilter } from './inventory-count-logic'
+import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
+import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
 
 type LineActions = {
   canEnter: boolean
@@ -305,6 +306,7 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
   return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, onKeyDown }
 }
 
+const SORTS: readonly LineSort[] = ['default', 'value']
 const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount', 'implausible']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
@@ -324,7 +326,9 @@ export function InventoryCountLines({
   const { t } = useTranslation('inventory')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
-  const matching = useMemo(() => filterLines(lines, search, filter), [lines, search, filter])
+  const [sort, setSort] = useState<LineSort>('default')
+  const valued = valuationApplies(status)
+  const matching = useMemo(() => sortLines(filterLines(lines, search, filter), sort), [lines, search, filter, sort])
   const view = useMemo(() => pageOfLines(matching, page), [matching, page])
   usePublishRecountPaletteActions(view.rows, actions)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -339,6 +343,7 @@ export function InventoryCountLines({
   }
   return (
     <div className="space-y-3">
+      {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
       <div className="flex flex-wrap gap-2">
         <Input
           ref={searchRef}
@@ -371,13 +376,33 @@ export function InventoryCountLines({
             ))}
           </SelectContent>
         </Select>
+        {valued ? (
+          <Select
+            value={sort}
+            onValueChange={(next) => {
+              setSort(next as LineSort)
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className="min-h-11 w-full sm:w-52" aria-label={t('inventoryCounts.detail.sort')} data-testid="inventory-count-sort">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORTS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`inventoryCounts.detail.sorts.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
       </div>
       {matching.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('inventoryCounts.detail.noMatches')}</p>
       ) : (
         <ul ref={listRef} className="space-y-3">
           {view.rows.map((line) => (
-            <LineCard key={line.id} line={line} actions={actions} valued={valuationApplies(status)} active={line.id === scan.activeId} onEntered={backToSearch} />
+            <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} />
           ))}
         </ul>
       )}

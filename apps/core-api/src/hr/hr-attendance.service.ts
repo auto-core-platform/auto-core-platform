@@ -45,7 +45,10 @@ import {
   requireNote,
   sequenceInvalid,
 } from './hr-attendance-sequence.js';
-import { entitledAllowanceMinutes } from './hr-leave.helpers.js';
+import {
+  ACTIVE_LEAVE_STATUSES,
+  entitledAllowanceMinutes,
+} from './hr-leave.helpers.js';
 import { summarizeAttendanceDay } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
@@ -311,7 +314,7 @@ export class HrAttendanceService {
         where: {
           tenant_id: tenantId,
           employee_id: me.id,
-          status: 'BOOKED',
+          status: { in: ACTIVE_LEAVE_STATUSES },
           leave_type: 'VACATION',
           start_on: {
             gte: new Date(Date.UTC(currentYear, 0, 1)),
@@ -541,7 +544,10 @@ export class HrAttendanceService {
                 latest?.occurredAt,
               );
             }
-            throw sequenceInvalid(violation);
+            throw sequenceInvalid(
+              violation,
+              await this.getTenantTimezone(tenantId),
+            );
           }
 
           // A backdated event with a later effective event does not change

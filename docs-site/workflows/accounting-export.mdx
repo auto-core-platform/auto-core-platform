@@ -3,9 +3,9 @@ title: "Buchhaltungsexport"
 description: "Zeitraum abschließen, Export-Blocker beseitigen und DATEV-, RZL- oder BMD-CSV-Läufe herunterladen."
 ---
 
-Der Buchhaltungsexport macht aus abgeschlossenen Rechnungen und Gutschriften unveränderliche CSV-Dateien für Ihr Buchhaltungssystem. Das Produkt unterstützt drei Profil-Codes am Rechtsträger: **DATEV** (`ACP-DATEV-DE-EUR-1`, Deutschland), **RZL** (`ACP-RZL-AT-EUR-1`, Österreich) und **BMD** (`ACP-BMD-AT-EUR-1`, Österreich). RZL und BMD können deaktiviert bleiben, bis Ihr Plattform-Betreiber sie in dieser Umgebung freischaltet.
+Der Buchhaltungsexport macht aus abgeschlossenen Rechnungen, Gutschriften und gebuchten Eingangsrechnungen unveränderliche CSV-Dateien für Ihr Buchhaltungssystem. Am Rechtsträger wählen Sie **Buchhaltungssystem**: **DATEV (Deutschland)**, **RZL (Österreich)** oder **BMD (Österreich)**. Die Profil-Codes dazu sind **DATEV** (`ACP-DATEV-DE-EUR-1`), **RZL** (`ACP-RZL-AT-EUR-1`) und **BMD** (`ACP-BMD-AT-EUR-1`); sie stehen unter **Technische Details**. RZL und BMD können deaktiviert bleiben, bis Ihr Plattform-Betreiber sie in dieser Umgebung freischaltet.
 
-Nur **OWNER**- und **ADMIN**-Mitglieder mit vollständigem Standortzugriff können Vorschau oder Export erzeugen.
+**OWNER**, **ADMIN** und **ACCOUNTING** erzeugen Vorschau oder Export. Fehlt eine Standort-Mitgliedschaft für Belege im Zeitraum, bleibt die Vorschau gesperrt.
 
 <CardGroup cols={2}>
   <Card title="Exportbereitschaft" icon="clipboard-check" href="/settings/finance#export-readiness">
@@ -18,7 +18,7 @@ Nur **OWNER**- und **ADMIN**-Mitglieder mit vollständigem Standortzugriff könn
 
 <Steps>
   <Step title="Exportbereitschaft prüfen">
-    **Exportbereitschaft** in der Seitenleiste öffnen. Rechtsträger und Zeitraum wählen. Jede blockierte Rechnung oder Gutschrift bereinigen.
+    **Exportbereitschaft** in der Seitenleiste öffnen. Rechtsträger und Zeitraum wählen. Jede blockierte Rechnung, Gutschrift oder Eingangsrechnung bereinigen. Die Belegart **Eingangsrechnung** steht in derselben Liste.
   </Step>
   <Step title="Buchhaltungsexport öffnen">
     **Einstellungen** (Zahnrad) → **Finanzen** → Unter-Tab **Buchhaltungsexport**.

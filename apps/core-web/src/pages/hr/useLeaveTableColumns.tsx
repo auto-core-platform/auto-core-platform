@@ -7,7 +7,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveRowActions, type LeaveRowAction } from '@/components/hr/LeaveRowActions'
 import { deductsLeave, leaveTypeLabelKey } from '@/components/hr/leave-type'
-import { StatusBadge } from '@/components/status/StatusBadge'
+import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
 import { formatIsoDateOnly } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 
@@ -21,6 +21,7 @@ export function useLeaveTableColumns(
     () => [
       {
         accessorKey: 'startOn',
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.dateRange')} />,
         cell: ({ row }) =>
           `${formatIsoDateOnly(row.original.startOn)} – ${formatIsoDateOnly(row.original.endOn)}`,
@@ -32,6 +33,7 @@ export function useLeaveTableColumns(
       },
       {
         accessorKey: 'minutesCharged',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedDays')} />,
         cell: ({ row }) => (
           deductsLeave(row.original.leaveType) ? (
@@ -43,11 +45,13 @@ export function useLeaveTableColumns(
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.status')} />,
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        cell: ({ row }) => <LeaveStatusBadge status={row.original.status} />,
       },
       {
         accessorKey: 'note',
+        meta: { mobile: 'hidden' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.note')} />,
         cell: ({ row }) => row.original.note || i18n.t('common:placeholders.missing'),
       },

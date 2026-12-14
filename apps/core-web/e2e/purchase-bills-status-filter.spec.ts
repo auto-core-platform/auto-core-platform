@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-1529: status chips and vendor filter on the incoming bill list; both live in the URL, list and count share them. */
@@ -32,6 +33,7 @@ async function openList(page: Page, width: number, url: string, rows = ROWS) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill({ json: { data: [BOSCH, VW], meta: { total: 2, page: 1, pageSize: 25, pageCount: 1 } } }),
   )
+  await mockPurchaseInvoiceSummary(page)
   const requests = await mockCursorList(page, { path: '/api/purchase-invoices', rows, filterRows })
   await page.setViewportSize({ width, height: 812 })
   await new AutoCorePage(page, 'Eingangsrechnungen').navigate(url)

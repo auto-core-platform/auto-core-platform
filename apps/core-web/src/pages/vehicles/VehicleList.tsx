@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import type { VehicleListApiRow } from '@/api/vehicles'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -66,6 +67,20 @@ function getCustomerLabel(
   if (!customer) return ''
   if (customer.type === 'COMPANY' && customer.company_name) return customer.company_name
   return `${customer.first_name} ${customer.last_name}`.trim()
+}
+
+/** A vehicle as a list row; also used for the just-created vehicle pinned on top until the list holds it. */
+function toVehicleRow(vehicle: VehicleListApiRow): VehicleRow {
+  return {
+    id: vehicle.id,
+    vehicle: `${vehicle.make} ${vehicle.model}`,
+    year: vehicle.year,
+    vin: vehicle.vin ?? '',
+    plate: vehicle.plate ?? '',
+    customer: getCustomerLabel(vehicle.customer),
+    isStock: isStockRole(vehicle.inventory_role),
+    custom_fields: vehicle.custom_fields,
+  }
 }
 
 function StockBadge({ id, vehicle, linked, t }: { id: string; vehicle: string; linked: boolean; t: TFunction<'vehicles'> }) {
@@ -197,20 +212,9 @@ export default function VehicleList() {
   const canOpenStock = canOpenVehicleStock(useAccess())
   const canSortCustomer = customFields.filters.size === 0
 
-  const rows = useMemo<VehicleRow[]>(() => {
-    return list.vehicles.map((vehicle) => ({
-      id: vehicle.id,
-      vehicle: `${vehicle.make} ${vehicle.model}`,
-      year: vehicle.year,
-      vin: vehicle.vin ?? '',
-      plate: vehicle.plate ?? '',
-      customer: getCustomerLabel(vehicle.customer),
-      isStock: isStockRole(vehicle.inventory_role),
-      custom_fields: vehicle.custom_fields,
-    }))
-  }, [list.vehicles])
+  const rows = useMemo<VehicleRow[]>(() => list.vehicles.map(toVehicleRow), [list.vehicles])
 
-  const pending = useVehiclePendingCreate(list, rows)
+  const pending = useVehiclePendingCreate(list, rows, toVehicleRow)
 
   const dismissPending = pending.dismiss
   const peek = usePeekSearchParam()

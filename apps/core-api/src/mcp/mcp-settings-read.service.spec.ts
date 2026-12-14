@@ -245,8 +245,18 @@ const tables = {
     },
   ] as Row[],
   invoiceSequences: [
-    { tenant_id: TENANT_A, year: CURRENT_YEAR, current: 41 },
-    { tenant_id: TENANT_B, year: CURRENT_YEAR, current: 900 },
+    {
+      tenant_id: TENANT_A,
+      legal_entity_id: LEGAL_ENTITY_A,
+      year: CURRENT_YEAR,
+      current: 41,
+    },
+    {
+      tenant_id: TENANT_B,
+      legal_entity_id: LEGAL_ENTITY_B,
+      year: CURRENT_YEAR,
+      current: 900,
+    },
   ] as Row[],
   creditNoteSequences: [
     { tenant_id: TENANT_B, year: CURRENT_YEAR, current: 77 },
@@ -550,7 +560,11 @@ describe('McpSettingsReadService (AUT-457)', () => {
 
       expect(prisma.invoiceSequence.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenant_id: TENANT_A, year: CURRENT_YEAR },
+          where: {
+            tenant_id: TENANT_A,
+            legal_entity_id: LEGAL_ENTITY_A,
+            year: CURRENT_YEAR,
+          },
         }),
       );
       expect(prisma.creditNoteSequence.findFirst).toHaveBeenCalledWith(

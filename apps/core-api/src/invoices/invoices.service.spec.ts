@@ -14,6 +14,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
   loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
@@ -42,7 +43,9 @@ describe('InvoicesService', () => {
     },
     financeSettings: {
       findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn(),
     },
+    ...invoiceNumberTableMocks(),
     invoiceItem: {
       updateMany: jest.fn(),
     },

@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { useTenantMembers } from '@/api/tenant-members'
 import { AuditEntityCell } from './AuditEntityCell'
 import { AuditEntityTypeBadge } from './AuditEntityTypeBadge'
+import { AuditIntegrityStatus } from './AuditIntegrityStatus'
 import { AuditLogFilters } from './AuditLogFilters'
 import {
   auditPresetRange,
@@ -287,6 +288,7 @@ export function AuditLogsTab() {
 
   return (
     <div className="space-y-6">
+      <AuditIntegrityStatus timezone={timezone} />
       <AuditLogFilters
         filters={filters}
         members={members?.data ?? []}

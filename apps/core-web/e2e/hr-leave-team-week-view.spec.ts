@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /**
@@ -41,6 +42,7 @@ async function mockHr(page: Page, options: { bookings: boolean; leaveStatus?: nu
   await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
     route.fulfill(json({ current: null, history: [] })),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => {
     if (options.leaveStatus && options.leaveStatus !== 200) {
       return route.fulfill({

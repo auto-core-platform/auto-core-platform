@@ -35,6 +35,8 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
+  LEAVE_NOT_PENDING: "Request was already decided.",
+  LEAVE_REJECT_REASON_REQUIRED: "Please give a reason.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:
@@ -78,6 +80,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
+  WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",
   ONLINE_BOOKING_SLUG_INVALID: "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
   PLATFORM_TENANT_NAME_TOO_LONG: "The name may be at most 120 characters long.",
   PLATFORM_TENANT_SLUG_TOO_LONG: "The short name may be at most 63 characters long.",
@@ -119,6 +123,7 @@ export const CANONICAL_EN_MESSAGES = {
   EXPORT_RANGE_REVERSED: 'To is before From.',
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: 'The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).',
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: "{{itemNo}}: {{requested}} entered, max. {{open}} open.",
   WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
   WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",
   WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",
@@ -184,6 +189,8 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
+    'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
     'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
@@ -199,7 +206,16 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
-    'This entry does not fit the clock-in sequence of the day. Check the times and types.',
+    '"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}" does not fit the clock-in sequence. Check the times and types.',
+  ATTENDANCE_CANCEL_BREAKS_SEQUENCE:
+    'Cannot cancel: "$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}" would be left without its counterpart. Cancel that entry too.',
+  ATTENDANCE_EVENT_ALREADY_CORRECTED:
+    'This entry was already corrected. Correct the new entry instead.',
+  ATTENDANCE_SHIFT_INVALID:
+    'Check the shift: clock out after clock in, breaks inside the shift.',
+  ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
+  ATTENDANCE_PARTNER_MISMATCH:
+    'The paired entry has changed. Reload the day and try again.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
@@ -222,6 +238,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The fiscal lock date must be before today.',
   INVOICE_PREFIX_INVALID:
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  INVOICE_PREFIX_IN_USE:
+    'Another legal entity already uses this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   IMPORT_AMBIGUOUS_VENDOR:
@@ -464,6 +482,8 @@ export const CANONICAL_EN_MESSAGES = {
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
   WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
+  WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED:
+    'Running order: only the end can be extended.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:
     "No package version is valid for this vehicle today.",
   LABOR_PRICE_GROUP_UNKNOWN:
@@ -547,6 +567,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
   MARGIN_RULE_MARKUP_REQUIRED:
     'Enter a markup, or prefer the supplier RRP.',
+  REVENUE_GROUP_TAX_RATE_INVALID:
+    'Tax rate not allowed in your country.',
+  ACCOUNTING_ACCOUNT_NUMBER_INVALID:
+    'Invalid account. Digits only, 1 to 9 characters.',
   MARGIN_RULE_PRIORITY_DUPLICATE:
     'This priority is already taken. Choose a free priority.',
   LIST_CURSOR_INVALID:
@@ -592,6 +616,16 @@ export const CANONICAL_EN_MESSAGES = {
   MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  WORKSHOP_TASK_PARTS_INCOMPLETE:
+    'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  TASK_HAS_OPEN_PART_REQUEST:
+    'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
+  WORKSHOP_INVALID_CATALOG_ITEM:
+    'The selected stock article does not exist. Search for the part again.',
+  WORKSHOP_PART_REQUEST_NOT_OPEN:
+    'This part request is no longer open.',
+  WORKSHOP_PART_NOT_STAGED:
+    'Nothing staged for this part. Pick it first.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
   PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',

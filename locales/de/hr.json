@@ -112,6 +112,12 @@
       "updated": "Mitarbeiter aktualisiert",
       "activated": "Mitarbeiter aktiviert",
       "undo": "Rückgängig",
+      "activatedRestored_one": "Mitarbeiter aktiviert, {{count}} Auftrag zurückgegeben",
+      "activatedRestored_other": "Mitarbeiter aktiviert, {{count}} Aufträge zurückgegeben",
+      "activatedKept_one": "Mitarbeiter aktiviert. {{count}} Auftrag bleibt bei {{name}}.",
+      "activatedKept_other": "Mitarbeiter aktiviert. {{count}} Aufträge bleiben bei {{name}}.",
+      "activatedKeptOther_one": "Mitarbeiter aktiviert. {{count}} Auftrag bleibt anderweitig zugewiesen.",
+      "activatedKeptOther_other": "Mitarbeiter aktiviert. {{count}} Aufträge bleiben anderweitig zugewiesen.",
       "deactivated": "Mitarbeiter deaktiviert",
       "leaveAllowanceUpdated": "Urlaubsanspruch aktualisiert",
       "created": "Mitarbeiter angelegt",
@@ -206,6 +212,8 @@
       "time": "Uhrzeit",
       "note": "Notiz",
       "reason": "Grund",
+      "dateInFuture": "Datum liegt in der Zukunft",
+      "timeInFuture": "Uhrzeit liegt in der Zukunft",
       "close": "Abbrechen",
       "failed": "Eintrag konnte nicht gespeichert werden",
       "add": {
@@ -221,7 +229,21 @@
       "cancel": {
         "title": "Stempelung stornieren",
         "submit": "Stornieren",
-        "success": "Stempelung storniert"
+        "success": "Stempelung storniert",
+        "withPartner": "{{first}} + {{second}} zusammen stornieren"
+      },
+      "openReplacement": "Neuen Eintrag öffnen",
+      "shift": {
+        "title": "Schicht nachtragen",
+        "from": "Kommen",
+        "to": "Gehen",
+        "submit": "Nachtragen",
+        "success": "Schicht nachgetragen",
+        "blocker": {
+          "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
+          "order": "Gehen muss nach Kommen liegen.",
+          "future": "Gehen liegt in der Zukunft."
+        }
       }
     },
     "addEntry": "Nachtragen",
@@ -292,7 +314,8 @@
         "incomplete": "Unvollständig"
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
-    }
+    },
+    "addShift": "Schicht nachtragen"
   },
   "punchBar": {
     "clockIn": "Kommen",
@@ -315,6 +338,27 @@
     "remaining_one": "Rest {{year}}: ≈ {{days}} Tag",
     "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
     "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
+    "requestLeave": "+ Urlaub beantragen",
+    "status": {
+      "REQUESTED": "Beantragt"
+    },
+    "pending": {
+      "title_one": "{{count}} offener Antrag",
+      "title_other": "{{count}} offene Anträge",
+      "requireApproval": "Urlaub braucht Freigabe",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "approved": "Antrag genehmigt",
+      "rejected": "Antrag abgelehnt",
+      "decideFailed": "Entscheidung fehlgeschlagen",
+      "settingFailed": "Einstellung nicht gespeichert",
+      "rejectTitle": "Antrag ablehnen",
+      "rejectReasonLabel": "Grund",
+      "rejectReasonPlaceholder": "z. B. Besetzung Werkstatt",
+      "palette": "Urlaubsantrag",
+      "sectionLabel": "Urlaubsfreigabe",
+      "reserved": "Vorgemerkt: {{amount}}"
+    },
     "bookLeave": "+ Urlaub",
     "myLeave": "Mein Urlaub {{year}}",
     "previousYear": "Vorheriges Jahr",
@@ -350,6 +394,7 @@
     },
     "holidaysMissingOpenDays": "Für {{year}} sind keine Feiertage hinterlegt – Feiertage zählen als Öffnungstage.",
     "bookedToast": {
+      "requested": "Urlaub beantragt: {{name}}, {{range}} ({{charged}})",
       "message": "Urlaub gebucht: {{name}}, {{range}} ({{charged}})",
       "show": "Anzeigen",
       "undo": "Rückgängig",
@@ -362,6 +407,7 @@
       "bookTitle": "Urlaub buchen",
       "viewDescription": "Ausgewählte Urlaubsbuchung anzeigen.",
       "bookDescription": "Urlaub für einen Mitarbeiter buchen.",
+      "rejectReason": "Ablehnungsgrund",
       "employee": "Mitarbeiter",
       "start": "Beginn",
       "end": "Ende",

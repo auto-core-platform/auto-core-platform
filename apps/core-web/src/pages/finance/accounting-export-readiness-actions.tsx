@@ -23,6 +23,8 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
   MISSING_CREDITOR_ACCOUNT: 'document',
+  PURCHASE_PROFILE_UNSUPPORTED: 'settings',
+  PURCHASE_TAX_RATE_UNSUPPORTED: 'settings',
 }
 
 const settingsHref = (legalEntityId: string) =>
@@ -41,6 +43,8 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
     CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
     INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
     MISSING_CREDITOR_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_CREDITOR_ACCOUNT'),
+    PURCHASE_PROFILE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_PROFILE_UNSUPPORTED'),
+    PURCHASE_TAX_RATE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_TAX_RATE_UNSUPPORTED'),
   }
 }
 
@@ -62,7 +66,7 @@ export function BlockerActionLink({
     <Link
       to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}
       onClick={(event) => event.stopPropagation()}
-      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0"
+      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0 sm:pointer-coarse:min-h-11"
     >
       {target === 'settings'
         ? t('accountingExportReadiness.actionSettings')

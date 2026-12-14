@@ -48,7 +48,7 @@ export function useBrands(
             if (filters?.includeInactive) params.append('includeInactive', 'true')
 
             const response = await fetchWithAuth(`/api/brands?${params.toString()}`)
-            if (!response.ok) throw new Error('Failed to fetch brands')
+            if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.brands.loadFailed'))
 
             const raw = await response.json()
             const result = PaginatedBrandsSchema.safeParse(raw)

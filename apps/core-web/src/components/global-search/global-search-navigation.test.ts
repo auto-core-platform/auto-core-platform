@@ -75,7 +75,7 @@ describe('global search navigation targets', () => {
   })
 
   it('hides the permission-gated settings tabs from roles without their read permission (AUT-2142)', () => {
-    const gated = ['/settings/brands', '/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations']
+    const gated = ['/settings/brands', '/settings/employees', '/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations']
     for (const role of ['ACCOUNTING', 'TECH'] as const) {
       const links = hrefs(getSettingsSection(context(role), getNavigationSection(context(role))))
       for (const href of gated) expect(links).not.toContain(href)

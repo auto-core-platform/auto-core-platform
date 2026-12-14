@@ -70,12 +70,15 @@ export class WeeklyReportDataService {
           compare_previous: false,
           enforce_report_role: false,
         }),
-        this.workshopKpis.getReport({
-          siteId: params.siteId,
-          from: params.period.from,
-          to: params.period.to,
-          groupBy: 'mechanic',
-        }),
+        this.workshopKpis.getReport(
+          {
+            siteId: params.siteId,
+            from: params.period.from,
+            to: params.period.to,
+            groupBy: 'mechanic',
+          },
+          { mechanicDetail: true },
+        ),
         this.loadOpenEstimates(tenantId, params.siteId),
         this.loadCompletedOrders(
           tenantId,

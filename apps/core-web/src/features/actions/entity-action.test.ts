@@ -2,7 +2,7 @@ import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
-import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
+import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
@@ -109,6 +109,7 @@ import {
   createHrLeaveEditAction,
   createHrLeavePageActions,
 } from './hr-actions'
+import { createHrLeaveApproveAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
 import {
   createPurchaseOrderDetailActions,
   createPurchaseOrderListActions,
@@ -274,6 +275,8 @@ describe('entity action registry helpers', () => {
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createHrLeaveApproveAction(passthroughT as TFunction<'hr'>),
+      createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
@@ -311,6 +314,8 @@ describe('entity action registry helpers', () => {
       ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
       createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
       createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
+      createWorkshopPartRequestCancelAction({ label: 'Cancel', entries: [] }),
+      createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

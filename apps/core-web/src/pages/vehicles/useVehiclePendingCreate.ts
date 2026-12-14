@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import type { Customer } from '@/api/types'
-import { useCreateVehicle } from '@/api/vehicles'
+import { useCreateVehicle, vehicleDetailQueryOptions, type VehicleListApiRow } from '@/api/vehicles'
+import { useQueryClient } from '@tanstack/react-query'
 import type { useVehicleListState } from '@/api/vehicle-list'
 import type { components } from '@/api/generated/openapi'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
@@ -22,13 +23,20 @@ type PendingVehicleRow = { id: string; vehicle: string; year: number; vin: strin
 
 /** The vehicle list's create: a pending row until the server answers (ADR-0036 R1), then a reload of the list. */
 export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
-  list: Pick<ReturnType<typeof useVehicleListState>, 'dataUpdatedAt' | 'tableProps'>,
+  list: Pick<ReturnType<typeof useVehicleListState>, 'dataUpdatedAt' | 'tableProps' | 'episodeKey'>,
   serverRows: TRow[],
+  /** Maps the loaded vehicle to a list row, so the new vehicle stays visible wherever the sort puts it. */
+  toRow: (vehicle: VehicleListApiRow) => TRow,
 ) {
   const { t } = useTranslation('vehicles')
   const navigate = useNavigate()
   const access = useAccess()
   const createVehicle = useCreateVehicle()
+  const queryClient = useQueryClient()
+  const loadCreated = useCallback(
+    async (id: string) => toRow(await queryClient.fetchQuery(vehicleDetailQueryOptions<VehicleListApiRow>(id))),
+    [queryClient, toRow],
+  )
   // The cursor list never refetches after the create on its own (`staleTime: 'static'`, ADR-0035): reload it so the placeholder turns into the server row.
   const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
   const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
@@ -51,6 +59,8 @@ export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
     buildRow,
     serverRows,
     dataUpdatedAt: list.dataUpdatedAt,
+    loadCreated,
+    resetKey: list.episodeKey,
     describeError: (error) =>
       parseVinDuplicate(error)
         ? getErrorMessage(error, t('dialog.saveFailed'))

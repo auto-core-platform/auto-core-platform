@@ -9,6 +9,7 @@ describe('purchase invoice role matrix (AUT-1521)', () => {
   it.each([
     'findAll',
     'cappedCount',
+    'summary',
     'duplicateCheck',
     'findOne',
     'downloadDocument',

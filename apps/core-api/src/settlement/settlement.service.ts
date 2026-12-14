@@ -439,6 +439,7 @@ export class SettlementService {
         tx,
         tenantId,
         original.payment.invoice.date,
+        original.payment.invoice.legal_entity_id,
       );
       await this.lockFiscalRegister(tx, tenantId, register.site_id);
 
@@ -526,6 +527,7 @@ export class SettlementService {
         tx,
         params.tenantId,
         params.invoice.date,
+        params.invoice.legal_entity_id,
       );
       const bankPayment = await tx.payment.findFirst({
         where: {
@@ -636,6 +638,7 @@ export class SettlementService {
         tx,
         params.tenantId,
         params.invoice.date,
+        params.invoice.legal_entity_id,
       );
       await this.lockFiscalRegister(tx, params.tenantId, register.site_id);
       const blocking = await tx.payment.findFirst({

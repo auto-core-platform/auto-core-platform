@@ -50,10 +50,38 @@ function buildCamt053Xml(params: {
   )
 }
 
+type IssuedInvoice = {
+  id: string
+  status: string
+  invoice_number: string
+  total_gross: string
+  date: string
+}
+
+async function issueWorkshopInvoice(
+  request: APIRequestContext,
+  fixture: E2eFullstackFixture,
+  apiBase: string,
+  headers: { Authorization: string },
+): Promise<IssuedInvoice> {
+  const workshopOrder = await createCompletedWorkshopOrder(request, fixture, { unitPrice: 100 })
+  const createInvRes = await request.post(`${apiBase}/invoices/drafts`, {
+    headers,
+    data: { workshopOrderId: workshopOrder.id },
+  })
+  expect(createInvRes.ok(), `POST /invoices/drafts failed: ${createInvRes.status()} ${await createInvRes.text()}`).toBeTruthy()
+  const draftInvoice = (await createInvRes.json()) as { id: string }
+  const issueRes = await request.patch(`${apiBase}/invoices/${draftInvoice.id}/issue`, { headers })
+  expect(issueRes.ok(), `PATCH /invoices/:id/issue failed: ${issueRes.status()} ${await issueRes.text()}`).toBeTruthy()
+  const issued = (await issueRes.json()) as IssuedInvoice
+  expect(issued.status).toBe('ISSUED')
+  return issued
+}
+
 export async function seedBankReconciliationScenario(
   request: APIRequestContext,
   fixture: E2eFullstackFixture,
-  options: { referenceText?: (invoiceNumber: string) => string } = {},
+  options: { referenceText?: (invoiceNumber: string) => string; secondInvoice?: boolean } = {},
 ) {
   const apiBase = `http://127.0.0.1:${E2E_FULLSTACK_API_PORT}/api`
   const headers = { Authorization: `Bearer ${fixture.authToken}` }
@@ -82,24 +110,8 @@ export async function seedBankReconciliationScenario(
     expect(patchEntity.ok(), `PATCH /legal-entities failed: ${patchEntity.status()} ${await patchEntity.text()}`).toBeTruthy()
   }
 
-  const workshopOrder = await createCompletedWorkshopOrder(request, fixture, { unitPrice: 100 })
-  const createInvRes = await request.post(`${apiBase}/invoices/drafts`, {
-    headers,
-    data: { workshopOrderId: workshopOrder.id },
-  })
-  expect(createInvRes.ok(), `POST /invoices/drafts failed: ${createInvRes.status()} ${await createInvRes.text()}`).toBeTruthy()
-  const draftInvoice = (await createInvRes.json()) as { id: string }
-
-  const issueRes = await request.patch(`${apiBase}/invoices/${draftInvoice.id}/issue`, { headers })
-  expect(issueRes.ok(), `PATCH /invoices/:id/issue failed: ${issueRes.status()} ${await issueRes.text()}`).toBeTruthy()
-  const issuedInvoice = (await issueRes.json()) as {
-    id: string
-    status: string
-    invoice_number: string
-    total_gross: string
-    date: string
-  }
-  expect(issuedInvoice.status).toBe('ISSUED')
+  const issuedInvoice = await issueWorkshopInvoice(request, fixture, apiBase, headers)
+  const secondInvoice = options.secondInvoice ? await issueWorkshopInvoice(request, fixture, apiBase, headers) : null
 
   const issuedDate = new Date(issuedInvoice.date)
   const bookingDate = issuedDate.toISOString().slice(0, 10)
@@ -109,11 +121,13 @@ export async function seedBankReconciliationScenario(
     statementId: `STMT-${Date.now()}`,
     entries: [
       {
-        amount: Number(issuedInvoice.total_gross).toFixed(2),
+        amount: (Number(issuedInvoice.total_gross) + Number(secondInvoice?.total_gross ?? 0)).toFixed(2),
         bookingDate,
         bankRef: `REF-1-${Date.now()}`,
         remitterName: 'Max Muster',
-        referenceText: options.referenceText?.(issuedInvoice.invoice_number) ?? `Zahlung ${issuedInvoice.invoice_number}`,
+        referenceText: secondInvoice
+          ? `${issuedInvoice.invoice_number} und ${secondInvoice.invoice_number}`
+          : (options.referenceText?.(issuedInvoice.invoice_number) ?? `Zahlung ${issuedInvoice.invoice_number}`),
       },
       {
         amount: '42.00',
@@ -137,10 +151,12 @@ export async function seedBankReconciliationScenario(
   })
   expect(importRes.ok(), `POST /bank-reconciliation/imports failed: ${importRes.status()} ${await importRes.text()}`).toBeTruthy()
 
-  const txListRes = await request.get(`${apiBase}/bank-reconciliation/transactions?status=UNMATCHED`, { headers })
+  const txListRes = await request.get(`${apiBase}/bank-reconciliation/transactions?status=UNMATCHED${secondInvoice ? `&q=${encodeURIComponent(issuedInvoice.invoice_number)}` : ''}`, { headers })
   expect(txListRes.ok(), `GET /bank-reconciliation/transactions failed: ${txListRes.status()} ${await txListRes.text()}`).toBeTruthy()
-  const txList = (await txListRes.json()) as { data: Array<{ id: string; remitter_name: string | null; amount: string }> }
-  const maxTx = txList.data.find((t) => t.remitter_name === 'Max Muster')
+  const txList = (await txListRes.json()) as { data: Array<{ id: string; remitter_name: string | null; amount: string; reference_text: string | null }> }
+  const maxTx = txList.data.find(
+    (t) => t.remitter_name === 'Max Muster' && (!secondInvoice || t.reference_text?.includes(issuedInvoice.invoice_number)),
+  )
   expect(maxTx, `Max Muster tx not found in ${JSON.stringify(txList.data)}`).toBeTruthy()
 
   const sugRes = await request.get(`${apiBase}/bank-reconciliation/transactions/${maxTx!.id}/suggestions`, { headers })
@@ -156,5 +172,8 @@ export async function seedBankReconciliationScenario(
     headers,
     invoiceId: issuedInvoice.id,
     invoiceNumber: issuedInvoice.invoice_number,
+    invoiceTotalGross: Number(issuedInvoice.total_gross).toFixed(2),
+    transactionId: maxTx!.id,
+    secondInvoiceNumber: secondInvoice?.invoice_number ?? null,
   }
 }

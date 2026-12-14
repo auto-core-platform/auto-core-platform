@@ -63,8 +63,11 @@ export const workshopKeys = {
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.all, 'orders-capped-count', filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
+  partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
-  detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
+  /** Every order detail; an issue or cancel of a part line refreshes them all. */
+  details: () => [...workshopKeys.all, 'order'] as const,
+  detail: (id: string) => [...workshopKeys.details(), id] as const,
   /** Under `pickList()`: every pick, conflict and part-request assignment that invalidates the queue refreshes the Fehlmenge badges too. */
   pickShortages: (orderIds: string[]) => [...workshopKeys.pickList(), 'shortages', ...orderIds] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
@@ -640,7 +643,13 @@ export const useUpdateWorkshopOrder = () => {
   })
 }
 
-type UpdateWorkshopOrderNotesVariables = { id: string; notes?: string; reportedIssue?: string }
+type UpdateWorkshopOrderNotesVariables = {
+  id: string
+  notes?: string
+  reportedIssue?: string
+  /** AUT-1938: null clears the priority. */
+  priority?: WorkshopOrder['priority']
+}
 
 // Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the
 // bay / mechanic / schedule patches of useUpdateWorkshopOrder they are optimistic (ADR-0036 R1). A separate hook,
@@ -649,15 +658,17 @@ const updateWorkshopOrderNotesOptimistic = optimisticMutationOptions<WorkshopOrd
   queryKey: (variables) => workshopKeys.detail(variables.id),
   mutationKey: [...workshopKeys.all, 'order-notes'],
   entityId: (variables) => variables.id,
-  apply: (order, { notes, reportedIssue }) => ({
+  apply: (order, { notes, reportedIssue, priority }) => ({
     ...order,
     ...(notes !== undefined && { notes }),
     ...(reportedIssue !== undefined && { reportedIssue }),
+    ...(priority !== undefined && { priority }),
   }),
-  revert: (order, { notes, reportedIssue }, snapshot) => ({
+  revert: (order, { notes, reportedIssue, priority }, snapshot) => ({
     ...order,
     ...(notes !== undefined && { notes: snapshot.notes }),
     ...(reportedIssue !== undefined && { reportedIssue: snapshot.reportedIssue }),
+    ...(priority !== undefined && { priority: snapshot.priority }),
   }),
 })
 
@@ -1171,6 +1182,7 @@ export function useAssignBoard() {
 export type RegistrationIntakeDetail = {
   id: string
   state: string
+  appliedCustomerId?: string | null
   failureCode?: string | null
   evidence?: {
     documentKind: string

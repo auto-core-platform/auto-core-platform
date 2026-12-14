@@ -22,3 +22,43 @@ export function checkInCompleteBlocker(input: {
   }
   return null
 }
+
+export type CheckInMissingField =
+  | 'checklist'
+  | 'vehicle'
+  | 'acknowledged'
+  | 'name'
+  | 'signature'
+
+/** Every required entry still missing, so each field can show its own reason inline. */
+export function checkInMissingFields(input: {
+  draft: CheckInDraftSnapshot
+  requiredChecksOpen: number
+  acknowledged: boolean
+  signedByName: string
+  hasSignature: boolean
+}): CheckInMissingField[] {
+  const missing: CheckInMissingField[] = []
+  if (input.requiredChecksOpen > 0) missing.push('checklist')
+  if (!hasVehicleValues(input.draft)) missing.push('vehicle')
+  if (!input.acknowledged) missing.push('acknowledged')
+  if (!input.signedByName.trim()) missing.push('name')
+  if (!input.hasSignature) missing.push('signature')
+  return missing
+}
+
+export type CheckInFooterReason =
+  | { kind: 'next'; count: number }
+  | { kind: 'complete'; fields: CheckInMissingField[] }
+
+/** Why "Weiter" or "Annahme abschließen" is disabled; shown as one visible line under the buttons. */
+export function checkInFooterReason(input: {
+  nextBlockedByChecklist: boolean
+  requiredChecksOpen: number
+  reviewing: boolean
+  missingFields: CheckInMissingField[]
+}): CheckInFooterReason | null {
+  if (input.nextBlockedByChecklist) return { kind: 'next', count: input.requiredChecksOpen }
+  if (!input.reviewing || input.missingFields.length === 0) return null
+  return { kind: 'complete', fields: input.missingFields }
+}

@@ -1,0 +1,414 @@
+import { ForbiddenException } from '@nestjs/common';
+import { FinanceService } from './finance.service.js';
+import { calendarYearInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+import { createFinanceFakeTx } from './legal-entity-finance-settings.spec.support.js';
+import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { SiteContextService } from '../site/site-context.service.js';
+
+const TENANT_ID = 'tenant-1';
+const SITE_SALES = 'site-sales';
+const SITE_WORKSHOP = 'site-workshop';
+const LE_SALES = 'le-sales';
+const LE_WORKSHOP = 'le-workshop';
+// 2026-12-06 23:30 UTC is already 2026-12-07 in Europe/Vienna.
+const NOW = new Date('2026-12-06T23:30:00.000Z');
+const OPEN_LOCK = new Date('2026-10-31T00:00:00.000Z');
+
+function build(
+  options: {
+    role?: string;
+    activeSite?: string | null;
+    salesLock?: Date | null;
+    workshopLock?: Date | null;
+    entities?: Array<{ id: string }>;
+  } = {},
+) {
+  const fake = createFinanceFakeTx({
+    tenantId: TENANT_ID,
+    entities: options.entities ?? [{ id: LE_SALES }, { id: LE_WORKSHOP }],
+    sites: { [SITE_SALES]: LE_SALES, [SITE_WORKSHOP]: LE_WORKSHOP },
+    entityRows: options.entities
+      ? []
+      : [
+          {
+            legal_entity_id: LE_SALES,
+            invoice_prefix: 'RE-{YYYY}-',
+            lock_date: options.salesLock ?? null,
+          },
+          {
+            legal_entity_id: LE_WORKSHOP,
+            invoice_prefix: 'RE2-{YYYY}-',
+            lock_date: options.workshopLock ?? null,
+          },
+        ],
+  });
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    getAuthenticatedUser: jest
+      .fn()
+      .mockReturnValue({ role: options.role ?? 'OWNER' }),
+  } as unknown as TenantContextService;
+  const activeSite =
+    options.activeSite === undefined ? SITE_SALES : options.activeSite;
+  const siteContext = {
+    tryGetSite: jest
+      .fn()
+      .mockResolvedValue(activeSite ? { id: activeSite } : null),
+  } as unknown as SiteContextService;
+  return {
+    ...fake,
+    service: new FinanceService(fake.prisma, tenantContext, siteContext),
+    row: (entityId: string) =>
+      fake.entityRows.find((r) => r.legal_entity_id === entityId),
+  };
+}
+
+describe('FinanceService settings per legal entity (AUT-1651)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe('getSettings', () => {
+    it('returns the series and lock date of the legal entity of the active site', async () => {
+      const { service } = build({ activeSite: SITE_WORKSHOP });
+      const result = await service.getSettings();
+      expect(result).toMatchObject({
+        legal_entity_id: LE_WORKSHOP,
+        invoice_prefix: 'RE2-{YYYY}-',
+      });
+    });
+
+    it('returns the explicitly requested legal entity', async () => {
+      const { service } = build({ workshopLock: OPEN_LOCK });
+      const result = await service.getSettings(LE_WORKSHOP);
+      expect(result).toMatchObject({
+        legal_entity_id: LE_WORKSHOP,
+        lock_date: OPEN_LOCK,
+      });
+    });
+
+    it('lists the active legal entities for the picker', async () => {
+      const { service } = build();
+      const result = await service.getSettings();
+      expect(result.legal_entities).toEqual([
+        { id: LE_SALES, name: LE_SALES },
+        { id: LE_WORKSHOP, name: LE_WORKSHOP },
+      ]);
+    });
+
+    it('rejects a legal entity of another tenant with 404', async () => {
+      const { service } = build();
+      await expect(service.getSettings('le-foreign')).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('creates the settings of a legal entity without row with a free prefix', async () => {
+      const { service, entityRows } = build({
+        entities: [{ id: LE_SALES }, { id: LE_WORKSHOP }],
+      });
+      await service.getSettings(LE_SALES);
+      const second = await service.getSettings(LE_WORKSHOP);
+      expect(entityRows.map((r) => r.invoice_prefix)).toEqual([
+        'RE-{YYYY}-',
+        'RE2-{YYYY}-',
+      ]);
+      expect(second.invoice_prefix).toBe('RE2-{YYYY}-');
+    });
+  });
+
+  describe('lock date', () => {
+    it('stores the lock date for the requested entity only', async () => {
+      const { service, row } = build();
+      await service.updateSettings({ lock_date: '2026-11-30' }, LE_WORKSHOP);
+      expect(row(LE_WORKSHOP)?.lock_date).toEqual(
+        new Date('2026-11-30T00:00:00.000Z'),
+      );
+      expect(row(LE_SALES)?.lock_date).toBeNull();
+    });
+
+    it('mirrors the primary entity into the tenant-wide row only', async () => {
+      const { service, tenantRow } = build();
+      await service.updateSettings({ lock_date: '2026-11-30' }, LE_WORKSHOP);
+      expect(tenantRow.lock_date).toBeNull();
+      await service.updateSettings({ lock_date: '2026-11-30' }, LE_SALES);
+      expect(tenantRow.lock_date).toEqual(new Date('2026-11-30T00:00:00.000Z'));
+    });
+
+    it('does not block a transaction of the other legal entity', async () => {
+      const { service } = build({
+        salesLock: new Date('2026-11-30T00:00:00.000Z'),
+        activeSite: SITE_WORKSHOP,
+      });
+      await expect(
+        service.validateTransactionDate(new Date('2026-11-15T10:00:00.000Z')),
+      ).resolves.toBeUndefined();
+    });
+
+    it('blocks a transaction of the locked legal entity with FISCAL_PERIOD_LOCKED', async () => {
+      const { service } = build({
+        salesLock: new Date('2026-11-30T00:00:00.000Z'),
+        activeSite: SITE_SALES,
+      });
+      await expect(
+        service.validateTransactionDate(new Date('2026-11-15T10:00:00.000Z')),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
+      });
+    });
+
+    it('validates against an explicit legal entity regardless of the site', async () => {
+      const { service, tx } = build({
+        workshopLock: new Date('2026-11-30T00:00:00.000Z'),
+        activeSite: SITE_SALES,
+      });
+      await expect(
+        service.validateTransactionDate(
+          new Date('2026-11-15T10:00:00.000Z'),
+          tx,
+          LE_WORKSHOP,
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
+      });
+    });
+
+    it.each([
+      { label: 'a future date', next: '2026-12-31' },
+      { label: 'today in the site time zone', next: '2026-12-07' },
+      {
+        label: 'today as an offset timestamp',
+        next: '2026-12-07T00:30:00+01:00',
+      },
+    ])(
+      'rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST',
+      async ({ next }) => {
+        const { service, row } = build();
+        await expect(
+          service.updateSettings({ lock_date: next }),
+        ).rejects.toMatchObject({
+          status: 422,
+          response: expect.objectContaining({
+            code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+          }),
+        });
+        expect(row(LE_SALES)?.lock_date).toBeNull();
+      },
+    );
+
+    it('accepts a stored future lock date sent back unchanged', async () => {
+      const future = new Date('2026-12-31T00:00:00.000Z');
+      const { service, row } = build({ salesLock: future });
+      await service.updateSettings({ lock_date: '2026-12-31' });
+      expect(row(LE_SALES)?.lock_date).toEqual(future);
+    });
+
+    it('rejects a different future lock date even when a future lock is stored', async () => {
+      const { service } = build({
+        salesLock: new Date('2026-12-31T00:00:00.000Z'),
+      });
+      await expect(
+        service.updateSettings({ lock_date: '2027-01-31' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+        }),
+      });
+    });
+
+    it.each([
+      { label: 'clearing it', next: null },
+      { label: 'an earlier date', next: '2026-09-30' },
+    ])(
+      'rejects $label with 422 FISCAL_LOCK_DATE_CANNOT_REWIND',
+      async ({ next }) => {
+        const { service, row } = build({ salesLock: OPEN_LOCK });
+        await expect(
+          service.updateSettings({ lock_date: next }),
+        ).rejects.toMatchObject({
+          status: 422,
+          response: expect.objectContaining({
+            code: 'FISCAL_LOCK_DATE_CANNOT_REWIND',
+          }),
+        });
+        expect(row(LE_SALES)?.lock_date).toEqual(OPEN_LOCK);
+      },
+    );
+
+    it.each([
+      { label: 'first set', current: null, next: '2026-10-31' },
+      { label: 'forward move', current: OPEN_LOCK, next: '2026-11-30' },
+      { label: 'same day', current: OPEN_LOCK, next: '2026-10-31' },
+    ])('allows $label', async ({ current, next }) => {
+      const { service, row } = build({ salesLock: current });
+      const result = await service.updateSettings({ lock_date: next });
+      expect(row(LE_SALES)?.lock_date).toEqual(
+        new Date(`${next}T00:00:00.000Z`),
+      );
+      expect(result.legal_entity_id).toBe(LE_SALES);
+    });
+
+    it('stores a timestamp as start of day UTC of that calendar day', async () => {
+      const { service, row } = build();
+      await service.updateSettings({ lock_date: '2026-12-06T15:45:00.000Z' });
+      expect(row(LE_SALES)?.lock_date).toEqual(
+        new Date('2026-12-06T00:00:00.000Z'),
+      );
+    });
+  });
+
+  describe('invoice number series', () => {
+    const year = calendarYearInTimeZone(NOW, 'Europe/Vienna');
+
+    function withSequence(current: number, entityId = LE_SALES) {
+      const ctx = build();
+      ctx.sequenceRows.push({
+        id: 'seq-0',
+        tenant_id: TENANT_ID,
+        legal_entity_id: entityId,
+        year,
+        current,
+      });
+      return ctx;
+    }
+
+    it('advances the counter of the entity conditionally', async () => {
+      const { service, sequenceRows, row } = withSequence(5);
+      const result = await service.updateSettings({
+        next_invoice_number: 4513,
+      });
+      expect(result.next_invoice_number).toBe(4513);
+      expect(sequenceRows[0].current).toBe(4512);
+      expect(row(LE_SALES)?.next_invoice_number).toBe(4513);
+    });
+
+    it('creates the counter of an entity without issued invoices', async () => {
+      const { service, sequenceRows } = build();
+      await service.updateSettings({ next_invoice_number: 100 }, LE_WORKSHOP);
+      expect(sequenceRows).toEqual([
+        expect.objectContaining({ legal_entity_id: LE_WORKSHOP, current: 99 }),
+      ]);
+    });
+
+    it('does not touch the counter of the other entity', async () => {
+      const { service, sequenceRows } = withSequence(5, LE_SALES);
+      await service.updateSettings({ next_invoice_number: 50 }, LE_WORKSHOP);
+      expect(
+        sequenceRows.find((r) => r.legal_entity_id === LE_SALES)?.current,
+      ).toBe(5);
+    });
+
+    it('rejects a next number not above the highest issued with 409', async () => {
+      const { service, mocks, row } = withSequence(5);
+      await expect(
+        service.updateSettings({ next_invoice_number: 5 }),
+      ).rejects.toMatchObject({
+        response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '5' },
+      });
+      expect(mocks.invoiceSequence.updateMany).not.toHaveBeenCalled();
+      expect(row(LE_SALES)?.next_invoice_number).toBe(1);
+    });
+
+    it('reports the concurrent value when the conditional update matches no row', async () => {
+      const { service, mocks } = withSequence(5);
+      mocks.invoiceSequence.updateMany.mockResolvedValue({ count: 0 });
+      mocks.invoiceSequence.findFirst
+        .mockResolvedValueOnce({ id: 's1', current: 5 })
+        .mockResolvedValue({ id: 's1', current: 8 });
+      await expect(
+        service.updateSettings({ next_invoice_number: 6 }),
+      ).rejects.toMatchObject({
+        response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '8' },
+      });
+    });
+
+    it('stores the trimmed prefix for the entity and mirrors the primary one', async () => {
+      const { service, row, tenantRow } = build();
+      await service.updateSettings({ invoice_prefix: ' VK-{YYYY}- ' });
+      expect(row(LE_SALES)?.invoice_prefix).toBe('VK-{YYYY}-');
+      expect(tenantRow.invoice_prefix).toBe('VK-{YYYY}-');
+    });
+
+    it('rejects a prefix already used by another legal entity with 409', async () => {
+      const { service, row } = build();
+      await expect(
+        service.updateSettings({ invoice_prefix: 'RE2-{YYYY}-' }),
+      ).rejects.toMatchObject({
+        response: { code: 'INVOICE_PREFIX_IN_USE' },
+      });
+      expect(row(LE_SALES)?.invoice_prefix).toBe('RE-{YYYY}-');
+    });
+
+    it('rejects an empty prefix without touching the database', async () => {
+      const { service, mocks } = build();
+      await expect(
+        service.updateSettings({ invoice_prefix: '   ' }),
+      ).rejects.toMatchObject({ response: { code: 'INVOICE_PREFIX_INVALID' } });
+      expect(mocks.financeSettings.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tenant-wide flags and roles', () => {
+    it.each([
+      'bank_reconciliation_enabled',
+      'split_invoicing_enabled',
+      'inventory_count_four_eyes',
+    ] as const)(
+      'rejects ADMIN when %s is present (OWNER only)',
+      async (key) => {
+        const { service, mocks } = build({ role: 'ADMIN' });
+        await expect(
+          service.updateSettings({ [key]: true }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(mocks.financeSettings.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('lets OWNER switch a flag without touching the series or the lock', async () => {
+      const { service, mocks, row } = build();
+      await service.updateSettings({ split_invoicing_enabled: true });
+      expect(mocks.financeSettings.update).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID },
+        data: { split_invoicing_enabled: true },
+      });
+      expect(row(LE_SALES)?.invoice_prefix).toBe('RE-{YYYY}-');
+    });
+
+    it('lets ADMIN change other finance settings', async () => {
+      const { service, mocks } = build({ role: 'ADMIN' });
+      await service.updateSettings({ fiscal_year_start_month: 4 });
+      expect(mocks.financeSettings.update).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID },
+        data: { fiscal_year_start_month: 4 },
+      });
+    });
+  });
+});
+
+describe('migration guard', () => {
+  it('only the finance module and AUT-1651 migrations touch lock_date', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const migrationsDir = path.resolve(process.cwd(), 'prisma/migrations');
+    const touching = fs
+      .readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .filter((entry) => {
+        const sqlPath = path.join(migrationsDir, entry.name, 'migration.sql');
+        return (
+          fs.existsSync(sqlPath) &&
+          fs.readFileSync(sqlPath, 'utf8').includes('lock_date')
+        );
+      })
+      .map((entry) => entry.name);
+
+    // AUT-1651 only copies the existing tenant lock date into the per-entity table.
+    expect(touching).toEqual([
+      '20260130202423_add_finance_module',
+      '20261214090000_aut1651_per_legal_entity_invoice_series',
+    ]);
+  });
+});

@@ -1,21 +1,21 @@
 ---
 title: "Credit notes"
-description: "Issue credit notes (Gutschriften) against finalized invoices and download the PDF."
+description: "Create credit notes (Gutschriften) against issued invoices, finalize them, and print."
 ---
 
-Use **Credit Notes** in the sidebar when you need to reduce or reverse part of a finalized tax invoice without editing the original document. A credit note is never itself overdue on [Receivables](/en/workflows/receivables); it reduces **Open**. At the default sort the list loads more as you scroll (up to **2,000**). Credit notes get their own number series. The number and document date follow the site calendar (Vienna), including midnight at the turn of the year. They appear in [Export Readiness](/en/settings/finance#export-readiness) before accounting export.
+Use **Credit Notes** in the sidebar when you need to reduce or reverse part of an issued tax invoice without editing the original document. That includes invoices that are still open. A credit note is never itself overdue on [Receivables](/en/workflows/receivables); it reduces **Open**. At the default sort the list loads more as you scroll (up to **2,000**). Credit notes get their own number series. The number and document date follow the site calendar (Vienna), including midnight at the turn of the year. They appear in [Export Readiness](/en/settings/finance#export-readiness) before accounting export.
 
-**OWNER**, **ADMIN**, and **SALES** see **Credit Notes** in the sidebar. **SALES** can read lists and details and download an already generated PDF; only **OWNER** and **ADMIN** can create, edit, and finalize credit notes.
+**OWNER**, **ADMIN**, **ACCOUNTING**, and **SALES** see **Credit Notes** in the sidebar. **SALES** can read lists and details and download an already generated PDF; only **OWNER**, **ADMIN**, and **ACCOUNTING** can create, edit, and finalize credit notes.
 
 <Steps>
   <Step title="Open Credit Notes">
     In the sidebar, click **Credit Notes** (*Gutschriften*).
   </Step>
   <Step title="Create from an invoice">
-    Open a finalized invoice from [Invoices](/en/workflows/invoices) and click **Credit note**. Choose full or partial credit, then create the draft. You can also open existing rows from the **Credit Notes** list.
+    Open an issued invoice from [Invoices](/en/workflows/invoices) and click **Credit Note**. The dialog has **Credit date**, **Reason** (required), and **Correction type**: **Full credit (remaining lines)**, **Partial credit (choose quantities)**, or **Price reduction (amount or %)**. For **Price reduction (amount or %)** choose **Amount (€ net)** or **Percent (of remaining net)** under **Input** and enter the reduction per line. **Create draft** opens the draft. You can also open existing rows from the **Credit Notes** list.
   </Step>
-  <Step title="Finalize and download">
-    Complete the reason and lines, **Finalize** the credit note, then **Download PDF** like a tax invoice.
+  <Step title="Finalize and print">
+    **Finalize** opens **Finalize credit note?**. Confirm with **Finalize credit note**. Afterwards the button is **Print**. When the credit note includes catalog items, the notice **Book items back into stock?** offers **Book into stock**. Stock is not returned on its own.
   </Step>
 </Steps>
 
@@ -32,7 +32,7 @@ Cancelled invoices cannot be exported. A credit note that blocks export readines
 
 <AccordionGroup>
   <Accordion title="Who can use this">
-    **SALES**: read-only; PDF only after the back office generated it. **TECH**: no sidebar entry. Create and finalize: **OWNER** and **ADMIN** (also **Credit note** from an invoice).
+    **SALES**: read-only; PDF only after the back office generated it. **TECH**: no sidebar entry. Create and finalize: **OWNER**, **ADMIN**, and **ACCOUNTING** (also **Credit Note** from an invoice).
   </Accordion>
   <Accordion title="Accounting export">
     Credit notes use the same readiness rules as invoices. See [Finance](/en/settings/finance#export-readiness) and [Accounting export](/en/workflows/accounting-export).

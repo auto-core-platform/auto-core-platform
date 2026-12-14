@@ -13,7 +13,6 @@ describe('hasMoreDetails', () => {
     ['payment terms', { payment_terms_days: 14 }],
     ['payment terms of 0 days', { payment_terms_days: 0 }],
     ['payment text', { payment_terms_text: 'netto' }],
-    ['street', { address_street: 'Ring 1' }],
     ['another country', { address_country: 'DE' }],
     ['salutation', { salutation: 'MR' as const }],
     ['title', { title: 'Dr.' }],

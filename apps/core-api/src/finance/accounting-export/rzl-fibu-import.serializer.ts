@@ -152,15 +152,12 @@ export function buildRzlFibuImportBookingFields(
   row: AccountingExportBookingRow,
   steuercodes: RzlSteuercodes,
 ): string[] {
-  if (row.documentKind === 'PURCHASE_INVOICE') {
-    // Incoming bills are only loaded for DATEV profiles (AUT-1541).
-    throw new Error('RZL export does not support incoming bills');
-  }
   if (row.documentKind === 'STOCK_ADJUSTMENT') {
     return buildRzlStockAdjustmentFields(row);
   }
   const isCredit = row.documentKind === 'CREDIT_NOTE';
-  const expectedPolarity = isCredit ? 'H' : 'S';
+  // Credit notes and incoming bills credit their account; sales invoices debit it.
+  const expectedPolarity = row.documentKind === 'INVOICE' ? 'S' : 'H';
   if (row.polarity !== expectedPolarity) {
     throw new Error(
       `RZL row polarity ${row.polarity} does not match ${row.documentKind}`,

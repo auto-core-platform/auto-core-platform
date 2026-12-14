@@ -10,10 +10,25 @@ import { CreditNoteStatus, InvoiceStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
 import {
+  ensureLegalEntityFinanceSettings,
+  listActiveLegalEntities,
+  loadLegalEntityLockDate,
+  INVOICE_PREFIX_IN_USE_CODE,
+  mirrorPrimaryToTenantSettings,
+  resolveLegalEntityId,
+  type LegalEntityFinanceSettingsRow,
+} from './legal-entity-finance-settings.helpers.js';
+import {
   INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
   withNormalizedInvoicePrefix,
 } from './finance-invoice-prefix.helpers.js';
+import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
+import {
+  REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE,
+  REVENUE_GROUP_TAX_RATE_INVALID,
+  allowedRevenueGroupTaxRates,
+} from './revenue-group.rules.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
   REVENUE_GROUP_COUNTS,
@@ -75,21 +90,19 @@ export type GetRevenueReportParams = {
 async function advanceInvoiceSequence(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  legalEntityId: string,
   sequenceYear: number,
   nextInvoiceNumber: number,
 ): Promise<void> {
+  const scope = { tenant_id: tenantId, legal_entity_id: legalEntityId };
   const existing = await tx.invoiceSequence.findFirst({
-    where: { tenant_id: tenantId, year: sequenceYear },
+    where: { ...scope, year: sequenceYear },
     select: { current: true },
   });
 
   if (!existing) {
     await tx.invoiceSequence.create({
-      data: {
-        tenant_id: tenantId,
-        year: sequenceYear,
-        current: nextInvoiceNumber - 1,
-      },
+      data: { ...scope, year: sequenceYear, current: nextInvoiceNumber - 1 },
     });
     return;
   }
@@ -103,17 +116,13 @@ async function advanceInvoiceSequence(
   }
 
   const updated = await tx.invoiceSequence.updateMany({
-    where: {
-      tenant_id: tenantId,
-      year: sequenceYear,
-      current: { lt: nextInvoiceNumber },
-    },
+    where: { ...scope, year: sequenceYear, current: { lt: nextInvoiceNumber } },
     data: { current: nextInvoiceNumber - 1 },
   });
   if (updated.count === 0) {
     // A concurrent invoice raised the counter: report the value as it is now.
     const latest = await tx.invoiceSequence.findFirst({
-      where: { tenant_id: tenantId, year: sequenceYear },
+      where: { ...scope, year: sequenceYear },
       select: { current: true },
     });
     throw new ConflictException({
@@ -202,9 +211,13 @@ async function assertLockDateUpdate(
 async function maybeAdvanceInvoiceSequence(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  legalEntityId: string,
   activeSiteId: string | null,
   currentPrefix: string | undefined,
-  data: UpdateFinanceSettingsDto,
+  data: Pick<
+    UpdateFinanceSettingsDto,
+    'invoice_prefix' | 'next_invoice_number'
+  >,
 ): Promise<void> {
   if (data.next_invoice_number === undefined) {
     return;
@@ -219,9 +232,108 @@ async function maybeAdvanceInvoiceSequence(
   await advanceInvoiceSequence(
     tx,
     tenantId,
+    legalEntityId,
     sequenceYear,
     data.next_invoice_number,
   );
+}
+
+function withEntitySettings<T extends object>(
+  tenantSettings: T,
+  entity: LegalEntityFinanceSettingsRow,
+  legalEntities: Array<{ id: string; name: string }>,
+) {
+  return {
+    ...tenantSettings,
+    legal_entities: legalEntities,
+    legal_entity_id: entity.legal_entity_id,
+    invoice_prefix: entity.invoice_prefix,
+    next_invoice_number: entity.next_invoice_number,
+    lock_date: entity.lock_date,
+  };
+}
+
+/** Invoice numbers are unique per tenant, so two legal entities may not share a prefix. */
+async function assertInvoicePrefixFree(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  prefix: string,
+): Promise<void> {
+  const clash = await tx.legalEntityFinanceSettings.findFirst({
+    where: {
+      tenant_id: tenantId,
+      invoice_prefix: prefix,
+      legal_entity_id: { not: legalEntityId },
+    },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new ConflictException({
+      code: INVOICE_PREFIX_IN_USE_CODE,
+      message: 'Another legal entity already uses this invoice prefix.',
+    });
+  }
+}
+
+type EntitySettingsUpdate = {
+  tenantId: string;
+  legalEntityId: string;
+  siteId: string | null;
+  /** Calendar day (yyyy-MM-dd) or null to clear; undefined keeps the stored value. */
+  lockDate: string | null | undefined;
+  invoicePrefix: string | undefined;
+  nextInvoiceNumber: number | undefined;
+};
+
+/** Validates and applies prefix, next number and lock date of one legal entity (and mirrors the primary one). */
+async function updateEntitySettings(
+  tx: Prisma.TransactionClient,
+  input: EntitySettingsUpdate,
+) {
+  const { tenantId, legalEntityId, invoicePrefix, nextInvoiceNumber } = input;
+  const current = await ensureLegalEntityFinanceSettings(
+    tx,
+    tenantId,
+    legalEntityId,
+  );
+  await assertLockDateUpdate(
+    tx,
+    tenantId,
+    input.siteId,
+    current.lock_date,
+    input.lockDate,
+  );
+  if (invoicePrefix !== undefined && invoicePrefix !== current.invoice_prefix) {
+    await assertInvoicePrefixFree(tx, tenantId, legalEntityId, invoicePrefix);
+  }
+  await maybeAdvanceInvoiceSequence(
+    tx,
+    tenantId,
+    legalEntityId,
+    input.siteId,
+    current.invoice_prefix,
+    { invoice_prefix: invoicePrefix, next_invoice_number: nextInvoiceNumber },
+  );
+
+  const entityData = {
+    ...(invoicePrefix !== undefined && { invoice_prefix: invoicePrefix }),
+    ...(nextInvoiceNumber !== undefined && {
+      next_invoice_number: nextInvoiceNumber,
+    }),
+    ...(input.lockDate !== undefined && {
+      lock_date:
+        input.lockDate === null
+          ? null
+          : new Date(`${input.lockDate}T00:00:00.000Z`),
+    }),
+  };
+  const updated = await tx.legalEntityFinanceSettings.update({
+    where: { id: current.id },
+    data: entityData,
+  });
+  await mirrorPrimaryToTenantSettings(tx, tenantId, legalEntityId, entityData);
+  return updated;
 }
 
 /** Settings only the tenant owner may change. */
@@ -239,8 +351,7 @@ export class FinanceService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  async getSettings() {
-    const tenantId = await this.tenantContext.getTenantId();
+  private async ensureTenantSettings(tenantId: string) {
     const currentYear = calendarYearInTimeZone(
       new Date(),
       DEFAULT_INVOICE_TIME_ZONE,
@@ -262,61 +373,80 @@ export class FinanceService {
     });
   }
 
-  async updateSettings(data: UpdateFinanceSettingsDto) {
+  /** Tenant-wide settings with number series and lock date of one legal entity (AUT-1651). */
+  async getSettings(legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const tenantSettings = await this.ensureTenantSettings(tenantId);
+    const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
+    const entityId = await resolveLegalEntityId(this.prisma, tenantId, {
+      legalEntityId,
+      siteId: activeSite?.id,
+    });
+    if (!entityId) {
+      return { ...tenantSettings, legal_entities: [], legal_entity_id: null };
+    }
+    const entity = await ensureLegalEntityFinanceSettings(
+      this.prisma,
+      tenantId,
+      entityId,
+    );
+    return withEntitySettings(
+      tenantSettings,
+      entity,
+      await listActiveLegalEntities(this.prisma, tenantId),
+    );
+  }
+
+  async updateSettings(data: UpdateFinanceSettingsDto, legalEntityId?: string) {
     assertTenantAdmin(this.tenantContext);
     if (OWNER_ONLY_SETTINGS.some((key) => data[key] !== undefined)) {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const { lock_date: rawLockDate, ...rest } =
-      withNormalizedInvoicePrefix(data);
+    const normalized = withNormalizedInvoicePrefix(data);
+    const {
+      lock_date: rawLockDate,
+      invoice_prefix,
+      next_invoice_number,
+      ...tenantWide
+    } = normalized;
     // One calendar day (yyyy-MM-dd) drives both the rules and the stored value.
     const lock_date =
       typeof rawLockDate === 'string' ? rawLockDate.slice(0, 10) : rawLockDate;
-    const updateData: Prisma.FinanceSettingsUpdateInput = {
-      ...rest,
-      ...(lock_date !== undefined && {
-        lock_date:
-          lock_date === null ? null : new Date(`${lock_date}T00:00:00.000Z`),
-      }),
-    };
 
-    if (data.next_invoice_number === undefined && lock_date === undefined) {
-      return this.prisma.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: updateData,
-      });
-    }
-
+    await this.ensureTenantSettings(tenantId);
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
-
-      const currentSettings = await tx.financeSettings.findFirst({
-        where: { tenant_id: tenantId },
-        select: { lock_date: true, invoice_prefix: true },
+      const entityId = await resolveLegalEntityId(tx, tenantId, {
+        legalEntityId,
+        siteId: activeSite?.id,
       });
+      if (!entityId) {
+        const tenantRow = await tx.financeSettings.update({
+          where: { tenant_id: tenantId },
+          data: tenantWide,
+        });
+        return { ...tenantRow, legal_entities: [], legal_entity_id: null };
+      }
 
-      await assertLockDateUpdate(
-        tx,
+      const updated = await updateEntitySettings(tx, {
         tenantId,
-        activeSite?.id ?? null,
-        currentSettings?.lock_date ?? null,
-        lock_date,
-      );
-
-      await maybeAdvanceInvoiceSequence(
-        tx,
-        tenantId,
-        activeSite?.id ?? null,
-        currentSettings?.invoice_prefix,
-        data,
-      );
-
-      return tx.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: updateData,
+        legalEntityId: entityId,
+        siteId: activeSite?.id ?? null,
+        lockDate: lock_date,
+        invoicePrefix: invoice_prefix,
+        nextInvoiceNumber: next_invoice_number,
       });
+      const tenantRow = await tx.financeSettings.update({
+        where: { tenant_id: tenantId },
+        data: tenantWide,
+      });
+      return withEntitySettings(
+        tenantRow,
+        updated,
+        await listActiveLegalEntities(tx, tenantId),
+      );
     });
   }
 
@@ -324,14 +454,24 @@ export class FinanceService {
    * Validates if a transaction date is allowed.
    * Transactions occurring on or before the lock_date are blocked.
    */
-  async validateTransactionDate(date: Date, tx?: Prisma.TransactionClient) {
+  async validateTransactionDate(
+    date: Date,
+    tx?: Prisma.TransactionClient,
+    legalEntityId?: string | null,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const db = tx ?? this.prisma;
-    const settings = await db.financeSettings.findFirst({
-      where: { tenant_id: tenantId },
-      select: { lock_date: true },
+    const activeSite = legalEntityId
+      ? null
+      : ((await this.siteContext.tryGetSite?.()) ?? null);
+    const entityId = await resolveLegalEntityId(db, tenantId, {
+      legalEntityId,
+      siteId: activeSite?.id,
     });
-    assertNotInLockedFiscalPeriod(date, settings?.lock_date ?? null);
+    const lockDate = entityId
+      ? await loadLegalEntityLockDate(db, tenantId, entityId)
+      : null;
+    assertNotInLockedFiscalPeriod(date, lockDate);
   }
 
   async getRevenueGroups() {
@@ -346,6 +486,7 @@ export class FinanceService {
 
   async createRevenueGroup(data: CreateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
+    await this.assertRevenueGroupTaxRateAllowed(tenantId, data.tax_rate);
     const taken = () =>
       new ConflictException({ code: 'REVENUE_GROUP_NAME_TAKEN' });
     const existing = await this.prisma.revenueGroup.findFirst({
@@ -370,7 +511,13 @@ export class FinanceService {
           include: REVENUE_GROUP_COUNTS,
         });
       });
-      return toRevenueGroupResponse(created);
+      return {
+        ...toRevenueGroupResponse(created),
+        warnings: await this.revenueGroupSharedAccountWarnings(
+          tenantId,
+          created,
+        ),
+      };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -380,6 +527,64 @@ export class FinanceService {
       }
       throw error;
     }
+  }
+
+  /** VAT rates a new revenue group may carry for this tenant (countries of its legal entities). */
+  async getAllowedRevenueGroupTaxRates() {
+    const tenantId = await this.tenantContext.getTenantId();
+    return { allowed_tax_rates: await this.allowedTaxRates(tenantId) };
+  }
+
+  private async allowedTaxRates(tenantId: string) {
+    const entities = await this.prisma.legalEntity.findMany({
+      where: { tenant_id: tenantId },
+      select: { country_iso: true },
+    });
+    return allowedRevenueGroupTaxRates(
+      entities.map((entity) => entity.country_iso),
+    );
+  }
+
+  /** Rejects a rate outside the VAT rates of the countries the tenant has legal entities in. */
+  private async assertRevenueGroupTaxRateAllowed(
+    tenantId: string,
+    taxRate: number,
+  ) {
+    const allowed = await this.allowedTaxRates(tenantId);
+    if (allowed.includes(taxRate)) return;
+    throw new BadRequestException({
+      code: REVENUE_GROUP_TAX_RATE_INVALID,
+      message: `tax_rate must be one of ${allowed.join(', ')}`,
+      field_issues: [
+        { field: 'tax_rate', code: REVENUE_GROUP_TAX_RATE_INVALID },
+      ],
+      allowed_tax_rates: allowed,
+    });
+  }
+
+  /** Same account with a different rate is allowed (one tax code per line); the client only gets a warning. */
+  private async revenueGroupSharedAccountWarnings(
+    tenantId: string,
+    created: { id: number; account_number: string; tax_rate: Prisma.Decimal },
+  ): Promise<RevenueGroupWarning[]> {
+    const others = await this.prisma.revenueGroup.findMany({
+      where: {
+        tenant_id: tenantId,
+        account_number: created.account_number,
+        id: { not: created.id },
+        tax_rate: { not: created.tax_rate },
+      },
+      select: { name: true },
+      orderBy: { id: 'asc' },
+    });
+    if (others.length === 0) return [];
+    return [
+      {
+        code: REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE,
+        field: 'account_number',
+        group_names: others.map((group) => group.name),
+      },
+    ];
   }
 
   async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {

@@ -15,7 +15,7 @@ import { useAccess } from '@/access/use-access'
 import { LeaveBookingEditForm } from '@/components/hr/LeaveBookingEditForm'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
-import { StatusBadge } from '@/components/status/StatusBadge'
+import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
@@ -78,6 +78,8 @@ export type LeaveBookingSheetProps = {
   cancel?: HrLeaveSheetCancel
   /** Toast action "show": jump the calendar to the booked month (YYYY-MM). */
   onShowMonth?: (month: string) => void
+  /** Tenant setting: a self-booking is an open request until a manager approves it. */
+  requiresApproval?: boolean
 }
 
 type LeaveFormState = {
@@ -148,10 +150,11 @@ function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'edit'; t: TF
   )
 }
 
-function LeaveSheetAction({ isPending, invalid, t }: { isPending: boolean; invalid: boolean; t: TFunction<'hr'> }) {
+function LeaveSheetAction({ isPending, invalid, isManager, requiresApproval, t }: { isPending: boolean; invalid: boolean; isManager: boolean; requiresApproval?: boolean; t: TFunction<'hr'> }) {
+  const requests = requiresApproval && !isManager
   return (
     <Button type='submit' form='leave-booking-form' disabled={isPending || invalid} className='min-h-11'>
-      {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
+      {isPending ? t('leave.bookingSheet.saving') : requests ? t('leave.requestLeave') : t('leave.bookLeave')}
     </Button>
   )
 }
@@ -195,7 +198,7 @@ function LeaveBookingDetails({
       <div className='space-y-1'>
         <p className='text-sm font-medium text-foreground'>{employeeName}</p>
         <div className='flex flex-wrap items-center gap-2'>
-          <StatusBadge status={booking.status} />
+          <LeaveStatusBadge status={booking.status} />
           <span
             data-testid='leave-booking-type'
             className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', leaveTypeClass(booking.leaveType))}
@@ -234,6 +237,12 @@ function LeaveBookingDetails({
           <div>
             <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.cancelReason')}</dt>
             <dd className='text-sm whitespace-pre-line break-words' data-testid='leave-cancel-reason'>{booking.cancelReason}</dd>
+          </div>
+        ) : null}
+        {booking.rejectReason ? (
+          <div>
+            <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.rejectReason')}</dt>
+            <dd className='text-sm whitespace-pre-line break-words' data-testid='leave-reject-reason'>{booking.rejectReason}</dd>
           </div>
         ) : null}
       </dl>
@@ -508,6 +517,7 @@ export function LeaveBookingSheet({
   booking,
   cancel,
   onShowMonth,
+  requiresApproval,
 }: LeaveBookingSheetProps) {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -563,7 +573,7 @@ export function LeaveBookingSheet({
         ) : (
           <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
             <LeaveSheetTitles scope='book' t={t} />
-            <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} t={t} />
+            <LeaveSheetAction isPending={isPending} invalid={endBeforeStart || previewState.blocked} isManager={isManager} requiresApproval={requiresApproval} t={t} />
           </SheetHeader>
         )}
 

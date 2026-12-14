@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
+import * as customersApi from '@/api/customers'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { deWorkshop } from '@/test/de-workshop'
 
 vi.mock('@/api/workshop')
+vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -34,6 +36,11 @@ describe('RegistrationDocumentIntakeStep', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     createOrder.mockReset()
+    ;(customersApi.useCustomer as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: undefined })
+    ;(customersApi.useUpdateCustomer as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue({}),
+      isPending: false,
+    })
     ;(workshopApi.useCreateRegistrationIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       mutateAsync: vi.fn(),
       isPending: false,
@@ -82,5 +89,35 @@ describe('RegistrationDocumentIntakeStep', () => {
       expect(onOrderCreated).toHaveBeenCalledWith('order-1')
     })
     expect(createOrder).not.toHaveBeenCalled()
+  })
+  it('keeps "Check-in starten" disabled until the holder customer has Straße, PLZ and Ort (AUT-2479)', async () => {
+    const holderIntake = { ...appliedIntake, appliedWorkshopOrderId: null, appliedCustomerId: 'cus-holder' }
+    ;(workshopApi.useRegistrationIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: holderIntake })
+    const update = vi.fn().mockResolvedValue({})
+    ;(customersApi.useUpdateCustomer as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutateAsync: update,
+      isPending: false,
+    })
+    ;(customersApi.useCustomer as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { id: 'cus-holder', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', address_street: null, address_zip: null, address_city: null, address_country: null },
+    })
+    render(<RegistrationDocumentIntakeStep odometer="12000" fuelLevel="50" notes="" onOrderCreated={onOrderCreated} />)
+
+    const start = screen.getByRole('button', { name: deWorkshop.registrationReview.startCheckIn })
+    expect(start).toBeDisabled()
+    expect(screen.getByTestId('intake-blocked-reason')).toHaveTextContent('Straße, PLZ, Ort')
+    expect(screen.getByTestId('intake-customer-completion')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Straße/), { target: { value: 'Hauptstraße 1' } })
+    fireEvent.change(screen.getByLabelText(/PLZ/), { target: { value: '1010' } })
+    fireEvent.change(screen.getByLabelText(/^Ort/), { target: { value: 'Wien' } })
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderIntake.completeCustomer.save }))
+
+    await waitFor(() => expect(start).toBeEnabled())
+    expect(update).toHaveBeenCalledWith({
+      id: 'cus-holder',
+      data: { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
+    })
+    expect(screen.queryByTestId('intake-blocked-reason')).not.toBeInTheDocument()
   })
 })

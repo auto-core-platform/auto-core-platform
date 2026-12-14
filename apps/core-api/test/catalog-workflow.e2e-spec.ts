@@ -6,7 +6,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { normalizeVehicleMakeAlias } from '../src/catalog/vehicle-make-alias.util.js';
-import { cleanupTestTenantGraph, createTenantAwarePrisma, createTestAuthToken, createTestTenant } from './tenant-test-utils.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const PREFIX = 'workflow-catalog-';
@@ -158,13 +163,16 @@ describe('Catalog Workflow Search (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         firstName: 'Workflow',
+        addressStreet: 'Teststraße 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
         lastName: 'Tester',
         email: `${PREFIX}${ts}@test.com`,
         phone: '+43 664 0000000',
         make: 'Skoda',
         model: 'Octavia',
         year: 2020,
-        vin: `${PREFIX}VIN-${ts}`,
+        vin: `WVWZZZ${String(ts).slice(-11).padStart(11, '0')}`,
         plate: `${PREFIX}PLATE-${ts}`,
       })
       .expect(201);

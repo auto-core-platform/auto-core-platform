@@ -1,4 +1,5 @@
 import * as React from "react"
+import { SettingsForbiddenGuard } from "@/components/settings/SettingsForbiddenGuard"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
@@ -43,6 +44,7 @@ import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
 import { BaySettingsTab } from "@/components/settings/BaySettingsTab"
 import { WorkshopHoursSettingsPanel } from "@/components/settings/workshop-hours-settings-panel"
+import { WorkshopKpiTargetsCard } from "@/components/settings/WorkshopKpiTargetsCard"
 import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
 import { WebhooksSection } from "@/components/settings/WebhooksSection"
@@ -67,6 +69,7 @@ import {
     getVisibleTabsForSession,
     isTabReadOnly,
     isRestrictedSection,
+    isAdminOnlyRestriction,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -279,20 +282,23 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     ),
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
-    "brands": () => <BrandsSection />,
+    "brands": () => <SettingsForbiddenGuard section="brands"><BrandsSection /></SettingsForbiddenGuard>,
     "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
     "sites": () => <SitesSettingsTab />,
-    "locations": () => <StorageLocationsTab />,
+    "locations": () => <SettingsForbiddenGuard section="locations"><StorageLocationsTab /></SettingsForbiddenGuard>,
     "employees": () => <EmployeeSettingsTab />,
-    "bays": () => <BaySettingsTab />,
+    "bays": () => <SettingsForbiddenGuard section="bays"><BaySettingsTab /></SettingsForbiddenGuard>,
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
-      <div className="space-y-8">
-        <LaborCategoriesSection />
-        <LaborOperationsSection />
-        <LaborPriceGroupsSection />
-        <LaborPackagesSection />
-      </div>
+      <SettingsForbiddenGuard section="labor">
+        <div className="space-y-8">
+          <LaborCategoriesSection />
+          <LaborOperationsSection />
+          <LaborPriceGroupsSection />
+          <LaborPackagesSection />
+          <WorkshopKpiTargetsCard />
+        </div>
+      </SettingsForbiddenGuard>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
     "margin-rules": () => <MarginRulesTab />,
@@ -331,11 +337,11 @@ function SettingsSectionPanel({
 }
 
 /** Redirects to the settings overview and says why (no silent jump, AUT-1844). */
-function RestrictedSectionRedirect({ notify }: { notify: boolean }) {
+function RestrictedSectionRedirect({ notify, adminOnly }: { notify: boolean; adminOnly: boolean }) {
     const { t } = useTranslation(['settings'])
     React.useEffect(() => {
-        if (notify) toast.info(t('page.sectionRestricted'), { id: 'settings-section-restricted' })
-    }, [notify, t])
+        if (notify) toast.info(t(adminOnly ? 'page.sectionRestrictedAdmin' : 'page.sectionRestricted'), { id: 'settings-section-restricted' })
+    }, [notify, adminOnly, t])
     return <Navigate to={APP_ROUTE_PATHS.settings} replace />
 }
 
@@ -389,7 +395,7 @@ export default function SettingsPage() {
 
     const activeSection = visibleTabs.find((tab) => tab === section)
     if (!activeSection) {
-        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} />
+        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} adminOnly={isAdminOnlyRestriction(section, canManageTeam)} />
     }
 
     const sectionTitle = t(SETTINGS_SECTION_META[activeSection].labelKey)

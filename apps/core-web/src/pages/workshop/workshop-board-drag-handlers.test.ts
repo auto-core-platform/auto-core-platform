@@ -15,7 +15,7 @@ const dragEnd = (active: string, over: string | null) =>
 function setup(viewMode: 'mechanic' | 'bay' | 'status') {
   const setActiveId = vi.fn()
   const assign = vi.fn()
-  const handlers = createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, assign)
+  const handlers = createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, assign, new Map([['m2', 'Max Mustermann']]))
   return { handlers, setActiveId, assign }
 }
 
@@ -42,7 +42,7 @@ describe('createWorkshopBoardDragHandlers onDragEnd', () => {
   it('assigns when dropped in another mechanic column', () => {
     const { handlers, assign } = setup('mechanic')
     handlers.onDragEnd(dragEnd('o1', 'm2'))
-    expect(assign).toHaveBeenCalledWith('o1', { kind: 'mechanic', id: 'm2', label: 'm2' })
+    expect(assign).toHaveBeenCalledWith('o1', { kind: 'mechanic', id: 'm2', label: 'Max Mustermann' })
   })
 
   it('unassigns when an assigned order is dropped on the unassigned column', () => {
