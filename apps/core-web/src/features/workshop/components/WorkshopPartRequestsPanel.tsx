@@ -120,9 +120,7 @@ export function WorkshopPartRequestsPanel() {
                 {request.cancelledAt && ` · ${t('pick.requests.cancelledAt', { date: formatDateTime(request.cancelledAt) })}`}
               </p>
             </div>
-            {request.status === 'CANCELLED' ? (
-              <Badge variant='outline'>{t('pick.requests.cancelledBadge')}</Badge>
-            ) : (
+            {request.status === 'CANCELLED' ? null : (
               <Button
                 variant='outline'
                 className='min-h-11'

@@ -138,7 +138,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await page.getByRole('radio', { name: R.filter.cancelled }).click()
 
     await expect(page.getByText(/WB-1009-BOS · Dichtung × 1/)).toBeVisible()
-    await expect(page.getByText(R.cancelledBadge, { exact: true })).toBeVisible()
+    await expect(page.getByText(/ · storniert /)).toBeVisible()
     await expect(page.getByRole('button', { name: R.assign })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('part-requests-cancelled-filter-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })

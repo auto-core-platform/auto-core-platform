@@ -1,4 +1,4 @@
-import { Link2, Undo2 } from 'lucide-react'
+import { Link2, PackageCheck, Undo2 } from 'lucide-react'
 
 import { canManageWorkshopTasks } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -10,7 +10,11 @@ export function workshopPartRequestAssignActionId(lineItemId: string): string {
 
 type WorkshopPartRequestPaletteState = { label: string; entries: readonly { lineItemId: string; label: string }[] }
 
-type WorkshopPartRequestRunContext = { open: (actionId: string) => void; cancel: (lineItemId: string) => void }
+type WorkshopPartRequestRunContext = {
+  open: (actionId: string) => void
+  cancel: (lineItemId: string) => void
+  issue?: (lineItemId: string) => void
+}
 
 export function workshopPartRequestCancelActionId(lineItemId: string): string {
   return `${ENTITY_ACTION_IDS.workshopPartRequestCancel}.${sanitizeActionIdSegment(lineItemId)}`
@@ -53,6 +57,31 @@ export function createWorkshopPartRequestCancelAction(
       label: entry.label,
       icon: Undo2,
       run: (_record, context) => context.cancel(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartLineIssueActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineIssue}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Entnehmen": pick one staged part of the order and book it out (AUT-2404). */
+export function createWorkshopPartLineIssueAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, WorkshopPartRequestRunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineIssue,
+    kind: 'run',
+    label: state.label,
+    icon: PackageCheck,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineIssueActionId(entry.lineItemId),
+      label: entry.label,
+      icon: PackageCheck,
+      run: (_record, context) => context.issue?.(entry.lineItemId),
     })),
     run: () => {},
   }

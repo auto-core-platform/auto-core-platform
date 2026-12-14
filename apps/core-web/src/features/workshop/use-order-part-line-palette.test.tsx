@@ -1,0 +1,96 @@
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useOrderPartLinePalette } from "./use-order-part-line-palette";
+import { getSelectionPaletteSection } from "@/features/actions/selection-palette-store";
+import { changeUiLanguage } from "@/lib/i18n";
+import * as partLinesApi from "@/api/workshop-part-lines";
+
+const accessRole = vi.hoisted(() => ({ current: "SALES" }));
+
+vi.mock("@/api/workshop-part-lines");
+vi.mock("@/access/use-access", async () => {
+  const { accessForRole: forRole } = await import("@/access/test-access");
+  return { useAccess: () => forRole(accessRole.current as never) };
+});
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const order = {
+  id: "order-1",
+  tasks: [
+    {
+      id: "task-1",
+      lineItems: [
+        {
+          id: "staged",
+          type: "PART",
+          qty: 2,
+          itemNo: "BP-1",
+          description: "Bremsbelag",
+          catalogItemId: "c1",
+          partExecutionStatus: "STAGED",
+          blocksCompletion: true,
+        },
+        {
+          id: "requested",
+          type: "PART",
+          qty: 1,
+          itemNo: "WB-1",
+          description: "Wischerblatt",
+          catalogItemId: null,
+          partExecutionStatus: "REQUESTED",
+          blocksCompletion: true,
+        },
+        {
+          id: "picked",
+          type: "PART",
+          qty: 1,
+          itemNo: "XX-1",
+          description: "Fertig",
+          partExecutionStatus: "CONSUMED",
+          blocksCompletion: false,
+        },
+      ],
+    },
+  ],
+} as never;
+
+describe("useOrderPartLinePalette", () => {
+  beforeEach(async () => {
+    accessRole.current = "SALES";
+    await changeUiLanguage("de");
+    const mutation = {
+      mutateAsync: vi.fn().mockResolvedValue({}),
+      isPending: false,
+    };
+    vi.mocked(partLinesApi.useIssueWorkshopPartLine).mockReturnValue(
+      mutation as never,
+    );
+    vi.mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue(
+      mutation as never,
+    );
+  });
+  afterEach(cleanup);
+
+  it("offers one Entnehmen entry per staged part and one cancel entry per open request", async () => {
+    renderHook(() => useOrderPartLinePalette(order, false));
+
+    await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull());
+    const items = getSelectionPaletteSection()!.items;
+    expect(items.map((item) => item.label)).toEqual([
+      "Entnehmen",
+      "Anforderung stornieren",
+    ]);
+    expect(items[0]!.children!.map((child) => child.label)).toEqual([
+      "BP-1 Bremsbelag × 2",
+    ]);
+    expect(items[1]!.children!.map((child) => child.label)).toEqual([
+      "WB-1 Wischerblatt × 1",
+    ]);
+  });
+
+  it("publishes nothing for a locked order", async () => {
+    renderHook(() => useOrderPartLinePalette(order, true));
+
+    await waitFor(() => expect(getSelectionPaletteSection()).toBeNull());
+  });
+});

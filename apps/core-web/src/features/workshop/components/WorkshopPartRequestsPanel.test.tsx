@@ -128,7 +128,7 @@ describe('WorkshopPartRequestsPanel', () => {
     expect(screen.queryByText(/Dichtung/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: R.filter.cancelled }))
     expect(screen.getByText(/WB-1009-BOS · Dichtung × 1/)).toBeInTheDocument()
-    expect(screen.getByText(R.cancelledBadge)).toBeInTheDocument()
+    expect(screen.getByText(/ · storniert /)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: R.assign })).not.toBeInTheDocument()
   })
 
@@ -139,6 +139,6 @@ describe('WorkshopPartRequestsPanel', () => {
       isError: false,
     }))
     renderPanel()
-    expect(screen.getByText(R.cancelledBadge)).toBeInTheDocument()
+    expect(screen.getByText(/ · storniert /)).toBeInTheDocument()
   })
 })

@@ -88,7 +88,7 @@ function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivi
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
       <PartLineName description={lineItem.description} toteCode={isStaged ? stagingToteCode : null} />
-      <div className="flex flex-wrap items-center gap-3 shrink-0">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
         <span className="text-sm text-muted-foreground">
           {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}
         </span>

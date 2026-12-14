@@ -368,6 +368,7 @@ test.describe('Mechanic cancels an open part request (AUT-2506)', () => {
     await expect(completeButton(page)).toBeDisabled()
     const cancelButton = page.getByRole('button', { name: /^Anforderung stornieren:/ })
     expect((await cancelButton.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
     await testInfo.attach('mechanic-request-open-cancel-button-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     await cancelButton.click()
 
