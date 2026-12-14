@@ -259,7 +259,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const access = useAccess()
   const canUpdateEmployee = can(access, 'employee.update')
   const canDeleteEmployee = can(access, 'employee.delete')
-  const accounts = useEmployeeAccounts(can(access, 'member.read'))
+  const accounts = useEmployeeAccounts(canUpdateEmployee)
   const accountLabels = accounts.labels
   const employees = React.useMemo(
     () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),

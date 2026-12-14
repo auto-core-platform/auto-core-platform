@@ -151,6 +151,34 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(errors.consoleErrors).toEqual([])
     })
 
+    test('SALES (employee.update) links a login account in the detail and saves', async ({ page }, testInfo) => {
+      const errors = await openAs(page, 'SALES', '/hr/employees')
+      const patches: unknown[] = []
+      const memberRow = {
+        id: 'm-u1', tenantId: 'tenant-1', userId: 'u-1', email: 'markus.huber@example.com', firstName: 'Markus', lastName: 'Huber',
+        role: 'TECH', isActive: true, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+        route.fulfill(json({ data: [memberRow], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees/e1'), (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        patches.push(route.request().postDataJSON())
+        return route.fulfill(json({ ...employee('e1', 'Anna Aktiv', true), userId: 'u-1' }))
+      })
+      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Details').click()
+
+      await page.getByLabel('Benutzerkonto').click()
+      await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
+      await expect.poll(() => patches).toEqual([{ userId: 'u-1' }])
+      await expect(page.getByText('Benutzerkonto verknüpft').first()).toBeVisible()
+      await testInfo.attach(`hr-employees-sales-account-linked-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors.consoleErrors).toEqual([])
+    })
+
     test('SALES (employee.create/update) sees create and rename on the HR page', async ({ page }, testInfo) => {
       const errors = await openAs(page, 'SALES', '/hr/employees')
       await expect(page.getByText('Anna Aktiv').first()).toBeVisible()

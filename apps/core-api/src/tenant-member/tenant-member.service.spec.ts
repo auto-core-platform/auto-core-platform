@@ -204,6 +204,37 @@ describe('TenantMemberService', () => {
       .mockImplementation(jest.fn().mockReturnValue(mockFirebaseAuth));
   });
 
+  it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
+    'answers 403 for the member list with role %s',
+    async (role) => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'u',
+        tenantId: 'tenant-a',
+        role,
+      });
+
+      await expect(
+        service.findAll({ page: 1, limit: 25 }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockSystemPrisma.tenantMember.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lets SALES read the member list for the employee account picker', async () => {
+    mockTenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'u',
+      tenantId: 'tenant-a',
+      role: 'SALES',
+    });
+    mockSystemPrisma.tenantMember.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
+    mockFirebaseAuth.getUsers.mockResolvedValue({ users: [], notFound: [] });
+
+    const result = await service.findAll({ page: 1, limit: 25 });
+
+    expect(result.data).toEqual([]);
+  });
+
   it('lists tenant members with related user data in a paginated response', async () => {
     mockSystemPrisma.tenantMember.findMany.mockResolvedValue([
       {

@@ -314,13 +314,13 @@ describe('EmployeeTable', () => {
     expect(screen.getByTestId('employee-account-row-warning')).toHaveTextContent(deHr.employees.account.mechanicShort)
   })
 
-  it('does not load accounts for roles without HR edit access and never shows a UUID', () => {
+  it('does not load accounts for roles without employee.update and never shows a UUID', () => {
     vi.mocked(useTenantMembers).mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: false,
     } as unknown as ReturnType<typeof useTenantMembers>)
-    renderEmployeeTable('SALES')
+    renderEmployeeTable('DEMO')
 
     expect(vi.mocked(useTenantMembers)).toHaveBeenCalledWith(expect.anything(), { enabled: false })
     expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
@@ -567,6 +567,12 @@ describe('EmployeeTable', () => {
     await waitFor(() => expect(screen.queryByTestId('employee-deactivate-dialog')).not.toBeInTheDocument())
     expect(updateEmployee).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeEnabled()
+  })
+
+  it('loads the account list for SALES (employee.update) so the account can be linked', () => {
+    renderEmployeeTable('SALES')
+
+    expect(vi.mocked(useTenantMembers)).toHaveBeenCalledWith(expect.anything(), { enabled: true })
   })
 
   it('SALES edits name and role in the detail, while hire date and leave stay read-only', async () => {
