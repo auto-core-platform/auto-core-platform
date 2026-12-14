@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
-import { formatPickLocation, getPickLineReason, sortLinesByLocation } from './pick-availability'
+import { formatPickLocation, getPickLineReason, getPickableQuantity, sortLinesByLocation } from './pick-availability'
 
 const entry = (overrides: Partial<WorkshopPickAvailabilityLine> = {}): WorkshopPickAvailabilityLine => ({
   workshopTaskLineItemId: 'l1',
@@ -45,5 +45,17 @@ describe('sortLinesByLocation', () => {
     const lines = [{ workshopTaskLineItemId: 'l1' }, { workshopTaskLineItemId: 'l2' }, { workshopTaskLineItemId: 'l3' }]
     expect(sortLinesByLocation(lines, availability).map((l) => l.workshopTaskLineItemId)).toEqual(['l3', 'l1', 'l2'])
     expect(lines.map((l) => l.workshopTaskLineItemId)).toEqual(['l1', 'l2', 'l3'])
+  })
+})
+
+describe('getPickableQuantity', () => {
+  it('keeps the open quantity without availability data or Fehlmenge', () => {
+    expect(getPickableQuantity(39, undefined)).toBe(39)
+    expect(getPickableQuantity(2, entry({ remaining: '2', shortage: '0' }))).toBe(2)
+  })
+  it('caps at remaining minus Fehlmenge', () => {
+    expect(getPickableQuantity(39, entry({ remaining: '39', shortage: '1' }))).toBe(38)
+    expect(getPickableQuantity(1, entry({ remaining: '1', shortage: '1' }))).toBe(0)
+    expect(getPickableQuantity(1, entry({ remaining: '3', shortage: '5' }))).toBe(0)
   })
 })

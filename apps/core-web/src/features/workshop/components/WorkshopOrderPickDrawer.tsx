@@ -50,6 +50,7 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
+import { getPickableQuantity } from '@/features/workshop/pick-availability'
 import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
@@ -460,12 +461,16 @@ function WorkshopOrderPickDrawerBody({
   const defaultQuantitiesByLineId = useMemo(() => {
     const defaults: Record<string, string> = {}
     requiredPartLines.forEach((line) => {
-      if (line.openQuantity > 0) {
-        defaults[line.workshopTaskLineItemId] = formatQuantityInput(line.openQuantity)
+      const pickable = getPickableQuantity(
+        line.openQuantity,
+        availabilityByLineId.get(line.workshopTaskLineItemId),
+      )
+      if (pickable > 0) {
+        defaults[line.workshopTaskLineItemId] = formatQuantityInput(pickable)
       }
     })
     return defaults
-  }, [requiredPartLines])
+  }, [requiredPartLines, availabilityByLineId])
 
   const assignedStagingLocationId = getAssignedToteId(order)
   const [chosenStagingLocationId, setSelectedStagingLocationId] = useState<string | null>(
@@ -473,9 +478,13 @@ function WorkshopOrderPickDrawerBody({
   )
   // An order already linked to a tote keeps it: the backend rejects any other one.
   const selectedStagingLocationId = pickToteId(assignedStagingLocationId, chosenStagingLocationId)
-  const [quantitiesByLineId, setQuantitiesByLineId] = useState<Record<string, string>>(
-    () => defaultQuantitiesByLineId,
+  // User edits only; untouched lines follow the defaults, which change once availability loads.
+  const [quantityEdits, setQuantityEdits] = useState<Record<string, string>>({})
+  const quantitiesByLineId = useMemo(
+    () => ({ ...defaultQuantitiesByLineId, ...quantityEdits }),
+    [defaultQuantitiesByLineId, quantityEdits],
   )
+  const setQuantitiesByLineId = setQuantityEdits
   const [formError, setFormError] = useState<string | null>(null)
   const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
 
@@ -520,7 +529,7 @@ function WorkshopOrderPickDrawerBody({
   }, [open, selectedStagingLocationId])
 
   const handlePickAll = () => {
-    setQuantitiesByLineId(defaultQuantitiesByLineId)
+    setQuantityEdits({})
     setFormError(null)
     setLineError(null)
   }

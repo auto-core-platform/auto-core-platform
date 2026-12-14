@@ -1417,6 +1417,80 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  // AUT-2307: a line with Fehlmenge is prefilled with the bookable quantity and confirms in one request.
+  test('prefills the available quantity for a Fehlmenge line and confirms without a 422 at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { qty: 39 });
+    const unexpectedErrors = trackUnexpectedErrors(page);
+    const requestBodies: Array<Record<string, unknown>> = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            lines: [
+              {
+                workshopTaskLineItemId: 'line-1',
+                remaining: '39',
+                shortage: '1',
+                reserved: '38',
+                available: '0',
+                location: { id: 'loc-bin-001', code: 'BIN-001', name: 'Fach 01', parentName: 'Regal A' },
+              },
+            ],
+          }),
+        });
+      },
+    );
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: mockedOrder.id,
+            stagingLocationId: 'loc-tote-001',
+            transferGroupId: 'WO-PICK-MOCK-SHORT',
+            movedLines: [],
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await dialog.locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+    await expect(page.getByTestId('pick-line-blocked')).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ })).toHaveValue('38');
+    await testInfo.attach('pick-drawer-fehlmenge-prefilled-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+    await expect(page.locator('[data-sonner-toast]', { hasText: PICK.drawer.success })).toBeVisible();
+    expect(requestBodies).toHaveLength(1);
+    expect(requestBodies[0]).toMatchObject({ items: [{ workshopTaskLineItemId: 'line-1', quantity: 38 }] });
+    expect(unexpectedErrors).toEqual([]);
+    await testInfo.attach('pick-drawer-fehlmenge-confirmed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('picks without a prior reservation and confirms success at 375px', async ({
     page,
   }, testInfo) => {
