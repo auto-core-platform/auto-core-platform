@@ -189,7 +189,7 @@ export function RegistrationDocumentReview({
         <div className="space-y-2 text-sm">
           <p className="font-medium">{t('registrationReview.selectCustomer')}</p>
           {customers.map((c) => (
-            <label key={c.id} className="flex items-center gap-2">
+            <label key={c.id} className="flex min-h-11 items-center gap-2">
               <input
                 type="radio"
                 name="customer"
@@ -205,7 +205,7 @@ export function RegistrationDocumentReview({
         <div className="space-y-2 text-sm">
           <p className="font-medium">{t('registrationReview.selectVehicle')}</p>
           {vehicles.map((v) => (
-            <label key={v.id} className="flex items-center gap-2">
+            <label key={v.id} className="flex min-h-11 items-center gap-2">
               <input
                 type="radio"
                 name="vehicle"
