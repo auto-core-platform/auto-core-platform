@@ -188,6 +188,25 @@ describe('Registration document intake (e2e)', () => {
     });
     expect(createdVehicle.plate_normalized).toBe('WSYNTH1');
 
+    // AUT-2479: the holder from the document has no address yet, so no order is created.
+    const refused = await request(app.getHttpServer())
+      .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ odometer: 12000, fuelLevel: 40, notes: 'Snap intake' })
+      .expect(422);
+    expect(refused.body).toMatchObject({
+      code: 'CUSTOMER_IDENTITY_INCOMPLETE',
+      missingFields: ['address_street', 'address_zip', 'address_city'],
+    });
+    expect(await tenantPrisma.workshopOrder.count()).toBe(0);
+    await tenantPrisma.customer.updateMany({
+      data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+      },
+    });
+
     const order = await request(app.getHttpServer())
       .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
       .set('Authorization', `Bearer ${authToken}`)

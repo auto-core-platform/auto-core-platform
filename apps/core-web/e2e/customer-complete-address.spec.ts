@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, openIntakeNewVehicleDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
@@ -15,6 +15,13 @@ const VIEWPORTS = [
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
 ]
+
+/** The reason line sits under the primary button, not above it. */
+async function expectReasonUnder(page: Page, reason: Locator, button: Locator) {
+  const reasonBox = await reason.boundingBox()
+  const buttonBox = await button.boundingBox()
+  expect(reasonBox && buttonBox && reasonBox.y).toBeGreaterThanOrEqual((buttonBox?.y ?? 0) + (buttonBox?.height ?? 0) - 1)
+}
 
 const LEGACY_VEHICLE = {
   id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-2479',
@@ -137,6 +144,7 @@ for (const viewport of VIEWPORTS) {
       const reason = dialog.getByText(BLOCKED)
       await expect(reason).toHaveText(`Pflichtfelder fehlen: ${D.street}, ${D.zip}, ${D.city}`)
       await expect(reason).toBeInViewport()
+      await expectReasonUnder(page, reason, dialog.getByRole('button', { name: D.createCustomer }).last())
       await testInfo.attach(`customer-dialog-address-required-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -153,6 +161,7 @@ for (const viewport of VIEWPORTS) {
       await expect(dialog.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'true')
       await expect(dialog.getByLabel(D.lastName)).toBeInViewport()
       await expect(dialog.getByText(BLOCKED)).toBeInViewport()
+      await expectReasonUnder(page, dialog.getByText(BLOCKED), dialog.getByRole('button', { name: D.createCustomer }).last())
       await testInfo.attach(`customer-dialog-one-name-blocked-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await dialog.getByRole('combobox', { name: D.type }).click()

@@ -324,8 +324,6 @@ export class RegistrationIntakeService {
         vehicleId: intake.applied_vehicle_id!,
       },
       intake.site_id,
-      // The customer of a registration document has only the holder name, no address.
-      false,
     );
     await this.prisma.registrationDocumentIntake.updateMany({
       where: { id, tenant_id: tenantId, applied_workshop_order_id: null },

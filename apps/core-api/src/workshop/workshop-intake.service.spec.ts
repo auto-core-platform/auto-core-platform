@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
@@ -122,6 +123,44 @@ describe('WorkshopIntakeService', () => {
     );
     expect(result.order_number).toBe('WO-2026-0001');
   });
+
+  it.each([
+    [
+      'create (agent create_workshop_order)',
+      (dto: CreateWorkshopOrderDto) => service.create(dto),
+    ],
+    [
+      'createAtSite (agent and registration-document order)',
+      (dto: CreateWorkshopOrderDto) => service.createAtSite(dto, 'site-1'),
+    ],
+  ])(
+    'AUT-2479: %s refuses a customer without address and creates no order',
+    async (_label, run) => {
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        ...COMPLETE_CUSTOMER,
+        address_street: null,
+        address_zip: '',
+        address_city: null,
+      });
+      mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
+
+      const error = await run({
+        customerId: 'c-1',
+        vehicleId: 'v-1',
+        odometer: 10000,
+        fuelLevel: 50,
+      }).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
+        code: 'CUSTOMER_IDENTITY_INCOMPLETE',
+        missingFields: ['address_street', 'address_zip', 'address_city'],
+      });
+      expect(mockPrisma.workshopOrder.create).not.toHaveBeenCalled();
+    },
+  );
 
   it('clears identity fields when intake changes an existing vehicle plate', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue(COMPLETE_CUSTOMER);

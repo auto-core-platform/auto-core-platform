@@ -295,7 +295,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                     </form>
                 </Form>
                 <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
-                <DialogFooter className="max-sm:gap-2 sm:flex-col sm:space-x-0">
+                <DialogFooter className="flex-col max-sm:gap-2 sm:flex-col sm:space-x-0">
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <CustomerDialogActions
                             isEdit={isEdit}
