@@ -9,12 +9,17 @@ type PlannerScheduleNotesProps = {
   /** The order being scheduled, if any: without a picked bay its save button is disabled and says why. */
   scheduledOrderId: string | undefined
   bayId: string
+  startAt: string
+  endAt: string
   pending: boolean
 }
 
 /** Reasons next to the schedule form: why the time is locked, why saving is off, and why a save failed. */
-export function PlannerScheduleNotes({ timeLocked, error, scheduledOrderId, bayId, pending }: PlannerScheduleNotesProps) {
+export function PlannerScheduleNotes({ timeLocked, error, scheduledOrderId, bayId, startAt, endAt, pending }: PlannerScheduleNotesProps) {
   const { t } = useTranslation('workshop')
+  const windowValid = Boolean(startAt && endAt) && new Date(endAt) > new Date(startAt)
+  const missing = bayId ? (windowValid ? null : 'needWindow') : 'needBay'
+  const submitReason = scheduledOrderId && !pending && missing ? (`planner.createSheet.${missing}` as const) : null
   return (
     <>
       {timeLocked && (
@@ -27,9 +32,9 @@ export function PlannerScheduleNotes({ timeLocked, error, scheduledOrderId, bayI
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {Boolean(scheduledOrderId) && !bayId && !pending && (
+      {submitReason && (
         <p data-testid="planner-submit-reason" className="text-sm text-muted-foreground">
-          {t('planner.createSheet.needBay')}
+          {t(submitReason)}
         </p>
       )}
     </>

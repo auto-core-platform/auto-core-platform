@@ -41,8 +41,10 @@ export function usePlannerScheduledOrder(scheduledOrderId: string | undefined, s
 }
 
 /** A running order keeps its time window; only a bay can be set on it (AUT-2521). */
-export function isTimeLockedOrder(order: { status?: string } | undefined): boolean {
-  return order?.status === 'IN_PROGRESS'
+export function isTimeLockedOrder(
+  order: { status?: string; scheduledStartAt?: string | null; scheduled_start_at?: string | null } | undefined,
+): boolean {
+  return order?.status === 'IN_PROGRESS' && Boolean(order.scheduledStartAt ?? order.scheduled_start_at)
 }
 
 /** Reason of the last failed save in the schedule sheet; cleared with null. */

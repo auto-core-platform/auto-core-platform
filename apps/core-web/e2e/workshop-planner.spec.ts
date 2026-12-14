@@ -5,7 +5,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockJson, watchForErrors } from './helpers/quick-register'
 import { trackErrors } from './utils/track-errors'
-import { createMockBay, createMockEmployee, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockBay, createMockEmployee, createMockPlannerBooking, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 
@@ -2139,6 +2139,61 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(page.getByTestId('planner-submit-reason')).toHaveText(P.createSheet.needBay)
       await expectNoPageScroll(page)
       await testInfo.attach(`aut-2521-assign-bay-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2521: WHEN a running order has neither bay nor slot THEN the time stays editable and the disabled save says why', async ({ page }, testInfo) => {
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page, {
+      ...mockPlanner,
+      unassignedOrders: [{ ...runningOrder, orderId: 'wo-0011', orderNumber: 'WO-2026-0011', scheduledStartAt: null, scheduledEndAt: null }],
+      unassignedTotal: 1,
+    } as typeof mockPlanner)
+    await mockJson(page, '/api/workshop/orders/wo-0011', {
+      id: 'wo-0011',
+      order_number: 'WO-2026-0011',
+      status: 'IN_PROGRESS',
+      bayId: null,
+      scheduledStartAt: null,
+      scheduledEndAt: null,
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByTestId('planner-unassigned').getByRole('button', { name: 'Bühne für WO-2026-0011 zuweisen' }).click()
+
+    await expect(page.locator('#planner-start')).toBeEnabled()
+    await expect(page.locator('#planner-end')).toBeEnabled()
+    await expect(page.getByTestId('planner-time-locked')).toHaveCount(0)
+    await page.getByRole('dialog').getByRole('combobox').first().click()
+    await page.getByRole('option').first().click()
+    await expect(page.getByTestId('planner-submit-reason')).toHaveText(P.createSheet.needWindow)
+    await expect(page.getByRole('dialog').getByRole('button', { name: P.createSheet.assignBayButton })).toBeDisabled()
+    await testInfo.attach('aut-2521-slotless-needs-window-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2521: WHEN a running order already has a bay THEN the planner offers no bay or schedule action (${width}px)`, async ({ page }, testInfo) => {
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page, {
+        ...mockPlanner,
+        bookings: [
+          createMockPlannerBooking({
+            id: '0020',
+            status: 'IN_PROGRESS',
+            bayId: BAY_ID,
+            scheduledStartAt: '2026-08-21T08:00:00.000Z',
+            scheduledEndAt: '2026-08-21T10:00:00.000Z',
+          }),
+        ] as PlannerBooking[],
+        unassignedOrders: [],
+        unassignedTotal: 0,
+      } as typeof mockPlanner)
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+      await expect(page.getByTestId('planner-booking-0020')).toBeVisible()
+      await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /zuweisen|einplanen/i })).toHaveCount(0)
+      await testInfo.attach(`aut-2521-running-with-bay-no-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

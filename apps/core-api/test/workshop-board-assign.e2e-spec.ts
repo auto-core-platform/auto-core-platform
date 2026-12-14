@@ -693,6 +693,23 @@ describe('Workshop Board Assign (e2e)', () => {
         expect(res.body.bayId ?? res.body.bay_id).toBe(bay.id);
       });
 
+      it('sets bay and window on a running order that has no slot', async () => {
+        const bay = await createBay('running');
+        const order = await createRunning(null);
+        await prisma.workshopOrder.update({
+          where: { id: order.id },
+          data: { scheduled_start_at: null, scheduled_end_at: null },
+        });
+
+        const res = await patchOrder(order.id, {
+          bayId: bay.id,
+          scheduledStartAt: at(18).toISOString(),
+          scheduledEndAt: at(19).toISOString(),
+        }).expect(200);
+
+        expect(res.body.bayId ?? res.body.bay_id).toBe(bay.id);
+      });
+
       it('answers a changed start with 400 WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED', async () => {
         const bay = await createBay('running');
         const order = await createRunning(null);

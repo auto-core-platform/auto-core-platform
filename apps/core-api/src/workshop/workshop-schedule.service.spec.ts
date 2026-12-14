@@ -731,6 +731,26 @@ describe('WorkshopScheduleService', () => {
       },
     );
 
+    it('sets bay and window together when the running order has no slot at all', async () => {
+      const slotless = {
+        ...noBay,
+        scheduled_start_at: null,
+        scheduled_end_at: null,
+      };
+
+      const booked = await service.rescheduleOrder('order-1', slotless, {
+        bayId: 'bay-1',
+        scheduledStartAt: '2026-08-21T09:00:00.000Z',
+        scheduledEndAt: '2026-08-21T10:00:00.000Z',
+      });
+
+      expect(booked).toMatchObject({
+        bayId: 'bay-1',
+        start: new Date('2026-08-21T09:00:00.000Z'),
+        end: new Date('2026-08-21T10:00:00.000Z'),
+      });
+    });
+
     it('answers a changed bay of a running order with the locked code', async () => {
       const error: unknown = await service
         .rescheduleOrder(

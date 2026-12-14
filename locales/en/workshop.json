@@ -704,6 +704,7 @@
       "assignBayButton": "Save bay",
       "timeLocked": "Running order: time stays as is.",
       "needBay": "Pick a bay to save.",
+      "needWindow": "Pick a valid time to save.",
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",

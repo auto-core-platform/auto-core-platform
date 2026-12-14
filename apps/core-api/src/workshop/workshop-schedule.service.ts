@@ -99,6 +99,12 @@ function setsFirstBay(
   return existing.bay_id === null && dto.bayId !== undefined;
 }
 
+function isSlotless(existing: InProgressExisting): boolean {
+  return (
+    existing.scheduled_start_at === null && existing.scheduled_end_at === null
+  );
+}
+
 function changesLockedFields(
   existing: InProgressExisting,
   dto: InProgressChange,
@@ -109,7 +115,9 @@ function changesLockedFields(
     !setsFirstBay(existing, dto);
   const otherMechanic =
     dto.mechanicId !== undefined && dto.mechanicId !== existing.mechanic_id;
+  // A running order without any slot may get its window together with the bay.
   const otherStart =
+    !isSlotless(existing) &&
     dto.scheduledStartAt !== undefined &&
     new Date(dto.scheduledStartAt).getTime() !==
       existing.scheduled_start_at?.getTime();
@@ -140,7 +148,9 @@ function assertInProgressExtensionOnly(
   const endUnchanged =
     existingEnd !== null &&
     (newEnd === null || newEnd.getTime() === existingEnd.getTime());
-  if (setsFirstBay(existing, dto) && endUnchanged) return;
+  if (setsFirstBay(existing, dto) && (endUnchanged || isSlotless(existing))) {
+    return;
+  }
   if (!isLaterEnd(existingEnd, newEnd)) {
     throw inProgressLocked(
       'An IN_PROGRESS order can only be extended to a later end',

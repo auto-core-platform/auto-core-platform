@@ -121,7 +121,7 @@ export function PlannerCreateSheet({
   })
 
   const timeLocked = isTimeLockedOrder(scheduledOrder)
-  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, timeLocked)
+  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, scheduledOrder?.status === 'IN_PROGRESS')
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {
@@ -277,6 +277,8 @@ export function PlannerCreateSheet({
             error={scheduleError}
             scheduledOrderId={scheduledOrderId}
             bayId={bayId}
+            startAt={startAt}
+            endAt={endAt}
             pending={isScheduling}
           />
 

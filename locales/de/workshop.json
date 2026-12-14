@@ -704,6 +704,7 @@
       "assignBayButton": "Bühne speichern",
       "timeLocked": "Laufender Auftrag: Zeit bleibt unverändert.",
       "needBay": "Bühne wählen, um zu speichern.",
+      "needWindow": "Gültige Zeit wählen, um zu speichern.",
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
