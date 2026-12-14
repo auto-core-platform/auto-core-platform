@@ -1,47 +1,59 @@
+import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { BUNDLED_DEMO_BRANDING_BUCKET } from '../document-branding/document-branding-asset-storage.js';
+import {
+  BUNDLED_DEMO_BRANDING_BUCKET,
+  BUNDLED_DEMO_LOGO_GENERATION,
+  BUNDLED_DEMO_LOGO_OBJECT_KEY,
+  DocumentBrandingAssetStorage,
+} from '../document-branding/document-branding-asset-storage.js';
+import { seedDemoWorkshopDocumentBranding } from '../prisma/fixtures/demo-legal-entity-branding.fixture.js';
 import { installInMemoryInvoicePdfStorage } from './in-memory-invoice-pdf-storage.js';
 
-describe('installInMemoryInvoicePdfStorage branding reads', () => {
-  const realRead = jest.fn();
-  const brandingStorage = { readGeneration: realRead };
-  const service = {
-    renderer: {},
-    storage: {},
-    brandingStorage,
-  };
-  const app = {
-    select: () => ({ get: () => service }),
-  } as unknown as INestApplication;
+const sha256 = (bytes: Buffer) =>
+  createHash('sha256').update(bytes).digest('hex');
 
-  beforeAll(() => {
-    installInMemoryInvoicePdfStorage(app);
+describe('installInMemoryInvoicePdfStorage branding reads', () => {
+  let brandingStorage: DocumentBrandingAssetStorage;
+
+  beforeEach(() => {
+    brandingStorage = new DocumentBrandingAssetStorage();
+    const service = { renderer: {}, storage: {}, brandingStorage };
+    installInMemoryInvoicePdfStorage({
+      select: () => ({ get: () => service }),
+    } as unknown as INestApplication);
   });
 
-  it('passes the bundled demo bucket through to the real implementation', async () => {
-    const bytes = Buffer.from('real demo logo');
-    realRead.mockResolvedValueOnce(bytes);
+  it('serves the bundled demo logo with the hash the UI-Audit seed freezes', async () => {
+    let seededSha256 = '';
+    const prisma: any = {
+      documentBrandAsset: {
+        create: jest.fn(({ data }) => {
+          seededSha256 = data.sha256;
+          return Promise.resolve({
+            id: '11111111-1111-4111-8111-111111111111',
+            ...data,
+          });
+        }),
+      },
+      documentBrandProfile: {
+        upsert: jest.fn(({ create }) => Promise.resolve(create)),
+      },
+    };
+    await seedDemoWorkshopDocumentBranding(prisma, 'tenant-1', 'le-1');
 
-    await expect(
-      brandingStorage.readGeneration(
-        BUNDLED_DEMO_BRANDING_BUCKET,
-        'demo-workshop-logo.png',
-        '1',
-      ),
-    ).resolves.toBe(bytes);
-    expect(realRead).toHaveBeenCalledWith(
+    const bytes = await brandingStorage.readGeneration(
       BUNDLED_DEMO_BRANDING_BUCKET,
-      'demo-workshop-logo.png',
-      '1',
+      BUNDLED_DEMO_LOGO_OBJECT_KEY,
+      BUNDLED_DEMO_LOGO_GENERATION,
     );
+
+    expect(seededSha256).toHaveLength(64);
+    expect(sha256(bytes)).toBe(seededSha256);
   });
 
   it('returns the fixture bytes for test buckets', async () => {
-    realRead.mockClear();
-
     const bytes = await brandingStorage.readGeneration('test-bucket', 'k', '1');
 
     expect(bytes.toString()).toBe('AUT-323 frozen logo fixture');
-    expect(realRead).not.toHaveBeenCalled();
   });
 });

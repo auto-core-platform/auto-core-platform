@@ -94,6 +94,8 @@ export function installInMemoryInvoicePdfStorage(
     renderer.render = () => Promise.resolve(fixturePdf);
   }
 
+  // Only the seed fixture writes the bundled bucket (key demo-workshop-logo.png, generation 1);
+  // other keys there fall through to the real implementation.
   // Seed branding (bundled demo logo) must keep resolving to the real bytes,
   // otherwise the frozen snapshot hash mismatches (BRAND_RENDER_INPUT_UNAVAILABLE).
   const readBundledOrRealGeneration =
