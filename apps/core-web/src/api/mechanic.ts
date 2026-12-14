@@ -485,10 +485,11 @@ export function useRequestPart() {
   });
 }
 
-export function useReceivePart() {
+/** POST to a part-line action of the task (`receive`, `cancel`); the answer is the refreshed task detail. */
+function usePartLineAction(action: "receive" | "cancel", failedMessage: () => string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: [...mechanicQueueKeys.all, "task", "part", "receive"],
+    mutationKey: [...mechanicQueueKeys.all, "task", "part", action],
     mutationFn: async ({
       taskId,
       lineItemId,
@@ -497,11 +498,11 @@ export function useReceivePart() {
       lineItemId: string;
     }) => {
       const response = await fetchWithAuth(
-        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts/${encodeURIComponent(lineItemId)}/receive`,
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts/${encodeURIComponent(lineItemId)}/${action}`,
         { method: "POST" },
       );
       if (!response.ok) {
-        return throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'));
+        return throwHttpError(response, failedMessage());
       }
       return response.json() as Promise<MechanicTaskDetail>;
     },
@@ -510,6 +511,14 @@ export function useReceivePart() {
       void queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.queue() });
     },
   });
+}
+
+export function useCancelPartRequest() {
+  return usePartLineAction("cancel", () => i18n.t('workshop:partBlockers.cancelFailed'));
+}
+
+export function useReceivePart() {
+  return usePartLineAction("receive", () => i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'));
 }
 
 export function useCreateMediaUploadPolicy() {

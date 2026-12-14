@@ -3,6 +3,8 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import { FinishOrderDialog, type FinishOrderDecision } from './FinishOrderDialog'
+import { blockingPartLines } from './part-blockers'
+import { TaskPartsBlockedDialog } from './TaskPartsBlockedDialog'
 
 /** Setting this task to DONE leaves no other task open, which completes the order. */
 export function completesOrder(tasks: WorkshopTask[], taskId: string, status: WorkshopTaskStatus): boolean {
@@ -29,6 +31,27 @@ export function askFinishOrder(order: WorkshopOrder, taskId: string): Promise<Fi
   })
 }
 
+/** True when the task has parts the server would refuse to complete (picked, not issued, or an open request). */
+export function hasBlockingParts(order: Pick<WorkshopOrder, 'tasks'>, taskId: string): boolean {
+  return blockingPartLines(order, taskId).length > 0
+}
+
+/** Names the blocking parts of a task in the app shell (AUT-2404). Resolves when the advisor closes it. */
+export function askTaskPartsBlocked(order: WorkshopOrder, taskId: string): Promise<void> {
+  return new Promise((resolve) => {
+    showInShell(
+      createElement(TaskPartsBlockedDialog, {
+        order,
+        taskId,
+        onClose: () => {
+          showInShell(createElement(Fragment))
+          resolve()
+        },
+      }),
+    )
+  })
+}
+
 /**
  * Entry point of the command palette and the row menu, which only know ids: loads the order, asks when this status
  * change completes it. Resolves with the options to send, or null when the advisor cancelled.
@@ -38,7 +61,12 @@ export async function confirmFinishForTaskStatus(
 ): Promise<{ notifyCustomer?: false } | null> {
   if (input.status !== 'DONE') return {}
   const order = await workshopOrderDetailQueryOptions(input.orderId).queryFn().catch(() => null)
-  if (!order || !completesOrder(order.tasks ?? [], input.taskId, input.status)) return {}
+  if (!order) return {}
+  if (!completesOrder(order.tasks ?? [], input.taskId, input.status)) {
+    if (!hasBlockingParts(order, input.taskId)) return {}
+    await askTaskPartsBlocked(order, input.taskId)
+    return null
+  }
   const decision = await askFinishOrder(order, input.taskId)
   if (!decision) return null
   return decision.notifyCustomer ? {} : { notifyCustomer: false }

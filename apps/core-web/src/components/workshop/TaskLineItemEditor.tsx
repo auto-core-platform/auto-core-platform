@@ -23,6 +23,7 @@ import type {
 } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
@@ -55,6 +56,9 @@ export interface TaskLineItem {
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** Part state of the server; with `blocksCompletion` the row offers the next step (issue, cancel, pick). */
+  partExecutionStatus?: string | null
+  blocksCompletion?: boolean
 }
 
 export interface TaskLineItemEditorProps {
@@ -505,6 +509,11 @@ export function TaskLineItemEditor({
                       <div className='space-y-1'>
                         <div className='text-muted-foreground'>{item.description}</div>
                         <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+                        {item.type === 'PART' && item.blocksCompletion && !readOnly && (
+                          <div className='text-xs'>
+                            <PartBlockerList orderId={workshopOrderId} taskId={taskId} lines={[item]} />
+                          </div>
+                        )}
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>
                             <Badge variant='outline' className='text-xs'>

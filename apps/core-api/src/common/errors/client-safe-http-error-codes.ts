@@ -457,6 +457,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
+  // AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines.
+  'WORKSHOP_TASK_PARTS_INCOMPLETE',
+  'TASK_HAS_OPEN_PART_REQUEST',
+  'WORKSHOP_INVALID_CATALOG_ITEM',
+  'WORKSHOP_PART_REQUEST_NOT_OPEN',
+  'WORKSHOP_PART_NOT_STAGED',
   'WORKSHOP_SCHEDULE_DAY_CLOSED',
   'REGISTRATION_EXTRACTION_UNAVAILABLE',
   'REGISTRATION_INTAKE_IDEMPOTENCY_KEY_INVALID',
@@ -1181,6 +1187,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
+  WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
+  TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.

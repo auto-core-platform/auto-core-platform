@@ -16,6 +16,8 @@ type PartsSectionProps = {
   onRequestPart: () => void
   onReceivePart: (lineItemId: string) => void
   receivingLineId: string | null
+  onCancelRequest: (lineItemId: string) => void
+  cancelingLineId: string | null
 }
 
 type PartLineRowProps = {
@@ -24,6 +26,8 @@ type PartLineRowProps = {
   isDone: boolean
   onReceivePart: (lineItemId: string) => void
   receivingLineId: string | null
+  onCancelRequest: (lineItemId: string) => void
+  cancelingLineId: string | null
 }
 
 function PartLineName({ description, toteCode }: { description: string; toteCode?: string | null }) {
@@ -38,11 +42,13 @@ function PartLineName({ description, toteCode }: { description: string; toteCode
   )
 }
 
-function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivingLineId }: PartLineRowProps) {
+function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivingLineId, onCancelRequest, cancelingLineId }: PartLineRowProps) {
   const { t } = useTranslation('workshop')
   const isStaged = lineItem.partExecutionStatus === 'STAGED'
   const canReceive = isStaged && lineItem.blocksCompletion && !isDone
   // A staged line is waiting for the handover, not for the parts desk: never show "Open" next to "Staged".
+  // An open free-text request can be withdrawn by the assigned mechanic; the parts desk would otherwise have to act.
+  const canCancel = lineItem.partExecutionStatus === 'REQUESTED' && !isDone
   const showOpen = lineItem.blocksCompletion && !isDone && !isStaged
 
   return (
@@ -60,6 +66,17 @@ function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivi
           label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus ?? 'NONE'}`)}
           className={lineItem.partExecutionStatus === 'CANCELLED' ? 'line-through' : undefined}
         />
+        {canCancel ? (
+          <Button
+            variant="outline"
+            className="min-h-11"
+            disabled={cancelingLineId !== null}
+            aria-label={t('partBlockers.cancelAria', { label: lineItem.description })}
+            onClick={() => onCancelRequest(lineItem.id)}
+          >
+            {t('partBlockers.cancel')}
+          </Button>
+        ) : null}
         {canReceive ? (
           <Button
             className="min-h-11"
@@ -83,6 +100,8 @@ export function PartsSection({
   onRequestPart,
   onReceivePart,
   receivingLineId,
+  onCancelRequest,
+  cancelingLineId,
 }: PartsSectionProps) {
   const { t } = useTranslation('workshop')
   // "Confirm receipt" only promises completion when nothing else (e.g. a pending pick) still blocks it.
@@ -122,6 +141,8 @@ export function PartsSection({
                 isDone={isDone}
                 onReceivePart={onReceivePart}
                 receivingLineId={receivingLineId}
+                onCancelRequest={onCancelRequest}
+                cancelingLineId={cancelingLineId}
               />
             ))}
           </ul>

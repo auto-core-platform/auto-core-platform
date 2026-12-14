@@ -1,4 +1,4 @@
-import { Link2 } from 'lucide-react'
+import { Link2, Undo2 } from 'lucide-react'
 
 import { canManageWorkshopTasks } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -10,7 +10,11 @@ export function workshopPartRequestAssignActionId(lineItemId: string): string {
 
 type WorkshopPartRequestPaletteState = { label: string; entries: readonly { lineItemId: string; label: string }[] }
 
-type WorkshopPartRequestRunContext = { open: (actionId: string) => void }
+type WorkshopPartRequestRunContext = { open: (actionId: string) => void; cancel: (lineItemId: string) => void }
+
+export function workshopPartRequestCancelActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartRequestCancel}.${sanitizeActionIdSegment(lineItemId)}`
+}
 
 /** "Artikel zuordnen": pick one open request, then the page opens its catalog search dialog. */
 export function createWorkshopPartRequestAssignAction(
@@ -28,6 +32,27 @@ export function createWorkshopPartRequestAssignAction(
       label: entry.label,
       icon: Link2,
       run: (_record, context) => context.open(workshopPartRequestAssignActionId(entry.lineItemId)),
+    })),
+    run: () => {},
+  }
+}
+
+/** "Anforderung stornieren": pick one open request and withdraw it (AUT-2506). */
+export function createWorkshopPartRequestCancelAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, WorkshopPartRequestRunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartRequestCancel,
+    kind: 'run',
+    label: state.label,
+    icon: Undo2,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartRequestCancelActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Undo2,
+      run: (_record, context) => context.cancel(entry.lineItemId),
     })),
     run: () => {},
   }

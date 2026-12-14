@@ -15,10 +15,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import type { WorkshopOrder } from '@/api/types'
+import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { fetchWorkshopOrderEstimate, workshopEstimateKeys } from '@/api/workshop-estimates'
 import { formatNumber } from '@/lib/format'
 import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
 import { unapprovedEstimate } from './estimate-approval-logic'
+import { PartBlockerList } from './components/PartBlockerList'
+import { blockingPartLines } from './part-blockers'
 
 export interface FinishOrderDecision {
   notifyCustomer: boolean
@@ -35,14 +38,6 @@ export interface FinishOrderDialogProps {
 
 const hoursFormat = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 const OPEN_LOANER_STATES = new Set(['RESERVED', 'HANDED_OVER'])
-const OPEN_PART_STATES = new Set(['REQUESTED', 'PENDING_PICK'])
-
-/** Parts of the order that are requested but not picked yet. */
-export function countOpenParts(order: Pick<WorkshopOrder, 'tasks'>): number {
-  return (order.tasks ?? []).flatMap((task) => task.lineItems ?? []).filter(
-    (line) => line.type === 'PART' && OPEN_PART_STATES.has(line.partExecutionStatus ?? ''),
-  ).length
-}
 
 /** Announces that checking off the last open task finishes the whole order, before anything is sent. */
 export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDialogProps) {
@@ -55,6 +50,9 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     decided.current = true
     onDecision(decision)
   }
+  // The order refreshes after an issue or cancel here, so the blockers shrink while the dialog stays open.
+  const live = useQuery({ ...workshopOrderDetailQueryOptions(order.id), initialData: order })
+  const blockers = blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId)
   const tasks = order.tasks ?? []
   const lastTask = tasks.find((task) => task.id === taskId)
   const estimate = useQuery({
@@ -68,7 +66,6 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     OPEN_LOANER_STATES.has(order.loanerBooking?.status ?? '') && t('orderDetail.finishOrder.openLoaner'),
     unapprovedEstimate(estimate.data ?? null) &&
       t('orderDetail.finishOrder.openEstimate', { number: estimate.data?.estimate_number ?? '' }),
-    countOpenParts(order) > 0 && t('orderDetail.finishOrder.openParts', { count: countOpenParts(order) }),
   ].filter((item): item is string => typeof item === 'string')
 
   return (
@@ -95,6 +92,12 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
             </ul>
             {total === 0 && <p className='mt-1 text-warning'>{t('orderDetail.finishOrder.noTime')}</p>}
           </section>
+          {blockers.length > 0 ? (
+            <section>
+              <h3 className='font-medium'>{t('orderDetail.finishOrder.blockedHeading')}</h3>
+              <PartBlockerList orderId={order.id} taskId={taskId} lines={blockers} onNavigate={() => decide(null)} />
+            </section>
+          ) : null}
           {openItems.length > 0 ? (
             <section>
               <h3 className='font-medium'>{t('orderDetail.finishOrder.openHeading')}</h3>
@@ -115,8 +118,19 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => decide(null)}>{t('orderDetail.cancel')}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => decide({ notifyCustomer })}>{t('orderDetail.finishOrder.confirm')}</AlertDialogAction>
+          <AlertDialogAction
+            disabled={blockers.length > 0}
+            aria-describedby={blockers.length > 0 ? 'finish-order-blocked-reason' : undefined}
+            onClick={() => decide({ notifyCustomer })}
+          >
+            {t('orderDetail.finishOrder.confirm')}
+          </AlertDialogAction>
         </AlertDialogFooter>
+        {blockers.length > 0 ? (
+          <p id='finish-order-blocked-reason' className='text-right text-sm text-warning' data-testid='finish-order-blocked-reason'>
+            {t('orderDetail.finishOrder.blockedReason')}
+          </p>
+        ) : null}
       </AlertDialogContent>
     </AlertDialog>
   )

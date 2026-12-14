@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export class WorkshopPartRequestDto {
   @ApiProperty()
@@ -31,6 +31,29 @@ export class WorkshopPartRequestDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   requestedAt!: string;
+
+  @ApiProperty({ enum: ['REQUESTED', 'CANCELLED'] })
+  status!: 'REQUESTED' | 'CANCELLED';
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the request was cancelled (CANCELLED rows only).',
+  })
+  cancelledAt!: string | null;
+}
+
+export class WorkshopPartRequestListQueryDto {
+  @ApiProperty({
+    required: false,
+    enum: ['open', 'cancelled'],
+    description:
+      'open (default): requests nobody handled yet; cancelled: requests cancelled within the last 7 days.',
+  })
+  @IsOptional()
+  @IsIn(['open', 'cancelled'])
+  status?: 'open' | 'cancelled';
 }
 
 export class WorkshopPartRequestListDto {
