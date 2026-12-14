@@ -71,4 +71,40 @@ test.describe('Workshop invoice draft on the editor route (AUT-2425)', () => {
       })
     })
   }
+
+  test('WHEN the editor opens for a vehicle-sale draft THEN Zum Fahrzeugverkauf leads to the vehicle sale (DE)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-vs-5'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'inv-vs-5',
+          invoice_number: null,
+          draft_number: 'RE-D-5',
+          status: 'DRAFT',
+          sales_order_id: null,
+          workshop_order_id: null,
+          vehicle_sale_id: 'vs-5',
+          customer_id: 'cust-1',
+          items: [],
+        }),
+      }),
+    )
+    await new AutoCorePage(page, draft.unsupportedVehicleSaleTitle).navigate('/sales/invoices/inv-vs-5/edit')
+
+    await expect(page.getByRole('heading', { name: draft.unsupportedVehicleSaleTitle })).toBeVisible()
+    await expect(page.getByText(draft.unsupportedVehicleSaleDescription)).toBeVisible()
+    const link = page.getByRole('link', { name: draft.openVehicleSale })
+    await expect(link).toHaveAttribute('href', '/vehicle-stock/sales/vs-5')
+    expect(problems).toEqual([])
+    await testInfo.attach('invoice-vehicle-sale-draft-edit-hint-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await link.click()
+    await page.waitForURL('**/vehicle-stock/sales/vs-5')
+  })
 })

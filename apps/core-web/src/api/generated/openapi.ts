@@ -11881,6 +11881,7 @@ export interface components {
             allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
             sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
@@ -12007,6 +12008,7 @@ export interface components {
             allowed_tax_rates?: number[];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
             sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */

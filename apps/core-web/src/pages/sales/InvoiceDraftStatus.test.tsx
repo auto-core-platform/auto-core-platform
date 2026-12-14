@@ -63,7 +63,7 @@ describe('InvoiceDraftStatus', () => {
       <MemoryRouter>
         <InvoiceDraftStatus
           view="unsupported"
-          invoice={{ id: 'inv-1', workshop_order_id: 'wo-9' } as unknown as Invoice}
+          invoice={{ id: 'inv-1', status: 'DRAFT', workshop_order_id: 'wo-9' } as unknown as Invoice}
           error={null}
         />
       </MemoryRouter>,
@@ -75,5 +75,37 @@ describe('InvoiceDraftStatus', () => {
       'href',
       '/workshop/orders/wo-9',
     )
+  })
+
+  it('WHEN a vehicle-sale draft is opened in the editor THEN the main button leads to the vehicle sale', () => {
+    render(
+      <MemoryRouter>
+        <InvoiceDraftStatus
+          view="unsupported"
+          invoice={{ id: 'inv-2', status: 'DRAFT', vehicle_sale_id: 'vs-3' } as unknown as Invoice}
+          error={null}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { name: deSales.invoices.draft.unsupportedVehicleSaleTitle })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deSales.invoices.draft.openVehicleSale })).toHaveAttribute(
+      'href',
+      '/vehicle-stock/sales/vs-3',
+    )
+  })
+
+  it('WHEN an issued workshop invoice reaches the editor THEN no draft source button is offered', () => {
+    render(
+      <MemoryRouter>
+        <InvoiceDraftStatus
+          view="unsupported"
+          invoice={{ id: 'inv-4', status: 'ISSUED', workshop_order_id: 'wo-9' } as unknown as Invoice}
+          error={null}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('link', { name: deSales.invoices.draft.openWorkshopOrder })).toBeNull()
   })
 })

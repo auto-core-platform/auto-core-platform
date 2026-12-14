@@ -38848,6 +38848,10 @@
             "type": "string",
             "nullable": true
           },
+          "vehicle_sale_id": {
+            "type": "string",
+            "nullable": true
+          },
           "sales_order": {
             "nullable": true,
             "description": "Origin sales order number, searchable in the list.",
@@ -39196,6 +39200,10 @@
             "nullable": true
           },
           "workshop_order_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_sale_id": {
             "type": "string",
             "nullable": true
           },
