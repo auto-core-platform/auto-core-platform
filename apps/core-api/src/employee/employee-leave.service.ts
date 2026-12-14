@@ -114,11 +114,11 @@ export class EmployeeLeaveService {
         where: {
           tenant_id: tenantId,
           employee_id: { in: employeeIds },
-          effective_from: { lte: toDateOnly(localDate) },
         },
         orderBy: { effective_from: 'asc' },
         select: {
           employee_id: true,
+          effective_from: true,
           days: {
             select: {
               is_working: true,
@@ -131,12 +131,9 @@ export class EmployeeLeaveService {
       }),
     ]);
 
-    // Ascending by effective_from, so the last version per employee is the current one.
-    const averageWorkdayByEmployee = new Map(
-      schedules.map((schedule) => [
-        schedule.employee_id,
-        averageExpectedMinutesPerWorkday(schedule.days),
-      ]),
+    const averageWorkdayByEmployee = currentAverageWorkdayByEmployee(
+      schedules,
+      toDateOnly(localDate),
     );
 
     const balanceByEmployee = new Map(
@@ -223,4 +220,29 @@ export class EmployeeLeaveService {
       update: { allowance_minutes: annualLeaveMinutes },
     });
   }
+}
+
+/**
+ * Versions come ascending by effective_from: the last one already in effect is current; without one (hire date in
+ * the future) the earliest future version applies.
+ */
+export function currentAverageWorkdayByEmployee<
+  T extends {
+    employee_id: string;
+    effective_from: Date;
+    days: Parameters<typeof averageExpectedMinutesPerWorkday>[0];
+  },
+>(schedules: T[], today: Date): Map<string, number> {
+  const chosen = new Map<string, T>();
+  for (const schedule of schedules) {
+    const existing = chosen.get(schedule.employee_id);
+    const inEffect = schedule.effective_from.getTime() <= today.getTime();
+    if (!existing || inEffect) chosen.set(schedule.employee_id, schedule);
+  }
+  return new Map(
+    [...chosen].map(([id, schedule]) => [
+      id,
+      averageExpectedMinutesPerWorkday(schedule.days),
+    ]),
+  );
 }
