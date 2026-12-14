@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockCustomerDetailResponse, createMockInvoiceCreditContext, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -231,6 +231,14 @@ for (const width of [375, 1280] as const) {
       const invoice = recordPages.find((record) => record.key === 'invoice')!
       await installApi(page, 'ADMIN', auditRequests)
       await invoice.mock(page)
+      await mockGet(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        outstanding: '120.00',
+        payment: null,
+      })
+      await mockGet(page, `/api/invoices/${INVOICE_ID}/credit-notes`, createMockInvoiceCreditContext())
       await page.goto(invoice.path)
 
       await page.getByTestId('audit-history-link').click()
