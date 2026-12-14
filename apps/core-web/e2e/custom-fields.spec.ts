@@ -297,6 +297,10 @@ test.describe("Custom fields (AUT-1043)", () => {
           });
         });
 
+        // The created record is loaded once so it stays visible wherever the sort puts it (AUT-2289).
+        await page.route(AutoCorePage.apiRouteMatcher(`${entityCase.apiPath}/rec-new`), (route) =>
+          route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "rec-new", ...created }) }),
+        );
         await page.goto(entityCase.url);
         const dialog = page.getByRole("dialog");
         const section = dialog.getByTestId(`custom-fields-create-${entityCase.slug}`);
