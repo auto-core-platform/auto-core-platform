@@ -51,6 +51,15 @@ function findBlockingWindow(
 }
 
 export const WORKSHOP_SCHEDULE_DAY_CLOSED_CODE = 'WORKSHOP_SCHEDULE_DAY_CLOSED';
+export const WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED_CODE =
+  'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED';
+
+function inProgressLocked(message: string): BadRequestException {
+  return new BadRequestException({
+    code: WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED_CODE,
+    message,
+  });
+}
 
 export type BookedWindow = {
   bayId: string;
@@ -68,40 +77,82 @@ const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
-/** A running order keeps its bay, mechanic and start; only a later end is allowed. */
+type InProgressExisting = {
+  bay_id: string | null;
+  mechanic_id: string | null;
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+};
+
+type InProgressChange = {
+  bayId?: string;
+  mechanicId?: string | null;
+  scheduledStartAt?: string;
+  scheduledEndAt?: string;
+};
+
+/** A first bay for a running order without one keeps the window (AUT-2521). */
+function setsFirstBay(
+  existing: InProgressExisting,
+  dto: InProgressChange,
+): boolean {
+  return existing.bay_id === null && dto.bayId !== undefined;
+}
+
+function isSlotless(existing: InProgressExisting): boolean {
+  return (
+    existing.scheduled_start_at === null && existing.scheduled_end_at === null
+  );
+}
+
+function changesLockedFields(
+  existing: InProgressExisting,
+  dto: InProgressChange,
+): boolean {
+  const otherBay =
+    dto.bayId !== undefined &&
+    dto.bayId !== existing.bay_id &&
+    !setsFirstBay(existing, dto);
+  const otherMechanic =
+    dto.mechanicId !== undefined && dto.mechanicId !== existing.mechanic_id;
+  // A running order without any slot may get its window together with the bay.
+  const otherStart =
+    !isSlotless(existing) &&
+    dto.scheduledStartAt !== undefined &&
+    new Date(dto.scheduledStartAt).getTime() !==
+      existing.scheduled_start_at?.getTime();
+  return otherBay || otherMechanic || otherStart;
+}
+
+function isLaterEnd(existingEnd: Date | null, newEnd: Date | null): boolean {
+  return (
+    newEnd !== null &&
+    existingEnd !== null &&
+    !Number.isNaN(newEnd.getTime()) &&
+    newEnd > existingEnd
+  );
+}
+
+/** A running order keeps its bay, mechanic and start; only a later end is allowed. Without a bay it may get one. */
 function assertInProgressExtensionOnly(
-  existing: {
-    bay_id: string | null;
-    mechanic_id: string | null;
-    scheduled_start_at: Date | null;
-    scheduled_end_at: Date | null;
-  },
-  dto: {
-    bayId?: string;
-    mechanicId?: string | null;
-    scheduledStartAt?: string;
-    scheduledEndAt?: string;
-  },
+  existing: InProgressExisting,
+  dto: InProgressChange,
 ): void {
-  const changesOther =
-    (dto.bayId !== undefined && dto.bayId !== existing.bay_id) ||
-    (dto.mechanicId !== undefined && dto.mechanicId !== existing.mechanic_id) ||
-    (dto.scheduledStartAt !== undefined &&
-      new Date(dto.scheduledStartAt).getTime() !==
-        existing.scheduled_start_at?.getTime());
-  if (changesOther) {
-    throw new BadRequestException(
+  if (changesLockedFields(existing, dto)) {
+    throw inProgressLocked(
       'Only the end of an IN_PROGRESS order can be changed',
     );
   }
   const newEnd = dto.scheduledEndAt ? new Date(dto.scheduledEndAt) : null;
-  if (
-    !newEnd ||
-    !existing.scheduled_end_at ||
-    Number.isNaN(newEnd.getTime()) ||
-    newEnd <= existing.scheduled_end_at
-  ) {
-    throw new BadRequestException(
+  const existingEnd = existing.scheduled_end_at;
+  const endUnchanged =
+    existingEnd !== null &&
+    (newEnd === null || newEnd.getTime() === existingEnd.getTime());
+  if (setsFirstBay(existing, dto) && (endUnchanged || isSlotless(existing))) {
+    return;
+  }
+  if (!isLaterEnd(existingEnd, newEnd)) {
+    throw inProgressLocked(
       'An IN_PROGRESS order can only be extended to a later end',
     );
   }
@@ -275,6 +326,57 @@ export class WorkshopScheduleService {
     });
 
     return { bayId, mechanicId, start, end };
+  }
+
+  /**
+   * Board assignment (AUT-2511): same conflict check as a reschedule, for the order's own window (today's opening
+   * hours when it has none). Locks the bay row, ignores the order itself, holds included. Runs in the caller's transaction.
+   */
+  async assertBayFreeForOrder(input: {
+    tx: Prisma.TransactionClient;
+    orderId: string;
+    bayId: string;
+  }): Promise<void> {
+    const { tx, orderId, bayId } = input;
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const locked = await tx.bay.updateMany({
+      where: {
+        id: bayId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        is_active: true,
+      },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count === 0) {
+      throw new NotFoundException(`Bay ${bayId} not found`);
+    }
+    const order = await tx.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+      select: { scheduled_start_at: true, scheduled_end_at: true },
+    });
+    let range: { start: Date; end: Date };
+    if (order?.scheduled_start_at && order.scheduled_end_at) {
+      range = { start: order.scheduled_start_at, end: order.scheduled_end_at };
+    } else {
+      const settings = await this.settingsService.getSettingsForSite(
+        tenantId,
+        siteId,
+      );
+      const holidays = await tx.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      });
+      range = this.todayOpeningWindow(settings, holidays);
+    }
+    await this.assertBayFree({
+      db: tx,
+      tenantId,
+      siteId,
+      bayId,
+      ...range,
+      excludeOrderId: orderId,
+    });
   }
 
   /**
