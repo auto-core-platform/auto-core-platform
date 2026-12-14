@@ -7,12 +7,10 @@ import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogFooter,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -37,8 +35,7 @@ import type {
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PageLoader } from '@/components/ui/PageLoader'
-import { SubmitButtonPending } from '@/components/data-table/data-table-states'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { IntakeDialogFooter } from './IntakeDialogFooter'
 import { intakeSubmitReasonText } from './intake-reason-text'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
@@ -481,32 +478,16 @@ export function WorkshopOrderIntakeDialog({
           {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
         </DialogBody>
 
-        <DialogFooter className="shrink-0 max-sm:gap-2">
-          <Button type="button" variant="outline" onClick={() => handleDialogOpenChange(false)}>
-            {t('orderIntake.cancel')}
-          </Button>
-          {offerCheckIn ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitDisabled || pending}
-              onClick={() => handleCreateOrder(undefined, false, true)}
-            >
-              {t('orderIntake.checkInLater')}
-            </Button>
-          ) : null}
-          <div className="flex flex-col gap-1 sm:items-end">
-            <SubmitButtonPending
-              type="button"
-              pending={pending}
-              label={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
-              disabled={submitDisabled}
-              describedBy={disabledReasonDescribedBy('intake-submit-reason', submitReason)}
-              onClick={() => handleCreateOrder(undefined, false, false)}
-            />
-            <DisabledReason id="intake-submit-reason" reason={submitReason} />
-          </div>
-        </DialogFooter>
+        <IntakeDialogFooter
+          offerCheckIn={offerCheckIn}
+          pending={pending}
+          submitDisabled={submitDisabled}
+          submitReason={submitReason}
+          submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
+          onCancel={() => handleDialogOpenChange(false)}
+          onCreate={() => handleCreateOrder(undefined, false, false)}
+          onCheckInLater={() => handleCreateOrder(undefined, false, true)}
+        />
           </>
         )}
       </DialogContent>

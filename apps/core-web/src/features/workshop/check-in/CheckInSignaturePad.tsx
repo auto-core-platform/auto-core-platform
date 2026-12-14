@@ -20,10 +20,14 @@ type Props = {
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
-  /** The first stroke of a fresh drawing, so a parent can enable its action without reading the canvas. */
-  onSignatureInk?: () => void
+  /** Tells a parent whether the canvas holds a drawing, so it can enable its action without reading the canvas. */
+  onSignatureInkChange?: (hasInk: boolean) => void
   /** Receipt use: replaces the check-in title, notice and acknowledgement checkbox. */
   intro?: React.ReactNode
+}
+
+function useReportInk(hasInk: boolean, report: ((hasInk: boolean) => void) | undefined) {
+  useEffect(() => report?.(hasInk), [hasInk, report])
 }
 
 function clientPoint(
@@ -90,7 +94,7 @@ export function CheckInSignaturePad({
   padRef,
   signaturePreviewUrl,
   onSignatureCanvasClear,
-  onSignatureInk,
+  onSignatureInkChange,
   intro,
 }: Props) {
   const { t } = useTranslation('workshop')
@@ -98,6 +102,7 @@ export function CheckInSignaturePad({
   const drawingRef = useRef(false)
   const hasInkRef = useRef(false)
   const [hasInk, setHasInk] = useState(false)
+  useReportInk(hasInk, onSignatureInkChange)
 
   const resizeCanvas = useCallback(() => {
     const canvas = canvasRef.current
@@ -206,7 +211,6 @@ export function CheckInSignaturePad({
     if (!hasInkRef.current) {
       hasInkRef.current = true
       setHasInk(true)
-      onSignatureInk?.()
     }
   }
 

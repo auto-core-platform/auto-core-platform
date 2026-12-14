@@ -32,8 +32,7 @@ import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { checkInCompleteReasonText } from './check-in-complete-reason'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { CheckInCompleteAction } from './CheckInCompleteAction'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -602,15 +601,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     setStep(next)
   }
 
-  const completeBlocker = checkInCompleteBlocker({
-    tyreMeasurementPending,
-    draft,
-    acknowledged,
-    signedByName,
-    hasSignature: hasSignatureInkOrMedia(signatureInk, signatureMediaId),
-  })
-  const completeReason = checkInCompleteReasonText(t, completeBlocker)
-
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
@@ -792,11 +782,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           onAcknowledgedChange={setAcknowledged}
           signaturePadRef={signaturePadRef}
           signaturePreviewUrl={signaturePreviewUrl}
-          onSignatureCanvasClear={() => {
-            setSignatureMediaId(null)
-            setSignatureInk(false)
-          }}
-          onSignatureInk={() => setSignatureInk(true)}
+          onSignatureCanvasClear={() => setSignatureMediaId(null)}
+          onSignatureInkChange={setSignatureInk}
           media={checkInMedia}
           localPreviewUrls={localPreviewUrls}
         />
@@ -837,21 +824,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             </Button>
           )}
           {step === 'review' && !readOnly && (
-            <div className="flex flex-col gap-1 sm:items-end">
-            <Button
-              type="button"
-              className="min-h-11"
-              data-testid="check-in-complete"
-              disabled={completeCheckIn.isPending || completeBlocker !== null}
-              aria-describedby={disabledReasonDescribedBy('check-in-complete-reason', completeReason)}
-              onClick={() => void handleComplete()}
-            >
-              {completeCheckIn.isPending
-                ? t('checkIn.complete.pending')
-                : t('checkIn.complete.action')}
-            </Button>
-            <DisabledReason id="check-in-complete-reason" reason={completeReason} />
-            </div>
+            <CheckInCompleteAction
+              draft={draft}
+              tyreMeasurementPending={tyreMeasurementPending}
+              acknowledged={acknowledged}
+              signedByName={signedByName}
+              hasSignature={hasSignatureInkOrMedia(signatureInk, signatureMediaId)}
+              pending={completeCheckIn.isPending}
+              onComplete={() => void handleComplete()}
+            />
           )}
         </div>
       </footer>
