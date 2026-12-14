@@ -126,7 +126,7 @@
     },
     "fiscal": {
       "title": "Fiscal Control",
-      "adminOnlyHint": "Only owner/admin can change the lock date and numbering.",
+      "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
       "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date.",

@@ -121,7 +121,10 @@ test.describe('Settings tabs follow read and write permissions (AUT-2142)', () =
 
     await page.goto('/settings/legal-entities');
     await expect(page).toHaveURL(/\/settings\/?$/);
-    await expect(page.getByText(DE_SETTINGS.page.sectionRestrictedAdmin).first()).toBeVisible();
+    const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: DE_SETTINGS.page.sectionRestrictedAdmin });
+    await expect(toastEl).toBeVisible();
+    await expect(toastEl).toHaveAttribute('data-mounted', 'true');
+    await page.waitForTimeout(500);
     await attach(page, testInfo, 'settings-accounting-legal-entities-no-access-de-375');
   });
 
