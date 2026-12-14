@@ -132,10 +132,88 @@ function toLine(
     amount: payment.amount.toFixed(2),
     currency: payment.currency,
     transferRemainder: remainder,
-    entryAt: reversal
-      ? (payment.bank_reversed_at ?? payment.updatedAt)
-      : payment.createdAt,
+    entryAt: reversal ? reversedAt(payment) : payment.createdAt,
   };
+}
+
+async function loadPendingLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  siteIds: string[],
+) {
+  const pending = await tx.payment.findMany({
+    where: pendingWhere(tenantId, legalEntityId, siteIds),
+    select: PAYMENT_SELECT,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  if (!pending.length) throw bankExportNothingNew();
+  // A reversal is exported when the allocation was exported before; the rest never left ACP.
+  const reversals = pending
+    .filter((payment) => Boolean(payment.bank_export_batch_id))
+    .sort(
+      (a, b) =>
+        reversedAt(a).getTime() - reversedAt(b).getTime() ||
+        a.id.localeCompare(b.id),
+    );
+  const allocations = pending.filter(
+    (payment) => !payment.bank_export_batch_id,
+  );
+  const settled = await tx.payment.findMany({
+    where: {
+      tenant_id: tenantId,
+      bank_transaction_id: {
+        in: [...new Set(pending.map((p) => p.bank_transaction_id!))],
+      },
+      status: PaymentStatus.SETTLED,
+    },
+    select: { bank_transaction_id: true, amount: true },
+  });
+  const remainderOf = remainders(settled);
+  const reversalOf = new Map(
+    reversals.map((p) => [p.id, p.bank_export_batch_id!]),
+  );
+  const lines = [...allocations, ...reversals].map((payment) =>
+    toLine(payment, remainderOf(payment), reversalOf),
+  );
+  return { allocations, reversals, lines };
+}
+
+async function markExported(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  batchId: string,
+  allocations: ExportPayment[],
+  reversals: ExportPayment[],
+) {
+  const [exported, reversed] = await Promise.all([
+    tx.payment.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: allocations.map((p) => p.id) },
+        bank_export_batch_id: null,
+      },
+      data: { bank_export_batch_id: batchId },
+    }),
+    tx.payment.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: reversals.map((p) => p.id) },
+        bank_reversal_batch_id: null,
+      },
+      data: { bank_reversal_batch_id: batchId },
+    }),
+  ]);
+  if (
+    exported.count !== allocations.length ||
+    reversed.count !== reversals.length
+  ) {
+    throw bankExportNothingNew();
+  }
+}
+
+function reversedAt(payment: ExportPayment): Date {
+  return payment.bank_reversed_at ?? payment.updatedAt;
 }
 
 @Injectable()
@@ -152,57 +230,12 @@ export class BankExportService {
     return this.prisma.$transaction(async (tx) => {
       // The same lock confirm and undo take, so a retry or a parallel export cannot skip or duplicate an entry.
       await lockFinanceSettings(tx, tenantId);
-      const settings = await tx.financeSettings.findFirst({
-        where: { tenant_id: tenantId },
-        select: { bank_reconciliation_enabled: true },
-      });
-      if (!settings?.bank_reconciliation_enabled) throw new NotFoundException();
-      const access = await loadBankAccess(tx, this.tenantContext, tenantId);
-      const entity = await tx.legalEntity.findFirst({
-        where: { tenant_id: tenantId, id: legalEntityId },
-        select: { id: true },
-      });
-      if (!entity) throw new NotFoundException();
-
-      const pending = await tx.payment.findMany({
-        where: pendingWhere(tenantId, legalEntityId, access.siteIds),
-        select: PAYMENT_SELECT,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      });
-      // A reversal is exported when the allocation was exported before; the rest never left ACP.
-      const reversals = pending.filter((payment) =>
-        Boolean(payment.bank_export_batch_id),
-      );
-      const allocations = pending.filter(
-        (payment) => !payment.bank_export_batch_id,
-      );
-      if (!pending.length) throw bankExportNothingNew();
-
-      const settled = await tx.payment.findMany({
-        where: {
-          tenant_id: tenantId,
-          bank_transaction_id: {
-            in: [...new Set(pending.map((p) => p.bank_transaction_id!))],
-          },
-          status: PaymentStatus.SETTLED,
-        },
-        select: { bank_transaction_id: true, amount: true },
-      });
-      const remainderOf = remainders(settled);
-      const reversalOf = new Map(
-        reversals.map((p) => [p.id, p.bank_export_batch_id!]),
-      );
-      const ordered = [
-        ...allocations,
-        ...reversals.sort(
-          (a, b) =>
-            (a.bank_reversed_at ?? a.updatedAt).getTime() -
-              (b.bank_reversed_at ?? b.updatedAt).getTime() ||
-            a.id.localeCompare(b.id),
-        ),
-      ];
-      const lines = ordered.map((payment) =>
-        toLine(payment, remainderOf(payment), reversalOf),
+      const access = await this.assertExportAccess(tx, tenantId, legalEntityId);
+      const { allocations, reversals, lines } = await loadPendingLines(
+        tx,
+        tenantId,
+        legalEntityId,
+        access.siteIds,
       );
 
       const last = await tx.bankExportBatch.aggregate({
@@ -227,49 +260,68 @@ export class BankExportService {
         },
         select: BATCH_SELECT,
       });
-
-      const marked = await Promise.all([
-        tx.payment.updateMany({
-          where: {
-            tenant_id: tenantId,
-            id: { in: allocations.map((p) => p.id) },
-            bank_export_batch_id: null,
-          },
-          data: { bank_export_batch_id: id },
-        }),
-        tx.payment.updateMany({
-          where: {
-            tenant_id: tenantId,
-            id: { in: reversals.map((p) => p.id) },
-            bank_reversal_batch_id: null,
-          },
-          data: { bank_reversal_batch_id: id },
-        }),
-      ]);
-      if (marked[0].count !== allocations.length) throw bankExportNothingNew();
-      if (marked[1].count !== reversals.length) throw bankExportNothingNew();
-
-      const actor = this.tenantContext.getAuthenticatedUser();
-      await tx.auditLog.create({
-        data: {
-          tenant_id: tenantId,
-          entity_type: 'BankExportBatch',
-          entity_id: id,
-          action: AuditLogAction.CREATE,
-          actor_user_id: access.userId,
-          actor_email: actor?.email ?? null,
-          actor_role: actor?.role ?? null,
-          actor_type: AuditActorType.USER,
-          after: {
-            event: 'bank_reconciliation.export',
-            legalEntityId,
-            sequence,
-            allocations: allocations.length,
-            reversals: reversals.length,
-          },
-        },
+      await markExported(tx, tenantId, id, allocations, reversals);
+      await this.audit(tx, access.userId, tenantId, {
+        id,
+        legalEntityId,
+        sequence,
+        allocations: allocations.length,
+        reversals: reversals.length,
       });
       return toBatchDto(batch);
+    });
+  }
+
+  private async assertExportAccess(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    legalEntityId: string,
+  ) {
+    const settings = await tx.financeSettings.findFirst({
+      where: { tenant_id: tenantId },
+      select: { bank_reconciliation_enabled: true },
+    });
+    if (!settings?.bank_reconciliation_enabled) throw new NotFoundException();
+    const access = await loadBankAccess(tx, this.tenantContext, tenantId);
+    const entity = await tx.legalEntity.findFirst({
+      where: { tenant_id: tenantId, id: legalEntityId },
+      select: { id: true },
+    });
+    if (!entity) throw new NotFoundException();
+    return access;
+  }
+
+  private async audit(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    tenantId: string,
+    batch: {
+      id: string;
+      legalEntityId: string;
+      sequence: number;
+      allocations: number;
+      reversals: number;
+    },
+  ) {
+    const actor = this.tenantContext.getAuthenticatedUser();
+    await tx.auditLog.create({
+      data: {
+        tenant_id: tenantId,
+        entity_type: 'BankExportBatch',
+        entity_id: batch.id,
+        action: AuditLogAction.CREATE,
+        actor_user_id: userId,
+        actor_email: actor?.email ?? null,
+        actor_role: actor?.role ?? null,
+        actor_type: AuditActorType.USER,
+        after: {
+          event: 'bank_reconciliation.export',
+          legalEntityId: batch.legalEntityId,
+          sequence: batch.sequence,
+          allocations: batch.allocations,
+          reversals: batch.reversals,
+        },
+      },
     });
   }
 

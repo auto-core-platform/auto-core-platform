@@ -1,0 +1,99 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
+import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
+import { fetchWithAuth } from './client'
+import type { components } from './generated/openapi'
+import { bankReconciliationKeys, type ListBankTransactionsResponse } from './useBankReconciliation'
+
+export type BankExportBatch = components['schemas']['BankExportBatchDto']
+type BankExportBatchList = components['schemas']['ListBankExportBatchesResponseDto']
+
+const accountingKeys = {
+  exports: (scopeDigest: string | undefined, legalEntityId: string | null) =>
+    [...bankReconciliationKeys.all, 'exports', legalEntityId ?? 'none', scopeDigest ?? 'default'] as const,
+  followUp: (scopeDigest: string | undefined) =>
+    [...bankReconciliationKeys.all, 'follow-up', scopeDigest ?? 'default'] as const,
+}
+
+async function readJson<T>(response: Response, fallback: string): Promise<T> {
+  if (!response.ok) throw new Error(await getErrorMessageFromResponse(response, fallback))
+  return (await response.json()) as T
+}
+
+export function useBankExportBatches(legalEntityId: string | null, enabled: boolean) {
+  const scopeDigest = useScopeContextDigest()
+  return useQuery({
+    queryKey: accountingKeys.exports(scopeDigest, legalEntityId),
+    enabled: enabled && Boolean(legalEntityId),
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/exports?legal_entity_id=${encodeURIComponent(legalEntityId ?? '')}`,
+        { signal },
+      )
+      return readJson<BankExportBatchList>(response, i18n.t('finance:bankReconciliation.accounting.loadFailed'))
+    },
+  })
+}
+
+export function useCreateBankExport() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['bank-reconciliation', 'export'],
+    mutationFn: async (legalEntityId: string) => {
+      const response = await fetchWithAuth('/api/bank-reconciliation/exports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ legal_entity_id: legalEntityId }),
+      })
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.accounting.exportFailed'))
+      return (await response.json()) as BankExportBatch
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [...bankReconciliationKeys.all, 'exports'] }),
+  })
+}
+
+/** Fetches the stored file of a batch and hands it to the browser as a download. */
+export async function downloadBankExportBatch(batch: Pick<BankExportBatch, 'id' | 'file_name'>) {
+  const response = await fetchWithAuth(`/api/bank-reconciliation/exports/${batch.id}/download`)
+  if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.accounting.downloadFailed'))
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = batch.file_name
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export function useBankFollowUp(enabled: boolean) {
+  const scopeDigest = useScopeContextDigest()
+  return useQuery({
+    queryKey: accountingKeys.followUp(scopeDigest),
+    enabled,
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth('/api/bank-reconciliation/transactions?followUp=true&limit=100', { signal })
+      return readJson<ListBankTransactionsResponse>(response, i18n.t('finance:bankReconciliation.accounting.loadFailed'))
+    },
+  })
+}
+
+export function useMarkBankFollowUpHandled() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['bank-reconciliation', 'follow-up-handled'],
+    mutationFn: async (input: { transactionId: string; note: string }) => {
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${input.transactionId}/accounting-handled`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: input.note }),
+        },
+      )
+      if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.accounting.handledFailed'))
+      return (await response.json()) as components['schemas']['BankFollowUpHandledDto']
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.all }),
+  })
+}
