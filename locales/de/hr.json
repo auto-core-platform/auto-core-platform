@@ -331,7 +331,8 @@
       "show": "Anzeigen",
       "undo": "Rückgängig",
       "undone": "Buchung storniert",
-      "undoFailed": "Stornieren fehlgeschlagen"
+      "undoFailed": "Stornieren fehlgeschlagen",
+      "messageOther": "{{type}} gebucht: {{name}}, {{range}}"
     },
     "bookingSheet": {
       "viewTitle": "Urlaubsbuchung",
@@ -405,6 +406,17 @@
       "VOCATIONAL_SCHOOL": "Berufsschule",
       "OTHER": "Sonstiges",
       "ABSENT": "Abwesend"
+    },
+    "cancelConfirmTitleOther": "Abwesenheit stornieren",
+    "cancelConfirmDescriptionOther": "{{type}} von {{employee}}, {{from}}–{{to}} stornieren?",
+    "typesShort": {
+      "VACATION": "Urlaub",
+      "TIME_OFF_IN_LIEU": "ZA",
+      "SICK": "Krank",
+      "SPECIAL": "Sonder",
+      "VOCATIONAL_SCHOOL": "BS",
+      "OTHER": "Sonst.",
+      "ABSENT": "Abw."
     }
   },
   "mechanicAway": {

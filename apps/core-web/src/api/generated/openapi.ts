@@ -18352,7 +18352,7 @@ export interface components {
             /** @enum {string} */
             status: "BOOKED" | "CANCELLED";
             /**
-             * @description Kind of absence. Other roles see SICK as ABSENT (privacy); only OWNER/ADMIN and the employee see it.
+             * @description Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).
              * @enum {string}
              */
             leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";

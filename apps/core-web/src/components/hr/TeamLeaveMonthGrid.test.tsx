@@ -67,13 +67,13 @@ describe('TeamLeaveMonthGrid', () => {
   })
 
   it.each([
-    ['SICK', 'Krankenstand', 'text-destructive'],
-    ['TIME_OFF_IN_LIEU', 'Zeitausgleich', 'text-info'],
-    ['SPECIAL', 'Sonderurlaub', 'text-warning'],
-    ['VOCATIONAL_SCHOOL', 'Berufsschule', 'text-info'],
-    ['OTHER', 'Sonstiges', 'text-muted-foreground'],
-    ['ABSENT', 'Abwesend', 'text-muted-foreground'],
-  ] as const)('AUT-1433: colours and labels a %s booking as %s', (leaveType, label, tone) => {
+    ['SICK', 'Krank', 'Krankenstand', 'text-destructive'],
+    ['TIME_OFF_IN_LIEU', 'ZA', 'Zeitausgleich', 'text-info'],
+    ['SPECIAL', 'Sonder', 'Sonderurlaub', 'text-warning'],
+    ['VOCATIONAL_SCHOOL', 'BS', 'Berufsschule', 'text-info'],
+    ['OTHER', 'Sonst.', 'Sonstiges', 'text-muted-foreground'],
+    ['ABSENT', 'Abw.', 'Abwesend', 'text-muted-foreground'],
+  ] as const)('AUT-1433: colours a %s booking, short label %s, full name %s in the aria label', (leaveType, shortLabel, label, tone) => {
     render(
       <TeamLeaveMonthGrid
         month='2026-08'
@@ -87,7 +87,7 @@ describe('TeamLeaveMonthGrid', () => {
     )
 
     const cell = screen.getByTestId('leave-cell-employee-1-2026-08-03')
-    expect(cell).toHaveTextContent(label)
+    expect(cell).toHaveTextContent(shortLabel)
     expect(cell.className).toContain(tone)
     expect(cell).toHaveAccessibleName(expect.stringContaining(label))
   })

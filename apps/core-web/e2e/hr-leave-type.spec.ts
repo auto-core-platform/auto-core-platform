@@ -13,6 +13,15 @@ async function showBookedWeek(page: Page, state: HrLeaveMockState) {
   }
 }
 
+/** The label must be readable in full: no clipping of the short type text. */
+async function expectLabelFits(page: Page, state: HrLeaveMockState, label: string) {
+  const cell = bookedCell(page, state)
+  await expect(cell).toContainText(label)
+  const barLabel = cell.getByTestId(new RegExp(`^leave-bar-label-`))
+  const text = (await barLabel.count()) ? barLabel : cell.locator('span').first()
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+}
+
 async function setup(page: Page, width: number, leaveType: string): Promise<{ state: HrLeaveMockState; posted: Array<Record<string, unknown>> }> {
   const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '', leaveType }
   const posted: Array<Record<string, unknown>> = []
@@ -53,8 +62,11 @@ for (const width of [1280, 375]) {
 
     if (width < 1024) await showBookedWeek(page, state)
     await bookedCell(page, state).scrollIntoViewIfNeeded()
-    await expect(bookedCell(page, state)).toContainText('Krankenstand')
+    await expectLabelFits(page, state, 'Krank')
     await expect(bookedCell(page, state)).toHaveAccessibleName(/Krankenstand/)
+    await expect(page.getByText('Krankenstand gebucht: Florian Brandl')).toBeVisible()
+    // The confirmation toast would cover the calendar; wait until it is gone.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-type-sick-calendar-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -68,7 +80,8 @@ test('AUT-1433: WHEN a role without HR rights opens a sick booking THEN the cale
 
   await showBookedWeek(page, state)
   await bookedCell(page, state).scrollIntoViewIfNeeded()
-  await expect(bookedCell(page, state)).toContainText('Abwesend')
+  await expectLabelFits(page, state, 'Abw.')
+  await expect(bookedCell(page, state)).toHaveAccessibleName(/Abwesend/)
   await expect(page.getByText('Krankenstand')).toHaveCount(0)
   await testInfo.attach('hr-leave-type-absent-calendar-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 

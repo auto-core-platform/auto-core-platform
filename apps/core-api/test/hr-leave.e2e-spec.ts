@@ -577,6 +577,29 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(salesRow).toMatchObject({ leaveType: 'ABSENT', note: null });
     });
 
+    it.each([
+      ['SALES', () => salesAuthToken],
+      ['TECH', () => techAuthToken],
+    ])('POST /api/hr/leave with leaveType SICK returns 403 for %s and books nothing (AUT-1433)', async (_role, token) => {
+      const start = addDays(bookingStart, 140);
+      await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${token()}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: start,
+          endOn: start,
+          leaveType: 'SICK',
+        })
+        .expect(403);
+
+      const rows = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${start}&to=${start}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(rows.body).toEqual([]);
+    });
+
     it('rejects an unknown leaveType with 400 (AUT-1433)', async () => {
       await request(app.getHttpServer())
         .post('/api/hr/leave')

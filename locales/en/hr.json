@@ -331,7 +331,8 @@
       "show": "Show",
       "undo": "Undo",
       "undone": "Booking cancelled",
-      "undoFailed": "Cancelling failed"
+      "undoFailed": "Cancelling failed",
+      "messageOther": "{{type}} booked: {{name}}, {{range}}"
     },
     "bookingSheet": {
       "viewTitle": "Leave booking",
@@ -403,6 +404,17 @@
       "SICK": "Sick leave",
       "SPECIAL": "Special leave",
       "VOCATIONAL_SCHOOL": "Vocational school",
+      "OTHER": "Other",
+      "ABSENT": "Absent"
+    },
+    "cancelConfirmTitleOther": "Cancel absence",
+    "cancelConfirmDescriptionOther": "Cancel {{type}} of {{employee}}, {{from}}–{{to}}?",
+    "typesShort": {
+      "VACATION": "Vacation",
+      "TIME_OFF_IN_LIEU": "TOIL",
+      "SICK": "Sick",
+      "SPECIAL": "Special",
+      "VOCATIONAL_SCHOOL": "School",
       "OTHER": "Other",
       "ABSENT": "Absent"
     }

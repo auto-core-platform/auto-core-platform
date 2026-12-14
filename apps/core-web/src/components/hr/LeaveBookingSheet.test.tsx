@@ -133,6 +133,18 @@ describe('LeaveBookingSheet', () => {
   describe('booked toast', () => {
     const booked = { ...foreignBooking, id: 'leave-77' }
 
+    it('AUT-1433: a non-vacation booking toasts the type without charged days', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      createEmployeeLeave.mockResolvedValue({ ...booked, leaveType: 'SICK' })
+      session.role = 'ADMIN'
+      renderSheet({ initialEmployeeId: 'employee-2' })
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
+      expect(plannerMocks.toastSuccess.mock.calls[0][0]).toBe('Krankenstand gebucht: Grace Hopper, 21.12.2026–31.12.2026')
+    })
+
     it('confirms with employee, range and days; Anzeigen jumps to the month and Rückgängig cancels', async () => {
       const { createEmployeeLeave } = setupMutations()
       createEmployeeLeave.mockResolvedValue(booked)

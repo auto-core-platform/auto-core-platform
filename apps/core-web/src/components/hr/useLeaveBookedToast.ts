@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { type LeaveRequest, useCancelLeave } from '@/api/hr'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { deductsLeave, leaveTypeLabelKey } from '@/components/hr/leave-type'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 
 type ToastEmployee = { id: string; name: string; averageWorkdayMinutes?: number }
@@ -30,7 +31,11 @@ export function useLeaveBookedToast(employees: ToastEmployee[], onShowMonth?: (m
       days === null
         ? t('leaveMinutes.min', { count: booking.minutesCharged ?? 0 })
         : t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })
-    toast.success(t('leave.bookedToast.message', { name: owner?.name ?? t('leave.bookingSheet.employeeFallback'), range, charged }), {
+    const name = owner?.name ?? t('leave.bookingSheet.employeeFallback')
+    const message = deductsLeave(booking.leaveType)
+      ? t('leave.bookedToast.message', { name, range, charged })
+      : t('leave.bookedToast.messageOther', { type: t(leaveTypeLabelKey(booking.leaveType)), name, range })
+    toast.success(message, {
       action: onShowMonth
         ? { label: t('leave.bookedToast.show'), onClick: () => onShowMonth(booking.startOn.slice(0, 7)) }
         : undefined,

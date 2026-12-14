@@ -930,6 +930,26 @@ describe('HrAttendanceService', () => {
       expect(result.timezone).toBe('America/Los_Angeles');
     });
 
+    it('AUT-1433: sums only VACATION bookings for the remaining leave', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+
+      await service.getMeProfile();
+
+      expect(prisma.leaveRequest.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: expect.any(String),
+            status: 'BOOKED',
+            leave_type: 'VACATION',
+          }),
+        }),
+      );
+    });
+
     it('returns the average workday of the current schedule, 480 without one', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue(null);
       prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { LeaveRequest } from '@/api/hr'
-import { leaveTypeClass, leaveTypeLabelKey } from '@/components/hr/leave-type'
+import { leaveTypeClass, leaveTypeLabelKey, leaveTypeShortKey } from '@/components/hr/leave-type'
 import { cn } from '@/lib/utils'
 
 /** Per-day facts shared by the month grid and the week view. */
@@ -65,7 +65,7 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
           className='pointer-events-none absolute left-0 top-1/2 z-[1] -translate-y-1/2 truncate px-1 text-xs font-medium'
           style={{ width: `${bar.span * 100}%` }}
         >
-          {t(leaveTypeLabelKey(booking.leaveType))}
+          {t(leaveTypeShortKey(booking.leaveType))}
         </span>
       )}
     </button>
@@ -98,7 +98,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
           leaveTypeClass(booking.leaveType),
         )}
       >
-        {t(leaveTypeLabelKey(booking.leaveType))}
+        {t(leaveTypeShortKey(booking.leaveType))}
       </span>
     </button>
   )

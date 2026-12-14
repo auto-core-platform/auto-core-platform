@@ -885,6 +885,44 @@ describe('HrLeaveService', () => {
         }),
       );
     });
+    it('AUT-1433: remaining leave ignores SICK and SPECIAL rows', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12875,
+        hired_on: null,
+      });
+      mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
+        allowance_minutes: 12875,
+        carryover_minutes: 0,
+      });
+      const row = (id: string, leave_type: string, minutes_charged: number) => ({
+        id,
+        employee_id: 'emp-1',
+        start_on: new Date('2026-06-01T00:00:00.000Z'),
+        end_on: new Date('2026-06-05T00:00:00.000Z'),
+        status: LeaveRequestStatus.BOOKED,
+        leave_type,
+        minutes_charged,
+        note: null,
+        created_by_user_id: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockPrisma.leaveRequest.findMany.mockResolvedValue([
+        row('l1', 'VACATION', 1000),
+        row('l2', 'SICK', 2000),
+        row('l3', 'SPECIAL', 3000),
+      ]);
+
+      const result = await service.getMyLeave(2026);
+
+      expect(result.remainingMinutes).toBe(11875);
+      expect(result.bookings.map((b) => b.leaveType)).toEqual([
+        'VACATION',
+        'SICK',
+        'SPECIAL',
+      ]);
+    });
   });
 
   describe('getMyLeave without stored balance', () => {

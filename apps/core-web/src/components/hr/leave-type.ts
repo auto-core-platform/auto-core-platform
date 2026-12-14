@@ -45,3 +45,8 @@ export function leaveTypeClass(type: LeaveTypeValue | undefined): string {
 export function leaveTypeLabelKey(type: LeaveTypeValue | undefined): `leave.types.${LeaveTypeValue}` {
   return `leave.types.${type ?? DEFAULT_LEAVE_TYPE}`
 }
+
+/** Short calendar label so the type fits a bar or badge; the full label stays in title and aria. */
+export function leaveTypeShortKey(type: LeaveTypeValue | undefined): `leave.typesShort.${LeaveTypeValue}` {
+  return `leave.typesShort.${type ?? DEFAULT_LEAVE_TYPE}`
+}
