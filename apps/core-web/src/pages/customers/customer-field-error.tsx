@@ -31,16 +31,16 @@ function ValidationText({ error, field }: { error: unknown; field: string }) {
 
 /** True when a refused edit names a reason that is shown at the field (taken e-mail, invalid UID, a 400 on this field). */
 export function hasCustomerFieldError(error: unknown, field: string): boolean {
-  if (parseEmailTakenCustomer(error)) return true
+  if (parseEmailTakenCustomer(error)) return field === 'email'
   const normalized = normalizeApiError(error)
-  if (normalized?.code === VAT_ID_INVALID_CODE) return true
+  if (normalized?.code === VAT_ID_INVALID_CODE) return field === 'vat_id'
   if (normalized?.status !== 400) return false
   return getBadRequestFields(error).includes(field) || normalized.violations.some((issue) => issue.field === field)
 }
 
 /** InlineEdit hook: the reason of a refused customer field edit, or null to leave the error to the toast. */
 export function describeCustomerFieldError(error: unknown, field: string): ReactNode {
-  const taken = parseEmailTakenCustomer(error)
+  const taken = field === 'email' ? parseEmailTakenCustomer(error) : null
   if (taken) return <EmailTakenNotice error={error} customerId={taken.id} />
   return hasCustomerFieldError(error, field) ? <ValidationText error={error} field={field} /> : null
 }

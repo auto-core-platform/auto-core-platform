@@ -74,29 +74,29 @@ function ContactEditor({
   return (
     <div>
       <Input
-      ref={inputRef}
-      type={kind === 'phone' ? 'tel' : 'email'}
-      autoComplete={kind === 'phone' ? 'tel' : 'email'}
-      value={draft}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      disabled={saving}
-      aria-invalid={!!error}
-      aria-describedby={error ? errorId : undefined}
-      className={cn('h-9 max-sm:h-11', error && 'border-destructive focus-visible:ring-destructive')}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          void commit()
-        } else if (event.key === 'Escape') {
-          event.preventDefault()
-          cancel()
-        }
-      }}
-    />
+        ref={inputRef}
+        type={kind === 'phone' ? 'tel' : 'email'}
+        autoComplete={kind === 'phone' ? 'tel' : 'email'}
+        value={draft}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        disabled={saving}
+        aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
+        className={cn('h-9 max-sm:h-11', error && 'border-destructive focus-visible:ring-destructive')}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            void commit()
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            cancel()
+          }
+        }}
+      />
       {error && (
         <p id={errorId} className='mt-1 text-xs text-destructive' role='alert'>
           {error}

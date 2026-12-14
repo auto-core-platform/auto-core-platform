@@ -324,7 +324,8 @@ describe('CustomerContactCard', () => {
       fireEvent.change(email, { target: { value: 'x@example.test' } })
       fireEvent.keyDown(email, { key: 'Enter' })
 
-      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.detail.updateFailed))
+      expect(toast.error).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })

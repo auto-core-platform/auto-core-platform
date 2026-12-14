@@ -96,9 +96,11 @@ for (const viewport of VIEWPORTS) {
       await expect(link).toHaveAttribute('href', '/customers/cust-max');
       if (viewport.width === 375) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expect(input).toHaveValue('max@example.at');
-      await expect(page.getByText(DE_CUSTOMERS.detail.updateFailed)).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       expect(patches).toEqual([{ email: 'max@example.at' }]);
       expect(problems).toEqual([]);
+      await alert.scrollIntoViewIfNeeded();
+      await expect(alert).toBeInViewport();
       await testInfo.attach(`customer-inline-email-taken-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -115,12 +117,15 @@ for (const viewport of VIEWPORTS) {
 
       const input = await editEmail(page, 'kaputt');
 
-      await expect(page.getByRole('alert').filter({ hasText: DE_CUSTOMERS.dialog.errors.email })).toBeVisible();
+      const alert = page.getByRole('alert').filter({ hasText: DE_CUSTOMERS.dialog.errors.email });
+      await expect(alert).toBeVisible();
       await expect(input).toHaveValue('kaputt');
-      await expect(page.getByText(DE_CUSTOMERS.detail.updateFailed)).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       await expect(page.getByText('must be an email')).toHaveCount(0);
       expect(patches).toEqual([{ email: 'kaputt' }]);
       expect(problems).toEqual([]);
+      await alert.scrollIntoViewIfNeeded();
+      await expect(alert).toBeInViewport();
       await testInfo.attach(`customer-inline-email-invalid-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -143,9 +148,11 @@ for (const viewport of VIEWPORTS) {
       const alert = page.getByRole('alert').filter({ hasText: 'Die UID ist ungültig' });
       await expect(alert).toBeVisible();
       await expect(input).toHaveValue('123');
-      await expect(page.getByText(DE_CUSTOMERS.detail.updateFailed)).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       expect(patches).toEqual([{ vat_id: '123' }]);
       expect(problems).toEqual([]);
+      await alert.scrollIntoViewIfNeeded();
+      await expect(alert).toBeInViewport();
       await testInfo.attach(`customer-inline-vat-id-invalid-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -158,7 +165,8 @@ for (const viewport of VIEWPORTS) {
 
       await editEmail(page, 'neu@example.at');
 
-      await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+      const toast = page.locator('[data-sonner-toast]').first();
+      await expect(toast).toContainText(DE_CUSTOMERS.detail.updateFailed);
       await expect(page.getByRole('alert').filter({ hasText: /E-Mail/ })).toHaveCount(0);
       expect(patches).toEqual([{ email: 'neu@example.at' }]);
       await testInfo.attach(`customer-inline-generic-toast-fallback-de-${viewport.name}`, {

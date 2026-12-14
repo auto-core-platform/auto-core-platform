@@ -5,7 +5,7 @@ import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field
 import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
-import { ClientValidationError, getErrorMessage } from '@/api/api-error'
+import { ClientValidationError } from '@/api/api-error'
 import { missingCustomerNameField } from '@/components/customers/customer-name-rules'
 import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,7 +30,6 @@ function useSaveCustomerField(customerId: string) {
     isOptimistic: (field, value) => isCustomerUpdateOptimisticEligible({ data: { [field]: value } }),
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
-    describeError: getErrorMessage,
     isShownAtField: (error, field) =>
       !isCustomerUpdateOptimisticEligible({ data: { [field]: '' } }) && hasCustomerFieldError(error, field),
   })
@@ -173,7 +172,6 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             kind='phone'
             value={customer.phone}
             onSave={(nextValue) => handleSaveCustomerField('phone', nextValue)}
-            describeSaveError={describeFieldError('phone')}
             maxLength={CUSTOMER_FIELD_MAX_LENGTH.phone}
             placeholder={t('detail.placeholders.phone')}
             emptyText={t('detail.empty.phone')}
