@@ -1,6 +1,7 @@
+import { useMemo } from 'react'
 import { useInRouterContext } from 'react-router-dom'
 import { useDataTableUrl, type DataTableUrl } from '@/hooks/use-data-table-url'
-import { DataTableSuggestionTypeContext } from './data-table-suggestions'
+import { DataTableSuggestionContext } from './data-table-suggestions'
 import { DataTableSurface } from './data-table-surface'
 import type { DataTableCoreProps } from './data-table-props'
 import { useDataTableViewModel } from './use-data-table-view-model'
@@ -19,8 +20,13 @@ function RoutedDataTable<TData extends object>(props: DataTableProps<TData>) {
 
 function DataTableContent<TData extends object>({ props, url }: { props: DataTableProps<TData>; url?: DataTableUrl }) {
   const viewModel = useDataTableViewModel(props, url)
+  const { suggestionType, searchColumn } = props
+  const suggestionConfig = useMemo(
+    () => (suggestionType ? { type: suggestionType, searchColumn } : undefined),
+    [suggestionType, searchColumn],
+  )
   return (
-    <DataTableSuggestionTypeContext.Provider value={props.suggestionType}>
+    <DataTableSuggestionContext.Provider value={suggestionConfig}>
     <DataTableSurface
       {...viewModel}
       searchColumn={props.searchColumn}
@@ -37,6 +43,6 @@ function DataTableContent<TData extends object>({ props, url }: { props: DataTab
       onRetry={props.onRetry}
       onScopeRefresh={props.onScopeRefresh}
     />
-    </DataTableSuggestionTypeContext.Provider>
+    </DataTableSuggestionContext.Provider>
   )
 }

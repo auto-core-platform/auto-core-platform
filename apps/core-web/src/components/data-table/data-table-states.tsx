@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { motionKindOf } from '@/lib/motion-tokens'
-import { DataTableSuggestionTypeContext, DataTableSuggestions } from './data-table-suggestions'
+import { DataTableSuggestionContext, DataTableSuggestions } from './data-table-suggestions'
 
 export type { DataTablePendingRowMeta } from './data-table-loading'
 export { isDataTablePendingRow } from './data-table-loading'
@@ -26,10 +26,17 @@ interface DataTableEmptyRowProps {
   onApplySearch?: (term: string) => void
 }
 
+/** The search box writes to its column filter when the table has a `searchColumn`, else to the global filter. */
+function searchTermOf(searchColumn: string | undefined, columnFilters: ColumnFiltersState, globalFilter?: string): string {
+  const fromColumn = searchColumn ? columnFilters.find((filter) => filter.id === searchColumn)?.value : undefined
+  return typeof fromColumn === 'string' ? fromColumn : (globalFilter ?? '')
+}
+
 export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch }: DataTableEmptyRowProps) {
   const isFiltered = columnFilters.length > 0 || Boolean(globalFilter)
   const shown = isFiltered ? undefined : emptyState
-  const suggestionsOn = useContext(DataTableSuggestionTypeContext) !== undefined
+  const suggestions = useContext(DataTableSuggestionContext)
+  const term = suggestions ? searchTermOf(suggestions.searchColumn, columnFilters, globalFilter) : ''
 
   return (
     <TableRow className="hover:bg-transparent">
@@ -42,8 +49,8 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
             <EmptyTitle>{shown?.message ?? fallbackMessage}</EmptyTitle>
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
-          {suggestionsOn && globalFilter && onApplySearch ? (
-            <DataTableSuggestions term={globalFilter} onApplySearch={onApplySearch} />
+          {term && onApplySearch ? (
+            <DataTableSuggestions term={term} onApplySearch={onApplySearch} />
           ) : null}
         </Empty>
       </TableCell>

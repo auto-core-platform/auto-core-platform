@@ -1,7 +1,8 @@
 import type { LegacyReactTable as LegacyTable } from '@tanstack/react-table/legacy'
 import type { VirtualItem } from '@tanstack/react-virtual'
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 
+import { DataTableSuggestionContext } from './data-table-suggestions'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -122,9 +123,15 @@ function DataTableGridBodyRows<TData extends object>({
   return rendered
 }
 
+function applySearch<TData extends object>(table: DataTableGridBodyProps<TData>['table'], searchColumn: string | undefined, term: string) {
+  if (searchColumn) table.getColumn(searchColumn)?.setFilterValue(term)
+  else table.setGlobalFilter(term)
+}
+
 function DataTableGridBodyContent<TData extends object>(
   props: Omit<DataTableGridBodyProps<TData>, 'tableBodyRef'>,
 ) {
+  const searchColumn = useContext(DataTableSuggestionContext)?.searchColumn
   const { columnFilters, globalFilter } = props.table.getState()
   const bodyRows = props.table.getRowModel().rows
 
@@ -147,7 +154,7 @@ function DataTableGridBodyContent<TData extends object>(
         emptyState={props.emptyState}
         columnFilters={columnFilters}
         globalFilter={globalFilter}
-        onApplySearch={(term) => props.table.setGlobalFilter(term)}
+        onApplySearch={(term) => applySearch(props.table, searchColumn, term)}
       />
     )
   }

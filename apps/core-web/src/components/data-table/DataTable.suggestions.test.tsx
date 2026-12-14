@@ -29,7 +29,7 @@ function Probe() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.fn()) {
+function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.fn(), searchColumn?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -37,13 +37,14 @@ function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.
         <DataTable
           columns={[{ accessorKey: 'name', header: 'Name' }]}
           data={[]}
-          columnFilters={[]}
           setColumnFilters={vi.fn()}
           sorting={[]}
           setSorting={vi.fn()}
           pagination={{ pageIndex: 0, pageSize: 10 }}
           setPagination={vi.fn()}
-          globalFilter="Musterman"
+          columnFilters={searchColumn ? [{ id: searchColumn, value: 'Musterman' }] : []}
+          globalFilter={searchColumn ? '' : 'Musterman'}
+          searchColumn={searchColumn}
           setGlobalFilter={setGlobalFilter}
           suggestionType={suggestionType}
         />
@@ -77,6 +78,14 @@ describe('DataTable "Meinten Sie" (AUT-1249)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Max Mustermann' }))
 
     expect(setGlobalFilter).toHaveBeenCalledWith('Max Mustermann')
+  })
+
+  it('reads the term from the search column filter when the table has a searchColumn', async () => {
+    mockHits('vendor', [hit('vendor', 's1', 'Mahle Parts Direct', '/vendors/s1')])
+    renderEmptyList('vendor', vi.fn(), 'name')
+
+    expect(await screen.findByRole('link', { name: 'Mahle Parts Direct' })).toBeInTheDocument()
+    expect(fetchSearchGroups).toHaveBeenCalledWith('Musterman', ['vendor'], expect.any(AbortSignal))
   })
 
   it('shows no suggestion block without hits', async () => {

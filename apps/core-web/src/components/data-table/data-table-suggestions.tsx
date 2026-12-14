@@ -7,7 +7,8 @@ import { fetchSearchGroups, searchKeys, type SearchResult, type SearchResultType
 import { isSearchableQuery } from '@/components/global-search/global-search-types'
 
 /** Entity type of the list; set by `DataTable` so its empty state can offer "Meinten Sie …" (AUT-1249). */
-export const DataTableSuggestionTypeContext = createContext<SearchResultType | undefined>(undefined)
+export type DataTableSuggestionConfig = { type: SearchResultType; searchColumn?: string }
+export const DataTableSuggestionContext = createContext<DataTableSuggestionConfig | undefined>(undefined)
 
 export const MAX_LIST_SUGGESTIONS = 5
 
@@ -42,7 +43,7 @@ type DataTableSuggestionsProps = {
 export function DataTableSuggestions({ term, onApplySearch }: DataTableSuggestionsProps) {
   const { t } = useTranslation('common')
   const { pathname } = useLocation()
-  const type = useContext(DataTableSuggestionTypeContext)
+  const type = useContext(DataTableSuggestionContext)?.type
   const { data } = useListSuggestions(type, term)
   if (!data?.length) return null
   return (
