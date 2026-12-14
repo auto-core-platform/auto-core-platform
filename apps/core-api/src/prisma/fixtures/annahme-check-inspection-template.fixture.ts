@@ -12,7 +12,7 @@ export const ANNAHME_CHECK_TEMPLATE_TITLE =
   loadSeedMasterCopy('de').annahme.title;
 export const ANNAHME_CHECK_TEMPLATE_VERSION = 1;
 
-const ANNAHME_ITEM_CODES = [
+export const ANNAHME_ITEM_CODES = [
   'KEYS_COMPLETE',
   'SERVICE_BOOK',
   'REGISTRATION_DOC',

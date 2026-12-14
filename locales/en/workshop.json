@@ -2594,7 +2594,7 @@
     },
     "actions": {
       "next": "Next",
-      "nextBlockedChecklist": "Set every check to OK or Issue to continue ({{count}} open).",
+      "nextBlockedChecklist": "{{count}} checks still open.",
       "back": "Back",
       "exit": "Back to order",
       "backToOrder": "Go to order",

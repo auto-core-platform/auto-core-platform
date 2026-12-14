@@ -2594,7 +2594,7 @@
     },
     "actions": {
       "next": "Weiter",
-      "nextBlockedChecklist": "Weiter erst möglich, wenn alle Prüfpunkte OK oder Mangel sind ({{count}} offen).",
+      "nextBlockedChecklist": "Noch {{count}} Prüfpunkte offen.",
       "back": "Zurück",
       "exit": "Zurück zum Auftrag",
       "backToOrder": "Zum Auftrag",

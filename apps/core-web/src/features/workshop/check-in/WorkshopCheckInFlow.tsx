@@ -726,6 +726,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             variant={step === id ? 'default' : 'outline'}
             className="min-h-11"
             aria-current={step === id ? 'step' : undefined}
+            disabled={nextBlockedByChecklist && id !== 'vehicle'}
             onClick={() => void goToStep(id)}
           >
             {t(`checkIn.steps.${id}.nav`)}

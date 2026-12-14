@@ -107,6 +107,10 @@ for (const width of [375, 1280]) {
       await expect(next).toBeDisabled()
       await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
       await expect(page.getByTestId('check-in-item-required-error')).toHaveCount(7)
+      await testInfo.attach(`check-in-next-blocked-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
 
       await page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll, exact: true }).click()
       await expect(next).toBeEnabled()
