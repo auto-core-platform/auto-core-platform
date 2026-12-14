@@ -20,6 +20,7 @@ import {
   ATTENDANCE_EVENT_ALREADY_CANCELLED,
   ATTENDANCE_EVENT_ALREADY_CORRECTED,
   ATTENDANCE_EVENT_NOT_FOUND,
+  ATTENDANCE_PARTNER_MISMATCH,
   deriveAttendanceState,
   assertNotInFuture,
   EFFECTIVE_ATTENDANCE_WHERE,
@@ -58,7 +59,12 @@ export class HrAttendanceCorrectionService {
   ): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const reason = requireNote(dto.reason);
-    return this.apply(eventId, reason, null, dto.withPartner === true);
+    return this.apply(
+      eventId,
+      reason,
+      null,
+      dto.withPartner === true ? { expectedId: dto.partnerEventId } : null,
+    );
   }
 
   async correct(
@@ -79,7 +85,7 @@ export class HrAttendanceCorrectionService {
       }
       assertNotInFuture(occurredAt);
     }
-    return this.apply(eventId, reason, { type: dto.type, occurredAt }, false);
+    return this.apply(eventId, reason, { type: dto.type, occurredAt }, null);
   }
 
   private async apply(
@@ -89,7 +95,7 @@ export class HrAttendanceCorrectionService {
       type?: AttendanceEventType;
       occurredAt?: Date;
     } | null,
-    withPartner: boolean,
+    partnerRequest: { expectedId?: string } | null,
   ): Promise<PunchResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
@@ -97,8 +103,13 @@ export class HrAttendanceCorrectionService {
       this.prisma.$transaction(
         async (tx) => {
           const original = await this.loadOriginal(tx, tenantId, eventId);
-          const partner = withPartner
-            ? await this.loadPartner(tx, tenantId, original)
+          const partner = partnerRequest
+            ? await this.loadPartner(
+                tx,
+                tenantId,
+                original,
+                partnerRequest.expectedId,
+              )
             : null;
           const removed = partner ? [original, partner] : [original];
           const next = this.replacementOf(original, replacement);
@@ -202,6 +213,7 @@ export class HrAttendanceCorrectionService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     original: AttendanceEvent,
+    expectedId: string | undefined,
   ): Promise<AttendanceEvent | null> {
     const window = await loadSequenceWindow(
       tx,
@@ -210,6 +222,14 @@ export class HrAttendanceCorrectionService {
       original.occurred_at,
     );
     const partner = findCancelPartner(window, original.id);
+    // The dialog names the partner it shows; cancel exactly that one or nothing (the history may differ, e.g. across midnight).
+    if (expectedId !== undefined && partner?.id !== expectedId) {
+      throw apiError(
+        HttpStatus.CONFLICT,
+        ATTENDANCE_PARTNER_MISMATCH,
+        'The partner entry changed; reload the day and try again',
+      );
+    }
     return partner ? this.loadOriginal(tx, tenantId, partner.id) : null;
   }
 

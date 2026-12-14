@@ -62312,6 +62312,11 @@
           "withPartner": {
             "type": "boolean",
             "description": "Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason"
+          },
+          "partnerEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner"
           }
         },
         "required": [

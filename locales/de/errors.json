@@ -22,6 +22,7 @@
     "ATTENDANCE_EVENT_ALREADY_CORRECTED": "Dieser Eintrag wurde bereits korrigiert. Bitte den neuen Eintrag korrigieren.",
     "ATTENDANCE_EVENT_NOT_FOUND": "Stempelung nicht gefunden.",
     "ATTENDANCE_NOTE_REQUIRED": "Bitte eine Notiz oder einen Grund für diesen manuellen Eintrag eingeben.",
+    "ATTENDANCE_PARTNER_MISMATCH": "Der zugehörige Eintrag hat sich geändert. Bitte Tag neu laden und erneut versuchen.",
     "ATTENDANCE_SEQUENCE_INVALID": "„$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}“ passt nicht zur Stempelfolge. Bitte Zeiten und Art prüfen.",
     "ATTENDANCE_SHIFT_INVALID": "Schicht prüfen: Gehen nach Kommen, Pausen innerhalb der Schicht.",
     "ATTENDANCE_SHIFT_TOO_LONG": "Eine Schicht darf höchstens 24 Stunden dauern.",

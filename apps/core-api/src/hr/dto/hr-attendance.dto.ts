@@ -85,6 +85,15 @@ export class CancelHrAttendanceDto {
   @IsOptional()
   @IsBoolean()
   withPartner?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner',
+  })
+  @IsOptional()
+  @IsUUID()
+  partnerEventId?: string;
 }
 
 export class HrAttendanceShiftBreakDto {

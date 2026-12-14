@@ -62,7 +62,7 @@ export function AttendanceEntryDialog({ target, timezone, dayEvents = [], onReta
         {target?.mode === 'shift' ? (
           <AttendanceShiftForm employeeId={target.employeeId} day={target.day} timezone={timezone} onClose={onClose} />
         ) : target ? (
-          <EntryForm target={target} timezone={timezone} dayEvents={dayEvents} onRetarget={onRetarget} onClose={onClose} />
+          <EntryForm key={`${target.mode}-${'event' in target ? target.event.id : 'new'}`} target={target} timezone={timezone} dayEvents={dayEvents} onRetarget={onRetarget} onClose={onClose} />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -113,7 +113,7 @@ type EntryMutations = {
   correct: ReturnType<typeof useCorrectAttendanceEvent>
   cancel: ReturnType<typeof useCancelAttendanceEvent>
 }
-type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string; withPartner: boolean }
+type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string; withPartner: boolean; partnerEventId?: string }
 type EntryOptions = { onSuccess: () => void; onError: (failure: unknown) => void }
 
 function dispatchEntry(m: EntryMutations, target: EntryFormTarget, v: EntryValues, options: EntryOptions) {
@@ -122,7 +122,7 @@ function dispatchEntry(m: EntryMutations, target: EntryFormTarget, v: EntryValue
   } else if (target.mode === 'correct') {
     m.correct.mutate({ eventId: target.event.id, payload: { type: v.type, occurredAt: v.occurredAt, reason: v.reason } }, options)
   } else {
-    m.cancel.mutate({ eventId: target.event.id, payload: { reason: v.reason, withPartner: v.withPartner || undefined } }, options)
+    m.cancel.mutate({ eventId: target.event.id, payload: { reason: v.reason, withPartner: v.withPartner || undefined, partnerEventId: v.withPartner ? v.partnerEventId : undefined } }, options)
   }
 }
 
@@ -164,7 +164,7 @@ function EntryForm({ target, timezone, dayEvents, onRetarget, onClose }: { targe
     }
     const reason = draft.reason.trim()
     notices.clear()
-    dispatchEntry({ punch, correct, cancel }, target, { type: draft.type as AttendanceEventType, occurredAt, reason, withPartner: notices.withPartner }, options)
+    dispatchEntry({ punch, correct, cancel }, target, { type: draft.type as AttendanceEventType, occurredAt, reason, withPartner: notices.withPartner, partnerEventId: target.mode === 'cancel' ? target.partner?.id : undefined }, options)
   }
 
   return (

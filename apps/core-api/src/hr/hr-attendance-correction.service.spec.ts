@@ -323,6 +323,90 @@ describe('HrAttendanceCorrectionService', () => {
     });
   });
 
+  describe('pair cancel partner check (AUT-2399)', () => {
+    const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00Z`);
+    function stubWindow(rows: { id: string; type: T; occurred_at: Date }[]) {
+      const day = rows.map((e) => ({ ...e, createdAt: e.occurred_at }));
+      prisma.attendanceEvent.findMany.mockResolvedValue(day);
+      prisma.attendanceEvent.findFirst.mockImplementation(
+        ({ where }: { where: { id?: string; type?: string } }) => {
+          const hit = day.find((e) => e.id === where.id);
+          if (hit) {
+            return Promise.resolve({
+              ...original,
+              ...hit,
+              tenant_id: 'tenant-1',
+              corrections: [],
+            });
+          }
+          return Promise.resolve(where.type ? null : { type: T.CLOCK_OUT });
+        },
+      );
+    }
+
+    it('refuses with 409 when the server pairs a different entry than the dialog showed (night shift across midnight)', async () => {
+      stubWindow([
+        {
+          id: 'in-1',
+          type: T.CLOCK_IN,
+          occurred_at: at('2026-12-07', '22:00'),
+        },
+        { id: 'pause', type: T.PAUSE, occurred_at: at('2026-12-07', '23:45') },
+        {
+          id: 'in-2',
+          type: T.CLOCK_IN,
+          occurred_at: at('2026-12-08', '00:15'),
+        },
+        {
+          id: 'out',
+          type: T.CLOCK_OUT,
+          occurred_at: at('2026-12-08', '06:00'),
+        },
+      ]);
+
+      await expect(
+        service.cancel('in-2', {
+          reason: 'Falsch',
+          withPartner: true,
+          partnerEventId: 'out',
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'ATTENDANCE_PARTNER_MISMATCH' },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('cancels exactly the pair and leaves three following shifts untouched', async () => {
+      const shifts = ['08', '09', '10', '11'].flatMap((d) => [
+        {
+          id: `in-${d}`,
+          type: T.CLOCK_IN,
+          occurred_at: at(`2026-12-${d}`, '07:00'),
+        },
+        {
+          id: `out-${d}`,
+          type: T.CLOCK_OUT,
+          occurred_at: at(`2026-12-${d}`, '15:00'),
+        },
+      ]);
+      stubWindow(shifts);
+
+      await service.cancel('out-08', {
+        reason: 'Schicht falsch',
+        withPartner: true,
+        partnerEventId: 'in-08',
+      });
+
+      expect(
+        prisma.attendanceEvent.create.mock.calls.map(
+          ([arg]: [{ data: { corrects_event_id: string } }]) =>
+            arg.data.corrects_event_id,
+        ),
+      ).toEqual(['out-08', 'in-08']);
+    });
+  });
+
   describe('serializable retry (AUT-2237)', () => {
     const p2034 = () =>
       new Prisma.PrismaClientKnownRequestError('write conflict', {

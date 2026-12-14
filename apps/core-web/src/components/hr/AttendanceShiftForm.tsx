@@ -52,8 +52,8 @@ export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { em
       <DialogHeader>
         <DialogTitle>{t('clock.entry.shift.title')}</DialogTitle>
       </DialogHeader>
-      <div className='grid gap-3 sm:grid-cols-3'>
-        <div className='space-y-1 sm:col-span-1'>
+      <div className='grid gap-3 sm:grid-cols-2'>
+        <div className='space-y-1 sm:col-span-2'>
           <label htmlFor='shift-date' className='text-sm font-medium'>{t('clock.entry.date')}</label>
           <DateField id='shift-date' className='min-h-11' value={draft.date} maxDate={todayInZone(timezone)} onChange={(date) => patch({ date })} />
         </div>

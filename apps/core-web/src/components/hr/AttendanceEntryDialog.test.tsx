@@ -187,7 +187,7 @@ describe('AttendanceEntryDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
 
       expect(mocks.cancel).toHaveBeenCalledWith(
-        { eventId: 'pause', payload: { reason: 'Falscher Tag', withPartner: true } },
+        { eventId: 'pause', payload: { reason: 'Falscher Tag', withPartner: true, partnerEventId: 'back' } },
         expect.any(Object),
       )
     })
@@ -226,21 +226,25 @@ describe('AttendanceEntryDialog', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Kommen 08.12. 12:30')
     })
 
-    it('offers the replacement row when the entry was already corrected', () => {
-      const onRetarget = vi.fn()
+    it('offers the replacement row when the entry was already corrected and shows its values after opening it', () => {
       mocks.correct.mockImplementation((_payload, options) =>
         options.onError({
           status: 409,
           data: { statusCode: 409, code: 'ATTENDANCE_EVENT_ALREADY_CORRECTED', message: 'x', replacementEventId: 'back' },
         }),
       )
-      render(<AttendanceEntryDialog target={{ mode: 'correct', event: pause }} dayEvents={[pause, back]} onRetarget={onRetarget} timezone='Europe/Vienna' onClose={vi.fn()} />)
+      const props = { dayEvents: [pause, back], timezone: 'Europe/Vienna', onClose: vi.fn() }
+      const { rerender } = render(<AttendanceEntryDialog target={{ mode: 'correct', event: pause }} onRetarget={vi.fn()} {...props} />)
       fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'nochmal' } })
       fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.correct.submit }))
-
       expect(screen.getByRole('alert')).toHaveTextContent('bereits korrigiert')
-      fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.openReplacement }))
-      expect(onRetarget).toHaveBeenCalledWith({ mode: 'correct', event: back })
+
+      rerender(<AttendanceEntryDialog target={{ mode: 'correct', event: back }} onRetarget={vi.fn()} {...props} />)
+
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByLabelText(deHr.clock.entry.time)).toHaveValue('12:30')
+      expect(screen.getByLabelText(deHr.clock.entry.type)).toHaveValue('CLOCK_IN')
+      expect(screen.getByLabelText(deHr.clock.entry.reason)).toHaveValue('')
     })
   })
 

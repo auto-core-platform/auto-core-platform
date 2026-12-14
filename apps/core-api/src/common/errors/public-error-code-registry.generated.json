@@ -82,6 +82,10 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_PARTNER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_SEQUENCE_INVALID": {
       "public": true,
       "params": [

@@ -211,8 +211,10 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EVENT_ALREADY_CORRECTED:
     'This entry was already corrected. Correct the new entry instead.',
   ATTENDANCE_SHIFT_INVALID:
-    'Check the shift: Clock out after clock in, breaks inside the shift.',
+    'Check the shift: clock out after clock in, breaks inside the shift.',
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
+  ATTENDANCE_PARTNER_MISMATCH:
+    'The paired entry has changed. Reload the day and try again.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',

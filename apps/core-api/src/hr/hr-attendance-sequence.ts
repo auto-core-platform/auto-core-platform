@@ -7,6 +7,7 @@ export const ATTENDANCE_NOTE_REQUIRED = 'ATTENDANCE_NOTE_REQUIRED';
 export const ATTENDANCE_EVENT_NOT_FOUND = 'ATTENDANCE_EVENT_NOT_FOUND';
 export const ATTENDANCE_EVENT_ALREADY_CANCELLED =
   'ATTENDANCE_EVENT_ALREADY_CANCELLED';
+export const ATTENDANCE_PARTNER_MISMATCH = 'ATTENDANCE_PARTNER_MISMATCH';
 export const ATTENDANCE_EVENT_ALREADY_CORRECTED =
   'ATTENDANCE_EVENT_ALREADY_CORRECTED';
 /** AUT-2399: cancelling would leave a later entry without its partner; names that entry. */
@@ -160,17 +161,17 @@ export function findCancelPartner<
   const { type } = window[i];
   const prev = window[i - 1];
   const next = window[i + 1];
-  const T = AttendanceEventType;
-  if (type === T.CLOCK_OUT) {
-    return prev?.type === T.CLOCK_IN ? prev : null;
+  const Type = AttendanceEventType;
+  if (type === Type.CLOCK_OUT) {
+    return prev?.type === Type.CLOCK_IN ? prev : null;
   }
-  if (type === T.PAUSE || type === T.DOCTOR) {
-    return next?.type === T.CLOCK_IN ? next : null;
+  if (type === Type.PAUSE || type === Type.DOCTOR) {
+    return next?.type === Type.CLOCK_IN ? next : null;
   }
-  if (prev && (prev.type === T.PAUSE || prev.type === T.DOCTOR)) {
+  if (prev && (prev.type === Type.PAUSE || prev.type === Type.DOCTOR)) {
     return prev;
   }
-  return next?.type === T.CLOCK_OUT ? next : null;
+  return next?.type === Type.CLOCK_OUT ? next : null;
 }
 
 export async function loadAttendanceTimezone(

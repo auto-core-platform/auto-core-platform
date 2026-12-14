@@ -18699,6 +18699,11 @@ export interface components {
             reason: string;
             /** @description Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason */
             withPartner?: boolean;
+            /**
+             * Format: uuid
+             * @description The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner
+             */
+            partnerEventId?: string;
         };
         CorrectHrAttendanceDto: {
             type?: components["schemas"]["AttendanceEventType"];
