@@ -19,7 +19,8 @@ import {
 } from '@/api/agent-supervision-triage'
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
-import { isStaleTargetMessage, useApprovalRows } from './use-batch-approval'
+import { useReasonLocalizer } from '../proposal-reason'
+import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { RejectProposalDialog } from './RejectProposalDialog'
@@ -32,6 +33,11 @@ interface ApprovalsTabProps {
 type DisplayRow =
   | { type: 'proposal'; proposal: AgentProposal }
   | { type: 'triage'; item: AgentSupervisionTriageItem }
+
+const serverMessageOf = (err: unknown): string | undefined => {
+  const message = getApiErrorBody(err)?.message
+  return typeof message === 'string' ? message : undefined
+}
 
 export function ApprovalsTab({
   onSelectTraceId,
@@ -83,6 +89,7 @@ export function ApprovalsTab({
     refetch: refetchProposals,
   } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
 
+  const localize = useReasonLocalizer()
   const approveMutation = useApproveAgentProposal()
   const rejectMutation = useRejectAgentProposal()
 
@@ -140,11 +147,9 @@ export function ApprovalsTab({
       await approveMutation.mutateAsync(proposal.id)
       toast.success(t('approvals.approveSuccess'))
     } catch (err: unknown) {
-      const serverMessage = getApiErrorBody(err)?.message
       toast.error(
-        isStaleTargetMessage(typeof serverMessage === 'string' ? serverMessage : undefined)
-          ? t('approvals.batch.reasonStale')
-          : getErrorMessage(err, t('approvals.approveError')),
+        localize(null, serverMessageOf(err)) ??
+          getErrorMessage(err, t('approvals.approveError')),
       )
     }
   }

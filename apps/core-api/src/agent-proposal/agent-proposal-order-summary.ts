@@ -1,5 +1,9 @@
 import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
-import { CustomerType } from '@prisma/client';
+import {
+  CustomerType,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import type { AgentProposalWorkshopOrderSummaryDto } from './dto/agent-proposal.dto.js';
 
 export interface WorkshopOrderCustomerNameSource {
@@ -16,6 +20,8 @@ export interface WorkshopOrderSummarySource {
   customer_id: string | null;
   vehicle_id: string | null;
   site_id: string | null;
+  status: WorkshopOrderStatus;
+  purpose?: WorkshopOrderPurpose | null;
   site: { name: string } | null;
   customer: WorkshopOrderCustomerNameSource | null;
   vehicle: {
@@ -48,6 +54,7 @@ export function toWorkshopOrderSummary(
     vehicle_description: vehicleDescription || null,
     site_name: order.site?.name ?? null,
     in_active_site: !order.site_id || order.site_id === activeSiteId,
+    is_locked: isOrderLocked(order),
   };
 }
 
@@ -62,4 +69,16 @@ export function formatCustomerName(
     return companyName;
   }
   return `${customer.first_name} ${customer.last_name}`.trim() || null;
+}
+
+/** Mirrors `assertOrderEditable`: invoiced, cancelled and completed stock-prep orders take no new lines. */
+function isOrderLocked(
+  order: Pick<WorkshopOrderSummarySource, 'status' | 'purpose'>,
+): boolean {
+  return (
+    order.status === WorkshopOrderStatus.INVOICED ||
+    order.status === WorkshopOrderStatus.CANCELLED ||
+    (order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
+      order.status === WorkshopOrderStatus.COMPLETED)
+  );
 }

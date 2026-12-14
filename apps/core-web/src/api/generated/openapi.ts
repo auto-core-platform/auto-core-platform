@@ -17047,6 +17047,8 @@ export interface components {
             site_name: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
+            /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
+            is_locked: boolean;
         };
         AgentProposalResponseDto: {
             id: string;
@@ -17074,6 +17076,8 @@ export interface components {
             decided_by_email: string | null;
             decided_at: string | null;
             reason: string | null;
+            /** @description Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it. */
+            reason_code: string | null;
             expires_at: string;
             created_at: string;
             updated_at: string;
@@ -17089,6 +17093,8 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "failed";
             error?: string;
+            /** @description Stable code of the failure when it is a known one. */
+            error_code?: string;
             proposal?: Record<string, never>;
         };
         BatchApplyAgentProposalsResponseDto: {

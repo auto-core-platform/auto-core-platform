@@ -27,7 +27,8 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
-import { isOtherSiteProposal } from '../proposal-groups'
+import { isApprovalBlocked, isOtherSiteProposal } from '../proposal-groups'
+import { hasStoredReason, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
@@ -293,6 +294,25 @@ function ManualHint() {
   )
 }
 
+/** Why a pending proposal cannot be approved here: order of another site or order no longer editable. */
+function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  const hint = isLockedOrderProposal(proposal)
+    ? { id: 'locked-hint', text: t('approvals.lockedHint') }
+    : isOtherSiteProposal(proposal)
+      ? {
+          id: 'other-site-hint',
+          text: t('approvals.otherSiteHint', { site: proposal.workshop_order_summary?.site_name ?? '' }),
+        }
+      : null
+  if (!hint) return null
+  return (
+    <span className="basis-full text-xs text-muted-foreground" data-testid={`${hint.id}-${proposal.id}`}>
+      {hint.text}
+    </span>
+  )
+}
+
 function ProposalActions({
   proposal,
   isActionPending,
@@ -306,7 +326,6 @@ function ProposalActions({
 }) {
   const { t } = useTranslation('agent')
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
-  const otherSite = isOtherSiteProposal(proposal)
 
   if (proposal.status !== 'PENDING') {
     return (
@@ -327,7 +346,7 @@ function ProposalActions({
           variant="default"
           size="sm"
           onClick={() => onApprove(proposal)}
-          disabled={isActionPending || otherSite}
+          disabled={isActionPending || isApprovalBlocked(proposal)}
           className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
           data-testid={`approve-btn-${proposal.id}`}
         >
@@ -335,16 +354,7 @@ function ProposalActions({
           {isActionPending ? t('approvals.approving') : t('approvals.approve')}
         </Button>
       )}
-      {otherSite && !isHumanOnly ? (
-        <span
-          className="basis-full text-xs text-muted-foreground"
-          data-testid={`other-site-hint-${proposal.id}`}
-        >
-          {t('approvals.otherSiteHint', {
-            site: proposal.workshop_order_summary?.site_name ?? '',
-          })}
-        </span>
-      ) : null}
+      {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
       <Button
         type="button"
         variant="outline"
@@ -639,6 +649,8 @@ export function ProposalCard({
   const payload = (proposal.payload_json ?? {}) as Payload
   const isWorkshopOrderLine = isWorkshopOrderLineAction(proposal.action_type)
   const compactLine = inGroup && isWorkshopOrderLine
+  const localize = useReasonLocalizer()
+  const storedReason = failureReason || !hasStoredReason(proposal) ? null : localize(proposal.reason_code)
   const defaultChanges = supervisionChangesForProposal(
     proposal.action_type,
     proposal.preview_json,
@@ -675,6 +687,16 @@ export function ProposalCard({
           data-testid={`batch-failure-${proposal.id}`}
         >
           {t('approvals.batch.failed', { reason: failureReason })}
+        </div>
+      ) : null}
+
+      {storedReason ? (
+        <div
+          role="note"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          data-testid={`proposal-reason-${proposal.id}`}
+        >
+          {storedReason}
         </div>
       ) : null}
 

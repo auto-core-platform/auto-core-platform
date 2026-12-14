@@ -45,13 +45,36 @@ describe('toAgentProposalResponseDto', () => {
     });
   });
 
+  it('AUT-2323: exposes the stable code of a stored failure reason', () => {
+    const failed = toAgentProposalResponseDto(
+      proposalRow({
+        status: 'FAILED',
+        reason: 'Workshop order is already invoiced',
+      }),
+    );
+    const conflict = toAgentProposalResponseDto(
+      proposalRow({
+        reason: 'Order changed since the proposal was made; please review',
+      }),
+    );
+    const unknown = toAgentProposalResponseDto(proposalRow({ reason: 'x' }));
+
+    expect(failed.reason_code).toBe('AGENT_PROPOSAL_ORDER_INVOICED');
+    expect(conflict.reason_code).toBe('AGENT_PROPOSAL_TARGET_CHANGED');
+    expect(unknown.reason_code).toBeNull();
+  });
+
   it('resolves the decider from the contact map', () => {
     const deciders = new Map([
       ['u-1', { name: 'Sam Supervisor', email: 'sam@example.com' }],
     ]);
 
     const dto = toAgentProposalResponseDto(
-      proposalRow({ decided_by: 'u-1', decided_at: decidedAt, status: 'APPROVED' }),
+      proposalRow({
+        decided_by: 'u-1',
+        decided_at: decidedAt,
+        status: 'APPROVED',
+      }),
       new Map(),
       deciders,
     );
