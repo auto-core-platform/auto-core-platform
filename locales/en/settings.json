@@ -1758,8 +1758,9 @@
         "system": "Accounting system"
       },
       "purchaseExpenseAccount": {
+        "infoAria": "Note on the expense account",
         "label": "Expense account for incoming bills",
-        "hint": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
+        "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
       },
       "datev": {
         "title": "DATEV export enabled",

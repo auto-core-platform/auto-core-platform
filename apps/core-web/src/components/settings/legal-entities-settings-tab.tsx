@@ -391,6 +391,43 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   }
 }
 
+function supportsPurchaseExpenseAccount(profileCode: string, countryIso: string): boolean {
+  return (
+    (profileCode === DATEV_PROFILE_CODE && countryIso === 'DE') ||
+    (profileCode === RZL_PROFILE_CODE && countryIso === 'AT')
+  )
+}
+
+function PurchaseExpenseAccountField({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid max-w-sm gap-2">
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor="profile-purchase-expense-account">
+          {t('legalEntities.profile.purchaseExpenseAccount.label')}
+        </Label>
+        <InfoHint label={t('legalEntities.profile.purchaseExpenseAccount.infoAria')}>
+          {t('legalEntities.profile.purchaseExpenseAccount.info')}
+        </InfoHint>
+      </div>
+      <Input
+        id="profile-purchase-expense-account"
+        inputMode="numeric"
+        pattern="[0-9]{1,9}"
+        maxLength={9}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
+}
+
 function findMappingRule(
   rules: AccountingMappingRule[],
   category: SourceCategoryDefinition,
@@ -876,26 +913,13 @@ export function LegalEntityAccountingProfileForm({
         </p>
       )}
 
-      {(form.profileCode === DATEV_PROFILE_CODE && entity.country_iso === 'DE') ||
-      (form.profileCode === RZL_PROFILE_CODE && entity.country_iso === 'AT') ? (
-        <div className="grid max-w-sm gap-2">
-          <Label htmlFor="profile-purchase-expense-account">
-            {t('legalEntities.profile.purchaseExpenseAccount.label')}
-          </Label>
-          <Input
-            id="profile-purchase-expense-account"
-            inputMode="numeric"
-            pattern="[0-9]{1,9}"
-            maxLength={9}
-            value={form.purchaseExpenseAccount}
-            onChange={(event) =>
-              updateForm((current) => ({ ...current, purchaseExpenseAccount: event.target.value }))
-            }
-          />
-          <p className="text-xs text-muted-foreground">
-            {t('legalEntities.profile.purchaseExpenseAccount.hint')}
-          </p>
-        </div>
+      {supportsPurchaseExpenseAccount(form.profileCode, entity.country_iso) ? (
+        <PurchaseExpenseAccountField
+          value={form.purchaseExpenseAccount}
+          onChange={(purchaseExpenseAccount) =>
+            updateForm((current) => ({ ...current, purchaseExpenseAccount }))
+          }
+        />
       ) : null}
 
       <div className="space-y-3">
