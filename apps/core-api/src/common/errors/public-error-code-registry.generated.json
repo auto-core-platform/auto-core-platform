@@ -1,6 +1,10 @@
 {
   "version": 1,
   "codes": {
+    "ACCOUNTING_ACCOUNT_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "ACCOUNTING_MAPPING_INCOMPLETE": {
       "public": true,
       "params": [
@@ -3031,6 +3035,10 @@
       "params": []
     },
     "REVENUE_GROUP_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "REVENUE_GROUP_TAX_RATE_INVALID": {
       "public": true,
       "params": []
     },

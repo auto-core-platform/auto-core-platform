@@ -557,6 +557,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
   MARGIN_RULE_MARKUP_REQUIRED:
     'Enter a markup, or prefer the supplier RRP.',
+  REVENUE_GROUP_TAX_RATE_INVALID:
+    'Tax rate not allowed in your country.',
+  ACCOUNTING_ACCOUNT_NUMBER_INVALID:
+    'Invalid account. Digits only, 1 to 9 characters.',
   MARGIN_RULE_PRIORITY_DUPLICATE:
     'This priority is already taken. Choose a free priority.',
   LIST_CURSOR_INVALID:
