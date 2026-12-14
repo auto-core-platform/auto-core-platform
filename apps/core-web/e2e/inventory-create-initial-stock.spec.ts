@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
-import { expectListPeekForRecord } from './helpers/peek-list'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockStorageLocation } from './utils/mock-factories'
 
@@ -224,7 +223,7 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
     await testInfo.attach('aut-2289-created-row-pinned-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await row.click()
-    await expectListPeekForRecord(page, 'new-item-9', /Zeitfenster-Test/)
+    await expect(page).toHaveURL(/\/inventory\/new-item-9\/ledger\?sku=ZZZ-TEST-01/)
     expect(problems).toEqual([])
   })
 })
