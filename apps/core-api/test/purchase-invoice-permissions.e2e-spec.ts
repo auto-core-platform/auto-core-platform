@@ -157,6 +157,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   const accountingAllowed = new Set([
     'offset list',
     'capped count',
+    'summary',
     'detail',
     'post',
     'pay',
