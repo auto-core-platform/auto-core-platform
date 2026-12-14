@@ -1,4 +1,6 @@
 import type { WorkshopOrder } from '@/api/types'
+import type { PickLineError } from '@/features/workshop/pick-failure'
+import { isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
 import { formatQuantity } from '@/lib/format/display'
 import { getRequiredPartLines, type WorkshopRequiredPartLine } from './pick-utils'
 
@@ -32,7 +34,7 @@ export function getTotalOpenQuantity(lines: WorkshopPickDrawerLine[]): number {
 }
 
 /** Row error for a quantity above the open one; `available` offers the open quantity when it is whole and > 0. */
-export function overOpenLineError(
+function overOpenLineError(
   line: WorkshopPickDrawerLine,
   quantity: number,
   text: (values: { itemNo: string; requested: string; open: string }) => string,
@@ -44,4 +46,39 @@ export function overOpenLineError(
     available: open > 0 && Number.isInteger(open) ? open : null,
     text: text({ itemNo: line.itemNo, requested: formatQuantity(quantity), open: formatQuantity(open) }),
   }
+}
+
+export interface PickQuantityTexts {
+  invalid: (itemNo: string) => string
+  invalidDecimal: (itemNo: string) => string
+  exceedsOpen: (values: { itemNo: string; requested: string; open: string }) => string
+}
+
+export interface NormalizedPickItems {
+  items: Array<{ workshopTaskLineItemId: string; quantity: number }>
+  error: string | null
+  overLine?: PickLineError & { text: string }
+}
+
+/** Parses the entered quantities into pick items; stops at the first invalid or over-open line. */
+export function normalizePickItems(
+  lines: WorkshopPickDrawerLine[],
+  quantitiesByLineId: Record<string, string>,
+  texts: PickQuantityTexts,
+): NormalizedPickItems {
+  const items = new Map<string, { workshopTaskLineItemId: string; quantity: number }>()
+  for (const line of lines) {
+    const id = line.workshopTaskLineItemId
+    const rawValue = quantitiesByLineId[id]?.trim() ?? ''
+    if (line.openQuantity <= 0 || !rawValue) continue
+    const quantity = parsePickQuantity(rawValue, line.unit)
+    if (quantity === null) {
+      return { items: [], error: (isFractionalUnit(line.unit) ? texts.invalidDecimal : texts.invalid)(line.itemNo) }
+    }
+    if (quantity === 0) continue
+    const overLine = overOpenLineError(line, quantity, texts.exceedsOpen)
+    if (overLine) return { items: [], error: null, overLine }
+    items.set(id, { workshopTaskLineItemId: id, quantity: (items.get(id)?.quantity ?? 0) + quantity })
+  }
+  return { items: Array.from(items.values()), error: null }
 }
