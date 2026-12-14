@@ -216,10 +216,11 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
   });
   describe('resend code (AUT-2331)', () => {
     async function submitRequest(email: string): Promise<string> {
+      const altcha = await solveAltcha();
       const submitted = await request(app.getHttpServer())
         .post(api('/requests'))
         .send({
-          altcha: await solveAltcha(),
+          altcha,
           appointmentTypeId: typeId,
           customerName: 'Max Muster',
           email,
