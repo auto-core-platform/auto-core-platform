@@ -244,7 +244,8 @@ export async function buildFormattedInvoiceItems(
   const existingPool = [...(options?.existingItems ?? [])];
   const formattedItems: FormattedInvoiceItem[] = [];
   const billedLines = items.map((item, index) => {
-    let taxRate = new Prisma.Decimal(item.taxRate);
+    // An explicitly sent rate (order or editor) is kept; the revenue group only names the line (AUT-2376).
+    const taxRate = new Prisma.Decimal(item.taxRate);
     let revenueGroupName: string | null = null;
 
     if (item.catalogItemId) {
@@ -256,7 +257,6 @@ export async function buildFormattedInvoiceItems(
       }
       if (catalogItem.revenue_group) {
         revenueGroupName = catalogItem.revenue_group.name;
-        taxRate = catalogItem.revenue_group.tax_rate;
       }
     }
 

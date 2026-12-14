@@ -63,8 +63,8 @@ describe('invoice-line-items.helpers', () => {
     ]);
 
     expect(result.totalNet.toFixed(2)).toBe('70.00');
-    expect(result.totalTax.toFixed(2)).toBe('3.80');
-    expect(result.totalGross.toFixed(2)).toBe('73.80');
+    expect(result.totalTax.toFixed(2)).toBe('4.00');
+    expect(result.totalGross.toFixed(2)).toBe('74.00');
     expect(result.formattedItems).toEqual([
       expect.objectContaining({
         catalog_item_id: 'catalog-1',
@@ -75,6 +75,29 @@ describe('invoice-line-items.helpers', () => {
         revenue_group_name: null,
       }),
     ]);
+  });
+
+  it('AUT-2376: keeps an explicit 0 % rate on a catalog item whose revenue group is 20 %', async () => {
+    prisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'catalog-1',
+        revenue_group: { name: 'Parts', tax_rate: new Prisma.Decimal(20) },
+      },
+    ]);
+
+    const result = await buildFormattedInvoiceItems(scoped, 'tenant-1', [
+      {
+        catalogItemId: 'catalog-1',
+        description: 'Oil filter',
+        quantity: 1,
+        unitPrice: 100,
+        taxRate: 0,
+      },
+    ]);
+
+    expect(result.formattedItems[0].tax_rate).toEqual(new Prisma.Decimal(0));
+    expect(result.formattedItems[0].revenue_group_name).toBe('Parts');
+    expect(result.totalGross.toFixed(2)).toBe('100.00');
   });
 
   it('AUT-1629: numbers formatted lines by their payload index', async () => {

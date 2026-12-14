@@ -1069,6 +1069,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
+  ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
   // Brand master data (AUT-2149).
   BRAND_NAME_EXISTS: ['existingName'],
   BRAND_IN_USE_CATALOG_ITEMS: ['brandName', 'count'],
