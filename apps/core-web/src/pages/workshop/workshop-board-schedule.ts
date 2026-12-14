@@ -30,7 +30,7 @@ export function sortOrdersByScheduledStart<T extends Pick<BoardOrder, 'scheduled
     .map((entry) => entry.order)
 }
 
-/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while still planned/intake = missed. */
+/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. */
 export function getBoardScheduleDelay(
   order: ScheduledOrder,
   nowMs: number,
@@ -40,8 +40,7 @@ export function getBoardScheduleDelay(
     return { kind: 'overdue', minutes: Math.max(1, Math.floor((nowMs - end) / 60_000)) }
   }
   const start = toMillis(order.scheduledStartAt)
-  const notStarted = order.status === 'SCHEDULED' || order.status === 'INTAKE'
-  if (start !== null && start < nowMs && notStarted) {
+  if (start !== null && start < nowMs && order.status === 'INTAKE') {
     return { kind: 'startMissed' }
   }
   return null

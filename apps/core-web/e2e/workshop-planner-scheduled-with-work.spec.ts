@@ -36,7 +36,8 @@ test.describe('AUT-2408: scheduled appointment with work stays plannable', () =>
   test('WHEN a SCHEDULED appointment with work is dragged THEN the planner moves it, and the board shows no missed start', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const errors = trackErrors(page)
-    await page.clock.setFixedTime(new Date('2026-08-17T04:00:00.000Z'))
+    // Between the planned start (10:00Z on the board card) and its end, so a missed-start label would show for INTAKE.
+    await page.clock.setFixedTime(new Date('2026-08-17T11:00:00.000Z'))
     const planner = {
       timezone: 'Europe/Vienna',
       slotMinutes: 60,
@@ -73,7 +74,7 @@ test.describe('AUT-2408: scheduled appointment with work stays plannable', () =>
     await expect(card).toBeVisible()
     const patch = page.waitForRequest((request) => new URL(request.url()).pathname === ORDER_PATH && request.method() === 'PATCH')
 
-    await dragCard(page, card, page.getByTestId(`planner-slot-${BAY.id}__${MONDAY}T08:30:00.000Z`))
+    await dragCard(page, card, page.getByTestId(`planner-slot-${BAY.id}__${MONDAY}T12:30:00.000Z`))
 
     expect((await patch).postDataJSON()).toMatchObject({ bayId: BAY.id })
     await expect(page.getByTestId('planner-booking-0021')).toHaveCount(1)
