@@ -114,6 +114,16 @@ function getEfficiencyBadgeClass(ratio: number) {
   return 'border-warning/30 bg-warning/15 text-warning'
 }
 
+/** Next step of a part that blocks completing the task (issue, cancel the request, pick). */
+function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
+  if (readOnly || item.type !== 'PART' || !item.blocksCompletion) return null
+  return (
+    <div className='text-xs'>
+      <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+    </div>
+  )
+}
+
 function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string }) {
   if (item.type !== 'PART' || item.catalogItemId) return null
   return (
@@ -509,11 +519,7 @@ export function TaskLineItemEditor({
                       <div className='space-y-1'>
                         <div className='text-muted-foreground'>{item.description}</div>
                         <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
-                        {item.type === 'PART' && item.blocksCompletion && !readOnly && (
-                          <div className='text-xs'>
-                            <PartBlockerList orderId={workshopOrderId} taskId={taskId} lines={[item]} />
-                          </div>
-                        )}
+                        <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>
                             <Badge variant='outline' className='text-xs'>

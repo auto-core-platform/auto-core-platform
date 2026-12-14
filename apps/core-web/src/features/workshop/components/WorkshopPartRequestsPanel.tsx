@@ -25,6 +25,26 @@ const AssignDialog = lazy(() =>
   import('./WorkshopPartRequestAssignDialog').then((m) => ({ default: m.WorkshopPartRequestAssignDialog })),
 )
 
+function PartRequestFilterToggle({ showCancelled, onChange }: { showCancelled: boolean; onChange: (filter: PartRequestFilter) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <ToggleGroup
+      type='single'
+      variant='outline'
+      className='ml-auto'
+      aria-label={t('pick.requests.filterLabel')}
+      value={showCancelled ? 'cancelled' : 'open'}
+      onValueChange={(value) => value && onChange(value as PartRequestFilter)}
+    >
+      {(['open', 'cancelled'] as const).map((value) => (
+        <ToggleGroupItem key={value} value={value} className='min-h-11'>
+          {t(`pick.requests.filter.${value}`)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
 /** Open part requests of mechanics without a catalog article; parts staff link them so they can be picked (AUT-2048). */
 export function WorkshopPartRequestsPanel() {
   const { t } = useTranslation(['workshop', 'common'])
@@ -85,20 +105,7 @@ export function WorkshopPartRequestsPanel() {
           {t('pick.requests.title')}
         </h2>
         <Badge variant='secondary'>{visible.length}</Badge>
-        <ToggleGroup
-          type='single'
-          variant='outline'
-          className='ml-auto'
-          aria-label={t('pick.requests.filterLabel')}
-          value={showCancelled ? 'cancelled' : 'open'}
-          onValueChange={(value) => value && setFilter(value as PartRequestFilter)}
-        >
-          {(['open', 'cancelled'] as const).map((value) => (
-            <ToggleGroupItem key={value} value={value} className='min-h-11'>
-              {t(`pick.requests.filter.${value}`)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <PartRequestFilterToggle showCancelled={showCancelled} onChange={setFilter} />
       </div>
       <ul className='divide-y'>
         {visible.map((request) => (
@@ -110,7 +117,7 @@ export function WorkshopPartRequestsPanel() {
               <p className='text-sm text-muted-foreground'>
                 {request.orderNumber} · {request.mechanicName ?? t('common:placeholders.unknown')} ·{' '}
                 {formatDateTime(request.requestedAt)}
-                {request.cancelledAt ? ` · ${t('pick.requests.cancelledAt', { date: formatDateTime(request.cancelledAt) })}` : ''}
+                {request.cancelledAt && ` · ${t('pick.requests.cancelledAt', { date: formatDateTime(request.cancelledAt) })}`}
               </p>
             </div>
             {request.status === 'CANCELLED' ? (

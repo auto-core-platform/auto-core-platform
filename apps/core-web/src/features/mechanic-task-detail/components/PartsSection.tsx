@@ -42,6 +42,40 @@ function PartLineName({ description, toteCode }: { description: string; toteCode
   )
 }
 
+type PartLineButtonsProps = Pick<PartLineRowProps, 'lineItem' | 'onReceivePart' | 'receivingLineId' | 'onCancelRequest' | 'cancelingLineId'> & {
+  canCancel: boolean
+  canReceive: boolean
+}
+
+function PartLineButtons({ lineItem, canCancel, canReceive, onReceivePart, receivingLineId, onCancelRequest, cancelingLineId }: PartLineButtonsProps) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      {canCancel ? (
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={cancelingLineId !== null}
+          aria-label={t('partBlockers.cancelAria', { label: lineItem.description })}
+          onClick={() => onCancelRequest(lineItem.id)}
+        >
+          {t('partBlockers.cancel')}
+        </Button>
+      ) : null}
+      {canReceive ? (
+        <Button
+          className="min-h-11"
+          disabled={receivingLineId !== null}
+          aria-label={t('mechanic.taskDetail.parts.receiveAria', { description: lineItem.description })}
+          onClick={() => onReceivePart(lineItem.id)}
+        >
+          {t('mechanic.taskDetail.parts.receive')}
+        </Button>
+      ) : null}
+    </>
+  )
+}
+
 function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivingLineId, onCancelRequest, cancelingLineId }: PartLineRowProps) {
   const { t } = useTranslation('workshop')
   const isStaged = lineItem.partExecutionStatus === 'STAGED'
@@ -66,27 +100,15 @@ function PartLineRow({ lineItem, stagingToteCode, isDone, onReceivePart, receivi
           label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus ?? 'NONE'}`)}
           className={lineItem.partExecutionStatus === 'CANCELLED' ? 'line-through' : undefined}
         />
-        {canCancel ? (
-          <Button
-            variant="outline"
-            className="min-h-11"
-            disabled={cancelingLineId !== null}
-            aria-label={t('partBlockers.cancelAria', { label: lineItem.description })}
-            onClick={() => onCancelRequest(lineItem.id)}
-          >
-            {t('partBlockers.cancel')}
-          </Button>
-        ) : null}
-        {canReceive ? (
-          <Button
-            className="min-h-11"
-            disabled={receivingLineId !== null}
-            aria-label={t('mechanic.taskDetail.parts.receiveAria', { description: lineItem.description })}
-            onClick={() => onReceivePart(lineItem.id)}
-          >
-            {t('mechanic.taskDetail.parts.receive')}
-          </Button>
-        ) : null}
+        <PartLineButtons
+          lineItem={lineItem}
+          canCancel={canCancel}
+          canReceive={canReceive}
+          onReceivePart={onReceivePart}
+          receivingLineId={receivingLineId}
+          onCancelRequest={onCancelRequest}
+          cancelingLineId={cancelingLineId}
+        />
       </div>
     </li>
   )

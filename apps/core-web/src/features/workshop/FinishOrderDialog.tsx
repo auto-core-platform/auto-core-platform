@@ -21,7 +21,7 @@ import { formatNumber } from '@/lib/format'
 import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
 import { unapprovedEstimate } from './estimate-approval-logic'
 import { PartBlockerList } from './components/PartBlockerList'
-import { blockingPartLines } from './part-blockers'
+import { blockingPartLines, type PartBlockerLine } from './part-blockers'
 
 export interface FinishOrderDecision {
   notifyCustomer: boolean
@@ -39,6 +39,41 @@ export interface FinishOrderDialogProps {
 const hoursFormat = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 const OPEN_LOANER_STATES = new Set(['RESERVED', 'HANDED_OVER'])
 
+function FinishBlockersSection({ orderId, taskId, blockers, onNavigate }: { orderId: string; taskId: string; blockers: PartBlockerLine[]; onNavigate: () => void }) {
+  const { t } = useTranslation('workshop')
+  if (blockers.length === 0) return null
+  return (
+    <section>
+      <h3 className='font-medium'>{t('orderDetail.finishOrder.blockedHeading')}</h3>
+      <PartBlockerList orderId={orderId} taskId={taskId} lines={blockers} onNavigate={onNavigate} />
+    </section>
+  )
+}
+
+function FinishConfirmButton({ blocked, onConfirm }: { blocked: boolean; onConfirm: () => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <AlertDialogAction disabled={blocked} aria-describedby={blocked ? 'finish-order-blocked-reason' : undefined} onClick={onConfirm}>
+      {t('orderDetail.finishOrder.confirm')}
+    </AlertDialogAction>
+  )
+}
+
+function FinishBlockedReason() {
+  const { t } = useTranslation('workshop')
+  return (
+    <p id='finish-order-blocked-reason' className='text-right text-sm text-warning' data-testid='finish-order-blocked-reason'>
+      {t('orderDetail.finishOrder.blockedReason')}
+    </p>
+  )
+}
+
+/** The order refreshes after an issue or cancel in the dialog, so the blockers shrink while it stays open. */
+function useLiveBlockers(order: WorkshopOrder, taskId: string) {
+  const live = useQuery({ ...workshopOrderDetailQueryOptions(order.id), initialData: order })
+  return blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId)
+}
+
 /** Announces that checking off the last open task finishes the whole order, before anything is sent. */
 export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDialogProps) {
   const { t } = useTranslation('workshop')
@@ -50,9 +85,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     decided.current = true
     onDecision(decision)
   }
-  // The order refreshes after an issue or cancel here, so the blockers shrink while the dialog stays open.
-  const live = useQuery({ ...workshopOrderDetailQueryOptions(order.id), initialData: order })
-  const blockers = blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId)
+  const blockers = useLiveBlockers(order, taskId)
   const tasks = order.tasks ?? []
   const lastTask = tasks.find((task) => task.id === taskId)
   const estimate = useQuery({
@@ -92,12 +125,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
             </ul>
             {total === 0 && <p className='mt-1 text-warning'>{t('orderDetail.finishOrder.noTime')}</p>}
           </section>
-          {blockers.length > 0 ? (
-            <section>
-              <h3 className='font-medium'>{t('orderDetail.finishOrder.blockedHeading')}</h3>
-              <PartBlockerList orderId={order.id} taskId={taskId} lines={blockers} onNavigate={() => decide(null)} />
-            </section>
-          ) : null}
+          <FinishBlockersSection orderId={order.id} taskId={taskId} blockers={blockers} onNavigate={() => decide(null)} />
           {openItems.length > 0 ? (
             <section>
               <h3 className='font-medium'>{t('orderDetail.finishOrder.openHeading')}</h3>
@@ -118,19 +146,9 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => decide(null)}>{t('orderDetail.cancel')}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={blockers.length > 0}
-            aria-describedby={blockers.length > 0 ? 'finish-order-blocked-reason' : undefined}
-            onClick={() => decide({ notifyCustomer })}
-          >
-            {t('orderDetail.finishOrder.confirm')}
-          </AlertDialogAction>
+          <FinishConfirmButton blocked={blockers.length > 0} onConfirm={() => decide({ notifyCustomer })} />
         </AlertDialogFooter>
-        {blockers.length > 0 ? (
-          <p id='finish-order-blocked-reason' className='text-right text-sm text-warning' data-testid='finish-order-blocked-reason'>
-            {t('orderDetail.finishOrder.blockedReason')}
-          </p>
-        ) : null}
+        {blockers.length > 0 ? <FinishBlockedReason /> : null}
       </AlertDialogContent>
     </AlertDialog>
   )

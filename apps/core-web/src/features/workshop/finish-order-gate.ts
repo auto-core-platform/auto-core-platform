@@ -36,6 +36,11 @@ export function hasBlockingParts(order: Pick<WorkshopOrder, 'tasks'>, taskId: st
   return blockingPartLines(order, taskId).length > 0
 }
 
+/** Checking this task off is refused for its parts and the finish dialog (last task) does not take over. */
+export function needsPartsBlockedDialog(tasks: WorkshopTask[], taskId: string, status: WorkshopTaskStatus): boolean {
+  return status === 'DONE' && !completesOrder(tasks, taskId, status) && hasBlockingParts({ tasks }, taskId)
+}
+
 /** Names the blocking parts of a task in the app shell (AUT-2404). Resolves when the advisor closes it. */
 export function askTaskPartsBlocked(order: WorkshopOrder, taskId: string): Promise<void> {
   return new Promise((resolve) => {
