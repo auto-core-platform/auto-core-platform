@@ -2944,5 +2944,11 @@
       "provider_rejected": "Google rejects the credentials.",
       "test_request_failed": "Test failed. Please try again."
     }
+  },
+  "leaveGuard": {
+    "title": "Leave this page?",
+    "body": "Your input is not saved or was rejected and will be lost.",
+    "stay": "Stay",
+    "discard": "Leave"
   }
 }
