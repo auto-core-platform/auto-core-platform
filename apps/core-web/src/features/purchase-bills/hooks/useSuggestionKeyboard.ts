@@ -9,6 +9,17 @@ export function getSuggestionOptions(form: PurchaseBillFormModel): string[] {
   return [...form.filteredInventory, ...form.otherInventory].map((item) => item.id)
 }
 
+/** Suggestions only belong to the typed text once the debounce and the inventory request have settled. */
+function isSearchSettled(form: PurchaseBillFormModel): boolean {
+  return form.searchQuery.trim() === form.debouncedSearchQuery && !form.isInventoryFetching
+}
+
+/** Next option with wrap-around. */
+export function stepOption(options: string[], current: string, step: 1 | -1): string {
+  const index = options.indexOf(current)
+  return options[(index + step + options.length) % options.length] ?? ''
+}
+
 /** Arrow keys move the highlighted suggestion, Enter takes it (first one by default). */
 export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean, onStaged: () => void) {
   const options = open ? getSuggestionOptions(form) : []
@@ -21,13 +32,13 @@ export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (options.length === 0) return
       event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      const index = options.indexOf(current)
-      setActive(options[(index + step + options.length) % options.length])
+      setActive(stepOption(options, current, event.key === 'ArrowDown' ? 1 : -1))
       return
     }
     if (event.key !== 'Enter') return
     event.preventDefault()
+    // A stale list would stage the article of an earlier search text.
+    if (!isSearchSettled(form)) return
     if (current === FREE_TEXT_OPTION && form.freeTextCandidate) {
       form.addFreeTextLine(form.freeTextCandidate)
       return

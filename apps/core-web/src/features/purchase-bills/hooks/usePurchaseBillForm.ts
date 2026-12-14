@@ -855,6 +855,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     showSuggestions: quickEntry.showSuggestions,
     setShowSuggestions: quickEntry.setShowSuggestions,
     isUnbilledLoading: vendorData.isUnbilledLoading,
+    isInventoryFetching: vendorData.isInventoryFetching,
     filteredInventory: vendorData.filteredInventory,
     otherInventory: vendorData.otherInventory,
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,

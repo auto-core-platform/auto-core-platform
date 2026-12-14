@@ -83,7 +83,7 @@ test.describe('Purchase bill keyboard quick entry (AUT-2344)', () => {
     await openDraft(page)
     const search = page.getByPlaceholder(deFinance.purchaseBills.form.searchPartsPlaceholder)
     await search.pressSequentially('Fracht')
-    await expect(page.getByText('„Fracht“ als freie Position hinzufügen (Enter)')).toBeVisible()
+    await expect(page.getByText(deFinance.purchaseBills.form.addFreeLine.replace('{{text}}', 'Fracht'))).toBeVisible()
     await shot(page, testInfo, 'keyboard-entry-free-line-offer-de-1280')
     await search.press('Enter')
     await expect(page.locator('input[value="Fracht"]')).toBeVisible()
