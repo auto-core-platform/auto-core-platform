@@ -31,7 +31,8 @@ export function LeaveRejectDialog({ summary, pending, onConfirm, onClose }: Leav
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('leave.pending.rejectTitle')}</DialogTitle>
-          <DialogDescription>{summary}</DialogDescription>
+          <DialogDescription className='sr-only'>{summary}</DialogDescription>
+          <p className='text-sm text-muted-foreground'>{summary}</p>
         </DialogHeader>
         <div className='space-y-2'>
           <Label htmlFor='leave-reject-reason'>{t('leave.pending.rejectReasonLabel')}</Label>

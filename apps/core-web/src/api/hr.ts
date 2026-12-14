@@ -234,6 +234,7 @@ export function useLeaveSettings(enabled: boolean) {
 export function useUpdateLeaveSettings() {
   const queryClient = useQueryClient()
   return useMutation<LeaveSettings, HrApiError, LeaveSettings>({
+    mutationKey: ['hr', 'leave-settings', 'update'],
     mutationFn: async (data) => {
       const response = await fetchWithAuth(`${HR_API}/leave/settings`, {
         method: 'PATCH',
@@ -249,6 +250,7 @@ export function useUpdateLeaveSettings() {
 export function useDecideLeave() {
   const queryClient = useQueryClient()
   return useMutation<LeaveRequest, HrApiError, { id: string; decision: 'approve' } | { id: string; decision: 'reject'; reason: string }>({
+    mutationKey: ['hr', 'leave', 'decide'],
     mutationFn: async (input) => {
       if (input.decision === 'approve') {
         return parseHrResponse<LeaveRequest>(await fetchWithAuth(`${HR_API}/leave/${input.id}/approve`, { method: 'POST' }))
