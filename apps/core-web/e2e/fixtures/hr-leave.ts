@@ -68,6 +68,14 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
   }
 }
 
+/** AUT-1425: managers also load the open requests and the approval setting (none open, setting off). */
+export async function mockLeaveApprovalDefaults(page: Page): Promise<void> {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/settings'), (route) =>
+    route.fulfill(json({ requiresApproval: false })),
+  )
+}
+
 export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrLeaveMockKind) {
   const ownStart = isoDaysFromNow(14)
   const remaining = () => (state.cancelled ? REMAINING_AFTER : state.edited ? REMAINING_AFTER_EDIT : REMAINING_BEFORE)
@@ -86,6 +94,7 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
     const bookings = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : (state.status ?? 'BOOKED'), state.edited, state.cancelReason)] : []
     return route.fulfill(json({ year: Number(ownStart.slice(0, 4)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: remaining(), bookings }))
   })
+  await mockLeaveApprovalDefaults(page)
   await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
     route.fulfill(json({ current: null, history: [] })),
   )

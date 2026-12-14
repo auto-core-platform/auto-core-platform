@@ -109,6 +109,7 @@ import {
   createHrLeaveEditAction,
   createHrLeavePageActions,
 } from './hr-actions'
+import { createHrLeaveApproveAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
 import {
   createPurchaseOrderDetailActions,
   createPurchaseOrderListActions,
@@ -274,6 +275,8 @@ describe('entity action registry helpers', () => {
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createHrLeaveApproveAction(passthroughT as TFunction<'hr'>),
+      createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),

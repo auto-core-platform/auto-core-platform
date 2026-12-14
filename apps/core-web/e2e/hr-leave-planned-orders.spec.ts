@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockBookablePreview, mockEmptyPlanner } from './fixtures/hr-leave'
+import { mockBookablePreview, mockEmptyPlanner, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /** AUT-1423: the leave booking sheet warns about open planned orders of the mechanic (warning only, booking stays possible). */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -56,6 +56,7 @@ async function mockLeave(page: Page, bookings: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) =>
     route.request().method() === 'POST' ? route.fulfill(json({ id: 'leave-1' })) : route.fulfill(json([])),
   )

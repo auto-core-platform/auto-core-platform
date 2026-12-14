@@ -35,6 +35,8 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
+  LEAVE_NOT_PENDING: "Request was already decided.",
+  LEAVE_REJECT_REASON_REQUIRED: "Please give a reason.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:

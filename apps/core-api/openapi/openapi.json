@@ -22435,6 +22435,155 @@
         ]
       }
     },
+    "/api/hr/leave/settings": {
+      "get": {
+        "operationId": "HrController_getLeaveSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Leave approval setting of the tenant",
+        "tags": [
+          "HR"
+        ]
+      },
+      "patch": {
+        "operationId": "HrController_updateLeaveSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set whether self-booked leave needs approval (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/pending": {
+      "get": {
+        "operationId": "HrController_listPendingLeave",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open leave requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/approve": {
+      "post": {
+        "operationId": "HrController_approveLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve an open leave request (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/reject": {
+      "post": {
+        "operationId": "HrController_rejectLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open leave request with a reason (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/{id}/cancel": {
       "post": {
         "operationId": "HrController_cancelLeave",
@@ -61770,7 +61919,9 @@
             "type": "string",
             "enum": [
               "BOOKED",
-              "CANCELLED"
+              "CANCELLED",
+              "REQUESTED",
+              "REJECTED"
             ]
           },
           "minutesCharged": {
@@ -61782,6 +61933,10 @@
             "nullable": true
           },
           "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
             "type": "string",
             "nullable": true
           },
@@ -61831,6 +61986,15 @@
             "type": "number",
             "example": 10025
           },
+          "pendingMinutes": {
+            "type": "number",
+            "example": 0,
+            "description": "Minutes of open requests (already deducted from remaining)"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Tenant setting: self-booked leave needs approval"
+          },
           "bookings": {
             "type": "array",
             "items": {
@@ -61843,6 +62007,8 @@
           "allowanceMinutes",
           "carryoverMinutes",
           "remainingMinutes",
+          "pendingMinutes",
+          "requiresApproval",
           "bookings"
         ]
       },
@@ -61903,6 +62069,31 @@
           "startOn",
           "endOn",
           "employeeId"
+        ]
+      },
+      "LeaveSettingsDto": {
+        "type": "object",
+        "properties": {
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Self-booked leave needs OWNER/ADMIN approval"
+          }
+        },
+        "required": [
+          "requiresApproval"
+        ]
+      },
+      "RejectLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CancelLeaveDto": {
