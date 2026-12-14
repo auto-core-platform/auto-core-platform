@@ -404,7 +404,8 @@
       "finish": "Meine Zählung fertig",
       "post": "Buchen",
       "cancel": "Inventur stornieren",
-      "print": "Zählliste drucken"
+      "print": "Zählliste drucken",
+      "export": "Inventurprotokoll exportieren"
     },
     "detail": {
       "back": "Zurück zu Inventuren",
@@ -550,6 +551,24 @@
       "reasonRequired": "Bitte einen Grund angeben.",
       "back": "Zurück",
       "hintLabel": "Hinweis zum Stornieren"
+    },
+    "export": {
+      "csv": {
+        "location": "Lagerplatz",
+        "sku": "Artikelnr.",
+        "item": "Artikel",
+        "expected": "Soll",
+        "counted": "Ist",
+        "difference": "Differenz",
+        "unitValue": "Stückwert (€)",
+        "differenceValue": "Differenzwert (€)",
+        "source": "Wertquelle",
+        "counter": "Zähler",
+        "countedAt": "Zeitpunkt",
+        "plus": "Summe Plus",
+        "minus": "Summe Minus",
+        "balance": "Saldo"
+      }
     }
   },
   "stockTransfers": {

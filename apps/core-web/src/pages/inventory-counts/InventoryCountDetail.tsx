@@ -26,6 +26,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
 import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, unfinishedCounters, type LineFilter } from './inventory-count-logic'
+import { exportInventoryProtocol } from './inventory-count-export'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountFinish } from './InventoryCountFinish'
@@ -80,6 +81,7 @@ function CountHeader({ count, context, filter, onShowUncounted }: { count: Inven
           {button(ENTITY_ACTION_IDS.inventoryCountComplete, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPost, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPrint)}
+          {button(ENTITY_ACTION_IDS.inventoryCountExport)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancel)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancelCompleted)}
         </div>
@@ -174,6 +176,9 @@ export default function InventoryCountDetail() {
     openPost: () => setPostOpen(true),
     openCancel: () => setCancelOpen(true),
     print: () => window.print(),
+    exportProtocol: () => {
+      if (count) exportInventoryProtocol(count, t)
+    },
   }
 
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
