@@ -44,7 +44,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
-import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
+import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from '@/pages/vehicle-stock/use-purchase-leave-guard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/i18n'
 import { saveSellerSnapshot } from './legal-entity-seller-save'
@@ -1178,7 +1178,7 @@ function LegalEntitySellerForm({
 
   const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
   const hasFieldErrors = Object.keys(fieldErrors).length > 0
-  useBeforeUnloadGuard(hasFieldErrors || saveStatus === 'saving' || saveStatus === 'error')
+  const leaveGuard = usePurchaseLeaveGuard(hasFieldErrors || saveStatus === 'saving' || saveStatus === 'error')
 
   const updateField = <K extends keyof SellerFormState>(key: K, value: SellerFormState[K]) => {
     setServerErrors((current) => {
@@ -1198,6 +1198,7 @@ function LegalEntitySellerForm({
 
   return (
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
+      <PurchaseLeaveDialog open={leaveGuard.dialogOpen} onCancel={leaveGuard.cancel} onDiscard={leaveGuard.discard} />
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-1.5">
           <h2 className="font-medium">{entity.name}</h2>

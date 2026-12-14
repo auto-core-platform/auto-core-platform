@@ -551,6 +551,57 @@ test.describe('Legal entities seller settings', () => {
       expect(dialog.type()).toBe('beforeunload');
       await dialog.dismiss();
     });
+
+    const sidebarCustomers = (page: import('@playwright/test').Page) =>
+      page
+        .getByRole('navigation', { name: DE_SHELL.mainNavigation })
+        .getByRole('link', { name: DE_SHELL.modules.customers, exact: true })
+        .first();
+
+    test('AUT-2276 WHEN a field is rejected and the sidebar is used THEN a dialog asks and Stay keeps the input', async ({
+      page,
+    }, testInfo) => {
+      await openForm(page, () => ({ status: 200, body: {} }));
+      await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
+      await expect(page.locator('#seller-iban-error')).toBeVisible();
+
+      await sidebarCustomers(page).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await testInfo.attach('legal-entity-sidebar-leave-dialog-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await dialog.getByRole('button', { name: 'Hier bleiben' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/\/settings\/legal-entities/);
+      await expect(page.getByLabel(f.iban)).toHaveValue('AT61 1904 3002 3457 3200');
+      await testInfo.attach('legal-entity-sidebar-leave-stay-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('AUT-2276 WHEN the dialog is confirmed THEN the sidebar navigation goes through', async ({ page }) => {
+      await openForm(page, () => ({ status: 200, body: {} }));
+      await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
+      await sidebarCustomers(page).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Verlassen' }).click();
+      await expect(page).toHaveURL(/\/customers/);
+    });
+
+    test('AUT-2276 WHEN nothing is open THEN the sidebar navigates without a dialog', async ({ page }, testInfo) => {
+      await openForm(page, () => ({ status: 200, body: {} }));
+      await expect(page.getByLabel(f.iban)).toBeVisible();
+      await sidebarCustomers(page).click();
+      await expect(page).toHaveURL(/\/customers/);
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await testInfo.attach('legal-entity-sidebar-leave-clean-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
   });
 
   test.describe('AUT-1655 sections in the URL', () => {
