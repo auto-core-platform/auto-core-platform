@@ -357,9 +357,9 @@ describe('Pickerl Due (e2e)', () => {
   });
 
   it('GET /vehicles/:id/pickerl-open-order answers 204 without an open order', async () => {
-    const vehicle = await basePrisma.vehicle.findFirstOrThrow({
-      where: { plate: 'W-OVERDUE' },
-    });
+    const vehicle = await runWithTenantContext(tenantId, () =>
+      basePrisma.vehicle.findFirstOrThrow({ where: { plate: 'W-OVERDUE' } }),
+    );
     const res = await request(app.getHttpServer())
       .get(`/api/vehicles/${vehicle.id}/pickerl-open-order`)
       .set('Authorization', `Bearer ${adminToken}`)

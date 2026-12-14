@@ -83,11 +83,15 @@ for (const viewport of [
       })
     })
 
-    test('WHEN the API answers 204 THEN "§57a-Auftrag anlegen" is enabled', async ({ page }) => {
+    test('WHEN the API answers 204 THEN "§57a-Auftrag anlegen" is enabled', async ({ page }, testInfo) => {
       await mockVehicle(page, (route) => route.fulfill({ status: 204 }))
       await page.goto(`/vehicles/${VEHICLE_ID}`)
       const section = await sectionInView(page)
       await expect(section.getByRole('button', { name: DE_VEHICLES.pickerlSection.createOrder })).toBeEnabled()
+      await testInfo.attach(`pickerl-create-order-enabled-204-de-${viewport.name}`, {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      })
     })
 
     test('WHEN the check is still loading THEN the button is disabled and the reason stands below it', async ({ page }, testInfo) => {
