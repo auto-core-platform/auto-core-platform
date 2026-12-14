@@ -441,6 +441,213 @@ describe('Audit Tracing and Governance (e2e)', () => {
     },
   );
 
+  describe('AUT-2197: append-only and hash chain', () => {
+    const runCheck = (authHeader: string) =>
+      request(app.getHttpServer())
+        .post('/audit-logs/integrity/check')
+        .set('Authorization', authHeader)
+        .expect(200);
+
+    const tamperEntry = async (tenantId: string, id: string) => {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
+        await tx.$executeRaw`UPDATE audit_logs SET entity_id = 'tampered' WHERE id = ${id} AND tenant_id = ${tenantId}`;
+      });
+    };
+
+    const forceFullCheckDue = async (tenantId: string) => {
+      await prisma.$executeRaw`UPDATE audit_integrity_checks SET full_checked_at = now() - interval '2 days' WHERE tenant_id = ${tenantId}`;
+    };
+
+    const seedEntries = async (authHeader: string, count: number) => {
+      for (let i = 0; i < count; i += 1) {
+        const created = await request(app.getHttpServer())
+          .post('/customers')
+          .set('Authorization', authHeader)
+          .send({
+            first_name: `Chain${i}`,
+            last_name: 'Integrity',
+            email: `chain-${i}-${Date.now()}@example.com`,
+          })
+          .expect(201);
+        await request(app.getHttpServer())
+          .patch(`/customers/${created.body.id}`)
+          .set('Authorization', authHeader)
+          .send({ first_name: `Chain${i}Updated` })
+          .expect(200);
+      }
+    };
+
+    it('rejects UPDATE and DELETE on audit_logs outside the purge flag', async () => {
+      await seedEntries(authHeaderA, 1);
+      const entry = await prismaA.auditLog.findFirstOrThrow({
+        where: { tenant_id: tenantA },
+      });
+
+      await expect(
+        prisma.$executeRaw`UPDATE audit_logs SET entity_id = 'x' WHERE id = ${entry.id}`,
+      ).rejects.toThrow(/append-only/);
+      await expect(
+        prisma.$executeRaw`DELETE FROM audit_logs WHERE id = ${entry.id}`,
+      ).rejects.toThrow(/append-only/);
+      await expect(
+        prismaA.auditLog.update({
+          where: { id: entry.id },
+          data: { source: 'x' },
+        }),
+      ).rejects.toThrow(/append-only/);
+    });
+
+    it('chains every entry to the previous hash of its tenant when the job runs', async () => {
+      await seedEntries(authHeaderA, 2);
+      await runCheck(authHeaderA);
+      const rows = await prismaA.auditLog.findMany({
+        where: { tenant_id: tenantA },
+        orderBy: { chain_index: 'asc' },
+      });
+
+      expect(rows.length).toBeGreaterThanOrEqual(2);
+      expect(rows[0]?.prev_hash).toBeNull();
+      rows.forEach((row, i) => {
+        expect(row.hash).toMatch(/^[0-9a-f]{64}$/);
+        expect(row.chain_index).toBe(i + 1);
+        if (i > 0) expect(row.prev_hash).toBe(rows[i - 1]?.hash);
+      });
+    });
+
+    it('reads UNCHECKED without writing, then OK with entry count and retention for ADMIN', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-integrity-fresh');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        const before = await request(app.getHttpServer())
+          .get('/audit-logs/integrity')
+          .set('Authorization', header)
+          .expect(200);
+        expect(before.body).toMatchObject({
+          status: 'UNCHECKED',
+          checkedAt: null,
+          retentionYears: 7,
+        });
+        expect(
+          await prisma.$queryRaw`SELECT 1 FROM audit_integrity_checks WHERE tenant_id = ${fresh.tenantId}`,
+        ).toHaveLength(0);
+
+        await seedEntries(header, 1);
+        const run = await runCheck(header);
+        const stored = await request(app.getHttpServer())
+          .get('/audit-logs/integrity')
+          .set('Authorization', header)
+          .expect(200);
+        const count = await createTenantAwarePrisma(
+          prisma,
+          fresh.tenantId,
+        ).auditLog.count({ where: { tenant_id: fresh.tenantId } });
+
+        expect(run.body).toMatchObject({
+          status: 'OK',
+          checkedEntries: count,
+          firstBrokenIndex: null,
+        });
+        expect(stored.body).toEqual(run.body);
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
+    });
+
+    it('detects a manual change and keeps other tenants unaffected', async () => {
+      await seedEntries(authHeaderB, 3);
+      await runCheck(authHeaderB);
+      const rows = await prismaB.auditLog.findMany({
+        where: { tenant_id: tenantB },
+        orderBy: { chain_index: 'asc' },
+      });
+      const target = rows[1];
+      if (!target) throw new Error('expected a chained entry');
+      await tamperEntry(tenantB, target.id);
+      await forceFullCheckDue(tenantB);
+
+      const broken = await runCheck(authHeaderB);
+      expect(broken.body).toMatchObject({
+        status: 'BROKEN',
+        firstBrokenIndex: target.chain_index,
+        checkedEntries: 1,
+      });
+
+      await seedEntries(authHeaderA, 1);
+      const other = await runCheck(authHeaderA);
+      expect(other.body.status).toBe('OK');
+    });
+
+    it('verifies incrementally: a later check does not re-walk entries verified before, a due full check does', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-integrity-incr');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        await seedEntries(header, 2);
+        await runCheck(header);
+        const rows = await createTenantAwarePrisma(
+          prisma,
+          fresh.tenantId,
+        ).auditLog.findMany({
+          where: { tenant_id: fresh.tenantId },
+          orderBy: { chain_index: 'asc' },
+        });
+        const verified = rows[0];
+        if (!verified) throw new Error('expected a verified entry');
+        await tamperEntry(fresh.tenantId, verified.id);
+
+        const incremental = await runCheck(header);
+        expect(incremental.body.status).toBe('OK');
+
+        await forceFullCheckDue(fresh.tenantId);
+        const full = await runCheck(header);
+        expect(full.body).toMatchObject({
+          status: 'BROKEN',
+          firstBrokenIndex: verified.chain_index,
+        });
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
+    });
+
+    it('lets a Serializable transaction commit while another audited write of the tenant commits meanwhile', async () => {
+      const raw = (n: string) =>
+        prisma.$executeRaw`INSERT INTO audit_logs (id, tenant_id, entity_type, entity_id, action, actor_type)
+          VALUES (${`ser-${n}-${Date.now()}`}, ${tenantA}, 'Probe', ${n}, 'CREATE', 'SYSTEM')`;
+
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT count(*) FROM audit_logs WHERE tenant_id = ${tenantA}`;
+          await tx.$executeRaw`INSERT INTO audit_logs (id, tenant_id, entity_type, entity_id, action, actor_type)
+            VALUES (${`ser-tx-${Date.now()}`}, ${tenantA}, 'Probe', 'tx', 'CREATE', 'SYSTEM')`;
+          await raw('concurrent');
+          await runCheck(authHeaderA);
+        },
+        { isolationLevel: 'Serializable' },
+      );
+
+      const res = await runCheck(authHeaderA);
+      expect(res.body.status).toBe('OK');
+    });
+
+    it('refuses ACCOUNTING with 403 on both integrity endpoints', async () => {
+      const accountingBearer = await createMemberBearer(
+        prisma,
+        authService,
+        tenantARef,
+        'ACCOUNTING',
+      );
+
+      await request(app.getHttpServer())
+        .get('/audit-logs/integrity')
+        .set('Authorization', accountingBearer)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post('/audit-logs/integrity/check')
+        .set('Authorization', accountingBearer)
+        .expect(403);
+    });
+  });
+
   it('11. AUT-1009: Brand upsert that creates a row writes a CREATE AuditLog entry', async () => {
     const brandName = `AuditUpsertBrand-${Date.now()}`;
     const brand = await prismaA.brand.upsert({

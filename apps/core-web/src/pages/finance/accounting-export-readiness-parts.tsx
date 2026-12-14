@@ -33,6 +33,8 @@ export const FILTERABLE_REASON_CODES = (
     'CANCELLED_DOCUMENT',
     'INACTIVE_SITE_BLOCKED',
     'MISSING_CREDITOR_ACCOUNT',
+    'PURCHASE_PROFILE_UNSUPPORTED',
+    'PURCHASE_TAX_RATE_UNSUPPORTED',
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
@@ -254,7 +256,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
               )}
               <Link
                 to={`${APP_ROUTE_PATHS.settings}/finance`}
-                className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0"
+                className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4 sm:min-h-0 sm:pointer-coarse:min-h-11"
               >
                 {t('accountingExportReadiness.lockSettingsLink')}
               </Link>
@@ -291,7 +293,7 @@ export function ReasonChips({
               aria-pressed={selected}
               onClick={() => onToggle(selected ? '' : item.code)}
               className={cn(
-                'min-h-11 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-0',
+                'min-h-11 rounded-md border px-3 py-1.5 text-sm transition-colors sm:min-h-0 sm:pointer-coarse:min-h-11',
                 selected
                   ? 'border-foreground bg-foreground text-background'
                   : 'border-border bg-card text-foreground hover:bg-muted/50',

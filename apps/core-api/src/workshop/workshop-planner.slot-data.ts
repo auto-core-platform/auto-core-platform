@@ -59,7 +59,7 @@ export async function loadSiteSlotData(
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...plannerOrderFilter(range, bayId),
+        ...plannerOrderFilter(range, bayId, now),
       },
       select: {
         id: true,

@@ -2819,6 +2819,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PROFILE_UNSUPPORTED": {
+      "public": false,
+      "params": []
+    },
     "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
       "public": true,
       "params": []
@@ -2829,6 +2833,10 @@
         "sku",
         "remaining"
       ]
+    },
+    "PURCHASE_TAX_RATE_UNSUPPORTED": {
+      "public": false,
+      "params": []
     },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
@@ -3841,6 +3849,10 @@
       "params": [
         "maxYear"
       ]
+    },
+    "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
       "public": true,

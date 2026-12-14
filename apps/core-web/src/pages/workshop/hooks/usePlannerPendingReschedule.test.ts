@@ -54,6 +54,40 @@ describe('usePlannerPendingReschedule', () => {
     })
   })
 
+  it('AUT-2409: extends an overdue order from its stored start and undoes to its stored window', async () => {
+    const overdue = {
+      ...booking,
+      orderId: 'order-53',
+      occupancyKind: 'OVERDUE_ON_FLOOR',
+      scheduledStartAt: '2026-12-09T07:00:00.000Z', // synthetic: today's opening
+      scheduledEndAt: '2026-12-09T16:00:00.000Z', // synthetic: closing time
+      plannedStartAt: '2026-12-08T08:00:00.000Z',
+      overdueSince: '2026-12-08T10:00:00.000Z',
+    }
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, { ...context, bookings: [overdue] as never }))
+    const { storedWindow } = await import('@/components/workshop/planner/planner-extend')
+    const { startIso } = storedWindow(overdue as never)
+
+    await act(async () => {
+      await result.current.performReschedule('order-53', 'bay-0', startIso, Date.parse('2026-12-09T08:30:00.000Z') - Date.parse(startIso))
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      id: 'order-53',
+      bayId: 'bay-0',
+      scheduledStartAt: '2026-12-08T08:00:00.000Z',
+      scheduledEndAt: '2026-12-09T08:30:00.000Z',
+    })
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }
+    await act(async () => options.action.onClick())
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'order-53',
+      bayId: 'bay-0',
+      scheduledStartAt: '2026-12-08T08:00:00.000Z',
+      scheduledEndAt: '2026-12-08T10:00:00.000Z',
+    })
+  })
+
   it('ignores duplicate drops while pending', async () => {
     mutateAsync.mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => usePlannerPendingReschedule(t, context))
@@ -138,7 +172,7 @@ describe('usePlannerPendingReschedule', () => {
         expect.objectContaining({ action: expect.objectContaining({ label: 'planner.page.undo' }) }),
       ),
     )
-    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as { action: { onClick: () => void } }
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as unknown as { action: { onClick: () => void } }
 
     mutateAsync.mockRejectedValue(new Error('fail'))
     await act(async () => options.action.onClick())

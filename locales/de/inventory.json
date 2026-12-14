@@ -412,6 +412,8 @@
       "loading": "Inventur wird geladen…",
       "notFound": "Inventur nicht gefunden.",
       "blind": "Blind",
+      "blindScopeHintLabel": "Blindzählung",
+      "blindScopeHint": "Die Blindzählung verbirgt den Soll-Bestand nur hier. Teileliste, Artikel-Detail und Suche zeigen ihn weiter.",
       "progress": "Fortschritt",
       "blindHintLabel": "Hinweis zur Blindzählung",
       "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",

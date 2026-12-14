@@ -654,6 +654,7 @@
       "filterAll": "Alle anzeigen",
       "awayRegion": "Abwesenheiten",
       "conflict": "Außerhalb der Zeiten",
+      "overdueSince": "Überfällig seit {{date}}",
       "customerNotInformed": "Nicht informiert",
       "customerNotInformedTitle": "Kunde noch nicht informiert",
       "lockedRunning": "Läuft bereits – Ende verlängern",
@@ -1188,6 +1189,8 @@
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
       "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "prioritySaved": "Priorität gespeichert",
+      "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
       "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
       "taskCreated": "Aufgabe erstellt",
       "taskCreateFailed": "Aufgabe konnte nicht erstellt werden",
@@ -2090,9 +2093,15 @@
   },
   "taskList": {
     "reportedIssue": "Gemeldetes Problem",
-    "highPriority": "Hohe Priorität",
     "reportedIssuePlaceholder": "Vom Kunden gemeldetes Problem…",
     "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
+    "priorityAria": "Priorität",
+    "priority": {
+      "none": "Keine Priorität",
+      "NORMAL": "Normal",
+      "HIGH": "Hohe Priorität",
+      "URGENT": "Dringend"
+    },
     "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
     "newTaskPlaceholder": "Neue Aufgabe…",

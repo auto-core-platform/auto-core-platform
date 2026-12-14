@@ -116,7 +116,6 @@
   },
   "employees": {
     "movedHint": "Mitarbeiter pflegst du unter Personal.",
-    "movedHintNoAccess": "Mitarbeiter werden unter Personal gepflegt.",
     "openHr": "Zu Personal"
   },
   "finance": {
@@ -937,6 +936,17 @@
       "WorkshopOrder": "Werkstattauftrag",
       "WorkshopTask": "Werkstattaufgabe",
       "WorkshopTaskLineItem": "Aufgabenposition"
+    },
+    "integrity": {
+      "title": "Integrität des Protokolls",
+      "checking": "Integrität wird geprüft …",
+      "unavailable": "Integritätsprüfung nicht verfügbar",
+      "ok": "Integrität geprüft: OK, {{count}} Einträge",
+      "broken": "Integrität verletzt ab Eintrag {{index}}",
+      "checkedAt": "Geprüft: {{time}}",
+      "retention": "Aufbewahrung: mind. {{years}} Jahre",
+      "hintLabel": "Hinweis zu Aufbewahrung und Integrität",
+      "info": "Jeder Eintrag ist per Prüfsumme mit dem vorherigen verkettet. Nachträgliche Änderungen oder Löschungen werden bei der Prüfung erkannt. Einträge werden nicht automatisch gelöscht."
     }
   },
   "vehicleData": {
@@ -1756,6 +1766,11 @@
         "profileCode": "Profilcode",
         "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
+      },
+      "purchaseExpenseAccount": {
+        "infoAria": "Hinweis zum Aufwandskonto",
+        "label": "Aufwandskonto Eingangsrechnungen",
+        "info": "Nur Ziffern (1–9). Ohne dieses Konto werden Eingangsrechnungen im Export als blockiert angezeigt."
       },
       "datev": {
         "title": "DATEV-Export aktiviert",

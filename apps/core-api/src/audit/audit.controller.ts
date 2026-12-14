@@ -1,10 +1,11 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { AuditService } from './audit.service.js';
 import {
   AuditEntityTypeListResponseDto,
+  AuditIntegrityResponseDto,
   AuditLogListResponseDto,
   QueryAuditLogsDto,
 } from './dto/index.js';
@@ -45,5 +46,36 @@ export class AuditController {
   findEntityTypes(): Promise<AuditEntityTypeListResponseDto> {
     assertTenantAdmin(this.tenantContext);
     return this.auditService.findEntityTypes();
+  }
+
+  @Get('integrity')
+  @ApiOperation({
+    summary: 'Read the last audit log integrity result',
+    description:
+      'Returns the stored result of the last integrity check (UNCHECKED when none ran yet) and the retention period. Does not walk the chain.',
+  })
+  @ApiOkResponse({
+    type: AuditIntegrityResponseDto,
+    description: 'Stored integrity check result',
+  })
+  getIntegrity(): Promise<AuditIntegrityResponseDto> {
+    assertTenantAdmin(this.tenantContext);
+    return this.auditService.getIntegrity();
+  }
+
+  @Post('integrity/check')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Run the audit log integrity check',
+    description:
+      'Chains pending entries and verifies the tenant hash chain incrementally (full re-walk once a day), then returns the result.',
+  })
+  @ApiOkResponse({
+    type: AuditIntegrityResponseDto,
+    description: 'Integrity check result',
+  })
+  runIntegrityCheck(): Promise<AuditIntegrityResponseDto> {
+    assertTenantAdmin(this.tenantContext);
+    return this.auditService.runIntegrityCheck();
   }
 }

@@ -23,6 +23,7 @@ import {
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
   WORKSHOP_BAY_OCCUPIED_CODE,
 } from './workshop-booking-holds.js';
+import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -33,20 +34,15 @@ type OccupyingOrder = {
   scheduled_end_at: Date | null;
 };
 
-/** First active order whose window overlaps [start, end); running orders without a window hold today. */
+/** First active order whose occupancy overlaps [start, end); overdue and running orders hold the bay until closing (AUT-2409). */
 function findBlockingWindow(
   occupying: OccupyingOrder[],
   todayWindow: { start: Date; end: Date },
   range: { start: Date; end: Date },
+  now: Date,
 ): { orderNumber: string; start: Date; end: Date } | null {
   for (const order of occupying) {
-    const window =
-      order.scheduled_start_at && order.scheduled_end_at
-        ? { start: order.scheduled_start_at, end: order.scheduled_end_at }
-        : order.status === WorkshopOrderStatus.INTAKE ||
-            order.status === WorkshopOrderStatus.IN_PROGRESS
-          ? todayWindow
-          : null;
+    const window = floorOccupancy(order, todayWindow, now)?.window;
     if (window && window.start < range.end && window.end > range.start) {
       return { orderNumber: order.order_number, ...window };
     }
@@ -394,7 +390,12 @@ export class WorkshopScheduleService {
       where: { tenant_id: input.tenantId, site_id: input.siteId },
     });
     const todayWindow = this.todayOpeningWindow(settings, holidays);
-    const blocking = findBlockingWindow(occupying, todayWindow, input);
+    const blocking = findBlockingWindow(
+      occupying,
+      todayWindow,
+      input,
+      new Date(),
+    );
     if (blocking) {
       throw new ConflictException({
         message: `Bay is already occupied by ${blocking.orderNumber}`,
