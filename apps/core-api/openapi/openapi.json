@@ -63976,6 +63976,28 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingDeviationDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Count line the posting books a difference for."
+          },
+          "difference": {
+            "type": "string",
+            "description": "Difference that is booked (negative = shortage)."
+          },
+          "value": {
+            "type": "string",
+            "description": "Value of the difference at the booking cost."
+          }
+        },
+        "required": [
+          "lineId",
+          "difference",
+          "value"
+        ]
+      },
       "InventoryCountPostingPreviewDto": {
         "type": "object",
         "properties": {
@@ -63994,13 +64016,41 @@
           "movementsSinceEffectiveDate": {
             "type": "number",
             "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
+          },
+          "surplusCount": {
+            "type": "number",
+            "description": "Lines with a surplus (counted above on-hand)."
+          },
+          "surplusValue": {
+            "type": "string",
+            "description": "Value of all surpluses (positive)."
+          },
+          "shortageCount": {
+            "type": "number",
+            "description": "Lines with a shortage (counted below on-hand)."
+          },
+          "shortageValue": {
+            "type": "string",
+            "description": "Value of all shortages (negative)."
+          },
+          "topDeviations": {
+            "description": "Up to five lines with the largest absolute value.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingDeviationDto"
+            }
           }
         },
         "required": [
           "positionCount",
           "totalValue",
           "effectiveDate",
-          "movementsSinceEffectiveDate"
+          "movementsSinceEffectiveDate",
+          "surplusCount",
+          "surplusValue",
+          "shortageCount",
+          "shortageValue",
+          "topDeviations"
         ]
       },
       "CancelInventoryCountDto": {
