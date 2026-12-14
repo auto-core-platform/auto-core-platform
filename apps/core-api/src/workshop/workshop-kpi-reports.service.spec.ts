@@ -579,7 +579,7 @@ describe('WorkshopKpiReportsService', () => {
     );
   });
 
-  it('shows an inactive mechanic with bookings flagged inactive and without target hours', async () => {
+  it('shows an inactive mechanic with bookings flagged inactive with target hours up to the last clocked day', async () => {
     const { service, prisma } = serviceForEmployeeSchedules(employees, [
       activeSchedule,
       formerSchedule,
@@ -605,10 +605,46 @@ describe('WorkshopKpiReportsService', () => {
     expect(report.data[1]).toMatchObject({
       mechanic_name: 'Former mechanic',
       mechanic_inactive: true,
-      available_hours: '0.00',
+      available_hours: '8.00',
       clocked_hours: '2.00',
     });
-    expect(report.totals.available_hours).toBe('8.00');
+    expect(report.totals.available_hours).toBe('16.00');
+  });
+
+  it('counts target hours of a mechanic who left mid-period only until the last clocked day', async () => {
+    const { service, prisma } = serviceForEmployeeSchedules(employees, [
+      activeSchedule,
+      formerSchedule,
+    ]);
+
+    for (const groupBy of ['mechanic', 'week', 'month'] as const) {
+      prisma.laborEntry.findMany
+        .mockResolvedValueOnce([
+          {
+            employee_id: 'former-mechanic',
+            started_at: new Date('2026-01-06T08:00:00.000Z'),
+            ended_at: new Date('2026-01-06T12:00:00.000Z'),
+          },
+        ])
+        .mockResolvedValueOnce([]);
+      const report = await service.getReport({
+        siteId: 'site-1',
+        from: '2026-01-05',
+        to: '2026-01-08',
+        groupBy,
+      });
+      // active: 4 days x 8h = 32h; former: Mon+Tue = 16h; booked 4h
+      expect(report.totals.available_hours).toBe('48.00');
+      expect(report.totals.clocked_hours).toBe('4.00');
+      expect(Number(report.totals.utilisation_percent)).toBeLessThan(100);
+      if (groupBy === 'mechanic') {
+        expect(report.data[1]).toMatchObject({
+          mechanic_inactive: true,
+          available_hours: '16.00',
+          clocked_hours: '4.00',
+        });
+      }
+    }
   });
 
   it('omits mechanics assigned only to another site', async () => {

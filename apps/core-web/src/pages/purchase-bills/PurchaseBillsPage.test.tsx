@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import type { FixtureRole } from '@/access/role-permissions'
 import type { PurchaseInvoice } from '@/api/types'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as purchaseListApi from '@/api/purchase-invoice-list'
@@ -15,6 +16,11 @@ import PurchaseBillsPage from './PurchaseBillsPage'
 registerGermanUiForTests()
 
 vi.mock('@/api/usePurchaseInvoices')
+let role: FixtureRole = 'ADMIN'
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(role) }
+})
 vi.mock('@/api/purchase-invoice-list')
 vi.mock('sonner', () => ({
   toast: {
@@ -84,6 +90,7 @@ describe('PurchaseBillsPage row context Delete', () => {
   })
 
   afterEach(() => {
+    role = 'ADMIN'
     vi.useRealTimers()
     cleanup()
     vi.restoreAllMocks()
@@ -211,5 +218,37 @@ describe('PurchaseBillsPage row context Delete', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(deFinance.purchaseBills.list.deleteFailed)
     })
+  })
+})
+
+describe('PurchaseBillsPage actions follow the role (AUT-1521)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    asMock(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill()],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+  })
+
+  afterEach(() => {
+    role = 'ADMIN'
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('WHEN SALES opens the list THEN the Rechnung button is shown', () => {
+    role = 'SALES'
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.purchaseBills.list.create })).toBeInTheDocument()
+  })
+
+  it('WHEN ACCOUNTING opens the list THEN no Rechnung button and no draft Delete are offered', () => {
+    role = 'ACCOUNTING'
+    renderPage()
+    expect(screen.getByText('VB-001')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.purchaseBills.list.create })).not.toBeInTheDocument()
+    fireEvent.contextMenu(screen.getByText('VB-001'))
+    expect(screen.queryByRole('button', { name: deFinance.actions.delete })).not.toBeInTheDocument()
   })
 })

@@ -320,6 +320,30 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { customerId: 'c-2', vehicleId: 'v-2' } }))
   })
 
+  it('AUT-2330: keeps the dialog open on an owner mismatch, names the owner and retries with that vehicle', async () => {
+    const mismatch = {
+      response: {
+        status: 409,
+        data: {
+          code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+          vehicle: { id: 'v-9', plate: 'W-123AB', label: 'VW Golf', ownerName: 'Max Mustermann' },
+        },
+      },
+    }
+    mockMatch(exactMatch)
+    mockList({ data: [request] })
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(mismatch).mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
+    const notice = await screen.findByTestId('booking-request-owner-conflict')
+    expect(notice.textContent).toContain(copy.ownerConflict.replace('{{plate}}', 'W-123AB').replace('{{owner}}', 'Max Mustermann'))
+    expect(toast.error).not.toHaveBeenCalled()
+    fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
+    await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: expect.objectContaining({ vehicleId: 'v-9' }) }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('shows a retry when the match preview fails and blocks accepting', () => {
     mockMatch('error')
     mockList({ data: [request] })

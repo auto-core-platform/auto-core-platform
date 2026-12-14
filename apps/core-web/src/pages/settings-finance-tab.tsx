@@ -238,11 +238,14 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
 export function FinanceSettingsTab({
     form,
     canManageExports,
+    canSeeExportProfile = true,
     canEdit = false,
     openExportProfile = false,
 }: {
     form: FinanceSettingsForm;
     canManageExports: boolean;
+    /** Accounting profile is only readable for roles with legal_entity.accounting_profile.read. */
+    canSeeExportProfile?: boolean;
     canEdit?: boolean;
     /** Deep link from the export readiness page: start on the accounting export sub tab. */
     openExportProfile?: boolean;
@@ -264,7 +267,7 @@ export function FinanceSettingsTab({
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">
-                    <AccountingExportSettingsPanel canManageExports={canManageExports} />
+                    <AccountingExportSettingsPanel canManageExports={canManageExports} hideProfile={!canSeeExportProfile} />
                 </TabsContent>
             ) : null}
         </Tabs>

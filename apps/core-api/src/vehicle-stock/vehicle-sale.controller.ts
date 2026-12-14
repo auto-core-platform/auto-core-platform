@@ -11,6 +11,7 @@ import {
   Post,
   Put,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
 import * as Sentry from '@sentry/node';
@@ -25,6 +26,7 @@ import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
 /** Client errors (4xx) will not succeed on retry, so the task is dropped. Server errors are retried. */
 function handleKaufvertragWorkerError(
@@ -49,6 +51,7 @@ function handleKaufvertragWorkerError(
 }
 
 @ApiTags('vehicle-sales')
+@UseGuards(PermissionGuard)
 @Controller('vehicle-sales')
 export class VehicleSaleController {
   private readonly logger = new Logger(VehicleSaleController.name);

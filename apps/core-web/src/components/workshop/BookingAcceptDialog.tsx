@@ -28,6 +28,7 @@ import {
   vehicleOptions,
   type ChoiceCopy,
 } from '@/features/booking-requests/accept-options'
+import type { OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
 import { BookingAcceptChoice } from './BookingAcceptChoice'
 import { BookingVehiclePicker } from './BookingVehiclePicker'
@@ -203,6 +204,25 @@ function MatchLoader({
   return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
 }
 
+/** AUT-2330: the 409 names the plate's owner; one click retries the accept with that vehicle. */
+function OwnerConflictNotice({ vehicle, pending, onUse }: { vehicle: OwnerConflictVehicle; pending: boolean; onUse: () => void }) {
+  const { t } = useTranslation('workshop')
+  const plate = vehicle.plate ?? vehicle.id
+  return (
+    <div role="alert" data-testid="booking-request-owner-conflict" className="space-y-2 rounded-md border border-destructive/50 p-3 text-sm">
+      <p>
+        {vehicle.ownerName
+          ? t('bookingRequests.ownerConflict', { plate, owner: vehicle.ownerName })
+          : t('bookingRequests.ownerConflictUnknown', { plate })}
+        {vehicle.label ? <span className="block text-muted-foreground">{vehicle.label}</span> : null}
+      </p>
+      <Button size="sm" className="min-h-11" disabled={pending} onClick={onUse}>
+        {t('bookingRequests.useVehicle')}
+      </Button>
+    </div>
+  )
+}
+
 function dialogTitleKey(reschedule: boolean, attachTo: unknown) {
   if (reschedule) return 'bookingRequests.rescheduleTitle'
   return attachTo ? 'bookingRequests.attachTitle' : 'bookingRequests.acceptTitle'
@@ -215,6 +235,8 @@ export function BookingAcceptDialog({
   slot,
   onSlot,
   pending,
+  ownerConflict,
+  onUseVehicle,
   onCancel,
   onConfirm,
 }: {
@@ -224,6 +246,8 @@ export function BookingAcceptDialog({
   slot: RescheduleSlot | null
   onSlot: (slot: RescheduleSlot | null) => void
   pending: boolean
+  ownerConflict: OwnerConflictVehicle | null
+  onUseVehicle: () => void
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
@@ -241,6 +265,7 @@ export function BookingAcceptDialog({
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
         {attachTo ? <AttachForm order={attachTo} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {ownerConflict ? <OwnerConflictNotice vehicle={ownerConflict} pending={pending} onUse={onUseVehicle} /> : null}
         {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>

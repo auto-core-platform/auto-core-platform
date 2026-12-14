@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -24,8 +25,10 @@ import {
   PatchVehicleListingDto,
   VehicleListingDto,
 } from './dto/vehicle-listing.dto.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 
 @ApiTags('vehicle-stock')
+@UseGuards(PermissionGuard)
 @Controller('vehicle-stock/:vehicleId/listing')
 export class VehicleListingController {
   constructor(private readonly listings: VehicleListingService) {}

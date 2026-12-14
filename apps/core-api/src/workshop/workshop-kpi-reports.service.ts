@@ -46,6 +46,10 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import {
+  lastClockedDatesByEmployee,
+  targetDatesFor,
+} from './workshop-kpi-target-dates.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
@@ -452,6 +456,7 @@ function addAvailableMinutes(
   >,
   dates: string[],
   attendance: KpiAttendanceIndex | null,
+  lastClockedDates: ReadonlyMap<string, string>,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -460,9 +465,9 @@ function addAvailableMinutes(
   );
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
-    // Inactive mechanics have no target hours; they appear only via bookings/revenue.
-    if (!employee.is_active) continue;
-    for (const date of dates) {
+    // Inactive mechanics keep target hours only up to their last clocked day, so target and booked hours cover the same days.
+    const lastClocked = lastClockedDates.get(employee.id);
+    for (const date of targetDatesFor(employee, dates, lastClocked)) {
       const schedule = resolveSchedule(data.schedules, employee.id, date);
       if (!schedule || !schedule.site_id) {
         employeesMissingSite.add(employee.id);
@@ -1026,6 +1031,12 @@ export class WorkshopKpiReportsService {
       canReadAttendance
         ? buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date())
         : null,
+      lastClockedDatesByEmployee(
+        data.closedEntries,
+        rangeStart,
+        rangeEnd,
+        site.timezone,
+      ),
     );
     addClockedHours(
       buckets,

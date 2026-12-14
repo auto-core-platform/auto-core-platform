@@ -1,3 +1,4 @@
+import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
@@ -249,7 +250,7 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string): Promis
     throw new Error(`Failed to fetch widget data for ${sourceKey}`)
   }
   const payload = (await response.json()) as unknown
-  const rows = extractRows(payload)
+  const rows = normalizeWidgetRows(sourceKey, extractRows(payload))
   return { rows, total: extractTotal(payload, rows.length) }
 }
 
