@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
@@ -61,6 +61,21 @@ function watchForErrors(page: Page) {
   return problems;
 }
 
+/** Centres the reason and fails while something (such as the fixed phone nav) covers it. */
+async function revealAlert(alert: Locator) {
+  await alert.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(alert).toBeInViewport();
+  await expect
+    .poll(() =>
+      alert.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return top !== null && el.contains(top);
+      }),
+    )
+    .toBe(true);
+}
+
 async function editEmail(page: Page, value: string) {
   await page.getByRole('button', { name: `${DE_CUSTOMERS.detail.aria.email} ändern` }).click();
   const input = page.getByLabel(DE_CUSTOMERS.detail.aria.email);
@@ -94,13 +109,14 @@ for (const viewport of VIEWPORTS) {
       await expect(alert).toBeVisible();
       const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
       await expect(link).toHaveAttribute('href', '/customers/cust-max');
+      await link.scrollIntoViewIfNeeded();
+      await link.click({ trial: true });
       if (viewport.width === 375) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expect(input).toHaveValue('max@example.at');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       expect(patches).toEqual([{ email: 'max@example.at' }]);
       expect(problems).toEqual([]);
-      await alert.scrollIntoViewIfNeeded();
-      await expect(alert).toBeInViewport();
+      await revealAlert(alert);
       await testInfo.attach(`customer-inline-email-taken-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -124,8 +140,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByText('must be an email')).toHaveCount(0);
       expect(patches).toEqual([{ email: 'kaputt' }]);
       expect(problems).toEqual([]);
-      await alert.scrollIntoViewIfNeeded();
-      await expect(alert).toBeInViewport();
+      await revealAlert(alert);
       await testInfo.attach(`customer-inline-email-invalid-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -151,8 +166,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       expect(patches).toEqual([{ vat_id: '123' }]);
       expect(problems).toEqual([]);
-      await alert.scrollIntoViewIfNeeded();
-      await expect(alert).toBeInViewport();
+      await revealAlert(alert);
       await testInfo.attach(`customer-inline-vat-id-invalid-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -165,7 +179,7 @@ for (const viewport of VIEWPORTS) {
 
       await editEmail(page, 'neu@example.at');
 
-      const toast = page.locator('[data-sonner-toast]').first();
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').first();
       await expect(toast).toContainText(DE_CUSTOMERS.detail.updateFailed);
       await expect(page.getByRole('alert').filter({ hasText: /E-Mail/ })).toHaveCount(0);
       expect(patches).toEqual([{ email: 'neu@example.at' }]);
