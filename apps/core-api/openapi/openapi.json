@@ -8605,6 +8605,129 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/{id}/accounting-handled": {
+      "post": {
+        "operationId": "BankReconciliationController_markHandled",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandleBankFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankFollowUpHandledDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/exports": {
+      "post": {
+        "operationId": "BankReconciliationController_createExport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBankExportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankExportBatchDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      },
+      "get": {
+        "operationId": "BankReconciliationController_listExports",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBankExportBatchesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/exports/{id}/download": {
+      "get": {
+        "operationId": "BankReconciliationController_downloadExport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/imports": {
       "post": {
         "operationId": "BankReconciliationController_importStatement",
@@ -8793,6 +8916,15 @@
                 "CREDIT",
                 "DEBIT"
               ]
+            }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "description": "Follow-up filter: matched credits with an open remainder not yet handled in accounting.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -42690,6 +42822,104 @@
           "reason"
         ]
       },
+      "HandleBankFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "Required accounting note."
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "BankFollowUpHandledDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accounting_handled_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "accounting_handled_at"
+        ]
+      },
+      "CreateBankExportDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "legal_entity_id"
+        ]
+      },
+      "BankExportBatchDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "number",
+            "description": "Running number per legal entity."
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "allocation_count": {
+            "type": "number"
+          },
+          "reversal_count": {
+            "type": "number"
+          },
+          "created_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_entity_id",
+          "sequence",
+          "file_name",
+          "allocation_count",
+          "reversal_count",
+          "created_by",
+          "createdAt"
+        ]
+      },
+      "ListBankExportBatchesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankExportBatchDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "BankStatementImportResponseDto": {
         "type": "object",
         "properties": {
@@ -42768,13 +42998,18 @@
           },
           "ignoredCount": {
             "type": "number"
+          },
+          "followUpCount": {
+            "type": "number",
+            "description": "Matched credits with an open remainder not yet handled in accounting (follow-up)."
           }
         },
         "required": [
           "unmatchedCount",
           "unmatchedOpenAmount",
           "matchedCount",
-          "ignoredCount"
+          "ignoredCount",
+          "followUpCount"
         ]
       },
       "BankTransactionStatus": {

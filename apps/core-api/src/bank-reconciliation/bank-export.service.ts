@@ -1,0 +1,301 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  AuditActorType,
+  AuditLogAction,
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
+import { createHash, randomUUID } from 'node:crypto';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { assertTenantAdmin } from '../site/site.authorization.js';
+import {
+  bankExportFileName,
+  buildBankExportCsv,
+  type BankExportLine,
+} from './bank-export-csv.js';
+import type {
+  BankExportBatchDto,
+  ListBankExportBatchesResponseDto,
+} from './bank-export.dto.js';
+import { bankExportNothingNew } from './bank-matching.errors.js';
+import { loadBankAccess } from './bank-matching.query.js';
+
+const HISTORY_LIMIT = 100;
+
+const PAYMENT_SELECT = {
+  id: true,
+  amount: true,
+  currency: true,
+  createdAt: true,
+  bank_reversed_at: true,
+  updatedAt: true,
+  bank_export_batch_id: true,
+  bank_transaction_id: true,
+  invoice: { select: { invoice_number: true } },
+  bank_transaction: { select: { bank_ref: true, amount: true } },
+} satisfies Prisma.PaymentSelect;
+
+type ExportPayment = Prisma.PaymentGetPayload<{
+  select: typeof PAYMENT_SELECT;
+}>;
+
+const BATCH_SELECT = {
+  id: true,
+  legal_entity_id: true,
+  sequence: true,
+  file_name: true,
+  allocation_count: true,
+  reversal_count: true,
+  createdAt: true,
+  created_by_user: {
+    select: { firstName: true, lastName: true, email: true },
+  },
+} satisfies Prisma.BankExportBatchSelect;
+
+function toBatchDto(
+  row: Prisma.BankExportBatchGetPayload<{ select: typeof BATCH_SELECT }>,
+): BankExportBatchDto {
+  const user = row.created_by_user;
+  const name = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
+    : null;
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    sequence: row.sequence,
+    file_name: row.file_name,
+    allocation_count: row.allocation_count,
+    reversal_count: row.reversal_count,
+    created_by: name,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** The exportable state of one legal entity: never exported allocations, and reversals of exported ones. */
+function pendingWhere(
+  tenantId: string,
+  legalEntityId: string,
+  siteIds: string[],
+): Prisma.PaymentWhereInput {
+  return {
+    tenant_id: tenantId,
+    legal_entity_id: legalEntityId,
+    site_id: { in: siteIds },
+    method: PaymentMethod.BANK_TRANSFER,
+    bank_transaction_id: { not: null },
+    OR: [
+      { status: PaymentStatus.SETTLED, bank_export_batch_id: null },
+      {
+        status: PaymentStatus.REVERSED,
+        bank_export_batch_id: { not: null },
+        bank_reversal_batch_id: null,
+      },
+    ],
+  };
+}
+
+function remainders(
+  settled: { bank_transaction_id: string | null; amount: Prisma.Decimal }[],
+) {
+  const paid = new Map<string, Prisma.Decimal>();
+  for (const { bank_transaction_id, amount } of settled) {
+    if (!bank_transaction_id) continue;
+    paid.set(
+      bank_transaction_id,
+      (paid.get(bank_transaction_id) ?? new Prisma.Decimal(0)).plus(amount),
+    );
+  }
+  return (payment: ExportPayment) =>
+    payment
+      .bank_transaction!.amount.minus(
+        paid.get(payment.bank_transaction_id!) ?? 0,
+      )
+      .toFixed(2);
+}
+
+function toLine(
+  payment: ExportPayment,
+  remainder: string,
+  reversalOf: Map<string, string>,
+): BankExportLine {
+  const reversal = reversalOf.has(payment.id);
+  return {
+    entryType: reversal ? 'REVERSAL' : 'ALLOCATION',
+    allocationId: reversal ? `${payment.id}:R` : payment.id,
+    reversesAllocationId: reversal ? payment.id : null,
+    reversesBatchId: reversal ? (reversalOf.get(payment.id) ?? null) : null,
+    bankReference: payment.bank_transaction!.bank_ref,
+    invoiceNumber: payment.invoice.invoice_number ?? '',
+    amount: payment.amount.toFixed(2),
+    currency: payment.currency,
+    transferRemainder: remainder,
+    entryAt: reversal
+      ? (payment.bank_reversed_at ?? payment.updatedAt)
+      : payment.createdAt,
+  };
+}
+
+@Injectable()
+export class BankExportService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+  ) {}
+
+  /** Creates the next incremental batch; entries are marked exported in the same transaction. */
+  async createBatch(legalEntityId: string): Promise<BankExportBatchDto> {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.prisma.$transaction(async (tx) => {
+      // The same lock confirm and undo take, so a retry or a parallel export cannot skip or duplicate an entry.
+      await lockFinanceSettings(tx, tenantId);
+      const settings = await tx.financeSettings.findFirst({
+        where: { tenant_id: tenantId },
+        select: { bank_reconciliation_enabled: true },
+      });
+      if (!settings?.bank_reconciliation_enabled) throw new NotFoundException();
+      const access = await loadBankAccess(tx, this.tenantContext, tenantId);
+      const entity = await tx.legalEntity.findFirst({
+        where: { tenant_id: tenantId, id: legalEntityId },
+        select: { id: true },
+      });
+      if (!entity) throw new NotFoundException();
+
+      const pending = await tx.payment.findMany({
+        where: pendingWhere(tenantId, legalEntityId, access.siteIds),
+        select: PAYMENT_SELECT,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      // A reversal is exported when the allocation was exported before; the rest never left ACP.
+      const reversals = pending.filter((payment) =>
+        Boolean(payment.bank_export_batch_id),
+      );
+      const allocations = pending.filter(
+        (payment) => !payment.bank_export_batch_id,
+      );
+      if (!pending.length) throw bankExportNothingNew();
+
+      const settled = await tx.payment.findMany({
+        where: {
+          tenant_id: tenantId,
+          bank_transaction_id: {
+            in: [...new Set(pending.map((p) => p.bank_transaction_id!))],
+          },
+          status: PaymentStatus.SETTLED,
+        },
+        select: { bank_transaction_id: true, amount: true },
+      });
+      const remainderOf = remainders(settled);
+      const reversalOf = new Map(
+        reversals.map((p) => [p.id, p.bank_export_batch_id!]),
+      );
+      const ordered = [
+        ...allocations,
+        ...reversals.sort(
+          (a, b) =>
+            (a.bank_reversed_at ?? a.updatedAt).getTime() -
+              (b.bank_reversed_at ?? b.updatedAt).getTime() ||
+            a.id.localeCompare(b.id),
+        ),
+      ];
+      const lines = ordered.map((payment) =>
+        toLine(payment, remainderOf(payment), reversalOf),
+      );
+
+      const last = await tx.bankExportBatch.aggregate({
+        where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+        _max: { sequence: true },
+      });
+      const sequence = (last._max.sequence ?? 0) + 1;
+      const id = randomUUID();
+      const content = buildBankExportCsv(id, lines);
+      const batch = await tx.bankExportBatch.create({
+        data: {
+          id,
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          sequence,
+          file_name: bankExportFileName(legalEntityId, sequence),
+          content,
+          content_sha256: createHash('sha256').update(content).digest('hex'),
+          allocation_count: allocations.length,
+          reversal_count: reversals.length,
+          created_by_user_id: access.userId,
+        },
+        select: BATCH_SELECT,
+      });
+
+      const marked = await Promise.all([
+        tx.payment.updateMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: allocations.map((p) => p.id) },
+            bank_export_batch_id: null,
+          },
+          data: { bank_export_batch_id: id },
+        }),
+        tx.payment.updateMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: reversals.map((p) => p.id) },
+            bank_reversal_batch_id: null,
+          },
+          data: { bank_reversal_batch_id: id },
+        }),
+      ]);
+      if (marked[0].count !== allocations.length) throw bankExportNothingNew();
+      if (marked[1].count !== reversals.length) throw bankExportNothingNew();
+
+      const actor = this.tenantContext.getAuthenticatedUser();
+      await tx.auditLog.create({
+        data: {
+          tenant_id: tenantId,
+          entity_type: 'BankExportBatch',
+          entity_id: id,
+          action: AuditLogAction.CREATE,
+          actor_user_id: access.userId,
+          actor_email: actor?.email ?? null,
+          actor_role: actor?.role ?? null,
+          actor_type: AuditActorType.USER,
+          after: {
+            event: 'bank_reconciliation.export',
+            legalEntityId,
+            sequence,
+            allocations: allocations.length,
+            reversals: reversals.length,
+          },
+        },
+      });
+      return toBatchDto(batch);
+    });
+  }
+
+  async listBatches(
+    legalEntityId: string,
+  ): Promise<ListBankExportBatchesResponseDto> {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.bankExportBatch.findMany({
+      where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+      orderBy: [{ sequence: 'desc' }],
+      take: HISTORY_LIMIT,
+      select: BATCH_SELECT,
+    });
+    return { data: rows.map(toBatchDto) };
+  }
+
+  /** The stored file of a batch, byte for byte. */
+  async download(id: string): Promise<{ fileName: string; content: string }> {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const batch = await this.prisma.bankExportBatch.findFirst({
+      where: { tenant_id: tenantId, id },
+      select: { file_name: true, content: true },
+    });
+    if (!batch) throw new NotFoundException();
+    return { fileName: batch.file_name, content: batch.content };
+  }
+}
