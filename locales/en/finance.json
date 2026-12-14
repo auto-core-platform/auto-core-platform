@@ -479,6 +479,8 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "warehouseRequired": "Select a target warehouse",
+        "warehouseSpecial": "Special warehouse",
         "toTote": "→ Job tote {{code}}",
         "toStock": "→ Stock",
         "noTote": "No job tote – receipt not possible",
@@ -1359,7 +1361,12 @@
     "appointment": "Appt. {{date}}",
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
-    "noCatalogItem": "No catalog item assigned.",
+    "assign": "Assign article",
+    "blocked": {
+      "noLines": "No orderable line selected.",
+      "noVendor": "Choose a vendor to order.",
+      "unitCost": "Enter a unit cost for every selected line."
+    },
     "noBrand": "Vehicle make unknown.",
     "noVendors": "No vendor for this make.",
     "vendorPlaceholder": "Choose vendor",

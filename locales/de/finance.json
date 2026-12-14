@@ -479,6 +479,8 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "warehouseRequired": "Ziellager wählen",
+        "warehouseSpecial": "Spezial-Lager",
         "toTote": "→ Auftragskiste {{code}}",
         "toStock": "→ Lager",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
@@ -1359,7 +1361,12 @@
     "appointment": "Termin {{date}}",
     "selectLine": "{{item}} auswählen",
     "missing": "Fehlt: {{quantity}}",
-    "noCatalogItem": "Kein Katalogartikel zugeordnet.",
+    "assign": "Artikel zuordnen",
+    "blocked": {
+      "noLines": "Keine bestellbare Zeile ausgewählt.",
+      "noVendor": "Lieferant wählen, dann bestellen.",
+      "unitCost": "Einstandspreis für alle gewählten Zeilen eingeben."
+    },
     "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein Lieferant für diese Marke.",
     "vendorPlaceholder": "Lieferant wählen",

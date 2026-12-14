@@ -66,6 +66,31 @@ describe('WorkshopPartRequestsPanel', () => {
     expect(screen.getByText(/WO-2026-0003 · Lukas Hofer/).textContent).toMatch(/^WO-2026-0003 · Lukas Hofer · .+/)
   })
 
+  it('starts a request without a part number with the text, no leading separator (AUT-2309)', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({
+      data: [{ ...request, itemNo: '', description: 'Kennzeichenhalter vorne' }],
+      isError: false,
+    })
+    renderPanel()
+    expect(screen.getByText(/Kennzeichenhalter vorne × 1/).textContent).toBe('Kennzeichenhalter vorne × 1')
+  })
+
+  it('shows stock and location per hit and marks articles without stock (AUT-2309)', async () => {
+    mocked(inventoryApi.useInventory).mockReturnValue({
+      data: {
+        data: [
+          { id: 'c-1', sku: 'WB-1', name: 'Wischer', quantity_available: 13, default_location: 'A-01-02' },
+          { id: 'c-2', sku: 'WB-2', name: 'Halter', quantity_available: 0, default_location: null, warehouse_location: null },
+        ],
+      },
+    })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.assign }))
+    expect((await screen.findByText(/Bestand: 13/)).textContent).toBe('Bestand: 13 · Lagerplatz: A-01-02')
+    expect(screen.getByText(R.noStock).getAttribute('data-stock-state')).toBe('out-of-stock')
+  })
+
   it('links the chosen catalog article to the request', async () => {
     const mutate = vi.fn((_vars, options) => options.onSuccess())
     mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({ mutate, isPending: false })

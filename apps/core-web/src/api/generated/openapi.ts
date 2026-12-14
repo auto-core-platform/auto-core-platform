@@ -14602,6 +14602,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
+            /** @description The mechanic's own request text kept after linking a catalog article. */
+            requestedText?: string | null;
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
@@ -16728,6 +16730,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo?: string | null;
             description: string;
+            /** @description The mechanic's own request text when it differs from the linked article name. */
+            requestedText?: string | null;
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
@@ -17056,6 +17060,8 @@ export interface components {
             site_name: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
+            /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
+            is_locked: boolean;
         };
         AgentProposalResponseDto: {
             id: string;
@@ -17083,6 +17089,8 @@ export interface components {
             decided_by_email: string | null;
             decided_at: string | null;
             reason: string | null;
+            /** @description Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it. */
+            reason_code: string | null;
             expires_at: string;
             created_at: string;
             updated_at: string;
@@ -17098,6 +17106,8 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "failed";
             error?: string;
+            /** @description Stable code of the failure when it is a known one. */
+            error_code?: string;
             proposal?: Record<string, never>;
         };
         BatchApplyAgentProposalsResponseDto: {
@@ -21573,6 +21583,8 @@ export interface components {
             addressStreet: string | null;
             addressZip: string | null;
             addressCity: string | null;
+            /** @description Public workshop phone (legal entity); null when none is maintained */
+            phone: string | null;
             timezone: string;
             /** @description Booking horizon in days */
             maxDaysAhead: number;

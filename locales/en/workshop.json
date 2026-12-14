@@ -943,6 +943,10 @@
     "requests": {
       "title": "Part requests",
       "assign": "Assign article",
+      "requestedText": "Requested: {{text}}",
+      "stockLine": "Stock: {{count}}",
+      "noStock": "Out of stock",
+      "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",
@@ -2940,9 +2944,11 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",
-      "body": "Confirmation codes cannot be sent right now. Please call us."
+      "body": "Confirmation codes cannot be sent right now.",
+      "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",

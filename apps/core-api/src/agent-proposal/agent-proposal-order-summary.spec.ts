@@ -1,4 +1,8 @@
-import { CustomerType } from '@prisma/client';
+import {
+  CustomerType,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import {
   formatCustomerName,
   toWorkshopOrderSummary,
@@ -17,6 +21,7 @@ const baseOrder = {
   customer_id: 'cu-1',
   vehicle_id: 've-1',
   site_id: 'site-1',
+  status: WorkshopOrderStatus.IN_PROGRESS,
   site: { name: 'Wien' },
   customer: privateCustomer,
   vehicle: { plate: ' W 123 ', year: 2019, make: 'Audi', model: 'A4' },
@@ -34,8 +39,29 @@ describe('toWorkshopOrderSummary', () => {
       vehicle_description: '2019 Audi A4',
       site_name: 'Wien',
       in_active_site: true,
+      is_locked: false,
     });
   });
+
+  it.each<[WorkshopOrderStatus, WorkshopOrderPurpose | null, boolean]>([
+    [WorkshopOrderStatus.INVOICED, null, true],
+    [WorkshopOrderStatus.CANCELLED, null, true],
+    [WorkshopOrderStatus.COMPLETED, WorkshopOrderPurpose.STOCK_PREP, true],
+    [
+      WorkshopOrderStatus.COMPLETED,
+      WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      false,
+    ],
+    [WorkshopOrderStatus.IN_PROGRESS, WorkshopOrderPurpose.STOCK_PREP, false],
+  ])(
+    'AUT-2323: status %s / purpose %s -> is_locked %s',
+    (status, purpose, locked) => {
+      expect(
+        toWorkshopOrderSummary({ ...baseOrder, status, purpose }, 'site-1')
+          .is_locked,
+      ).toBe(locked);
+    },
+  );
 
   it('AUT-2221: flags an order of another site with its site name', () => {
     const summary = toWorkshopOrderSummary(
@@ -78,6 +104,7 @@ describe('toWorkshopOrderSummary', () => {
       vehicle_description: '2019',
       site_name: 'Wien',
       in_active_site: true,
+      is_locked: false,
     });
   });
 });

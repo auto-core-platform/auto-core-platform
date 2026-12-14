@@ -129,6 +129,7 @@ export class PublicOnlineBookingService {
           address_street: true,
           address_zip: true,
           address_city: true,
+          legal_entity: { select: { phone: true } },
         },
       }),
       this.prisma.workshopAppointmentType.findMany({
@@ -150,6 +151,7 @@ export class PublicOnlineBookingService {
       addressStreet: row.address_street,
       addressZip: row.address_zip,
       addressCity: row.address_city,
+      phone: row.legal_entity.phone?.trim() || null,
       timezone: siteSettings.timezone,
       maxDaysAhead: limits.maxDaysAhead,
       minLeadHours: limits.minLeadHours,

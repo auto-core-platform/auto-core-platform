@@ -32,6 +32,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ORDER_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ORDER_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "AIR_CONDITIONING": {
       "public": false,
       "params": []
@@ -2782,6 +2798,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,
       "params": []
     },
