@@ -220,7 +220,7 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
           await route.fulfill({
             status: 500,
             contentType: 'application/json',
-            body: JSON.stringify({ code: 'INTERNAL_ERROR', message: 'boom' }),
+            body: JSON.stringify({ message: 'boom' }),
           })
           return
         }
@@ -315,7 +315,12 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    const failedComplete = page.waitForResponse(
+      (response) => response.url().includes('/check-in/complete') && response.status() === 500,
+    )
     await page.getByTestId('check-in-complete').click()
+    await failedComplete
+    await expect(page.getByText(deWorkshop.checkIn.errors.generic).first()).toBeVisible()
     await expect(page.getByTestId('check-in-complete')).toBeEnabled()
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
     await testInfo.attach('check-in-finish-failed-stays-de-834', {
@@ -323,7 +328,8 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       contentType: 'image/png',
     })
 
-    await page.getByTestId('check-in-complete').click()
+    // The error toast overlaps the button; trigger the retry directly.
+    await page.getByTestId('check-in-complete').dispatchEvent('click')
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
 

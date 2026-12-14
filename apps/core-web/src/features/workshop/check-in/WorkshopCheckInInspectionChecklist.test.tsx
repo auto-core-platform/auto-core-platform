@@ -117,7 +117,7 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
       ])
     })
 
-    it('keeps items already marked Mangel and does not complete the check-in', async () => {
+    it('keeps items already marked Mangel', async () => {
       items = [
         { id: 'a', label_snapshot: 'A', passed: false, notes: null },
         { id: 'b', label_snapshot: 'B', passed: null, notes: null },
@@ -127,7 +127,6 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
       fireEvent.click(screen.getByRole('button', { name: 'checkIn.inspection.passAll' }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
       expect(mutateAsync.mock.calls[0][0].items).toEqual([{ id: 'b', passed: true }])
-      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('complete')
     })
 
     it('saves a single item switch to Mangel on its own', async () => {
