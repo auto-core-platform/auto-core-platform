@@ -45,14 +45,16 @@ const renderAutosave = ({
   loaded = invoice,
   mutateAsync = vi.fn(),
   buildPayload = vi.fn(() => null),
+  paused = false,
 }: {
   editor?: Editor
   loaded?: Invoice | null
   mutateAsync?: ReturnType<typeof vi.fn>
   buildPayload?: () => CreateInvoicePayload | null
+  paused?: boolean
 } = {}) => {
   const draftNotesRef: { current: string | undefined } = { current: undefined }
-  const hook = renderHook(() =>
+  const hook = renderHook(({ isPaused }: { isPaused: boolean }) =>
     useInvoiceDraftAutosave({
       invoiceId: 'inv-1',
       invoice: loaded ?? undefined,
@@ -60,7 +62,9 @@ const renderAutosave = ({
       updateInvoiceMutation: { mutateAsync } as unknown as UpdateMutation,
       buildPayload,
       draftNotesRef,
+      paused: isPaused,
     }),
+    { initialProps: { isPaused: paused } },
   )
   return { ...hook, draftNotesRef }
 }
@@ -159,14 +163,85 @@ describe('useInvoiceDraftAutosave', () => {
       })
       expect(mutateAsync).toHaveBeenCalledTimes(1)
 
-      rerender()
-      rerender()
+      rerender({ isPaused: false })
+      rerender({ isPaused: false })
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
       })
 
       expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('paused', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const editedPayload = () => ({
+      customerId: 'cust-1',
+      items: [{ catalogItemId: undefined, description: 'Brake pads premium', quantity: 1, unitPrice: 1, taxRate: 20 }],
+      notes: undefined,
+    })
+
+    it('saves nothing while paused and saves the edit once it resumes', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const { rerender } = renderAutosave({ mutateAsync, buildPayload: editedPayload, paused: true })
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 3)
+      })
+      expect(mutateAsync).not.toHaveBeenCalled()
+
+      rerender({ isPaused: false })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
+      })
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'inv-1', payload: expect.objectContaining({ customerId: 'cust-1' }) }),
+      )
+    })
+
+    it('flushes the pending edit when the page is left while paused', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const { unmount } = renderAutosave({ mutateAsync, buildPayload: editedPayload, paused: true })
+
+      unmount()
+
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ items: [expect.objectContaining({ description: 'Brake pads premium' })] }),
+        }),
+      )
+    })
+
+    it('does not save on unmount when it was not paused', () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const { unmount } = renderAutosave({ mutateAsync, buildPayload: editedPayload })
+
+      unmount()
+
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('does not report "saved" while paused', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const { result, rerender } = renderAutosave({ mutateAsync, buildPayload: editedPayload })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
+      })
+      expect(result.current.saveStatus).toBe('saved')
+
+      rerender({ isPaused: true })
+
+      expect(result.current.saveStatus).toBe('idle')
     })
   })
 })

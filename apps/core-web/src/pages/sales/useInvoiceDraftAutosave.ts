@@ -36,6 +36,8 @@ interface UseInvoiceDraftAutosaveOptions {
   updateInvoiceMutation: UpdateInvoiceMutation
   buildPayload: () => CreateInvoicePayload | null
   draftNotesRef: { current: string | undefined }
+  /** Holds autosave back (e.g. while a removed line can still be undone); it resumes when this turns false. */
+  paused?: boolean
 }
 
 /**
@@ -49,6 +51,7 @@ export function useInvoiceDraftAutosave({
   updateInvoiceMutation,
   buildPayload,
   draftNotesRef,
+  paused = false,
 }: UseInvoiceDraftAutosaveOptions) {
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
@@ -127,17 +130,37 @@ export function useInvoiceDraftAutosave({
     [],
   )
 
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } = useDebouncedAutoSave({
+  const enabled = Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
+  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markIdle } = useDebouncedAutoSave({
     save: saveDraft,
-    enabled: Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id),
+    enabled,
     shouldSave,
   })
+
+  // While paused the latest edits are not saved yet, so the header must not say "saved".
+  // Leaving the page in that window flushes them, because the debounce hook drops pending saves on unmount.
+  const latestPayloadRef = React.useRef<CreateInvoicePayload | null>(null)
+  const flushOnUnmountRef = React.useRef(false)
+  React.useEffect(() => {
+    flushOnUnmountRef.current = paused && enabled
+    if (paused) markIdle()
+  }, [paused, enabled, markIdle])
+  React.useEffect(
+    () => () => {
+      const payload = latestPayloadRef.current
+      if (!flushOnUnmountRef.current || !payload || !shouldSaveDraft(payload, allowedTaxRatesRef.current)) return
+      void saveDraft(payload, new AbortController().signal).catch(() => undefined)
+    },
+    [saveDraft],
+  )
 
   React.useEffect(() => {
     const payload = buildPayload()
     if (!payload || !hydratedRef.current) return
+    latestPayloadRef.current = payload
+    if (paused) return
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave])
+  }, [buildPayload, triggerAutoSave, paused])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }
