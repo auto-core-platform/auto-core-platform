@@ -282,15 +282,15 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     ),
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
-    "brands": () => <SettingsForbiddenGuard><BrandsSection /></SettingsForbiddenGuard>,
+    "brands": () => <SettingsForbiddenGuard section="brands"><BrandsSection /></SettingsForbiddenGuard>,
     "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
     "sites": () => <SitesSettingsTab />,
-    "locations": () => <SettingsForbiddenGuard><StorageLocationsTab /></SettingsForbiddenGuard>,
+    "locations": () => <SettingsForbiddenGuard section="locations"><StorageLocationsTab /></SettingsForbiddenGuard>,
     "employees": () => <EmployeeSettingsTab />,
-    "bays": () => <SettingsForbiddenGuard><BaySettingsTab /></SettingsForbiddenGuard>,
+    "bays": () => <SettingsForbiddenGuard section="bays"><BaySettingsTab /></SettingsForbiddenGuard>,
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
-      <SettingsForbiddenGuard>
+      <SettingsForbiddenGuard section="labor">
         <div className="space-y-8">
           <LaborCategoriesSection />
           <LaborOperationsSection />

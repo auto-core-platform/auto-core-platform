@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import deCommon from '../../../../../locales/de/common.json'
 import { SettingsForbiddenGuard } from './SettingsForbiddenGuard'
 
-function List({ failWith }: { failWith: unknown }) {
+function List({ failWith, name = 'settings-list' }: { failWith: unknown; name?: string }) {
   const { data, isLoading } = useQuery({
-    queryKey: ['settings-list'],
+    queryKey: [name],
     queryFn: () => (failWith ? Promise.reject(failWith) : Promise.resolve(['row'])),
     retry: false,
   })
@@ -17,7 +17,7 @@ function List({ failWith }: { failWith: unknown }) {
 function renderList(failWith: unknown) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SettingsForbiddenGuard>
+      <SettingsForbiddenGuard section='brands'>
         <List failWith={failWith} />
       </SettingsForbiddenGuard>
     </QueryClientProvider>,
@@ -40,6 +40,23 @@ describe('SettingsForbiddenGuard (AUT-2275)', () => {
   it('keeps the list for other failures (500)', async () => {
     renderList({ status: 500 })
     expect(await screen.findByText('Keine Ergebnisse.')).toBeInTheDocument()
+    expect(screen.queryByText(deCommon.access.none)).not.toBeInTheDocument()
+  })
+
+  it('does not carry a 403 over when the section changes inside the same page', async () => {
+    const client = new QueryClient()
+    const view = (section: string, failWith: unknown) => (
+      <QueryClientProvider client={client}>
+        <SettingsForbiddenGuard section={section}>
+          <List failWith={failWith} name={section} />
+        </SettingsForbiddenGuard>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(view('brands', { status: 403 }))
+    expect(await screen.findByText(deCommon.access.none)).toBeInTheDocument()
+
+    rerender(view('bays', null))
+    expect(await screen.findByText('Rows')).toBeInTheDocument()
     expect(screen.queryByText(deCommon.access.none)).not.toBeInTheDocument()
   })
 })

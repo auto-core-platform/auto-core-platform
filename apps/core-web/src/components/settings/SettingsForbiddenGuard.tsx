@@ -7,8 +7,14 @@ import { getErrorStatus } from '@/lib/error-utils'
  * A settings list whose load is answered 403 must say "no access", never render as an empty list.
  * Watches the active queries of the section it wraps; the first 403 swaps the section for the no-access state
  * and keeps it there (unmounting the list would otherwise deactivate the failed query and flip the state back).
+ * The state belongs to one section: `/settings/:section` stays mounted when the section changes, so the guard
+ * restarts per `section` and never carries a 403 over to another list.
  */
-export function SettingsForbiddenGuard({ children }: { children: React.ReactNode }) {
+export function SettingsForbiddenGuard({ section, children }: { section: string; children: React.ReactNode }) {
+  return <ForbiddenState key={section}>{children}</ForbiddenState>
+}
+
+function ForbiddenState({ children }: { children: React.ReactNode }) {
   const cache = useQueryClient().getQueryCache()
   const [forbidden, setForbidden] = React.useState(false)
   React.useEffect(() => {
