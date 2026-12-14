@@ -140,8 +140,9 @@ describe('Bank reconciliation matching (e2e)', () => {
   });
 
   it('lets ACCOUNTING suggest, search, confirm, undo and ignore, and keeps TECH out (AUT-1328)', async () => {
-    const invoice = await fixture.invoice('RE-ACCT-ROLE');
-    const transfer = await fixture.transfer('RE-ACCT-ROLE');
+    const number = `RE-ROLE-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const invoice = await fixture.invoice(number);
+    const transfer = await fixture.transfer(number);
     const withAuth = (req: request.Test, header: string) =>
       req.set('Authorization', header);
     const get = (url: string, header: string) =>
@@ -167,7 +168,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       accounting,
     ).expect(200);
     expect(candidateIds(suggestions.body)).toContain(invoice.id);
-    await get(`${path(transfer.id)}/candidates?q=RE-ACCT`, accounting).expect(
+    await get(`${path(transfer.id)}/candidates?q=RE-ROLE`, accounting).expect(
       200,
     );
     await get('/api/bank-reconciliation/transactions', accounting).expect(200);

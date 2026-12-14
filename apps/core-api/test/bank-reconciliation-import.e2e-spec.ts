@@ -712,6 +712,12 @@ describe('Bank Reconciliation Import (e2e)', () => {
   });
 
   it('lets ACCOUNTING import a statement (AUT-1328)', async () => {
+    await runWithTenantContext(tenantAId, async () => {
+      await prismaA.financeSettings.update({
+        where: { tenant_id: tenantAId },
+        data: { bank_reconciliation_enabled: true },
+      });
+    });
     const accountingImport = await request(app.getHttpServer())
       .post('/api/bank-reconciliation/imports')
       .set('Authorization', accountingHeaderA)
@@ -725,7 +731,9 @@ describe('Bank Reconciliation Import (e2e)', () => {
               amount: '10.00',
               currency: 'EUR',
               cdtDbtInd: 'DBIT',
-              bookingDate: '2026-11-09',
+              bookingDate: new Date(Date.now() - 86_400_000)
+                .toISOString()
+                .slice(0, 10),
               bankRef: 'BANK-REF-A-ACCOUNTING',
             },
           ],
