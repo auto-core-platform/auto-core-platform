@@ -19,6 +19,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
 import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
+import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
 import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
 
@@ -34,7 +35,13 @@ function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillF
 
 const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
 
-function PurchaseBillVendorField({ form }: { form: PurchaseBillFormModel }) {
+function PurchaseBillVendorField({
+  form,
+  onChange,
+}: {
+  form: PurchaseBillFormModel
+  onChange: (vendorId: string) => void
+}) {
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2 max-w-md">
@@ -43,7 +50,7 @@ function PurchaseBillVendorField({ form }: { form: PurchaseBillFormModel }) {
       </Label>
       <VendorCombobox
         value={form.vendorId}
-        onChange={form.handleVendorChange}
+        onChange={onChange}
         triggerProps={{
           id: 'vendor-combobox',
           'aria-required': true,
@@ -63,6 +70,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
     void ensureNamespaceLoaded('finance')
   }, [])
 
+  const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
   const [checkedNumber, setCheckedNumber] = useState('')
   const duplicate = useDuplicateBillNumber(
@@ -73,8 +81,8 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   return (
     <>
-      <PurchaseBillVendorField form={form} />
-      <AlertDialog open={Boolean(form.pendingVendorId)} onOpenChange={(open) => !open && form.cancelVendorChange()}>
+      <PurchaseBillVendorField form={form} onChange={vendorChange.handleVendorChange} />
+      <AlertDialog open={Boolean(vendorChange.pendingVendorId)} onOpenChange={(open) => !open && vendorChange.cancelVendorChange()}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('purchaseBills.form.changeVendorTitle')}</AlertDialogTitle>
@@ -82,7 +90,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="max-md:min-h-11">{t('actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="max-md:min-h-11" onClick={form.confirmVendorChange}>
+            <AlertDialogAction className="max-md:min-h-11" onClick={vendorChange.confirmVendorChange}>
               {t('purchaseBills.form.changeVendorAction')}
             </AlertDialogAction>
           </AlertDialogFooter>

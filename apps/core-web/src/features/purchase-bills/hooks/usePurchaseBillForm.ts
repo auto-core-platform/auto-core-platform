@@ -15,7 +15,6 @@ import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
-import { useVendorChangeConfirm } from './useVendorChangeConfirm'
 import {
   appendFreeTextLine,
   applyBillLineUpdates,
@@ -795,12 +794,6 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     queueSave({ vendorId: nextVendorId, lines: [] }, true)
   }
 
-  const { pendingVendorId, handleVendorChange, confirmVendorChange, cancelVendorChange } = useVendorChangeConfirm(
-    vendorId,
-    linesManager.lines.length > 0,
-    applyVendorChange,
-  )
-
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
   const handleCreateDraft = () =>
@@ -895,10 +888,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isCreating,
     isPosting,
     isPending,
-    handleVendorChange,
-    pendingVendorId,
-    confirmVendorChange,
-    cancelVendorChange,
+    applyVendorChange,
     clearPendingSave,
     abortInFlightSave,
     toggleReceiptSelection: linesManager.toggleReceiptSelection,

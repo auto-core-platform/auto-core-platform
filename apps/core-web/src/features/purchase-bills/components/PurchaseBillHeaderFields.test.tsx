@@ -28,7 +28,8 @@ function renderFields(
     setInvoiceDate: vi.fn(),
     dueDate: dates.dueDate ?? '2026-04-28',
     setDueDate: vi.fn(),
-    handleVendorChange: vi.fn(),
+    applyVendorChange: vi.fn(),
+    lines: [],
     queueSave: vi.fn(),
     initialData: { id: 'bill-1' },
   } as unknown as PurchaseBillFormModel
