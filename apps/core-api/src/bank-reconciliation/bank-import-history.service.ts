@@ -8,6 +8,10 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertBankReconciliationRole } from './bank-access.js';
+import {
+  BANK_USER_NAME_SELECT,
+  userDisplayName,
+} from './bank-user-display-name.js';
 import { findBookingGaps, type BookingPeriod } from './bank-import-gaps.js';
 import type {
   BankImportAccountDto,
@@ -52,20 +56,11 @@ const IMPORT_SELECT = {
   createdAt: true,
   booking_from: true,
   booking_to: true,
-  uploaded_by_user: {
-    select: { firstName: true, lastName: true, email: true },
-  },
+  uploaded_by_user: { select: BANK_USER_NAME_SELECT },
 } as const;
 
 function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
-}
-
-function uploaderName(row: ImportRow): string | null {
-  const user = row.uploaded_by_user;
-  if (!user) return null;
-  const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-  return name || user.email;
 }
 
 function toImportDto(row: ImportRow): BankStatementImportItemDto {
@@ -75,7 +70,7 @@ function toImportDto(row: ImportRow): BankStatementImportItemDto {
     receiving_iban: row.receiving_iban,
     file_name: row.file_name,
     statement_id: row.statement_id,
-    uploaded_by: uploaderName(row),
+    uploaded_by: userDisplayName(row.uploaded_by_user),
     imported_count: row.imported_count,
     duplicate_count: row.duplicate_count,
     total_entries: row.total_entries,

@@ -5,7 +5,9 @@ description: "Lieferantenrechnungsnummer erfassen, buchen und als bezahlt markie
 
 **Eingangsrechnungen** zeigt offene Verbindlichkeiten. Oben rechts: **Rechnung**. **Rechnungsnr.** ist die Nummer der Lieferantenrechnung. Klicken Sie auf die Zeile.
 
-In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Unbezahlt** (Status **Gebucht**). Nach Zahlung **Bezahlt**.
+In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Offen** (Status **Gebucht**). Teilzahlung: **Teilweise bezahlt**. Nach vollständiger Zahlung **Bezahlt**. Oben die Karten **Offen**, **Überfällig** und **Fällig in 7 Tagen**.
+
+**OWNER**, **ADMIN**, **SALES** und **ACCOUNTING** sehen die Liste. **ACCOUNTING** bucht und erfasst Zahlungen. Anlegen bleibt bei **OWNER**, **ADMIN** und **SALES**.
 
 <Steps>
   <Step title="Entwurf">
@@ -15,7 +17,7 @@ In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Unbezahlt** (Sta
     **Rechnung buchen** fordert eine Bestätigung. Nach dem Buchen ist die Rechnung für Bearbeitung gesperrt.
   </Step>
   <Step title="Als bezahlt markieren">
-    Auf einer gebuchten Rechnung **Zahlung erfassen**: **Zahlungsdatum**, **Betrag**, **Skonto**, **Notiz**, **Zahlung speichern**. Toast **Zahlung erfasst**. Die Liste zeigt **Unbezahlt**, **Teilweise bezahlt** und **Offen**. **Zahlungsverlauf** bietet **Stornieren** (**Zahlung stornieren**, **Grund**, Toast **Zahlung storniert**).
+    Auf einer gebuchten Rechnung **Zahlung erfassen**: **Zahlungsdatum**, **Betrag**, **Skonto**, **Notiz**, **Zahlung speichern**. Toast **Zahlung erfasst**. **Zahlungsverlauf** bietet **Stornieren** (**Zahlung stornieren**, **Grund**, Toast **Zahlung storniert**). **Rechnung stornieren** verlangt einen **Grund** (Toast **Rechnung storniert**); danach **Als Entwurf kopieren**. **Originalbeleg** hängt die Lieferantenrechnung an. **USt (%)** ist eine Auswahl, **Steuerkennz.** heißt **Inland**, **Ig. Erwerb**, **Reverse Charge** oder **Drittland**. Die interne Nummer steht als **Belegnr.** Preisabweichungen zur Bestellung zeigen **… ggü. Bestellung**. Gebuchte Eingangsrechnungen erscheinen im [Buchhaltungsexport](/workflows/accounting-export).
   </Step>
 </Steps>
 

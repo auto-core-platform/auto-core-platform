@@ -3,7 +3,7 @@ title: "Customers"
 description: "Open a private or company record before you write an order or start a job."
 ---
 
-**Customers** is the CRM list. Click a row for a **peek** side sheet, then **Open** for the detail card; more actions (e.g. **Delete**) sit behind **⋯** (orders and vehicles hang off that person). Top-right: **+ Customer**. Search: **Search customers...** Right-click **Delete** when the record has no orders, invoices, jobs, or vehicles.
+**Customers** is the CRM list. Click a row for a **peek** side sheet, then **Open** for the detail card; more actions (e.g. **Delete**) sit behind **⋯** (orders and vehicles hang off that person). Top-right: **Customer**. Search: **Name, phone, plate or VIN…** Right-click **Delete** when the record has no orders, invoices, jobs, or vehicles.
 
 At the default sort (newest first) the list loads more rows as you scroll (up to **2,000**). Other sorts stay paged. **Export CSV** on the scrolling list fetches every row that matches the filter, with the visible columns (at most **2,000**; toast **Export limited to 2.000 rows – narrow your filter**). On a paged list the button exports the current page.
 
@@ -11,10 +11,10 @@ When custom fields are enabled for your tenant, open **Custom fields**, choose y
 
 <Steps>
   <Step title="Create">
-    Choose private vs company in the dialog. Company uses **company name**. Private uses first and last name. Address, email, and phone live on the same form.
+    Choose private vs company in the dialog. Company uses **company name**. Private uses first and last name. **Create Customer** saves; **Create and Open** saves and opens the card. The address (street, postcode, city, country) sits under **More details**. Without it you cannot issue an invoice later.
   </Step>
   <Step title="Open the row">
-    The **Activity** tab is selected. Filters: **Orders**, **Invoices**, **Emails**, **Consents**, **Vehicle notices**, **Loaners**, **Note**, **Audit log**. **Open record** jumps to the document. Emails appear without the message body. The **Vehicles** tab lists cars with **Role** and **Validity**. From here you start a sales order with the customer already selected (`/sales-orders/new?customerId=…`).
+    The **Activity** tab is selected. Other tabs: **Active Orders**, **Invoice History**, **Vehicles**, **Contact preferences**, **History (legacy)**. Activity filters: **Orders**, **Invoices**, **Emails**, **Consents**, **Vehicle notices**, **Loaners**, **Note**, **Audit log**. **Open record** jumps to the document. Emails appear without the message body. The **Vehicles** tab lists cars with **Role** and **Validity**. Header actions: **Sales Order**, **New estimate**, **Service Order**. **Sales Order** opens `/sales-orders/new?customerId=…`.
   </Step>
   <Step title="Customer notes">
     **OWNER**, **ADMIN**, and **SALES** see **Customer Notes** on the left. **Save note**, **Pin** (badge **Pinned**) or **Unpin**, **Edit**, **Delete**. The card forbids health data (GDPR Art. 9) and derogatory remarks. **Delete note?** states: *The note will be permanently deleted. No note text will remain in the audit log.*
@@ -26,7 +26,7 @@ When custom fields are enabled for your tenant, open **Custom fields**, choose y
     Open the **Contact preferences** tab. Per legal entity you see channel, purpose, and whether contact is allowed. **Record marketing consent** or **Revoke marketing** appends to the **consent history** (text version and the wording shown to the customer). Outbound messages enforce these settings — marketing without consent is not sent.
   </Step>
   <Step title="Legacy numbers">
-    After [data import](/en/settings/data-import), **Legacy customer no. (source system)** appears read-only on the detail card (per import source). **Search customers...** and [Global search](/en/workflows/dashboard) match those IDs too.
+    After [data import](/en/settings/data-import), **Legacy customer no. (source system)** appears read-only on the detail card (per import source). **Name, phone, plate or VIN…** and [Global search](/en/workflows/dashboard) match those IDs too.
   </Step>
 </Steps>
 
@@ -54,4 +54,4 @@ On the card, **Open** shows the balance from [Receivables](/en/workflows/receiva
 
 **Vehicle** on the customer card creates a vehicle and stays on the card. Without the right: **No vehicle yet. Your role can't add vehicles.**
 
-**Search customers...** and intake match plate and VIN with or without spaces and regardless of letter case.
+**Name, phone, plate or VIN…** and intake match plate and VIN with or without spaces and regardless of letter case.

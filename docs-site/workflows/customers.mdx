@@ -3,7 +3,7 @@ title: "Kunden"
 description: "Privat- oder Firmenstamm öffnen, bevor Sie einen Auftrag schreiben oder einen Job starten."
 ---
 
-**Kunden** ist die CRM-Liste. Ein Klick auf die Zeile öffnet die **Vorschau** (Seitenblatt) mit Kurzinfos und **Öffnen** zur Detailkarte; weitere Aktionen (z. B. **Löschen**) stecken hinter **⋯** (Aufträge und Fahrzeuge hängen an dieser Person). Oben rechts: **+ Kunde**. Suche: **Kunden suchen…** Rechtsklick **Löschen**, wenn der Datensatz keine Aufträge, Rechnungen, Jobs oder Fahrzeuge hat.
+**Kunden** ist die CRM-Liste. Ein Klick auf die Zeile öffnet die **Vorschau** (Seitenblatt) mit Kurzinfos und **Öffnen** zur Detailkarte; weitere Aktionen (z. B. **Löschen**) stecken hinter **⋯** (Aufträge und Fahrzeuge hängen an dieser Person). Oben rechts: **Kunde**. Suche: **Name, Telefon, Kennzeichen oder FIN…** Rechtsklick **Löschen**, wenn der Datensatz keine Aufträge, Rechnungen, Jobs oder Fahrzeuge hat.
 
 Bei der Standardsortierung (neueste zuerst) lädt die Liste beim Scrollen nach (bis höchstens **2.000** Zeilen). Andere Sortierungen bleiben seitenweise. **CSV exportieren** holt in der Scroll-Ansicht alle Treffer des Filters mit den sichtbaren Spalten (höchstens **2.000**; Toast **Export auf 2.000 Zeilen begrenzt – Filter eingrenzen**). In der Seitenansicht exportiert der Button die aktuelle Seite.
 
@@ -11,10 +11,10 @@ Wenn eigene Felder für Ihren Mandanten freigeschaltet sind, öffnen Sie **Eigen
 
 <Steps>
   <Step title="Anlegen">
-    Im Dialog Privat vs. Firma wählen. Firma nutzt **Firmenname**. Privat Vor- und Nachname. Adresse, E-Mail und Telefon stehen im selben Formular.
+    Im Dialog Privat vs. Firma wählen. Firma nutzt **Firmenname**. Privat Vor- und Nachname. **Kunde anlegen** speichert, **Anlegen und öffnen** speichert und öffnet die Karte. Die Adresse (Straße, PLZ, Ort, Land) steht unter **Weitere Angaben**. Ohne sie lässt sich später keine Rechnung ausstellen.
   </Step>
   <Step title="Zeile öffnen">
-    Der Tab **Verlauf** ist vorausgewählt. Filter: **Aufträge**, **Rechnungen**, **E-Mails**, **Einwilligungen**, **Fahrzeughinweise**, **Leihwagen**, **Notiz**, **Änderungsprotokoll**. **Eintrag öffnen** springt zum Beleg. E-Mails erscheinen ohne Nachrichtentext. Tab **Fahrzeuge** listet Fahrzeuge mit **Rolle** und **Gültigkeit**. Von hier starten Sie einen Kundenauftrag mit vorausgewähltem Kunden (`/sales-orders/new?customerId=…`).
+    Der Tab **Verlauf** ist vorausgewählt. Weitere Tabs: **Aktive Aufträge**, **Rechnungsverlauf**, **Fahrzeuge**, **Kontaktpräferenzen**, **Historie (Vorsystem)**. Filter im Verlauf: **Aufträge**, **Rechnungen**, **E-Mails**, **Einwilligungen**, **Fahrzeughinweise**, **Leihwagen**, **Notiz**, **Änderungsprotokoll**. **Eintrag öffnen** springt zum Beleg. E-Mails erscheinen ohne Nachrichtentext. Tab **Fahrzeuge** listet Fahrzeuge mit **Rolle** und **Gültigkeit**. In der Kopfzeile: **Kundenauftrag**, **Neuer Kostenvoranschlag**, **Werkstattauftrag**. **Kundenauftrag** öffnet `/sales-orders/new?customerId=…`.
   </Step>
   <Step title="Kundennotizen">
     **OWNER**, **ADMIN** und **SALES** sehen links **Kundennotizen**. **Notiz speichern**, **Anheften** (Badge **Angeheftet**) bzw. **Lösen**, **Bearbeiten**, **Löschen**. Der Hinweis auf der Karte verbietet Gesundheitsdaten (Art. 9 DSGVO) und abwertende Bemerkungen. **Notiz löschen?** sagt: *Die Notiz wird unwiderruflich gelöscht. Im Änderungsprotokoll bleibt kein Notiztext gespeichert.*
@@ -26,7 +26,7 @@ Wenn eigene Felder für Ihren Mandanten freigeschaltet sind, öffnen Sie **Eigen
     Tab **Kontaktpräferenzen** öffnen. Pro Rechtsträger sehen Sie Kanal, Zweck und ob Kontakt erlaubt ist. **Marketing-Einwilligung erfassen** oder **Marketing widerrufen** schreibt einen Eintrag in den **Einwilligungsverlauf** (Textversion und dem Kunden gezeigter Text). Ausgehende Nachrichten prüfen diese Einstellungen — Marketing ohne Einwilligung wird nicht versendet.
   </Step>
   <Step title="Altsystem-Nummern">
-    Nach einem [Datenimport](/settings/data-import) erscheinen **Alte Kundennr. (Vorsystem)** read-only auf der Detailkarte (pro Importquelle). **Kunden suchen…** und die [Globale Suche](/workflows/dashboard) finden diese Nummern ebenfalls.
+    Nach einem [Datenimport](/settings/data-import) erscheinen **Alte Kundennr. (Vorsystem)** read-only auf der Detailkarte (pro Importquelle). **Name, Telefon, Kennzeichen oder FIN…** und die [Globale Suche](/workflows/dashboard) finden diese Nummern ebenfalls.
   </Step>
 </Steps>
 
@@ -54,4 +54,4 @@ Auf der Karte zeigt **Offen** den Saldo aus [Offene Posten](/workflows/receivabl
 
 **Fahrzeug** auf der Kundenkarte legt ein Fahrzeug an und bleibt auf der Karte. Fehlt das Recht: **Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.**
 
-Die Suche **Kunden suchen…** und die Annahme finden Kennzeichen und FIN auch mit Leerzeichen oder anderer Großschreibung.
+Die Suche **Name, Telefon, Kennzeichen oder FIN…** und die Annahme finden Kennzeichen und FIN auch mit Leerzeichen oder anderer Großschreibung.

@@ -627,6 +627,8 @@
       "region": "Noch nicht eingeplant",
       "title": "Ohne Arbeitsplatz ({{count}})",
       "schedule": "Einplanen",
+      "assignBay": "Bühne zuweisen",
+      "assignBayFor": "Bühne für {{orderNumber}} zuweisen",
       "scheduleFor": "{{orderNumber}} einplanen",
       "noMechanic": "Kein Mechaniker",
       "noSlot": "Kein Termin"
@@ -699,6 +701,12 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Termin auf einer Hebebühne eintragen.",
+      "assignBayTitle": "Bühne zuweisen",
+      "assignBayDescription": "Bühne für laufenden Auftrag {{orderNumber}} wählen.",
+      "assignBayButton": "Bühne speichern",
+      "timeLocked": "Laufender Auftrag: Zeit bleibt unverändert.",
+      "needBay": "Bühne wählen, um zu speichern.",
+      "needWindow": "Gültige Zeit wählen, um zu speichern.",
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
