@@ -7,6 +7,7 @@ import {
   awToHours,
   DEFAULT_AW_MINUTES,
   loadTenantAwMinutes,
+  resolveAwMinutes,
 } from '../labor/labor-aw-hours.js';
 import {
   type CatalogItem,
@@ -87,6 +88,7 @@ export class WorkshopPositionPlanService {
       tenantId,
       siteId,
       rawLines,
+      typeof input.vehicle_id === 'string' ? input.vehicle_id : null,
     );
     if (lines.length === 0 && questions.length === 0) {
       return null;
@@ -523,6 +525,7 @@ export class WorkshopPositionPlanService {
     tenantId: string,
     siteId: string,
     rawLines: RawPlanLine[],
+    vehicleId: string | null,
   ): Promise<{
     lines: ResolvedPositionPlanLine[];
     questions: PositionPlanQuestion[];
@@ -606,7 +609,12 @@ export class WorkshopPositionPlanService {
     // Same AW -> hours conversion as the order editor and catalog lines (AUT-1917).
     const awMinutes =
       laborOps.length > 0
-        ? await loadTenantAwMinutes(this.prisma, tenantId)
+        ? await resolveAwMinutes(
+            this.prisma,
+            tenantId,
+            vehicleId,
+            await loadTenantAwMinutes(this.prisma, tenantId),
+          )
         : DEFAULT_AW_MINUTES;
     const catalogById = new Map(catalogItems.map((row) => [row.id, row]));
 
@@ -701,20 +709,19 @@ export class WorkshopPositionPlanService {
           },
         };
       }
-      let durationMinutes: number;
-      if (preset?.duration_minutes != null) {
-        durationMinutes = preset.duration_minutes;
-      } else {
-        durationMinutes = hoursToDurationMinutes(
-          awToHours(labor.standard_aw, awMinutes).toNumber(),
-        );
-      }
-      const hours = durationMinutes / 60;
+      // Without a preset duration the exact AW hours are kept (no whole-minute rounding),
+      // so the plan prices like the order editor and catalog lines (AUT-1917).
+      const hours =
+        preset?.duration_minutes != null
+          ? preset.duration_minutes / 60
+          : awToHours(labor.standard_aw, awMinutes).toNumber();
+      const durationMinutes =
+        preset?.duration_minutes ?? hoursToDurationMinutes(hours);
       const unitPriceCents = new Prisma.Decimal(labor.hourly_rate)
         .mul(100)
         .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
         .toNumber();
-      const netCents = laborNetCents(durationMinutes, unitPriceCents);
+      const netCents = laborNetCents(hours * 60, unitPriceCents);
       return {
         line: {
           presetKey,

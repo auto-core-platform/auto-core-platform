@@ -249,11 +249,15 @@ describe('labor AW parity (AUT-1917)', () => {
     expect(internal.standardHours).toBe(2);
   });
 
-  it('the position plan of intake and booking packages gives the same hours and price', async () => {
+  const expectPlanParity = async (concernMinutes: number | null) => {
     mockPrisma.catalogProviderSettings.findFirst.mockResolvedValue({
       aw_minutes: 6,
     });
-    mockPrisma.catalogOemConcernMake.findFirst.mockResolvedValue(null);
+    mockPrisma.catalogOemConcernMake.findFirst.mockResolvedValue(
+      concernMinutes === null
+        ? null
+        : { concern: { aw_minutes: concernMinutes } },
+    );
     mockPrisma.workshopCommandPreset.findMany.mockResolvedValue([]);
     mockPrisma.laborOperation.findMany.mockResolvedValue([
       {
@@ -267,6 +271,7 @@ describe('labor AW parity (AUT-1917)', () => {
       mockPrisma as never,
       {} as never,
     ).resolvePlan(TENANT_ID, 'site-1', {
+      vehicle_id: VEHICLE_ID,
       position_lines: [{ labor_operation_id: OPERATION_ID }],
     });
     const internal = await labor.resolve(OPERATION_ID, VEHICLE_ID);
@@ -276,5 +281,11 @@ describe('labor AW parity (AUT-1917)', () => {
     expect(line?.netCents).toBe(
       Math.round(internal.standardHours * internal.hourlyRate * 100),
     );
-  });
+  };
+
+  it('the position plan of intake and booking packages gives the same hours and price', () =>
+    expectPlanParity(null));
+
+  it('the position plan uses the make concern minutes like the order editor', () =>
+    expectPlanParity(5));
 });
