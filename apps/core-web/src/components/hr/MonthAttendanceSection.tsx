@@ -1,0 +1,187 @@
+import { useEffect, useMemo } from 'react'
+import type { TFunction } from 'i18next'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { useTranslation } from 'react-i18next'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { useHrAttendance } from '@/api/hr'
+import { DataTable } from '@/components/data-table/DataTable'
+import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
+import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { downloadCsv, serializeCsv } from '@/lib/csv'
+import { getErrorMessage } from '@/lib/error-utils'
+import { formatMonthYear } from '@/lib/format'
+import { parseMonthParam, shiftMonth } from '@/pages/hr/leave-month-url-state'
+import {
+  buildMonthCsvRows,
+  buildMonthRows,
+  formatHoursMinutes,
+  getMonthCsvFileName,
+  type MonthEmployeeRow,
+} from '@/pages/hr/month-attendance'
+import { useSearchParamValue } from '@/pages/hr/clock-url-state'
+
+type MonthAttendanceSectionProps = {
+  today: string
+  timezone: string
+  employeeNames: ReadonlyMap<string, string>
+  onOpenDay: (employeeId: string, day: string) => void
+}
+
+function monthRange(month: string) {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
+}
+
+function monthLabel(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return formatMonthYear(new Date(Date.UTC(year, monthNumber - 1, 1)), 'UTC')
+}
+
+function MonthSwitcher({ month, currentMonth, onChange }: { month: string; currentMonth: string; onChange: (month: string) => void }) {
+  const { t } = useTranslation('common')
+  const previousMonth = shiftMonth(currentMonth, -1)
+  return (
+    <div role='group' aria-label={t('period.quickSelect')} className='flex flex-wrap items-center gap-2'>
+      <Button type='button' variant='outline' size='icon' className='min-h-11 min-w-11' aria-label={t('period.previousMonthShift')} onClick={() => onChange(shiftMonth(month, -1))}>
+        <ChevronLeft />
+      </Button>
+      <span className='min-w-32 text-center text-sm font-medium' data-testid='month-attendance-label'>{monthLabel(month)}</span>
+      <Button type='button' variant='outline' size='icon' className='min-h-11 min-w-11' aria-label={t('period.nextMonthShift')} onClick={() => onChange(shiftMonth(month, 1))}>
+        <ChevronRight />
+      </Button>
+      <Button type='button' size='sm' className='min-h-11' variant={month === previousMonth ? 'default' : 'outline'} aria-pressed={month === previousMonth} onClick={() => onChange(previousMonth)}>
+        {t('period.presets.previousMonth')}
+      </Button>
+      <Button type='button' size='sm' className='min-h-11' variant={month === currentMonth ? 'default' : 'outline'} aria-pressed={month === currentMonth} onClick={() => onChange(currentMonth)}>
+        {t('period.presets.currentMonth')}
+      </Button>
+    </div>
+  )
+}
+
+function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionProps['onOpenDay'], firstDayOf: (row: MonthEmployeeRow) => string) {
+  return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
+    const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
+      id: key,
+      accessorFn: (row) => formatHoursMinutes(row[key]),
+      meta: { label, mobile },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={label} />,
+      cell: ({ row }) => <span className='font-mono text-sm tabular-nums'>{formatHoursMinutes(row.original[key])}</span>,
+    })
+    const count = (key: 'workDays' | 'autoClosedCount' | 'correctionCount', label: string): ColumnDef<MonthEmployeeRow> => ({
+      id: key,
+      accessorFn: (row) => row[key],
+      meta: { label, mobile: 'details' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={label} />,
+    })
+    return [
+      {
+        id: 'name',
+        accessorKey: 'name',
+        meta: { label: t('clock.columns.employee'), mobile: 'title' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
+        cell: ({ row }) => (
+          <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
+            {row.original.name}
+          </Button>
+        ),
+      },
+      minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
+      minutes('pauseMinutes', t('clock.summary.pause')),
+      minutes('doctorMinutes', t('clock.summary.doctor')),
+      count('workDays', t('clock.month.workDays')),
+      {
+        id: 'incompleteDays',
+        accessorFn: (row) => row.incompleteDays,
+        meta: { label: t('clock.month.incompleteDays'), mobile: 'status' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.month.incompleteDays')} />,
+        cell: ({ row }) =>
+          row.original.incompleteDays > 0 ? (
+            <span data-testid='month-incomplete'>
+              <Badge variant='destructive'>{row.original.incompleteDays}</Badge>
+            </span>
+          ) : (
+            <span className='text-muted-foreground'>0</span>
+          ),
+      },
+      count('autoClosedCount', t('clock.month.autoClosed')),
+      count('correctionCount', t('clock.month.corrections')),
+    ]
+  }, [t, onOpenDay, firstDayOf])
+}
+
+/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
+export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
+  const { t } = useTranslation('hr')
+  const currentMonth = today.slice(0, 7)
+  const [monthParam, setMonth] = useSearchParamValue('month')
+  const month = parseMonthParam(monthParam) ?? currentMonth
+  const { from, to } = monthRange(month)
+  const { data: events = [], isLoading, error } = useHrAttendance(from, to)
+  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
+
+  useEffect(() => {
+    if (error) toast.error(getErrorMessage(error, t('clock.toast.loadAttendanceFailed')))
+  }, [error, t])
+
+  const rows = useMemo(() => buildMonthRows(events, employeeNames, timezone, today), [events, employeeNames, timezone, today])
+  const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
+  const columns = useMonthColumns(t, onOpenDay, firstDayOf)
+  const pageCount = Math.max(1, Math.ceil(rows.length / queryParams.pageSize))
+  const pagedRows = rows.slice((Math.min(queryParams.page, pageCount) - 1) * queryParams.pageSize, Math.min(queryParams.page, pageCount) * queryParams.pageSize)
+
+  const exportCsv = () => {
+    const csv = serializeCsv(buildMonthCsvRows(rows, {
+      header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status')],
+      total: t('clock.month.csv.total'),
+      incomplete: t('clock.month.csv.incomplete'),
+    }))
+    downloadCsv(csv, getMonthCsvFileName(month))
+  }
+
+  return (
+    <section className='space-y-4' aria-labelledby='month-attendance-heading'>
+      <div className='flex flex-col justify-between gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end'>
+        <div>
+          <div className='flex items-center gap-2'>
+            <h2 id='month-attendance-heading' className='text-lg font-semibold'>{t('clock.month.title')}</h2>
+            <InfoHint label={t('clock.month.hintLabel')}>{t('clock.month.hint')}</InfoHint>
+          </div>
+          <p className='text-sm text-muted-foreground'>{t('clock.month.description')}</p>
+        </div>
+        <div className='flex flex-col gap-3 lg:items-end'>
+          <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
+          <Button type='button' variant='outline' className='min-h-11' disabled={isLoading || rows.every((row) => row.days.length === 0)} onClick={exportCsv} data-testid='month-attendance-export'>
+            <Download aria-hidden='true' />
+            {t('clock.month.export')}
+          </Button>
+        </div>
+      </div>
+
+      {error ? (
+        <Alert variant='destructive'>
+          <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
+          <AlertDescription>{getErrorMessage(error, t('clock.toast.loadAttendanceFailed'))}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <DataTable
+        columns={columns}
+        data={pagedRows}
+        pageCount={pageCount}
+        isLoading={isLoading}
+        hideSearch
+        enableCsvExport={false}
+        setPagination={setPagination}
+        {...tableState}
+      />
+    </section>
+  )
+}

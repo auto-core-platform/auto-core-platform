@@ -1,0 +1,116 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { expectNoPageScroll } from './utils/phone-layout'
+import { formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
+
+/**
+ * AUT-1383: /hr/clock has a month view with one row per employee (work, break, doctor, incomplete days), a one-click
+ * "Vormonat" and a CSV export with every day. Dates derive from the real clock in the tenant time zone.
+ */
+const ZONE = 'Europe/Vienna'
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const today = formatLocalDateInZone(new Date(), ZONE)
+const [Y, M] = today.split('-').map(Number)
+const prev = new Date(Date.UTC(Y, M - 2, 1))
+const prevMonth = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}`
+const prevYear = prev.getUTCFullYear()
+const prevMonthNo = prev.getUTCMonth() + 1
+const at = (day: number, time: string) => {
+  const [hour, minute] = time.split(':').map(Number)
+  return zonedWallClockToUtc(ZONE, prevYear, prevMonthNo, day, hour, minute).toISOString()
+}
+
+const ANNA = { id: '11111111-1111-4111-8111-111111111111', name: 'Anna Leiter' }
+const BERND = { id: '22222222-2222-4222-8222-222222222222', name: 'Bernd Mechaniker' }
+
+const event = (id: string, employeeId: string, type: string, day: number, time: string, extra = {}) => ({
+  id, employeeId, type, source: 'SELF', occurredAt: at(day, time), note: null, createdAt: at(day, time),
+  correctsEventId: null, voided: false, voidReason: null, voidedAt: null, needsReview: false, ...extra,
+})
+
+const EVENTS = [
+  event('a1', ANNA.id, 'CLOCK_IN', 3, '07:20'), event('a2', ANNA.id, 'PAUSE', 3, '12:00'),
+  event('a3', ANNA.id, 'CLOCK_IN', 3, '12:30'), event('a4', ANNA.id, 'CLOCK_OUT', 3, '17:00'),
+  event('a5', ANNA.id, 'CLOCK_IN', 4, '08:00'), event('a6', ANNA.id, 'CLOCK_OUT', 4, '16:00'),
+  event('b1', BERND.id, 'CLOCK_IN', 3, '08:00'),
+  event('b2', BERND.id, 'CLOCK_OUT', 3, '16:00', { source: 'AUTO_SHIFT_CLOSE', needsReview: true }),
+]
+
+async function mockHr(page: Page, { events = EVENTS, fail = false, ranges = [] as string[] } = {}) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+    route.fulfill(json({ employee: { ...ANNA, role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 }, clockState: 'CLOCKED_OUT', remainingLeaveMinutes: 12875, timezone: ZONE })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+    route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } })),
+  )
+  await page.route(/\/api\/hr\/attendance\/[0-9a-f-]+\/clock/, (route) =>
+    route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+    route.fulfill(json({ data: [ANNA, BERND].map((member) => ({ ...member, role: 'MECHANIC', isActive: true })), meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
+  )
+  await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) => {
+    const url = new URL(route.request().url())
+    ranges.push(`${url.searchParams.get('from')}..${url.searchParams.get('to')}`)
+    const from = url.searchParams.get('from') ?? ''
+    if (fail) return route.fulfill(json({ statusCode: 500, message: 'Auswertung kaputt' }, 500))
+    return route.fulfill(json(from.startsWith(prevMonth) ? events : []))
+  })
+}
+
+for (const width of [1280, 375]) {
+  test.describe(`Zeiterfassung month view at ${width}px (AUT-1383)`, () => {
+    test.use({ viewport: { width, height: width === 375 ? 800 : 900 } })
+
+    test('WHEN Vormonat is clicked THEN totals per employee and incomplete days show', async ({ page }, testInfo) => {
+      const ranges: string[] = []
+      await mockHr(page, { ranges })
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+      await page.getByRole('button', { name: 'Monat', exact: true }).click()
+      await page.getByRole('button', { name: 'Vormonat', exact: true }).click()
+
+      await expect(page.getByRole('heading', { name: 'Monatsauswertung' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('Anna Leiter').first()).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('17:10').first()).toBeVisible()
+      await expect(page.getByTestId('month-incomplete')).toHaveCount(1)
+      expect(ranges.some((range) => range.startsWith(`${prevMonth}-01..${prevMonth}-`))).toBe(true)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`hr-clock-month-previous-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test('WHEN the month has no events THEN employees show with 0:00 totals', async ({ page }, testInfo) => {
+      await mockHr(page, { events: [] })
+      await new AutoCorePage(page, '').navigate('/hr/clock?view=month')
+      await expect(page.getByRole('heading', { name: 'Monatsauswertung' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('Bernd Mechaniker').first()).toBeVisible()
+      await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
+      await expect(page.getByTestId('month-attendance-export')).toBeDisabled()
+      await testInfo.attach(`hr-clock-month-empty-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test('WHEN loading the month fails THEN an error alert shows', async ({ page }, testInfo) => {
+      await mockHr(page, { fail: true })
+      await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+      await expect(page.getByRole('alert').filter({ hasText: 'Anwesenheit nicht verfügbar' }).first()).toBeVisible()
+      await testInfo.attach(`hr-clock-month-error-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  })
+}
+
+test('WHEN exporting THEN the CSV has employee, date, times and totals', async ({ page }) => {
+  await mockHr(page)
+  await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+  await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('Anna Leiter').first()).toBeVisible()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('month-attendance-export').click()])
+  expect(download.suggestedFilename()).toBe(`anwesenheit_monat_${prevMonth}.csv`)
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  const csv = Buffer.concat(chunks).toString('utf8')
+  expect(csv).toContain(`Anna Leiter;${prevMonth}-03;07:20;17:00;9:10;0:30;0:00`)
+  expect(csv).toContain('Anna Leiter;Summe;;;17:10;0:30;0:00')
+})
