@@ -53,6 +53,18 @@ describe('Bank reconciliation matching (e2e)', () => {
       'ACCOUNTING',
     );
     tech = await createMemberBearer(base, app.get(AuthService), tenant, 'TECH');
+    // Like an admin, an accounting member sees invoices of the sites they belong to.
+    const accountingUser = await base.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-accounting-${tenant.tenantId}` },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: accountingUser.id,
+        site_id: fixture.site.id,
+      },
+    });
     await fixture.enable(true);
   });
 
