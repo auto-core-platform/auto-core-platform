@@ -119,6 +119,26 @@ describe('PurchaseInvoiceService', () => {
       expect(result[0].purchaseOrderNumber).toBe('PO-2026-0001');
       expect(result[0].unit).toBe('l');
     });
+
+    it('returns lastUnitCost null for a received line without purchase price (AUT-2327)', async () => {
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([
+        {
+          id: 'poi-3',
+          purchase_order_id: 'po-1',
+          purchase_order: { order_number: 'PO-2026-0001' },
+          catalog_item_id: 'ci-3',
+          catalog_item: { name: 'Oil', unit: 'l' },
+          quantity_received: 3,
+          quantity_invoiced: 0,
+          unit_cost: null,
+          purchase_invoice_lines: [],
+        },
+      ]);
+
+      const result = await service.getUnbilledReceipts('vendor-1');
+
+      expect(result[0].lastUnitCost).toBeNull();
+    });
   });
 
   describe('create', () => {

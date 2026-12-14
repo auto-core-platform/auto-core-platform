@@ -155,7 +155,7 @@ export function addReceiptLines(
     purchaseOrderItemId: string
     catalogItemName: string
     quantityPending: number
-    lastUnitCost: number
+    lastUnitCost: number | null
     unit: string
   }>,
   taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
@@ -171,8 +171,9 @@ export function addReceiptLines(
       purchaseOrderItemId: item.purchaseOrderItemId,
       description: item.catalogItemName,
       quantity: item.quantityPending,
-      unitCost: item.lastUnitCost,
-      orderUnitCost: item.lastUnitCost,
+      // Unpriced order line: price must be typed in (field stays empty), no price check against it.
+      unitCost: item.lastUnitCost ?? 0,
+      orderUnitCost: item.lastUnitCost ?? undefined,
       ...taxDefaults,
       maxQuantity: item.quantityPending,
     }))
@@ -507,7 +508,7 @@ export function usePurchaseBillLines(params: {
     purchaseOrderItemId: string
     catalogItemName: string
     quantityPending: number
-    lastUnitCost: number
+    lastUnitCost: number | null
     unit: string
   }>
   stagedItem: StagedBillItem | null
@@ -858,6 +859,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     showSuggestions: quickEntry.showSuggestions,
     setShowSuggestions: quickEntry.setShowSuggestions,
     isUnbilledLoading: vendorData.isUnbilledLoading,
+    isInventoryFetching: vendorData.isInventoryFetching,
     filteredInventory: vendorData.filteredInventory,
     otherInventory: vendorData.otherInventory,
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,

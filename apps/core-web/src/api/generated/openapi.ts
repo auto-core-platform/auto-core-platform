@@ -9124,6 +9124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/requests/{requestId}/resend-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new confirmation code
+         * @description The old code stops working. At most once per minute and 3 times per request.
+         */
+        post: operations["OnlineBookingPublicController_resendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -10471,10 +10491,10 @@ export interface components {
              */
             quantity: number;
             /**
-             * @description Unit cost
+             * @description Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.
              * @example 10.5
              */
-            unitCost: number;
+            unitCost?: number;
         };
         CreatePurchaseOrderDto: {
             /**
@@ -10562,8 +10582,11 @@ export interface components {
             quantity_over_accepted: number;
             /** @description Over-delivery returned to the vendor */
             quantity_rejected: number;
-            /** @example 12.50 */
-            unit_cost: string;
+            /**
+             * @description Purchase price per unit; null while no price is known.
+             * @example 12.50
+             */
+            unit_cost: string | null;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
@@ -10749,7 +10772,7 @@ export interface components {
             id: string;
             purchase_order_id: string;
             /** @example 17.00 */
-            unit_cost: string;
+            unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -10890,7 +10913,8 @@ export interface components {
             quantityReceived: number;
             quantityInvoiced: number;
             quantityPending: number;
-            lastUnitCost: number;
+            /** @description Order unit cost; null while the order line has no price. */
+            lastUnitCost: number | null;
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -15111,6 +15135,8 @@ export interface components {
              * @description Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.
              */
             effective_to: string;
+            /** @description Site-local "now" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. Approximation: the elapsed share of the start-to-end span scales net hours, breaks and leave are spread evenly. */
+            effective_at: string;
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
@@ -40053,6 +40079,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnlineBookingPublicController_resendCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new code was sent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown slug or online booking off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too soon, or the resend limit is reached. */
             429: {
                 headers: {
                     [name: string]: unknown;

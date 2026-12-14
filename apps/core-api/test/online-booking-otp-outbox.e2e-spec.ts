@@ -214,4 +214,148 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       }),
     ).toBe(0);
   });
+  describe('resend code (AUT-2331)', () => {
+    async function submitRequest(email: string): Promise<string> {
+      const altcha = await solveAltcha();
+      const submitted = await request(app.getHttpServer())
+        .post(api('/requests'))
+        .send({
+          altcha,
+          appointmentTypeId: typeId,
+          customerName: 'Max Muster',
+          email,
+          plate: 'W 2331 AA',
+        })
+        .expect(202);
+      return (submitted.body as { requestId: string }).requestId;
+    }
+
+    async function mailRows(requestId: string) {
+      return prisma.notificationOutbox.findMany({
+        where: {
+          tenant_id: tenantId,
+          source_entity_id: requestId,
+          event_type: 'ONLINE_BOOKING_OTP',
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+    }
+
+    const codeOf = (body: string | null) =>
+      /\b(\d{6})\b/.exec(body ?? '')?.[1] ?? '';
+
+    async function ageCode(requestId: string): Promise<void> {
+      await prisma.workshopBookingRequest.update({
+        where: { id: requestId },
+        data: { otp_issued_at: new Date(Date.now() - 61_000) },
+      });
+    }
+
+    const resend = (requestId: string) =>
+      request(app.getHttpServer()).post(
+        api(`/requests/${requestId}/resend-code`),
+      );
+
+    it('WHEN the customer resends THEN one new outbox row exists, the old code is dead and the new one verifies', async () => {
+      const requestId = await submitRequest('neu@example.com');
+      const [first] = await mailRows(requestId);
+      await ageCode(requestId);
+      await resend(requestId).expect(204);
+
+      const rows = await mailRows(requestId);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]).toMatchObject({
+        tenant_id: tenantId,
+        recipient_email: 'neu@example.com',
+      });
+      const oldCode = codeOf(first?.body ?? null);
+      const newCode = codeOf(rows[1]?.body ?? null);
+      expect(newCode).not.toBe(oldCode);
+      const start = new Date(slot().getTime() + 2 * 3_600_000).toISOString();
+      await request(app.getHttpServer())
+        .post(api(`/requests/${requestId}/verify`))
+        .set('Idempotency-Key', `key-${randomUUID()}`)
+        .send({ code: oldCode, slotStartAt: start })
+        .expect(400);
+      await request(app.getHttpServer())
+        .post(api(`/requests/${requestId}/verify`))
+        .set('Idempotency-Key', `key-${randomUUID()}`)
+        .send({ code: newCode, slotStartAt: start })
+        .expect(200);
+    });
+
+    it('WHEN the customer resends within 60 seconds THEN it answers 429 and writes no row', async () => {
+      const requestId = await submitRequest('schnell@example.com');
+      const res = await resend(requestId).expect(429);
+      expect((res.body as { code: string }).code).toBe(
+        'ONLINE_BOOKING_OTP_RESEND_THROTTLED',
+      );
+      expect(await mailRows(requestId)).toHaveLength(1);
+    });
+
+    it('WHEN the customer resends a fourth time THEN it answers 429 with the limit code', async () => {
+      const requestId = await submitRequest('limit@example.com');
+      for (let n = 0; n < 3; n += 1) {
+        await ageCode(requestId);
+        await resend(requestId).expect(204);
+      }
+      await ageCode(requestId);
+      const res = await resend(requestId).expect(429);
+      expect((res.body as { code: string }).code).toBe(
+        'ONLINE_BOOKING_OTP_RESEND_LIMIT',
+      );
+      expect(await mailRows(requestId)).toHaveLength(4);
+    });
+
+    it('WHEN another tenant resends for this request THEN it answers 410 and changes nothing', async () => {
+      const requestId = await submitRequest('fremd@example.com');
+      await ageCode(requestId);
+      const before = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id: requestId },
+        select: { otp_hash: true, otp_issued_at: true },
+      });
+      const otherTenant = await createTestTenant(basePrisma, 'aut2331b');
+      try {
+        const otherPrisma = createTenantAwarePrisma(
+          basePrisma,
+          otherTenant.tenantId,
+        );
+        const otherSiteId = await resolveTestMainSiteId(
+          basePrisma,
+          otherTenant.tenantId,
+        );
+        const otherSlug = `aut2331b-${randomUUID().slice(0, 8)}`;
+        await otherPrisma.tenant.update({
+          where: { id: otherTenant.tenantId },
+          data: { online_booking_enabled: true },
+        });
+        await otherPrisma.workshopOnlineBookingSettings.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            site_id: otherSiteId,
+            public_slug: otherSlug,
+          },
+        });
+        await request(app.getHttpServer())
+          .post(
+            `/api/public/online-booking/${otherSlug}/requests/${requestId}/resend-code`,
+          )
+          .expect(410);
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId);
+      }
+      expect(await mailRows(requestId)).toHaveLength(1);
+      const after = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id: requestId },
+        select: { otp_hash: true, otp_issued_at: true },
+      });
+      expect(after).toEqual(before);
+    });
+
+    it('WHEN the request is unknown THEN resend answers 410 and writes no row', async () => {
+      const requestId = randomUUID();
+      await resend(requestId).expect(410);
+      expect(await mailRows(requestId)).toHaveLength(0);
+    });
+  });
 });

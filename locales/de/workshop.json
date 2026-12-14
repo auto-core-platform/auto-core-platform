@@ -1270,6 +1270,8 @@
     "soldHours": "Fakturierte Stunden",
     "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "asOfYesterday": "Stand: bis gestern ({{date}})",
+    "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
     "reportLink": "Zum Werkstatt-Bericht"
@@ -2943,6 +2945,11 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "codeSpamHint": "Keine Mail? Spam-Ordner prüfen.",
+    "resendCode": "Code erneut senden",
+    "resending": "Wird gesendet …",
+    "resendDone": "Neuer Code gesendet.",
+    "changeEmail": "E-Mail-Adresse ändern",
     "callAria": "{{phone}} anrufen",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",

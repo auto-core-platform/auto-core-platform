@@ -132,6 +132,18 @@ describe('loaner registry actions', () => {
     expect(find(ENTITY_ACTION_IDS.loanerBookingNoShow, 'HANDED_OVER', context)).toBeNull()
   })
 
+  it('offers no-show only once the planned pickup has passed (AUT-2350)', () => {
+    const context: LoanerActionContext = { navigate: vi.fn(), markLoanerNoShow: vi.fn() }
+    const future = { ...booking('RESERVED'), plannedFrom: new Date(Date.now() + 36 * 3_600_000).toISOString() }
+    const record = { id: 'loaner-1', bookings: [future] }
+    const childId = (parentId: string) => loanerBookingActionId(parentId, future.id)
+
+    expect(findEntityActionById(bookingActions, childId(ENTITY_ACTION_IDS.loanerBookingNoShow), record, context)).toBeNull()
+    expect(find(ENTITY_ACTION_IDS.loanerBookingNoShow, 'RESERVED', context)).not.toBeNull()
+    // Cancel stays available for the future reservation.
+    expect(findEntityActionById(bookingActions, childId(ENTITY_ACTION_IDS.loanerBookingCancel), record, context)).not.toBeNull()
+  })
+
   it('opens the loaner page with ?action=loanerBooking.noShow from Cmd+K', () => {
     const navigate = vi.fn()
     const noShow = find(ENTITY_ACTION_IDS.loanerBookingNoShow, 'RESERVED', { navigate })
