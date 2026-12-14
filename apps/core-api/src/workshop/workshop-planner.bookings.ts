@@ -6,6 +6,7 @@ import type {
   PlannerTyreSetDto,
   PlannerVehicleDto,
 } from './dto/workshop-planner.dto.js';
+import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { withMechanicOverlapWarnings } from './workshop-planner.mechanic-overlaps.js';
 import type { TimeWindow } from './workshop-planner.window.js';
 
@@ -51,11 +52,12 @@ export function buildPlannerBookings(
   orders: PlannerBookableOrder[],
   unscheduledWindow: TimeWindow | null,
   tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>,
+  now: Date = new Date(),
 ): PlannerBookingDto[] {
   return withMechanicOverlapWarnings(
     orders
       .filter(isBookable)
-      .flatMap((order) => bookingForOrder(order, unscheduledWindow))
+      .flatMap((order) => bookingForOrder(order, unscheduledWindow, now))
       .map((booking) => withTyreSets(booking, tyreSetsByVehicle)),
   );
 }
@@ -95,8 +97,27 @@ function isBookable(order: PlannerBookableOrder): order is BookableOrder {
 function bookingForOrder(
   order: BookableOrder,
   unscheduledWindow: TimeWindow | null,
+  now: Date,
 ): PlannerBookingDto[] {
   if (order.scheduled_start_at && order.scheduled_end_at) {
+    // An overdue order on the floor keeps its bay until closing, like in the slot search (AUT-2409).
+    const occupancy = floorOccupancy(
+      order,
+      unscheduledWindow ?? {
+        start: order.scheduled_end_at,
+        end: order.scheduled_end_at,
+      },
+      now,
+    );
+    // Without today in the shown range the order keeps its planned window.
+    if (occupancy?.overdueSince && unscheduledWindow) {
+      return [
+        toPlannerBooking(order, 'OVERDUE_ON_FLOOR', occupancy.window, {
+          overdueSince: occupancy.overdueSince.toISOString(),
+          plannedStartAt: order.scheduled_start_at.toISOString(),
+        }),
+      ];
+    }
     return [
       toPlannerBooking(order, 'BOOKING', {
         start: order.scheduled_start_at,
@@ -114,6 +135,7 @@ function toPlannerBooking(
   order: BookableOrder,
   occupancyKind: PlannerBookingDto['occupancyKind'],
   span: TimeWindow,
+  extra: Pick<PlannerBookingDto, 'overdueSince' | 'plannedStartAt'> = {},
 ): PlannerBookingDto {
   return {
     orderId: order.id,
@@ -127,6 +149,7 @@ function toPlannerBooking(
     scheduledEndAt: span.end.toISOString(),
     customer: toPlannerCustomer(order.customer),
     vehicle: toPlannerVehicle(order.vehicle),
+    ...extra,
     ...(order.reschedule_notice_from_start_at
       ? { customerNotInformed: true }
       : {}),

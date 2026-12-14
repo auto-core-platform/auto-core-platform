@@ -87,6 +87,45 @@ describe('workshop-planner.grid', () => {
   });
 
   describe('buildPlannerGrid', () => {
+    it('AUT-2409: shows an overdue running order only in a range that contains today', () => {
+      const overdue = {
+        ...scheduledOrder,
+        status: WorkshopOrderStatus.IN_PROGRESS,
+      };
+      const base = {
+        settings,
+        bays,
+        holidays: [],
+        leaveRequests: [],
+        orders: [overdue],
+        holds: [],
+        todayWindow,
+        now: new Date('2026-08-30T06:00:00.000Z'),
+      };
+      const today = buildPlannerGrid({
+        ...base,
+        range: {
+          from: new Date('2026-08-30T00:00:00.000Z'),
+          to: new Date('2026-08-30T22:00:00.000Z'),
+        },
+      });
+      const later = buildPlannerGrid({
+        ...base,
+        range: {
+          from: new Date('2026-09-02T00:00:00.000Z'),
+          to: new Date('2026-09-02T22:00:00.000Z'),
+        },
+      });
+
+      expect(today.bookings).toEqual([
+        expect.objectContaining({
+          occupancyKind: 'OVERDUE_ON_FLOOR',
+          scheduledEndAt: todayWindow.end.toISOString(),
+        }),
+      ]);
+      expect(later.bookings).toEqual([]);
+    });
+
     it('assembles the grid response from the loaded rows', () => {
       const grid = buildPlannerGrid({
         settings,

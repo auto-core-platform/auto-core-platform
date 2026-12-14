@@ -36,6 +36,13 @@ describe('buildIntakeTodayRows', () => {
     expect(rows[0]?.state).toBe('accepted')
   })
 
+  it('keeps an overdue running order planned today, but not one that ended on an earlier day', () => {
+    const today = at('today', '2026-12-10T05:00:00Z', { status: 'IN_PROGRESS', occupancyKind: 'OVERDUE_ON_FLOOR', overdueSince: '2026-12-10T06:00:00Z' })
+    const older = at('older', '2026-12-10T05:00:00Z', { status: 'IN_PROGRESS', occupancyKind: 'OVERDUE_ON_FLOOR', overdueSince: '2026-12-08T10:00:00Z' })
+    const rows = buildIntakeTodayRows([today, older], NOW, TZ, RANGE)
+    expect(rows.map((row) => [row.orderId, row.state])).toEqual([['today', 'accepted']])
+  })
+
   it('skips floor occupancy and bookings that started on another day', () => {
     const rows = buildIntakeTodayRows(
       [
