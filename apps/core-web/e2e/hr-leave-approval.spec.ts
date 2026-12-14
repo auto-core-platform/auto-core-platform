@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import {
   BOOKING_ID,
@@ -63,9 +63,6 @@ async function setup(page: Page, kind: 'own' | 'team', overrides: Partial<Approv
   return state
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 for (const width of [1280, 375]) {
   test.describe(`Urlaubsfreigabe (${width}px)`, () => {
     test.use({ viewport: { width, height: 900 } })
@@ -80,12 +77,12 @@ for (const width of [1280, 375]) {
       await expect(section.getByTestId(`leave-pending-${BOOKING_ID}`)).toContainText('Florian Brandl')
       const approve = section.getByRole('button', { name: 'Genehmigen' })
       if (width === 375) expect((await approve.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await attach(page, testInfo, `leave-pending-list-de-${width}`)
+      await testInfo.attach(`leave-pending-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await approve.click()
       await expect.poll(() => state.decided?.decision).toBe('approve')
       await expect(section.getByTestId('leave-pending-empty')).toHaveText('Keine offenen Anträge.')
-      await attach(page, testInfo, `leave-pending-approved-empty-de-${width}`)
+      await testInfo.attach(`leave-pending-approved-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
@@ -98,7 +95,7 @@ for (const width of [1280, 375]) {
       const dialog = page.getByRole('dialog')
       const confirm = dialog.getByRole('button', { name: 'Ablehnen' })
       await expect(confirm).toBeDisabled()
-      await attach(page, testInfo, `leave-reject-reason-required-de-${width}`)
+      await testInfo.attach(`leave-reject-reason-required-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await dialog.getByLabel('Grund').fill('Besetzung Werkstatt')
       await confirm.click()
@@ -117,10 +114,10 @@ test('WHEN a decision was already made elsewhere THEN the DE error shows and the
   await expect(toast).toBeVisible()
   await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   expect(state.decided).toBeNull()
-  await attach(page, testInfo, 'leave-decide-conflict-error-de-1280')
+  await testInfo.attach('leave-decide-conflict-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN a manager switches "Urlaub braucht Freigabe" THEN the tenant setting is saved', async ({ page }) => {
+test('WHEN a manager switches "Urlaub braucht Freigabe" THEN the tenant setting is saved', async ({ page }, testInfo) => {
   const state = await setup(page, 'team', { requiresApproval: false, pending: [] })
   await new AutoCorePage(page, '').navigate('/hr/leave')
   const checkbox = page.getByRole('checkbox', { name: 'Urlaub braucht Freigabe' })
@@ -128,6 +125,7 @@ test('WHEN a manager switches "Urlaub braucht Freigabe" THEN the tenant setting 
   await checkbox.click()
   await expect.poll(() => state.settingPatch).toEqual({ requiresApproval: true })
   await expect(checkbox).toBeChecked()
+  await testInfo.attach('leave-setting-requires-approval-on-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN a request is in the team calendar THEN it is hatched and labelled "Beantragt"', async ({ page }, testInfo) => {
@@ -142,7 +140,7 @@ test('WHEN a request is in the team calendar THEN it is hatched and labelled "Be
   await expect(bar).toBeVisible()
   await expect(bar).toHaveAttribute('aria-label', /Beantragt/)
   expect(state.pending).toHaveLength(1)
-  await attach(page, testInfo, 'leave-calendar-requested-hatched-de-1280')
+  await testInfo.attach('leave-calendar-requested-hatched-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test.describe('Selbstbuchung als Antrag', () => {
@@ -181,7 +179,7 @@ test.describe('Selbstbuchung als Antrag', () => {
     await dialog.getByRole('textbox', { name: 'Ende', exact: true }).fill(start)
     const submit = dialog.getByRole('button', { name: '+ Urlaub beantragen' })
     expect((await submit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    await attach(page, testInfo, 'leave-request-sheet-de-375')
+    await testInfo.attach('leave-request-sheet-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await submit.click()
 
     const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Urlaub beantragt' })
@@ -190,7 +188,7 @@ test.describe('Selbstbuchung als Antrag', () => {
     await expect(mine.getByRole('listitem').first()).toContainText('Beantragt')
     await expect(page.getByTestId('leave-pending-chip')).toContainText('Vorgemerkt')
     await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
-    await attach(page, testInfo, 'leave-requested-own-reserved-de-375')
+    await testInfo.attach('leave-requested-own-reserved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors.filter((e) => !e.includes('/api/hr/leave/pending'))).toEqual([])
   })
 
@@ -214,7 +212,7 @@ test.describe('Selbstbuchung als Antrag', () => {
     await expect(row).toContainText('Abgelehnt')
     await row.click()
     await expect(page.getByTestId('leave-reject-reason')).toHaveText('Besetzung Werkstatt')
-    await attach(page, testInfo, 'leave-rejected-reason-de-1280')
+    await testInfo.attach('leave-rejected-reason-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
