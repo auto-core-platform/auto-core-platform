@@ -151,10 +151,12 @@ export async function seedBankReconciliationScenario(
   })
   expect(importRes.ok(), `POST /bank-reconciliation/imports failed: ${importRes.status()} ${await importRes.text()}`).toBeTruthy()
 
-  const txListRes = await request.get(`${apiBase}/bank-reconciliation/transactions?status=UNMATCHED`, { headers })
+  const txListRes = await request.get(`${apiBase}/bank-reconciliation/transactions?status=UNMATCHED${secondInvoice ? `&q=${encodeURIComponent(issuedInvoice.invoice_number)}` : ''}`, { headers })
   expect(txListRes.ok(), `GET /bank-reconciliation/transactions failed: ${txListRes.status()} ${await txListRes.text()}`).toBeTruthy()
-  const txList = (await txListRes.json()) as { data: Array<{ id: string; remitter_name: string | null; amount: string }> }
-  const maxTx = txList.data.find((t) => t.remitter_name === 'Max Muster')
+  const txList = (await txListRes.json()) as { data: Array<{ id: string; remitter_name: string | null; amount: string; reference_text: string | null }> }
+  const maxTx = txList.data.find(
+    (t) => t.remitter_name === 'Max Muster' && (!secondInvoice || t.reference_text?.includes(issuedInvoice.invoice_number)),
+  )
   expect(maxTx, `Max Muster tx not found in ${JSON.stringify(txList.data)}`).toBeTruthy()
 
   const sugRes = await request.get(`${apiBase}/bank-reconciliation/transactions/${maxTx!.id}/suggestions`, { headers })
