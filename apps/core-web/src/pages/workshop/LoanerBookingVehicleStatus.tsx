@@ -63,25 +63,27 @@ export function LoanerBookingVehicleStatus({
           <p className='text-base text-muted-foreground md:text-sm'>
             {alternatives.length > 0 ? t('loaner.bookingForm.freeVehicles') : t('loaner.bookingForm.noneFree')}
           </p>
-          <ToggleGroup
-            type='single'
-            variant='outline'
-            value=''
-            aria-label={t('loaner.bookingForm.freeVehicles')}
-            className='flex-wrap justify-start'
-            onValueChange={(vehicleId) => vehicleId && onSwitch(vehicleId)}
-          >
-            {alternatives.map((vehicle) => (
-              <ToggleGroupItem
-                key={vehicle.id}
-                value={vehicle.id}
-                className='min-h-11'
-                aria-label={t('loaner.bookingForm.switchTo', { name: vehicle.label })}
-              >
-                {vehicle.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          {alternatives.length > 0 ? (
+            <ToggleGroup
+              type='single'
+              variant='outline'
+              value=''
+              aria-label={t('loaner.bookingForm.freeVehicles')}
+              className='flex-wrap justify-start'
+              onValueChange={(vehicleId) => vehicleId && onSwitch(vehicleId)}
+            >
+              {alternatives.map((vehicle) => (
+                <ToggleGroupItem
+                  key={vehicle.id}
+                  value={vehicle.id}
+                  className='min-h-11'
+                  aria-label={t('loaner.bookingForm.switchTo', { name: vehicle.label })}
+                >
+                  {vehicle.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -15,7 +15,7 @@ export function useLoanerBookingVehicle(vehicleId: string | null, range: LoanerP
     ? checkBookingVehicle(vehicleId, { data, loading: availability.isLoading, bookings, window: { from, to } })
     : { kind: 'unknown' as const }
   return {
-    label: bookingVehicleLabel(fleet, vehicleId),
+    label: bookingVehicleLabel(fleet, vehicleId, data?.data.find((item) => item.vehicle.id === vehicleId)?.vehicle.displayName),
     ...result,
     alternatives: freeAlternatives(data, vehicleId).map((vehicle) => ({ id: vehicle.id, label: bookingVehicleLabel(fleet, vehicle.id, vehicle.displayName) })),
   }

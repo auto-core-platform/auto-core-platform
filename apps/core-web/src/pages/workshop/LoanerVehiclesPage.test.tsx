@@ -783,6 +783,7 @@ describe('LoanerVehiclesPage', () => {
     expect(within(row).getByText('Frei')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+    expect(await screen.findByTestId('booking-vehicle')).toHaveTextContent('2021 VW Golf · W-LOAN 1')
     fireEvent.click(screen.getByTestId('customer-search'))
     fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
 
