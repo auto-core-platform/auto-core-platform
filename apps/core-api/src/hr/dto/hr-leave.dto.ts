@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EmployeeRole, LeaveRequestStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -11,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 
 export class CreateMyLeaveDto {
@@ -285,6 +287,9 @@ export class LeaveRequestResponseDto {
   cancelReason!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
+  rejectReason!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
   createdByUserId!: string | null;
 
   @ApiPropertyOptional({ type: LeaveRequestEmployeeDto })
@@ -309,6 +314,17 @@ export class MyLeaveResponseDto {
 
   @ApiProperty({ example: 10025 })
   remainingMinutes!: number;
+
+  @ApiProperty({
+    example: 0,
+    description: 'Minutes of open requests (already deducted from remaining)',
+  })
+  pendingMinutes!: number;
+
+  @ApiProperty({
+    description: 'Tenant setting: self-booked leave needs approval',
+  })
+  requiresApproval!: boolean;
 
   @ApiProperty({ type: [LeaveRequestResponseDto] })
   bookings!: LeaveRequestResponseDto[];
@@ -335,4 +351,18 @@ export class LeaveBalanceResponseDto {
 
   @ApiProperty()
   updatedAt!: Date;
+}
+
+export class RejectLeaveDto {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 500 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class LeaveSettingsDto {
+  @ApiProperty({ description: 'Self-booked leave needs OWNER/ADMIN approval' })
+  @IsBoolean()
+  requiresApproval!: boolean;
 }

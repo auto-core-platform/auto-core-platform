@@ -269,6 +269,29 @@
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "No break recorded after 6 h.",
       "unavailable": "Daily totals unavailable."
+    },
+    "view": {
+      "label": "View",
+      "day": "Day",
+      "month": "Month"
+    },
+    "month": {
+      "title": "Monthly report",
+      "hintLabel": "Monthly report hint",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "export": "Export CSV",
+      "workDays": "Work days",
+      "incompleteDays": "Incomplete",
+      "autoClosed": "Auto-closed",
+      "corrections": "Corrections",
+      "csv": {
+        "in": "In",
+        "out": "Out",
+        "status": "Status",
+        "total": "Total",
+        "incomplete": "Incomplete"
+      },
+      "unknownEmployee": "Former employee"
     }
   },
   "punchBar": {
@@ -292,6 +315,25 @@
     "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
     "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
     "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
+    "requestLeave": "+ Request leave",
+    "status": { "REQUESTED": "Requested" },
+    "pending": {
+      "title_one": "{{count}} open request",
+      "title_other": "{{count}} open requests",
+      "requireApproval": "Leave needs approval",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approved": "Request approved",
+      "rejected": "Request rejected",
+      "decideFailed": "Decision failed",
+      "settingFailed": "Setting not saved",
+      "rejectTitle": "Reject request",
+      "rejectReasonLabel": "Reason",
+      "rejectReasonPlaceholder": "e.g. workshop staffing",
+      "palette": "Leave request",
+      "sectionLabel": "Leave approval",
+      "reserved": "Reserved: {{amount}}"
+    },
     "bookLeave": "+ Leave",
     "myLeave": "My leave {{year}}",
     "previousYear": "Previous year",
@@ -326,6 +368,7 @@
     },
     "holidaysMissingOpenDays": "No holidays set for {{year}} – holidays show as open days.",
     "bookedToast": {
+      "requested": "Leave requested: {{name}}, {{range}} ({{charged}})",
       "message": "Leave booked: {{name}}, {{range}} ({{charged}})",
       "show": "Show",
       "undo": "Undo",
@@ -337,6 +380,7 @@
       "bookTitle": "Book leave",
       "viewDescription": "Review the selected leave booking.",
       "bookDescription": "Book leave for an employee.",
+      "rejectReason": "Rejection reason",
       "employee": "Employee",
       "start": "Start",
       "end": "End",
@@ -382,7 +426,15 @@
       "weekRange": "Week {{start}}–{{end}}",
       "weekPrevious": "Previous week",
       "weekNext": "Next week",
-      "weekdays": {"0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun"}
+      "weekdays": {
+        "0": "Mon",
+        "1": "Tue",
+        "2": "Wed",
+        "3": "Thu",
+        "4": "Fri",
+        "5": "Sat",
+        "6": "Sun"
+      }
     },
     "mechanic": {
       "title": "My leave",

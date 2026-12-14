@@ -72,3 +72,19 @@ export function bankStatementInvalidEntry(entry: number): BadRequestException {
     entry: String(entry),
   });
 }
+
+export function bankExportNothingNew(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_EXPORT_NOTHING_NEW',
+    message:
+      'There are no new allocations or reversals to export for this legal entity.',
+  });
+}
+
+export function bankFollowUpNotOpen(): ConflictException {
+  return new ConflictException({
+    code: 'BANK_FOLLOW_UP_NOT_OPEN',
+    message:
+      'This transfer is no longer in follow-up. Refresh the list to see the current state.',
+  });
+}

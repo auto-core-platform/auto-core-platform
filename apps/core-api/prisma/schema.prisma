@@ -61,6 +61,8 @@ model Tenant {
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
   public_api_write_enabled  Boolean                      @default(false)
+  /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
+  leave_requires_approval   Boolean                      @default(false)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -130,6 +132,7 @@ model Tenant {
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
+  bankExportBatches                BankExportBatch[]
   creditNotes                      CreditNote[]
   creditNoteItems                  CreditNoteItem[]
   creditNoteSequences              CreditNoteSequence[]
@@ -421,6 +424,7 @@ model User {
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
+  bankExportsCreated                BankExportBatch[]            @relation("BankExportCreatedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
   pushDevices                       PushDevice[]
@@ -679,6 +683,7 @@ model LegalEntity {
   payments                         Payment[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
+  bankExportBatches                BankExportBatch[]
   accountingProfile                LegalEntityAccountingProfile?
   accountingExports                AccountingExport[]
   documentBrandProfile             DocumentBrandProfile?
@@ -758,6 +763,14 @@ model Payment {
   bank_invoice_revision   String?
   /// Invoice status before this bank allocation (ISSUED or FINALIZED); undo restores it (AUT-1078). NULL = pre-AUT-1078 allocation, always ISSUED.
   bank_reopen_status      InvoiceStatus?
+  /// AUT-1331 (ADR-0040): when a bank allocation was reversed; the reversal line of the export carries this time.
+  bank_reversed_at        DateTime?
+  /// AUT-1331: batch that exported this bank allocation; NULL = not exported yet.
+  bank_export_batch_id    String?
+  bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-1331: batch that exported the reversal of this allocation; NULL = reversal not exported yet.
+  bank_reversal_batch_id  String?
+  bank_reversal_batch     BankExportBatch? @relation("BankExportReversal", fields: [tenant_id, bank_reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
   fiscal_receipts         FiscalReceipt[]
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt
@@ -766,7 +779,33 @@ model Payment {
   @@unique([tenant_id, id])
   @@index([tenant_id, invoice_id, status])
   @@index([tenant_id, bank_transaction_id, status])
+  @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@map("payments")
+}
+
+/// AUT-1331 (ADR-0040): immutable incremental reconciliation CSV per legal entity; `content` is the exact file served on every re-download.
+model BankExportBatch {
+  id                 String      @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id    String
+  legal_entity       LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  sequence           Int
+  file_name          String
+  content            String
+  content_sha256     String
+  allocation_count   Int
+  reversal_count     Int
+  created_by_user_id String?
+  created_by_user    User?       @relation("BankExportCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  allocations        Payment[]   @relation("BankExportAllocation")
+  reversals          Payment[]   @relation("BankExportReversal")
+  createdAt          DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, sequence])
+  @@index([tenant_id, legal_entity_id, createdAt(sort: Desc)])
+  @@map("bank_export_batches")
 }
 
 enum BankTransactionStatus {
@@ -832,6 +871,10 @@ model BankTransaction {
   status                    BankTransactionStatus @default(UNMATCHED)
   // AUT-1313: MATCHED but not fully allocated; maintained by the allocation service on every confirm and undo.
   has_open_remainder        Boolean               @default(false)
+  /// AUT-1331: follow-up of a remainder or overpayment was handled in accounting (status only; note is required).
+  accounting_handled_at     DateTime?
+  accounting_handled_by     String?
+  accounting_handled_note   String?
   version                   Int                   @default(1)
   createdAt                 DateTime              @default(now())
   updatedAt                 DateTime              @updatedAt
@@ -2330,35 +2373,35 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id                String   @id @default(uuid())
-  tenant_id         String
-  tenant            Tenant   @relation(fields: [tenant_id], references: [id])
-  name              String
+  id                  String   @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant   @relation(fields: [tenant_id], references: [id])
+  name                String
   /// AUT-1832: optional, null when unknown (no placeholder addresses).
-  email             String?
+  email               String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
-  account_number    String?
+  account_number      String?
   /// AUT-1831: our own customer number at this supplier (phone orders, portals, order PDF); optional, not the creditor number.
   own_customer_number String?
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
-  iban              String?
-  bic               String?
+  iban                String?
+  bic                 String?
   /// AUT-1830 switchboard phone and contact persons: [{ name, role?, phone?, email? }].
-  phone             String?
-  contacts          Json     @default("[]")
+  phone               String?
+  contacts            Json     @default("[]")
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
-  payment_term_days Int?
-  skonto_days       Int?
-  skonto_percent    Decimal? @db.Decimal(5, 2)
+  payment_term_days   Int?
+  skonto_days         Int?
+  skonto_percent      Decimal? @db.Decimal(5, 2)
   /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
-  is_active         Boolean  @default(true)
+  is_active           Boolean  @default(true)
   /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
-  address_street    String?
-  address_zip       String?
-  address_city      String?
-  address_country   String?  @db.VarChar(2)
-  vat_id            String?
-  supportedBrands   Brand[]  @relation("VendorBrands")
+  address_street      String?
+  address_zip         String?
+  address_city        String?
+  address_country     String?  @db.VarChar(2)
+  vat_id              String?
+  supportedBrands     Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
   purchase_invoices PurchaseInvoice[]
@@ -3285,32 +3328,32 @@ model VehiclePurchase {
 }
 
 model VehicleSale {
-  id                                   String               @id @default(uuid())
+  id                                   String                @id @default(uuid())
   tenant_id                            String
-  tenant                               Tenant               @relation(fields: [tenant_id], references: [id])
+  tenant                               Tenant                @relation(fields: [tenant_id], references: [id])
   site_id                              String?
-  site                                 Site?                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                                 Site?                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   sale_number                          String
-  status                               VehicleSaleStatus    @default(DRAFT)
+  status                               VehicleSaleStatus     @default(DRAFT)
   vehicle_id                           String
-  vehicle                              Vehicle              @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
+  vehicle                              Vehicle               @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   customer_id                          String
-  customer                             Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  customer                             Customer              @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
   /// AUT-1737 responsible salesperson; null for sales created before the field existed.
   seller_employee_id                   String?
-  seller_employee                      Employee?            @relation("VehicleSaleSeller", fields: [tenant_id, seller_employee_id], references: [tenant_id, id], onDelete: Restrict)
-  sale_price                           Decimal              @db.Decimal(12, 2)
-  cost_basis_snapshot                  Decimal?             @db.Decimal(12, 2)
-  margin_vat_snapshot                  Decimal?             @db.Decimal(12, 2)
+  seller_employee                      Employee?             @relation("VehicleSaleSeller", fields: [tenant_id, seller_employee_id], references: [tenant_id, id], onDelete: Restrict)
+  sale_price                           Decimal               @db.Decimal(12, 2)
+  cost_basis_snapshot                  Decimal?              @db.Decimal(12, 2)
+  margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
   inventory_role_snapshot              VehicleInventoryRole?
-  contract_concluded_at                DateTime?            @db.Date
-  handed_over_at                       DateTime?            @db.Date
+  contract_concluded_at                DateTime?             @db.Date
+  handed_over_at                       DateTime?             @db.Date
   buyer_is_consumer                    Boolean?
   gewaehrleistung_shortened_negotiated Boolean?
   gewaehrleistung_note                 String?
-  gewaehrleistung_ends_on              DateTime?            @db.Date
-  presumption_ends_on                  DateTime?            @db.Date
+  gewaehrleistung_ends_on              DateTime?             @db.Date
+  presumption_ends_on                  DateTime?             @db.Date
   gewaehrleistung_rule_version         String?
   garantie_months                      Int?
   garantie_terms                       String?
@@ -3323,11 +3366,11 @@ model VehicleSale {
   kaufvertrag_generated_at             DateTime?
   kaufvertrag_generation_error         String?
   trade_in_purchase_id                 String?
-  trade_in_purchase                    VehiclePurchase?     @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  trade_in_purchase                    VehiclePurchase?      @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
-  createdAt                            DateTime             @default(now())
-  updatedAt                            DateTime             @updatedAt
+  createdAt                            DateTime              @default(now())
+  updatedAt                            DateTime              @updatedAt
 
   follow_up_entries FollowUpEntry[]
 
@@ -4872,6 +4915,10 @@ model EmployeeWorkScheduleDay {
 enum LeaveRequestStatus {
   BOOKED
   CANCELLED
+  /// AUT-1425: self-booked while the tenant requires approval; not yet confirmed.
+  REQUESTED
+  /// AUT-1425: declined by OWNER/ADMIN (reject_reason).
+  REJECTED
 }
 
 model EmployeeLeaveBalance {
@@ -4904,6 +4951,11 @@ model LeaveRequest {
   minutes_charged    Int
   note               String?
   cancel_reason      String?
+  /// AUT-1425 reason given when an approval request is rejected.
+  reject_reason      String?
+  /// AUT-1425 approve/reject audit trail.
+  decided_by_user_id String?
+  decided_at         DateTime?
   created_by_user_id String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -4911,6 +4963,7 @@ model LeaveRequest {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, start_on])
+  @@index([tenant_id, status])
   @@map("leave_requests")
 }
 
@@ -4996,15 +5049,15 @@ enum WorkshopHolidaySource {
 }
 
 model WorkshopOpeningHour {
-  id         String  @id @default(uuid())
-  tenant_id  String
-  tenant     Tenant  @relation(fields: [tenant_id], references: [id])
-  site_id    String
-  site       Site    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  weekday    Int
-  is_closed  Boolean @default(false)
-  open_time  String  @default("07:30")
-  close_time String  @default("17:00")
+  id          String  @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant  @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  site        Site    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  weekday     Int
+  is_closed   Boolean @default(false)
+  open_time   String  @default("07:30")
+  close_time  String  @default("17:00")
   /// Optional break inside the open window (HH:MM); both set or both null.
   break_start String?
   break_end   String?
@@ -5575,23 +5628,23 @@ enum LoanerBookingStatus {
 }
 
 model LoanerVehicle {
-  id               String              @id @default(uuid())
-  tenant_id        String
-  tenant           Tenant              @relation(fields: [tenant_id], references: [id])
-  site_id          String
-  site             Site                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  vehicle_id       String
-  vehicle          Vehicle             @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
-  display_name     String
-  status           LoanerVehicleStatus @default(AVAILABLE)
-  daily_rate_cents Int?
-  insurance_note   String?
-  active           Boolean             @default(true)
-  prepare_after_return Boolean         @default(false)
-  bookings         LoanerBooking[]
-  damages          LoanerVehicleDamage[]
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  id                   String                @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site                  @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  vehicle_id           String
+  vehicle              Vehicle               @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
+  display_name         String
+  status               LoanerVehicleStatus   @default(AVAILABLE)
+  daily_rate_cents     Int?
+  insurance_note       String?
+  active               Boolean               @default(true)
+  prepare_after_return Boolean               @default(false)
+  bookings             LoanerBooking[]
+  damages              LoanerVehicleDamage[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, vehicle_id])
@@ -5601,18 +5654,18 @@ model LoanerVehicle {
 }
 
 model LoanerBooking {
-  id                     String              @id @default(uuid())
+  id                     String                @id @default(uuid())
   tenant_id              String
-  tenant                 Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant                 Tenant                @relation(fields: [tenant_id], references: [id])
   loaner_vehicle_id      String
-  loaner_vehicle         LoanerVehicle       @relation(fields: [tenant_id, loaner_vehicle_id], references: [tenant_id, id])
+  loaner_vehicle         LoanerVehicle         @relation(fields: [tenant_id, loaner_vehicle_id], references: [tenant_id, id])
   workshop_order_id      String?
-  workshop_order         WorkshopOrder?      @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  workshop_order         WorkshopOrder?        @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   customer_id            String
-  customer               Customer            @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  customer               Customer              @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
   planned_from           DateTime
   planned_to             DateTime
-  status                 LoanerBookingStatus @default(RESERVED)
+  status                 LoanerBookingStatus   @default(RESERVED)
   handed_over_at         DateTime?
   returned_at            DateTime?
   odometer_out           Int?
@@ -5621,14 +5674,14 @@ model LoanerBooking {
   fuel_in                Int?
   damage_notes_out       String?
   damage_notes_in        String?
-  driver_licence_checked Boolean             @default(false)
+  driver_licence_checked Boolean               @default(false)
   licence_checked_by_id  String?
-  licence_checked_by     Employee?           @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
+  licence_checked_by     Employee?             @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
-  createdAt              DateTime            @default(now())
-  updatedAt              DateTime            @updatedAt
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5784,29 +5837,29 @@ model TyreMeasurement {
 }
 
 model TyreWheelReading {
-  id              String            @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
-  measurement_id  String
-  measurement     TyreMeasurement   @relation(fields: [tenant_id, measurement_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
-  position        TyreWheelPosition
-  tread_inner_mm  Decimal?          @db.Decimal(5, 2)
-  tread_middle_mm Decimal           @db.Decimal(5, 2)
-  tread_outer_mm  Decimal?          @db.Decimal(5, 2)
-  brand           String?
-  model           String?
-  size            String?
-  dot             String?
-  season          TyreSeason
-  construction    TyreConstruction  @default(RADIAL)
-  winter_marking  TyreWinterMarking @default(NONE)
-  media_id        String?
-  media           WorkshopMedia?    @relation(fields: [tenant_id, media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  id               String            @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  measurement_id   String
+  measurement      TyreMeasurement   @relation(fields: [tenant_id, measurement_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  position         TyreWheelPosition
+  tread_inner_mm   Decimal?          @db.Decimal(5, 2)
+  tread_middle_mm  Decimal           @db.Decimal(5, 2)
+  tread_outer_mm   Decimal?          @db.Decimal(5, 2)
+  brand            String?
+  model            String?
+  size             String?
+  dot              String?
+  season           TyreSeason
+  construction     TyreConstruction  @default(RADIAL)
+  winter_marking   TyreWinterMarking @default(NONE)
+  media_id         String?
+  media            WorkshopMedia?    @relation(fields: [tenant_id, media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   /// Photo taken at the counter (Einlagern without a work order); `media_id` is the work-order photo.
   storage_media_id String?
   storage_media    TyreStorageMedia? @relation(fields: [tenant_id, storage_media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
-  evaluation      Json
-  damages         String[]          @default([])
+  evaluation       Json
+  damages          String[]          @default([])
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, measurement_id, position])
@@ -5861,48 +5914,48 @@ model TyreStorageSettings {
 }
 
 model TyreSet {
-  id                  String               @id @default(uuid())
-  tenant_id           String
-  tenant              Tenant               @relation(fields: [tenant_id], references: [id])
+  id                   String                      @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                      @relation(fields: [tenant_id], references: [id])
   /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
-  number              String
-  customer_id         String
-  customer            Customer             @relation(fields: [customer_id], references: [id])
-  vehicle_id          String?
-  vehicle             Vehicle?             @relation(fields: [vehicle_id], references: [id])
-  site_id             String
-  site                Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  location_id         String?
-  location            StorageLocation?     @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
-  label               String
-  season              TyreSeason
-  tyre_count          Int                  @default(4)
-  rim_type            TyreRimType          @default(NONE)
-  brand               String?
-  model               String?
-  dimension           String?
-  dot_codes           String[]
-  tread_depth_mm_json Json?
-  positions_json      Json?
-  condition_notes     String?
-  status              TyreSetStatus        @default(IN_STORAGE)
-  stored_since        DateTime?            @db.Date
-  last_change_on      DateTime?            @db.Date
-  planned_swap_on     DateTime?            @db.Date
+  number               String
+  customer_id          String
+  customer             Customer                    @relation(fields: [customer_id], references: [id])
+  vehicle_id           String?
+  vehicle              Vehicle?                    @relation(fields: [vehicle_id], references: [id])
+  site_id              String
+  site                 Site                        @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  location_id          String?
+  location             StorageLocation?            @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
+  label                String
+  season               TyreSeason
+  tyre_count           Int                         @default(4)
+  rim_type             TyreRimType                 @default(NONE)
+  brand                String?
+  model                String?
+  dimension            String?
+  dot_codes            String[]
+  tread_depth_mm_json  Json?
+  positions_json       Json?
+  condition_notes      String?
+  status               TyreSetStatus               @default(IN_STORAGE)
+  stored_since         DateTime?                   @db.Date
+  last_change_on       DateTime?                   @db.Date
+  planned_swap_on      DateTime?                   @db.Date
   /// AUT-2100: when the customer was last sent the season-swap reminder for this set.
-  swap_reminded_at    DateTime?
-  bin_label           String?
-  created_by_user_id  String?
-  idempotency_key     String?              @db.VarChar(128)
-  request_hash        String?              @db.Char(64)
+  swap_reminded_at     DateTime?
+  bin_label            String?
+  created_by_user_id   String?
+  idempotency_key      String?                     @db.VarChar(128)
+  request_hash         String?                     @db.Char(64)
   /// AUT-2099: storage season ("2026-W" winter period from the swap date, "2026-S" summer) the fee was put on an order for.
-  storage_fee_period  String?              @db.VarChar(8)
-  events              TyreSetEvent[]
-  preparations        TyreSetPreparation[]
+  storage_fee_period   String?                     @db.VarChar(8)
+  events               TyreSetEvent[]
+  preparations         TyreSetPreparation[]
   outbound_assignments TyreSetOutboundAssignment[]
-  tyre_measurements   TyreMeasurement[]
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  tyre_measurements    TyreMeasurement[]
+  createdAt            DateTime                    @default(now())
+  updatedAt            DateTime                    @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, number])
@@ -6526,18 +6579,18 @@ model LaborEntry {
 }
 
 model LaborPriceGroup {
-  id                 String            @id @default(uuid()) @db.Uuid
+  id                 String                @id @default(uuid()) @db.Uuid
   tenant_id          String
-  tenant             Tenant            @relation(fields: [tenant_id], references: [id])
+  tenant             Tenant                @relation(fields: [tenant_id], references: [id])
   code               String
   name               String
-  hourly_rate        Decimal           @db.Decimal(10, 2)
-  is_active          Boolean           @default(true)
+  hourly_rate        Decimal               @db.Decimal(10, 2)
+  is_active          Boolean               @default(true)
   customers          Customer[]
   cost_bearer_payers CostBearerPayer[]
   rates              LaborPriceGroupRate[]
-  created_at         DateTime          @default(now())
-  updated_at         DateTime          @updatedAt
+  created_at         DateTime              @default(now())
+  updated_at         DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])

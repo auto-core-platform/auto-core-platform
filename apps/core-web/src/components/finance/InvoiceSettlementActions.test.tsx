@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import { InvoiceSettlementActions } from './InvoiceSettlementActions'
@@ -28,19 +29,47 @@ describe('fiscal settlement disabled (AUT-844)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.getByText(deFinance.settlement.fiscalOffNext)).toBeInTheDocument()
   })
 
-  it('renders nothing for read-only roles while fiscal settlement is off', () => {
+  it('AUT-1601: links ADMIN to the legal entity setting', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} /></MemoryRouter>)
+
+    const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffSettings })
+    expect(link.getAttribute('href')).toContain('legal-entities')
+  })
+
+  it('AUT-1601: shows no settings link without member.update', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    const base = accessForRole('ADMIN')
+    const permissions = new Set(base.permissions)
+    permissions.delete('member.update')
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={{ ...base, permissions }} /></MemoryRouter>)
+
+    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('renders nothing for roles that cannot issue invoices while fiscal settlement is off', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
     const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('SALES')} />,
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('TECH')} />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -62,6 +91,33 @@ describe('ACCOUNTING without settlement record permission (AUT-1352)', () => {
 
     const { container } = render(
       <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ACCOUNTING')} />,
+    )
+
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('SALES may issue but not collect (AUT-1602)', () => {
+  it.each(['ISSUED', 'FINALIZED'])('shows the cashier/admin hint and no record button on a %s invoice', (status) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('SALES')} />)
+
+    expect(screen.getByText(deFinance.settlement.adminOnly)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows no hint on a paid invoice', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    const { container } = render(
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" access={accessForRole('SALES')} />,
     )
 
     expect(container).toBeEmptyDOMElement()
