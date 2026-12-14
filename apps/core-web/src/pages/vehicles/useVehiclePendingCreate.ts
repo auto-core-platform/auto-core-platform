@@ -60,6 +60,7 @@ export function useVehiclePendingCreate<TRow extends PendingVehicleRow>(
     serverRows,
     dataUpdatedAt: list.dataUpdatedAt,
     loadCreated,
+    resetKey: JSON.stringify(infiniteKey),
     describeError: (error) =>
       parseVinDuplicate(error)
         ? getErrorMessage(error, t('dialog.saveFailed'))

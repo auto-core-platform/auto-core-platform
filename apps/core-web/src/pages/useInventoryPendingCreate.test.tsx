@@ -32,17 +32,21 @@ const serverItem: InventoryItem = {
 let listed: InventoryItem[]
 let showCreatedInList: boolean
 let loadDetail = false
+let detailStatus = 200
 
 /** The cursor list (default sort) with its create, rendered as plain rows: the DataTable virtualises in jsdom. */
 function Harness({ refreshOverride }: { refreshOverride?: () => Promise<void> }) {
   const list = useInventoryListState({ page: 1, pageSize: 10, filters: [] } as never, {})
   const infinite = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
   const { refresh } = useInfiniteListRefresh(infinite)
-  const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshOverride ?? refresh)
+  const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshOverride ?? refresh, JSON.stringify(infinite))
   return (
     <div>
       <button type="button" onClick={() => pending.submit({ sku: serverItem.sku, name: serverItem.name } as never)}>
         create
+      </button>
+      <button type="button" onClick={() => void refresh()}>
+        reload
       </button>
       <ul>
         {pending.rows.map((row) => (
@@ -70,12 +74,14 @@ beforeEach(() => {
   listed = []
   showCreatedInList = true
   loadDetail = false
+  detailStatus = 200
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const path = String(url)
     if (init?.method === 'POST') {
       if (showCreatedInList) listed = [serverItem]
       return response(201, { id: serverItem.id })
     }
+    if (path === `/api/inventory/${serverItem.id}` && detailStatus !== 200) return response(detailStatus, { message: 'x' })
     if (path === `/api/inventory/${serverItem.id}` && showCreatedInList === false && loadDetail) return response(200, { ...serverItem, cost_price: 1 })
     if (path.startsWith('/api/inventory/capped-count')) return response(200, { count: listed.length, capped: false })
     return response(200, { data: listed, meta: { hasNextPage: false, nextCursor: null } })
@@ -90,7 +96,8 @@ afterEach(() => {
 
 async function startCreate() {
   renderHarness()
-  await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
+  await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
   act(() => screen.getByRole('button', { name: 'create' }).click())
 }
 
@@ -106,7 +113,8 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
     showCreatedInList = false
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderHarness(async () => undefined)
-    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
+  await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
     act(() => screen.getByRole('button', { name: 'create' }).click())
     await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
     await act(async () => {
@@ -124,7 +132,8 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
     loadDetail = true
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderHarness()
-    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
+  await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(expect.stringContaining('/api/inventory')))
     act(() => screen.getByRole('button', { name: 'create' }).click())
     await waitFor(() => expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument())
     expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(0)
@@ -132,5 +141,35 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
       await vi.advanceTimersByTimeAsync(SETTLED_PENDING_ROW_MAX_MS + 1000)
     })
     expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument()
+  })
+
+  it('shows the placeholder only for the bound when loading the created item fails (500)', async () => {
+    showCreatedInList = false
+    detailStatus = 500
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderHarness(async () => undefined)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
+    act(() => screen.getByRole('button', { name: 'create' }).click())
+    await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))).toContainEqual(`/api/inventory/${serverItem.id}`))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SETTLED_PENDING_ROW_MAX_MS + 1000)
+    })
+    expect(document.querySelectorAll('li')).toHaveLength(0)
+  })
+
+  it('drops the pinned row once the list holds it and does not bring it back when the list drops it again', async () => {
+    showCreatedInList = false
+    loadDetail = true
+    renderHarness()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'create' })).toBeEnabled())
+    act(() => screen.getByRole('button', { name: 'create' }).click())
+    await waitFor(() => expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument())
+    listed = [serverItem]
+    act(() => screen.getByRole('button', { name: 'reload' }).click())
+    await waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(1))
+    listed = []
+    act(() => screen.getByRole('button', { name: 'reload' }).click())
+    await waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(0))
+    expect(screen.queryByText('UIA-INV-0002:Pending-Test')).toBeNull()
   })
 })

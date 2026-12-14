@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { DataTablePendingRowMeta } from '@/components/data-table/data-table-states'
 import { getErrorStatus, getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -31,6 +31,8 @@ type Options<TPayload, TRow extends { id: string }> = {
    * until the list itself holds it. A failed load falls back to the bounded placeholder.
    */
   loadCreated?: (id: string) => Promise<TRow>
+  /** Identifies the list's query (search, filter, sort): a pinned row is dropped when it changes. */
+  resetKey?: string
   onCreated?: (created: { id: string }, payload: TPayload) => void
   /** Called once per refused create, after the row got its failure message. */
   onFailed?: (error: unknown) => void
@@ -50,6 +52,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   dataUpdatedAt,
   describeError,
   loadCreated,
+  resetKey,
   onCreated,
   onFailed,
 }: Options<TPayload, TRow>) {
@@ -99,6 +102,20 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     )
     return () => clearTimeout(timer)
   }, [oldestSettledAt])
+
+  // A pinned row lasts until the next reload: gone once the list holds it, or when the list's query changes.
+  const previousResetKey = useRef(resetKey)
+  useEffect(() => {
+    const queryChanged = previousResetKey.current !== resetKey
+    previousResetKey.current = resetKey
+    setEntries((current) => {
+      const next = current.filter(
+        ({ settled, confirmed }) =>
+          !confirmed || !settled || (!queryChanged && !serverRows.some((row) => row.id === settled.serverId)),
+      )
+      return next.length === current.length ? current : next
+    })
+  }, [resetKey, serverRows])
 
   const dismiss = useCallback((localId: string) => {
     setEntries((current) => current.filter((entry) => entry.row.id !== localId))

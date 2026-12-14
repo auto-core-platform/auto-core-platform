@@ -32,6 +32,8 @@ export function useInventoryPendingCreate(
   dataUpdatedAt: number,
   /** Reloads page one of the cursor list (its `staleTime: 'static'` never refetches after the create). */
   refreshList: () => Promise<void>,
+  /** Identifies the list query (search, location, sort): the pinned new row is dropped when it changes. */
+  resetKey?: string,
 ) {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
@@ -49,6 +51,7 @@ export function useInventoryPendingCreate(
     serverRows,
     dataUpdatedAt,
     loadCreated,
+    resetKey,
     describeError: (error) =>
       getErrorCode(error) === 'INVENTORY_ITEM_SKU_EXISTS'
         ? getErrorMessage(error)

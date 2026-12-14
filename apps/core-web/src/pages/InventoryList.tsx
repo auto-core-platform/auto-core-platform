@@ -41,7 +41,7 @@ export default function InventoryList() {
     })
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
-    const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
+    const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList, JSON.stringify(infiniteKey))
     const rowMove = useInventoryRowMove({ openLedger, queryClient, access })
     const columns = useInventoryColumns({ dismiss: pending.dismiss, edit: pending.edit })
 
