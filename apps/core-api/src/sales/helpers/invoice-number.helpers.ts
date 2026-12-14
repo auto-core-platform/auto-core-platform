@@ -1,6 +1,13 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  DEFAULT_INVOICE_PREFIX,
+  ensureLegalEntityFinanceSettings,
+  mirrorPrimaryToTenantSettings,
+  resolveLegalEntityId,
+} from '../../finance/legal-entity-finance-settings.helpers.js';
 
-export const DEFAULT_INVOICE_PREFIX = 'RE-{YYYY}-';
+export { DEFAULT_INVOICE_PREFIX };
 export const DEFAULT_NEXT_INVOICE_NUMBER = 1;
 export const DEFAULT_INVOICE_TIME_ZONE = 'Europe/Vienna';
 
@@ -85,9 +92,15 @@ export async function resolveSiteTimeZone(
 
 export interface GenerateInvoiceNumberOptions {
   siteId?: string | null;
+  /** Legal entity whose number series is used; defaults to the one of the site. */
+  legalEntityId?: string | null;
   now?: Date;
 }
 
+/**
+ * Next invoice number of the legal entity (AUT-1651): every entity has its own prefix and gap-free
+ * series. The entity settings row is updated first, so concurrent allocations queue on its row lock.
+ */
 export async function generateInvoiceNumber(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -95,29 +108,49 @@ export async function generateInvoiceNumber(
 ): Promise<string> {
   const timeZone = await resolveSiteTimeZone(tx, tenantId, options?.siteId);
   const year = calendarYearInTimeZone(options?.now ?? new Date(), timeZone);
-
-  const settings = tx.financeSettings?.findFirst
-    ? await tx.financeSettings.findFirst({
-        where: { tenant_id: tenantId },
-        select: { id: true, invoice_prefix: true },
-      })
-    : null;
-
-  const prefix = settings?.invoice_prefix ?? DEFAULT_INVOICE_PREFIX;
-  const sequenceYear = prefix.includes('{YYYY}') ? year : 0;
-
-  const sequence = await tx.invoiceSequence.upsert({
-    where: { tenant_id_year: { tenant_id: tenantId, year: sequenceYear } },
-    update: { current: { increment: 1 } },
-    create: { tenant_id: tenantId, year: sequenceYear, current: 1 },
-  });
-
-  if (settings && tx.financeSettings?.update) {
-    await tx.financeSettings.update({
-      where: { id: settings.id },
-      data: { next_invoice_number: sequence.current + 1 },
-    });
+  const legalEntityId = await resolveLegalEntityId(tx, tenantId, options);
+  if (!legalEntityId) {
+    throw new UnprocessableEntityException(
+      'An invoice number needs a legal entity.',
+    );
   }
 
-  return formatInvoiceNumber(prefix, year, sequence.current);
+  const settings = await ensureLegalEntityFinanceSettings(
+    tx,
+    tenantId,
+    legalEntityId,
+  );
+  // No-op write that takes the row lock which serialises this entity's allocations.
+  await tx.legalEntityFinanceSettings.update({
+    where: { id: settings.id },
+    data: { invoice_prefix: settings.invoice_prefix },
+  });
+
+  const sequenceYear = settings.invoice_prefix.includes('{YYYY}') ? year : 0;
+  const sequence = await tx.invoiceSequence.upsert({
+    where: {
+      tenant_id_legal_entity_id_year: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        year: sequenceYear,
+      },
+    },
+    update: { current: { increment: 1 } },
+    create: {
+      tenant_id: tenantId,
+      legal_entity_id: legalEntityId,
+      year: sequenceYear,
+      current: 1,
+    },
+  });
+
+  await tx.legalEntityFinanceSettings.update({
+    where: { id: settings.id },
+    data: { next_invoice_number: sequence.current + 1 },
+  });
+  await mirrorPrimaryToTenantSettings(tx, tenantId, legalEntityId, {
+    next_invoice_number: sequence.current + 1,
+  });
+
+  return formatInvoiceNumber(settings.invoice_prefix, year, sequence.current);
 }

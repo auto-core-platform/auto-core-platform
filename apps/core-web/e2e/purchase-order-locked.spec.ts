@@ -8,8 +8,8 @@ import { mockPurchaseOrder, PO_MOCK_ID } from "./utils/purchase-order-mocks";
 const detail = DE_FINANCE.purchaseOrders.detail;
 const PO_ID = PO_MOCK_ID;
 
-async function mockOrder(page: Page, status: "SENT" | "COMPLETED") {
-  return mockPurchaseOrder(page, { status, quantityReceived: status === "COMPLETED" ? 12 : 0, unitCost: 15.0 });
+async function mockOrder(page: Page, status: "SENT" | "PARTIAL" | "COMPLETED") {
+  return mockPurchaseOrder(page, { status, quantityReceived: status === "COMPLETED" ? 12 : status === "PARTIAL" ? 5 : 0, unitCost: 15.0 });
 }
 
 for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
@@ -77,6 +77,73 @@ for (const viewport of [{ name: "375", width: 375, height: 812 }] as const) {
         contentType: "image/png",
       });
       expect(errors).toEqual([]);
+    });
+
+    for (const status of ["SENT", "PARTIAL"] as const) {
+      const key = status.toLowerCase();
+      const unlock = async (page: Page) => {
+        await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${PO_ID}`);
+        await page.getByRole("button", { name: detail.editOrder }).click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name: detail.editOrderConfirm.confirm })
+          .click();
+        await page.getByRole("button", { name: "12", exact: true }).click();
+      };
+
+      test(`WHEN the unlocked ${key} order gets a new quantity THEN it is saved, confirmed and kept after reload (${viewport.name})`, async ({
+        page,
+      }, testInfo) => {
+        const errors = trackErrors(page);
+        const writes = await mockOrder(page, status);
+        await unlock(page);
+        const input = page.getByRole("spinbutton");
+        await input.fill("14");
+        await input.press("Enter");
+
+        const toast = page.getByText("Menge auf 14 aktualisiert");
+        await expect(toast).toBeVisible();
+        await page.waitForTimeout(500);
+        expect(writes).toEqual([{ quantity: 14 }]);
+        await testInfo.attach(`po-${key}-quantity-saved-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+
+        await page.reload();
+        await expect(page.getByRole("button", { name: detail.editOrder })).toBeVisible();
+        await expect(page.getByText("14", { exact: true }).first()).toBeVisible();
+        await testInfo.attach(`po-${key}-quantity-reloaded-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+        expect(errors).toEqual([]);
+      });
+    }
+
+    test(`WHEN the unlocked partial order gets a quantity below the received one THEN a hint shows and nothing is saved (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      const writes = await mockOrder(page, "PARTIAL");
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${PO_ID}`);
+      await page.getByRole("button", { name: detail.editOrder }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: detail.editOrderConfirm.confirm })
+        .click();
+      await page.getByRole("button", { name: "12", exact: true }).click();
+      const input = page.getByRole("spinbutton");
+      await input.fill("2");
+      await page.waitForTimeout(1000);
+      await input.press("Enter");
+
+      await expect(page.getByText("Menge kann nicht unter 5 (bereits empfangen) reduziert werden")).toBeVisible();
+      await page.waitForTimeout(500);
+      expect(writes).toEqual([]);
+      await testInfo.attach(`po-partial-below-received-hint-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
     });
   });
 }

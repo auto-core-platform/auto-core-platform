@@ -112,8 +112,11 @@ async function mockApi(page: Page, body: unknown, status = 200) {
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
     route.fulfill({ json: [SITE] }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher("/api/reports/workshop-kpi-targets"), (route) =>
+    route.fulfill({ json: { siteId: "site-1", utilisationTargetPercent: null, productivityTargetPercent: null } }),
+  );
   await page.route(
-    AutoCorePage.apiRouteMatcher("/api/reports/workshop-kpis"),
+    AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/),
     (route) => {
       const q = new URL(route.request().url()).searchParams;
       return route.fulfill({

@@ -37,13 +37,17 @@ export function settlementState(
   }
 }
 
-/** Whether the actions show at all: hidden, only the "fiscal off" hint, or the actions themselves. */
+/**
+ * Whether the actions show at all: hidden, only the "fiscal off" hint, the "payment by admin" hint
+ * (issuing role without the record permission, AUT-1602) or the actions themselves.
+ */
 export function settlementVisibility(
   canManage: boolean,
   rksvMode: string | undefined,
   invoiceStatus: string,
-): 'hidden' | 'fiscalOff' | 'actions' {
-  if (!canManage) return 'hidden'
+  canIssue = false,
+): 'hidden' | 'fiscalOff' | 'adminOnly' | 'actions' {
+  if (!canManage) return canIssue && isSettleableStatus(invoiceStatus) ? 'adminOnly' : 'hidden'
   if (rksvMode === 'OFF' || rksvMode === 'UNKNOWN') return 'fiscalOff'
   return isSettleableStatus(invoiceStatus) || invoiceStatus === 'PAID' ? 'actions' : 'hidden'
 }

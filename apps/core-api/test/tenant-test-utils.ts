@@ -624,6 +624,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.workshopBookingRequest.deleteMany({});
   await tenantPrisma.workshopAltchaChallenge.deleteMany({});
   await tenantPrisma.bay.deleteMany({});
+  await tenantPrisma.workshopKpiTarget.deleteMany({});
   await tenantPrisma.workshopOnlineBookingSettings.deleteMany({});
   await tenantPrisma.workshopAppointmentType.deleteMany({});
   await tenantPrisma.inspectionTemplateItem.deleteMany({});

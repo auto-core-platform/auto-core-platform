@@ -81,10 +81,20 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     await teardownTestApp(app);
   });
 
-  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it('refuses the bank history with 403', async () => {
-      await history(bearers[role]).expect(403);
-    });
+  it('refuses TECH the bank history with 403', async () => {
+    await history(bearers.TECH).expect(403);
+  });
+
+  it('refuses ACCOUNTING to create or delete a vendor with 403', async () => {
+    await request(app.getHttpServer())
+      .post('/api/vendors')
+      .set('Authorization', bearers.ACCOUNTING)
+      .send({ name: 'Nope' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .delete(`/api/vendors/${vendorId}`)
+      .set('Authorization', bearers.ACCOUNTING)
+      .expect(403);
   });
 
   it('refuses TECH to change the IBAN and leaves it untouched', async () => {
@@ -105,30 +115,33 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
     });
   });
 
-  describe.each(['OWNER', 'ADMIN', 'SALES'] as const)('role %s', (role) => {
-    it('stores a normalized IBAN and lists the masked change with the actor', async () => {
-      const auth = bearers[role];
-      const updated = await putBank(auth, {
-        iban: 'at61 1904 3002 3457 3201',
-        bic: 'bkauatww',
-      }).expect(200);
-      expect(updated.body).toMatchObject({ iban: IBAN, bic: 'BKAUATWW' });
+  describe.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'] as const)(
+    'role %s',
+    (role) => {
+      it('stores a normalized IBAN and lists the masked change with the actor', async () => {
+        const auth = bearers[role];
+        const updated = await putBank(auth, {
+          iban: 'at61 1904 3002 3457 3201',
+          bic: 'bkauatww',
+        }).expect(200);
+        expect(updated.body).toMatchObject({ iban: IBAN, bic: 'BKAUATWW' });
 
-      const res = await history(auth).expect(200);
-      const entry = (
-        res.body as Array<{
-          field: string;
-          newValue: string | null;
-          actorEmail: string | null;
-        }>
-      ).find((row) => row.field === 'iban' && row.newValue === IBAN_MASKED);
-      expect(entry).toBeDefined();
-      expect(entry?.actorEmail).toEqual(expect.any(String));
-      expect(JSON.stringify(res.body)).not.toContain(IBAN);
+        const res = await history(auth).expect(200);
+        const entry = (
+          res.body as Array<{
+            field: string;
+            newValue: string | null;
+            actorEmail: string | null;
+          }>
+        ).find((row) => row.field === 'iban' && row.newValue === IBAN_MASKED);
+        expect(entry).toBeDefined();
+        expect(entry?.actorEmail).toEqual(expect.any(String));
+        expect(JSON.stringify(res.body)).not.toContain(IBAN);
 
-      await putBank(auth, { iban: null, bic: null }).expect(200);
-    });
-  });
+        await putBank(auth, { iban: null, bic: null }).expect(200);
+      });
+    },
+  );
 
   it('answers 404 for the history of a vendor of no tenant', async () => {
     await request(app.getHttpServer())

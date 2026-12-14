@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
@@ -9,9 +10,11 @@ import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { formatCurrency, formatHours, formatNumber, formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
+import { KpiTargetBadge, KpiTargetMissingHint, targetValues, type KpiTargetValues } from '@/pages/reports/workshop-kpi-targets'
 
 const isoDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -62,6 +65,7 @@ function KpiMetric({
   previousValue,
   day,
   links,
+  badge,
 }: {
   label: string
   value: string
@@ -69,6 +73,7 @@ function KpiMetric({
   previousValue: string
   day: number
   links: KpiLinks
+  badge?: ReactNode
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -84,11 +89,12 @@ function KpiMetric({
           </Link>
         )}
       </p>
+      {badge}
     </div>
   )
 }
 
-function KpiMetrics({ data, previous, day, links, showRevenue }: { data: NonNullable<KpiQuery['data']>; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean }) {
+function KpiMetrics({ data, previous, day, links, showRevenue, targets }: { data: NonNullable<KpiQuery['data']>; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean; targets: KpiTargetValues }) {
   const { t } = useTranslation('workshop')
   return (
     <div className="grid grid-cols-2 gap-3 text-sm">
@@ -99,6 +105,7 @@ function KpiMetrics({ data, previous, day, links, showRevenue }: { data: NonNull
         previousValue={percentage(previous.data?.totals.utilisation_percent)}
         day={day}
         links={links}
+        badge={<KpiTargetBadge metric="utilisation" value={data.totals.utilisation_percent} target={targets.utilisation} />}
       />
       <KpiMetric
         label={t('kpi.productivity')}
@@ -107,6 +114,7 @@ function KpiMetrics({ data, previous, day, links, showRevenue }: { data: NonNull
         previousValue={percentage(previous.data?.totals.productivity_percent)}
         day={day}
         links={links}
+        badge={<KpiTargetBadge metric="productivity" value={data.totals.productivity_percent} target={targets.productivity} />}
       />
       {showRevenue ? (
         <KpiMetric
@@ -147,7 +155,7 @@ function KpiMetrics({ data, previous, day, links, showRevenue }: { data: NonNull
   )
 }
 
-function WorkshopKpiBody({ current, previous, day, links, showRevenue }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean }) {
+function WorkshopKpiBody({ current, previous, day, links, showRevenue, targets }: { current: KpiQuery; previous: KpiQuery; day: number; links: KpiLinks; showRevenue: boolean; targets: KpiTargetValues }) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -165,7 +173,7 @@ function WorkshopKpiBody({ current, previous, day, links, showRevenue }: { curre
           }}
         />
       ) : current.data ? (
-        <KpiMetrics data={current.data} previous={previous} day={day} links={links} showRevenue={showRevenue} />
+        <KpiMetrics data={current.data} previous={previous} day={day} links={links} showRevenue={showRevenue} targets={targets} />
       ) : (
         <Empty className="gap-2 p-2 md:p-2">
           <EmptyDescription>{t('kpi.empty')}</EmptyDescription>
@@ -176,7 +184,7 @@ function WorkshopKpiBody({ current, previous, day, links, showRevenue }: { curre
 }
 
 export function WorkshopKpiDashboardWidget() {
-  const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
+  const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop', 'reports'])
   const { t } = useTranslation('workshop')
   const sites = useMySites()
   const session = useAuthSession()
@@ -188,6 +196,7 @@ export function WorkshopKpiDashboardWidget() {
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
+  const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
     current: workshopKpiReportPath({ siteId, ...ranges.current, groupBy: 'mechanic' }),
     previous: workshopKpiReportPath({ siteId, ...ranges.previous, groupBy: 'mechanic' }),
@@ -203,7 +212,8 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle className="text-sm font-medium text-muted-foreground">{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} />
+        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} links={links} showRevenue={showRevenue} targets={targets} />
+        {current.data ? <KpiTargetMissingHint targets={targets} siteId={siteId} className="mt-3" /> : null}
         <Link
           to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"

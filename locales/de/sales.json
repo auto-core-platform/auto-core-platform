@@ -86,7 +86,7 @@
       "creditPartially": "Teilweise gutgeschrieben",
       "workshopOrder": "Werkstattauftrag",
       "issueInOrder": "Im Werkstattauftrag ausstellen",
-      "creditNoteGuidance": "Gutschriften können nur Inhaber oder Administratoren ausstellen.",
+      "creditNoteGuidance": "Gutschriften stellen Inhaber, Admin oder Buchhaltung aus.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",
       "downloadPdf": "PDF herunterladen",
@@ -350,7 +350,8 @@
     "saving": "Bitte warten Sie, bis der Entwurf gespeichert ist, bevor Sie die Rechnung ausstellen.",
     "autosaveError": "Ihre Änderungen konnten nicht automatisch gespeichert werden. Bitte speichern Sie erneut, bevor Sie die Rechnung ausstellen.",
     "notNumbered": "Die Rechnung wurde ohne Rechnungsnummer zurückgegeben. Bitte laden Sie die Seite neu.",
-    "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu."
+    "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.",
+    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} % fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",

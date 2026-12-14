@@ -41,7 +41,11 @@ describe('AccountingWriteGuard (AUT-2420)', () => {
     expect(() =>
       guard.canActivate(contextFor(finalize, accounting, 'POST')),
     ).toThrow(ForbiddenException);
-    expect(() =>
+  });
+
+  // AUT-1352: credit-note writes are open to ACCOUNTING
+  it('admits ACCOUNTING on a credit-note finalize', () => {
+    expect(
       guard.canActivate(
         contextFor(
           {
@@ -52,7 +56,7 @@ describe('AccountingWriteGuard (AUT-2420)', () => {
           'POST',
         ),
       ),
-    ).toThrow(ForbiddenException);
+    ).toBe(true);
   });
 
   // Scenario 2

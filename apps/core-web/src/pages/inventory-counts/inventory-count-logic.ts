@@ -37,6 +37,31 @@ export function unvaluedDifferingLines(lines: readonly InventoryCountLine[]): In
   return lines.filter((line) => (lineDifference(line) ?? 0) !== 0 && line.unitCost == null)
 }
 
+export type DifferenceTotals = { surplusValue: number; shortageValue: number; balance: number; differenceCount: number; uncounted: number }
+
+/** Surplus and shortage kept apart (value at the server's unit cost) plus balance, lines with a difference and uncounted lines. */
+export function differenceTotals(lines: readonly InventoryCountLine[]): DifferenceTotals {
+  const totals: DifferenceTotals = { surplusValue: 0, shortageValue: 0, balance: 0, differenceCount: 0, uncounted: uncountedLineCount(lines) }
+  for (const line of lines) {
+    if ((lineDifference(line) ?? 0) === 0) continue
+    totals.differenceCount += 1
+    const value = lineDifferenceValue(line) ?? 0
+    if (value > 0) totals.surplusValue += value
+    else totals.shortageValue += value
+  }
+  totals.balance = totals.surplusValue + totals.shortageValue
+  return totals
+}
+
+export type LineSort = 'default' | 'value'
+
+/** `value` puts the largest absolute difference value first (unvalued differences after, by quantity); `default` keeps the server order. */
+export function sortLines(lines: readonly InventoryCountLine[], sort: LineSort): InventoryCountLine[] {
+  if (sort === 'default') return [...lines]
+  const weight = (line: InventoryCountLine) => Math.abs(lineDifferenceValue(line) ?? 0)
+  return [...lines].sort((a, b) => weight(b) - weight(a) || Math.abs(lineDifference(b) ?? 0) - Math.abs(lineDifference(a) ?? 0))
+}
+
 /** Stock moved between opening and counting: on-hand at the count minus the quantity at opening; null when unknown or unchanged. */
 export function movedSinceOpen(line: Pick<InventoryCountLine, 'onHandAtCount' | 'expectedQtySnapshot'>): number | null {
   if (line.onHandAtCount == null || line.expectedQtySnapshot == null) return null

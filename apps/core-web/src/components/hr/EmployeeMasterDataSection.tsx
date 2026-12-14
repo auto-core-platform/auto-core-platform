@@ -18,6 +18,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatDate } from '@/lib/format/display'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 
 export const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = [
@@ -45,6 +46,8 @@ export function getLanguageLabel(code: string | null | undefined, t: TFunction<'
 type EmployeeMasterDataSectionProps = {
   employee: Employee
   canEdit: boolean
+  /** Hire date is HR data: needs HR edit access on top of `canEdit`. */
+  canEditHiredOn: boolean
   saving: boolean
   accounts: ReturnType<typeof useEmployeeAccounts>
   accountError: string | null
@@ -56,10 +59,35 @@ function languageLabel(code: string, defaultLabel: string): string {
   return code ? formatSourceLanguage(code) : defaultLabel
 }
 
+type HiredOnFieldProps = { canEdit: boolean; value: string; disabled: boolean; onChange: (value: string) => void }
+
+/** Hire date is HR data: an input with HR edit access, plain text otherwise. */
+function HiredOnField({ canEdit, value, disabled, onChange }: HiredOnFieldProps) {
+  if (!canEdit) {
+    return (
+      <p id='employee-edit-hired-on' className='flex min-h-11 items-center text-sm'>
+        {formatDate(value || null)}
+      </p>
+    )
+  }
+  return <DateField id='employee-edit-hired-on' value={value} disabled={disabled} className='h-11' onChange={onChange} />
+}
+
+function MasterSaveButton({ visible, disabled, saving }: { visible: boolean; disabled: boolean; saving: boolean }) {
+  const { t } = useTranslation('hr')
+  if (!visible) return null
+  return (
+    <Button type='submit' disabled={disabled} className='min-h-11'>
+      {saving ? t('employees.createDialog.saving') : t('employees.detailSheet.saveMaster')}
+    </Button>
+  )
+}
+
 /** Name, role, hire date, language and login account: edited as a draft, stored by one button. */
 export function EmployeeMasterDataSection({
   employee,
   canEdit,
+  canEditHiredOn,
   saving,
   accounts,
   accountError,
@@ -114,11 +142,10 @@ export function EmployeeMasterDataSection({
         </div>
         <div className='space-y-1'>
           <Label htmlFor='employee-edit-hired-on'>{t('employees.detailSheet.hireDate')}</Label>
-          <DateField
-            id='employee-edit-hired-on'
+          <HiredOnField
+            canEdit={canEditHiredOn}
             value={draft.hiredOn}
             disabled={disabled}
-            className='h-11'
             onChange={(hiredOn) => patch({ hiredOn })}
           />
         </div>
@@ -189,17 +216,13 @@ export function EmployeeMasterDataSection({
           membersLoading={accounts.isLoading}
           membersFailed={accounts.isError}
           accountLabels={accounts.labels}
-          canEdit={canEdit}
+          canEdit={canEdit && accounts.canRead}
           disabled={saving}
           error={accountError}
           onChange={(userId) => patch({ userId })}
         />
       </div>
-      {canEdit ? (
-        <Button type='submit' disabled={!dirty || !sortOrderValid || saving} className='min-h-11'>
-          {saving ? t('employees.createDialog.saving') : t('employees.detailSheet.saveMaster')}
-        </Button>
-      ) : null}
+      <MasterSaveButton visible={canEdit} disabled={!dirty || !sortOrderValid || saving} saving={saving} />
     </form>
   )
 }

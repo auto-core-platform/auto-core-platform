@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAfterDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
+import { readCreditAmountNet } from '@/lib/credit-note-net-amount'
 import { formatDateShort, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
@@ -286,11 +287,16 @@ export function CreditedLinesCard({
               const remaining = draft.remainingByItemId.get(item.originalInvoiceItemId)
               const amounts = readCreditLineAmounts(item.snapshot)
               const missing = t('placeholders.missing', { ns: 'common' })
+              const isAmountCredit = readCreditAmountNet(item.snapshot) !== undefined
               return (
                 <TableRow key={item.id}>
-                  <TableCell>{description}</TableCell>
+                  <TableCell>
+                    {isAmountCredit ? t('creditNotes.detail.priceReduction', { description }) : description}
+                  </TableCell>
                   <TableCell className="text-right">
-                    {canEditDraft ? (
+                    {isAmountCredit ? (
+                      missing
+                    ) : canEditDraft ? (
                       <CreditedQuantityInput item={item} description={description} draft={draft} />
                     ) : (
                       formatQuantity(item.quantity)

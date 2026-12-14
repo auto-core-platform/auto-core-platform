@@ -21,7 +21,7 @@ export type EntityActionConfirmRequest = {
   cancelLabel?: string
   destructive?: boolean
   /** Free-text field shown in the dialog (optional); its trimmed, non-empty value is passed to `onConfirm`. */
-  reason?: { label: string; placeholder?: string; maxLength: number }
+  reason?: { label: string; placeholder?: string; maxLength: number; required?: boolean }
   onConfirm: (reason?: string) => void
   /** A ready-made element (the estimate question of AUT-2023) shown as it is, in place of the confirm dialog. */
   element?: ReactElement
@@ -111,6 +111,7 @@ export function EntityActionConfirmHost() {
                 'max-sm:min-h-11',
                 pending.destructive && buttonVariants({ variant: 'destructive' }),
               )}
+              disabled={Boolean(pending.reason?.required) && !reason.trim()}
               onClick={handleConfirm}
             >
               {pending.confirmLabel ?? t('actions.confirm')}
