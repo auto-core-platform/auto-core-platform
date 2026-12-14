@@ -7,9 +7,9 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 
 type Role = 'ACCOUNTING' | 'ADMIN' | 'SALES';
 
-const GATED_ROUTES = ['brands', 'bays', 'hours', 'labor', 'locations'];
-// Every API the five gated tabs read on open; a role without the read permission must never request them.
-const GATED_API = /\/api\/(brands|bays|labor|workshop\/(settings|holidays)|inventory\/locations)/;
+const GATED_ROUTES = ['brands', 'employees', 'bays', 'hours', 'labor', 'locations'];
+// Every API the six gated tabs read on open; a role without the read permission must never request them.
+const GATED_API = /\/api\/(brands|employees|bays|labor|workshop\/(settings|holidays)|inventory\/locations)/;
 
 const OPENING_HOURS = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -90,7 +90,7 @@ async function openAs(page: Page, role: Role, path: string, gatedRequests?: stri
 
 
 test.describe('Settings tabs follow read and write permissions (AUT-2142)', () => {
-  test('ACCOUNTING sees none of the five tabs, requests none of their data and is sent back to the overview', async ({ page }, testInfo) => {
+  test('ACCOUNTING sees none of the six tabs, requests none of their data and is sent back to the overview', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     const gatedRequests: string[] = [];
     await openAs(page, 'ACCOUNTING', '/settings', gatedRequests);
@@ -101,6 +101,7 @@ test.describe('Settings tabs follow read and write permissions (AUT-2142)', () =
       await page.goto(`/settings/${route}`);
       await expect(page).toHaveURL(/\/settings$/);
     }
+    await expect(page.getByText(DE_SETTINGS.page.sectionRestricted).first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(gatedRequests).toEqual([]);
     expect(errors).toEqual([]);
@@ -109,6 +110,24 @@ test.describe('Settings tabs follow read and write permissions (AUT-2142)', () =
       contentType: 'image/png',
     });
   });
+
+  for (const [route, apiPath] of [
+    ['brands', '/api/brands'],
+    ['bays', '/api/bays'],
+    ['labor', '/api/labor/categories'],
+    ['locations', '/api/inventory/locations/tree'],
+  ] as const) {
+    test(`ADMIN with a 403 on the ${route} list sees no-access, not the empty list (AUT-2275)`, async ({ page }, testInfo) => {
+      await openAs(page, 'ADMIN', '/settings');
+      await page.route(AutoCorePage.apiRouteMatcher(apiPath), (r) =>
+        r.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Forbidden"}' }),
+      );
+      await page.goto(`/settings/${route}`);
+      await expect(page.getByText(DE_COMMON.access.none)).toBeVisible();
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toHaveCount(0);
+      await attach(page, testInfo, `settings-${route}-list-403-no-access-de`);
+    });
+  }
 
   test('ACCOUNTING sees why finance fields are locked and gets a reason for legal entities (AUT-1661)', async ({ page }, testInfo) => {
     await openAs(page, 'ACCOUNTING', '/settings/finance');

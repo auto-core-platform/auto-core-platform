@@ -504,6 +504,7 @@
       "sessionFetchFailed": "Sitzung konnte nicht geladen werden"
     },
     "brands": {
+      "loadFailed": "Marken konnten nicht geladen werden",
       "deleteFailed": "Marke konnte nicht gelöscht werden"
     },
     "customers": {
@@ -517,9 +518,11 @@
       "issueFailed": "Rechnung konnte nicht ausgestellt werden"
     },
     "labor": {
+      "loadCategoriesFailed": "Arbeitskategorien konnten nicht geladen werden",
       "deleteCategoryFailed": "Arbeitskategorie konnte nicht gelöscht werden"
     },
     "locations": {
+      "loadFailed": "Lagerorte konnten nicht geladen werden",
       "createFailed": "Lagerort konnte nicht erstellt werden",
       "deleteFailed": "Lagerort konnte nicht gelöscht werden",
       "updateFailed": "Lagerort konnte nicht gespeichert werden"
