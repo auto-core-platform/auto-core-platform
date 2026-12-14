@@ -170,7 +170,7 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
 
     await page.getByTestId('approve-group-order-1').click()
 
-    await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText(DE_AGENT.approvals.batch.reasonStale)
+    await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText(DE_AGENT.approvals.reasons.AGENT_PROPOSAL_TARGET_CHANGED)
     await expect(page.getByTestId(`proposal-card-${PART.id}`)).toBeVisible()
     await expect(page.getByTestId(`approve-btn-${PART.id}`)).toBeEnabled()
     await expect(page.getByTestId(`reject-btn-${PART.id}`)).toBeEnabled()

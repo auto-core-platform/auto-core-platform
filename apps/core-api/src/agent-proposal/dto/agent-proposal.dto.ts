@@ -122,6 +122,12 @@ export class BatchApplyAgentProposalResultDto {
   @ApiPropertyOptional({ type: String })
   error?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Stable code of the failure when it is a known one.',
+  })
+  error_code?: string;
+
   @ApiPropertyOptional({ type: Object })
   proposal?: object;
 }
@@ -229,6 +235,12 @@ export class AgentProposalWorkshopOrderSummaryDto {
       'False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site.',
   })
   in_active_site!: boolean;
+
+  @ApiProperty({
+    description:
+      'True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected.',
+  })
+  is_locked!: boolean;
 }
 
 export class AgentProposalResponseDto {
@@ -298,6 +310,14 @@ export class AgentProposalResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   reason!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it.',
+  })
+  reason_code!: string | null;
 
   @ApiProperty()
   expires_at!: string;
