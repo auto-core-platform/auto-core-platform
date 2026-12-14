@@ -91,7 +91,7 @@ for (const { width, height } of VIEWPORTS) {
         { id: "wh-1", code: "WH-1", name: "Teilelager", type: "warehouse" },
         { id: "wh-2", code: "WH-2", name: "Reifenhotel", type: "warehouse" },
       ]);
-      await expect(dialog.getByText(D.warehouse)).toHaveClass(/after:content/);
+      await expect(dialog.locator("label[for=receive-warehouse]")).toHaveClass(/after:content/);
       await expect(dialog.getByRole("combobox")).toHaveAttribute("aria-required", "true");
       await dialog.getByRole("spinbutton").first().fill("1");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
