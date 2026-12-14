@@ -21,9 +21,11 @@ const OVERDUE: PlannerBooking = {
   bayId: BAY.id,
   status: 'IN_PROGRESS',
   occupancyKind: 'OVERDUE_ON_FLOOR',
-  scheduledStartAt: '2026-08-14T07:00:00.000Z',
+  // As the backend sends it: the card starts at today's opening, the stored window is in plannedStartAt / overdueSince.
+  scheduledStartAt: `${MONDAY}T06:00:00.000Z`,
   scheduledEndAt: `${MONDAY}T15:00:00.000Z`,
   overdueSince: '2026-08-14T09:00:00.000Z',
+  plannedStartAt: '2026-08-14T07:00:00.000Z',
   customer: { id: 'cust-1', displayName: 'Susi Sorglos' },
   vehicle: { id: 'veh-1', make: 'Audi', model: 'A4', year: 2020, plate: 'W-0053A' },
 } as PlannerBooking

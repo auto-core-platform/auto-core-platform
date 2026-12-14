@@ -26,3 +26,13 @@ export function hasExtendTrigger(booking: Pick<PlannerBooking, 'occupancyKind' |
 export function extendBaseIso(booking: Pick<PlannerBooking, 'occupancyKind' | 'scheduledEndAt'>, now: Date = new Date()): string {
   return booking.occupancyKind === 'OVERDUE_ON_FLOOR' ? now.toISOString() : booking.scheduledEndAt
 }
+
+/** The stored planned window of a booking: an overdue order's card window is synthetic, so its real start and end are used. */
+export function storedWindow(
+  booking: Pick<PlannerBooking, 'occupancyKind' | 'scheduledStartAt' | 'scheduledEndAt' | 'overdueSince' | 'plannedStartAt'>,
+): { startIso: string; endIso: string } {
+  if (booking.occupancyKind === 'OVERDUE_ON_FLOOR' && booking.plannedStartAt && booking.overdueSince) {
+    return { startIso: booking.plannedStartAt, endIso: booking.overdueSince }
+  }
+  return { startIso: booking.scheduledStartAt, endIso: booking.scheduledEndAt }
+}

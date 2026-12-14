@@ -114,6 +114,7 @@ function bookingForOrder(
       return [
         toPlannerBooking(order, 'OVERDUE_ON_FLOOR', occupancy.window, {
           overdueSince: occupancy.overdueSince.toISOString(),
+          plannedStartAt: order.scheduled_start_at.toISOString(),
         }),
       ];
     }
@@ -134,7 +135,7 @@ function toPlannerBooking(
   order: BookableOrder,
   occupancyKind: PlannerBookingDto['occupancyKind'],
   span: TimeWindow,
-  extra: Pick<PlannerBookingDto, 'overdueSince'> = {},
+  extra: Pick<PlannerBookingDto, 'overdueSince' | 'plannedStartAt'> = {},
 ): PlannerBookingDto {
   return {
     orderId: order.id,

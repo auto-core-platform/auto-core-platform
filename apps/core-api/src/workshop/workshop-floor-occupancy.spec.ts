@@ -137,6 +137,7 @@ describe('AUT-2409 floor occupancy', () => {
         bayId: 'bay-2',
         occupancyKind: 'OVERDUE_ON_FLOOR',
         overdueSince: '2026-12-08T10:00:00.000Z',
+        plannedStartAt: order.scheduled_start_at?.toISOString(),
         scheduledEndAt: TODAY_WINDOW.end.toISOString(),
       });
 

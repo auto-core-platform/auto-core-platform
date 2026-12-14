@@ -164,6 +164,12 @@ export class PlannerBookingDto {
   })
   overdueSince?: string;
 
+  @ApiPropertyOptional({
+    description:
+      "Stored planned start of an OVERDUE_ON_FLOOR order (the card start may be today's opening); extending the end must send this start.",
+  })
+  plannedStartAt?: string;
+
   @ApiProperty()
   bayId!: string;
 
