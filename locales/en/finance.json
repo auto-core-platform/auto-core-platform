@@ -320,6 +320,7 @@
   "settlement": {
     "title": "Settlement",
     "fiscalOff": "Payment can't be recorded (fiscal off)",
+    "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
     "fiscalOffSettings": "Enable fiscalisation",
     "outstanding": "Outstanding: {{amount}}",

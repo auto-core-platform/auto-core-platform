@@ -320,6 +320,7 @@
   "settlement": {
     "title": "Abrechnung",
     "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
+    "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
     "fiscalOffSettings": "Fiskalisierung aktivieren",
     "outstanding": "Offen: {{amount}}",

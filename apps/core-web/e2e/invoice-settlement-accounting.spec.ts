@@ -116,12 +116,14 @@ test.describe('Invoice settlement as ACCOUNTING (AUT-1603)', () => {
 
 test.describe('Invoice settlement as SALES (AUT-1353)', () => {
   for (const width of [1280, 375]) {
-    test(`WHEN SALES opens an invoice at ${width}px THEN no settlement request is sent and there are no errors`, async ({ page }, testInfo) => {
-      const { errors, settlementRequests } = await openInvoice(page, 'SALES', ['invoice.read', 'customer.read', 'credit_note.read'], width)
+    test(`WHEN SALES opens an invoice at ${width}px THEN no settlement request is sent, the payment hint shows and there are no errors (AUT-1602)`, async ({ page }, testInfo) => {
+      const { errors, settlementRequests } = await openInvoice(page, 'SALES', ['invoice.read', 'invoice.issue', 'customer.read', 'credit_note.read'], width)
       await page.waitForLoadState('networkidle')
 
       expect(settlementRequests).toEqual([])
       await expect(page.getByText('Offen: € 80,00')).toHaveCount(0)
+      await expect(page.getByText('Zahlung durch Kassa/Admin')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Abrechnung erfassen' })).toHaveCount(0)
       expect(errors, 'console errors and failed API responses').toEqual([])
 
       await testInfo.attach(`aut-1353-sales-no-settlement-request-de-${width}`, {

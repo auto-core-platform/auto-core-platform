@@ -189,6 +189,15 @@ function SettlementFiscalOffNotice({ canOpenSettings }: { canOpenSettings: boole
   )
 }
 
+function SettlementAdminOnlyNotice() {
+  const { t } = useTranslation('finance')
+  return (
+    <p className="max-w-sm text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:text-left">
+      {t('settlement.adminOnly')}
+    </p>
+  )
+}
+
 type SettlementUiState = ReturnType<typeof settlementState>
 
 type InvoiceSettlementActionsBodyProps = {
@@ -266,8 +275,14 @@ function InvoiceSettlementActionsLoaded({
     data?.outstanding,
   )
 
-  const visibility = settlementVisibility(can(access, 'invoice.settlement.record'), rksvMode, invoiceStatus)
+  const visibility = settlementVisibility(
+    can(access, 'invoice.settlement.record'),
+    rksvMode,
+    invoiceStatus,
+    can(access, 'invoice.issue'),
+  )
   if (visibility === 'hidden') return null
+  if (visibility === 'adminOnly') return <SettlementAdminOnlyNotice />
   if (visibility === 'fiscalOff') return <SettlementFiscalOffNotice canOpenSettings={can(access, 'member.update')} />
 
   return (
