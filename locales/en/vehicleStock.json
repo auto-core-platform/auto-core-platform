@@ -256,6 +256,7 @@
     "subtitleMargin": "Margin scheme",
     "subtitleFallback": "Sell a used stock vehicle on the margin scheme.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
+    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Invoice {{number}}",
     "openInvoice": "Open invoice",
     "saveStatus": {

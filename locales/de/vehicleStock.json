@@ -256,6 +256,7 @@
     "subtitleMargin": "Differenzbesteuerung",
     "subtitleFallback": "Gebrauchtwagen im Bestand auf Margenbesteuerung verkaufen.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
+    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Rechnung {{number}}",
     "openInvoice": "Rechnung öffnen",
     "saveStatus": {
