@@ -364,7 +364,11 @@ function SuggestionCard({
   const assessment = assessBankSuggestion(suggestion, referenceText)
   const otherInvoice =
     assessment.hasReferenceConflict && !isCombined
-      ? findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber)
+      ? findOtherInvoiceNumber(
+          referenceText,
+          suggestion.invoiceNumber,
+          suggestion.reasons.some((reason) => reason.code === 'INVOICE_NO_IN_REFERENCE'),
+        )
       : null
 
   return (

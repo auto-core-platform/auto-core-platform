@@ -480,7 +480,11 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     const splitSuggestions = [
       bankSuggestionFixture('inv-6', 'RE-2026-0006', '204.00'),
       bankSuggestionFixture('inv-8', 'RE-2026-0008', '47.40'),
-      bankSuggestionFixture('inv-4', 'RE-2026-0004', '90.00'),
+      // Not named in the reference: the backend sets no INVOICE_NO_IN_REFERENCE reason for it.
+      {
+        ...bankSuggestionFixture('inv-4', 'RE-2026-0004', '90.00'),
+        reasons: [{ code: 'NAME_SIMILAR', value: 'Max Mustermann' }],
+      },
     ]
     const confirmCalls = () =>
       mockFetchWithAuth.mock.calls.filter(
