@@ -12,6 +12,7 @@ import { CapabilityGate } from '@/components/CapabilityGate'
 import { LightDocumentRoute } from '@/components/theme/LightDocumentRoute'
 import { useAuthSession } from '@/api/auth-session'
 import { AccessLoadFailed } from '@/access/AccessLoadFailed'
+import { NoAccessState } from '@/access/NoAccessState'
 import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
@@ -33,8 +34,8 @@ function BankReconciliationGate({ fallback, children }: { fallback: React.ReactN
   if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const session = sessionQuery.data
-  const allowed = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')
-  return allowed ? <>{children}</> : <>{fallback}</>
+  if (session?.bankReconciliationEnabled !== true) return <>{fallback}</>
+  return can(access, 'bank_reconciliation.read') ? <>{children}</> : <NoAccessState />
 }
 
 function OnlineBookingRequestsGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {

@@ -27,10 +27,8 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  assertTenantAdmin,
-  resolveCurrentUser,
-} from '../site/site.authorization.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
+import { assertBankReconciliationRole } from './bank-access.js';
 import {
   bankTransactionSearchWhere,
   bookingDateWhere,
@@ -260,7 +258,7 @@ export class BankReconciliationService {
   async importStatement(
     file: Express.Multer.File | undefined,
   ): Promise<BankStatementImportResponseDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     if (!file?.buffer || file.buffer.length === 0) {
       throw bankStatementEmpty();
@@ -390,7 +388,7 @@ export class BankReconciliationService {
   }
 
   async listTransactions(query: ListBankTransactionsQueryDto) {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = (await this.siteContext.findSiteId()) ?? '';
     const limit = Math.min(
@@ -441,7 +439,7 @@ export class BankReconciliationService {
   async transactionSummary(
     query: BankTransactionFilterQueryDto,
   ): Promise<BankTransactionSummaryDto> {
-    assertTenantAdmin(this.tenantContext);
+    assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const openWhere = this.listWhere(
       tenantId,

@@ -10,7 +10,7 @@ import deCommon from '../../../../locales/de/common.json'
 registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
-  role: null as 'ADMIN' | 'OWNER' | 'SALES' | null,
+  role: null as 'ADMIN' | 'OWNER' | 'SALES' | 'ACCOUNTING' | null,
   accessReady: true,
   sessionQuery: {
     data: undefined as Partial<AuthSession> | undefined,
@@ -72,12 +72,9 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
     expect(screen.queryByText('BankReconciliationPage')).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['flag is off', { bankReconciliationEnabled: false }, 'ADMIN' as const],
-    ['role lacks bank_reconciliation.read', { bankReconciliationEnabled: true }, 'SALES' as const],
-  ])('shows 404 on /finance/bank-reconciliation when session is settled and %s', (_case, session, role) => {
-    mocks.sessionQuery = { data: session, isPending: false, isLoading: false }
-    mocks.role = role
+  it('shows 404 on /finance/bank-reconciliation when the flag is off', () => {
+    mocks.sessionQuery = { data: { bankReconciliationEnabled: false }, isPending: false, isLoading: false }
+    mocks.role = 'ADMIN'
 
     renderRoute('/finance/bank-reconciliation')
 
@@ -85,7 +82,18 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
     expect(screen.queryByText('BankReconciliationPage')).not.toBeInTheDocument()
   })
 
-  it.each(['ADMIN' as const, 'OWNER' as const])(
+  it('shows the no-access state, not 404, when the flag is on but the role lacks bank_reconciliation.read', () => {
+    mocks.sessionQuery = { data: { bankReconciliationEnabled: true }, isPending: false, isLoading: false }
+    mocks.role = 'SALES'
+
+    renderRoute('/finance/bank-reconciliation')
+
+    expect(screen.getByText(deCommon.access.none)).toBeInTheDocument()
+    expect(screen.queryByText('Seite nicht gefunden')).not.toBeInTheDocument()
+    expect(screen.queryByText('BankReconciliationPage')).not.toBeInTheDocument()
+  })
+
+  it.each(['ADMIN' as const, 'OWNER' as const, 'ACCOUNTING' as const])(
     'renders BankReconciliationPage when session is settled, flag is on, and role is %s',
     async (role) => {
       mocks.role = role
