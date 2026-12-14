@@ -429,7 +429,7 @@
       "otherBrandNoVendor": "No vendor for {{brand}}",
       "partsGroup": "Parts",
       "unitCostLabel": "Cost {{price}}",
-      "unitCostMissing": "No cost",
+      "unitCostMissing": "Cost missing",
       "qtyPlaceholder": "Qty",
       "addButton": "+ Add",
       "quickAddLabel": "Add item",
@@ -463,7 +463,6 @@
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",
-        "unitCostMissing": "No purchase cost on file",
         "cannotReduceBelowReceived": "Cannot reduce quantity below {{received}} already received",
         "itemDeleted": "Item deleted",
         "deleteItemFailed": "Failed to delete item",
@@ -475,6 +474,8 @@
         "receiveFailed": "Failed to receive goods"
       },
       "receiveDialog": {
+        "missingCost_one": "{{count}} line without cost – stock stays unvalued",
+        "missingCost_other": "{{count}} lines without cost – stock stays unvalued",
         "title": "Receive goods for {{orderNumber}}",
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
@@ -513,6 +514,8 @@
         "recipient": "Recipient (e-mail)",
         "preview": "View PDF",
         "submit": "Send",
+        "missingCost_one": "{{count}} line without cost – price missing on the document",
+        "missingCost_other": "{{count}} lines without cost – price missing on the document",
         "markOnly": "Only mark as sent",
         "previewFailed": "PDF could not be generated",
         "sent": "Order sent to {{email}}",
@@ -626,7 +629,7 @@
       },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
-      "unitCostRequired": "Enter the purchase cost for manually added lines",
+      "unitCostRequired": "Enter the purchase cost for the marked lines",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
       "ofDelivered": "of {{max}}",
       "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
@@ -962,38 +965,12 @@
   },
   "purchaseInvoices": {
     "create": {
-      "title": "Create purchase invoice",
-      "vendor": "Vendor",
-      "vendorInvNumber": "Vendor inv #",
-      "vendorInvPlaceholder": "VND-2026-…",
-      "invoiceDate": "Invoice date",
-      "dueDate": "Due date",
-      "unbilledAvailable_one": "{{count}} unbilled receipt available for this vendor",
-      "unbilledAvailable_other": "{{count}} unbilled receipts available for this vendor",
-      "importUnbilled": "Import unbilled receipts",
-      "linkedToPo": "Linked to PO",
-      "noLines": "No lines added. Import receipts or add manually.",
-      "subtotal": "Subtotal: {{amount}}",
-      "changeVendorConfirm": "Changing vendor will clear existing lines. Continue?",
-      "toast": {
-        "vendorRequired": "Vendor is required",
-        "vendorInvRequired": "Vendor invoice number is required",
-        "atLeastOneLine": "Add at least one line",
-        "created": "Purchase invoice created",
-        "createFailed": "Failed to create invoice",
-        "duplicatesSkipped_one": "{{count}} receipt line was already present and was not added again",
-        "duplicatesSkipped_other": "{{count}} receipt lines were already present and were not added again"
-      },
       "removeLineAria": "Remove line {{index}}"
     },
     "vendorCombobox": {
       "placeholder": "Select vendor…",
       "searchPlaceholder": "Search vendor…",
       "empty": "No vendor found."
-    },
-    "unbilledModal": {
-      "title": "Import unbilled receipts",
-      "addSelected": "Add selected to bill"
     }
   },
   "bankReconciliation": {

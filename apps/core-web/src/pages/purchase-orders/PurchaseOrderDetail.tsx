@@ -37,6 +37,7 @@ import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./rece
 import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
+import { MissingCostNotice } from "./MissingCostNotice";
 import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -303,7 +304,7 @@ function ReceiveGoodsDialog({
             action: {
               label: t("purchaseOrders.detail.toast.createBill"),
               onClick: () =>
-                navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`),
+                navigate(`/purchase-bills/new?vendorId=${po.vendor_id}&poId=${po.id}`),
             },
           });
           onOpenChange(false);
@@ -411,6 +412,8 @@ function ReceiveGoodsDialog({
         </div>
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}
+
+        <MissingCostNotice items={po.items} context="receive" />
 
         <ReceiveDocumentFields
           values={receiveDocument.values}

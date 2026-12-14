@@ -1270,6 +1270,8 @@
     "soldHours": "Billed hours",
     "closedOrders": "Billed orders",
     "previousMonth": "(prev. month 1–{{day}}: {{value}})",
+    "asOfYesterday": "As of yesterday ({{date}})",
+    "asOfToday": "As of today, {{time}}",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
@@ -2944,6 +2946,11 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "codeSpamHint": "No email? Check your spam folder.",
+    "resendCode": "Resend code",
+    "resending": "Sending …",
+    "resendDone": "New code sent.",
+    "changeEmail": "Change email address",
     "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",

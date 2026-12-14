@@ -39,11 +39,15 @@ import {
 import type { BillLine, StagedBillItem } from '../types'
 import { computeDueDate, computeSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
+import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
+import { usePresetReceipt } from './usePresetReceipt'
 
 export type PurchaseBillFormProps = {
   initialData?: PurchaseInvoice
   /** Vendor preselected on a new bill (e.g. from the vendor detail page). */
   initialVendorId?: string
+  /** Purchase order whose open receipts are preselected on a new bill. */
+  initialReceiptId?: string
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
 }
@@ -156,7 +160,7 @@ export function addReceiptLines(
     purchaseOrderItemId: string
     catalogItemName: string
     quantityPending: number
-    lastUnitCost: number
+    lastUnitCost: number | null
     unit: string
   }>,
   taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
@@ -172,8 +176,9 @@ export function addReceiptLines(
       purchaseOrderItemId: item.purchaseOrderItemId,
       description: item.catalogItemName,
       quantity: item.quantityPending,
-      unitCost: item.lastUnitCost,
-      orderUnitCost: item.lastUnitCost,
+      // Unpriced order line: price must be typed in (field stays empty), no price check against it.
+      unitCost: item.lastUnitCost ?? 0,
+      orderUnitCost: item.lastUnitCost ?? undefined,
       ...taxDefaults,
       maxQuantity: item.quantityPending,
     }))
@@ -353,6 +358,8 @@ export async function executeCreatePurchaseBillDraft(params: {
   lines: BillLine[]
   vendorTerms?: VendorPaymentTerms | null
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
+  /** Original document staged on the new-bill form; uploaded right after the draft exists. */
+  documentFile?: File | null
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
@@ -373,6 +380,11 @@ export async function executeCreatePurchaseBillDraft(params: {
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
+    if (params.documentFile) {
+      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFile).catch(() =>
+        toast.error(i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' })),
+      )
+    }
     params.onSuccess(result)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.createFailed', { ns: 'finance' }), {
@@ -508,7 +520,7 @@ export function usePurchaseBillLines(params: {
     purchaseOrderItemId: string
     catalogItemName: string
     quantityPending: number
-    lastUnitCost: number
+    lastUnitCost: number | null
     unit: string
   }>
   stagedItem: StagedBillItem | null
@@ -660,7 +672,7 @@ export function useBillPaymentTerms(params: {
   }
 }
 
-export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, onCancel }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
   const [vendorId, setVendorId] = useState(() => resolveInitialVendorId(initialData?.vendor_id, initialVendorId))
@@ -676,6 +688,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
   // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
+  const [documentFile, setDocumentFile] = useState<File | null>(null)
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
 
@@ -750,6 +763,14 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     deleteLineMutation,
   })
 
+  usePresetReceipt({
+    receiptId: initialReceiptId,
+    isEdit,
+    isAvailable: vendorData.receiptSummaries.some((receipt) => receipt.id === initialReceiptId),
+    applyReceipt: (id) => linesManager.toggleReceiptSelection(id, true),
+    lines: linesManager.lines,
+  })
+
   const freeTextCandidate = getFreeTextCandidate({
     searchQuery: quickEntry.searchQuery,
     debouncedSearchQuery: quickEntry.debouncedSearchQuery,
@@ -793,6 +814,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
       lines: linesManager.lines,
       vendorTerms: vendorData.selectedVendor,
       createMutation,
+      documentFile,
       onSuccess,
       setIsCreating,
     })
@@ -842,6 +864,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     setDueDate,
     documentTotal,
     setDocumentTotal,
+    documentFile,
+    setDocumentFile,
     totalDifference,
     receiptFilter,
     setReceiptFilter,
@@ -857,6 +881,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     showSuggestions: quickEntry.showSuggestions,
     setShowSuggestions: quickEntry.setShowSuggestions,
     isUnbilledLoading: vendorData.isUnbilledLoading,
+    isInventoryFetching: vendorData.isInventoryFetching,
     filteredInventory: vendorData.filteredInventory,
     otherInventory: vendorData.otherInventory,
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,

@@ -167,6 +167,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Public online booking by site slug. Email code, idempotency key, per-IP throttle, generic 404 when off.',
   ),
+  'OnlineBookingPublicController.resendCode': classified(
+    'public',
+    'Public online booking by site slug. New email code for an unverified request, 60 s and 3x limit, per-IP throttle, generic 404 when off.',
+  ),
   'PublicCustomerConsentUnsubscribeController.unsubscribe': classified(
     'public',
     'Customer unsubscribe by signed token. Throttled.',

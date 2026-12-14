@@ -212,6 +212,11 @@ export class WorkshopKpiReportMetaDto {
       'Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.',
   })
   effective_to!: string;
+  @ApiProperty({
+    description:
+      'Site-local "now" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. Approximation: the elapsed share of the start-to-end span scales net hours, breaks and leave are spread evenly.',
+  })
+  effective_at!: string;
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
   @ApiPropertyOptional({ enum: ['range', 'week', 'month'] }) period?: string;
