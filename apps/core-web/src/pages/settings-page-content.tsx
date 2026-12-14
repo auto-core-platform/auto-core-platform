@@ -1,4 +1,5 @@
 import * as React from "react"
+import { SettingsForbiddenGuard } from "@/components/settings/SettingsForbiddenGuard"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
@@ -280,20 +281,22 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     ),
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
-    "brands": () => <BrandsSection />,
+    "brands": () => <SettingsForbiddenGuard><BrandsSection /></SettingsForbiddenGuard>,
     "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
     "sites": () => <SitesSettingsTab />,
-    "locations": () => <StorageLocationsTab />,
+    "locations": () => <SettingsForbiddenGuard><StorageLocationsTab /></SettingsForbiddenGuard>,
     "employees": () => <EmployeeSettingsTab />,
-    "bays": () => <BaySettingsTab />,
+    "bays": () => <SettingsForbiddenGuard><BaySettingsTab /></SettingsForbiddenGuard>,
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
-      <div className="space-y-8">
-        <LaborCategoriesSection />
-        <LaborOperationsSection />
-        <LaborPriceGroupsSection />
-        <LaborPackagesSection />
-      </div>
+      <SettingsForbiddenGuard>
+        <div className="space-y-8">
+          <LaborCategoriesSection />
+          <LaborOperationsSection />
+          <LaborPriceGroupsSection />
+          <LaborPackagesSection />
+        </div>
+      </SettingsForbiddenGuard>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
     "margin-rules": () => <MarginRulesTab />,

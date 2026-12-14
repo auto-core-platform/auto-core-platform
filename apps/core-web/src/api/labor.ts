@@ -61,7 +61,7 @@ export function useLaborCategories() {
     queryKey: laborKeys.categories(),
     queryFn: async () => {
       const res = await fetchWithAuth(`${LABOR_API}/categories`)
-      if (!res.ok) throw new Error('Failed to fetch labor categories')
+      if (!res.ok) await throwHttpError(res, 'Failed to fetch labor categories')
       return res.json()
     },
   })

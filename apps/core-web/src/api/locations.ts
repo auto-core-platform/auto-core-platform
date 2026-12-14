@@ -35,7 +35,7 @@ export function useLocationTree(options?: { includeInactive?: boolean }) {
         queryKey: locationKeys.tree(includeInactive),
         queryFn: async () => {
             const response = await fetchWithAuth(`/api/inventory/locations/tree${includeInactive ? '?includeInactive=true' : ''}`)
-            if (!response.ok) throw new Error('Failed to fetch location tree')
+            if (!response.ok) await throwHttpError(response, 'Failed to fetch location tree')
             return response.json()
         },
     })

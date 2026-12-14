@@ -116,7 +116,6 @@
   },
   "employees": {
     "movedHint": "Mitarbeiter pflegst du unter Personal.",
-    "movedHintNoAccess": "Mitarbeiter werden unter Personal gepflegt.",
     "openHr": "Zu Personal"
   },
   "finance": {
