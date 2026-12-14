@@ -141,6 +141,10 @@ DECLARE
   run_full BOOLEAN := TRUE;
   now_utc TIMESTAMP := date_trunc('milliseconds', clock_timestamp() AT TIME ZONE 'UTC');
 BEGIN
+  -- An upsert fires BEFORE INSERT for the proposed row even when the row exists; the real run is the UPDATE firing.
+  IF TG_OP = 'INSERT' AND EXISTS (SELECT 1 FROM "audit_integrity_checks" WHERE "tenant_id" = NEW."tenant_id") THEN
+    RETURN NEW;
+  END IF;
   PERFORM audit_logs_chain_pending(NEW."tenant_id");
   IF TG_OP = 'UPDATE' THEN
     prev_full := OLD."full_checked_at";

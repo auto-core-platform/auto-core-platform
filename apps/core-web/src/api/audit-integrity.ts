@@ -45,6 +45,7 @@ export function useAuditIntegrity() {
   return {
     data: stored,
     isLoading: query.isLoading || run.isPending,
-    isError: query.isError || run.isError,
+    // A failed background run keeps showing the stored result.
+    isError: query.isError || (run.isError && !stored),
   }
 }

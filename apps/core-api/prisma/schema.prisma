@@ -1955,7 +1955,7 @@ model AuditLog {
   changed_fields  Json?
   redacted_fields Json?
   occurred_at     DateTime       @default(now())
-  /// AUT-2197 per-tenant hash chain, set by the audit_logs_chain_insert trigger (never by the app).
+  /// AUT-2197 per-tenant hash chain, set by the integrity job audit_logs_chain_pending (never by the app).
   chain_index     Int?
   prev_hash       String?
   hash            String?
@@ -1967,7 +1967,7 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-/// AUT-2197 last integrity check per tenant; a database trigger runs audit_logs_verify_chain on every write and fills the result.
+/// AUT-2197 last integrity check per tenant; the trigger on each write chains pending audit rows and verifies incrementally from the stored head (audit_logs_verify_chain).
 model AuditIntegrityCheck {
   tenant_id          String   @id
   tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)

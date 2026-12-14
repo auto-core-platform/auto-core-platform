@@ -578,6 +578,37 @@ describe('Audit Tracing and Governance (e2e)', () => {
       expect(other.body.status).toBe('OK');
     });
 
+    it('verifies incrementally: a later check does not re-walk entries verified before, a due full check does', async () => {
+      const fresh = await createTestTenant(prisma, 'audit-integrity-incr');
+      const header = `Bearer ${createTestAuthToken(authService, fresh)}`;
+      try {
+        await seedEntries(header, 2);
+        await runCheck(header);
+        const rows = await createTenantAwarePrisma(
+          prisma,
+          fresh.tenantId,
+        ).auditLog.findMany({
+          where: { tenant_id: fresh.tenantId },
+          orderBy: { chain_index: 'asc' },
+        });
+        const verified = rows[0];
+        if (!verified) throw new Error('expected a verified entry');
+        await tamperEntry(fresh.tenantId, verified.id);
+
+        const incremental = await runCheck(header);
+        expect(incremental.body.status).toBe('OK');
+
+        await forceFullCheckDue(fresh.tenantId);
+        const full = await runCheck(header);
+        expect(full.body).toMatchObject({
+          status: 'BROKEN',
+          firstBrokenIndex: verified.chain_index,
+        });
+      } finally {
+        await cleanupTestTenantGraph(prisma, fresh.tenantId);
+      }
+    });
+
     it('lets a Serializable transaction commit while another audited write of the tenant commits meanwhile', async () => {
       const raw = (n: string) =>
         prisma.$executeRaw`INSERT INTO audit_logs (id, tenant_id, entity_type, entity_id, action, actor_type)
