@@ -106,6 +106,18 @@ describe('PublicEstimateApprovalPage', () => {
     expect(document.body.textContent).toMatch(/-\s*€\s*0,01/)
   })
 
+  it('shows the rounding row in NET display too, so net + VAT + rounding = gross', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      document: { ...VIEW.document, price_display: 'NET_WITH_VAT' },
+      totals: { ...VIEW.totals, total_net: '225.36', total_tax: '45.07', total_gross: '270.42', rounding_amount: '-0.01' },
+    } as PublicEstimateView)
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+    expect(screen.getByText('Rundung')).toBeTruthy()
+    expect(document.body.textContent).toMatch(/-\s*€\s*0,01/)
+  })
+
   it('shows no rounding row without a rounding amount', async () => {
     await renderLoaded()
     expect(screen.queryByText('Rundung')).toBeNull()

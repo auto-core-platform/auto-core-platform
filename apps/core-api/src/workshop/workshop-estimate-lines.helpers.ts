@@ -11,6 +11,7 @@ import {
 import { PACKAGE_TEXT_ITEM_NO } from '../labor/package/labor-package-expand.js';
 import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import {
+  halfUpTax,
   moneyString,
   quantityString,
   toMoney,
@@ -163,29 +164,77 @@ export function buildWorkshopEstimateLines(
   });
 }
 
+/** What an approved baseline needs to be compared with the order now. */
+export type EstimateBaseline = {
+  lines: ReadonlyArray<{ source_line_id: string }>;
+  totals: { document_amounts?: boolean };
+};
+
 /**
- * The lines of the order now, to compare with an approved baseline. A baseline from before the shop supplies line
- * existed (ADR-0025: sent versions stay unchanged) has none, so the surcharge is left out then: like with like,
- * otherwise every approved estimate of such a tenant would look as if it had new work.
+ * The order now, priced the way the approved baseline was priced, so an unchanged order compares equal (like with
+ * like, ADR-0025: sent versions stay unchanged):
+ * - A baseline from before AUT-2528 (no `document_amounts` marker) was priced as the sum of net + per-line VAT, no
+ *   gross price, no shop supplies; its stored notice amounts use that sum too.
+ * - A newer baseline uses the shared calculation; shop supplies are added only when the baseline has that line.
  */
-export function buildWorkshopEstimateLinesForBaseline(
+export function buildCurrentEstimateForBaseline(
   sources: EstimateSourceLine[],
-  baselineLines: ReadonlyArray<{ source_line_id: string }>,
+  baseline: EstimateBaseline,
   shopSupplies: ShopSuppliesSettings | null,
-): WorkshopEstimateLine[] {
-  return buildWorkshopEstimateLines(
+): { lines: WorkshopEstimateLine[]; totalGross: string } {
+  if (!baseline.totals.document_amounts) {
+    const lines = sources.map((line) => ({
+      ...line,
+      gross_unit_price: null,
+    }));
+    const legacyLines = legacyEstimateLines(lines);
+    return {
+      lines: legacyLines,
+      totalGross: moneyString(
+        legacyLines.reduce(
+          (sum, line) => sum.add(line.gross),
+          new Prisma.Decimal(0),
+        ),
+      ),
+    };
+  }
+  const lines = buildWorkshopEstimateLines(
     sources,
     undefined,
-    baselineHasShopSupplies(baselineLines) ? shopSupplies : null,
+    baseline.lines.some(
+      (line) => line.source_line_id === ESTIMATE_SHOP_SUPPLIES_LINE_ID,
+    )
+      ? shopSupplies
+      : null,
   );
+  return {
+    lines,
+    totalGross: buildWorkshopEstimateTotals(lines).total_gross,
+  };
 }
 
-export function baselineHasShopSupplies(
-  baselineLines: ReadonlyArray<{ source_line_id: string }>,
-): boolean {
-  return baselineLines.some(
-    (line) => line.source_line_id === ESTIMATE_SHOP_SUPPLIES_LINE_ID,
-  );
+/** The pre-AUT-2528 line calculation: net = quantity × unit price, VAT half-up per line. */
+function legacyEstimateLines(
+  sources: EstimateSourceLine[],
+): WorkshopEstimateLine[] {
+  return sources.map((line) => {
+    const quantity = toMoney(line.quantity);
+    const unitPrice = toMoney(line.unit_price);
+    const net = quantity.mul(unitPrice);
+    const tax = halfUpTax(net, DEFAULT_VAT_RATE);
+    return {
+      source_line_id: line.id,
+      type: line.type,
+      item_no: line.item_no,
+      description: line.description,
+      quantity: quantityString(quantity),
+      unit_price: moneyString(unitPrice),
+      tax_rate: moneyString(DEFAULT_VAT_RATE),
+      net: moneyString(net),
+      tax: moneyString(tax),
+      gross: moneyString(net.add(tax)),
+    };
+  });
 }
 
 function isPackageTextLine(line: EstimateSourceLine): boolean {

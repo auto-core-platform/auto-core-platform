@@ -502,8 +502,15 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
   const baseline = (
     lines: Array<{ source_line_id: string }>,
     total: string,
+    documentAmounts = true,
   ) => ({
-    snapshot: { totals: { total_gross: total }, lines },
+    snapshot: {
+      totals: {
+        total_gross: total,
+        ...(documentAmounts ? { document_amounts: true } : {}),
+      },
+      lines,
+    },
   });
 
   it('adds no warning and no extra total when the approved version has no shop supplies line', () => {
@@ -591,5 +598,34 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
     );
     expect(warning).toBeNull();
     expect(currentGross.toFixed(2)).toBe('270.42');
+  });
+
+  it('compares a version from before the shared calculation with the old line sum, so a settled overrun stays settled', () => {
+    const grossOrder = {
+      tasks: [
+        {
+          id: 't',
+          line_items: [
+            {
+              ...LABOR_LINE,
+              id: 'fee',
+              type: WorkshopLineItemType.FEE,
+              unit_price: new Prisma.Decimal('8.33'),
+              gross_unit_price: new Prisma.Decimal('9.99'),
+              package_version_id: null,
+            },
+          ],
+        },
+      ],
+    } as never;
+    // Old sum: 8,33 + 1,67 = 10,00 (the amount stored as "notified" back then), not the new 9,99 / 9,98 total.
+    const { warning, currentGross } = evaluateOverrun(
+      baseline([{ source_line_id: 'fee' }], '10.00', false),
+      grossOrder,
+      '15',
+      SUPPLIES,
+    );
+    expect(warning).toBeNull();
+    expect(currentGross.toFixed(2)).toBe('10.00');
   });
 });

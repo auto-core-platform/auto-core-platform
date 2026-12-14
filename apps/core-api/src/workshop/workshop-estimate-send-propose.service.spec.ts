@@ -1,4 +1,8 @@
 import { Prisma } from '@prisma/client';
+import {
+  bindEstimateSendPreviewHost,
+  runEstimateSendPreview,
+} from './workshop-estimate-send-propose.preview.js';
 import { WorkshopEstimateSendProposeService } from './workshop-estimate-send-propose.service.js';
 
 const RAW_EMAIL = 'kva.recipient@example.com';
@@ -113,6 +117,10 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
             .fn()
             .mockResolvedValue({ id: SITE_ID, legal_entity: null }),
         },
+        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+        tenantMember: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        },
         workshopOrder: {
           findFirst: jest.fn().mockResolvedValue({
             id: ORDER_ID,
@@ -131,7 +139,9 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
       } as never,
       {
         getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'uid-1' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue(SITE_ID) } as never,
       { createDraft: jest.fn(), createRevision: jest.fn() } as never,
@@ -139,25 +149,12 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
 
   it('previews the gross price of the FEE line and a total the lines plus rounding add up to', async () => {
     const service = build(lineItems);
-    const plan = await (
-      service as unknown as {
-        planSend: (
-          i: unknown,
-          t: string,
-          s: string,
-        ) => Promise<{
-          preview: {
-            lines: Array<{ gross: string }>;
-            totals: { gross: string; rounding: string };
-          };
-        }>;
-      }
-    ).planSend(
+    const preview = await runEstimateSendPreview(
+      bindEstimateSendPreviewHost(service),
       { workshop_order_id: ORDER_ID, channel: 'email' },
-      TENANT_ID,
-      SITE_ID,
+      { site_id: SITE_ID },
     );
-    const { lines, totals } = plan.preview;
+    const { lines, totals } = preview;
     expect(lines.map((l) => l.gross)).toEqual(['215.98', '44.46', '9.99']);
     expect(totals.gross).toBe('270.42');
     expect(totals.rounding).toBe('-0.01');
@@ -178,7 +175,9 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
 
   it('changes the lines digest when only the gross price changes', async () => {
     const digestOf = async (gross: string): Promise<unknown> => {
-      const enriched = await build([line('fee', 'FEE', 1, '8.33', gross)]).enrichInput({
+      const enriched = await build([
+        line('fee', 'FEE', 1, '8.33', gross),
+      ]).enrichInput({
         workshop_order_id: ORDER_ID,
         channel: 'email',
       });

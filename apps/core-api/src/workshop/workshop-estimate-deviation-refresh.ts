@@ -7,6 +7,10 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
@@ -55,11 +59,6 @@ export async function refreshSiteOverrunState(
     );
   }
 }
-
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
 
 type Detection = {
   row: Prisma.WorkshopEstimateOverrunCreateManyInput & { id: string };

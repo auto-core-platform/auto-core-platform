@@ -1,7 +1,3 @@
-import {
-  loadShopSuppliesSettings,
-  type ShopSuppliesSettings,
-} from '../invoices/shop-supplies.helpers.js';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -29,6 +25,10 @@ import {
   pinCustomerEstimateRecipientEmail,
   resolveCustomerEstimateRecipientEmail,
 } from './workshop-estimate-customer-email.js';
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { assertBackOfficeRole } from './workshop-estimate-scope.js';
 import {

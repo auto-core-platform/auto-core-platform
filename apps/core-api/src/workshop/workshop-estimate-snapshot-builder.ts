@@ -1,9 +1,9 @@
-import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import {
   collectCustomerMissingFields,
   resolveBrandingSnapshot,

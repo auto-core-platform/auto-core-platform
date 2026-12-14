@@ -197,6 +197,56 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
     );
   });
 
+  it('keeps net + VAT + rounding = total and the invoice rounding for net-only lines (no rounding row)', () => {
+    const netOnly = [
+      source('l', WorkshopLineItemType.LABOR, '1', '89.99'),
+      source('p1', WorkshopLineItemType.PART, '1', '12.35'),
+      source('p2', WorkshopLineItemType.PART, '1', '3.33'),
+    ];
+    const lines = buildWorkshopEstimateLines(netOnly);
+    const totals = buildWorkshopEstimateTotals(lines);
+    const invoice = invoiceTotalsFor(netOnly);
+    expect(totals.total_gross).toBe('126.80');
+    expect(totals.rounding_amount).toBeUndefined();
+    expect((invoice.roundingAmount ?? D('0')).toFixed(2)).toBe('0.00');
+    const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
+    expect(shown.toFixed(2)).toBe(totals.total_gross);
+  });
+
+  it.each([
+    ['QA lines', QA_LINES],
+    [
+      'mixed',
+      [
+        source('a', WorkshopLineItemType.LABOR, '1.5', '77.77'),
+        source('b', WorkshopLineItemType.PART, '7', '3.33', '4.00'),
+        source('c', WorkshopLineItemType.PART, '2', '0.17'),
+      ],
+    ],
+    [
+      'net only',
+      [
+        source('a', WorkshopLineItemType.LABOR, '1', '89.99'),
+        source('b', WorkshopLineItemType.PART, '1', '12.35'),
+        source('c', WorkshopLineItemType.PART, '1', '3.33'),
+      ],
+    ],
+  ])(
+    'the totals block adds up and uses the invoice rounding: %s',
+    (_name, sources) => {
+      const lines = buildWorkshopEstimateLines(sources);
+      const totals = buildWorkshopEstimateTotals(lines);
+      const invoice = invoiceTotalsFor(sources);
+      const rounding = D(totals.rounding_amount ?? '0');
+      expect(rounding.toFixed(2)).toBe((invoice.roundingAmount ?? D('0')).toFixed(2));
+      expect(
+        D(totals.total_net).add(totals.total_tax).add(rounding).toFixed(2),
+      ).toBe(totals.total_gross);
+      const shown = lines.reduce((sum, line) => sum.add(line.gross), D('0'));
+      expect(shown.add(rounding).toFixed(2)).toBe(totals.total_gross);
+    },
+  );
+
   it('prints the same amounts in the PDF as the preview: gross line 9,99 and a rounding row', () => {
     const lines = buildWorkshopEstimateLines(QA_LINES);
     const totals = buildWorkshopEstimateTotals(lines);

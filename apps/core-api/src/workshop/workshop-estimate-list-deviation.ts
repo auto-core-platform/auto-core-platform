@@ -5,9 +5,10 @@ import {
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
+  buildCurrentEstimateForBaseline,
   buildWorkshopEstimateLines,
-  buildWorkshopEstimateLinesForBaseline,
   buildWorkshopEstimateTotals,
+  type EstimateBaseline,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import { ORDER_LINES_SELECT } from './workshop-estimate-overrun-sync.js';
@@ -117,26 +118,30 @@ export function computeEstimateDeviation(params: {
 /** Reads the snapshot lines of the approved versions of a page. */
 export type VersionSnapshotReader = {
   findMany: (args: {
-    where: { id: { in: string[] } };
+    where: { tenant_id: string; id: { in: string[] } };
     select: { id: true; snapshot: true };
   }) => Promise<Array<{ id: string; snapshot: Prisma.JsonValue }>>;
 };
 
-async function loadBaselineLines(
+async function loadBaselines(
   versions: VersionSnapshotReader | undefined,
   approved: SiteEstimateVersionListRow[],
-): Promise<Map<string, Array<{ source_line_id: string }>>> {
-  const result = new Map<string, Array<{ source_line_id: string }>>();
+  tenantId: string,
+): Promise<Map<string, EstimateBaseline>> {
+  const result = new Map<string, EstimateBaseline>();
   if (!versions || approved.length === 0) return result;
   const found = await versions.findMany({
-    where: { id: { in: approved.map((row) => row.id) } },
+    where: { tenant_id: tenantId, id: { in: approved.map((row) => row.id) } },
     select: { id: true, snapshot: true },
   });
   for (const version of found) {
-    const lines = (
-      version.snapshot as { lines?: Array<{ source_line_id: string }> } | null
-    )?.lines;
-    if (lines) result.set(version.id, lines);
+    const snapshot = version.snapshot as Partial<EstimateBaseline> | null;
+    if (snapshot?.lines && snapshot.totals) {
+      result.set(version.id, {
+        lines: snapshot.lines,
+        totals: snapshot.totals,
+      });
+    }
   }
   return result;
 }
@@ -164,7 +169,7 @@ export async function loadEstimateDeviations(
   if (relevant.length === 0) {
     return result;
   }
-  const baselineLines = await loadBaselineLines(versions, approved);
+  const baselines = await loadBaselines(versions, approved, scope.tenantId);
   const orderRows = await orders.findMany({
     where: {
       tenant_id: scope.tenantId,
@@ -197,15 +202,13 @@ export async function loadEstimateDeviations(
       order.status === WorkshopOrderStatus.INVOICED
     )
       continue;
-    // Like with like: a baseline from before the shop supplies line has none (ADR-0025), so none is added now.
+    // Like with like: the order is priced the way the approved version was (older versions: old sum, ADR-0025).
     const currentGross = toMoney(
-      buildWorkshopEstimateTotals(
-        buildWorkshopEstimateLinesForBaseline(
-          collectEstimateSourceLines(order.tasks),
-          baselineLines.get(row.id) ?? [],
-          shopSupplies,
-        ),
-      ).total_gross,
+      buildCurrentEstimateForBaseline(
+        collectEstimateSourceLines(order.tasks),
+        baselines.get(row.id) ?? { lines: [], totals: {} },
+        shopSupplies,
+      ).totalGross,
     );
     result.set(
       row.id,

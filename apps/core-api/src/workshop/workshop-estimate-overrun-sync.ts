@@ -15,8 +15,7 @@ import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun
 import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
 import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
 import {
-  buildWorkshopEstimateLinesForBaseline,
-  buildWorkshopEstimateTotals,
+  buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
@@ -119,13 +118,12 @@ export function evaluateOverrun(
   currentGross: Prisma.Decimal;
 } {
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
-  const currentLines = buildWorkshopEstimateLinesForBaseline(
-    collectEstimateSourceLines(order.tasks),
-    snapshot.lines,
-    shopSupplies,
-  );
-  const currentTotalGross =
-    buildWorkshopEstimateTotals(currentLines).total_gross;
+  const { lines: currentLines, totalGross: currentTotalGross } =
+    buildCurrentEstimateForBaseline(
+      collectEstimateSourceLines(order.tasks),
+      snapshot,
+      shopSupplies,
+    );
   const warning = computeWorkshopEstimateOverrun({
     approved: {
       total_gross: snapshot.totals.total_gross,
