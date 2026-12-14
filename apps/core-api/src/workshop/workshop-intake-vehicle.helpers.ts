@@ -26,7 +26,8 @@ import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import {
   VEHICLE_IDENTITY_RESET,
   normalizeVehicleIdentityValue,
-  normalizeVehicleIdentityValueOrNull,
+  assertVehicleVin,
+  normalizeVehicleVin,
   stripVehicleIdentityResolutionState,
 } from '../vehicle/vehicle-identity.util.js';
 
@@ -179,7 +180,7 @@ async function findExistingIntakeVehicle<S extends Prisma.VehicleSelect>(
   dto: RegisterIntakeDto,
   select: S,
 ) {
-  const vin = normalizeVehicleIdentityValueOrNull(dto.vin);
+  const vin = normalizeVehicleVin(dto.vin);
   if (vin !== null) {
     return prisma.vehicle.findFirst({
       where: { tenant_id: tenantId, vin },
@@ -227,7 +228,7 @@ export async function resolveIntakeVehicle(
     tenantId,
     dto,
     customerId,
-    vin: normalizeVehicleIdentityValueOrNull(dto.vin),
+    vin: normalizeVehicleVin(dto.vin),
   });
 }
 
@@ -414,6 +415,7 @@ export async function executeRegisterIntake(
   tenantId: string,
   dto: RegisterIntakeDto,
 ) {
+  assertVehicleVin(dto.vin);
   await assertIntakeVinFreeOrConfirmed(prisma, tenantId, dto);
   const customerId = await computeCustomerId(prisma, tenantId, dto);
 
