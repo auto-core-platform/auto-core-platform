@@ -152,7 +152,7 @@ for (const viewport of VIEWPORTS) {
       });
     });
 
-    test('WHEN the API refuses without a specific code THEN the generic toast stays the fallback', async ({ page }) => {
+    test('WHEN the API refuses without a specific code THEN the generic toast stays the fallback', async ({ page }, testInfo) => {
       const patches = await mockCustomer(page, { status: 500, body: { message: 'boom' } });
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
@@ -161,6 +161,10 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
       await expect(page.getByRole('alert').filter({ hasText: /E-Mail/ })).toHaveCount(0);
       expect(patches).toEqual([{ email: 'neu@example.at' }]);
+      await testInfo.attach(`customer-inline-generic-toast-fallback-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 }
