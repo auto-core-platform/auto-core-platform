@@ -79,6 +79,44 @@ for (const { width, height } of [{ width: 375, height: 812 }]) {
   })
 }
 
+test.describe('InfoHint touch tablet at 768px (AUT-2288)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  for (const entry of pages) {
+    test(`${entry.name}: tablet touch target is at least 44px and tap opens the popover`, async ({ page }, testInfo) => {
+      await entry.mock(page)
+      await new AutoCorePage(page, '').navigate(entry.path)
+      await entry.ready(page)
+
+      const trigger = page.getByRole('button', { name: entry.label })
+      await expect(trigger).toHaveCount(1)
+      const box = (await trigger.boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      await trigger.tap()
+      await expect(page.getByRole('dialog').getByText(entry.text)).toBeVisible()
+      await testInfo.attach(`info-hint-${entry.name}-tablet-touch-768`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
+
+test.describe('InfoHint mouse desktop at 1280px (AUT-2288)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('settings-margin-rules: mouse keeps the compact 20px target', async ({ page }, testInfo) => {
+    const entry = pages[0]
+    await entry.mock(page)
+    await new AutoCorePage(page, '').navigate(entry.path)
+    await entry.ready(page)
+
+    const trigger = page.getByRole('button', { name: entry.label })
+    const box = (await trigger.boundingBox())!
+    expect(box.width).toBe(20)
+    expect(box.height).toBe(20)
+    await testInfo.attach('info-hint-settings-margin-rules-mouse-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 test.describe('InfoHint keyboard at 1280px (AUT-854)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
