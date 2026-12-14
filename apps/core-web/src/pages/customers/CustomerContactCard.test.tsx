@@ -1,7 +1,8 @@
 import { accessForRole } from '@/access/test-access'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { MemoryRouter } from 'react-router-dom'
 import * as customersApi from '@/api/customers'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
 import { deCustomers } from '@/test/de-customers'
@@ -247,6 +248,83 @@ describe('CustomerContactCard', () => {
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.detail.updateFailed))
       expect(screen.getByLabelText(deCustomers.detail.aria.email)).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('inline refusals with a specific code (AUT-2371)', () => {
+    const apiError = (status: number, data: Record<string, unknown>) => Object.assign(new Error('Failed'), { status, data })
+
+    async function saveEmail(error: unknown, value: string) {
+      const mutateAsync = vi.fn().mockRejectedValue(error)
+      mockUpdate({ mutateAsync })
+      render(<MemoryRouter><CustomerContactCard customer={CUSTOMER as never} /></MemoryRouter>)
+      fireEvent.click(screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.email) }))
+      const email = screen.getByLabelText(deCustomers.detail.aria.email)
+      fireEvent.change(email, { target: { value } })
+      fireEvent.keyDown(email, { key: 'Enter' })
+      await screen.findByRole('alert')
+      return mutateAsync
+    }
+
+    it('keeps the e-mail editor open, names the existing customer with a link and sends one request without a toast', async () => {
+      const mutateAsync = await saveEmail(
+        apiError(409, {
+          code: 'CUSTOMER_EMAIL_TAKEN',
+          message: 'Another customer already uses this email address.',
+          existingCustomerId: 'c-max',
+          existingCustomerName: 'Max Mustermann',
+        }),
+        'max@example.at',
+      )
+
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent('Diese E-Mail gehört bereits zu Max Mustermann.')
+      expect(within(alert).getByRole('link', { name: deCustomers.dialog.openExisting })).toHaveAttribute('href', '/customers/c-max')
+      expect(screen.getByLabelText(deCustomers.detail.aria.email)).toHaveValue('max@example.at')
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('shows a German text at the e-mail field for a 400 on email, without the generic toast', async () => {
+      const mutateAsync = await saveEmail(
+        apiError(400, { statusCode: 400, message: ['email must be an email'], error: 'Bad Request' }),
+        'kaputt',
+      )
+
+      expect(screen.getByRole('alert')).toHaveTextContent(deCustomers.dialog.errors.email)
+      expect(screen.getByLabelText(deCustomers.detail.aria.email)).toHaveValue('kaputt')
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('shows the UID text at the tax-id field for CUSTOMER_VAT_ID_INVALID and keeps the editor open', async () => {
+      const mutateAsync = vi
+        .fn()
+        .mockRejectedValue(apiError(400, { code: 'CUSTOMER_VAT_ID_INVALID', message: 'vat_id is not valid', field: 'vat_id' }))
+      mockUpdate({ mutateAsync })
+      render(<MemoryRouter><CustomerContactCard customer={CUSTOMER as never} /></MemoryRouter>)
+
+      fireEvent.click(screen.getByRole('button', { name: CUSTOMER.vat_id }))
+      const input = screen.getByLabelText(deCustomers.detail.aria.vatId)
+      fireEvent.change(input, { target: { value: '123' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(errorsDe.codes.CUSTOMER_VAT_ID_INVALID)
+      expect(screen.getByLabelText(deCustomers.detail.aria.vatId)).toHaveValue('123')
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('still toasts the generic failure for a refusal without a specific code', async () => {
+      mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(apiError(500, { message: 'boom' })) })
+      render(<MemoryRouter><CustomerContactCard customer={CUSTOMER as never} /></MemoryRouter>)
+      fireEvent.click(screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.email) }))
+      const email = screen.getByLabelText(deCustomers.detail.aria.email)
+      fireEvent.change(email, { target: { value: 'x@example.test' } })
+      fireEvent.keyDown(email, { key: 'Enter' })
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })

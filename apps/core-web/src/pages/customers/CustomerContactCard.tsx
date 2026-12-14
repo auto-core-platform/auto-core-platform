@@ -5,7 +5,7 @@ import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field
 import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
-import { ClientValidationError } from '@/api/api-error'
+import { ClientValidationError, getErrorMessage } from '@/api/api-error'
 import { missingCustomerNameField } from '@/components/customers/customer-name-rules'
 import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,17 +18,21 @@ import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlock
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
 import { CustomerBillToField } from './CustomerBillToField'
 import type { CustomerDetailResponse } from './customer-detail-model'
+import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 
 function useSaveCustomerField(customerId: string) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
 
-  // The API answers a refusal in English, so only the translated fallback (or the permission text on 403) is shown.
+  // The refusal's code is translated (never the English API text); a reason shown at an open editor needs no toast.
   return useOptimisticFieldSave<CustomerField, string>({
     save: (field, value) => updateCustomer.mutateAsync({ id: customerId, data: { [field]: value } }),
     isOptimistic: (field, value) => isCustomerUpdateOptimisticEligible({ data: { [field]: value } }),
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
+    describeError: getErrorMessage,
+    isShownAtField: (error, field) =>
+      !isCustomerUpdateOptimisticEligible({ data: { [field]: '' } }) && hasCustomerFieldError(error, field),
   })
 }
 
@@ -38,6 +42,10 @@ const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'compa
 function describeNameError(error: unknown) {
   return error instanceof ClientValidationError ? error.userMessage : null
 }
+
+/** Reason at a field: a name check of this card first, then the API's code (taken e-mail, invalid UID, 400). */
+const describeFieldError = (field: CustomerField) => (error: unknown) =>
+  error instanceof ClientValidationError ? error.userMessage : describeCustomerFieldError(error, field)
 
 export function CustomerContactCard({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
@@ -151,6 +159,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               kind='email'
               value={customer.email}
               onSave={(nextValue) => handleSaveCustomerField('email', nextValue)}
+              describeSaveError={describeFieldError('email')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.email}
               placeholder={t('detail.placeholders.email')}
               emptyText={t('detail.empty.email')}
@@ -164,6 +173,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             kind='phone'
             value={customer.phone}
             onSave={(nextValue) => handleSaveCustomerField('phone', nextValue)}
+            describeSaveError={describeFieldError('phone')}
             maxLength={CUSTOMER_FIELD_MAX_LENGTH.phone}
             placeholder={t('detail.placeholders.phone')}
             emptyText={t('detail.empty.phone')}
@@ -220,6 +230,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <InlineEdit
               value={customer.vat_id}
               onSave={(nextValue) => handleSaveCustomerField('vat_id', nextValue)}
+              describeSaveError={describeFieldError('vat_id')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.vat_id}
               placeholder={t('detail.placeholders.vatId')}
               emptyText={t('detail.empty.vatId')}
