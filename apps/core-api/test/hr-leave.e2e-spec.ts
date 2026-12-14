@@ -543,13 +543,15 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     });
 
     it('books SICK leave that SALES sees only as ABSENT while OWNER sees the type (AUT-1433)', async () => {
+      const sickStart = addDays(bookingStart, 70);
+      const sickEnd = addDays(sickStart, 1);
       const booked = await request(app.getHttpServer())
         .post('/api/hr/leave')
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .send({
           employeeId: deskEmployeeId,
-          startOn: '2026-09-21',
-          endOn: '2026-09-22',
+          startOn: sickStart,
+          endOn: sickEnd,
           note: 'Grippe',
           leaveType: 'SICK',
         })
@@ -557,7 +559,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(booked.body.leaveType).toBe('SICK');
 
       const ownerRows = await request(app.getHttpServer())
-        .get('/api/hr/leave?from=2026-09-21&to=2026-09-22')
+        .get(`/api/hr/leave?from=${sickStart}&to=${sickEnd}`)
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(200);
       const ownerRow = ownerRows.body.find(
@@ -566,7 +568,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(ownerRow).toMatchObject({ leaveType: 'SICK', note: 'Grippe' });
 
       const salesRows = await request(app.getHttpServer())
-        .get('/api/hr/leave?from=2026-09-21&to=2026-09-22')
+        .get(`/api/hr/leave?from=${sickStart}&to=${sickEnd}`)
         .set('Authorization', `Bearer ${salesAuthToken}`)
         .expect(200);
       const salesRow = salesRows.body.find(
@@ -581,8 +583,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .send({
           employeeId: deskEmployeeId,
-          startOn: '2026-09-28',
-          endOn: '2026-09-29',
+          startOn: bookingStart,
+          endOn: bookingStart,
           leaveType: 'HOLIDAY',
         })
         .expect(400);
