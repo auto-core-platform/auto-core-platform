@@ -1011,3 +1011,74 @@ test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
     })
   }
 })
+
+/** AUT-2341: the Checkbox primitive carries a 44x44 hit area on coarse pointers (tablet touch), without growing the visible box. */
+test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('WHEN /inventory row checkboxes are measured on a 768×1024 touch tablet THEN a 44×44 area around the 16px box hits the checkbox', async ({ page }, testInfo) => {
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [createMockInventoryItem({ id: 'i1', sku: 'SKU-1', name: 'Ölfilter' })],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
+    await new AutoCorePage(page, '').navigate('/inventory')
+    const checkbox = page.getByRole('checkbox', { name: deCommon.dataTable.selectRow }).first()
+    await expect(checkbox).toBeVisible()
+    expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), 'coarse pointer').toBe(true)
+    const visual = await box(checkbox)
+    expect(Math.round(visual.width), 'visual checkbox stays 16px').toBeLessThanOrEqual(16)
+    const reached = await checkbox.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      const cx = rect.left + rect.width / 2
+      const cy = rect.top + rect.height / 2
+      const hits = (dx: number, dy: number) => {
+        const target = document.elementFromPoint(cx + dx, cy + dy)
+        return target === element || element.contains(target) || target?.closest('label')?.contains(element) === true
+      }
+      // The scroll container clips what lies left of the first column, so the probes sit on the right half of the 44×44 area.
+      return { inside: hits(21, 21) && hits(21, -21) && hits(0, 21) && hits(0, -21), outside: hits(60, 0) }
+    })
+    expect(reached.inside, 'right half of the 44×44 area reaches the checkbox').toBe(true)
+    expect(reached.outside, 'far away does not').toBe(false)
+    await shot(page, testInfo, 'inventory-row-checkbox-de-768-touch')
+  })
+
+  test('WHEN the WO-detail task checkbox is measured on a 768×1024 touch tablet THEN its hit area is at least 44×44', async ({ page }, testInfo) => {
+    const order = createMockWorkshopOrder({ id: 'w-detail', order_number: 'WO-2026-0044' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail'), (route) => route.fulfill(json(order)))
+    for (const suffix of ['estimates', 'communications', 'mechanic-findings', 'measurements', 'line-items', 'tasks', 'documents', 'time-entries']) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/w-detail/${suffix}`), (route) => route.fulfill(json({ data: [] })))
+    }
+    await new AutoCorePage(page, '').navigate('/workshop/orders/w-detail')
+    const checkbox = page.getByRole('checkbox', { name: deWorkshop.taskList.markComplete.replace('{{title}}', 'General Inspection') })
+    await expect(checkbox).toBeVisible()
+    const hit = await checkbox.evaluate((element) => {
+      const after = getComputedStyle(element, '::after')
+      return { width: parseFloat(after.width), height: parseFloat(after.height), position: after.position }
+    })
+    expect(hit.position).toBe('absolute')
+    expect(hit.width, 'task checkbox hit width at 768px').toBeGreaterThanOrEqual(44)
+    expect(hit.height, 'task checkbox hit height at 768px').toBeGreaterThanOrEqual(44)
+    expect(Math.round((await box(checkbox)).width), 'visual task checkbox stays 16px').toBeLessThanOrEqual(16)
+    await shot(page, testInfo, 'wo-task-checkbox-de-768-touch')
+  })
+})
+
+test.describe('Checkbox on a mouse desktop (AUT-2341)', () => {
+  test.use({ viewport: DESKTOP, hasTouch: false })
+
+  test('WHEN /inventory renders on a 1280×800 mouse desktop THEN the checkbox has no extra hit area', async ({ page }, testInfo) => {
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [createMockInventoryItem({ id: 'i1', sku: 'SKU-1', name: 'Ölfilter' })],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
+    await new AutoCorePage(page, '').navigate('/inventory')
+    const checkbox = page.getByRole('checkbox', { name: deCommon.dataTable.selectRow }).first()
+    await expect(checkbox).toBeVisible()
+    const after = await checkbox.evaluate((element) => getComputedStyle(element, '::after').content)
+    expect(after, 'no ::after on a fine pointer').toBe('none')
+    await shot(page, testInfo, 'inventory-row-checkbox-de-1280-mouse')
+  })
+})
