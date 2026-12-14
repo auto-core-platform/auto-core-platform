@@ -53,8 +53,9 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
   for (const width of [375, 1280]) {
     test(`menu offers plan, call and customer at ${width}px`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
-      const trigger = await setup(page, width, true)
+      const trigger = await setup(page, width, true, false)
       expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await trigger.click()
       const plan = page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan })
       await expect(plan).toBeVisible()
       await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.call })).toBeVisible()
@@ -71,6 +72,7 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan })).toBeFocused()
     await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.call })).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.openCustomer })).toBeFocused()
     await page.keyboard.press('Enter')
