@@ -9,6 +9,7 @@ import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-
 import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { BankAccountingButton, BankAccountingSheet, useBankAccountingSheet } from '@/components/finance/BankAccountingSheet'
 import { BankImportStatus } from '@/components/finance/BankImportStatus'
 import {
   TransactionDetailPane,
@@ -94,8 +95,10 @@ export default function BankReconciliationPage() {
     fileInputRef.current?.click()
   }, [])
 
+  const accounting = useBankAccountingSheet()
+
   const compact = useIsBelowWidth(DETAIL_INLINE_MIN_WIDTH)
-  const review = useBankReconciliationReview(triggerUpload, compact)
+  const review = useBankReconciliationReview(triggerUpload, compact, accounting.openAccounting)
 
   const listLoading = review.transactionsQuery.isLoading || review.transactionsQuery.isPlaceholderData
   const suggestionsLoading =
@@ -124,6 +127,7 @@ export default function BankReconciliationPage() {
                 }
               }}
             />
+            <BankAccountingButton enabled={accounting.canExport} summary={review.summary} onOpen={accounting.openAccounting} />
             <Button
               variant="outline"
               className="max-sm:min-h-11"
@@ -226,6 +230,8 @@ export default function BankReconciliationPage() {
           </TabsContent>
         ))}
       </Tabs>
+
+      <BankAccountingSheet open={accounting.open} onOpenChange={accounting.setOpen} />
 
       <BankIgnoreReasonDialog
         open={review.ignoreDialogOpen}

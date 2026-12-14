@@ -70,6 +70,9 @@ function makeCreditNote(
     remainingLines: [
       {
         originalItemId: lineItemId,
+        originalQuantity: '2',
+        originalNet: '100.00',
+        originalTax: '19.00',
         remainingQuantity: '2',
         remainingNet: '100.00',
         remainingTax: '19.00',
@@ -214,6 +217,9 @@ describe('CreditNoteDetailPage', () => {
         remainingLines: [
           {
             originalItemId: lineItemId,
+            originalQuantity: '1',
+            originalNet: '1.00',
+            originalTax: '0.19',
             remainingQuantity: '0.750',
             remainingNet: '1.00',
             remainingTax: '0.19',

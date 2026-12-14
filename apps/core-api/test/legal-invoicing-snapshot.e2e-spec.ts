@@ -23,6 +23,7 @@ import {
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 function vin(tag: string) {
   return `WVW${tag
@@ -867,10 +868,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     const draft = await createSalesOrderInvoice();
 
     // The API only accepts past lock dates (AUT-1639); seed the future lock directly.
-    await tenantPrisma.financeSettings.update({
-      where: { tenant_id: tenant.tenantId },
-      data: { lock_date: new Date('2099-12-31T00:00:00.000Z') },
-    });
+    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2099-12-31T00:00:00.000Z'));
 
     try {
       const response = await request(app.getHttpServer())
@@ -885,10 +883,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       });
       expect(invoiceAfter.status).toBe('DRAFT');
     } finally {
-      await tenantPrisma.financeSettings.update({
-        where: { tenant_id: tenant.tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
   });
 });

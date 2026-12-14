@@ -10,6 +10,15 @@ import { CreditNoteStatus, InvoiceStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
 import {
+  ensureLegalEntityFinanceSettings,
+  listActiveLegalEntities,
+  loadLegalEntityLockDate,
+  INVOICE_PREFIX_IN_USE_CODE,
+  mirrorPrimaryToTenantSettings,
+  resolveLegalEntityId,
+  type LegalEntityFinanceSettingsRow,
+} from './legal-entity-finance-settings.helpers.js';
+import {
   INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
   withNormalizedInvoicePrefix,
 } from './finance-invoice-prefix.helpers.js';
@@ -75,21 +84,19 @@ export type GetRevenueReportParams = {
 async function advanceInvoiceSequence(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  legalEntityId: string,
   sequenceYear: number,
   nextInvoiceNumber: number,
 ): Promise<void> {
+  const scope = { tenant_id: tenantId, legal_entity_id: legalEntityId };
   const existing = await tx.invoiceSequence.findFirst({
-    where: { tenant_id: tenantId, year: sequenceYear },
+    where: { ...scope, year: sequenceYear },
     select: { current: true },
   });
 
   if (!existing) {
     await tx.invoiceSequence.create({
-      data: {
-        tenant_id: tenantId,
-        year: sequenceYear,
-        current: nextInvoiceNumber - 1,
-      },
+      data: { ...scope, year: sequenceYear, current: nextInvoiceNumber - 1 },
     });
     return;
   }
@@ -103,17 +110,13 @@ async function advanceInvoiceSequence(
   }
 
   const updated = await tx.invoiceSequence.updateMany({
-    where: {
-      tenant_id: tenantId,
-      year: sequenceYear,
-      current: { lt: nextInvoiceNumber },
-    },
+    where: { ...scope, year: sequenceYear, current: { lt: nextInvoiceNumber } },
     data: { current: nextInvoiceNumber - 1 },
   });
   if (updated.count === 0) {
     // A concurrent invoice raised the counter: report the value as it is now.
     const latest = await tx.invoiceSequence.findFirst({
-      where: { tenant_id: tenantId, year: sequenceYear },
+      where: { ...scope, year: sequenceYear },
       select: { current: true },
     });
     throw new ConflictException({
@@ -202,9 +205,13 @@ async function assertLockDateUpdate(
 async function maybeAdvanceInvoiceSequence(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  legalEntityId: string,
   activeSiteId: string | null,
   currentPrefix: string | undefined,
-  data: UpdateFinanceSettingsDto,
+  data: Pick<
+    UpdateFinanceSettingsDto,
+    'invoice_prefix' | 'next_invoice_number'
+  >,
 ): Promise<void> {
   if (data.next_invoice_number === undefined) {
     return;
@@ -219,9 +226,108 @@ async function maybeAdvanceInvoiceSequence(
   await advanceInvoiceSequence(
     tx,
     tenantId,
+    legalEntityId,
     sequenceYear,
     data.next_invoice_number,
   );
+}
+
+function withEntitySettings<T extends object>(
+  tenantSettings: T,
+  entity: LegalEntityFinanceSettingsRow,
+  legalEntities: Array<{ id: string; name: string }>,
+) {
+  return {
+    ...tenantSettings,
+    legal_entities: legalEntities,
+    legal_entity_id: entity.legal_entity_id,
+    invoice_prefix: entity.invoice_prefix,
+    next_invoice_number: entity.next_invoice_number,
+    lock_date: entity.lock_date,
+  };
+}
+
+/** Invoice numbers are unique per tenant, so two legal entities may not share a prefix. */
+async function assertInvoicePrefixFree(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  prefix: string,
+): Promise<void> {
+  const clash = await tx.legalEntityFinanceSettings.findFirst({
+    where: {
+      tenant_id: tenantId,
+      invoice_prefix: prefix,
+      legal_entity_id: { not: legalEntityId },
+    },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new ConflictException({
+      code: INVOICE_PREFIX_IN_USE_CODE,
+      message: 'Another legal entity already uses this invoice prefix.',
+    });
+  }
+}
+
+type EntitySettingsUpdate = {
+  tenantId: string;
+  legalEntityId: string;
+  siteId: string | null;
+  /** Calendar day (yyyy-MM-dd) or null to clear; undefined keeps the stored value. */
+  lockDate: string | null | undefined;
+  invoicePrefix: string | undefined;
+  nextInvoiceNumber: number | undefined;
+};
+
+/** Validates and applies prefix, next number and lock date of one legal entity (and mirrors the primary one). */
+async function updateEntitySettings(
+  tx: Prisma.TransactionClient,
+  input: EntitySettingsUpdate,
+) {
+  const { tenantId, legalEntityId, invoicePrefix, nextInvoiceNumber } = input;
+  const current = await ensureLegalEntityFinanceSettings(
+    tx,
+    tenantId,
+    legalEntityId,
+  );
+  await assertLockDateUpdate(
+    tx,
+    tenantId,
+    input.siteId,
+    current.lock_date,
+    input.lockDate,
+  );
+  if (invoicePrefix !== undefined && invoicePrefix !== current.invoice_prefix) {
+    await assertInvoicePrefixFree(tx, tenantId, legalEntityId, invoicePrefix);
+  }
+  await maybeAdvanceInvoiceSequence(
+    tx,
+    tenantId,
+    legalEntityId,
+    input.siteId,
+    current.invoice_prefix,
+    { invoice_prefix: invoicePrefix, next_invoice_number: nextInvoiceNumber },
+  );
+
+  const entityData = {
+    ...(invoicePrefix !== undefined && { invoice_prefix: invoicePrefix }),
+    ...(nextInvoiceNumber !== undefined && {
+      next_invoice_number: nextInvoiceNumber,
+    }),
+    ...(input.lockDate !== undefined && {
+      lock_date:
+        input.lockDate === null
+          ? null
+          : new Date(`${input.lockDate}T00:00:00.000Z`),
+    }),
+  };
+  const updated = await tx.legalEntityFinanceSettings.update({
+    where: { id: current.id },
+    data: entityData,
+  });
+  await mirrorPrimaryToTenantSettings(tx, tenantId, legalEntityId, entityData);
+  return updated;
 }
 
 /** Settings only the tenant owner may change. */
@@ -239,8 +345,7 @@ export class FinanceService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  async getSettings() {
-    const tenantId = await this.tenantContext.getTenantId();
+  private async ensureTenantSettings(tenantId: string) {
     const currentYear = calendarYearInTimeZone(
       new Date(),
       DEFAULT_INVOICE_TIME_ZONE,
@@ -262,61 +367,80 @@ export class FinanceService {
     });
   }
 
-  async updateSettings(data: UpdateFinanceSettingsDto) {
+  /** Tenant-wide settings with number series and lock date of one legal entity (AUT-1651). */
+  async getSettings(legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const tenantSettings = await this.ensureTenantSettings(tenantId);
+    const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
+    const entityId = await resolveLegalEntityId(this.prisma, tenantId, {
+      legalEntityId,
+      siteId: activeSite?.id,
+    });
+    if (!entityId) {
+      return { ...tenantSettings, legal_entities: [], legal_entity_id: null };
+    }
+    const entity = await ensureLegalEntityFinanceSettings(
+      this.prisma,
+      tenantId,
+      entityId,
+    );
+    return withEntitySettings(
+      tenantSettings,
+      entity,
+      await listActiveLegalEntities(this.prisma, tenantId),
+    );
+  }
+
+  async updateSettings(data: UpdateFinanceSettingsDto, legalEntityId?: string) {
     assertTenantAdmin(this.tenantContext);
     if (OWNER_ONLY_SETTINGS.some((key) => data[key] !== undefined)) {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const { lock_date: rawLockDate, ...rest } =
-      withNormalizedInvoicePrefix(data);
+    const normalized = withNormalizedInvoicePrefix(data);
+    const {
+      lock_date: rawLockDate,
+      invoice_prefix,
+      next_invoice_number,
+      ...tenantWide
+    } = normalized;
     // One calendar day (yyyy-MM-dd) drives both the rules and the stored value.
     const lock_date =
       typeof rawLockDate === 'string' ? rawLockDate.slice(0, 10) : rawLockDate;
-    const updateData: Prisma.FinanceSettingsUpdateInput = {
-      ...rest,
-      ...(lock_date !== undefined && {
-        lock_date:
-          lock_date === null ? null : new Date(`${lock_date}T00:00:00.000Z`),
-      }),
-    };
 
-    if (data.next_invoice_number === undefined && lock_date === undefined) {
-      return this.prisma.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: updateData,
-      });
-    }
-
+    await this.ensureTenantSettings(tenantId);
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
-
-      const currentSettings = await tx.financeSettings.findFirst({
-        where: { tenant_id: tenantId },
-        select: { lock_date: true, invoice_prefix: true },
+      const entityId = await resolveLegalEntityId(tx, tenantId, {
+        legalEntityId,
+        siteId: activeSite?.id,
       });
+      if (!entityId) {
+        const tenantRow = await tx.financeSettings.update({
+          where: { tenant_id: tenantId },
+          data: tenantWide,
+        });
+        return { ...tenantRow, legal_entities: [], legal_entity_id: null };
+      }
 
-      await assertLockDateUpdate(
-        tx,
+      const updated = await updateEntitySettings(tx, {
         tenantId,
-        activeSite?.id ?? null,
-        currentSettings?.lock_date ?? null,
-        lock_date,
-      );
-
-      await maybeAdvanceInvoiceSequence(
-        tx,
-        tenantId,
-        activeSite?.id ?? null,
-        currentSettings?.invoice_prefix,
-        data,
-      );
-
-      return tx.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: updateData,
+        legalEntityId: entityId,
+        siteId: activeSite?.id ?? null,
+        lockDate: lock_date,
+        invoicePrefix: invoice_prefix,
+        nextInvoiceNumber: next_invoice_number,
       });
+      const tenantRow = await tx.financeSettings.update({
+        where: { tenant_id: tenantId },
+        data: tenantWide,
+      });
+      return withEntitySettings(
+        tenantRow,
+        updated,
+        await listActiveLegalEntities(tx, tenantId),
+      );
     });
   }
 
@@ -324,14 +448,24 @@ export class FinanceService {
    * Validates if a transaction date is allowed.
    * Transactions occurring on or before the lock_date are blocked.
    */
-  async validateTransactionDate(date: Date, tx?: Prisma.TransactionClient) {
+  async validateTransactionDate(
+    date: Date,
+    tx?: Prisma.TransactionClient,
+    legalEntityId?: string | null,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const db = tx ?? this.prisma;
-    const settings = await db.financeSettings.findFirst({
-      where: { tenant_id: tenantId },
-      select: { lock_date: true },
+    const activeSite = legalEntityId
+      ? null
+      : ((await this.siteContext.tryGetSite?.()) ?? null);
+    const entityId = await resolveLegalEntityId(db, tenantId, {
+      legalEntityId,
+      siteId: activeSite?.id,
     });
-    assertNotInLockedFiscalPeriod(date, settings?.lock_date ?? null);
+    const lockDate = entityId
+      ? await loadLegalEntityLockDate(db, tenantId, entityId)
+      : null;
+    assertNotInLockedFiscalPeriod(date, lockDate);
   }
 
   async getRevenueGroups() {

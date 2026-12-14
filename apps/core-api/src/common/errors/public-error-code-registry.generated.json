@@ -96,6 +96,14 @@
       "public": false,
       "params": []
     },
+    "BANK_EXPORT_NOTHING_NEW": {
+      "public": true,
+      "params": []
+    },
+    "BANK_FOLLOW_UP_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
       "params": []
@@ -494,6 +502,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_DATE_BEFORE_INVOICE": {
       "public": true,
       "params": []
@@ -503,6 +515,10 @@
       "params": []
     },
     "CREDIT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_LINE_KIND_INVALID": {
       "public": true,
       "params": []
     },
@@ -1795,6 +1811,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_PREFIX_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": true,
       "params": []
@@ -1906,6 +1926,10 @@
         "remainingHours"
       ]
     },
+    "LEAVE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_NO_WORKDAYS": {
       "public": true,
       "params": []
@@ -1916,6 +1940,10 @@
         "startOn",
         "endOn"
       ]
+    },
+    "LEAVE_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "LEAVE_SPANS_TWO_YEARS": {
       "public": true,
@@ -4040,6 +4068,14 @@
         "candidateName",
         "candidatePhone"
       ]
+    },
+    "WORKSHOP_KPI_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": true,

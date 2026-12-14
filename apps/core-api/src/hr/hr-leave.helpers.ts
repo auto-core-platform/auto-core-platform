@@ -23,6 +23,7 @@ export interface CreateLeaveBookingInput {
   endOnStr: string;
   note?: string;
   createdByUserId?: string | null;
+  status?: LeaveRequestStatus;
 }
 
 export interface LeaveBalanceAdjustmentInput {
@@ -56,6 +57,8 @@ export const LEAVE_ERROR_CODES = {
   OVERLAP: 'LEAVE_OVERLAP',
   INSUFFICIENT_BALANCE: 'LEAVE_INSUFFICIENT_BALANCE',
   BEFORE_HIRE_DATE: 'LEAVE_BEFORE_HIRE_DATE',
+  NOT_PENDING: 'LEAVE_NOT_PENDING',
+  REJECT_REASON_REQUIRED: 'LEAVE_REJECT_REASON_REQUIRED',
 } as const;
 
 export function validateDateRange(
@@ -119,8 +122,11 @@ export function validateLeaveTransition(
   currentStatus: LeaveRequestStatus,
   action: 'update' | 'cancel' = 'update',
 ): void {
-  if (currentStatus === 'CANCELLED' && action === 'update') {
-    throw new BadRequestException('Cannot edit a cancelled leave request');
+  if (
+    (currentStatus === 'CANCELLED' || currentStatus === 'REJECTED') &&
+    action === 'update'
+  ) {
+    throw new BadRequestException('Cannot edit a closed leave request');
   }
 }
 
@@ -184,6 +190,7 @@ export function toLeaveRequestDto(
     minutesCharged: booking.minutes_charged,
     note: booking.note,
     cancelReason: booking.cancel_reason,
+    rejectReason: booking.reject_reason,
     createdByUserId: booking.created_by_user_id,
     ...(booking.employee && {
       employee: {
@@ -208,3 +215,9 @@ export function normalizeCancelReason(dto?: {
 }): string | null {
   return dto?.reason?.trim() || null;
 }
+
+/** Statuses that occupy the calendar and the balance (open requests reserve it). */
+export const ACTIVE_LEAVE_STATUSES: LeaveRequestStatus[] = [
+  'BOOKED',
+  'REQUESTED',
+];

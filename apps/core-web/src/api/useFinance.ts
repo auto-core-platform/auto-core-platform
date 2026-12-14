@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FinanceSettings, RevenueGroup } from './types'
 import { fetchWithAuth } from './client'
 import { throwApiResponseError } from './api-error'
@@ -7,25 +7,34 @@ import { siteAdminKeys } from './site-admin'
 export const financeKeys = {
     all: ['finance'] as const,
     settings: () => [...financeKeys.all, 'settings'] as const,
+    /** Settings with the number series and lock date of one legal entity (AUT-1651). */
+    entitySettings: (legalEntityId: string | undefined) => [...financeKeys.settings(), legalEntityId ?? 'default'] as const,
     revenueGroups: () => [...financeKeys.all, 'revenue-groups'] as const,
 }
 
-export function useFinanceSettings() {
+function financeSettingsUrl(legalEntityId: string | undefined) {
+    return legalEntityId ? `/api/finance/settings?legal_entity_id=${encodeURIComponent(legalEntityId)}` : '/api/finance/settings'
+}
+
+/** Without a legal entity the server answers for the one of the active site. */
+export function useFinanceSettings(legalEntityId?: string) {
     return useQuery<FinanceSettings>({
-        queryKey: financeKeys.settings(),
+        queryKey: financeKeys.entitySettings(legalEntityId),
+        // Switching the legal entity keeps the picker (and its options) on screen while the next entity loads.
+        placeholderData: legalEntityId ? keepPreviousData : undefined,
         queryFn: async () => {
-            const response = await fetchWithAuth('/api/finance/settings')
+            const response = await fetchWithAuth(financeSettingsUrl(legalEntityId))
             if (!response.ok) throw new Error('Failed to fetch finance settings')
             return response.json()
         },
     })
 }
 
-export function useUpdateFinanceSettings() {
+export function useUpdateFinanceSettings(legalEntityId?: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationFn: async (data: Partial<FinanceSettings>) => {
-            const response = await fetchWithAuth('/api/finance/settings', {
+            const response = await fetchWithAuth(financeSettingsUrl(legalEntityId), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data),

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockEmptyPlanner, mockBookablePreview } from './fixtures/hr-leave'
+import { mockEmptyPlanner, mockBookablePreview, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /**
  * AUT-1415: WHEN a leave booking is refused THEN the "Urlaub buchen" dialog shows the cause in German,
@@ -55,6 +55,7 @@ async function mockLeavePage(page: Page, refused: RefusedCase) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   // AUT-1420: the sheet looks up holidays of the booking year; one holiday keeps the missing-holidays hint away.
   await mockEmptyPlanner(page)

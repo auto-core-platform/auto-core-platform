@@ -594,6 +594,85 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       },
     ]);
   });
+
+  it('AUT-1348: books an amount credit line (Preisnachlass) with the original revenue account and rate and reconciles with tax_breakdown', () => {
+    const base = baseSnapshot('6.00', '36.00');
+    const amountLine = {
+      ...makeLine('amount-line'),
+      description: 'Preisnachlass: Part',
+      unit_price: '10.00',
+      net: '10.00',
+      tax: '2.00',
+      gross: '12.00',
+      credit_amount_net: '10.00',
+    };
+    const quantityLine = {
+      ...makeLine('quantity-line'),
+      unit_price: '20.00',
+      net: '20.00',
+      tax: '4.00',
+      gross: '24.00',
+      accounting_allocation: { ...allocation, revenueAccount: '8300' },
+    };
+    const cnSnapshot = {
+      ...base,
+      items: [amountLine, quantityLine],
+      tax_breakdown: [
+        { rate: '20.00', net: '30.00', tax: '6.00', gross: '36.00' },
+      ],
+      total_net: '30.00',
+      document_kind: 'CREDIT_NOTE' as const,
+      credit_title: 'Rechnungskorrektur' as const,
+      original_document: {
+        id: 'inv-1',
+        number: 'RE-2026-0001',
+        date: '2026-10-01',
+        reason: 'Kulanz',
+        snapshot_version: 2,
+      },
+    };
+
+    const rows = buildCreditRows(
+      { id: 'cn-2', credit_number: 'CN-2026-0002', snapshot: cnSnapshot },
+      DATEV_ALLOCATION_RULES,
+    );
+
+    expect(rows.map((row) => row.lineId)).toEqual([
+      'amount-line',
+      'quantity-line',
+    ]);
+    expect(rows[0]).toMatchObject({
+      documentKind: 'CREDIT_NOTE',
+      polarity: 'H',
+      revenueAccount: '8400',
+      taxRate: '20.00',
+      net: '10.00',
+      tax: '2.00',
+      gross: '12.00',
+    });
+    expect(rows[1]).toMatchObject({
+      revenueAccount: '8300',
+      net: '20.00',
+      tax: '4.00',
+      gross: '24.00',
+    });
+    expect(computeSignedTotals(rows)).toEqual([
+      {
+        account: '8300',
+        taxRate: '20.00',
+        net: '-20.00',
+        tax: '-4.00',
+        gross: '-24.00',
+      },
+      {
+        account: '8400',
+        taxRate: '20.00',
+        net: '-10.00',
+        tax: '-2.00',
+        gross: '-12.00',
+      },
+    ]);
+  });
 });
 
 describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
