@@ -47,6 +47,7 @@ for (const width of [1280, 375]) {
       }),
     )
     await page.goto('/finance/bank-reconciliation?status=MATCHED')
+    if (width < 640) await page.getByRole('option').first().click()
     const line = page.getByText(new RegExp(`Bestätigt von ${INVITED_EMAIL} am `))
     await expect(line).toBeVisible()
     await line.scrollIntoViewIfNeeded()
