@@ -224,5 +224,23 @@ for (const width of [375, 1280] as const) {
         await testInfo.attach(`audit-history-${record.key}-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
     }
+
+    test('AUT-2279: WHEN an admin follows "Änderungsverlauf" on the invoice page THEN the log opens filtered to this invoice', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const auditRequests: URL[] = []
+      const invoice = recordPages.find((record) => record.key === 'invoice')!
+      await installApi(page, 'ADMIN', auditRequests)
+      await invoice.mock(page)
+      await page.goto(invoice.path)
+
+      await page.getByTestId('audit-history-link').click()
+
+      await expect(page).toHaveURL(/\/settings\/audit-logs/)
+      await expect.poll(() => auditRequests.some((url) => url.searchParams.get('entityType') === 'Invoice' && url.searchParams.get('entityId') === INVOICE_ID)).toBe(true)
+      await expect(page.getByTestId('audit-log-filters')).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`audit-history-invoice-filtered-log-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
   })
 }
