@@ -29,6 +29,7 @@ async function mockEmployees(
   failDelete = false,
   conflictBody: unknown = { message: 'Conflict' },
   openOrders: unknown[] = [],
+  restoredOrderCount = 0,
 ) {
   const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false), employee('e3', 'Mia Mechanikerin', true)]
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -50,6 +51,12 @@ async function mockEmployees(
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(conflictBody) })
     }
     if (request.method() === 'DELETE') return route.fulfill(json({ id: 'e2', deleted: true }))
+    const body = JSON.parse(request.postData() ?? '{}') as { reassignOpenOrdersTo?: string; restoreOrderIds?: string[] }
+    if (body.reassignOpenOrdersTo !== undefined) {
+      const ids = (openOrders as { id: string }[]).map((order) => order.id)
+      return route.fulfill(json({ ...rows[0], reassignedOrderIds: ids }))
+    }
+    if (body.restoreOrderIds) return route.fulfill(json({ ...rows[0], restoredOrderCount }))
     return route.fulfill(json(rows[0]))
   })
 }
@@ -172,6 +179,38 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         expect(errors).toEqual([])
         await testInfo.attach(`employee-deactivated-reassigned-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
+    }
+
+    if (label !== 'de-375') {
+      for (const [scenario, restored, message] of [
+        ['all-back', 4, 'Mitarbeiter aktiviert, 4 Aufträge zurückgegeben'],
+        ['partly-kept', 1, 'Mitarbeiter aktiviert. 3 Aufträge bleiben bei Mia Mechanikerin.'],
+      ] as const) {
+        test(`undo after handover ${scenario}: orders return, toast tells what stayed`, async ({ page }, testInfo) => {
+          const errors = watchErrors(page)
+          const calls: string[] = []
+          await mockEmployees(page, calls, false, undefined, orders, restored)
+          await new AutoCorePage(page, '').navigate('/hr/employees')
+
+          await openRowMenu(page, 'Anna Aktiv')
+          await menuItem(page, 'Deaktivieren').click()
+          const dialog = page.getByTestId('employee-deactivate-dialog')
+          await dialog.getByRole('combobox').click()
+          await page.getByRole('option', { name: 'Mia Mechanikerin' }).click()
+          await dialog.getByRole('button', { name: 'Deaktivieren' }).click()
+          await settledDeactivatedToast(page)
+
+          await page.getByRole('button', { name: 'Rückgängig' }).click()
+          const toast = page.locator('[data-sonner-toast]').filter({ hasText: message })
+          await expect(toast).toBeVisible()
+          await expect(toast).toHaveCSS('opacity', '1')
+          const undoCall = calls.find((c) => c.includes('"isActive":true')) ?? ''
+          expect(undoCall).toContain('"restoreOrderIds":["o1","o2","o3","o4"]')
+          expect(undoCall).toContain('"restoreFromMechanicId":"e3"')
+          expect(errors).toEqual([])
+          await testInfo.attach(`employee-undo-handover-${scenario}-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+        })
+      }
     }
 
     if (label !== 'de-375') {
