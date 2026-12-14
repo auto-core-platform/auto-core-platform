@@ -31,6 +31,7 @@ const serverItem: InventoryItem = {
 
 let listed: InventoryItem[]
 let showCreatedInList: boolean
+let loadDetail = false
 
 /** The cursor list (default sort) with its create, rendered as plain rows: the DataTable virtualises in jsdom. */
 function Harness({ refreshOverride }: { refreshOverride?: () => Promise<void> }) {
@@ -68,12 +69,14 @@ function renderHarness(refreshOverride?: () => Promise<void>) {
 beforeEach(() => {
   listed = []
   showCreatedInList = true
+  loadDetail = false
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const path = String(url)
     if (init?.method === 'POST') {
       if (showCreatedInList) listed = [serverItem]
       return response(201, { id: serverItem.id })
     }
+    if (path === `/api/inventory/${serverItem.id}` && showCreatedInList === false && loadDetail) return response(200, { ...serverItem, cost_price: 1 })
     if (path.startsWith('/api/inventory/capped-count')) return response(200, { count: listed.length, capped: false })
     return response(200, { data: listed, meta: { hasNextPage: false, nextCursor: null } })
   })
@@ -114,5 +117,20 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
       await vi.advanceTimersByTimeAsync(1000)
     })
     expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(0)
+  })
+
+  it('keeps the created item as a real row on top when the list does not hold it (AUT-2289)', async () => {
+    showCreatedInList = false
+    loadDetail = true
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderHarness()
+    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    act(() => screen.getByRole('button', { name: 'create' }).click())
+    await waitFor(() => expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument())
+    expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(0)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SETTLED_PENDING_ROW_MAX_MS + 1000)
+    })
+    expect(screen.getByText('UIA-INV-0002:Pending-Test')).toBeInTheDocument()
   })
 })

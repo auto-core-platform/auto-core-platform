@@ -11,6 +11,8 @@ type Entry<TRow, TPayload> = {
   payload: TPayload
   /** Set once the server confirmed; the row stays until the list holds data fetched after this moment. */
   settled?: { serverId: string; settledAt: number }
+  /** The server row, loaded after the confirmation: it stays pinned on top until the list holds it (any sort position). */
+  confirmed?: TRow
 }
 
 /** A confirmed placeholder never outlives this: a list that does not reload on its own must not keep it loading. */
@@ -24,6 +26,11 @@ type Options<TPayload, TRow extends { id: string }> = {
   /** `dataUpdatedAt` of the list query. */
   dataUpdatedAt: number
   describeError: (error: unknown) => string
+  /**
+   * Loads the created row after the confirmation. It is then shown as a real row on top, however the list is sorted,
+   * until the list itself holds it. A failed load falls back to the bounded placeholder.
+   */
+  loadCreated?: (id: string) => Promise<TRow>
   onCreated?: (created: { id: string }, payload: TPayload) => void
   /** Called once per refused create, after the row got its failure message. */
   onFailed?: (error: unknown) => void
@@ -42,6 +49,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   serverRows,
   dataUpdatedAt,
   describeError,
+  loadCreated,
   onCreated,
   onFailed,
 }: Options<TPayload, TRow>) {
@@ -60,6 +68,12 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
         (created) => {
           patch(localId, (entry) => ({ ...entry, settled: { serverId: created.id, settledAt: Date.now() } }))
           onCreated?.(created, payload)
+          void loadCreated?.(created.id).then(
+            (confirmed) => {
+              if (confirmed.id === created.id) patch(localId, (entry) => ({ ...entry, confirmed }))
+            },
+            () => undefined,
+          )
         },
         (error: unknown) => {
           patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error), pendingError: error } }))
@@ -67,7 +81,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
         },
       )
     },
-    [buildRow, create, describeError, onCreated, onFailed, patch],
+    [buildRow, create, describeError, loadCreated, onCreated, onFailed, patch],
   )
 
   const oldestSettledAt = entries.reduce<number | undefined>(
@@ -79,7 +93,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     const timer = setTimeout(
       () => {
         const cutoff = Date.now() - SETTLED_PENDING_ROW_MAX_MS
-        setEntries((current) => current.filter(({ settled }) => !settled || settled.settledAt > cutoff))
+        setEntries((current) => current.filter(({ settled, confirmed }) => !settled || confirmed || settled.settledAt > cutoff))
       },
       Math.max(0, oldestSettledAt + SETTLED_PENDING_ROW_MAX_MS - Date.now()),
     )
@@ -102,14 +116,15 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   )
 
   const rows = useMemo<Array<TRow | PendingCreateRow<TRow>>>(() => {
-    const visible = entries.filter(({ settled }) => {
+    const visible = entries.filter(({ settled, confirmed }) => {
       if (!settled) return true
       if (serverRows.some((row) => row.id === settled.serverId)) return false
+      if (confirmed) return true
       // shortcut: millisecond clock. The create refetch starts before the settle callback runs, so a fetch landing in
       // the same ms is the create refetch; the rare unrelated fetch from that ms drops the row early and the next one fills it.
       return dataUpdatedAt < settled.settledAt
     })
-    return [...visible.map(({ row }) => row), ...serverRows]
+    return [...visible.map(({ row, confirmed }) => confirmed ?? row), ...serverRows]
   }, [dataUpdatedAt, entries, serverRows])
 
   return { rows, submit, dismiss, reopen }

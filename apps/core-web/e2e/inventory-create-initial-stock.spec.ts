@@ -92,6 +92,10 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
       },
       rows,
     )
+    // The created item is loaded once so it stays visible wherever the sort puts it (AUT-2289).
+    await page.route(/\/api\/inventory\/new-item-1$/, (route) =>
+      route.fulfill({ json: { ...createMockInventoryItem({ id: 'new-item-1', sku: 'UIA-INV-0001', name: 'Bremsscheibe vorne' }), cost_price: 42 } }),
+    )
     await page.goto('/inventory')
     await page.locator('[data-table-row="true"]').first().waitFor()
 
