@@ -2190,7 +2190,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       } as typeof mockPlanner)
       await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
 
-      await expect(page.getByTestId('planner-booking-0020')).toBeVisible()
+      await expect(page.getByTestId('planner-booking-order-0020')).toBeVisible()
       await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
       await expect(page.getByRole('button', { name: /zuweisen|einplanen/i })).toHaveCount(0)
       await testInfo.attach(`aut-2521-running-with-bay-no-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
