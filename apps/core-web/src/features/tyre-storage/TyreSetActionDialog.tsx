@@ -322,6 +322,18 @@ function measurementParts(form: ReturnType<typeof useTyreMeasurementForm>, t: TF
   ]
 }
 
+function dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, t }: {
+  showMeasurement: boolean
+  onMeasurementSubmit: (event: FormEvent<HTMLFormElement>) => void
+  submit: () => Promise<void>
+  measurementForm: ReturnType<typeof useTyreMeasurementForm>
+  disabled: boolean
+  t: TFunction<['inventory', 'common', 'workshop']>
+}) {
+  if (showMeasurement) return { onSubmit: onMeasurementSubmit, tail: measurementParts(measurementForm, t) }
+  return { onSubmit: (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit), tail: confirmFooter(disabled, t) }
+}
+
 export function TyreSetActionDialog({
   open,
   onOpenChange,
@@ -345,8 +357,7 @@ export function TyreSetActionDialog({
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
   const showMeasurement = supportsMeasurement && includeMeasurement
-  const onSubmit = showMeasurement ? onMeasurementSubmit : (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit)
-  const tail = showMeasurement ? measurementParts(measurementForm, t) : confirmFooter(disabled, t)
+  const { onSubmit, tail } = dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, t })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
