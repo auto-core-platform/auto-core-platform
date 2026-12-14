@@ -176,11 +176,41 @@ function customerCandidates(
   });
 }
 
-function vehicleOwnerMismatch(vehicleId: string): ConflictException {
+/** Company customers keep their name in company_name and empty first/last names. */
+function vehicleOwnerName(
+  customer: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null,
+): string | null {
+  if (!customer) return null;
+  const person = `${customer.first_name} ${customer.last_name}`.trim();
+  return customer.company_name?.trim() || person || null;
+}
+
+/** AUT-2330: the conflict names the vehicle and its owner so staff can decide in the dialog. */
+function vehicleOwnerMismatch(foreign: {
+  id: string;
+  plate: string | null;
+  make: string;
+  model: string;
+  customer: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null;
+}): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
     message: 'A vehicle with this plate belongs to another customer.',
-    vehicleId,
+    vehicleId: foreign.id,
+    vehicle: {
+      id: foreign.id,
+      plate: foreign.plate,
+      label: [foreign.make, foreign.model].filter(Boolean).join(' ') || null,
+      ownerName: vehicleOwnerName(foreign.customer),
+    },
   });
 }
 
@@ -1009,10 +1039,22 @@ export class OnlineBookingDecisionService {
         plate_normalized: request.plate_normalized,
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true },
+      select: {
+        id: true,
+        plate: true,
+        make: true,
+        model: true,
+        customer: {
+          select: {
+            first_name: true,
+            last_name: true,
+            company_name: true,
+          },
+        },
+      },
     });
     if (foreign) {
-      throw vehicleOwnerMismatch(foreign.id);
+      throw vehicleOwnerMismatch(foreign);
     }
     const created = await tx.vehicle.create({
       data: {

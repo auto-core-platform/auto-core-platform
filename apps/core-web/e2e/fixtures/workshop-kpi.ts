@@ -27,7 +27,7 @@ export const kpiReport = (from: string, to: string, groupBy: string) => ({
 export async function mockWorkshopKpiApi(page: Page, requests: URLSearchParams[]) {
   await page.clock.setFixedTime(new Date(`${TODAY}T08:00:00+01:00`))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [KPI_SITE] }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) => {
     const q = new URL(route.request().url()).searchParams
     requests.push(q)
     return route.fulfill({ json: kpiReport(q.get('from')!, q.get('to')!, q.get('groupBy') ?? 'mechanic') })

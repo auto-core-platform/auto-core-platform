@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockBookablePreview } from './fixtures/hr-leave'
+import { mockBookablePreview, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout';
 
 /**
@@ -292,6 +292,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
   test('AUT-1280: WHEN own leave is listed THEN "Mein Urlaub" shows no employee id at 1280px and 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockHr(page)
+    await mockLeaveApprovalDefaults(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
       route.fulfill(
         json({

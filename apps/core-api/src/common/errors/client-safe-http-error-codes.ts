@@ -35,6 +35,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
   'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
   'CUSTOM_FIELD_VALUE_INVALID',
+  'WORKSHOP_KPI_TARGET_INVALID',
+  'WORKSHOP_KPI_TARGET_SITE_NOT_FOUND',
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN',
   'ONLINE_BOOKING_CAPTCHA_INVALID',
   'ONLINE_BOOKING_CONTACT_WORKSHOP',
@@ -385,6 +387,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_BEFORE_HIRE_DATE',
   'LEAVE_OVERLAP',
   'LEAVE_INSUFFICIENT_BALANCE',
+  'LEAVE_NOT_PENDING',
+  'LEAVE_REJECT_REASON_REQUIRED',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -476,6 +480,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_BYTES_REMAIN',
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
+  'BANK_EXPORT_NOTHING_NEW',
+  'BANK_FOLLOW_UP_NOT_OPEN',
   'BANK_RECONCILIATION_CONFLICT',
   'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
   'BANK_STATEMENT_ACCOUNT_MISSING',
@@ -489,6 +495,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
   'INVOICE_PREFIX_INVALID',
+  'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
@@ -511,6 +518,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_YEAR_OUT_OF_RANGE',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
+  'RECEIPT_GENERAL_BIN_CONFLICT',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'PURCHASE_ORDER_RECIPIENT_INVALID',
@@ -852,7 +860,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'COST_BEARER_PAYER_AMBIGUOUS',
   'COST_BEARER_PAYER_MISSING',
   'CREDIT_DATE_IN_FUTURE',
+  'CREDIT_AMOUNT_INVALID',
   'CREDIT_LIMIT_EXCEEDED',
+  'CREDIT_LINE_KIND_INVALID',
   'CREDIT_NOTE_REASON_REQUIRED',
   'CREDIT_QUANTITY_INVALID',
   'CUSTOMER_IDENTITY_INCOMPLETE',
@@ -1011,6 +1021,21 @@ function sanitizeClientSafeCustomerCandidates(
   return rows.length > 0 ? rows : undefined;
 }
 
+/** Vehicle of an owner-mismatch conflict (AUT-2330): only the listed scalar fields are forwarded. */
+function sanitizeClientSafeConflictVehicle(
+  value: unknown,
+): Record<string, string | null> | undefined {
+  if (!isRecord(value) || typeof value.id !== 'string') {
+    return undefined;
+  }
+  const picked: Record<string, string | null> = { id: value.id };
+  for (const key of ['plate', 'label', 'ownerName'] as const) {
+    const field = value[key];
+    picked[key] = typeof field === 'string' ? field : null;
+  }
+  return picked;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -1020,6 +1045,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
+  ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
@@ -1052,6 +1078,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
+  ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
   // Brand master data (AUT-2149).
   BRAND_NAME_EXISTS: ['existingName'],
   BRAND_IN_USE_CATALOG_ITEMS: ['brandName', 'count'],
@@ -1297,6 +1325,15 @@ function stringOrNullDetailValue(value: unknown): string | null | undefined {
   return undefined;
 }
 
+const STRUCTURED_DETAIL_SANITIZERS: Record<
+  string,
+  ((value: unknown) => unknown) | undefined
+> = {
+  field_issues: sanitizeClientSafeFieldIssues,
+  candidates: sanitizeClientSafeCustomerCandidates,
+  vehicle: sanitizeClientSafeConflictVehicle,
+};
+
 export function pickClientSafeHttpErrorStructuredDetails(
   responseBody: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -1307,21 +1344,9 @@ export function pickClientSafeHttpErrorStructuredDetails(
 
   const structured: Record<string, unknown> = {};
   for (const key of CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS[code] ?? []) {
-    if (key === 'field_issues') {
-      const fieldIssues = sanitizeClientSafeFieldIssues(
-        responseBody.field_issues,
-      );
-      if (fieldIssues) {
-        structured.field_issues = fieldIssues;
-      }
-    }
-    if (key === 'candidates') {
-      const candidates = sanitizeClientSafeCustomerCandidates(
-        responseBody.candidates,
-      );
-      if (candidates) {
-        structured.candidates = candidates;
-      }
+    const sanitized = STRUCTURED_DETAIL_SANITIZERS[key]?.(responseBody[key]);
+    if (sanitized) {
+      structured[key] = sanitized;
     }
   }
   return structured;

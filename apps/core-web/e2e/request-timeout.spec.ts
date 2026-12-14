@@ -68,7 +68,7 @@ async function mockDashboardData(page: Page) {
 }
 
 /** Routes stay unanswered while `hang.on` is true, then answer with the given body. */
-async function hangThenFulfil(page: Page, path: string, body: unknown, hang = { on: true }) {
+async function hangThenFulfil(page: Page, path: string | RegExp, body: unknown, hang = { on: true }) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
     if (hang.on) return new Promise<void>(() => undefined)
     return route.fulfill(json(body))
@@ -109,7 +109,7 @@ test('WHEN the KPI report never answers THEN it shows the timeout error with ret
   await page.setViewportSize({ width: 1280, height: 900 })
   const errors = trackErrors(page, [/\/api\/reports\/workshop-kpis/])
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE] }))
-  const hang = await hangThenFulfil(page, '/api/reports/workshop-kpis', KPI_REPORT)
+  const hang = await hangThenFulfil(page, /\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/, KPI_REPORT)
   await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 
   const alert = page.getByTestId('dashboard-card-error').filter({ hasText: 'Der Server antwortet nicht' })

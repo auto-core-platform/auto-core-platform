@@ -224,6 +224,12 @@ export class BankTransactionSummaryDto {
 
   @ApiProperty()
   ignoredCount!: number;
+
+  @ApiProperty({
+    description:
+      'Matched credits with an open remainder not yet handled in accounting (follow-up).',
+  })
+  followUpCount!: number;
 }
 
 export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto {
@@ -258,6 +264,15 @@ export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto 
   @Transform(({ value }) => value === true || value === 'true')
   @IsBoolean()
   includePartial?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Follow-up filter: matched credits with an open remainder not yet handled in accounting.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  followUp?: boolean;
 
   @ApiPropertyOptional({
     enum: ['CREDIT', 'DEBIT'],

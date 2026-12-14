@@ -15,6 +15,11 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import {
+  assertValidPurchaseInvoiceDue,
+  summarizePurchaseInvoices,
+  type PurchaseInvoiceDueFilter,
+} from './purchase-invoice-due.js';
+import {
   PURCHASE_INVOICE_CANCEL_ERROR_CODES,
   PurchaseInvoiceLifecycleService,
 } from './purchase-invoice-lifecycle.service.js';
@@ -561,6 +566,26 @@ export class PurchaseInvoiceService {
     return result;
   }
 
+  /** Open, overdue and due-soon sums of posted bills, aggregated inside the tenant (AUT-1531). */
+  async summary(filters: { vendorId?: string; search?: string }) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.purchaseInvoice.findMany({
+      where: buildPurchaseInvoiceListWhere(tenantId, {
+        ...filters,
+        status: PurchaseInvoiceStatus.POSTED,
+      }),
+      select: {
+        total_amount: true,
+        due_date: true,
+        payments: {
+          where: { cancelled_at: null },
+          select: { amount: true, discount_amount: true },
+        },
+      },
+    });
+    return summarizePurchaseInvoices(rows, new Date());
+  }
+
   async findAll(
     vendorId?: string,
     status?: PurchaseInvoiceStatus,
@@ -569,8 +594,10 @@ export class PurchaseInvoiceService {
     sortBy: string = 'due_date',
     order: 'asc' | 'desc' = 'asc',
     search?: string,
+    due?: PurchaseInvoiceDueFilter,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
+    assertValidPurchaseInvoiceDue(due);
     const ALLOWED_SORT_BY = [
       'vendor_invoice_number',
       'status',
@@ -593,6 +620,7 @@ export class PurchaseInvoiceService {
       vendorId,
       status,
       search,
+      due,
     });
 
     const [data, total] = await Promise.all([

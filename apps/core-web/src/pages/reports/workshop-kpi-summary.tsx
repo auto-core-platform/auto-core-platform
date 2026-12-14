@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
+import { KpiRowTargetBadge } from './workshop-kpi-targets'
 import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
@@ -117,7 +118,7 @@ export function KpiTiles({
           hint={hints[key]}
           value={value}
           failed={isError}
-          delta={totals && key !== 'orders' ? <KpiDelta metric={key} diff={deltaValue(key, totals, previousTotals)} /> : null}
+          delta={totals && key !== 'orders' ? <><KpiDelta metric={key} diff={deltaValue(key, totals, previousTotals)} />{(key === 'utilisation' || key === 'productivity') && <KpiRowTargetBadge metric={key} value={totals[`${key}_percent`]} />}</> : null}
         />
       ))}
     </section>
@@ -212,8 +213,8 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
             </div>
             {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-              <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={delta('utilisation')} />
-              <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} delta={delta('productivity')} />
+              <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={<>{delta('utilisation')}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} /></>} />
+              <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
               <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} delta={delta('sold')} />
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />

@@ -25,9 +25,22 @@ export class CreditNotePartialLineDto {
   @IsUUID()
   originalItemId!: string;
 
-  @ApiProperty({ example: '1.000' })
+  @ApiPropertyOptional({
+    example: '1.000',
+    description: 'Quantity to credit. Send either quantity or netAmount.',
+  })
+  @IsOptional()
   @IsString()
-  quantity!: string;
+  quantity?: string;
+
+  @ApiPropertyOptional({
+    example: '200.00',
+    description:
+      'Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.',
+  })
+  @IsOptional()
+  @IsString()
+  netAmount?: string;
 }
 
 export class CreateCreditNoteDto {
@@ -105,6 +118,17 @@ export class VoidCreditNoteDto {
 export class CreditNoteRemainingLineDto {
   @ApiProperty()
   originalItemId!: string;
+
+  @ApiProperty({
+    description: 'Original line quantity from the invoice snapshot.',
+  })
+  originalQuantity!: string;
+
+  @ApiProperty({ description: 'Original line net (incl. discount shares).' })
+  originalNet!: string;
+
+  @ApiProperty({ description: 'Original line VAT from the invoice snapshot.' })
+  originalTax!: string;
 
   @ApiProperty()
   remainingQuantity!: string;

@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
@@ -20,6 +21,7 @@ import {
   CostBearerPayerResponseDto,
   UpsertCostBearerPayerDto,
 } from './dto/cost-bearer-payer.dto.js';
+import { FinanceSettingsQueryDto } from './dto/finance-settings-query.dto.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
@@ -39,14 +41,17 @@ export class FinanceController {
 
   @Get('settings')
   @ApiOkResponse({ type: FinanceSettingsResponseDto })
-  getSettings() {
-    return this.financeService.getSettings();
+  getSettings(@Query() query: FinanceSettingsQueryDto) {
+    return this.financeService.getSettings(query.legal_entity_id);
   }
 
   @Patch('settings')
   @ApiOkResponse({ type: FinanceSettingsResponseDto })
-  updateSettings(@Body() data: UpdateFinanceSettingsDto) {
-    return this.financeService.updateSettings(data);
+  updateSettings(
+    @Body() data: UpdateFinanceSettingsDto,
+    @Query() query: FinanceSettingsQueryDto,
+  ) {
+    return this.financeService.updateSettings(data, query.legal_entity_id);
   }
 
   @Get('cost-bearer-payers')

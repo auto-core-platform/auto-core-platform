@@ -81,7 +81,7 @@ function getBookingForCell(
   return leaveRequests.find(
     (request) =>
       request.employeeId === employeeId &&
-      request.status === 'BOOKED' &&
+      (request.status === 'BOOKED' || request.status === 'REQUESTED') &&
       request.startOn <= date &&
       request.endOn >= date,
   )

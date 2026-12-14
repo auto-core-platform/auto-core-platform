@@ -1,6 +1,7 @@
 import { jest as esmJest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
+import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
   loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
@@ -80,6 +81,8 @@ describe('invoice-issue.helpers', () => {
       workshopEstimate: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      ...invoiceNumberTableMocks(),
+      financeSettings: { updateMany: jest.fn() },
       invoiceSequence: {
         upsert: jest.fn(),
       },

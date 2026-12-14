@@ -20,6 +20,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
 import { createPurchaseInvoiceCancelActions } from './purchase-invoice-cancel-actions'
+import { createPurchaseInvoicePostActions } from './purchase-invoice-post-actions'
 import { createPurchaseInvoicePaymentActions } from './purchase-invoice-payment-actions'
 import {
   createCustomerPageActions,
@@ -108,6 +109,7 @@ import {
   createHrLeaveEditAction,
   createHrLeavePageActions,
 } from './hr-actions'
+import { createHrLeaveApproveAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
 import {
   createPurchaseOrderDetailActions,
   createPurchaseOrderListActions,
@@ -273,6 +275,8 @@ describe('entity action registry helpers', () => {
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      createHrLeaveApproveAction(passthroughT as TFunction<'hr'>),
+      createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
@@ -295,6 +299,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createPurchaseInvoicePaymentActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createPurchaseInvoiceCancelActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createPurchaseInvoicePostActions(passthroughT as TFunction<'finance'>)),
       ...createPurchaseBillQuickCostActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),

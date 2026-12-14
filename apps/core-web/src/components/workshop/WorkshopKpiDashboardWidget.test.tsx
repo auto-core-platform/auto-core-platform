@@ -8,14 +8,20 @@ import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import { useWorkshopKpiTargets } from '@/api/workshop-kpi-targets'
 import { WorkshopKpiDashboardWidget } from './WorkshopKpiDashboardWidget'
 
 vi.mock('@/access/use-access', () => ({ useAccess: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: vi.fn() }))
 
 registerGermanUiForTests()
+
+beforeEach(() => {
+  vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: undefined } as never)
+})
 
 afterEach(() => {
   cleanup()
@@ -116,6 +122,34 @@ describe('WorkshopKpiDashboardWidget', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(previousRefetch).toHaveBeenCalledTimes(1)
     expect(refetch).not.toHaveBeenCalled()
+  })
+
+  describe('KPI targets (AUT-1979)', () => {
+    const data = { totals: { utilisation_percent: '44.12', productivity_percent: '110.00', labor_net_revenue: '1', sold_hours: '1', closed_orders: 1 } }
+    const mockData = () => {
+      vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+      vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+    }
+
+    it('WHEN targets are set THEN values under target are marked with text and met values say so', () => {
+      mockData()
+      vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-1', utilisationTargetPercent: '85.00', productivityTargetPercent: '100.00' } } as never)
+      render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+      expect(screen.getByTestId('kpi-target-utilisation')).toHaveAttribute('data-state', 'below')
+      expect(screen.getByTestId('kpi-target-utilisation')).toHaveTextContent('Unter Ziel · −40,9 Pp')
+      expect(screen.getByTestId('kpi-target-productivity')).toHaveAttribute('data-state', 'met')
+      expect(screen.queryByTestId('kpi-target-missing')).not.toBeInTheDocument()
+    })
+
+    it('WHEN no target is set THEN there is no traffic light, only the note with the link to the setting', () => {
+      mockData()
+      vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: { siteId: 'site-1', utilisationTargetPercent: null, productivityTargetPercent: null } } as never)
+      render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+      expect(screen.queryByTestId('kpi-target-utilisation')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-1')
+    })
   })
 
   describe('absolute figures (AUT-2240)', () => {

@@ -127,3 +127,9 @@ export class LegacyOpenItemCustomerSummaryDto {
   @ApiProperty() net_open_amount!: string;
   @ApiProperty() currency!: string;
 }
+
+/** Amount-free hint for roles without the legacy open items read permission. */
+export class LegacyOpenItemOverdueFlagDto {
+  @ApiProperty() customer_id!: string;
+  @ApiProperty() has_overdue!: boolean;
+}

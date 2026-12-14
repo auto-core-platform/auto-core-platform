@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockEmptyPlanner, mockBookablePreview } from './fixtures/hr-leave'
+import { mockEmptyPlanner, mockBookablePreview, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /** AUT-1420: the leave booking sheet warns when no holidays exist for the booking year (holidays count as leave). */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -41,6 +41,7 @@ async function mockLeave(page: Page, holidays: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>

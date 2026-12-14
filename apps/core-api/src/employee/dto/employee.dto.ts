@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -137,6 +139,30 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsUUID()
   reassignOpenOrdersTo?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Only with isActive=true (undo of a deactivation): give these orders back to the employee, ' +
+      'if they are still open and still assigned to restoreFromMechanicId.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsUUID('all', { each: true })
+  restoreOrderIds?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Mechanic the orders were handed to on deactivation (null: they were left unassigned).',
+  })
+  @IsOptional()
+  @IsUUID()
+  restoreFromMechanicId?: string | null;
 
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
@@ -291,6 +317,20 @@ export class EmployeeResponseDto {
 
   @ApiProperty()
   updatedAt!: Date;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Update with reassignOpenOrdersTo: ids of the open orders taken from this employee.',
+  })
+  reassignedOrderIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Update with restoreOrderIds: number of orders given back to this employee.',
+  })
+  restoredOrderCount?: number;
 }
 
 export class EmployeesListMetaDto {
