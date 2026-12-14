@@ -1129,11 +1129,16 @@ describe('Legal invoicing credit notes (e2e)', () => {
         .expect(200);
       expect(edited.body.reason).toBe('ACCOUNTING edits the reason');
 
-      const finalized = await finalizeCredit(
-        draft.body.id,
-        'aut1352-accounting-finalize',
-        bearer,
-      ).expect(201);
+      const finalized = await auth(
+        request(app.getHttpServer()).post(
+          `/api/credit-notes/${draft.body.id}/finalize`,
+        ),
+      )
+        .send({
+          expectedVersion: edited.body.version,
+          idempotencyKey: 'aut1352-accounting-finalize',
+        })
+        .expect(201);
       expect(finalized.body.status).toBe('FINALIZED');
 
       await auth(
