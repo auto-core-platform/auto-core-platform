@@ -29,7 +29,7 @@ const dueRow = (index: number, consent: boolean) => ({
   gewaehrleistung_rule_version: null,
 })
 
-async function setup(page: Page, width: number, consent: boolean) {
+async function setup(page: Page, width: number, consent: boolean, openMenu = true) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
@@ -41,7 +41,8 @@ async function setup(page: Page, width: number, consent: boolean) {
   await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
   const row = width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
   await expect(row.first()).toBeVisible()
-  await row.first().getByRole('button', { name: /Aktionen für/ }).click()
+  if (openMenu) await row.first().getByRole('button', { name: /Aktionen für/ }).click()
+  return row.first().getByRole('button', { name: /Aktionen für/ })
 }
 
 async function attach(testInfo: TestInfo, name: string, page: Page) {
@@ -52,7 +53,8 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
   for (const width of [375, 1280]) {
     test(`menu offers plan, call and customer at ${width}px`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
-      await setup(page, width, true)
+      const trigger = await setup(page, width, true)
+      expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       const plan = page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan })
       await expect(plan).toBeVisible()
       await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.call })).toBeVisible()
@@ -63,6 +65,18 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
     })
   }
 
+  test('keyboard opens the menu and activates Kunde öffnen', async ({ page }) => {
+    const trigger = await setup(page, 1280, true, false)
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.openCustomer })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.waitForURL(/\/customers\/cust-act-1/)
+  })
+
   test('call is hidden without phone consent', async ({ page }, testInfo) => {
     await setup(page, 1280, false)
     await expect(page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan })).toBeVisible()
@@ -70,12 +84,58 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
     await attach(testInfo, 'gewaehrleistung-due-row-actions-no-call-de-1280', page)
   })
 
-  test('plan opens the planner with vehicle and reason prefilled', async ({ page }) => {
+  test('plan opens the planner with vehicle, customer and reason prefilled', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: [] }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Europe/Vienna',
+          slotMinutes: 60,
+          range: { from: '2026-12-14T05:30:00.000Z', to: '2026-12-15T05:30:00.000Z' },
+          bays: [],
+          openings: [],
+          holidays: [],
+          employeesAway: [],
+          bookings: [],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-act-1'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'veh-act-1',
+          make: 'Skoda',
+          model: 'Octavia',
+          year: 2020,
+          plate: 'W-3001',
+          customer: { id: 'cust-act-1', first_name: 'Andrea', last_name: 'Steiner 1' },
+        }),
+      }),
+    )
     await setup(page, 1280, true)
     await page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan }).click()
     await page.waitForURL(/\/workshop\/planner\?/)
     const params = new URL(page.url()).searchParams
     expect(params.get('vehicleId')).toBe('veh-act-1')
-    expect(params.get('reason')).toContain('Gewährleistungs-Check vor Ablauf')
+    const selected = page.getByTestId('planner-selected-vehicle')
+    await expect(selected).toContainText('W-3001')
+    await expect(selected).toContainText('Andrea Steiner 1')
+    await expect(page.locator('#planner-issue')).toHaveValue('Gewährleistungs-Check vor Ablauf 10.01.2027')
+    expect(errors).toEqual([])
+    await attach(testInfo, 'gewaehrleistung-due-row-actions-plan-prefill-de-1280', page)
   })
 })

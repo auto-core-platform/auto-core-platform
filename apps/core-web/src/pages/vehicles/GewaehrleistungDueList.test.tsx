@@ -416,13 +416,11 @@ describe('row actions (AUT-1768)', () => {
     expect(screen.getByRole('menuitem', { name: 'Kunde öffnen' })).toBeInTheDocument()
   })
 
-  it('hides call without a phone number or without phone consent', async () => {
-    renderRows([row('a', { phone: '' })])
-    await openMenu()
-    await screen.findByRole('menuitem', { name: 'Termin planen' })
-    expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).not.toBeInTheDocument()
-    cleanup()
-    renderRows([row('b', { phone: '+43 1 234' }, { phone_consent_allowed: false })])
+  it.each([
+    { name: 'no phone number', customer: { phone: '' }, extra: {} },
+    { name: 'no phone consent', customer: { phone: '+43 1 234' }, extra: { phone_consent_allowed: false } },
+  ])('hides call with $name', async ({ customer, extra }) => {
+    renderRows([row('a', customer, extra)])
     await openMenu()
     await screen.findByRole('menuitem', { name: 'Termin planen' })
     expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).not.toBeInTheDocument()
