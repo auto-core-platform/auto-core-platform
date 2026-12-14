@@ -484,7 +484,6 @@ function WorkshopOrderPickDrawerBody({
     () => ({ ...defaultQuantitiesByLineId, ...quantityEdits }),
     [defaultQuantitiesByLineId, quantityEdits],
   )
-  const setQuantitiesByLineId = setQuantityEdits
   const [formError, setFormError] = useState<string | null>(null)
   const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
 
@@ -511,7 +510,7 @@ function WorkshopOrderPickDrawerBody({
   )
 
   const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, quantitiesByLineId, (quantities) => {
-    setQuantitiesByLineId(quantities)
+    setQuantityEdits(quantities)
     setFormError(null)
     setLineError(null)
   })
@@ -536,7 +535,7 @@ function WorkshopOrderPickDrawerBody({
 
   const handleUseAvailable = () => {
     if (!lineError || lineError.available === null) return
-    setQuantitiesByLineId((previous) => ({
+    setQuantityEdits((previous) => ({
       ...previous,
       [lineError.lineId]: String(lineError.available),
     }))
@@ -829,7 +828,7 @@ function WorkshopOrderPickDrawerBody({
                         onChange={(event) => {
                           const value = event.target.value
                           setLineError(null)
-                          setQuantitiesByLineId((previous) => ({
+                          setQuantityEdits((previous) => ({
                             ...previous,
                             [line.workshopTaskLineItemId]: value,
                           }))

@@ -1477,6 +1477,16 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       contentType: 'image/png',
     });
 
+    // "Alles kommissionieren" resets an over-typed value to the bookable quantity, not the open one.
+    const quantityInput = dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ });
+    await quantityInput.fill('39');
+    await dialog.getByRole('button', { name: PICK.drawer.pickAll, exact: true }).click();
+    await expect(quantityInput).toHaveValue('38');
+    await testInfo.attach('pick-drawer-fehlmenge-pick-all-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
     await page
       .locator('[data-pick-drawer-header="true"]')
       .getByRole('button', { name: PICK.drawer.confirm, exact: true })
