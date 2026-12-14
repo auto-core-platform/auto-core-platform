@@ -113,7 +113,7 @@ async function mockApi(page: Page, body: unknown, status = 200) {
     route.fulfill({ json: [SITE] }),
   );
   await page.route(
-    AutoCorePage.apiRouteMatcher("/api/reports/workshop-kpis"),
+    AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/),
     (route) => {
       const q = new URL(route.request().url()).searchParams;
       return route.fulfill({

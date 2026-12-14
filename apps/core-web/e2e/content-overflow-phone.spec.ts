@@ -100,7 +100,7 @@ async function mockApi(page: Page) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: holidays })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([site])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(kpiReport)))
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) => route.fulfill(json(kpiReport)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
     route.fulfill(json([{ id: 'entity-1', name: 'Demo GmbH', code: 'DEMO', isActive: true }])),
   )

@@ -12071,6 +12071,85 @@
         ]
       }
     },
+    "/api/reports/workshop-kpis/mechanics": {
+      "get": {
+        "operationId": "WorkshopKpiReportsController_getWorkshopKpisByMechanic",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "mechanic",
+              "type": "string",
+              "enum": [
+                "mechanic",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read workshop KPIs including per-employee rows",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/mechanic-findings": {
       "get": {
         "operationId": "WorkshopEstimateController_listMechanicFindings",
