@@ -1,10 +1,12 @@
 import * as React from "react"
+import { SettingsForbiddenGuard } from "@/components/settings/SettingsForbiddenGuard"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
-import { can } from "@/access/access"
+import { can, canAny } from "@/access/access"
+import type { PermissionId } from "@/access/permission-ids.generated"
 import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
@@ -42,6 +44,7 @@ import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
 import { BaySettingsTab } from "@/components/settings/BaySettingsTab"
 import { WorkshopHoursSettingsPanel } from "@/components/settings/workshop-hours-settings-panel"
+import { WorkshopKpiTargetsCard } from "@/components/settings/WorkshopKpiTargetsCard"
 import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
 import { WebhooksSection } from "@/components/settings/WebhooksSection"
@@ -66,6 +69,7 @@ import {
     getVisibleTabsForSession,
     isTabReadOnly,
     isRestrictedSection,
+    isAdminOnlyRestriction,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -222,15 +226,35 @@ function BrandsSection() {
     )
 }
 
+const ACCOUNTING_EXPORT_PERMISSIONS: readonly PermissionId[] = [
+    'accounting_export.read',
+    'accounting_export.preview',
+    'accounting_export.create',
+    'accounting_export.download',
+]
+
+const canUseAccountingExport = (access: Parameters<typeof can>[0]) => canAny(access, ACCOUNTING_EXPORT_PERMISSIONS)
+
 // ─── Finance Section ───────────────────────────────────────────────────────
-function FinanceSection({ canManageTeam, openExportProfile }: { canManageTeam: boolean; openExportProfile: boolean }) {
+function FinanceSection({
+    canManageTeam,
+    canManageExports,
+    canSeeExportProfile,
+    openExportProfile,
+}: {
+    canManageTeam: boolean
+    canManageExports: boolean
+    canSeeExportProfile: boolean
+    openExportProfile: boolean
+}) {
     const finance = useFinanceSettingsForm()
 
     return (
         <>
             <FinanceSettingsTab
                 form={finance}
-                canManageExports={canManageTeam}
+                canManageExports={canManageExports}
+                canSeeExportProfile={canSeeExportProfile}
                 canEdit={canManageTeam}
                 openExportProfile={openExportProfile}
             />
@@ -241,30 +265,40 @@ function FinanceSection({ canManageTeam, openExportProfile }: { canManageTeam: b
 
 type SectionRendererProps = {
     canManageTeam: boolean
+    canManageExports: boolean
+    canSeeExportProfile: boolean
     openExportProfile: boolean
     entityId: string | null
 }
 
 const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => React.ReactNode> = {
-    "finance": ({ canManageTeam, openExportProfile }) => (
-        <FinanceSection canManageTeam={canManageTeam} openExportProfile={openExportProfile} />
+    "finance": ({ canManageTeam, canManageExports, canSeeExportProfile, openExportProfile }) => (
+        <FinanceSection
+            canManageTeam={canManageTeam}
+            canManageExports={canManageExports}
+            canSeeExportProfile={canSeeExportProfile}
+            openExportProfile={openExportProfile}
+        />
     ),
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
-    "brands": () => <BrandsSection />,
+    "brands": () => <SettingsForbiddenGuard section="brands"><BrandsSection /></SettingsForbiddenGuard>,
     "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
     "sites": () => <SitesSettingsTab />,
-    "locations": () => <StorageLocationsTab />,
+    "locations": () => <SettingsForbiddenGuard section="locations"><StorageLocationsTab /></SettingsForbiddenGuard>,
     "employees": () => <EmployeeSettingsTab />,
-    "bays": () => <BaySettingsTab />,
+    "bays": () => <SettingsForbiddenGuard section="bays"><BaySettingsTab /></SettingsForbiddenGuard>,
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
-      <div className="space-y-8">
-        <LaborCategoriesSection />
-        <LaborOperationsSection />
-        <LaborPriceGroupsSection />
-        <LaborPackagesSection />
-      </div>
+      <SettingsForbiddenGuard section="labor">
+        <div className="space-y-8">
+          <LaborCategoriesSection />
+          <LaborOperationsSection />
+          <LaborPriceGroupsSection />
+          <LaborPackagesSection />
+          <WorkshopKpiTargetsCard />
+        </div>
+      </SettingsForbiddenGuard>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
     "margin-rules": () => <MarginRulesTab />,
@@ -287,23 +321,27 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
 function SettingsSectionPanel({
     section,
     canManageTeam,
+    canManageExports,
+    canSeeExportProfile,
     openExportProfile,
     entityId,
 }: {
     section: SettingsTab
     canManageTeam: boolean
+    canManageExports: boolean
+    canSeeExportProfile: boolean
     openExportProfile: boolean
     entityId: string | null
 }) {
-    return SECTION_RENDERERS[section]({ canManageTeam, openExportProfile, entityId })
+    return SECTION_RENDERERS[section]({ canManageTeam, canManageExports, canSeeExportProfile, openExportProfile, entityId })
 }
 
 /** Redirects to the settings overview and says why (no silent jump, AUT-1844). */
-function RestrictedSectionRedirect({ notify }: { notify: boolean }) {
+function RestrictedSectionRedirect({ notify, adminOnly }: { notify: boolean; adminOnly: boolean }) {
     const { t } = useTranslation(['settings'])
     React.useEffect(() => {
-        if (notify) toast.info(t('page.sectionRestricted'), { id: 'settings-section-restricted' })
-    }, [notify, t])
+        if (notify) toast.info(t(adminOnly ? 'page.sectionRestrictedAdmin' : 'page.sectionRestricted'), { id: 'settings-section-restricted' })
+    }, [notify, adminOnly, t])
     return <Navigate to={APP_ROUTE_PATHS.settings} replace />
 }
 
@@ -347,6 +385,8 @@ export default function SettingsPage() {
     }
 
     const canManageTeam = can(access, 'member.update')
+    const canManageExports = canUseAccountingExport(access)
+    const canSeeExportProfile = can(access, 'legal_entity.accounting_profile.read')
     const visibleTabs = getVisibleTabsForSession(sessionQuery.data, access, canManageTeam)
 
     if (!section) {
@@ -355,7 +395,7 @@ export default function SettingsPage() {
 
     const activeSection = visibleTabs.find((tab) => tab === section)
     if (!activeSection) {
-        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} />
+        return <RestrictedSectionRedirect notify={isRestrictedSection(section, access, canManageTeam)} adminOnly={isAdminOnlyRestriction(section, canManageTeam)} />
     }
 
     const sectionTitle = t(SETTINGS_SECTION_META[activeSection].labelKey)
@@ -389,7 +429,9 @@ export default function SettingsPage() {
             <SettingsSectionPanel
                 section={activeSection}
                 canManageTeam={canManageTeam}
-                openExportProfile={canManageTeam && searchParams.get("subtab") === "accounting-export"}
+                canManageExports={canManageExports}
+                canSeeExportProfile={canSeeExportProfile}
+                openExportProfile={canManageExports && searchParams.get("subtab") === "accounting-export"}
                 entityId={searchParams.get("entity")}
             />
         </div>

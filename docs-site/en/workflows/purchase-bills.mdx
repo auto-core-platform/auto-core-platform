@@ -3,9 +3,11 @@ title: "Purchase bills"
 description: "Capture the vendor’s invoice number, post it, then mark it paid."
 ---
 
-**Purchase Bills** tracks what you owe. Top-right: **+ Bill**. **Bill #** is the vendor’s invoice number. Click the row.
+**Purchase bills** tracks what you owe. Top-right: **Bill**. **Bill #** is the vendor’s invoice number. Click the row.
 
-On the list, a posted unpaid bill shows as **Unpaid** (status **POSTED**). After payment it shows **PAID**.
+On the list, a posted unpaid bill shows as **Open** (status **Posted**). A partial payment is **Partially paid**. After full payment it shows **Paid**. The cards above are **Open**, **Overdue** and **Due in 7 days**.
+
+**OWNER**, **ADMIN**, **SALES** and **ACCOUNTING** see the list. **ACCOUNTING** posts and records payments. Creating a bill stays with **OWNER**, **ADMIN** and **SALES**.
 
 <Steps>
   <Step title="Draft">
@@ -15,7 +17,7 @@ On the list, a posted unpaid bill shows as **Unpaid** (status **POSTED**). After
     **Post Bill** asks to confirm. Posting locks the bill for editing.
   </Step>
   <Step title="Mark as Paid">
-    On a posted bill, **Record payment**: **Payment date**, **Amount**, **Discount**, **Note**, **Save payment**. Toast **Payment recorded**. The list shows **Unpaid**, **Partially paid** and **Open**. **Payment history** offers **Cancel** (**Cancel payment**, **Reason**, toast **Payment cancelled**).
+    On a posted bill, **Record payment**: **Payment date**, **Amount**, **Discount**, **Note**, **Save payment**. Toast **Payment recorded**. **Payment history** offers **Cancel** (**Cancel payment**, **Reason**, toast **Payment cancelled**). **Cancel bill** asks for a **Reason** (toast **Bill cancelled**); then **Copy as draft**. **Original document** attaches the vendor bill. **Tax (%)** is a choice, **Tax code** is **Domestic**, **Intra-EU acquisition**, **Reverse charge** or **Third country**. The internal number is **Doc. no.** Variances against the order show **… vs. order**. Posted incoming bills appear in [Accounting export](/en/workflows/accounting-export).
   </Step>
 </Steps>
 

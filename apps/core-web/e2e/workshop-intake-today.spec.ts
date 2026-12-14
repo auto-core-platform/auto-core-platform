@@ -137,7 +137,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     let created: Record<string, unknown> | undefined
     await open(page, DAY)
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001'), (route) =>
-      route.fulfill({ json: { id: 'veh-1001', year: 2020, make: 'VW', model: 'Golf', vin: 'WVW1', plate: 'W-1001', customer: { id: 'cus-1001', first_name: 'Anna', last_name: 'Muster' } } }),
+      route.fulfill({ json: { id: 'veh-1001', year: 2020, make: 'VW', model: 'Golf', vin: 'WVW1', plate: 'W-1001', customer: { id: 'cus-1001', first_name: 'Anna', last_name: 'Muster', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } } }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001/notices'), (route) => route.fulfill({ json: { data: [] } }))
     await mockEmptyLastOdometer(page)

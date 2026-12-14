@@ -86,21 +86,24 @@ export type RzlBookingColumn = (typeof RZL_BOOKING_COLUMNS)[number];
 
 export const RZL_CURRENCY = 'EUR';
 
-/** Buchungsart per document kind: sales invoice (AR), credit note (AG), stock adjustment (BV). */
+/** Buchungsart per document kind: sales invoice (AR), credit note (AG), incoming bill (ER), stock adjustment (BV). */
 export const RZL_BUCHUNGSART_BY_DOCUMENT_KIND = {
   INVOICE: 'AR',
   CREDIT_NOTE: 'AG',
+  PURCHASE_INVOICE: 'ER',
   STOCK_ADJUSTMENT: 'BV',
 } as const;
 
 /**
  * Open-item handling: an invoice opens an open item in the collective debtor
  * account (E = eröffnen); a credit note reduces it, referencing the original
- * invoice (M = mindern); stock adjustments have no open item.
+ * invoice (M = mindern); an incoming bill opens one in the creditor account;
+ * stock adjustments have no open item.
  */
 export const RZL_OP_MODUS_BY_DOCUMENT_KIND = {
   INVOICE: 'E',
   CREDIT_NOTE: 'M',
+  PURCHASE_INVOICE: 'E',
   STOCK_ADJUSTMENT: '',
 } as const;
 

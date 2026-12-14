@@ -94,7 +94,9 @@ describe('Multi-tenant foundation schema', () => {
     expect(schema).toContain(
       '@@unique([tenant_id, workshop_order_id, cost_bearer, customer_id]) // tenant-scoped',
     );
-    expect(schema).toContain('@@unique([tenant_id, year]) // tenant-scoped');
+    expect(schema).toContain(
+      '@@unique([tenant_id, legal_entity_id, year]) // tenant-scoped',
+    );
     expect(schema).toContain('@@unique([tenant_id]) // tenant-scoped');
     expect(schema).not.toMatch(
       /model CatalogItem \{[\s\S]*sku\s+String\s+@unique/m,

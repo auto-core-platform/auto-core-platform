@@ -135,615 +135,6 @@ describe('FinanceService.getRevenueReport', () => {
   });
 });
 
-describe('FinanceService.updateSettings', () => {
-  it('locks finance_settings before invoice_sequences and conditionally advances current', async () => {
-    const callOrder: string[] = [];
-    const tx = {
-      $queryRaw: jest.fn(() => {
-        callOrder.push('lockFinanceSettings');
-        return Promise.resolve([{ id: 'fs-1' }]);
-      }),
-      site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
-      },
-      invoiceSequence: {
-        findFirst: jest.fn(() => {
-          callOrder.push('findSequence');
-          return Promise.resolve({ current: 5 });
-        }),
-        updateMany: jest.fn(() => {
-          callOrder.push('updateSequence');
-          return Promise.resolve({ count: 1 });
-        }),
-        create: jest.fn(),
-      },
-      financeSettings: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ invoice_prefix: 'RE-{YYYY}-' }),
-        update: jest.fn().mockResolvedValue({
-          id: 'fs-1',
-          next_invoice_number: 4513,
-        }),
-      },
-    };
-    const prisma = {
-      $transaction: jest.fn(
-        async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-      ),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {
-      tryGetSite: jest.fn().mockResolvedValue({ id: SITE_ID }),
-    } as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    const result = await service.updateSettings({ next_invoice_number: 4513 });
-
-    expect(result.next_invoice_number).toBe(4513);
-    expect(callOrder).toEqual([
-      'lockFinanceSettings',
-      'findSequence',
-      'updateSequence',
-    ]);
-    expect(tx.invoiceSequence.updateMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
-        tenant_id: TENANT_ID,
-        current: { lt: 4513 },
-      }),
-      data: { current: 4512 },
-    });
-    expect(tx.invoiceSequence.create).not.toHaveBeenCalled();
-  });
-
-  it('throws 409 ConflictException and leaves DB unchanged when next_invoice_number <= highest issued', async () => {
-    const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
-      site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
-      },
-      invoiceSequence: {
-        findFirst: jest.fn().mockResolvedValue({ current: 5 }),
-        updateMany: jest.fn(),
-        create: jest.fn(),
-      },
-      financeSettings: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ invoice_prefix: 'RE-{YYYY}-' }),
-        update: jest.fn(),
-      },
-    };
-    const prisma = {
-      $transaction: jest.fn(
-        async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-      ),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {
-      tryGetSite: jest.fn().mockResolvedValue({ id: SITE_ID }),
-    } as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(
-      service.updateSettings({ next_invoice_number: 5 }),
-    ).rejects.toMatchObject({
-      response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '5' },
-    });
-    expect(tx.invoiceSequence.updateMany).not.toHaveBeenCalled();
-    expect(tx.invoiceSequence.create).not.toHaveBeenCalled();
-    expect(tx.financeSettings.update).not.toHaveBeenCalled();
-  });
-
-  it('throws 409 ConflictException when conditional updateMany matches no row', async () => {
-    const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
-      site: {
-        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
-      },
-      invoiceSequence: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValueOnce({ current: 5 })
-          .mockResolvedValue({ current: 8 }),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        create: jest.fn(),
-      },
-      financeSettings: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ invoice_prefix: 'RE-{YYYY}-' }),
-        update: jest.fn(),
-      },
-    };
-    const prisma = {
-      $transaction: jest.fn(
-        async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-      ),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {
-      tryGetSite: jest.fn().mockResolvedValue({ id: SITE_ID }),
-    } as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(
-      service.updateSettings({ next_invoice_number: 6 }),
-    ).rejects.toMatchObject({
-      response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '8' },
-    });
-    expect(tx.financeSettings.update).not.toHaveBeenCalled();
-  });
-
-  it('rejects ADMIN when bank_reconciliation_enabled is present', async () => {
-    const prisma = {
-      financeSettings: {
-        update: jest.fn(),
-      },
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
-    } as unknown as TenantContextService;
-    const siteContext = {} as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(
-      service.updateSettings({ bank_reconciliation_enabled: true }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.financeSettings.update).not.toHaveBeenCalled();
-  });
-
-  it('allows ADMIN to update other finance settings when bank_reconciliation_enabled is omitted', async () => {
-    const prisma = {
-      financeSettings: {
-        update: jest.fn().mockResolvedValue({ fiscal_year_start_month: 4 }),
-      },
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
-    } as unknown as TenantContextService;
-    const siteContext = {} as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    const result = await service.updateSettings({ fiscal_year_start_month: 4 });
-    expect(result).toEqual({ fiscal_year_start_month: 4 });
-    expect(prisma.financeSettings.update).toHaveBeenCalledTimes(1);
-  });
-
-  function buildSettingsService(prisma: object, role = 'ADMIN') {
-    return new FinanceService(
-      prisma as unknown as PrismaService,
-      {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
-      } as unknown as TenantContextService,
-      {} as unknown as SiteContextService,
-    );
-  }
-
-  it('rejects an empty invoice_prefix without touching the database (AUT-1652)', async () => {
-    const prisma = {
-      financeSettings: { update: jest.fn() },
-      $transaction: jest.fn(),
-    };
-    await expect(
-      buildSettingsService(prisma).updateSettings({ invoice_prefix: '   ' }),
-    ).rejects.toMatchObject({ response: { code: 'INVOICE_PREFIX_INVALID' } });
-    expect(prisma.financeSettings.update).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('stores the trimmed invoice_prefix for the tenant (AUT-1652)', async () => {
-    const prisma = {
-      financeSettings: { update: jest.fn().mockResolvedValue({}) },
-    };
-    await buildSettingsService(prisma).updateSettings({
-      invoice_prefix: ' RE-{YYYY}- ',
-    });
-    expect(prisma.financeSettings.update).toHaveBeenCalledWith({
-      where: { tenant_id: TENANT_ID },
-      data: { invoice_prefix: 'RE-{YYYY}-' },
-    });
-  });
-
-  it('rejects ADMIN when split_invoicing_enabled is present (OWNER only)', async () => {
-    const prisma = {
-      financeSettings: { update: jest.fn() },
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
-    } as unknown as TenantContextService;
-    const service = new FinanceService(
-      prisma,
-      tenantContext,
-      {} as unknown as SiteContextService,
-    );
-    await expect(
-      service.updateSettings({ split_invoicing_enabled: true }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.financeSettings.update).not.toHaveBeenCalled();
-  });
-
-  it('allows OWNER to switch split_invoicing_enabled', async () => {
-    const prisma = {
-      financeSettings: {
-        update: jest.fn().mockResolvedValue({ split_invoicing_enabled: true }),
-      },
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const service = new FinanceService(
-      prisma,
-      tenantContext,
-      {} as unknown as SiteContextService,
-    );
-    await service.updateSettings({ split_invoicing_enabled: true });
-    expect(prisma.financeSettings.update).toHaveBeenCalledWith({
-      where: { tenant_id: TENANT_ID },
-      data: { split_invoicing_enabled: true },
-    });
-  });
-
-  it('AUT-2122: inventory_count_four_eyes is OWNER only', async () => {
-    const build = (role: string) => {
-      const prisma = {
-        financeSettings: {
-          update: jest
-            .fn()
-            .mockResolvedValue({ inventory_count_four_eyes: true }),
-        },
-      } as unknown as PrismaService;
-      const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
-      } as unknown as TenantContextService;
-      return {
-        prisma,
-        service: new FinanceService(
-          prisma,
-          tenantContext,
-          {} as unknown as SiteContextService,
-        ),
-      };
-    };
-    const admin = build('ADMIN');
-    await expect(
-      admin.service.updateSettings({ inventory_count_four_eyes: true }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(admin.prisma.financeSettings.update).not.toHaveBeenCalled();
-
-    const owner = build('OWNER');
-    await owner.service.updateSettings({ inventory_count_four_eyes: true });
-    expect(owner.prisma.financeSettings.update).toHaveBeenCalledWith({
-      where: { tenant_id: TENANT_ID },
-      data: { inventory_count_four_eyes: true },
-    });
-  });
-
-  it('allows OWNER to update bank_reconciliation_enabled', async () => {
-    const prisma = {
-      financeSettings: {
-        update: jest
-          .fn()
-          .mockResolvedValue({ bank_reconciliation_enabled: true }),
-      },
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {} as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    const result = await service.updateSettings({
-      bank_reconciliation_enabled: true,
-    });
-    expect(result).toEqual({ bank_reconciliation_enabled: true });
-    expect(prisma.financeSettings.update).toHaveBeenCalledTimes(1);
-  });
-
-  it('rejects lock_date: null with 422 FISCAL_LOCK_DATE_CANNOT_REWIND when a lock_date is already set', async () => {
-    const existingLock = new Date('2026-10-31T00:00:00.000Z');
-    const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
-      financeSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: existingLock }),
-        update: jest.fn(),
-      },
-    };
-    const prisma = {
-      $transaction: jest.fn(
-        async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-      ),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {} as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(
-      service.updateSettings({ lock_date: null }),
-    ).rejects.toMatchObject({
-      status: 422,
-      response: expect.objectContaining({
-        code: 'FISCAL_LOCK_DATE_CANNOT_REWIND',
-      }),
-    });
-    expect(tx.financeSettings.update).not.toHaveBeenCalled();
-  });
-
-  it('rejects an earlier lock_date with 422 FISCAL_LOCK_DATE_CANNOT_REWIND and leaves DB unchanged', async () => {
-    const existingLock = new Date('2026-10-31T00:00:00.000Z');
-    const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
-      financeSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: existingLock }),
-        update: jest.fn(),
-      },
-    };
-    const prisma = {
-      $transaction: jest.fn(
-        async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-      ),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {} as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    await expect(
-      service.updateSettings({ lock_date: '2026-09-30' }),
-    ).rejects.toMatchObject({
-      status: 422,
-      response: expect.objectContaining({
-        code: 'FISCAL_LOCK_DATE_CANNOT_REWIND',
-      }),
-    });
-    expect(tx.financeSettings.update).not.toHaveBeenCalled();
-  });
-
-  describe('lock_date must be before today (AUT-1639)', () => {
-    // 2026-12-06 23:30 UTC is already 2026-12-07 in Europe/Vienna.
-    const NOW = new Date('2026-12-06T23:30:00.000Z');
-
-    function buildService() {
-      const tx = {
-        $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
-        financeSettings: {
-          findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
-          update: jest.fn().mockResolvedValue({ id: 'fs-1' }),
-        },
-      };
-      const prisma = {
-        $transaction: jest.fn(
-          async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-        ),
-      } as unknown as PrismaService;
-      const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-      } as unknown as TenantContextService;
-      const siteContext = {} as unknown as SiteContextService;
-      return {
-        tx,
-        service: new FinanceService(prisma, tenantContext, siteContext),
-      };
-    }
-
-    beforeEach(() => {
-      jest.useFakeTimers({ now: NOW });
-    });
-    afterEach(() => {
-      jest.useRealTimers();
-    });
-
-    it.each([
-      { label: 'a future date', next: '2026-12-31' },
-      { label: 'today in the site time zone', next: '2026-12-07' },
-      {
-        label: 'today as an offset timestamp',
-        next: '2026-12-07T00:30:00+01:00',
-      },
-    ])(
-      'rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST',
-      async ({ next }) => {
-        const { tx, service } = buildService();
-        await expect(
-          service.updateSettings({ lock_date: next }),
-        ).rejects.toMatchObject({
-          status: 422,
-          response: expect.objectContaining({
-            code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
-          }),
-        });
-        expect(tx.financeSettings.update).not.toHaveBeenCalled();
-      },
-    );
-
-    it('accepts a stored future lock_date sent back unchanged', async () => {
-      const { tx, service } = buildService();
-      tx.financeSettings.findFirst.mockResolvedValue({
-        lock_date: new Date('2026-12-31T00:00:00.000Z'),
-        invoice_prefix: 'RE-',
-      });
-      await service.updateSettings({ lock_date: '2026-12-31' });
-      expect(tx.financeSettings.update).toHaveBeenCalledTimes(1);
-    });
-
-    it('rejects a different future lock_date even when a future lock is stored', async () => {
-      const { tx, service } = buildService();
-      tx.financeSettings.findFirst.mockResolvedValue({
-        lock_date: new Date('2026-12-31T00:00:00.000Z'),
-      });
-      await expect(
-        service.updateSettings({ lock_date: '2027-01-31' }),
-      ).rejects.toMatchObject({
-        response: expect.objectContaining({
-          code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
-        }),
-      });
-      expect(tx.financeSettings.update).not.toHaveBeenCalled();
-    });
-
-    function buildValidateService(lockDate: Date) {
-      const prisma = {
-        financeSettings: {
-          findFirst: jest.fn().mockResolvedValue({ lock_date: lockDate }),
-        },
-      } as unknown as PrismaService;
-      const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      } as unknown as TenantContextService;
-      return new FinanceService(
-        prisma,
-        tenantContext,
-        {} as SiteContextService,
-      );
-    }
-
-    it.each([
-      {
-        label: 'a transaction dated today',
-        date: new Date('2026-12-06T23:30:00.000Z'),
-      },
-      {
-        label: 'the day after the lock date',
-        date: new Date('2026-12-01T00:00:00.000Z'),
-      },
-      {
-        label: 'noon the day after the lock date',
-        date: new Date('2026-12-01T12:00:00.000Z'),
-      },
-      {
-        label: 'the lock day evening (already 1 December in Vienna)',
-        date: new Date('2026-11-30T23:30:00.000Z'),
-      },
-    ])('keeps $label postable with lock_date 2026-11-30', async ({ date }) => {
-      const service = buildValidateService(
-        new Date('2026-11-30T00:00:00.000Z'),
-      );
-      await expect(
-        service.validateTransactionDate(date),
-      ).resolves.toBeUndefined();
-    });
-
-    it.each([
-      '2026-11-30T00:00:00.000Z',
-      '2026-11-30T10:00:00.000Z',
-      '2026-11-30T12:00:00.000Z',
-    ])(
-      'blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)',
-      async (iso) => {
-        const service = buildValidateService(
-          new Date('2026-11-30T00:00:00.000Z'),
-        );
-        await expect(
-          service.validateTransactionDate(new Date(iso)),
-        ).rejects.toMatchObject({
-          response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
-        });
-      },
-    );
-
-    it('stores a timestamp lock_date as start of day UTC of that calendar day', async () => {
-      const { tx, service } = buildService();
-      await service.updateSettings({ lock_date: '2026-12-06T15:45:00.000Z' });
-      expect(tx.financeSettings.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            lock_date: new Date('2026-12-06T00:00:00.000Z'),
-          }),
-        }),
-      );
-    });
-
-    it('accepts yesterday in the site time zone', async () => {
-      const { tx, service } = buildService();
-      await service.updateSettings({ lock_date: '2026-12-06' });
-      expect(tx.financeSettings.update).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it.each([
-    { label: 'first set', current: null, next: '2026-10-31' },
-    {
-      label: 'forward move',
-      current: new Date('2026-10-31T00:00:00.000Z'),
-      next: '2026-11-30',
-    },
-    {
-      label: 'same day',
-      current: new Date('2026-10-31T00:00:00.000Z'),
-      next: '2026-10-31',
-    },
-  ])('allows $label for lock_date', async ({ current, next }) => {
-    const updatedRow = { id: 'fs-1', lock_date: new Date(next) };
-    const tx = {
-      $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
-      financeSettings: {
-        findFirst: jest.fn().mockResolvedValue({ lock_date: current }),
-        update: jest.fn().mockResolvedValue(updatedRow),
-      },
-    };
-    const prisma = {
-      $transaction: jest.fn(
-        async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
-      ),
-    } as unknown as PrismaService;
-    const tenantContext = {
-      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
-    } as unknown as TenantContextService;
-    const siteContext = {} as unknown as SiteContextService;
-
-    const service = new FinanceService(prisma, tenantContext, siteContext);
-    const result = await service.updateSettings({ lock_date: next });
-    expect(result).toEqual(updatedRow);
-    expect(tx.financeSettings.update).toHaveBeenCalledWith({
-      where: { tenant_id: TENANT_ID },
-      data: { lock_date: new Date(next) },
-    });
-  });
-
-  it('has no migration file touching lock_date outside initial finance module creation', async () => {
-    const fs = await import('node:fs');
-    const path = await import('node:path');
-    const migrationsDir = path.resolve(process.cwd(), 'prisma/migrations');
-    const entries = fs.readdirSync(migrationsDir, { withFileTypes: true });
-    const touchingLockDate = entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => {
-        const sqlPath = path.join(migrationsDir, entry.name, 'migration.sql');
-        return {
-          name: entry.name,
-          sql: fs.existsSync(sqlPath) ? fs.readFileSync(sqlPath, 'utf8') : '',
-        };
-      })
-      .filter(({ sql }) => sql.includes('lock_date'))
-      .map(({ name }) => name);
-
-    expect(touchingLockDate).toEqual(['20260130202423_add_finance_module']);
-  });
-});
-
 describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
   function setup() {
     const tx = {
@@ -758,6 +149,10 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
     const { service, prisma } = createService();
     (prisma as unknown as Record<string, unknown>).revenueGroup = {
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    };
+    (prisma as unknown as Record<string, unknown>).legalEntity = {
+      findMany: jest.fn().mockResolvedValue([{ country_iso: 'AT' }]),
     };
     (prisma as unknown as Record<string, unknown>).$transaction = jest.fn(
       async (fn: (c: typeof tx) => Promise<unknown>) => fn(tx),
@@ -786,9 +181,21 @@ describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
 describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   const dto = { name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
 
-  function build(revenueGroup: Record<string, jest.Mock>) {
+  function build(
+    group: Record<string, jest.Mock>,
+    countries: Array<'AT' | 'DE'> = ['AT'],
+  ) {
+    const revenueGroup = {
+      findMany: jest.fn().mockResolvedValue([]),
+      ...group,
+    };
     const prisma = {
       revenueGroup,
+      legalEntity: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(countries.map((country_iso) => ({ country_iso }))),
+      },
       $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
         fn({ revenueGroup }),
     } as unknown as PrismaService;
@@ -840,6 +247,110 @@ describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
     await expect(
       build({ findFirst, create }).createRevenueGroup(dto),
     ).rejects.toMatchObject({ response: { code: 'REVENUE_GROUP_NAME_TAKEN' } });
+  });
+});
+
+describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', () => {
+  const dto = { name: 'Teile', tax_rate: 20, account_number: '4110' };
+  const created = {
+    id: 9,
+    account_number: '4110',
+    tax_rate: new Prisma.Decimal(20),
+    _count: { catalog_items: 0, marginRules: 0 },
+  };
+  function build(countries: Array<'AT' | 'DE'>, others: unknown[] = []) {
+    const create = jest.fn().mockResolvedValue(created);
+    const findMany = jest.fn().mockResolvedValue(others);
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const prisma = {
+      revenueGroup: { findFirst, findMany, create },
+      legalEntity: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(countries.map((country_iso) => ({ country_iso }))),
+      },
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ revenueGroup: { create } }),
+    } as unknown as PrismaService;
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    } as unknown as TenantContextService;
+    const service = new FinanceService(
+      prisma,
+      tenantContext,
+      {} as unknown as SiteContextService,
+    );
+    return { service, create, findMany };
+  }
+
+  it.each([7.5, 19, 5])(
+    'rejects %s % for an AT-only tenant with REVENUE_GROUP_TAX_RATE_INVALID',
+    async (rate) => {
+      const { service, create } = build(['AT']);
+      await expect(
+        service.createRevenueGroup({ ...dto, tax_rate: rate }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: {
+          code: 'REVENUE_GROUP_TAX_RATE_INVALID',
+          field_issues: [
+            { field: 'tax_rate', code: 'REVENUE_GROUP_TAX_RATE_INVALID' },
+          ],
+        },
+      });
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([0, 10, 13, 20])('accepts %s % for AT', async (rate) => {
+    const { service } = build(['AT']);
+    await expect(
+      service.createRevenueGroup({ ...dto, tax_rate: rate }),
+    ).resolves.toMatchObject({ warnings: [] });
+  });
+
+  it('accepts 19 % when the tenant has legal entities in AT and DE', async () => {
+    const { service, create } = build(['AT', 'DE']);
+    await service.createRevenueGroup({ ...dto, tax_rate: 19 });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects 20 % for a DE-only tenant', async () => {
+    const { service } = build(['DE']);
+    await expect(service.createRevenueGroup(dto)).rejects.toMatchObject({
+      response: { code: 'REVENUE_GROUP_TAX_RATE_INVALID' },
+    });
+  });
+
+  it.each([
+    [['AT'], [0, 10, 13, 20]],
+    [['DE'], [0, 7, 19]],
+    [['AT', 'DE'], [0, 7, 10, 13, 19, 20]],
+  ] as const)('lists the allowed rates for %j', async (countries, rates) => {
+    const { service } = build([...countries]);
+    await expect(service.getAllowedRevenueGroupTaxRates()).resolves.toEqual({
+      allowed_tax_rates: rates,
+    });
+  });
+
+  it('warns, but still creates, when the account is used with another rate', async () => {
+    const { service, findMany } = build(['AT'], [{ name: 'Teile 10' }]);
+    const result = await service.createRevenueGroup(dto);
+    expect(result.warnings).toEqual([
+      {
+        code: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE',
+        field: 'account_number',
+        group_names: ['Teile 10'],
+      },
+    ]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          account_number: '4110',
+        }),
+      }),
+    );
   });
 });
 

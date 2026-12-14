@@ -145,15 +145,13 @@ for (const viewport of VIEWPORTS) {
     })
 
     if (viewport.width !== 1280) {
-      test('TECH sees only Drucken / PDF on the CHECK_IN event', async ({ page }, testInfo) => {
+      test('TECH sees no receipt actions on the CHECK_IN event (AUT-2493)', async ({ page }, testInfo) => {
         await setUp(page, true, { role: 'TECH' })
-        const row = page.getByTestId(`tyre-receipt-event-${CHECK_IN_ID}-actions`)
-        await expect(row).toBeVisible({ timeout: 20_000 })
-        await expect(row.getByRole('button', { name: 'Drucken / PDF' })).toBeVisible()
-        await expect(row.getByRole('button', { name: 'Unterschreiben' })).toHaveCount(0)
+        await expect(page.getByText('TS-000077').first()).toBeVisible({ timeout: 20_000 })
+        await expect(page.getByTestId(`tyre-receipt-event-${CHECK_IN_ID}-actions`)).toHaveCount(0)
         await expect(page.getByTestId('tyre-receipt-card-sign')).toHaveCount(0)
-        await row.scrollIntoViewIfNeeded()
-        await shot(page, testInfo, `einlagerungsschein-tech-reprint-only-de-${viewport.width}`)
+        await expect(page.getByTestId('tyre-receipt-card-print')).toHaveCount(0)
+        await shot(page, testInfo, `einlagerungsschein-tech-no-receipt-de-${viewport.width}`)
       })
     }
   })

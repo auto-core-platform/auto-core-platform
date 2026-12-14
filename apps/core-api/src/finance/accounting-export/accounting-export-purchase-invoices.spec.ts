@@ -1,4 +1,5 @@
-import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import { serializeDatevBuchungsstapel } from './datev-serializer.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
@@ -9,6 +10,7 @@ import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
+import { isLeftOutOfExport } from './accounting-export-left-out.js';
 import { listAccountingExportSites } from './accounting-export-scope.js';
 import {
   buildPurchaseInvoiceCandidate,
@@ -31,6 +33,10 @@ const D = (value: string) => new Prisma.Decimal(value);
 const RULES = allocationRulesForProfile(null, {
   purchaseExpenseAccount: '3400',
 });
+const RZL_RULES = allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+  purchaseExpenseAccount: '3400',
+  rzl: { firmNumber: '1', steuercodes: { vat20: '1' } },
+});
 
 function line(
   id: string,
@@ -40,6 +46,7 @@ function line(
     site_id: string | null;
     site: { legal_entity_id: string } | null;
   } | null = null,
+  taxCode: PurchaseTaxCode = PurchaseTaxCode.DOMESTIC,
 ) {
   const gross = D(net).mul(D(rate).div(100).plus(1)).toFixed(2);
   return {
@@ -47,6 +54,7 @@ function line(
     quantity: D('1'),
     unit_price: D(net),
     tax_rate: D(rate),
+    tax_code: taxCode,
     line_total: D(gross),
     purchase_order_item: siteOrder ? { purchase_order: siteOrder } : null,
   };
@@ -128,6 +136,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('blocks a bill whose vendor has no numeric creditor account, with the vendor named', () => {
     const blockers = collectBlockersForPurchaseInvoice(
       bill({ vendor: { name: 'Teile GmbH', account_number: ' ' } }),
+      RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
       'MISSING_CREDITOR_ACCOUNT',
@@ -141,9 +150,80 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   it('blocks a bill whose vendor has no creditor account at all (null)', () => {
     const blockers = collectBlockersForPurchaseInvoice(
       bill({ vendor: { name: 'Teile GmbH', account_number: null } }),
+      RULES,
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
       'MISSING_CREDITOR_ACCOUNT',
+    ]);
+  });
+
+  it('carries the tax code into the booking rows without booking a self-assessment (AUT-2570)', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          lines: [
+            line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            line('l-2', '0', '50.00'),
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    expect(
+      candidate.rows.map((row) => [row.taxCode, row.net, row.tax]),
+    ).toEqual([
+      ['INTRA_COMMUNITY', '100.00', '0.00'],
+      ['DOMESTIC', '50.00', '0.00'],
+    ]);
+  });
+
+  it('writes the tax code marker into the serialized DATEV file (AUT-2570)', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          lines: [
+            line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            line('l-2', '0', '60.00', null, PurchaseTaxCode.REVERSE_CHARGE),
+            line('l-3', '0', '40.00', null, PurchaseTaxCode.THIRD_COUNTRY),
+            line('l-4', '0', '50.00'),
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    const result = serializeDatevBuchungsstapel({
+      profile: {
+        version: 2,
+        profileCode: 'ACP-DATEV-DE-EUR-1',
+        formatVersion: 'EXTF-700-Buchungsstapel-13',
+        chart: 'SKR03',
+        accountLength: 4,
+        advisorNumber: '12345',
+        clientNumber: '1',
+        fiscalYearStartMonth: 1,
+        defaultDebtorAccount: '1000',
+        serializerParams: {},
+        isEnabled: true,
+      },
+      dateFrom: '2026-03-01',
+      dateTo: '2026-03-31',
+      createdAt: new Date('2026-04-01T00:00:00.000Z'),
+      rows: candidate.rows,
+    });
+    const texts = result.csvText
+      .trimEnd()
+      .split('\r\n')
+      .slice(2)
+      .map((row) => row.split(';')[13]);
+    expect(texts).toEqual([
+      '"ER LR-2026-001 IG"',
+      '"ER LR-2026-001 RC"',
+      '"ER LR-2026-001 DL"',
+      '"ER LR-2026-001"',
     ]);
   });
 
@@ -288,33 +368,42 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ).toHaveLength(1);
     });
 
-    it('does not load bills for RZL profiles, which have no input-tax codes yet', async () => {
-      const { prisma, purchaseInvoiceFindMany } = prismaWith(
-        [bill()],
+    it('books a 20 % bill for an RZL profile with an expense account: Steuercode from the rate, no DATEV key', async () => {
+      const { prisma } = prismaWith(
+        [bill({ lines: [line('l-1', '20', '100.00')] })],
         ['le-1'],
       );
-
       const candidates = await loadAccountingExportCandidates(
         prisma,
         't',
         'le-1',
         from,
         to,
-        buildRzlAllocationRules({ vat20: '1' }),
+        RZL_RULES,
       );
-
-      expect(candidates).toEqual([]);
-      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0].blockers).toEqual([]);
+      expect(candidates[0].rows).toEqual([
+        expect.objectContaining({
+          polarity: 'H',
+          taxRate: '20.00',
+          gross: '120.00',
+          debtorAccount: '70001',
+          revenueAccount: '3400',
+          buKey: null,
+        }),
+      ]);
     });
 
-    it('keeps an existing DATEV export generatable: no expense account, no bills loaded, no blockers', async () => {
-      const { prisma, purchaseInvoiceFindMany } = prismaWith(
-        [bill()],
-        ['le-1'],
-      );
+    it('shows bills as blocked when the profile cannot carry them, never silently left out', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1']);
       for (const rules of [
         DATEV_ALLOCATION_RULES,
         allocationRulesForProfile(null, {}),
+        buildRzlAllocationRules({ vat20: '1' }),
+        allocationRulesForProfile('ACP-BMD-AT-EUR-1', {
+          purchaseExpenseAccount: '3400',
+        }),
       ]) {
         const candidates = await loadAccountingExportCandidates(
           prisma,
@@ -324,12 +413,15 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
           to,
           rules,
         );
-        expect(candidates).toEqual([]);
+        expect(candidates).toHaveLength(1);
+        expect(candidates[0].rows).toEqual([]);
+        expect(candidates[0].blockers.map((blocker) => blocker.code)).toEqual([
+          'PURCHASE_PROFILE_UNSUPPORTED',
+        ]);
       }
-      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
     });
 
-    it('leaves out a bill with a VAT rate that has no input-tax key instead of blocking the export', async () => {
+    it('blocks a bill with a VAT rate that has no input-tax key, with the rate named', async () => {
       const { prisma } = prismaWith(
         [
           bill({ id: 'pi-20', lines: [line('l-1', '20', '100.00')] }),
@@ -345,8 +437,34 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         to,
         RULES,
       );
-      expect(candidates.map((candidate) => candidate.id)).toEqual(['pi-19']);
-      expect(candidates.flatMap((candidate) => candidate.blockers)).toEqual([]);
+      const byId = new Map(candidates.map((entry) => [entry.id, entry]));
+      expect(byId.size).toBe(2);
+      expect(byId.get('pi-20')?.rows).toEqual([]);
+      expect(byId.get('pi-20')?.blockers).toEqual([
+        expect.objectContaining({
+          code: 'PURCHASE_TAX_RATE_UNSUPPORTED',
+          message: expect.stringContaining('20.00%'),
+        }),
+      ]);
+      expect(byId.get('pi-19')?.blockers).toEqual([]);
+    });
+
+    it('blocks an RZL bill at a rate without configured Steuercode', async () => {
+      const { prisma } = prismaWith(
+        [bill({ lines: [line('l-1', '10', '100.00')] })],
+        ['le-1'],
+      );
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        RZL_RULES,
+      );
+      expect(candidates[0].blockers.map((blocker) => blocker.code)).toEqual([
+        'PURCHASE_TAX_RATE_UNSUPPORTED',
+      ]);
     });
 
     it('leaves out a bill without purchase order in a multi-entity tenant and raises no blocker', async () => {
@@ -468,6 +586,86 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     });
   });
 
+  describe('a bill the profile cannot carry does not block the run (AUT-2430)', () => {
+    const dto = {
+      legalEntityId: 'le-1',
+      dateFrom: '2026-03-01',
+      dateTo: '2026-03-31',
+      previewHash: '',
+      profileVersion: 1,
+      idempotencyKey: 'idem',
+      acknowledgeOverlap: false,
+    };
+    const salesInvoice = {
+      ...buildPurchaseInvoiceCandidate(
+        { invoice: bill({ id: 'inv-1' }), legalEntityId: 'le-1', siteId: null },
+        RULES,
+      ),
+      kind: 'INVOICE' as const,
+    };
+    const run = (rules: typeof RULES, bills: ExportPurchaseInvoice[]) => {
+      const candidates = [
+        salesInvoice,
+        ...bills.map((invoice) =>
+          buildPurchaseInvoiceCandidate(
+            { invoice, legalEntityId: 'le-1', siteId: null },
+            rules,
+          ),
+        ),
+      ].filter((candidate) => !isLeftOutOfExport(candidate));
+      const context = {
+        profile: {
+          version: 1,
+          profile_code: DEFAULT_DE_PROFILE_CODE,
+          is_enabled: true,
+        },
+        sites: [],
+        candidates,
+        ownershipBlockers: [],
+        profileBlockers: [],
+        overlaps: [],
+      } as unknown as ValidatedExportContext;
+      const plan = planAccountingExport(dto, context);
+      return { context, plan };
+    };
+
+    it.each([
+      [
+        'a profile without expense account',
+        allocationRulesForProfile(null, {}),
+        bill(),
+      ],
+      [
+        'a rate without input tax key',
+        RULES,
+        bill({ lines: [line('l-1', '20', '100.00')] }),
+      ],
+    ])(
+      'exports the sales invoice and leaves out the bill for %s',
+      (_name, rules, invoice) => {
+        const { context, plan } = run(rules, [invoice]);
+        expect(plan.blockers).toEqual([]);
+        expect(plan.manifest.map((doc) => doc.id)).toEqual(['inv-1']);
+        expect(() =>
+          assertExportGeneratable(
+            { ...dto, previewHash: plan.previewHash },
+            context,
+            plan,
+          ),
+        ).not.toThrow();
+      },
+    );
+
+    it('still blocks the run for a bill that can be fixed: missing creditor account', () => {
+      const { plan } = run(RULES, [
+        bill({ vendor: { name: 'Teile GmbH', account_number: 'VEND-MAH' } }),
+      ]);
+      expect(plan.blockers.map((entry) => entry.code)).toEqual([
+        'MISSING_CREDITOR_ACCOUNT',
+      ]);
+    });
+  });
+
   describe('export scope', () => {
     const inactiveSite = {
       id: 's-9',
@@ -506,7 +704,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     const from = new Date('2026-03-01T00:00:00.000Z');
     const to = new Date('2026-03-31T00:00:00.000Z');
 
-    it('counts the site of a bill for a DATEV profile with an expense account', async () => {
+    it('counts the site of a bill, so a blocked bill stays in scope', async () => {
       const { prisma } = scopePrisma();
       const sites = await listAccountingExportSites(
         prisma,
@@ -514,25 +712,10 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         'le-1',
         from,
         to,
-        RULES,
       );
       expect(sites).toEqual([
         { id: 's-9', code: 'X', name: 'Alt', isActive: false },
       ]);
-    });
-
-    it('ignores the sites of bills for an RZL profile, so an inactive bill site does not refuse its export', async () => {
-      const { prisma, purchaseInvoiceFindMany } = scopePrisma();
-      const sites = await listAccountingExportSites(
-        prisma,
-        't',
-        'le-1',
-        from,
-        to,
-        buildRzlAllocationRules({ vat20: '1' }),
-      );
-      expect(sites).toEqual([]);
-      expect(purchaseInvoiceFindMany).not.toHaveBeenCalled();
     });
   });
 });

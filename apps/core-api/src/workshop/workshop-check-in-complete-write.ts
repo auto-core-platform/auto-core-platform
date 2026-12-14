@@ -26,6 +26,30 @@ export function requireCheckInVehicleValues(row: FrozenCheckInRow): {
   return { odometer: row.odometer, fuel_level: row.fuel_level };
 }
 
+/** Required checklist items need an OK/Mangel verdict before the Annahme is frozen as evidence. */
+export async function requireCheckInChecklistAnswered(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; existing: FrozenCheckInRow },
+): Promise<void> {
+  const { tenantId, existing } = params;
+  if (!existing.inspection_id) return;
+  const open = await tx.workshopInspectionItem.count({
+    where: {
+      tenant_id: tenantId,
+      workshop_inspection_id: existing.inspection_id,
+      passed: null,
+      inspection_template_item: { is_required: true },
+    },
+  });
+  if (open > 0) {
+    throw new UnprocessableEntityException({
+      code: CHECK_IN_ERROR_CODES.CHECK_IN_CHECKLIST_INCOMPLETE,
+      message:
+        'Mark every required checklist item OK or Mangel before completing check-in.',
+    });
+  }
+}
+
 /** Loads media + checklist evidence and builds the frozen snapshot. */
 export async function buildFrozenSnapshot(
   tx: Prisma.TransactionClient,

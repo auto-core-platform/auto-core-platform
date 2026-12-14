@@ -1,5 +1,5 @@
 import * as React from 'react'
-import type { PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
+import { storedWindow, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
@@ -26,8 +26,8 @@ export function useWorkshopPlannerPage() {
 
   const extendBooking = React.useCallback<PlannerExtendHandler>(
     (booking, endIso) => {
-      const durationMs = Date.parse(endIso) - Date.parse(booking.scheduledStartAt)
-      performReschedule(booking.orderId, booking.bayId, booking.scheduledStartAt, durationMs)
+      const { startIso } = storedWindow(booking)
+      performReschedule(booking.orderId, booking.bayId, startIso, Date.parse(endIso) - Date.parse(startIso))
     },
     [performReschedule],
   )

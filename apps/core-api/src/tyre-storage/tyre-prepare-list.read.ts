@@ -199,6 +199,8 @@ export async function loadPrepareRows(
     targetDate: string;
     timeZone: string;
     swap: TyreSwapSettingsSlice;
+    /** `customer.read`: without it the customer name is omitted from the rows. */
+    canReadCustomer: boolean;
   },
 ): Promise<PrepareRows> {
   const window = {
@@ -249,7 +251,16 @@ export async function loadPrepareRows(
     );
     for (const set of sets) {
       const mark = prepared.get(`${order.id}:${set.id}`);
-      items.push(toItem(order, set, source, latest.get(set.id), mark));
+      items.push(
+        toItem(
+          order,
+          set,
+          source,
+          latest.get(set.id),
+          mark,
+          input.canReadCustomer,
+        ),
+      );
     }
   }
   if (items.length > TYRE_PREPARE_MAX_ROWS) return { tooMany: true, items: [] };
@@ -262,6 +273,7 @@ function toItem(
   source: TyrePrepareSetSource,
   measurement: TyreMeasurementWithWheels | undefined,
   mark: { prepared_at: Date } | undefined,
+  canReadCustomer: boolean,
 ): TyrePrepareItemDto {
   return {
     workshopOrderId: order.id,
@@ -269,7 +281,7 @@ function toItem(
     scheduledStartAt: (order.scheduled_start_at as Date).toISOString(),
     bayName: order.bay?.name ?? null,
     plate: order.vehicle?.plate ?? null,
-    customerName: customerName(order),
+    ...(canReadCustomer ? { customerName: customerName(order) } : {}),
     tyreSetId: set.id,
     setLabel: set.label,
     season: set.season,

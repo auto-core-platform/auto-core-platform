@@ -46,12 +46,12 @@ export function getMechanicQueueView({
 
 export type MechanicQueuePartsReadiness = { kind: 'none' } | { kind: 'ready'; toteCode: string | null } | { kind: 'open'; count: number }
 
-/** Cancelled lines are ignored; STAGED/CONSUMED are done; anything else (incl. no status) is still open. */
+/** Cancelled lines are ignored. Open = flagged as blocking completion by the API (same rule as the task) and not yet laid out (STAGED/CONSUMED = ready). */
 export function getMechanicQueuePartsReadiness(item: MechanicQueueItem): MechanicQueuePartsReadiness {
   const lines = item.partLines.filter((line) => line.partExecutionStatus !== 'CANCELLED')
   if (lines.length === 0) return { kind: 'none' }
   const count = lines.filter(
-    (line) => line.partExecutionStatus !== 'STAGED' && line.partExecutionStatus !== 'CONSUMED',
+    (line) => line.blocksCompletion && line.partExecutionStatus !== 'STAGED' && line.partExecutionStatus !== 'CONSUMED',
   ).length
   if (count > 0) return { kind: 'open', count }
   // The tote only matters while something still lies in it.

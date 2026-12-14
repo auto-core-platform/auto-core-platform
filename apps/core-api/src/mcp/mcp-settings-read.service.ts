@@ -298,7 +298,11 @@ export class McpSettingsReadService {
       }),
       // findFirst, not findUnique: the tenant isolation extension rejects findUnique on tenant models.
       this.prisma.invoiceSequence.findFirst({
-        where: { tenant_id: tenantId, year: calendarYear },
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: entity.id,
+          year: calendarYear,
+        },
         select: { current: true },
       }),
       this.prisma.creditNoteSequence.findFirst({

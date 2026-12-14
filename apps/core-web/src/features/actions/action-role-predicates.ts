@@ -208,8 +208,8 @@ export function canManageImportJobs(access: Access | null | undefined): boolean 
 
 /**
  * Credit-note read scope mirrors the backend BACK_OFFICE gate on `credit_note.read`
- * (OWNER/ADMIN/SALES). Read roles may fetch an already-generated PDF over GET only;
- * generating one over POST stays OWNER/ADMIN (`canManageCreditNotes`).
+ * (OWNER/ADMIN/SALES/ACCOUNTING). Read roles may fetch an already-generated PDF over GET only;
+ * generating one over POST needs `canManageCreditNotes` (OWNER/ADMIN/ACCOUNTING).
  */
 export function canPrintCreditNote(access: Access | null | undefined): boolean {
   return can(access, 'credit_note.read')
@@ -285,6 +285,10 @@ export function canReceivePurchaseOrder(access: Access | null | undefined): bool
 }
 
 /** "Create bill" on an order opens the bill form, which needs the bill permission (not the order one). */
+export function canCreatePurchaseBill(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.invoice.create')
+}
+
 export function canCreateBillFromPurchaseOrder(access: Access | null | undefined): boolean {
   return can(access, 'purchase.invoice.create')
 }
@@ -329,9 +333,9 @@ export function canGenerateTyreReceipt(access: Access | null | undefined): boole
   return can(access, 'tyre.set.check_in')
 }
 
-/** Download and reprint of a generated Einlagerungsschein, also for TECH. */
+/** Download and reprint of a generated Einlagerungsschein; TECH gets 403 (AUT-2493). */
 export function canReadTyreReceipt(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.detail.read')
+  return can(access, 'tyre.set.read')
 }
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */

@@ -40,6 +40,8 @@
     "retry": "Try again"
   },
   "dataTable": {
+    "didYouMean": "Did you mean:",
+    "didYouMeanLabel": "Suggestions",
     "noResults": "No results.",
     "rowsPerPage": "Rows per page",
     "rowsPerPageAria": "Rows per page",
@@ -502,6 +504,7 @@
       "sessionFetchFailed": "Failed to fetch auth session"
     },
     "brands": {
+      "loadFailed": "Brands could not be loaded",
       "deleteFailed": "Failed to delete brand"
     },
     "customers": {
@@ -515,9 +518,11 @@
       "issueFailed": "Failed to issue invoice"
     },
     "labor": {
+      "loadCategoriesFailed": "Labor categories could not be loaded",
       "deleteCategoryFailed": "Failed to delete labor category"
     },
     "locations": {
+      "loadFailed": "Storage locations could not be loaded",
       "createFailed": "Failed to create location",
       "deleteFailed": "Failed to delete location",
       "updateFailed": "Failed to save location"

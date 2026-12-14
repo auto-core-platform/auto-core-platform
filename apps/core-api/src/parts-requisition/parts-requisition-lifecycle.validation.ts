@@ -41,11 +41,11 @@ export function groupReservationsByLine(
   return byLine;
 }
 
-export function assertLineAllocationFits(
+/** Quantity of a workshop line that is neither consumed nor committed by an active reservation (never negative). */
+export function lineAllocationRoom(
   lineQuantity: Prisma.Decimal,
   reservations: readonly ReservationRow[],
-  requestedQuantity: Prisma.Decimal,
-): void {
+): Prisma.Decimal {
   const consumedQuantity = reservations.reduce(
     (sum, reservation) =>
       sum.add(new Prisma.Decimal(reservation.quantity_consumed)),
@@ -58,13 +58,16 @@ export function assertLineAllocationFits(
 
     return sum.add(getRemainingCommitment(reservation));
   }, ZERO);
+  const room = lineQuantity.sub(consumedQuantity).sub(activeCommitment);
+  return room.lt(0) ? ZERO : room;
+}
 
-  if (
-    consumedQuantity
-      .add(activeCommitment)
-      .add(requestedQuantity)
-      .gt(lineQuantity)
-  ) {
+export function assertLineAllocationFits(
+  lineQuantity: Prisma.Decimal,
+  reservations: readonly ReservationRow[],
+  requestedQuantity: Prisma.Decimal,
+): void {
+  if (requestedQuantity.gt(lineAllocationRoom(lineQuantity, reservations))) {
     throw new ConflictException(
       'Reservation quantity exceeds the workshop line quantity.',
     );

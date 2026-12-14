@@ -758,16 +758,19 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(updateMutation).not.toHaveBeenCalled()
     })
 
-    it('does not autosave a draft whose last line was removed, and keeps finalize disabled', async () => {
+    it('does not let the last line be removed: delete is disabled with a hint, nothing is saved (AUT-1611)', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
 
       renderPage()
-      fireEvent.click(screen.getByRole('button', { name: 'Position 1 entfernen' }))
+      const remove = screen.getByRole('button', { name: 'Position 1 entfernen' })
+      expect(remove).toBeDisabled()
+      fireEvent.click(remove)
       await waitForDebounce()
 
+      expect(screen.getByText(deSales.invoiceEditor.lineItemsTable.lastLineHint)).toBeInTheDocument()
+      expect(screen.getAllByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)).toHaveLength(1)
       expect(updateMutation).not.toHaveBeenCalled()
-      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
     })
 
     it('keeps finalize disabled after adding a line that has no description', () => {
@@ -949,6 +952,32 @@ describe('InvoiceDraftEditPage autosave', () => {
       fireEvent.keyDown(document, { key: 'Escape' })
 
       expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    })
+
+    it('AUT-2376: names the invoice line and tax rate that lack an accounting mapping', async () => {
+      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
+      mockFinalize(
+        vi.fn().mockRejectedValue(
+          Object.assign(new Error('api'), {
+            status: 422,
+            data: {
+              statusCode: 422,
+              code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+              params: { lineNumber: '2', taxRate: '0.00' },
+            },
+          }),
+        ),
+      )
+
+      renderPage()
+      openFinalizeDialog()
+      confirmFinalize()
+
+      expect(
+        await screen.findByText(
+          deSales.finalize.mappingIncompleteLine.replace('{{line}}', '2').replace('{{taxRate}}', '0.00'),
+        ),
+      ).toBeInTheDocument()
     })
 
     it('clears the finalize error when the dialog is dismissed and reopened', async () => {

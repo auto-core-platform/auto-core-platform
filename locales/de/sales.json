@@ -86,7 +86,7 @@
       "creditPartially": "Teilweise gutgeschrieben",
       "workshopOrder": "Werkstattauftrag",
       "issueInOrder": "Im Werkstattauftrag ausstellen",
-      "creditNoteGuidance": "Gutschriften können nur Inhaber oder Administratoren ausstellen.",
+      "creditNoteGuidance": "Gutschriften stellen Inhaber, Admin oder Buchhaltung aus.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",
       "downloadPdf": "PDF herunterladen",
@@ -131,6 +131,12 @@
       "loadFailed": "Rechnung konnte nicht geladen werden",
       "unsupportedTitle": "Nicht unterstützter Entwurf",
       "unsupportedDescription": "Diese Rechnung wurde nicht aus einem Kundenauftrag erstellt. Werkstatt- und Fahrzeugverkaufsrechnungen bearbeiten Sie im jeweiligen Bereich.",
+      "unsupportedVehicleSaleTitle": "Entwurf im Fahrzeugverkauf",
+      "unsupportedVehicleSaleDescription": "Bearbeiten Sie diesen Entwurf im Fahrzeugverkauf.",
+      "openVehicleSale": "Zum Fahrzeugverkauf",
+      "unsupportedWorkshopTitle": "Entwurf im Werkstattauftrag",
+      "unsupportedWorkshopDescription": "Bearbeiten Sie diesen Entwurf im Werkstattauftrag.",
+      "openWorkshopOrder": "Zum Werkstattauftrag",
       "viewInvoice": "Rechnung anzeigen",
       "notEditableTitle": "Rechnung ist nicht bearbeitbar",
       "notEditableDescription": "Nur Rechnungsentwürfe können hier bearbeitet werden.",
@@ -319,6 +325,9 @@
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
       "removeLineAria": "Position {{index}} entfernen",
+      "lineRemoved": "Position entfernt",
+      "undoRemoveLine": "Rückgängig",
+      "lastLineHint": "Mindestens eine Position nötig",
       "errors": {
         "description": "Beschreibung fehlt",
         "quantity": "Menge > 0",
@@ -350,7 +359,8 @@
     "saving": "Bitte warten Sie, bis der Entwurf gespeichert ist, bevor Sie die Rechnung ausstellen.",
     "autosaveError": "Ihre Änderungen konnten nicht automatisch gespeichert werden. Bitte speichern Sie erneut, bevor Sie die Rechnung ausstellen.",
     "notNumbered": "Die Rechnung wurde ohne Rechnungsnummer zurückgegeben. Bitte laden Sie die Seite neu.",
-    "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu."
+    "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.",
+    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} % fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",

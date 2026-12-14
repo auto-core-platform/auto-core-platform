@@ -310,7 +310,8 @@
     "scope": "Standort: {{site}}",
     "siteLabel": "Standort",
     "siteAria": "Standort",
-    "allSites": "Alle Standorte"
+    "allSites": "Alle Standorte",
+    "rowReason": "Gewährleistungs-Check vor Ablauf {{date}}"
   },
   "novaPreview": {
     "title": "NoVA-Vorschau",
@@ -394,6 +395,9 @@
     "importInspection": "Begutachtung importieren",
     "openOrder": "§57a-Auftrag öffnen",
     "checkingOrder": "Auftrag prüfen…",
+    "checkingOrderReason": "Prüfung läuft, Anlegen gleich möglich.",
+    "orderCheckFailed": "Prüfung fehlgeschlagen.",
+    "orderCheckRetry": "Erneut versuchen",
     "createOrder": "§57a-Auftrag anlegen",
     "dueLabel": "Fällig:",
     "unknownMonth": "Unbekannt",
@@ -696,5 +700,10 @@
   },
   "customerContact": {
     "noCall": "Nicht anrufen"
+  },
+  "dueRowActions": {
+    "plan": "Termin planen",
+    "call": "Anrufen",
+    "openCustomer": "Kunde öffnen"
   }
 }

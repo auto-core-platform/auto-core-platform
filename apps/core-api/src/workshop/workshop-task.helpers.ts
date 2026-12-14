@@ -36,7 +36,10 @@ import {
   type EstimateGateActor,
 } from './workshop-estimate-approval-gate.js';
 import { formatLocalDate, parseLocalDate } from './workshop-planner.time.js';
-import { isTaskBlockedByParts } from '../parts-requisition/parts-requisition.helpers.js';
+import {
+  assertTaskPartsComplete,
+  WORKSHOP_TASK_PARTS_INCOMPLETE,
+} from '../parts-requisition/task-parts-conflict.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
@@ -212,7 +215,14 @@ export async function recalculateAndApplyOrderStatus(
     select: { status: true },
   });
 
-  const nextOrderStatus = deriveOrderStatus(tasks.map((t) => t.status));
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    select: { status: true },
+  });
+  const nextOrderStatus = deriveOrderStatus(
+    tasks.map((t) => t.status),
+    order?.status,
+  );
   return applyDerivedStatus(tx, tenantId, orderId, nextOrderStatus);
 }
 
@@ -325,7 +335,7 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
   });
 
   const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
-  const nextOrderStatus = deriveOrderStatus(allTaskStatuses);
+  const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
 
   return { order, task, nextOrderStatus };
 }
@@ -335,30 +345,13 @@ export async function assertTaskNotBlockedByParts(
   tenantId: string,
   taskId: string,
 ): Promise<void> {
-  const lines =
-    (await tx.workshopTaskLineItem.findMany({
-      where: { tenant_id: tenantId, workshop_task_id: taskId },
-      select: { part_execution_status: true, catalog_item_id: true },
-    })) ?? [];
-  const reservations =
-    (await tx.partsReservation.findMany({
-      where: {
-        tenant_id: tenantId,
-        workshop_task_line_item: { workshop_task_id: taskId },
-      },
-      select: {
-        status: true,
-        quantity: true,
-        quantity_consumed: true,
-        quantity_returned: true,
-        quantity_staged: true,
-      },
-    })) ?? [];
-  if (isTaskBlockedByParts({ lines, reservations })) {
-    throw new ConflictException(
-      'Task cannot be completed while part work is incomplete.',
-    );
-  }
+  await assertTaskPartsComplete(
+    tx,
+    tenantId,
+    taskId,
+    WORKSHOP_TASK_PARTS_INCOMPLETE,
+    'Task cannot be completed while part work is incomplete.',
+  );
 }
 
 export interface LockWorkshopRowsParams {
@@ -631,6 +624,11 @@ function shouldSkipOrderStatusTransition(
   }
   if (orderStatus === nextOrderStatus) {
     return { skip: true, result: true };
+  }
+  // Derivation only yields SCHEDULED for an order that was SCHEDULED when read.
+  // If the order moved on meanwhile (e.g. "Service starten"), never revert it.
+  if (nextOrderStatus === WorkshopOrderStatus.SCHEDULED) {
+    return { skip: true, result: false };
   }
   return { skip: false, result: false };
 }

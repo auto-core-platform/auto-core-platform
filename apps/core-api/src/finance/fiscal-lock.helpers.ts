@@ -4,6 +4,7 @@ import {
   calendarDateInTimeZone,
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../sales/helpers/invoice-number.helpers.js';
+import { loadLegalEntityLockDate } from './legal-entity-finance-settings.helpers.js';
 
 /**
  * Compares calendar days, not instants: the lock day itself is closed.
@@ -50,13 +51,25 @@ export async function lockFinanceSettings(
   `;
 }
 
+/**
+ * Locks the tenant finance row and asserts the date is open. With a legal entity (AUT-1651) only that
+ * entity's lock date applies; without one the primary entity's mirrored tenant value is used.
+ */
 export async function lockFinanceSettingsAndAssertOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
   date: Date,
+  legalEntityId?: string | null,
 ): Promise<void> {
   await lockFinanceSettings(tx, tenantId);
 
+  if (legalEntityId) {
+    assertNotInLockedFiscalPeriod(
+      date,
+      await loadLegalEntityLockDate(tx, tenantId, legalEntityId),
+    );
+    return;
+  }
   const settings = await tx.financeSettings.findFirst({
     where: { tenant_id: tenantId },
     select: { lock_date: true },

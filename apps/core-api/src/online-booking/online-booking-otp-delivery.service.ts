@@ -7,6 +7,7 @@ import {
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { joinAddress } from './online-booking-notification.service.js';
 import { renderOnlineBookingOtpEmail } from './online-booking-emails.js';
 import {
   OnlineBookingOtpDelivery,
@@ -35,7 +36,19 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
     const site = await this.prisma.site.findFirst({
       where: { id: message.siteId, tenant_id: message.tenantId },
       select: {
-        legal_entity: { select: { name: true, email: true } },
+        address_street: true,
+        address_zip: true,
+        address_city: true,
+        legal_entity: {
+          select: {
+            name: true,
+            email: true,
+            phone: true,
+            address_street: true,
+            address_zip: true,
+            address_city: true,
+          },
+        },
       },
     });
     if (!site) {
@@ -46,8 +59,18 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
       locale: message.locale === 'en' ? 'en' : 'de',
       workshop: {
         name: site.legal_entity.name,
-        address: null,
-        phone: null,
+        address:
+          joinAddress([
+            site.address_street,
+            site.address_zip,
+            site.address_city,
+          ]) ??
+          joinAddress([
+            site.legal_entity.address_street,
+            site.legal_entity.address_zip,
+            site.legal_entity.address_city,
+          ]),
+        phone: site.legal_entity.phone,
         replyToEmail: site.legal_entity.email,
       },
       code: message.code,

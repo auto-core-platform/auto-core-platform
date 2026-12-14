@@ -175,6 +175,10 @@ describe('Workshop Intake Module (e2e)', () => {
 
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'Workshop',
         last_name: 'Tester',
@@ -270,7 +274,11 @@ describe('Workshop Intake Module (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${fixtureOrderId}`)
       .set('Authorization', `Bearer ${techAuthToken}`)
-      .send({ pickupPromisedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })
+      .send({
+        pickupPromisedAt: new Date(
+          Date.now() + 24 * 60 * 60 * 1000,
+        ).toISOString(),
+      })
       .expect(403);
 
     const order = await prisma.workshopOrder.findFirst({
@@ -321,6 +329,111 @@ describe('Workshop Intake Module (e2e)', () => {
         notes: 'Check engine light',
       })
       .expect(400);
+  });
+
+  it('/api/workshop/orders (POST) - AUT-2479: rejects a customer with an incomplete invoice identity and creates no order', async () => {
+    const incomplete = [
+      {
+        label: 'no address',
+        data: { first_name: 'Pilot', last_name: 'Customer' },
+        missing: ['address_street', 'address_zip', 'address_city'],
+      },
+      {
+        label: 'only a first name',
+        data: {
+          first_name: 'Pilot',
+          last_name: '',
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+        },
+        missing: ['last_name'],
+      },
+      {
+        label: 'a company without company name',
+        data: {
+          type: 'COMPANY' as const,
+          first_name: '',
+          last_name: 'Customer',
+          company_name: '',
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+        },
+        missing: ['company_name'],
+      },
+    ];
+    for (const entry of incomplete) {
+      const legacy = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          type: 'PRIVATE',
+          ...entry.data,
+        },
+      });
+      const before = await prisma.workshopOrder.count({
+        where: { tenant_id: tenantId, customer_id: legacy.id },
+      });
+      const res = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId: legacy.id,
+          vehicleId,
+          odometer: 50000,
+          fuelLevel: 75,
+        })
+        .expect(422);
+      expect(res.body.code).toBe('CUSTOMER_IDENTITY_INCOMPLETE');
+      expect(res.body.missingFields).toEqual(entry.missing);
+      expect(
+        await prisma.workshopOrder.count({
+          where: { tenant_id: tenantId, customer_id: legacy.id },
+        }),
+      ).toBe(before);
+    }
+  });
+
+  it.each([
+    ['no address', { first_name: 'Pilot', last_name: 'Customer' }],
+    ['only one name', { first_name: 'Pilot', last_name: '' }],
+  ])(
+    '/api/customers - AUT-2479: a legacy customer with %s stays readable and keeps editable notes',
+    async (_label, names) => {
+      const legacy = await prisma.customer.create({
+        data: { tenant_id: tenantId, type: 'PRIVATE', ...names },
+      });
+      await request(app.getHttpServer())
+        .get(`/api/customers/${legacy.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const created = await request(app.getHttpServer())
+        .post(`/api/customers/${legacy.id}/notes`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ body: 'Legacy note' })
+        .expect(201);
+      const list = await request(app.getHttpServer())
+        .get(`/api/customers/${legacy.id}/notes`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data.map((note: { id: string }) => note.id)).toContain(
+        created.body.id,
+      );
+    },
+  );
+
+  it('/api/customers (POST) - AUT-2479: a private customer needs both names', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/customers')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ type: 'PRIVATE', first_name: 'Pilot', last_name: ' ' })
+      .expect(400);
+    expect(res.body.code).toBe('CUSTOMER_NAME_REQUIRED');
+    expect(res.body.field_issues).toEqual([
+      { field: 'last_name', code: 'blank' },
+    ]);
   });
 
   it('stores the mechanic on an INTAKE order created with mechanicId', async () => {
@@ -535,18 +648,21 @@ describe('Workshop Intake Module (e2e)', () => {
       .post('/api/workshop/register')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
-        vin: 'NEWVIN123',
+        vin: 'NEWVXN1234567890A',
         plate: 'NEW-PLATE',
         make: 'Toyota',
         model: 'Corolla',
         year: 2020,
         firstName: 'New',
+        addressStreet: 'Teststraße 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
         lastName: 'User',
         email: 'new@test.com',
       })
       .expect(201);
 
-    expect(res.body.vin).toBe('NEWVIN123');
+    expect(res.body.vin).toBe('NEWVXN1234567890A');
   });
 
   it('/api/workshop/register (POST) - AUT-2148: links the make to the brand master and offers the brand package', async () => {
@@ -605,6 +721,9 @@ describe('Workshop Intake Module (e2e)', () => {
           model: 'Born',
           year: 2023,
           firstName: 'Brand',
+          addressStreet: 'Teststraße 1',
+          addressZip: '1010',
+          addressCity: 'Wien',
           lastName: 'Link',
           email: `brand-link-${stamp}@test.com`,
         })
@@ -640,6 +759,9 @@ describe('Workshop Intake Module (e2e)', () => {
         year: 2026,
         firstName: ' ',
         lastName: ' ',
+        addressStreet: ' ',
+        addressZip: ' ',
+        addressCity: ' ',
         email: 'blank-aut1946@test.com',
       })
       .expect(400);
@@ -647,11 +769,21 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(res.body.code).toBe('WORKSHOP_REGISTER_VALIDATION_FAILED');
     const issues = res.body.field_issues as { field: string; code: string }[];
     expect(issues.map((i) => i.field).sort()).toEqual(
-      ['firstName', 'lastName', 'make', 'model', 'plate', 'vin'].sort(),
+      [
+        'addressCity',
+        'addressStreet',
+        'addressZip',
+        'firstName',
+        'lastName',
+        'make',
+        'model',
+        'plate',
+        'vin',
+      ].sort(),
     );
-    expect(issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK')).toBe(
-      true,
-    );
+    expect(
+      issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK'),
+    ).toBe(true);
     const created = await prisma.customer.count({
       where: { email: 'blank-aut1946@test.com' },
     });
@@ -669,6 +801,9 @@ describe('Workshop Intake Module (e2e)', () => {
         model: 'Astra',
         year: 2099,
         firstName: 'New',
+        addressStreet: 'Teststraße 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
         lastName: 'User',
       })
       .expect(400);
@@ -678,12 +813,15 @@ describe('Workshop Intake Module (e2e)', () => {
 
   describe('/api/workshop/register (POST) - existing VIN (AUT-1942)', () => {
     const body = (extra: Record<string, unknown> = {}) => ({
-      vin: 'VWZZZ19420000001',
+      vin: 'VWZZZ194200000001',
       plate: 'W-1942AB',
       make: 'VW',
       model: 'Golf VII',
       year: 2018,
       firstName: 'Max',
+      addressStreet: 'Teststraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
       lastName: 'Mustermann',
       email: 'max.1942@test.com',
       ...extra,
@@ -699,10 +837,79 @@ describe('Workshop Intake Module (e2e)', () => {
       }
     });
 
+    it('answers 400 VEHICLE_VIN_INVALID for a VIN of the wrong length or with I/O/Q', async () => {
+      for (const vin of ['VWZZZ19420000', 'VWZZZ1942000000IO']) {
+        const res = await request(app.getHttpServer())
+          .post('/api/workshop/register')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body({ vin }))
+          .expect(400);
+        expect(res.body.code).toBe('VEHICLE_VIN_INVALID');
+      }
+    });
+
+    it('answers 409 for a VIN typed with spaces and lower case (AUT-2402)', async () => {
+      const max = await prisma.customer.create({
+        data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          tenant_id: tenantId,
+          first_name: 'Max',
+          last_name: 'Mustermann',
+          type: 'PRIVATE',
+        },
+      });
+      await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: 'VWZZZ240200000001',
+          plate: 'W-2402AB',
+          plate_normalized: 'W2402AB',
+          make: 'VW',
+          model: 'Golf VII',
+          year: 2018,
+          customer_id: max.id,
+        },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(
+          body({
+            vin: 'vwzzz 2402 0000 0001',
+            plate: 'W-NEU2402',
+            firstName: 'Fritz',
+            addressStreet: 'Teststraße 1',
+            addressZip: '1010',
+            addressCity: 'Wien',
+            lastName: 'Fremd',
+            email: 'fritz.2402@test.com',
+          }),
+        )
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: 'VEHICLE_ALREADY_EXISTS',
+        plate: 'W-2402AB',
+        ownerName: 'Max Mustermann',
+      });
+      expect(
+        await prisma.vehicle.count({
+          where: { tenant_id: tenantId, vin: { contains: ' ' } },
+        }),
+      ).toBe(0);
+    });
+
     it('answers 409 without confirmation, then hands over with it and keeps the former owner in the history', async () => {
       // Legacy vehicle: contact set, no vehicle_parties rows.
       const max = await prisma.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           tenant_id: tenantId,
           first_name: 'Max',
           last_name: 'Mustermann',
@@ -712,7 +919,7 @@ describe('Workshop Intake Module (e2e)', () => {
       const golf = await prisma.vehicle.create({
         data: {
           tenant_id: tenantId,
-          vin: 'VWZZZ19420000001',
+          vin: 'VWZZZ194200000001',
           plate: 'W-1942AB',
           plate_normalized: 'W1942AB',
           make: 'VW',
@@ -733,6 +940,9 @@ describe('Workshop Intake Module (e2e)', () => {
           body({
             plate: 'W-NEU1942',
             firstName: 'Fritz',
+            addressStreet: 'Teststraße 1',
+            addressZip: '1010',
+            addressCity: 'Wien',
             lastName: 'Fremd',
             email: 'fritz.1942@test.com',
           }),
@@ -759,6 +969,9 @@ describe('Workshop Intake Module (e2e)', () => {
           body({
             plate: 'W-NEU1942',
             firstName: 'Fritz',
+            addressStreet: 'Teststraße 1',
+            addressZip: '1010',
+            addressCity: 'Wien',
             lastName: 'Fremd',
             email: 'fritz.1942@test.com',
             confirmOwnerChange: true,
@@ -790,6 +1003,9 @@ describe('Workshop Intake Module (e2e)', () => {
         model: 'Punto',
         year: 2015,
         firstName: 'Tech',
+        addressStreet: 'Teststraße 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
         lastName: 'Denied',
         email: 'tech-denied@test.com',
       })
@@ -799,6 +1015,10 @@ describe('Workshop Intake Module (e2e)', () => {
   it('/api/workshop/register (POST) - AUT-1943: shared email under another name needs an explicit choice', async () => {
     const owner = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'Max',
         last_name: 'Mustermann',
@@ -808,12 +1028,15 @@ describe('Workshop Intake Module (e2e)', () => {
       },
     });
     const body = {
-      vin: 'AUT1943VIN000001',
+      vin: 'AUT1943VXN0000001',
       plate: 'W-1943',
       make: 'Fiat',
       model: 'Punto',
       year: 2015,
       firstName: 'Susanne',
+      addressStreet: 'Teststraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
       lastName: 'Andere',
       email: 'aut1943-max@example.at',
       phone: '0699 1111111',
@@ -837,6 +1060,10 @@ describe('Workshop Intake Module (e2e)', () => {
   it('/api/workshop/register (POST) - AUT-1945: same phone in another spelling needs an explicit choice', async () => {
     const owner = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'Erwin',
         last_name: 'Telefonbuch',
@@ -846,12 +1073,15 @@ describe('Workshop Intake Module (e2e)', () => {
       },
     });
     const body = {
-      vin: 'AUT1945VIN000001',
+      vin: 'AUT1945VXN0000001',
       plate: 'W-1945',
       make: 'Fiat',
       model: 'Punto',
       year: 2015,
       firstName: 'Erwin',
+      addressStreet: 'Teststraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
       lastName: 'Telefonbuch',
       email: 'aut1945-erwin-2@example.at',
       phone: '0664 7654321',

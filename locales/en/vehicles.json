@@ -310,7 +310,8 @@
     "scope": "Site: {{site}}",
     "siteLabel": "Site",
     "siteAria": "Site",
-    "allSites": "All sites"
+    "allSites": "All sites",
+    "rowReason": "Warranty check before expiry {{date}}"
   },
   "novaPreview": {
     "title": "NoVA preview",
@@ -394,6 +395,9 @@
     "importInspection": "Import inspection",
     "openOrder": "Open §57a order",
     "checkingOrder": "Checking order…",
+    "checkingOrderReason": "Checking, creating available shortly.",
+    "orderCheckFailed": "Check failed.",
+    "orderCheckRetry": "Try again",
     "createOrder": "Create §57a order",
     "dueLabel": "Due:",
     "unknownMonth": "Unknown",
@@ -696,5 +700,10 @@
   },
   "customerContact": {
     "noCall": "Do not call"
+  },
+  "dueRowActions": {
+    "plan": "Schedule appointment",
+    "call": "Call",
+    "openCustomer": "Open customer"
   }
 }

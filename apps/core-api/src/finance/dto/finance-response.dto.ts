@@ -1,11 +1,34 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class FinanceLegalEntityOptionDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class FinanceSettingsResponseDto {
   @ApiProperty()
   id!: string;
 
   @ApiProperty()
   fiscal_year_start_month!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Legal entity whose invoice number series and lock date this response carries.',
+  })
+  legal_entity_id!: string | null;
+
+  @ApiProperty({
+    type: [FinanceLegalEntityOptionDto],
+    description:
+      'Active legal entities to pick from; the picker is shown for two or more.',
+  })
+  legal_entities!: FinanceLegalEntityOptionDto[];
 
   @ApiProperty({ type: String, required: false, nullable: true })
   lock_date!: Date | null;
@@ -77,6 +100,34 @@ export class RevenueGroupResponseDto {
 
   @ApiProperty({ description: 'Margin rules that use this group' })
   margin_rule_count!: number;
+}
+
+export class RevenueGroupTaxRatesResponseDto {
+  @ApiProperty({
+    type: [Number],
+    example: [0, 10, 13, 20],
+    description: 'VAT rates allowed for new revenue groups of this tenant',
+  })
+  allowed_tax_rates!: number[];
+}
+
+export class RevenueGroupWarningDto {
+  @ApiProperty({ example: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE' })
+  code!: string;
+
+  @ApiProperty({ example: 'account_number' })
+  field!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Groups that use the same account with another tax rate',
+  })
+  group_names!: string[];
+}
+
+export class RevenueGroupCreatedResponseDto extends RevenueGroupResponseDto {
+  @ApiProperty({ type: [RevenueGroupWarningDto] })
+  warnings!: RevenueGroupWarningDto[];
 }
 
 export class RevenueAnalyticsSliceDto {

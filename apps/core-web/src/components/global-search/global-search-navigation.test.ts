@@ -75,7 +75,7 @@ describe('global search navigation targets', () => {
   })
 
   it('hides the permission-gated settings tabs from roles without their read permission (AUT-2142)', () => {
-    const gated = ['/settings/brands', '/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations']
+    const gated = ['/settings/brands', '/settings/employees', '/settings/bays', '/settings/hours', '/settings/labor', '/settings/locations']
     for (const role of ['ACCOUNTING', 'TECH'] as const) {
       const links = hrefs(getSettingsSection(context(role), getNavigationSection(context(role))))
       for (const href of gated) expect(links).not.toContain(href)
@@ -139,6 +139,17 @@ describe('palette create entries (shared with the phone Create button)', () => {
         expect.arrayContaining(['/workshop/intake', '/workshop/planner?action=create', '/sales-orders/new']),
       )
     }
+  })
+
+  it.each([
+    ['OWNER', true],
+    ['SALES', true],
+    ['ACCOUNTING', false],
+    ['DEMO', false],
+    ['TECH', false],
+  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521)', (role, offered) => {
+    const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+    expect(items.includes('/purchase-bills/new')).toBe(offered)
   })
 
   it('offers the free slot search to roles that may plan appointments and not to TECH (AUT-1906)', () => {

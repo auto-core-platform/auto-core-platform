@@ -543,6 +543,39 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('summary (AUT-1531)', () => {
+    it('WHEN the summary is read THEN only posted bills of the tenant are aggregated', async () => {
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([
+        {
+          total_amount: '100.00',
+          due_date: new Date('2000-01-01T00:00:00Z'),
+          payments: [{ amount: '40.00', discount_amount: '0' }],
+        },
+      ]);
+
+      const result = await service.summary({ vendorId: 'v-1' });
+
+      expect(mockPrisma.purchaseInvoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            vendor_id: 'v-1',
+            status: 'POSTED',
+          },
+        }),
+      );
+      expect(result.open).toEqual({ count: 1, amount: '60.00' });
+      expect(result.overdue).toEqual({ count: 1, amount: '60.00' });
+      expect(result.due_soon).toEqual({ count: 0, amount: '0.00' });
+    });
+
+    it('WHEN the due filter of the list is invalid THEN findAll rejects it', async () => {
+      await expect(
+        service.findAll(undefined, undefined, 1, 25, 'due_date', 'asc', undefined, 'later' as never),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('findOne', () => {
     it('should throw NotFoundException if invoice not found', async () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
@@ -699,6 +732,30 @@ describe('PurchaseInvoiceService', () => {
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 2 } },
       });
+    });
+
+    it('copyAsDraft keeps the tax code of an intra-community bill (AUT-2570)', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-1',
+        vendor_id: 'vendor-1',
+        vendor_invoice_number: 'ER-IG',
+        status: PurchaseInvoiceStatus.CANCELLED,
+        invoice_date: new Date('2026-10-01T00:00:00.000Z'),
+        due_date: new Date('2026-10-31T00:00:00.000Z'),
+        document_total: null,
+        lines: [
+          { purchase_order_item_id: null, description: 'EU', quantity: '1.00', unit_price: '100.00', tax_rate: '0.00', tax_code: 'INTRA_COMMUNITY' },
+        ],
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({ id: 'inv-2', status: PurchaseInvoiceStatus.DRAFT, lines: [] });
+
+      await service.copyAsDraft('inv-1');
+
+      const data = mockPrisma.purchaseInvoice.create.mock.calls[0][0].data;
+      expect(data.lines.create[0]).toMatchObject({ tax_code: 'INTRA_COMMUNITY', tax_rate: 0 });
+      expect(Number(data.total_amount)).toBe(100);
     });
 
     it('copyAsDraft rejects a bill that is not cancelled', async () => {

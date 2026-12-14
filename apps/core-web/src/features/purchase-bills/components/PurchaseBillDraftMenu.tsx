@@ -57,7 +57,7 @@ export function PurchaseBillDraftMenu({ form }: { form: PurchaseBillFormModel })
                 id: initialData.id,
                 number: vendorInvoiceNumber,
                 vendorName: initialData.vendor?.name,
-                amount: totals.grandTotal,
+                amount: totals?.grandTotal ?? null,
               }
             : null
         }

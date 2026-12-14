@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetActionDialog } from './TyreSetActionDialog'
+import type { TyreOutboundWarning } from './tyre-outbound-warning'
 import { fillTreads } from '@/features/tyre-report/tyre-report.test-helpers'
 
 const { mutateAsync, occupancy, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
@@ -73,13 +74,48 @@ beforeEach(() => {
   useBays.mockClear()
 })
 
-function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1') {
+function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1', outboundWarning?: TyreOutboundWarning) {
   const onOpenChange = vi.fn()
-  render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" />)
+  render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" outboundWarning={outboundWarning} />)
   return onOpenChange
 }
 
 describe('TyreSetActionDialog', () => {
+  describe('safety warning on Auslagern (AUT-2313)', () => {
+    const warning: TyreOutboundWarning = { minTreadMm: 3.6, ageMonths: 115, belowWinter: true, winterLimitMm: 4, urgentOther: false, belowLegal: false, tooOld: true }
+
+    it('shows tread and age and still confirms with the decision noted on the event', async () => {
+      const close = renderDialog('check-out', 'vehicle-1', warning)
+      const notice = await screen.findByTestId('tyre-outbound-warning')
+      expect(notice).toHaveTextContent('Profil unter 4 mm: kein Winterreifen in Österreich')
+      expect(notice).toHaveTextContent('Niedrigste Profiltiefe 3,6 mm')
+      expect(notice).toHaveTextContent('Reifenalter 115 Monate')
+      fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.note), { target: { value: 'Kunde wartet' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-out', body: expect.objectContaining({
+        note: expect.stringMatching(/^Kunde wartet · Trotz Warnung ausgegeben \(.*3,6 mm.*115 Monate.*\)$/),
+      }) }))
+      expect(close).toHaveBeenCalledWith(false)
+    })
+
+    it('names the profile limit and the urgent state', async () => {
+      renderDialog('check-out', 'vehicle-1', { ...warning, winterLimitMm: 6, belowWinter: false, urgentOther: true })
+      const notice = await screen.findByTestId('tyre-outbound-warning')
+      expect(notice).toHaveTextContent('Zustand dringend: Reifen prüfen')
+      cleanup()
+      renderDialog('check-out', 'vehicle-1', { ...warning, winterLimitMm: 6 })
+      expect(await screen.findByTestId('tyre-outbound-warning')).toHaveTextContent('Profil unter 6 mm: kein Winterreifen')
+    })
+
+    it('keeps the dialog unchanged without a warning', async () => {
+      renderDialog('check-out')
+      await screen.findByRole('dialog')
+      expect(screen.queryByTestId('tyre-outbound-warning')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-out', body: expect.objectContaining({ note: undefined }) }))
+    })
+  })
+
   it.each([
     ['check-in', true], ['move', true], ['check-out', false], ['dispose', false], ['inspect', false],
   ] as const)('enables location fetching only when needed for %s', async (action, enabled) => {
@@ -96,18 +132,35 @@ describe('TyreSetActionDialog', () => {
     expect(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.workshopOrderId })).toBeVisible()
   })
 
-  it('offers only customer storage racks other than the current location', async () => {
+  it('offers all customer storage racks for move, including the current one', async () => {
     render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" />)
     fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
     expect(await screen.findByRole('option', { name: 'Rack 2' })).toBeVisible()
-    expect(screen.queryByRole('option', { name: 'Rack 1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rack 1' })).toBeVisible()
     expect(screen.queryByRole('option', { name: 'Warehouse' })).not.toBeInTheDocument()
+  })
+
+  it('hides the current rack for check-in', async () => {
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="check-in" currentLocationId="rack-1" />)
+    fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
+    expect(await screen.findByRole('option', { name: 'Rack 2' })).toBeVisible()
+    expect(screen.queryByRole('option', { name: 'Rack 1' })).not.toBeInTheDocument()
+  })
+
+  it.each([' b-03 ', ''])('rejects the same rack with the bin "%s" at the bin field and accepts a changed bin', async (typed) => {
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentBinLabel="B-03" />)
+    fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
+    fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: typed } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(deInventory.tyreStorage.actionDialog.sameBin)
+    expect(screen.getByRole('button', { name: /bestätigen|confirm/i })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: 'C-02' } })
+    await waitFor(() => expect(screen.queryByText(deInventory.tyreStorage.actionDialog.sameBin)).toBeNull())
   })
 
   it.each([
     ['check-in', undefined, [{ id: 'wh', code: 'WH', type: 'warehouse' }], 'noRack'],
     ['move', undefined, [{ id: 'wh', code: 'WH', type: 'warehouse' }], 'noRack'],
-    ['move', 'rack-1', [{ id: 'rack-1', code: 'Rack 1', type: 'customer_storage' }], 'noOtherRack'],
   ] as const)('shows the %s hint for current=%s without selectable racks', async (action, current, locations, key) => {
     useLocations.mockImplementation(() => ({ data: [...locations] }))
     render(<MemoryRouter><TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action={action} currentLocationId={current} /></MemoryRouter>)

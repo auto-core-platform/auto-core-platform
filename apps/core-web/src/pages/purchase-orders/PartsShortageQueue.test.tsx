@@ -100,11 +100,23 @@ describe('PartsShortageQueue', () => {
     expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
   })
 
-  it('cannot select a line without a catalog item and says why', () => {
+  it('cannot select a line without a catalog item and offers to assign one instead of repeating a note', () => {
     setShortages({ data: [freeText] })
     renderPage()
     expect(screen.getByRole('checkbox')).toBeDisabled()
-    expect(screen.getByText(text.noCatalogItem)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.assign })).toBeInTheDocument()
+  })
+
+  it('names the reason directly under a disabled order button (AUT-2309)', async () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    expect(screen.getByTestId('order-blocked-reason')).toHaveTextContent(text.blocked.noVendor)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    expect(screen.queryByTestId('order-blocked-reason')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
+    expect(screen.getByTestId('order-blocked-reason')).toHaveTextContent(text.blocked.unitCost)
   })
 
   it('does not claim a missing vendor while the vendors are still loading', () => {

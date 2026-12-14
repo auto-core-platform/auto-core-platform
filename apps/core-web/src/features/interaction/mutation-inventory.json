@@ -976,6 +976,13 @@
       "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
     },
     {
+      "operationId": "hr.attendance.createShift",
+      "owningHook": "useCreateAttendanceShift",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
+    },
+    {
       "operationId": "platform-tenant.inviteAdmin",
       "owningHook": "useInvitePlatformTenantAdmin",
       "sourceFile": "api/platform-tenants.ts",
@@ -995,6 +1002,13 @@
       "sourceFile": "api/site-admin.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
+    },
+    {
+      "operationId": "workshop.kpiTargets.update",
+      "owningHook": "useUpdateWorkshopKpiTargets",
+      "sourceFile": "api/workshop-kpi-targets.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving targets is confirmed by the server (range check, site scope); the form shows the saved values from the response."
     },
     {
       "operationId": "workshop.order.rescheduleNotice",
@@ -1058,6 +1072,41 @@
       "sourceFile": "api/brands.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Merge re-points every link in one server transaction and deletes the old brand; the result is only known after the server answers."
+    },
+    {
+      "operationId": "hr.leave.decide",
+      "owningHook": "useDecideLeave",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving or rejecting a leave request is a server-side compare-and-set on the open status; the server enforces OWNER/ADMIN, tenant scope and the required reject reason."
+    },
+    {
+      "operationId": "hr.leave-settings.update",
+      "owningHook": "useUpdateLeaveSettings",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tenant setting is stored by the server, which enforces the OWNER/ADMIN role; the checkbox shows the saved value."
+    },
+    {
+      "operationId": "bankReconciliation.export.create",
+      "owningHook": "useCreateBankExport",
+      "sourceFile": "api/useBankAccounting.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server locks finance settings and decides which allocations and reversals the next batch holds; the batch is only known after the server response."
+    },
+    {
+      "operationId": "bankReconciliation.followUp.markHandled",
+      "owningHook": "useMarkBankFollowUpHandled",
+      "sourceFile": "api/useBankAccounting.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
+    },
+    {
+      "operationId": "audit.integrity.runCheck",
+      "owningHook": "useRunAuditIntegrityCheck",
+      "sourceFile": "api/audit-integrity.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server chains pending audit entries and returns the verified chain result; the page shows it only after the response."
     }
   ]
 }

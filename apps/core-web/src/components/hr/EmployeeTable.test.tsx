@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -136,18 +137,25 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: async function* () {},
+}))
+
 const ALL_COLUMNS_URL = '/hr/employees?cols=motherLanguageCode,sortOrder,hiredOn,annualLeaveMinutes'
 
 function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO', url: string | undefined = ALL_COLUMNS_URL) {
   session.role = role
   return render(
-    <MemoryRouter initialEntries={url ? [url] : undefined}>
-      <EmployeeTable
-        canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
-        createOpen={false}
-        onCreateOpenChange={vi.fn()}
-      />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={url ? [url] : undefined}>
+        <EmployeeTable
+          canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
+          createOpen={false}
+          onCreateOpenChange={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -306,13 +314,13 @@ describe('EmployeeTable', () => {
     expect(screen.getByTestId('employee-account-row-warning')).toHaveTextContent(deHr.employees.account.mechanicShort)
   })
 
-  it('does not load accounts for roles without HR edit access and never shows a UUID', () => {
+  it('does not load accounts for roles without employee.update and never shows a UUID', () => {
     vi.mocked(useTenantMembers).mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: false,
     } as unknown as ReturnType<typeof useTenantMembers>)
-    renderEmployeeTable('SALES')
+    renderEmployeeTable('DEMO')
 
     expect(vi.mocked(useTenantMembers)).toHaveBeenCalledWith(expect.anything(), { enabled: false })
     expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
@@ -561,13 +569,25 @@ describe('EmployeeTable', () => {
     expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeEnabled()
   })
 
-  it('SALES sees the master data read-only without a save button', async () => {
+  it('loads the account list for SALES (employee.update) so the account can be linked', () => {
+    renderEmployeeTable('SALES')
+
+    expect(vi.mocked(useTenantMembers)).toHaveBeenCalledWith(expect.anything(), { enabled: true })
+  })
+
+  it('SALES edits name and role in the detail, while hire date and leave stay read-only', async () => {
     renderEmployeeTable('SALES')
     fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
 
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeDisabled()
-    expect(screen.getByLabelText(deHr.employees.columns.hireDate)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
+    expect(document.querySelector('input#employee-edit-hired-on')).toBeNull()
+    expect(document.querySelector('p#employee-edit-hired-on')).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.employees.columns.name)).toBeEnabled()
+    expect(document.getElementById('employee-edit-role')).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(deHr.employees.columns.name), { target: { value: 'Ada L.' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { name: 'Ada L.' } }))
   })
 
   it('shows the server remaining leave in the detail after saving the allowance days', async () => {

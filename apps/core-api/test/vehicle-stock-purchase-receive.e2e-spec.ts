@@ -13,6 +13,7 @@ import {
   fiscalLockDate,
   vin,
 } from './helpers/vehicle-stock-suite.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import type { VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
 
 describe('Vehicle stock trading (e2e)', () => {
@@ -403,10 +404,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .expect(200);
 
     // The API only accepts past lock dates (AUT-1639); seed the future lock directly.
-    await prisma.financeSettings.update({
-      where: { tenant_id: tenantId },
-      data: { lock_date: new Date(fiscalLockDate) },
-    });
+    await seedTenantLockDate(prisma, tenantId, new Date(fiscalLockDate));
 
     try {
       const createRes = await request(app.getHttpServer())
@@ -430,10 +428,7 @@ describe('Vehicle stock trading (e2e)', () => {
 
       expect(lockedResponse.body.code).toBe('FISCAL_PERIOD_LOCKED');
     } finally {
-      await prisma.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: { lock_date: null },
-      });
+      await seedTenantLockDate(prisma, tenantId, null);
     }
   });
 

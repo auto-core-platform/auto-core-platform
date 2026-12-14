@@ -86,7 +86,7 @@
       "creditPartially": "Partially credited",
       "workshopOrder": "Workshop order",
       "issueInOrder": "Issue in workshop order",
-      "creditNoteGuidance": "Credit notes can only be issued by OWNER or ADMIN.",
+      "creditNoteGuidance": "Credit notes are issued by owner, admin or accounting.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",
       "downloadPdf": "Download PDF",
@@ -131,6 +131,12 @@
       "loadFailed": "Failed to load invoice",
       "unsupportedTitle": "Unsupported draft",
       "unsupportedDescription": "This invoice was not created from a sales order. Edit workshop or vehicle-sale invoices from their source workflows instead.",
+      "unsupportedVehicleSaleTitle": "Draft in the vehicle sale",
+      "unsupportedVehicleSaleDescription": "Edit this draft in the vehicle sale.",
+      "openVehicleSale": "Go to vehicle sale",
+      "unsupportedWorkshopTitle": "Draft in the workshop order",
+      "unsupportedWorkshopDescription": "Edit this draft in the workshop order.",
+      "openWorkshopOrder": "Go to workshop order",
       "viewInvoice": "View invoice",
       "notEditableTitle": "Invoice is not editable",
       "notEditableDescription": "Only draft invoices can be edited here.",
@@ -319,6 +325,9 @@
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
+      "lineRemoved": "Line removed",
+      "undoRemoveLine": "Undo",
+      "lastLineHint": "At least one line is required",
       "errors": {
         "description": "Description required",
         "quantity": "Quantity must be > 0",
@@ -350,7 +359,8 @@
     "saving": "Please wait for the draft to finish saving before finalizing.",
     "autosaveError": "Resolve the autosave error before finalizing this invoice.",
     "notNumbered": "Invoice finalize did not return a finalized document with an invoice number.",
-    "salesOrderBlocked": "This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page."
+    "salesOrderBlocked": "This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.",
+    "mappingIncompleteLine": "Line {{line}}: no accounting mapping exists for the {{taxRate}} % tax rate. Check the line's tax rate or add the mapping in the accounting settings."
   },
   "errors": {
     "generic": "Something went wrong. Try again.",

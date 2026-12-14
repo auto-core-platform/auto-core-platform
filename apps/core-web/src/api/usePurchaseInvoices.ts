@@ -10,6 +10,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
+import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
@@ -22,6 +23,7 @@ export const purchaseInvoiceKeys = {
     cursorList: (params: CursorListQueryParams) => [...purchaseInvoiceKeys.cursorLists(), params] as const,
     cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
+    summary: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'summary', filters] as const,
     duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
         [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
@@ -50,6 +52,7 @@ export function useUnbilledReceipts(vendorId: string | undefined, invoiceId?: st
 export interface PurchaseInvoicesParams {
     vendorId?: string
     status?: PurchaseInvoiceStatus
+    due?: PurchaseInvoiceDueFilter
     search?: string
     page?: number
     pageSize?: number
@@ -80,9 +83,10 @@ export function usePurchaseInvoices(
         placeholderData: keepPreviousData,
         queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, async () => {
             const searchParams = new URLSearchParams()
-            if (params.vendorId) searchParams.append('vendorId', params.vendorId)
-            if (params.status) searchParams.append('status', params.status)
-            if (params.search) searchParams.append('search', params.search)
+            for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
+                const value = params[key]
+                if (value) searchParams.append(key, value)
+            }
             if (params.page) searchParams.append('page', params.page.toString())
             if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
             if (params.sortBy) searchParams.append('sortBy', params.sortBy)

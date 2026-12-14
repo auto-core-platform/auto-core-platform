@@ -242,7 +242,11 @@ test.describe("Custom fields (AUT-1043)", () => {
       value: "Hr. Huber",
       submit: "Kunde anlegen",
       fill: async (dialog: Locator) => {
+        await dialog.getByLabel("Vorname").fill("Max");
         await dialog.getByLabel("Nachname").fill("Muster");
+        await dialog.getByLabel("Straße", { exact: true }).fill("Hauptstraße 1");
+        await dialog.getByLabel("PLZ", { exact: true }).fill("1010");
+        await dialog.getByLabel("Ort", { exact: true }).fill("Wien");
       },
     },
   ] as const;
@@ -297,6 +301,10 @@ test.describe("Custom fields (AUT-1043)", () => {
           });
         });
 
+        // The created record is loaded once so it stays visible wherever the sort puts it (AUT-2289).
+        await page.route(AutoCorePage.apiRouteMatcher(`${entityCase.apiPath}/rec-new`), (route) =>
+          route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "rec-new", ...created }) }),
+        );
         await page.goto(entityCase.url);
         const dialog = page.getByRole("dialog");
         const section = dialog.getByTestId(`custom-fields-create-${entityCase.slug}`);

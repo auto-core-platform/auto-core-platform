@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { UseFormSetError } from 'react-hook-form'
-import { getBadRequestFields } from '@/api/api-error'
+import { getBadRequestFields, getErrorMessage, normalizeApiError } from '@/api/api-error'
 import type { Customer } from '@/api/types'
 import { toPaymentTermsDays, toPaymentTermsText } from './customer-payment-terms'
 
@@ -25,6 +25,12 @@ export function buildCustomerPayload(formData: Partial<Customer>, existing?: Cus
   return existing && email !== (existing.email ?? '') ? { ...payload, contact_email_ok: false } : payload
 }
 
+/** Domain codes that belong to one form field: the field shows the code's own text (errors:codes.<CODE>). */
+const CODE_FIELDS: Readonly<Record<string, keyof Customer & string>> = {
+  CUSTOMER_EMAIL_TAKEN: 'email',
+  CUSTOMER_VAT_ID_INVALID: 'vat_id',
+}
+
 /** Marks the fields a 400 refused on the form and returns how many it marked (0: the error names no form field). */
 export function markRefusedFields(
   error: unknown,
@@ -32,6 +38,11 @@ export function markRefusedFields(
   setError: UseFormSetError<Partial<Customer>>,
   t: TFunction<'customers'>,
 ): number {
+  const codeField = CODE_FIELDS[normalizeApiError(error)?.code ?? '']
+  if (codeField && fieldNames.includes(codeField)) {
+    setError(codeField, { type: 'server', message: getErrorMessage(error, t('dialog.errors.invalid')) })
+    return 1
+  }
   const refused = getBadRequestFields(error).filter((field): field is keyof Customer & string => fieldNames.includes(field))
   refused.forEach((field) =>
     setError(field, { type: 'server', message: t(field === 'email' ? 'dialog.errors.email' : 'dialog.errors.invalid') }),

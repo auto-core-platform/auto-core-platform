@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { CustomerType } from '@prisma/client';
-import { assertCustomerNamePresent } from './customer-name.validation.js';
+import {
+  assertCustomerFullNameOnUpdate,
+  assertCustomerFullNamePresent,
+  assertCustomerNamePresent,
+} from './customer-name.validation.js';
 
 function codeOf(fn: () => void): unknown {
   try {
@@ -63,6 +67,64 @@ describe('assertCustomerNamePresent', () => {
         first_name: '',
         last_name: '',
       }),
+    ).not.toThrow();
+  });
+});
+
+describe('assertCustomerFullNamePresent (AUT-2479)', () => {
+  it.each([
+    ['only a first name', { first_name: 'Max', last_name: ' ' }, 'last_name'],
+    ['only a last name', { first_name: '', last_name: 'Muster' }, 'first_name'],
+  ])('refuses a private customer with %s', (_label, names, field) => {
+    expect(
+      codeOf(() =>
+        assertCustomerFullNamePresent({ type: CustomerType.PRIVATE, ...names }),
+      ),
+    ).toMatchObject({
+      code: 'CUSTOMER_NAME_REQUIRED',
+      field,
+      field_issues: [{ field, code: 'blank' }],
+    });
+  });
+
+  it('accepts a private customer with both names and a company with a company name', () => {
+    expect(() =>
+      assertCustomerFullNamePresent({ first_name: 'Max', last_name: 'Muster' }),
+    ).not.toThrow();
+    expect(() =>
+      assertCustomerFullNamePresent({
+        type: CustomerType.COMPANY,
+        company_name: 'Muster GmbH',
+      }),
+    ).not.toThrow();
+  });
+
+  it('refuses a company without a company name', () => {
+    expect(
+      codeOf(() =>
+        assertCustomerFullNamePresent({
+          type: CustomerType.COMPANY,
+          first_name: 'Max',
+          last_name: 'Muster',
+        }),
+      ),
+    ).toMatchObject({ code: 'CUSTOMER_NAME_REQUIRED', field: 'company_name' });
+  });
+
+  it('checks the merged result on an update and only when a name or the type is touched', () => {
+    const legacy = {
+      type: CustomerType.PRIVATE,
+      first_name: 'Max',
+      last_name: '',
+    };
+    expect(() =>
+      assertCustomerFullNameOnUpdate(legacy, { type: undefined }),
+    ).not.toThrow();
+    expect(() =>
+      assertCustomerFullNameOnUpdate(legacy, { first_name: 'Maximilian' }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      assertCustomerFullNameOnUpdate(legacy, { last_name: 'Muster' }),
     ).not.toThrow();
   });
 });

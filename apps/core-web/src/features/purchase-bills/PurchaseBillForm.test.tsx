@@ -37,6 +37,8 @@ const mockInitialData = {
   invoice_date: '2026-03-29',
   due_date: '2026-04-28',
   status: 'DRAFT',
+  // Differs from a client calculation (100 + 20 % = 120): the header must show what the server returned.
+  total_amount: '100.00',
   lines: [
     {
       id: 'line-1',
@@ -110,7 +112,7 @@ describe('PurchaseBillForm Characterization', () => {
 
     const dialog = await openDeleteDialog()
     expect(dialog).toHaveTextContent('INV-001')
-    expect(dialog).toHaveTextContent('120,00')
+    expect(dialog).toHaveTextContent('100,00')
     expect(deleteBill).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
 
@@ -163,8 +165,8 @@ describe('PurchaseBillForm Characterization', () => {
     expect(totalCard).not.toBeNull()
 
     expect(within(itemsCard as HTMLElement).getByText(formattedCurrencyPattern(100))).toBeInTheDocument()
-    expect(within(taxCard as HTMLElement).getByText(formattedCurrencyPattern(20))).toBeInTheDocument()
-    expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(120))).toBeInTheDocument()
+    expect(within(taxCard as HTMLElement).getByText(formattedCurrencyPattern(0))).toBeInTheDocument()
+    expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(100))).toBeInTheDocument()
   })
 
   it('adds no free line when Enter is pressed while the search is still debouncing', async () => {

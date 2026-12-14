@@ -1,6 +1,6 @@
 import { ArrowRightLeft, CalendarPlus, CalendarSearch, CircleDot, ClipboardList, FileText, Car, Package, PackageSearch, ReceiptText, Truck, UserPlus, Wrench } from 'lucide-react'
 import { canAny, type Access } from '@/access/access'
-import { canCreatePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems, canOpenCustomer } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseBill, canCreatePurchaseOrder, canCreateSalesOrder, canCreateStockTransfer, canCreateTyreSet, canCreateVehicle, canCreateWorkshopEntry, canEditInventoryItems, canOpenCustomer } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
@@ -123,6 +123,7 @@ export function getGlobalSearchQuickActionSections(
       label: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.label'),
       description: i18n.t('nav:globalSearch.quickActions.createPurchaseBill.description'),
       keywords: createKeywords,
+      isAllowed: canCreatePurchaseBill,
     },
   ].filter((item) => item.isAllowed?.(access) ?? true)
 

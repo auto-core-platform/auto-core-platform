@@ -3,9 +3,9 @@ title: "Accounting export"
 description: "Close a period, clear export blockers, and download DATEV, RZL, or BMD CSV runs."
 ---
 
-Accounting export turns finalized invoices and credit notes into immutable CSV files for your accountant system. The product supports three profile codes on the legal entity: **DATEV** (`ACP-DATEV-DE-EUR-1`, Germany), **RZL** (`ACP-RZL-AT-EUR-1`, Austria), and **BMD** (`ACP-BMD-AT-EUR-1`, Austria). RZL and BMD may stay disabled until your platform operator releases them in that environment.
+Accounting export turns finalized invoices, credit notes and posted incoming bills into immutable CSV files for your accountant system. On the legal entity, **Accounting system** chooses **DATEV (Germany)**, **RZL (Austria)** or **BMD (Austria)**. The matching profile codes are **DATEV** (`ACP-DATEV-DE-EUR-1`), **RZL** (`ACP-RZL-AT-EUR-1`) and **BMD** (`ACP-BMD-AT-EUR-1`); they sit under **Technical details**. RZL and BMD may stay disabled until your platform operator releases them in that environment.
 
-Only **OWNER** and **ADMIN** members with complete site access can preview or generate exports.
+**OWNER**, **ADMIN** and **ACCOUNTING** preview or generate exports. Without a site membership for documents in the period, the preview stays blocked.
 
 <CardGroup cols={2}>
   <Card title="Export Readiness" icon="clipboard-check" href="/en/settings/finance#export-readiness">
@@ -18,7 +18,7 @@ Only **OWNER** and **ADMIN** members with complete site access can preview or ge
 
 <Steps>
   <Step title="Clear Export Readiness">
-    Open **Export Readiness** in the sidebar. Pick the legal entity and period. Fix every blocked invoice or credit note.
+    Open **Export Readiness** in the sidebar. Pick the legal entity and period. Fix every blocked invoice, credit note or incoming bill. Document type **Incoming bill** is in the same list.
   </Step>
   <Step title="Open Accounting export">
     **Settings** (gear) → **Finance** → sub-tab **Accounting export**.

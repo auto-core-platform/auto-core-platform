@@ -20,7 +20,7 @@ export type PurchaseBillDeleteTarget = {
   id: string
   number: string | null | undefined
   vendorName: string | null | undefined
-  amount: number
+  amount: number | null
 }
 
 type Props = {
@@ -58,7 +58,7 @@ export function PurchaseBillDeleteDialog({ target, onClose, onBeforeDelete, onDe
             {t('purchaseBills.delete.question', {
               number: target?.number || t('purchaseBills.delete.noNumber'),
               vendor: target?.vendorName ?? t('placeholders.missing', { ns: 'common' }),
-              amount: formatCurrency(target?.amount ?? 0),
+              amount: target?.amount == null ? '–' : formatCurrency(target.amount),
             })}
           </AlertDialogDescription>
         </AlertDialogHeader>

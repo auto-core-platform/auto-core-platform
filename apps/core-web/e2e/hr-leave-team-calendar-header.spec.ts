@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /** AUT-1422: the team calendar header shows weekday + day, marks weekends, holidays and today; cell labels use a long date. */
@@ -49,6 +50,7 @@ async function mockHr(page: Page, holidays: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [{ id: ME_ID, name: 'Werner Leiter', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),

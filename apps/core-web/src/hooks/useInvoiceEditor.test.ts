@@ -57,3 +57,24 @@ describe('useInvoiceEditor line discount', () => {
     expect(hook.result.current.totals.subtotal).toBe(100)
   })
 })
+
+describe('useInvoiceEditor restoreItem', () => {
+  it('puts a removed catalog line back at its old position with all fields', () => {
+    const hook = validEditor()
+    act(() => hook.result.current.addItem())
+    act(() => hook.result.current.updateItem(1, { description: 'Bremsscheibe', catalog_item_id: 'cat-1', unit_price: 40 }))
+    const removed = hook.result.current.items[0]
+    act(() => hook.result.current.removeItem(0))
+    expect(hook.result.current.items).toHaveLength(1)
+    act(() => hook.result.current.restoreItem(removed, 0))
+    expect(hook.result.current.items.map((i) => i.description)).toEqual(['Ölwechsel', 'Bremsscheibe'])
+    expect(hook.result.current.items[1].catalog_item_id).toBe('cat-1')
+  })
+
+  it('does not duplicate a line that is already present', () => {
+    const hook = validEditor()
+    const only = hook.result.current.items[0]
+    act(() => hook.result.current.restoreItem(only, 0))
+    expect(hook.result.current.items).toHaveLength(1)
+  })
+})

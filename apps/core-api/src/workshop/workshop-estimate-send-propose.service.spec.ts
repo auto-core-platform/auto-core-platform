@@ -1,3 +1,8 @@
+import { Prisma } from '@prisma/client';
+import {
+  bindEstimateSendPreviewHost,
+  runEstimateSendPreview,
+} from './workshop-estimate-send-propose.preview.js';
 import { WorkshopEstimateSendProposeService } from './workshop-estimate-send-propose.service.js';
 
 const RAW_EMAIL = 'kva.recipient@example.com';
@@ -77,5 +82,107 @@ describe('WorkshopEstimateSendProposeService enrichInput', () => {
       pinned_lines_digest: expect.any(String),
       pinned_recipient_pin: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
+  });
+});
+
+describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => {
+  const line = (
+    id: string,
+    type: string,
+    qty: number,
+    price: string,
+    gross?: string,
+  ) => ({
+    id,
+    type,
+    item_no: id,
+    description: id,
+    quantity: new Prisma.Decimal(qty),
+    unit_price: new Prisma.Decimal(price),
+    gross_unit_price: gross ? new Prisma.Decimal(gross) : null,
+    part_execution_status: null,
+    fitment_notes: null,
+    package_version_id: null,
+  });
+  const lineItems = [
+    line('labor', 'LABOR', 2, '89.99'),
+    line('part', 'PART', 3, '12.35'),
+    line('fee', 'FEE', 1, '8.33', '9.99'),
+  ];
+  const build = (items: ReturnType<typeof line>[]) =>
+    new WorkshopEstimateSendProposeService(
+      {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: SITE_ID, legal_entity: null }),
+        },
+        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+        tenantMember: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+        },
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: ORDER_ID,
+            site_id: SITE_ID,
+            customer: {
+              id: CUSTOMER_ID,
+              contact_email_ok: true,
+              email: RAW_EMAIL,
+            },
+            vehicle: { make: 'VW', model: 'Golf' },
+            tasks: [{ line_items: items }],
+          }),
+        },
+        workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
+        workshopEstimateVersion: { findFirst: jest.fn() },
+      } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'uid-1' }),
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue(SITE_ID) } as never,
+      { createDraft: jest.fn(), createRevision: jest.fn() } as never,
+    );
+
+  it('previews the gross price of the FEE line and a total the lines add up to', async () => {
+    const service = build(lineItems);
+    const preview = await runEstimateSendPreview(
+      bindEstimateSendPreviewHost(service),
+      { workshop_order_id: ORDER_ID, channel: 'email' },
+      { site_id: SITE_ID },
+    );
+    const { lines, totals } = preview;
+    expect(lines.map((l) => l.gross)).toEqual(['215.97', '44.46', '9.99']);
+    expect(totals.gross).toBe('270.42');
+    expect(totals.rounding).toBe('-0.01');
+    const shown = lines.reduce(
+      (sum, l) => sum.add(l.gross),
+      new Prisma.Decimal(0),
+    );
+    expect(shown.toFixed(2)).toBe(totals.gross);
+    expect(
+      await service.buildPolicyContext({
+        workshop_order_id: ORDER_ID,
+        channel: 'email',
+      }),
+    ).toEqual({
+      amount_eur: 270.42,
+    });
+  });
+
+  it('changes the lines digest when only the gross price changes', async () => {
+    const digestOf = async (gross: string): Promise<unknown> => {
+      const enriched = await build([
+        line('fee', 'FEE', 1, '8.33', gross),
+      ]).enrichInput({
+        workshop_order_id: ORDER_ID,
+        channel: 'email',
+      });
+      return (enriched as Record<string, unknown>).pinned_lines_digest;
+    };
+    expect(await digestOf('9.99')).not.toBe(await digestOf('10.00'));
   });
 });

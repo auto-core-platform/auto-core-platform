@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -8,6 +8,7 @@ import { useCreateCustomer, useUpdateCustomer } from '@/api/customers'
 import type { Customer } from '@/api/types'
 import { useSubmitOnce } from '@/features/interaction/use-submit-once'
 import { toastSuccessWithOpen } from '@/lib/toast-actions'
+import { parseEmailTakenCustomer, type ExistingCustomerRef } from '@/pages/customers/customer-email-taken'
 import { buildCustomerPayload, markRefusedFields } from './customer-submit'
 
 type Options = {
@@ -32,6 +33,7 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
     const updateMutation = useUpdateCustomer()
     const claimSubmit = useSubmitOnce(isOpen)
     const openInFlight = useRef(false)
+    const [existingCustomer, setExistingCustomer] = useState<ExistingCustomerRef | null>(null)
 
     const save = async (payload: Partial<Customer>, openAfter: boolean) => {
         if (customer) {
@@ -48,6 +50,7 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
     }
 
     const saveAndFinish = async (payload: Partial<Customer>, mode: CustomerSubmitMode) => {
+        setExistingCustomer(null)
         try {
             const openId = await save(payload, mode === 'open')
             finish()
@@ -55,6 +58,7 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
             if (openId) navigate(`/customers/${openId}`)
         } catch (error) {
             // A refused field is marked on the field itself; the toast then only points at it.
+            setExistingCustomer(parseEmailTakenCustomer(error))
             const marked = markRefusedFields(error, fieldNames, setError, t)
             toast.error(t(marked > 0 ? 'dialog.checkFields' : 'dialog.saveFailed'))
         }
@@ -79,6 +83,7 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
     return {
         onSubmit: submitWith('create'),
         onSubmitDefault: onCreate && !customer ? submitWith('open') : submitWith('create'),
+        existingCustomer,
         isPending: createMutation.isPending || updateMutation.isPending,
     }
 }

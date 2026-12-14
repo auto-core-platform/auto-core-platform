@@ -224,15 +224,20 @@ describe('ReceivablesPage', () => {
     expect(href).toContain('sortDirection=desc')
   })
 
-  it.each([
-    { role: 'ACCOUNTING', flag: true },
-    { role: 'ADMIN', flag: false },
-  ] as const)('shows no bank link for $role when the flag is $flag', async ({ role, flag }) => {
-    session.role = role
-    session.bankReconciliationEnabled = flag
+  it('shows no bank link when the flag is off', async () => {
+    session.role = 'ADMIN'
+    session.bankReconciliationEnabled = false
     renderPage()
     await screen.findByText('RE-a')
     expect(screen.queryByRole('link', { name: t.bankLink })).not.toBeInTheDocument()
+  })
+
+  it('shows the bank link to ACCOUNTING when the flag is on (AUT-1328)', async () => {
+    session.role = 'ACCOUNTING'
+    session.bankReconciliationEnabled = true
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.getAllByRole('link', { name: t.bankLink }).length).toBeGreaterThan(0)
   })
 
   it('clears the list under a new tenant digest while its request is pending', async () => {

@@ -404,13 +404,16 @@
       "finish": "Meine Zählung fertig",
       "post": "Buchen",
       "cancel": "Inventur stornieren",
-      "print": "Zählliste drucken"
+      "print": "Zählliste drucken",
+      "export": "Inventurprotokoll exportieren"
     },
     "detail": {
       "back": "Zurück zu Inventuren",
       "loading": "Inventur wird geladen…",
       "notFound": "Inventur nicht gefunden.",
       "blind": "Blind",
+      "blindScopeHintLabel": "Blindzählung",
+      "blindScopeHint": "Die Blindzählung verbirgt den Soll-Bestand nur hier. Teileliste, Artikel-Detail und Suche zeigen ihn weiter.",
       "progress": "Fortschritt",
       "blindHintLabel": "Hinweis zur Blindzählung",
       "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",
@@ -483,7 +486,12 @@
         "by": "von {{name}}",
         "at": "am {{date}}"
       },
-      "cancelReason": "Grund der Stornierung"
+      "cancelReason": "Grund der Stornierung",
+      "sort": "Sortierung",
+      "sorts": {
+        "default": "Standard",
+        "value": "Differenzwert"
+      }
     },
     "post": {
       "success_one": "{{count}} Korrektur gebucht.",
@@ -498,7 +506,12 @@
       "bookingDate": "Buchung mit heutigem Datum {{date}}.",
       "stichtagWarning_one": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegung.",
       "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
-      "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
+      "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem.",
+      "surplus_one": "Mehr ({{count}} Pos.)",
+      "surplus_other": "Mehr ({{count}} Pos.)",
+      "shortage_one": "Minder ({{count}} Pos.)",
+      "shortage_other": "Minder ({{count}} Pos.)",
+      "topDeviations": "Größte Abweichungen"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -550,6 +563,31 @@
       "reasonRequired": "Bitte einen Grund angeben.",
       "back": "Zurück",
       "hintLabel": "Hinweis zum Stornieren"
+    },
+    "export": {
+      "csv": {
+        "location": "Lagerplatz",
+        "sku": "Artikelnr.",
+        "item": "Artikel",
+        "expected": "Soll",
+        "counted": "Ist",
+        "difference": "Differenz",
+        "unitValue": "Stückwert (€)",
+        "differenceValue": "Differenzwert (€)",
+        "source": "Wertquelle",
+        "counter": "Zähler",
+        "countedAt": "Zeitpunkt",
+        "plus": "Summe Plus",
+        "minus": "Summe Minus",
+        "balance": "Saldo"
+      }
+    },
+    "summary": {
+      "surplus": "Mehrmenge",
+      "shortage": "Fehlmenge",
+      "balance": "Saldo",
+      "differences": "Differenzen",
+      "uncounted": "Ungezählt"
     }
   },
   "stockTransfers": {
@@ -928,12 +966,24 @@
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
+      "sameBin": "Anderes Fach oder anderes Regal wählen.",
       "odometerInvalid": "Nur ganze Kilometer, z. B. 45.300",
       "odometer": "Kilometerstand",
       "note": "Notiz",
       "workshopOrderId": "Werkstattauftrag",
       "success": "Aktualisiert",
-      "failed": "Aktion fehlgeschlagen"
+      "failed": "Aktion fehlgeschlagen",
+      "outboundWarning": {
+        "title": "Sicherheitshinweis",
+        "belowWinter": "Profil unter {{value}} mm: kein Winterreifen in Österreich",
+        "belowLegal": "Profil unter dem gesetzlichen Minimum",
+        "urgent": "Zustand dringend: Reifen prüfen",
+        "tooOld": "Reifenalter über der Grenze",
+        "values": "Niedrigste Profiltiefe {{tread}} mm",
+        "age": "Reifenalter {{count}} Monate",
+        "customer": "Kunde informieren?",
+        "noteMark": "Trotz Warnung ausgegeben ({{details}})"
+      }
     },
     "summary": {
       "title": "Reifenlager",

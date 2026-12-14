@@ -23,6 +23,7 @@ export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
+export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
 export type CancelAttendancePayload = components['schemas']['CancelHrAttendanceDto']
 export type CorrectAttendancePayload = components['schemas']['CorrectHrAttendanceDto']
 export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
@@ -60,6 +61,8 @@ export const hrKeys = {
   myLeave: (year: number) => [...hrKeys.all, 'me-leave', year] as const,
   leave: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'leave', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  pendingLeave: () => [...hrKeys.all, 'leave-pending'] as const,
+  leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string) =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
@@ -210,6 +213,62 @@ export function useTeamLeave(from = '', to = '', employeeId?: string) {
   })
 }
 
+export type LeaveSettings = components['schemas']['LeaveSettingsDto']
+
+/** Open leave requests (OWNER/ADMIN only: enable only for managers). */
+export function usePendingLeave(enabled: boolean) {
+  return useQuery<LeaveRequest[], HrApiError>({
+    queryKey: hrKeys.pendingLeave(),
+    enabled,
+    queryFn: async () => parseHrResponse<LeaveRequest[]>(await fetchWithAuth(`${HR_API}/leave/pending`)),
+  })
+}
+
+export function useLeaveSettings(enabled: boolean) {
+  return useQuery<LeaveSettings, HrApiError>({
+    queryKey: hrKeys.leaveSettings(),
+    enabled,
+    queryFn: async () => parseHrResponse<LeaveSettings>(await fetchWithAuth(`${HR_API}/leave/settings`)),
+  })
+}
+
+export function useUpdateLeaveSettings() {
+  const queryClient = useQueryClient()
+  return useMutation<LeaveSettings, HrApiError, LeaveSettings>({
+    mutationKey: ['hr', 'leave-settings', 'update'],
+    mutationFn: async (data) => {
+      const response = await fetchWithAuth(`${HR_API}/leave/settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      return parseHrResponse<LeaveSettings>(response)
+    },
+    onSuccess: () => invalidateLeaveQueries(queryClient),
+  })
+}
+
+export function useDecideLeave() {
+  const queryClient = useQueryClient()
+  return useMutation<LeaveRequest, HrApiError, { id: string; decision: 'approve' } | { id: string; decision: 'reject'; reason: string }>({
+    mutationKey: ['hr', 'leave', 'decide'],
+    mutationFn: async (input) => {
+      if (input.decision === 'approve') {
+        return parseHrResponse<LeaveRequest>(await fetchWithAuth(`${HR_API}/leave/${input.id}/approve`, { method: 'POST' }))
+      }
+      const response = await fetchWithAuth(`${HR_API}/leave/${input.id}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: input.reason }),
+      })
+      return parseHrResponse<LeaveRequest>(response)
+    },
+    onSuccess: () => invalidateLeaveQueries(queryClient),
+    // A request decided elsewhere (409) must disappear from the open list.
+    onError: () => queryClient.invalidateQueries({ queryKey: hrKeys.pendingLeave() }),
+  })
+}
+
 export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
   return useQuery<LeavePreview, HrApiError>({
     queryKey: hrKeys.leavePreview(params.employeeId, params.startOn, params.endOn),
@@ -254,6 +313,24 @@ export function usePunchEmployeeClock() {
   return useMutation<PunchResponse, HrApiError, CreateHrAttendancePayload>({
     mutationFn: async (payload) => {
       const response = await fetchWithAuth(`${HR_API}/attendance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      return parseHrResponse<PunchResponse>(response)
+    },
+    onSuccess: () => invalidateHrQueries(queryClient),
+    onError: () => invalidateHrQueries(queryClient),
+  })
+}
+
+export function useCreateAttendanceShift() {
+  const queryClient = useQueryClient()
+
+  return useMutation<PunchResponse, HrApiError, CreateAttendanceShiftPayload>({
+    mutationKey: ['hr', 'attendance-shift'],
+    mutationFn: async (payload) => {
+      const response = await fetchWithAuth(`${HR_API}/attendance/shift`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

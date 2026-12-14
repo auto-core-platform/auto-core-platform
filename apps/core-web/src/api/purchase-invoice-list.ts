@@ -3,7 +3,8 @@ import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { resolveListSearch } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
-import { purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import { purchaseInvoiceDueFilter, purchaseInvoiceStatusFilter, purchaseInvoiceVendorFilter } from './purchase-invoice-filters'
+import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import type { PurchaseInvoice, PurchaseInvoiceStatus } from './types'
 import { purchaseInvoiceKeys, usePurchaseInvoices } from './usePurchaseInvoices'
 
@@ -21,12 +22,14 @@ function purchaseInvoiceFilters(query: DataTableQueryParams): {
   search?: string
   status?: PurchaseInvoiceStatus
   vendorId?: string
+  due?: PurchaseInvoiceDueFilter
 } {
   const search = resolveListSearch(query, ['vendor_invoice_number'])?.trim()
   return {
     ...(search ? { search } : {}),
     ...(purchaseInvoiceStatusFilter(query) ? { status: purchaseInvoiceStatusFilter(query) } : {}),
     ...(purchaseInvoiceVendorFilter(query) ? { vendorId: purchaseInvoiceVendorFilter(query) } : {}),
+    ...(purchaseInvoiceDueFilter(query) ? { due: purchaseInvoiceDueFilter(query) } : {}),
   }
 }
 
@@ -35,6 +38,7 @@ function purchaseInvoiceEpisodeKey(query: DataTableQueryParams) {
     search: purchaseInvoiceFilters(query).search ?? '',
     status: purchaseInvoiceFilters(query).status ?? '',
     vendorId: purchaseInvoiceFilters(query).vendorId ?? '',
+    due: purchaseInvoiceFilters(query).due ?? '',
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })

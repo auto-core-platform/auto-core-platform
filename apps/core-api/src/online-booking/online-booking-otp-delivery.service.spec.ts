@@ -15,7 +15,17 @@ function setup(options: { created?: boolean; blocked?: boolean } = {}) {
   const prisma = {
     site: {
       findFirst: jest.fn().mockResolvedValue({
-        legal_entity: { name: 'Werkstatt Muster', email: null },
+        address_street: 'Hauptstrasse 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        legal_entity: {
+          name: 'Werkstatt Muster',
+          email: null,
+          phone: '+43 1 234567',
+          address_street: null,
+          address_zip: null,
+          address_city: null,
+        },
       }),
     },
     $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)),
@@ -62,11 +72,38 @@ describe('OutboxOnlineBookingOtpDelivery', () => {
       channel: 'EMAIL',
     });
     expect((input.email as { text: string }).text).toContain('042137');
+    expect((input.email as { text: string }).text).toContain('+43 1 234567');
+    expect((input.email as { text: string }).text).toContain(
+      'Hauptstrasse 1, 1010 Wien',
+    );
     expect(JSON.stringify(input.payload)).not.toContain('042137');
     expect(wakeUps.enqueueWakeUp).toHaveBeenCalledWith({
       outboxId: 'outbox-1',
       tenantId: 'tenant-1',
     });
+  });
+
+  it('falls back to the legal entity address when the site has none', async () => {
+    const { delivery, prisma, outbox } = setup();
+    prisma.site.findFirst.mockResolvedValue({
+      address_street: null,
+      address_zip: null,
+      address_city: null,
+      legal_entity: {
+        name: 'Werkstatt Muster',
+        email: null,
+        phone: null,
+        address_street: 'Ringstrasse 2',
+        address_zip: '4020',
+        address_city: 'Linz',
+      },
+    });
+    await delivery.deliver(MESSAGE);
+    const [, input] = outbox.enqueueInTx.mock.calls[0] as [
+      unknown,
+      { email: { text: string } },
+    ];
+    expect(input.email.text).toContain('Ringstrasse 2, 4020 Linz');
   });
 
   it('is idempotent: a repeated delivery finds the first row and wakes nobody', async () => {

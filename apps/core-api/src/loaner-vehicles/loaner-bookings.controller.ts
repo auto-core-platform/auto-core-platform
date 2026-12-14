@@ -17,7 +17,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CreateLoanerBookingDto,
   HandOverLoanerBookingDto,
@@ -38,7 +37,6 @@ export class LoanerBookingsController {
   constructor(private readonly loanerService: LoanerVehiclesService) {}
 
   @Get()
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
   list(@Query() query: LoanerBookingListQueryDto) {
     const { status, ...rest } = query;
@@ -47,21 +45,18 @@ export class LoanerBookingsController {
   }
 
   @Get('overdue')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
   overdue(@Query() query: LoanerOverdueQueryDto) {
     return this.loanerService.listOverdue(query.asOf);
   }
 
   @Get('not-picked-up')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
   notPickedUp(@Query() query: LoanerOverdueQueryDto) {
     return this.loanerService.listNotPickedUp(query.asOf);
   }
 
   @Get(':id')
-  @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingResponseDto })
   getOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.loanerService.getBooking(id);

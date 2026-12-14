@@ -60,6 +60,14 @@ export class PublicSiteProfileDto {
   @ApiProperty({ nullable: true, type: String })
   addressCity!: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Public workshop phone (legal entity); null when none is maintained',
+  })
+  phone!: string | null;
+
   @ApiProperty()
   timezone!: string;
 

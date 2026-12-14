@@ -137,11 +137,11 @@ export class LoanerVehicleResponseDto {
   @ApiProperty({ enum: LoanerVehicleStatus })
   status!: LoanerVehicleStatus;
 
-  @ApiProperty({ type: Number, nullable: true })
-  dailyRateCents!: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  dailyRateCents?: number | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  insuranceNote!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  insuranceNote?: string | null;
 
   @ApiProperty()
   active!: boolean;

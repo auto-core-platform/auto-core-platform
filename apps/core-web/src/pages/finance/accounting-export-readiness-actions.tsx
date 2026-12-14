@@ -1,7 +1,14 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+
+/** Profile and mapping forms need legal_entity.accounting_profile.read; other roles get no link to them. */
+export function useCanOpenExportProfile(): boolean {
+  return can(useAccess(), 'legal_entity.accounting_profile.read')
+}
 
 type BlockerTarget = 'settings' | 'document' | 'none'
 
@@ -16,6 +23,8 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
   MISSING_CREDITOR_ACCOUNT: 'document',
+  PURCHASE_PROFILE_UNSUPPORTED: 'settings',
+  PURCHASE_TAX_RATE_UNSUPPORTED: 'settings',
 }
 
 const settingsHref = (legalEntityId: string) =>
@@ -34,6 +43,8 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
     CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
     INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
     MISSING_CREDITOR_ACCOUNT: t('accountingExportReadiness.whatToDo.MISSING_CREDITOR_ACCOUNT'),
+    PURCHASE_PROFILE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_PROFILE_UNSUPPORTED'),
+    PURCHASE_TAX_RATE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_TAX_RATE_UNSUPPORTED'),
   }
 }
 
@@ -48,13 +59,14 @@ export function BlockerActionLink({
   legalEntityId: string
 }) {
   const { t } = useTranslation('finance')
+  const canOpenProfile = useCanOpenExportProfile()
   const target = BLOCKER_TARGETS[code]
-  if (target === 'none') return null
+  if (target === 'none' || (target === 'settings' && !canOpenProfile)) return null
   return (
     <Link
       to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}
       onClick={(event) => event.stopPropagation()}
-      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0"
+      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0 sm:pointer-coarse:min-h-11"
     >
       {target === 'settings'
         ? t('accountingExportReadiness.actionSettings')

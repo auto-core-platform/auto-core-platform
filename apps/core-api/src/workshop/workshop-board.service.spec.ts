@@ -9,6 +9,9 @@ const OPENING_HOURS = Array.from({ length: 7 }, (_, weekday) => ({
   open_time: '07:00',
   close_time: '17:00',
 }));
+const SCHEDULE = {
+  assertBayFreeForOrder: jest.fn().mockResolvedValue(undefined),
+};
 const SETTINGS = {
   getSettingsForSite: jest.fn().mockResolvedValue({
     timezone: 'Europe/Vienna',
@@ -40,6 +43,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
     return { service, findMany, laborFindMany };
   }
@@ -372,6 +376,7 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
   }
 
@@ -438,6 +443,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
         { appendInTx: jest.fn() },
         SETTINGS as never,
+        SCHEDULE as never,
       );
 
       const result = await service.getBoardResources();
@@ -490,6 +496,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
 
     const result = await service.getBoardResources();
@@ -543,6 +550,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
         { appendInTx: jest.fn() },
         SETTINGS as never,
+        SCHEDULE as never,
       );
 
       const result = await service.getBoardResources();
@@ -567,6 +575,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
 
   const labor = (quantity: number) => ({
@@ -870,6 +879,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
 
     const result = await service.getBoardActive(date);
@@ -932,6 +942,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
 
     const friday = await service.getBoardResources('2026-12-11');
@@ -988,6 +999,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
 
     const result = await service.getBoardResources('2999-01-02');
@@ -1074,6 +1086,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { appendInTx: jest.fn() },
       SETTINGS as never,
+      SCHEDULE as never,
     );
     return (await service.getBoardActive()).data[0];
   }
@@ -1119,5 +1132,86 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
     ]);
     expect(order.partsStatus).toBe('NO_PARTS');
     expect(order.partsAffectedLineItemIds).toEqual([]);
+  });
+});
+
+describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
+  const ORDER_ID = '11111111-1111-4111-8111-111111111111';
+  const BAY_ID = '22222222-2222-4222-8222-222222222222';
+  const CONFLICT = { code: 'WORKSHOP_BAY_OCCUPIED' };
+
+  function build(bayId: string | null, assertBayFree: jest.Mock) {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = { workshopOrder: { updateMany } };
+    const prisma = {
+      workshopOrder: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: ORDER_ID,
+          status: 'INTAKE',
+          mechanic_id: null,
+          bay_id: bayId,
+          scheduled_start_at: null,
+          scheduled_end_at: null,
+        }),
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          id: ORDER_ID,
+          order_number: 'WO-1',
+          status: 'INTAKE',
+          mechanic_id: null,
+          bay_id: BAY_ID,
+          staging_location_id: null,
+          updatedAt: new Date(),
+        }),
+      },
+      bay: {
+        findFirst: jest.fn().mockResolvedValue({ id: BAY_ID, is_active: true }),
+      },
+      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const service = new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
+      SETTINGS as never,
+      { assertBayFreeForOrder: assertBayFree } as never,
+    );
+    return { service, updateMany, tx };
+  }
+
+  it('saves nothing when the shared bay check rejects the bay', async () => {
+    const assertBayFree = jest.fn().mockRejectedValue(CONFLICT);
+    const { service, updateMany } = build(null, assertBayFree);
+
+    await expect(
+      service.assignBoard({ orderId: ORDER_ID, bayId: BAY_ID }),
+    ).rejects.toBe(CONFLICT);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('runs the shared bay check inside the transaction and then saves', async () => {
+    const assertBayFree = jest.fn().mockResolvedValue(undefined);
+    const { service, updateMany, tx } = build(null, assertBayFree);
+
+    await service.assignBoard({ orderId: ORDER_ID, bayId: BAY_ID });
+
+    expect(assertBayFree).toHaveBeenCalledWith({
+      tx,
+      orderId: ORDER_ID,
+      bayId: BAY_ID,
+    });
+    expect(updateMany).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the bay does not change', BAY_ID, BAY_ID],
+    ['the bay is unassigned', BAY_ID, null],
+  ])('skips the bay check when %s', async (_label, current, requested) => {
+    const assertBayFree = jest.fn();
+    const { service } = build(current, assertBayFree);
+
+    await service.assignBoard({ orderId: ORDER_ID, bayId: requested });
+
+    expect(assertBayFree).not.toHaveBeenCalled();
   });
 });

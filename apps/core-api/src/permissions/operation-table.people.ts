@@ -58,6 +58,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.employeeClock': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.punchEmployee': op('hr.attendance.punch', ADMINS, 'tenant'),
+  'HrController.createShift': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.cancelAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.correctAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.getMyLeave': op('hr.self.leave.read', EVERY_ROLE, 'self', [
@@ -89,6 +90,23 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'tenant',
     ['employee_identity', 'own_record'],
   ),
+  'HrController.getLeaveSettings': op(
+    'hr.leave.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'HrController.updateLeaveSettings': op(
+    'hr.leave.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.listPendingLeave': op('hr.leave.decide', ADMINS, 'tenant'),
+  'HrController.approveLeave': op('hr.leave.decide', ADMINS, 'tenant', [
+    'business_state',
+  ]),
+  'HrController.rejectLeave': op('hr.leave.decide', ADMINS, 'tenant', [
+    'business_state',
+  ]),
   'HrController.updateLeave': op('hr.leave.update', ADMINS, 'tenant', [
     'business_state',
   ]),
@@ -100,7 +118,12 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.getWorkSchedule': op('hr.schedule.read', BACK_OFFICE, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),
   'HrController.updateWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
-  'TenantMemberController.findAll': op('member.read', ADMINS, 'tenant'),
+  // The employee detail lists accounts to link, so employee.update holders (SALES) may read the list too.
+  'TenantMemberController.findAll': op(
+    'employee.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'TenantMemberController.invite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.resendInvite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.update': op('member.update', ADMINS, 'tenant'),

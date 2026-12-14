@@ -129,11 +129,14 @@ describe('getMechanicQueueView', () => {
 })
 
 describe('getMechanicQueuePartsReadiness', () => {
-  const line = (partExecutionStatus?: 'PENDING_PICK' | 'STAGED' | 'CONSUMED' | 'CANCELLED' | null) => ({
+  type Status = 'REQUESTED' | 'PENDING_PICK' | 'STAGED' | 'CONSUMED' | 'CANCELLED' | null
+  // Mirrors the API: pick/staging/request lines block completion, status-less free text does not.
+  const line = (partExecutionStatus?: Status, blocksCompletion = partExecutionStatus === 'PENDING_PICK' || partExecutionStatus === 'REQUESTED') => ({
     id: Math.random().toString(),
     description: 'Part',
     qty: 1,
     partExecutionStatus,
+    blocksCompletion,
   })
   const withLines = (partLines: ReturnType<typeof line>[]) => ({ ...baseItem, partLines })
 
@@ -162,9 +165,17 @@ describe('getMechanicQueuePartsReadiness', () => {
     })
   })
 
-  it('counts pending and status-less lines as open', () => {
+  it('counts only lines that block completion as open', () => {
     expect(
-      getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line(null), line('STAGED'), line('CANCELLED')])),
+      getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line('REQUESTED'), line(null), line('STAGED'), line('CANCELLED')])),
     ).toEqual({ kind: 'open', count: 2 })
+  })
+
+  it('is ready when a status-less free-text line sits next to staged or consumed lines', () => {
+    expect(getMechanicQueuePartsReadiness(withLines([line('STAGED', true), line(null), line('CONSUMED')]))).toEqual({
+      kind: 'ready',
+      toteCode: null,
+    })
+    expect(getMechanicQueuePartsReadiness(withLines([line(null)]))).toEqual({ kind: 'ready', toteCode: null })
   })
 })

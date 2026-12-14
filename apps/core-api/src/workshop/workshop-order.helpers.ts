@@ -3,10 +3,16 @@ import {
   CostBearer,
   InvoiceStatus,
   Prisma,
+  WorkshopLineItemType,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
+  WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import {
+  listBlockingPartLineIds,
+  type BlockingPartReservationInput,
+} from '../parts-requisition/parts-requisition.helpers.js';
 import { mapWorkshopOrderLoanerBookingSummary } from '../loaner-vehicles/loaner.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
@@ -74,7 +80,17 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
   }>[];
 };
 
-export function deriveOrderStatus(taskStatuses: WorkshopTaskStatus[]) {
+export function deriveOrderStatus(
+  taskStatuses: WorkshopTaskStatus[],
+  currentStatus?: WorkshopOrderStatus,
+) {
+  // A planned appointment stays SCHEDULED until the vehicle is accepted or work starts.
+  if (
+    currentStatus === WorkshopOrderStatus.SCHEDULED &&
+    taskStatuses.every((status) => status === WorkshopTaskStatus.NOT_STARTED)
+  ) {
+    return WorkshopOrderStatus.SCHEDULED;
+  }
   if (taskStatuses.length === 0) return WorkshopOrderStatus.INTAKE;
   if (taskStatuses.every((status) => status === WorkshopTaskStatus.DONE)) {
     return WorkshopOrderStatus.COMPLETED;
@@ -87,31 +103,33 @@ export function deriveOrderStatus(taskStatuses: WorkshopTaskStatus[]) {
   return WorkshopOrderStatus.IN_PROGRESS;
 }
 
+export const ORDER_INVOICED_MESSAGE = 'Workshop order is already invoiced';
+export const ORDER_CANCELLED_MESSAGE = 'Workshop order is cancelled';
+export const STOCK_PREP_LOCKED_MESSAGE =
+  'Completed stock-prep orders cannot be edited';
+
 export function assertOrderEditable(order: {
   status: WorkshopOrderStatus;
   purpose?: WorkshopOrderPurpose | null;
 }) {
   if (order.status === WorkshopOrderStatus.INVOICED) {
-    throw new BadRequestException('Workshop order is already invoiced');
+    throw new BadRequestException(ORDER_INVOICED_MESSAGE);
   }
   if (order.status === WorkshopOrderStatus.CANCELLED) {
-    throw new BadRequestException('Workshop order is cancelled');
+    throw new BadRequestException(ORDER_CANCELLED_MESSAGE);
   }
   if (
     order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
     order.status === WorkshopOrderStatus.COMPLETED
   ) {
-    throw new BadRequestException(
-      'Completed stock-prep orders cannot be edited',
-    );
+    throw new BadRequestException(STOCK_PREP_LOCKED_MESSAGE);
   }
 }
 
 type LineWithReservations = {
-  parts_reservations?: {
-    quantity_staged: Prisma.Decimal;
+  parts_reservations?: (BlockingPartReservationInput & {
     quantity_consumed: Prisma.Decimal;
-  }[];
+  })[];
 };
 
 type LineWithCatalogItem = {
@@ -123,6 +141,29 @@ function catalogItemFields(line: LineWithCatalogItem) {
   return line.catalog_item
     ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
     : {};
+}
+
+/**
+ * AUT-2404: whether the line keeps its task from being completed. Same predicate as the server gate
+ * (`listBlockingPartLineIds`), so the dialog and the 409 never disagree. Only for part lines with loaded reservations.
+ */
+function blocksCompletionField(
+  line: LineWithReservations & {
+    id: string;
+    type: WorkshopLineItemType;
+    catalog_item_id: string | null;
+    part_execution_status: WorkshopPartLineExecutionStatus | null;
+  },
+) {
+  if (!line.parts_reservations || line.type !== WorkshopLineItemType.PART) {
+    return {};
+  }
+  return {
+    blocksCompletion: listBlockingPartLineIds(
+      [line],
+      line.parts_reservations,
+    ).has(line.id),
+  };
 }
 
 /** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
@@ -168,8 +209,12 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             type: line.type,
             itemNo: line.item_no,
             description: line.description,
+            requestedText: line.requested_text ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
+            ...blocksCompletionField(
+              line as Parameters<typeof blocksCompletionField>[0],
+            ),
             unitPrice: Number(line.unit_price),
             ...(line.gross_unit_price != null
               ? { grossUnitPrice: Number(line.gross_unit_price) }

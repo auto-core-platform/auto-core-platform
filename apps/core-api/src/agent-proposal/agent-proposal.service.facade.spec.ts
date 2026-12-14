@@ -70,16 +70,25 @@ describe('AgentProposalService', () => {
           throw new Error('Invalid prisma.x.create() invocation at /srv/app');
         }
         if (id === 'conflict') throw new ConflictException('version moved');
+        if (id === 'invoiced') {
+          throw new BadRequestException('Workshop order is already invoiced');
+        }
         return createMockProposal({ id }) as any;
       });
 
       const result = await service.batchApplyProposals({
-        ids: ['raw', 'conflict', 'ok'],
+        ids: ['raw', 'conflict', 'invoiced', 'ok'],
       });
 
       expect(result.results).toEqual([
         { id: 'raw', status: 'failed', error: 'Apply failed' },
         { id: 'conflict', status: 'failed', error: 'version moved' },
+        {
+          id: 'invoiced',
+          status: 'failed',
+          error: 'Workshop order is already invoiced',
+          error_code: 'AGENT_PROPOSAL_ORDER_INVOICED',
+        },
         expect.objectContaining({ id: 'ok', status: 'applied' }),
       ]);
     });
@@ -153,5 +162,4 @@ describe('AgentProposalService', () => {
       });
     });
   });
-
 });

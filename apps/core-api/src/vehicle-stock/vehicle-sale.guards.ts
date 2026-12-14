@@ -38,6 +38,9 @@ type VehicleSellability = {
   } | null;
 };
 
+export const VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK =
+  'VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK';
+
 export const VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER =
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER';
 
@@ -71,7 +74,10 @@ export function assertVehicleIsSellable(
   buyerId: string,
 ): void {
   if (vehicle.inventory_role !== VehicleInventoryRole.USED) {
-    throw new ConflictException('Vehicle is not dealer stock');
+    throw new ConflictException({
+      code: VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK,
+      message: 'Vehicle is not dealer stock',
+    });
   }
   if (
     !vehicle.stock_status ||

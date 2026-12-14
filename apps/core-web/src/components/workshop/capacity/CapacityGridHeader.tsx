@@ -3,6 +3,7 @@ import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { CapacityDayStaffing } from './CapacityDayStaffing'
 import { cn } from '@/lib/utils'
 
 type CapacityGridHeaderProps = {
@@ -38,6 +39,7 @@ export function CapacityGridHeader({ week, firstColumn }: CapacityGridHeaderProp
             <span className="block text-xs font-normal text-muted-foreground">
               {day.isClosed ? (day.holidayName ?? t('planner.grid.closed')) : `${day.openTime} – ${day.closeTime}`}
             </span>
+            <CapacityDayStaffing day={day} />
             {day.bookedHours > 0 ? (
               <span className="block text-xs font-normal text-muted-foreground">
                 {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
