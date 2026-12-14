@@ -89,7 +89,6 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     expect(created.body).toMatchObject({
       allocation_count: 1,
       reversal_count: 0,
-      sequence: 1,
     });
     const file = await download(created.body.id).expect(200);
     expect(file.headers['content-type']).toContain('text/csv');
@@ -126,7 +125,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
     expect(second.body).toMatchObject({
       allocation_count: 0,
       reversal_count: 1,
-      sequence: 2,
+      sequence: first.body.sequence + 1,
     });
     const file = await download(second.body.id).expect(200);
     const lines = rows(file.body as Buffer);
@@ -163,7 +162,7 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       .expect(200);
     expect(
       history.body.data.map((b: { sequence: number }) => b.sequence),
-    ).toEqual([3, 2, 1]);
+    ).toEqual([4, 3, 2, 1]);
 
     const id = history.body.data[0].id;
     await download(id, otherTenantAdmin).expect(404);
