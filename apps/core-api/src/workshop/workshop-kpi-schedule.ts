@@ -1,5 +1,12 @@
+import { BadRequestException } from '@nestjs/common';
+import { calculateAvailableHours } from './workshop-kpi-reports.math.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
-import { enumerateDates, toIsoDate } from './workshop-kpi-reports.math.js';
+import {
+  enumerateDates,
+  localDateForInstant,
+  localMinuteOfDay,
+  toIsoDate,
+} from './workshop-kpi-reports.math.js';
 
 export type ScheduleRecord = {
   employee_id: string;
@@ -33,6 +40,44 @@ export function elapsedWorkdayFraction(
   const span = toMinutes(endTime) - start;
   if (span <= 0) return 1;
   return Math.min(1, Math.max(0, (minuteOfDay - start) / span));
+}
+
+/** Site-local "now": counted availability of this date is prorated by time of day. */
+export type AsOf = { date: string; minuteOfDay: number };
+
+export function siteAsOf(now: Date, timeZone: string): AsOf {
+  return {
+    date: localDateForInstant(now, timeZone),
+    minuteOfDay: localMinuteOfDay(now, timeZone),
+  };
+}
+
+export function formatAsOf(asOf: AsOf): string {
+  const hh = String(Math.floor(asOf.minuteOfDay / 60)).padStart(2, '0');
+  const mm = String(asOf.minuteOfDay % 60).padStart(2, '0');
+  return `${asOf.date}T${hh}:${mm}`;
+}
+
+/** Today counts only the part of a working day that has passed; other dates keep their full minutes. */
+export function prorateForAsOf(
+  minutes: number,
+  day: {
+    is_working: boolean;
+    start_time: string | null;
+    end_time: string | null;
+  },
+  date: string,
+  asOf: AsOf,
+): number {
+  if (date !== asOf.date || !day.is_working) return minutes;
+  return Math.round(
+    minutes *
+      elapsedWorkdayFraction(
+        day.start_time ?? '00:00',
+        day.end_time ?? '23:59',
+        asOf.minuteOfDay,
+      ),
+  );
 }
 
 export function dateOnly(isoDate: string): Date {
@@ -129,4 +174,35 @@ export function resolveSchedule(
     resolved = schedule;
   }
   return resolved;
+}
+
+export function availableMinutesOnDate(
+  employeeName: string,
+  schedule: ScheduleRecord,
+  date: string,
+  leaveMinutes: number | undefined,
+  holidays: Parameters<typeof isHolidayClosed>[1],
+  asOf: AsOf,
+): number {
+  const scheduleDay = schedule.days.find(
+    (day) => day.weekday === weekdayForDate(date),
+  );
+  if (!scheduleDay) {
+    throw new BadRequestException(
+      `Work schedule for ${employeeName} is missing weekday data`,
+    );
+  }
+  const available = calculateAvailableHours([
+    {
+      scheduledMinutes: expectedMinutesForScheduleDay(scheduleDay),
+      approvedLeaveMinutes: Math.round(leaveMinutes ?? 0),
+      workshopClosed: isHolidayClosed(date, holidays),
+    },
+  ]);
+  return prorateForAsOf(
+    Number(available.mul(60).toFixed(0)),
+    scheduleDay,
+    date,
+    asOf,
+  );
 }

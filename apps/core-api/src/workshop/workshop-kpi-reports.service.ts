@@ -13,18 +13,17 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
   effectiveEndDate,
-  elapsedWorkdayFraction,
-  isHolidayClosed,
+  availableMinutesOnDate,
+  formatAsOf,
+  siteAsOf,
+  type AsOf,
   leaveMinutesByEmployeeDate,
   resolveSchedule,
-  weekdayForDate,
-  type ScheduleRecord,
 } from './workshop-kpi-schedule.js';
 import {
   attendanceForDay,
@@ -34,14 +33,12 @@ import {
 } from './workshop-kpi-attendance.js';
 import {
   averageDailyStockValue,
-  calculateAvailableHours,
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
   enumerateDates,
   localDateStartUtc,
   localDateForInstant,
-  localMinuteOfDay,
   toIsoDate,
   reportPeriodBounds,
   reportPeriodKey,
@@ -402,45 +399,6 @@ function unassignedFor(
   }
   return cell;
 }
-
-function availableMinutesOnDate(
-  employeeName: string,
-  schedule: ScheduleRecord,
-  date: string,
-  leaveMinutes: number | undefined,
-  holidays: ReportData['holidays'],
-  asOf: AsOf,
-): number {
-  const scheduleDay = schedule.days.find(
-    (day) => day.weekday === weekdayForDate(date),
-  );
-  if (!scheduleDay) {
-    throw new BadRequestException(
-      `Work schedule for ${employeeName} is missing weekday data`,
-    );
-  }
-  const available = calculateAvailableHours([
-    {
-      scheduledMinutes: expectedMinutesForScheduleDay(scheduleDay),
-      approvedLeaveMinutes: Math.round(leaveMinutes ?? 0),
-      workshopClosed: isHolidayClosed(date, holidays),
-    },
-  ]);
-  const minutes = Number(available.mul(60).toFixed(0));
-  if (date !== asOf.date || !scheduleDay.is_working) return minutes;
-  // Today counts only the part of the workday that has passed (start/end in the site time zone).
-  return Math.round(
-    minutes *
-      elapsedWorkdayFraction(
-        scheduleDay.start_time ?? '00:00',
-        scheduleDay.end_time ?? '23:59',
-        asOf.minuteOfDay,
-      ),
-  );
-}
-
-/** Site-local "now": counted availability of this date is prorated by time of day. */
-type AsOf = { date: string; minuteOfDay: number };
 
 function addAttendance(
   accumulator: MetricAccumulator,
@@ -1026,11 +984,7 @@ export class WorkshopKpiReportsService {
   ): Promise<WorkshopKpiReportResponseDto> {
     const { tenantId, site } = await this.authorizeReportSite(query);
     const dates = enumerateDates(query.from, query.to);
-    const now = new Date();
-    const asOf: AsOf = {
-      date: localDateForInstant(now, site.timezone),
-      minuteOfDay: localMinuteOfDay(now, site.timezone),
-    };
+    const asOf = siteAsOf(new Date(), site.timezone);
     const effectiveTo = effectiveEndDate(query.to, asOf.date);
     const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
@@ -1115,7 +1069,7 @@ export class WorkshopKpiReportsService {
         from: query.from,
         to: query.to,
         effective_to: effectiveTo,
-        effective_at: `${asOf.date}T${String(Math.floor(asOf.minuteOfDay / 60)).padStart(2, '0')}:${String(asOf.minuteOfDay % 60).padStart(2, '0')}`,
+        effective_at: formatAsOf(asOf),
         timezone: site.timezone,
         groupBy: query.groupBy,
         ...(query.groupBy === 'mechanic' && periodUnit(query)
