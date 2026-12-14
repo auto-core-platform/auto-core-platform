@@ -984,6 +984,19 @@ describe('ApprovalsTab characterization', () => {
       expect(toast.success).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['Workshop order is already invoiced', 'AGENT_PROPOSAL_ORDER_INVOICED'],
+      ['Workshop order is cancelled', 'AGENT_PROPOSAL_ORDER_CANCELLED'],
+      ['Completed stock-prep orders cannot be edited', 'AGENT_PROPOSAL_ORDER_LOCKED'],
+    ] as const)('AUT-2323: single approve of "%s" toasts the localized reason', async (message, code) => {
+      mutateApprove.mockRejectedValueOnce({ status: 400, data: { statusCode: 400, message } })
+      renderTab({ proposals: [proposal()] })
+
+      fireEvent.click(screen.getByTestId('approve-btn-prop-1'))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.reasons[code]))
+    })
+
     it('toasts the localized stale-target hint when approving hits a changed order (AUT-2220)', async () => {
       mutateApprove.mockRejectedValueOnce({
         status: 409,

@@ -1,3 +1,8 @@
+import {
+  ORDER_CANCELLED_MESSAGE,
+  ORDER_INVOICED_MESSAGE,
+  STOCK_PREP_LOCKED_MESSAGE,
+} from '../workshop/workshop-order.helpers.js';
 import { STALE_PROPOSAL_TARGET_MESSAGE } from '../pending-action-executor/pending-action-executor.util.js';
 
 /** Stable codes for why a proposal could not be executed (AUT-2323). */
@@ -9,15 +14,9 @@ export const AGENT_PROPOSAL_REASON_CODES = {
 } as const;
 
 const REASON_MESSAGES: ReadonlyArray<readonly [string, string]> = [
-  [
-    'Workshop order is already invoiced',
-    AGENT_PROPOSAL_REASON_CODES.ORDER_INVOICED,
-  ],
-  ['Workshop order is cancelled', AGENT_PROPOSAL_REASON_CODES.ORDER_CANCELLED],
-  [
-    'Completed stock-prep orders cannot be edited',
-    AGENT_PROPOSAL_REASON_CODES.ORDER_LOCKED,
-  ],
+  [ORDER_INVOICED_MESSAGE, AGENT_PROPOSAL_REASON_CODES.ORDER_INVOICED],
+  [ORDER_CANCELLED_MESSAGE, AGENT_PROPOSAL_REASON_CODES.ORDER_CANCELLED],
+  [STOCK_PREP_LOCKED_MESSAGE, AGENT_PROPOSAL_REASON_CODES.ORDER_LOCKED],
   [STALE_PROPOSAL_TARGET_MESSAGE, AGENT_PROPOSAL_REASON_CODES.TARGET_CHANGED],
 ];
 

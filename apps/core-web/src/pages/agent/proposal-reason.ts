@@ -46,7 +46,7 @@ export function useReasonLocalizer(): ReasonLocalizer {
 }
 
 /** A failed proposal, or a pending one with a stored conflict, keeps its reason after a reload. */
-export const hasStoredReason = (proposal: AgentProposal): boolean =>
+export const isReasonBearingStatus = (proposal: AgentProposal): boolean =>
   proposal.status === 'FAILED' || proposal.status === 'PENDING'
 
 /** The order can no longer take lines: the proposal can only be rejected. */

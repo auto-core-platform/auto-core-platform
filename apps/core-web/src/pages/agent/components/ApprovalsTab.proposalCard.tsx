@@ -28,7 +28,7 @@ import {
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
 import { isApprovalBlocked, isOtherSiteProposal } from '../proposal-groups'
-import { hasStoredReason, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
+import { isReasonBearingStatus, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
@@ -647,7 +647,7 @@ function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; f
       </div>
     )
   }
-  const stored = hasStoredReason(proposal) ? localize(proposal.reason_code) : null
+  const stored = isReasonBearingStatus(proposal) ? localize(proposal.reason_code) : null
   return stored ? (
     <div role="note" className={noticeClassName} data-testid={`proposal-reason-${proposal.id}`}>
       {stored}

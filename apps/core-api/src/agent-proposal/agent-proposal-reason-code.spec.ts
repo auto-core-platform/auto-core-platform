@@ -1,12 +1,17 @@
 import { STALE_PROPOSAL_TARGET_MESSAGE } from '../pending-action-executor/pending-action-executor.util.js';
+import {
+  ORDER_CANCELLED_MESSAGE,
+  ORDER_INVOICED_MESSAGE,
+  STOCK_PREP_LOCKED_MESSAGE,
+} from '../workshop/workshop-order.helpers.js';
 import { agentProposalReasonCode } from './agent-proposal-reason-code.js';
 
 describe('agentProposalReasonCode (AUT-2323)', () => {
   it.each([
-    ['Workshop order is already invoiced', 'AGENT_PROPOSAL_ORDER_INVOICED'],
-    ['Workshop order is cancelled', 'AGENT_PROPOSAL_ORDER_CANCELLED'],
+    [ORDER_INVOICED_MESSAGE, 'AGENT_PROPOSAL_ORDER_INVOICED'],
+    [ORDER_CANCELLED_MESSAGE, 'AGENT_PROPOSAL_ORDER_CANCELLED'],
     [
-      'Completed stock-prep orders cannot be edited',
+      STOCK_PREP_LOCKED_MESSAGE,
       'AGENT_PROPOSAL_ORDER_LOCKED',
     ],
     [STALE_PROPOSAL_TARGET_MESSAGE, 'AGENT_PROPOSAL_TARGET_CHANGED'],
