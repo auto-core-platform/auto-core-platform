@@ -345,21 +345,6 @@ describe('TyreSetEinlagernFlow', () => {
     })
   })
 
-  describe('odometer validation (AUT-2311)', () => {
-    it('shows a field error instead of rewriting "45.3" and formats a valid value on blur', async () => {
-      renderFlow({ existing: storedSet })
-      const input = await screen.findByLabelText(e.odometer)
-      fireEvent.change(input, { target: { value: '45.3' } })
-      expect(input).toHaveValue('45.3')
-      expect(input).toHaveAttribute('aria-invalid', 'true')
-      expect(screen.getByRole('alert')).toBeInTheDocument()
-      fireEvent.change(input, { target: { value: '45300' } })
-      fireEvent.blur(input)
-      expect(input).toHaveValue('45.300')
-      expect(input).toHaveAttribute('aria-invalid', 'false')
-    })
-  })
-
   describe('storage fee (AUT-2099)', () => {
     const order = { id: 'order-1', order_number: 'WO-2026-0074', status: 'INTAKE', scheduledStartAt: '2026-06-14T08:00:00.000Z', createdAt: '2026-06-01T08:00:00.000Z' }
 

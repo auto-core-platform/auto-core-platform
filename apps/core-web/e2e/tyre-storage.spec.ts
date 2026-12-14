@@ -442,6 +442,7 @@ test.describe('Reifenlager', () => {
 
   test('AUT-2311: WHEN the km in the Einlagern dialog has a decimal separator THEN a field error blocks the save, and "45.300" sends odometer 45300', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
+    const flowErrors = trackFlowErrors(page)
     const bodies: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
       if (route.request().method() !== 'GET') { await route.continue(); return }
@@ -449,6 +450,12 @@ test.describe('Reifenlager', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-in'), async (route) => {
       bodies.push(route.request().postDataJSON())
@@ -482,6 +489,8 @@ test.describe('Reifenlager', () => {
     await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0]).toMatchObject({ odometer: 45300 })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
   })
 
   test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {
