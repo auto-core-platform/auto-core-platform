@@ -26,6 +26,9 @@ for (const width of [375, 1280] as const) {
       })
       page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
       const groups = [createMockRevenueGroup({ id: 1, name: 'Teile', account_number: '4000' })]
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups/tax-rates'), (route) =>
+        route.fulfill(json({ allowed_tax_rates: [0, 10, 13, 20] })),
+      )
       await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), async (route) => {
         if (route.request().method() === 'POST') {
           const body = route.request().postDataJSON()
@@ -100,7 +103,10 @@ for (const width of [375, 1280] as const) {
       await page.getByLabel(dlg.accountNumber).fill('4000')
       await page.getByRole('button', { name: dlg.create, exact: true }).click()
       await expect.poll(() => posted.length).toBe(1)
-      await expect(page.getByText(deSettings.revenueGroups.toast.accountShared.replace('{{names}}', 'Teile'))).toBeVisible()
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: deSettings.revenueGroups.toast.accountShared.replace('{{names}}', 'Teile') })
+      await expect(toast).toBeVisible()
+      await expect(toast).toContainText(deSettings.revenueGroups.toast.created)
+      await expect(toast).toHaveCSS('opacity', '1')
       expect(errors).toEqual([])
       await testInfo.attach(`revenue-group-account-shared-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

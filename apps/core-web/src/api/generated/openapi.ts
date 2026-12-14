@@ -2374,6 +2374,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/revenue-groups/tax-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FinanceController_getRevenueGroupTaxRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/revenue-groups/{id}": {
         parameters: {
             query?: never;
@@ -12611,6 +12627,18 @@ export interface components {
             catalog_item_count: number;
             /** @description Margin rules that use this group */
             margin_rule_count: number;
+        };
+        RevenueGroupTaxRatesResponseDto: {
+            /**
+             * @description VAT rates allowed for new revenue groups of this tenant
+             * @example [
+             *       0,
+             *       10,
+             *       13,
+             *       20
+             *     ]
+             */
+            allowed_tax_rates: number[];
         };
         CreateRevenueGroupDto: {
             name: string;
@@ -26814,6 +26842,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueGroupCreatedResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_getRevenueGroupTaxRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueGroupTaxRatesResponseDto"];
                 };
             };
         };

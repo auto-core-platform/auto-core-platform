@@ -529,18 +529,28 @@ export class FinanceService {
     }
   }
 
+  /** VAT rates a new revenue group may carry for this tenant (countries of its legal entities). */
+  async getAllowedRevenueGroupTaxRates() {
+    const tenantId = await this.tenantContext.getTenantId();
+    return { allowed_tax_rates: await this.allowedTaxRates(tenantId) };
+  }
+
+  private async allowedTaxRates(tenantId: string) {
+    const entities = await this.prisma.legalEntity.findMany({
+      where: { tenant_id: tenantId },
+      select: { country_iso: true },
+    });
+    return allowedRevenueGroupTaxRates(
+      entities.map((entity) => entity.country_iso),
+    );
+  }
+
   /** Rejects a rate outside the VAT rates of the countries the tenant has legal entities in. */
   private async assertRevenueGroupTaxRateAllowed(
     tenantId: string,
     taxRate: number,
   ) {
-    const entities = await this.prisma.legalEntity.findMany({
-      where: { tenant_id: tenantId },
-      select: { country_iso: true },
-    });
-    const allowed = allowedRevenueGroupTaxRates(
-      entities.map((entity) => entity.country_iso),
-    );
+    const allowed = await this.allowedTaxRates(tenantId);
     if (allowed.includes(taxRate)) return;
     throw new BadRequestException({
       code: REVENUE_GROUP_TAX_RATE_INVALID,

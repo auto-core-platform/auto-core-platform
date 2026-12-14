@@ -30,6 +30,7 @@ import {
   RevenueAnalyticsResponseDto,
   RevenueGroupCreatedResponseDto,
   RevenueGroupResponseDto,
+  RevenueGroupTaxRatesResponseDto,
 } from './dto/finance-response.dto.js';
 
 @UseGuards(PermissionGuard)
@@ -77,6 +78,12 @@ export class FinanceController {
   @ApiOkResponse({ type: [RevenueGroupResponseDto] })
   getRevenueGroups() {
     return this.financeService.getRevenueGroups();
+  }
+
+  @Get('revenue-groups/tax-rates')
+  @ApiOkResponse({ type: RevenueGroupTaxRatesResponseDto })
+  getRevenueGroupTaxRates() {
+    return this.financeService.getAllowedRevenueGroupTaxRates();
   }
 
   @Post('revenue-groups')

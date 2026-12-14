@@ -322,6 +322,17 @@ describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', ()
     });
   });
 
+  it.each([
+    [['AT'], [0, 10, 13, 20]],
+    [['DE'], [0, 7, 19]],
+    [['AT', 'DE'], [0, 7, 10, 13, 19, 20]],
+  ] as const)('lists the allowed rates for %j', async (countries, rates) => {
+    const { service } = build([...countries]);
+    await expect(service.getAllowedRevenueGroupTaxRates()).resolves.toEqual({
+      allowed_tax_rates: rates,
+    });
+  });
+
   it('warns, but still creates, when the account is used with another rate', async () => {
     const { service, findMany } = build(['AT'], [{ name: 'Teile 10' }]);
     const result = await service.createRevenueGroup(dto);

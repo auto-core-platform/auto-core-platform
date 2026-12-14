@@ -7382,6 +7382,27 @@
         ]
       }
     },
+    "/api/finance/revenue-groups/tax-rates": {
+      "get": {
+        "operationId": "FinanceController_getRevenueGroupTaxRates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueGroupTaxRatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/revenue-groups/{id}": {
       "patch": {
         "operationId": "FinanceController_updateRevenueGroup",
@@ -41426,6 +41447,27 @@
           "is_active",
           "catalog_item_count",
           "margin_rule_count"
+        ]
+      },
+      "RevenueGroupTaxRatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "allowed_tax_rates": {
+            "example": [
+              0,
+              10,
+              13,
+              20
+            ],
+            "description": "VAT rates allowed for new revenue groups of this tenant",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "allowed_tax_rates"
         ]
       },
       "CreateRevenueGroupDto": {

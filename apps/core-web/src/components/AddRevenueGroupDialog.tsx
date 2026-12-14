@@ -16,12 +16,11 @@ import {
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useCreateRevenueGroup, useRevenueGroups } from "@/api/useFinance"
-import { useLegalEntities } from "@/api/site-admin"
+import { useCreateRevenueGroup, useRevenueGroupTaxRates, useRevenueGroups } from "@/api/useFinance"
 import { getErrorMessage } from "@/api/api-error"
 import { RevenueGroupAccountField, RevenueGroupNameField } from "@/components/revenue-group-fields"
 import { accountNumberOwner, accountFormatError, blankFieldErrors, revenueGroupFieldErrorsFromApi, sharedAccountGroupNames, type RevenueGroupFieldErrors } from "@/components/revenue-group-form"
-import { taxRatesForCountries } from "@/components/revenue-group-tax-rate"
+import { sortedRateOptions } from "@/components/revenue-group-tax-rate"
 
 /**
  * Dialog for creating a finance revenue group from settings.
@@ -38,10 +37,11 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
     const fieldError = (code?: string) => (code ? getErrorMessage({ data: { code } }) : null)
     const nameError = fieldError(fieldErrors.name)
     const accountError = fieldError(fieldErrors.account_number)
-    const { data: legalEntities } = useLegalEntities()
-    const rates = taxRatesForCountries(legalEntities?.map((entity) => entity.country_iso))
+    const { data: allowedRates } = useRevenueGroupTaxRates()
+    const rates = sortedRateOptions(allowedRates)
     const [rateChoice, setRateChoice] = React.useState<string | null>(null)
-    const taxRate = Number(rateChoice !== null && rates.includes(rateChoice) ? rateChoice : rates[0])
+    const chosenRate = rateChoice !== null && rates.includes(rateChoice) ? rateChoice : rates[0]
+    const taxRate = chosenRate === undefined ? null : Number(chosenRate)
     const rateError = fieldError(fieldErrors.tax_rate)
     const liveAccountError = fieldError(accountFormatError(accountNumber))
 
@@ -60,7 +60,8 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
      */
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-                const formData = new FormData(e.currentTarget)
+        if (taxRate === null) return
+        const formData = new FormData(e.currentTarget)
         const name = String(formData.get("name") ?? "")
         const blank = blankFieldErrors({ name, account_number: accountNumber })
         setFieldErrors(blank)
@@ -75,16 +76,14 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
             })
 
             const sharedWith = sharedAccountGroupNames(created)
-            if (sharedWith.length > 0) toast.warning(t('revenueGroups.toast.accountShared', { names: sharedWith.join(', ') }))
-            toast.success(
-                t('revenueGroups.toast.created'),
-                assignPath
-                    ? {
-                          description: t('revenueGroups.toast.createdHint'),
-                          action: { label: t('revenueGroups.toast.assign'), onClick: () => navigate(assignPath) },
-                      }
-                    : undefined,
-            )
+            const description = [
+                assignPath ? t('revenueGroups.toast.createdHint') : null,
+                sharedWith.length > 0 ? t('revenueGroups.toast.accountShared', { names: sharedWith.join(', ') }) : null,
+            ].filter(Boolean).join(' ')
+            toast.success(t('revenueGroups.toast.created'), {
+                description: description || undefined,
+                action: assignPath ? { label: t('revenueGroups.toast.assign'), onClick: () => navigate(assignPath) } : undefined,
+            })
             handleOpenChange(false)
         } catch (error) {
             const fromApi = revenueGroupFieldErrorsFromApi(error)
@@ -110,7 +109,7 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="tax_rate">{t('revenueGroups.addDialog.taxRate')}</Label>
-                                <Select value={String(taxRate)} onValueChange={(value) => { setRateChoice(value); setFieldErrors((prev) => ({ ...prev, tax_rate: undefined })) }}>
+                                <Select value={chosenRate ?? ''} onValueChange={(value) => { setRateChoice(value); setFieldErrors((prev) => ({ ...prev, tax_rate: undefined })) }}>
                                     <SelectTrigger id="tax_rate" aria-invalid={rateError ? true : undefined} aria-describedby={rateError ? 'tax_rate-error' : undefined}>
                                         <SelectValue />
                                     </SelectTrigger>
@@ -136,7 +135,7 @@ export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | nu
                     </div>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>{t('common:actions.cancel')}</Button>
-                        <Button type="submit" disabled={createMutation.isPending}>
+                        <Button type="submit" disabled={createMutation.isPending || taxRate === null}>
                             {createMutation.isPending ? t('revenueGroups.addDialog.creating') : t('revenueGroups.addDialog.create')}
                         </Button>
                     </DialogFooter>

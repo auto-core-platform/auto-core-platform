@@ -987,6 +987,6 @@
   "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto.",
   "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
   "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
-  "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz nicht zulässig. Erlaubt sind nur die Sätze Ihrer Länder (AT: 0/10/13/20, DE: 0/7/19).",
+  "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
   "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen."
 }

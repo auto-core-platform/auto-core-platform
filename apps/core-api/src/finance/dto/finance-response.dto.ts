@@ -102,6 +102,15 @@ export class RevenueGroupResponseDto {
   margin_rule_count!: number;
 }
 
+export class RevenueGroupTaxRatesResponseDto {
+  @ApiProperty({
+    type: [Number],
+    example: [0, 10, 13, 20],
+    description: 'VAT rates allowed for new revenue groups of this tenant',
+  })
+  allowed_tax_rates!: number[];
+}
+
 export class RevenueGroupWarningDto {
   @ApiProperty({ example: 'REVENUE_GROUP_ACCOUNT_SHARED_TAX_RATE' })
   code!: string;
