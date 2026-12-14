@@ -297,7 +297,9 @@
   },
   "settlement": {
     "title": "Settlement",
-    "fiscalOff": "Fiscal settlement disabled.",
+    "fiscalOff": "Payment can't be recorded here: fiscal settlement is disabled.",
+    "fiscalOffNext": "Book the payment via bank reconciliation or enable fiscalisation for the legal entity.",
+    "fiscalOffSettings": "Open setting",
     "outstanding": "Outstanding: {{amount}}",
     "nothingOutstanding": "Nothing outstanding",
     "openReceiptHint": "The same provider receipt id is read with GET before any new sign. Use Reconcile to finish this attempt.",

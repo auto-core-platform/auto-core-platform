@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import { InvoiceSettlementActions } from './InvoiceSettlementActions'
@@ -28,9 +29,22 @@ describe('fiscal settlement disabled (AUT-844)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.getByText(deFinance.settlement.fiscalOffNext)).toBeInTheDocument()
+  })
+
+  it('AUT-1601: links admins to the legal entity setting', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
+
+    const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffSettings })
+    expect(link.getAttribute('href')).toContain('legal-entities')
   })
 
   it('renders nothing for read-only roles while fiscal settlement is off', () => {

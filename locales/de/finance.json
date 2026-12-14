@@ -297,7 +297,9 @@
   },
   "settlement": {
     "title": "Abrechnung",
-    "fiscalOff": "Fiskalische Abrechnung deaktiviert.",
+    "fiscalOff": "Zahlung hier nicht erfassbar: Fiskalische Abrechnung deaktiviert.",
+    "fiscalOffNext": "Zahlungseingang über den Bankabgleich verbuchen oder die Fiskalisierung der Rechtseinheit aktivieren.",
+    "fiscalOffSettings": "Einstellung öffnen",
     "outstanding": "Offen: {{amount}}",
     "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",
