@@ -18,6 +18,12 @@ import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 
+/** Old `/purchase-invoices/new` (PO "create bill" links): the bill form now lives at `/purchase-bills/new`. */
+function PurchaseInvoiceNewRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`${APP_ROUTE_PATHS.purchaseBillNew}${search}`} replace />
+}
+
 /** The prepare list exists only while the site setting is on and the member may read tyre sets. */
 function TyrePrepareGate({ children }: { children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
@@ -188,7 +194,7 @@ export function AppRoutes() {
                     </BankReconciliationGate>
                   }
                 />
-                <Route path={APP_ROUTE_PATHS.purchaseInvoiceNew} element={<RequirePermission anyOf={['purchase.invoice.create']}><Lazy.PurchaseInvoiceCreatePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseInvoiceNew} element={<PurchaseInvoiceNewRedirect />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['settings']} />}>
                 <Route path={APP_ROUTE_PATHS.settings} element={<Lazy.SettingsPage />} />

@@ -958,39 +958,12 @@
   },
   "purchaseInvoices": {
     "create": {
-      "title": "Create purchase invoice",
-      "vendor": "Vendor",
-      "vendorInvNumber": "Vendor inv #",
-      "vendorInvPlaceholder": "VND-2026-…",
-      "invoiceDate": "Invoice date",
-      "dueDate": "Due date",
-      "unbilledAvailable_one": "{{count}} unbilled receipt available for this vendor",
-      "unbilledAvailable_other": "{{count}} unbilled receipts available for this vendor",
-      "importUnbilled": "Import unbilled receipts",
-      "linkedToPo": "Linked to PO",
-      "noLines": "No lines added. Import receipts or add manually.",
-      "subtotal": "Subtotal: {{amount}}",
-      "changeVendorConfirm": "Changing vendor will clear existing lines. Continue?",
-      "toast": {
-        "vendorRequired": "Vendor is required",
-        "vendorInvRequired": "Vendor invoice number is required",
-        "atLeastOneLine": "Add at least one line",
-        "unitPriceRequired": "Enter a price for lines without cost",
-        "created": "Purchase invoice created",
-        "createFailed": "Failed to create invoice",
-        "duplicatesSkipped_one": "{{count}} receipt line was already present and was not added again",
-        "duplicatesSkipped_other": "{{count}} receipt lines were already present and were not added again"
-      },
       "removeLineAria": "Remove line {{index}}"
     },
     "vendorCombobox": {
       "placeholder": "Select vendor…",
       "searchPlaceholder": "Search vendor…",
       "empty": "No vendor found."
-    },
-    "unbilledModal": {
-      "title": "Import unbilled receipts",
-      "addSelected": "Add selected to bill"
     }
   },
   "bankReconciliation": {
