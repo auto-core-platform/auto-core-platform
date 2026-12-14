@@ -96,7 +96,10 @@ for (const viewport of [
 
       await expect(page.getByText('Oil Filter – Continental')).toBeVisible()
       await expect(completeButton(page)).toBeDisabled()
-      await expect(completeButton(page)).toHaveAttribute('title', taskDetailText.header.completeBlocked)
+      await expect(completeButton(page)).not.toHaveAttribute('title')
+      // Visible without hover, so it also reads on a touch viewport.
+      await expect(page.getByTestId('disabled-reason')).toHaveText(taskDetailText.header.completeBlocked)
+      await expect(completeButton(page)).toHaveAccessibleDescription(taskDetailText.header.completeBlocked)
       await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
       await expect(page.getByRole('button', { name: taskDetailText.parts.blockedHintLabel })).toBeVisible()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -115,6 +118,7 @@ for (const viewport of [
 
       await expect(page.getByText('Engine oil 5W-30')).toBeVisible()
       await expect(completeButton(page)).toBeEnabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
       await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-issued-enabled-de-${viewport.name}`, {

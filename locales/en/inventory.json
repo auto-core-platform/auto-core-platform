@@ -1047,6 +1047,10 @@
       }
     },
     "einlagern": {
+      "reason": {
+        "set": "Complete the set details",
+        "storage": "Check storage location and bin"
+      },
       "title": "Store tyre set",
       "titleExisting": "Check in",
       "stepsAria": "Steps",

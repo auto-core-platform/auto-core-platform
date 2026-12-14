@@ -242,6 +242,7 @@ test.describe("Custom fields (AUT-1043)", () => {
       value: "Hr. Huber",
       submit: "Kunde anlegen",
       fill: async (dialog: Locator) => {
+        await dialog.getByLabel("Vorname").fill("Max");
         await dialog.getByLabel("Nachname").fill("Muster");
       },
     },

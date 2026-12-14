@@ -47,7 +47,7 @@ for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
     });
 
-    test('clearing first then last name shows the reason at the field, without toast or reload offer', async ({ page }, testInfo) => {
+    test('clearing the first or the last name shows the reason at the field, without toast or reload offer', async ({ page }, testInfo) => {
       const patches = await mockCustomer(page);
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
@@ -62,7 +62,8 @@ for (const viewport of VIEWPORTS) {
       const first = page.getByLabel(DE_CUSTOMERS.detail.aria.firstName);
       await first.fill('');
       await first.press('Enter');
-      await expect.poll(() => patches).toEqual([{ first_name: '' }]);
+      await expect(page.getByRole('alert').filter({ hasText: DE_CUSTOMERS.dialog.errors.firstNameRequired })).toBeVisible();
+      await first.press('Escape');
 
       await page.getByRole('button', { name: 'Kombi', exact: true }).click();
       const last = page.getByLabel(DE_CUSTOMERS.detail.aria.lastName);
@@ -73,7 +74,7 @@ for (const viewport of VIEWPORTS) {
       await expect(alert).toBeVisible();
       await expect(page.getByText(DE_CUSTOMERS.detail.updateFailed)).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Erneut/ })).toHaveCount(0);
-      expect(patches).toEqual([{ first_name: '' }]);
+      expect(patches).toEqual([]);
       expect(consoleErrors).toEqual([]);
       expect(pageErrors).toEqual([]);
       await testInfo.attach(`customer-last-name-clear-refused-de-${viewport.name}`, {

@@ -5,6 +5,7 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
@@ -276,8 +277,8 @@ function IntakeNewCustomerFields({
 }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <Input placeholder={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(event) => onCustomerChange({ ...newCustomer, firstName: event.target.value })} />
-      <Input placeholder={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(event) => onCustomerChange({ ...newCustomer, lastName: event.target.value })} />
+      <Input aria-required placeholder={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(event) => onCustomerChange({ ...newCustomer, firstName: event.target.value })} />
+      <Input aria-required placeholder={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(event) => onCustomerChange({ ...newCustomer, lastName: event.target.value })} />
       <Input placeholder={t('orderIntake.email')} type="email" value={newCustomer.email} onChange={(event) => onCustomerChange({ ...newCustomer, email: event.target.value })} />
       <Input placeholder={t('orderIntake.phone')} type="tel" autoComplete="tel" value={newCustomer.phone} onChange={(event) => onCustomerChange({ ...newCustomer, phone: event.target.value })} />
     </div>
@@ -306,14 +307,15 @@ export function IntakeOrderFields({
   /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
   showIntakeValues?: boolean
 }) {
+  const showRequired = showIntakeValues
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {odometerField}
         <div className="space-y-1.5">
-          <Label htmlFor="order-intake-fuel">{t('orderIntake.fuelPlaceholder')}</Label>
-          <Input id="order-intake-fuel" placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
+          <Label htmlFor="order-intake-fuel" className={showRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
+          <Input id="order-intake-fuel" aria-required={showRequired} placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
         </div>
       </div> : null}
       <Textarea

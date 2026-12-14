@@ -7,6 +7,7 @@ import {
   conflictFromError,
   emptyCustomerForm,
   emptyVehicleForm,
+  intakeSubmitReason,
   visibleConflict,
 } from './intake-form'
 import type { ExistingOrderConflict } from './intake-form'
@@ -56,6 +57,29 @@ describe('intake form helpers', () => {
     }
     expect(visibleConflict(registered, { tab: 'new-vehicle', formSignature: 'form-a' })).toBe(registered)
     expect(visibleConflict(registered, { tab: 'new-vehicle', formSignature: 'form-b' })).toBeNull()
+  })
+
+  it('names the first thing still missing, in the order the user fixes it', () => {
+    const base = {
+      tab: 'new-vehicle' as const,
+      newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf', year: '2018' },
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'new' as const,
+      odometer: '',
+      fuelLevel: '',
+    }
+    expect(intakeSubmitReason({ ...base, tab: 'registration-document' })).toBe('registration')
+    expect(intakeSubmitReason({ ...base, newVehicle: emptyVehicleForm() })).toBe('vehicleData')
+    expect(intakeSubmitReason(base)).toBe('names')
+    const onlyFirst = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot' } }
+    expect(intakeSubmitReason(onlyFirst)).toBe('names')
+    const named = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot', lastName: 'Customer' } }
+    expect(intakeSubmitReason(named)).toBe('odometer')
+    expect(intakeSubmitReason({ ...named, odometer: '12000' })).toBe('fuel')
+    expect(intakeSubmitReason({ ...named, odometer: '12000', fuelLevel: '50' })).toBeNull()
+    expect(intakeSubmitReason({ ...named, pickerlMode: true })).toBeNull()
+    expect(intakeSubmitReason({ ...base, customerMode: 'existing' })).toBe('customer')
+    expect(intakeSubmitReason({ ...base, tab: 'existing' })).toBe('vehicle')
   })
 
   it('needs a customer and a valid vehicle before a new-vehicle order can be submitted', () => {

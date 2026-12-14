@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canSubmitQuickRegister,
+  quickRegisterReason,
   quickRegisterDuplicateQueries,
   quickRegisterPrefill,
 } from './planner-quick-register'
@@ -25,7 +25,7 @@ describe('quickRegisterPrefill', () => {
   })
 })
 
-describe('canSubmitQuickRegister', () => {
+describe('quickRegisterReason', () => {
   const valid = () => {
     const form = quickRegisterPrefill('W-1')
     form.customer.firstName = 'A'
@@ -35,17 +35,20 @@ describe('canSubmitQuickRegister', () => {
     form.vehicle.year = '2020'
     return form
   }
-  it('accepts a complete form', () => expect(canSubmitQuickRegister(valid())).toBe(true))
+  it('accepts a complete form', () => expect(quickRegisterReason(valid())).toBeNull())
   it('needs plate or VIN, name and a valid year', () => {
     const noPlate = valid()
     noPlate.vehicle.plate = ''
-    expect(canSubmitQuickRegister(noPlate)).toBe(false)
+    expect(quickRegisterReason(noPlate)).toBe('vehicleData')
     const badYear = valid()
     badYear.vehicle.year = '1800'
-    expect(canSubmitQuickRegister(badYear)).toBe(false)
+    expect(quickRegisterReason(badYear)).toBe('vehicleData')
     const noName = valid()
     noName.customer.lastName = ' '
-    expect(canSubmitQuickRegister(noName)).toBe(false)
+    expect(quickRegisterReason(noName)).toBe('names')
+    const noFirst = valid()
+    noFirst.customer.firstName = ''
+    expect(quickRegisterReason(noFirst)).toBe('names')
   })
 })
 

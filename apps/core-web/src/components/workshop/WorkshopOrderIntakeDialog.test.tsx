@@ -268,8 +268,54 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.getByRole('tablist').className).toContain('grid-cols-1')
 
     const create = screen.getByRole('button', { name: oi.createOrder })
-    expect(create.parentElement?.className).toContain('shrink-0')
+    expect(create.closest('.shrink-0')).not.toBeNull()
     expect(dialog.querySelector('.dialog-body')?.contains(create)).toBe(false)
+  })
+
+  it('marks km and fuel as required and shows the reason under a disabled create button until both are filled', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} initialVehicleId='vehicle-1' />)
+
+    const create = await screen.findByRole('button', { name: oi.createOrder })
+    await waitFor(() => expect(screen.getAllByText(/2018 Volkswagen Golf VII/i).length).toBeGreaterThan(1))
+    const odometer = document.getElementById('order-intake-odometer') as HTMLInputElement
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    expect(odometer).toHaveAttribute('aria-required', 'true')
+    expect(fuel).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByText(oi.fuelPlaceholder).className).toContain("after:content-['*']")
+
+    expect(create).toBeDisabled()
+    expect(create).not.toHaveAttribute('title')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometer)
+    expect(create).toHaveAccessibleDescription(oi.reason.odometer)
+
+    fireEvent.change(odometer, { target: { value: '12000' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuel)
+
+    fireEvent.change(fuel, { target: { value: '50' } })
+    expect(create).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('asks for first and last name of a new private customer and names the missing field', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByPlaceholderText(oi.firstName), { target: { value: 'Pilot' } })
+
+    expect(screen.getByPlaceholderText(oi.firstName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByPlaceholderText(oi.lastName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.names)
+
+    fireEvent.change(screen.getByPlaceholderText(oi.lastName), { target: { value: 'Customer' } })
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 
   it('prefills the existing vehicle and requests a §57a task', async () => {

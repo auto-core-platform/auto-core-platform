@@ -2317,8 +2317,8 @@
     "noCustomers": "Keine Kunden gefunden.",
     "noEmail": "Keine E-Mail",
     "noPhone": "Kein Telefon",
-    "firstName": "Vorname",
-    "lastName": "Nachname",
+    "firstName": "Vorname *",
+    "lastName": "Nachname *",
     "email": "E-Mail",
     "phone": "Telefon",
     "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann Auftrag am Standort anlegen.",
@@ -2332,6 +2332,16 @@
     "odometerConfirmed": "Bestätigt.",
     "confirmSubmit": "Trotzdem starten",
     "fuelPlaceholder": "Tankfüllung (%)",
+    "reason": {
+      "registration": "Zulassungsschein oben bestätigen",
+      "vehicle": "Fahrzeug wählen",
+      "vehicleData": "Fahrzeugdaten ergänzen",
+      "customer": "Kunde wählen",
+      "names": "Vor- und Nachname ergänzen",
+      "odometer": "Kilometerstand eingeben",
+      "fuel": "Tankfüllung (%) eingeben",
+      "override": "Kundensperre: Begründung eingeben"
+    },
     "notesPlaceholder": "Hinweise zum Problem…",
     "internalNote": "Interne Notiz (optional)",
     "internalNotePlaceholder": "Nur intern sichtbar",
@@ -2606,6 +2616,10 @@
       "pending": "Wird verarbeitet…"
     },
     "complete": {
+      "reason": {
+        "vehicle": "Kilometer und Tankfüllung erfassen",
+        "signature": "Hinweis bestätigen, Name und Unterschrift"
+      },
       "action": "Annahme abschließen",
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen"

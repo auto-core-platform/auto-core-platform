@@ -43,7 +43,7 @@ describe('CustomerDialog core fields and "more details"', () => {
   })
   afterEach(cleanup)
 
-  it('creates with the extra section collapsed, the first name focused and the last name marked required', async () => {
+  it('creates with the extra section collapsed, the first name focused and both names marked required', async () => {
     mockApi()
     renderDialog()
 
@@ -51,7 +51,7 @@ describe('CustomerDialog core fields and "more details"', () => {
     expect(sectionHidden()).toBe(true)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.firstName)))
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('true')
-    expect(screen.getByLabelText(dialog.firstName).getAttribute('aria-required')).toBeNull()
+    expect(screen.getByLabelText(dialog.firstName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByText(dialog.requiredHint)).toBeTruthy()
   })
 
@@ -86,6 +86,7 @@ describe('CustomerDialog core fields and "more details"', () => {
     const createCustomer = mockApi()
     renderDialog()
 
+    fireEvent.change(screen.getByLabelText(dialog.firstName), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
     fireEvent.submit(screen.getByLabelText(dialog.email).closest('form') as HTMLFormElement)
 
@@ -97,6 +98,7 @@ describe('CustomerDialog core fields and "more details"', () => {
     const createCustomer = mockApi()
     renderDialog()
 
+    fireEvent.change(screen.getByLabelText(dialog.firstName), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
     fireEvent.change(screen.getByLabelText(dialog.paymentTerms.days), { target: { value: '-3' } })
     expect(moreTrigger().getAttribute('aria-expanded')).toBe('false')
@@ -109,6 +111,7 @@ describe('CustomerDialog core fields and "more details"', () => {
   it('reopens the section on a repeated invalid submit', async () => {
     mockApi()
     renderDialog()
+    fireEvent.change(screen.getByLabelText(dialog.firstName), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
     fireEvent.change(screen.getByLabelText(dialog.paymentTerms.days), { target: { value: '-3' } })
     fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
@@ -125,6 +128,7 @@ describe('CustomerDialog core fields and "more details"', () => {
     renderDialog({ type: 'COMPANY', company_name: '' })
     expect(screen.getByLabelText(dialog.companyName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('false')
+    expect(screen.getByLabelText(dialog.firstName).getAttribute('aria-required')).toBe('false')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.companyName)))
   })
 })

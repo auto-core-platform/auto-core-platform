@@ -85,7 +85,7 @@ export function buildIntakeValuesPayload(
   }
 }
 
-export function canSubmitOrder(input: {
+export type CanSubmitInput = {
   tab: IntakeTab
   selectedVehicleCustomerId?: string
   newVehicle: NewVehicleForm
@@ -96,23 +96,37 @@ export function canSubmitOrder(input: {
   fuelLevel: string
   /** §57a from the list: km and fuel are not known on the phone, the real intake records them. */
   pickerlMode?: boolean
-}): boolean {
-  const intakeValid = input.pickerlMode || (parseOdometer(input.odometer).value !== undefined && isCapturedNumber(input.fuelLevel))
-  if (input.tab === 'existing') {
-    return Boolean(input.selectedVehicleCustomerId) && intakeValid
-  }
+}
 
-  const { newVehicle, newCustomer } = input
-  const vehicleValid =
-    Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim()) &&
-    vehicleYearProblem(newVehicle.year) === null
-  if (!vehicleValid || !intakeValid) {
-    return false
-  }
-  if (input.customerMode === 'existing') {
-    return Boolean(input.selectedCustomerId)
-  }
-  return Boolean(newCustomer.firstName.trim() && newCustomer.lastName.trim())
+/** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'vehicleData' | 'customer' | 'names' | 'odometer' | 'fuel'
+
+function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
+  const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
+  return !complete || vehicleYearProblem(newVehicle.year) !== null
+}
+
+function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (input.pickerlMode) return null
+  if (parseOdometer(input.odometer).value === undefined) return 'odometer'
+  return isCapturedNumber(input.fuelLevel) ? null : 'fuel'
+}
+
+function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (input.tab === 'registration-document') return 'registration'
+  if (input.tab === 'existing') return input.selectedVehicleCustomerId ? null : 'vehicle'
+  if (newVehicleProblem(input.newVehicle)) return 'vehicleData'
+  if (input.customerMode === 'existing') return input.selectedCustomerId ? null : 'customer'
+  const { firstName, lastName } = input.newCustomer
+  return firstName.trim() && lastName.trim() ? null : 'names'
+}
+
+export function intakeSubmitReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  return selectionReason(input) ?? intakeValuesReason(input)
+}
+
+export function canSubmitOrder(input: CanSubmitInput): boolean {
+  return intakeSubmitReason(input) === null
 }
 
 export function buildRegisterPayload(

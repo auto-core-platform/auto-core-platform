@@ -6,7 +6,7 @@ import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { ClientValidationError } from '@/api/api-error'
-import { missingCustomerNameField } from '@/components/customers/customer-name-rules'
+import { missingCustomerNameFields, type CustomerNameField } from '@/components/customers/customer-name-rules'
 import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
@@ -45,10 +45,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
   // The last name cannot be cleared: say so at the field before sending, as the create dialog does.
   const handleSaveCustomerField = (field: CustomerField, value: string) => {
-    const missing = NAME_FIELDS.includes(field) ? missingCustomerNameField({ ...customer, [field]: value }) : null
+    // Only the field being edited is flagged: clearing it is refused, other legacy gaps stay editable.
+    const missing = NAME_FIELDS.includes(field) && missingCustomerNameFields({ ...customer, [field]: value }).includes(field as CustomerNameField)
     if (missing) {
       throw new ClientValidationError(
-        t(missing === 'company_name' ? 'dialog.errors.companyNameRequired' : 'dialog.errors.nameRequired'),
+        t(field === 'company_name' ? 'dialog.errors.companyNameRequired' : field === 'first_name' ? 'dialog.errors.firstNameRequired' : 'dialog.errors.nameRequired'),
         'name',
       )
     }

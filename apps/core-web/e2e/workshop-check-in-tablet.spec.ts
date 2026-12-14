@@ -17,7 +17,7 @@ test.use({
 test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.addInitScript((siteId) => {
       window.localStorage.setItem('e2e-active-site-id', siteId)
     }, E2E_SITE_ID)
@@ -237,24 +237,33 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    // AUT-2480: incomplete check-in: the primary action is disabled and says why, no toast after a click.
+    const complete = page.getByTestId('check-in-complete')
+    await expect(complete).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText(deWorkshop.checkIn.complete.reason.signature)
+    await expect(complete).not.toHaveAttribute('title')
+    await complete.click({ force: true })
+    await expect(page.getByText(deWorkshop.checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED)).toHaveCount(0)
+    await testInfo.attach('check-in-complete-disabled-reason-de-834', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
     await page.getByTestId('check-in-signed-by-name').fill('Signer Example')
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
 
-    await page.getByTestId('check-in-signature-canvas').evaluate((canvas) => {
-      const element = canvas as HTMLCanvasElement
-      const ctx = element.getContext('2d')
-      if (!ctx) {
-        return
-      }
-      element.width = 320
-      element.height = 160
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(20, 80)
-      ctx.lineTo(140, 40)
-      ctx.lineTo(260, 90)
-      ctx.stroke()
+    const canvasBox = await page.getByTestId('check-in-signature-canvas').boundingBox()
+    if (!canvasBox) throw new Error('signature canvas has no box')
+    await page.mouse.move(canvasBox.x + 20, canvasBox.y + 60)
+    await page.mouse.down()
+    await page.mouse.move(canvasBox.x + 120, canvasBox.y + 30, { steps: 5 })
+    await page.mouse.move(canvasBox.x + 220, canvasBox.y + 70, { steps: 5 })
+    await page.mouse.up()
+    await expect(complete).toBeEnabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('check-in-complete-enabled-de-834', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
     })
 
     await page.route(

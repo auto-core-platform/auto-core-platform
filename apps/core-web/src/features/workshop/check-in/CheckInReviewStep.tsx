@@ -25,6 +25,7 @@ type Props = {
   signaturePadRef: RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
+  onSignatureInk?: () => void
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
 }
@@ -43,6 +44,7 @@ export function CheckInReviewStep({
   signaturePadRef,
   signaturePreviewUrl,
   onSignatureCanvasClear,
+  onSignatureInk,
   media,
   localPreviewUrls,
 }: Props) {
@@ -142,6 +144,7 @@ export function CheckInReviewStep({
         padRef={signaturePadRef}
         signaturePreviewUrl={signaturePreviewUrl}
         onSignatureCanvasClear={onSignatureCanvasClear}
+        onSignatureInk={onSignatureInk}
       />
     </div>
   )

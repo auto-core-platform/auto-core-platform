@@ -59,7 +59,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
 
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
   const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
-  const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernGuards(existing, draft, sameSeasonSets)
+  const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit, invalidStep } = useEinlagernGuards(existing, draft, sameSeasonSets)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
@@ -74,6 +74,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
     collapseDetails: Boolean(prefill),
     hideDiscard: true,
     submitLabel: t('inventory:tyreStorage.einlagern.submit'),
+    submitBlockedReason: invalidStep ? t(invalidStep === 'set' ? 'inventory:tyreStorage.einlagern.reason.set' : 'inventory:tyreStorage.einlagern.reason.storage') : null,
     onStateChange: discard.onMeasurementState,
   })
   useEinlagernMeasurementSync(measurement.form, draft.season, prefill)

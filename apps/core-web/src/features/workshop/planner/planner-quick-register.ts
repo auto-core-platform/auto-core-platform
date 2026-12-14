@@ -31,16 +31,12 @@ export function quickRegisterPrefill(term: string): PlannerQuickRegisterForm {
   return { customer, vehicle }
 }
 
-/** Name, plate or VIN, make, model and a valid year: what the register endpoint requires for a new customer. */
-export function canSubmitQuickRegister({ customer, vehicle }: PlannerQuickRegisterForm): boolean {
-  return Boolean(
-    customer.firstName.trim() &&
-      customer.lastName.trim() &&
-      (vehicle.vin.trim() || vehicle.plate.trim()) &&
-      vehicle.make.trim() &&
-      vehicle.model.trim() &&
-      vehicleYearProblem(vehicle.year) === null,
-  )
+/** Name, plate or VIN, make, model and a valid year are what the register endpoint requires for a new customer.
+ * First thing still missing in the quick form (key below `orderIntake.reason`), or null when it can be saved. */
+export function quickRegisterReason({ customer, vehicle }: PlannerQuickRegisterForm): 'names' | 'vehicleData' | null {
+  if (!customer.firstName.trim() || !customer.lastName.trim()) return 'names'
+  const complete = (vehicle.vin.trim() || vehicle.plate.trim()) && vehicle.make.trim() && vehicle.model.trim()
+  return complete && vehicleYearProblem(vehicle.year) === null ? null : 'vehicleData'
 }
 
 /** The lookups that warn about an existing record before saving: phone and a plate that was not searched yet. */

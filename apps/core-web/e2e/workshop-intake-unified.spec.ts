@@ -46,6 +46,27 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await expect(dialog.getByPlaceholder(deWorkshop.orderIntake.firstName, { exact: true })).toBeVisible()
     expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('intake-page-shared-dialog-new-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // AUT-2480: a private customer needs first AND last name; the missing one is named under the button.
+    const oi = deWorkshop.orderIntake
+    await dialog.getByPlaceholder(oi.vinPlaceholder, { exact: true }).fill('TMBJJ7NE0L0000009')
+    await dialog.getByPlaceholder(oi.makePlaceholder, { exact: true }).fill('Skoda')
+    await dialog.getByPlaceholder(oi.modelPlaceholder, { exact: true }).fill('Octavia')
+    await dialog.getByPlaceholder(oi.yearPlaceholder, { exact: true }).fill('2020')
+    await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
+    await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
+    await dialog.getByPlaceholder(oi.firstName, { exact: true }).fill('Pilot')
+    const create = dialog.getByRole('button', { name: oi.createOrder })
+    await expect(create).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.names)
+    await expect(create).not.toHaveAttribute('title')
+    await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
+    await testInfo.attach('quick-intake-last-name-missing-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByPlaceholder(oi.lastName, { exact: true }).fill('Customer')
+    await expect(create).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('quick-intake-both-names-enabled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('Annehmen preselects the vehicle in the shared dialog', async ({ page }, testInfo) => {
@@ -59,6 +80,21 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await expect(dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder })).toBeDisabled()
     expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('intake-page-shared-dialog-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // AUT-2480: km and fuel carry the required marker and the reason is visible under the button.
+    const oi = deWorkshop.orderIntake
+    const create = dialog.getByRole('button', { name: oi.createOrder })
+    await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveAttribute('aria-required', 'true')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.odometer)
+    await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.fuel)
+    await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
+    await testInfo.attach('intake-disabled-reason-fuel-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
+    await expect(create).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await testInfo.attach('intake-enabled-no-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('a blocked customer needs the owner override with a reason before the order is created', async ({ page }, testInfo) => {

@@ -1047,6 +1047,10 @@
       }
     },
     "einlagern": {
+      "reason": {
+        "set": "Satz-Angaben ergänzen",
+        "storage": "Lagerort und Fach prüfen"
+      },
       "title": "Reifensatz einlagern",
       "titleExisting": "Einlagern",
       "stepsAria": "Schritte",

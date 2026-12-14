@@ -23,7 +23,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
-import { nameRule } from './customer-name-rules'
+import { missingCustomerNameFields, nameRule } from './customer-name-rules'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
@@ -51,9 +52,6 @@ interface CustomerDialogProps {
     /** Create mode only: values the form starts with, such as the entries of a refused create. */
     initialValues?: Partial<Customer>
 }
-
-/** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
-const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 const DEFAULT_CUSTOMER: Partial<Customer> = {
     type: 'PRIVATE',
@@ -122,6 +120,13 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const canEditBlock = canEditCustomerBlock(role)
     const type = form.watch('type')
     const blockLevel = form.watch('block_level')
+    const missingName = missingCustomerNameFields({
+        type,
+        first_name: form.watch('first_name'),
+        last_name: form.watch('last_name'),
+        company_name: form.watch('company_name'),
+    })
+    const reason = missingName.length === 0 ? null : t(type === 'COMPANY' ? 'dialog.reason.company' : 'dialog.reason.name')
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -185,12 +190,12 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <FormField
                                 control={form.control}
                                 name="first_name"
-                                rules={{ deps: ['last_name'] }}
+                                rules={{ ...nameRule('first_name', t('dialog.errors.firstNameRequired')), deps: ['last_name'] }}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>{t('dialog.firstName')}</FormLabel>
+                                        <FormLabel className={type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS}>{t('dialog.firstName')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name} />
+                                            <Input aria-required={type !== 'COMPANY'} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -289,6 +294,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         isEdit={isEdit}
                         withOpen={!!onCreate}
                         isPending={isPending}
+                        reason={reason}
                         onCancel={() => handleOpenChange(false)}
                         onCreateOnly={form.handleSubmit(onSubmit)}
                     />

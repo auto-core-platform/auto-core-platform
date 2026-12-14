@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
+import { REQUIRED_LABEL_CLASS } from '../ui/required-label'
 import { Alert, AlertDescription } from '../ui/alert'
 import { formatDate, formatNumber } from '@/lib/format'
 import { parseOdometer } from '@/features/tyre-storage/odometer-input'
@@ -28,9 +29,10 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed 
   const invalid = !parseOdometer(value).valid
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="order-intake-odometer">{t('orderIntake.odometerPlaceholder')}</Label>
+      <Label htmlFor="order-intake-odometer" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.odometerPlaceholder')}</Label>
       <Input
         id="order-intake-odometer"
+        aria-required
         placeholder={t('orderIntake.odometerPlaceholder')}
         type="text"
         inputMode="numeric"

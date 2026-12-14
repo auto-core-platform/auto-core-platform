@@ -81,6 +81,9 @@ for (const viewport of [
         }
         await expect(page.getByLabel(D.firstName)).toBeFocused();
         await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'true');
+        await expect(page.getByLabel(D.firstName)).toHaveAttribute('aria-required', 'true');
+        await expect(page.getByRole('button', { name: D.createCustomer })).toBeDisabled();
+        await expect(page.getByTestId('disabled-reason')).toHaveText(D.reason.name);
         await expect(page.getByText(D.requiredHint)).toBeVisible();
         await expect(page.getByRole('button', { name: D.moreDetails })).toHaveAttribute('aria-expanded', 'false');
         for (const label of [D.street, D.zip, D.city, D.paymentTerms.days, D.paymentTerms.text]) {
@@ -113,7 +116,9 @@ for (const viewport of [
           contentType: 'image/png',
         });
 
+        await page.getByLabel(D.firstName).fill('Max');
         await page.getByLabel(D.lastName).fill('Muster');
+        await expect(page.getByTestId('disabled-reason')).toHaveCount(0);
         await page.getByLabel(D.paymentTerms.days).fill('-3');
         await more.click();
         await expect(more).toHaveAttribute('aria-expanded', 'false');

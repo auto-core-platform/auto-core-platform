@@ -2317,8 +2317,8 @@
     "noCustomers": "No customers found.",
     "noEmail": "No email",
     "noPhone": "No phone",
-    "firstName": "First Name",
-    "lastName": "Last Name",
+    "firstName": "First Name *",
+    "lastName": "Last Name *",
     "email": "Email",
     "phone": "Phone",
     "registrationHint": "Upload an Austrian Zulassungsschein (front and optional back). Review extracted fields, confirm identity, then create the workshop order on the captured site.",
@@ -2332,6 +2332,16 @@
     "odometerConfirmed": "Confirmed.",
     "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
+    "reason": {
+      "registration": "Confirm the registration above",
+      "vehicle": "Select a vehicle",
+      "vehicleData": "Complete the vehicle data",
+      "customer": "Select a customer",
+      "names": "Enter first and last name",
+      "odometer": "Enter the odometer",
+      "fuel": "Enter the fuel level (%)",
+      "override": "Customer block: enter a reason"
+    },
     "notesPlaceholder": "Issue notes...",
     "internalNote": "Internal note (optional)",
     "internalNotePlaceholder": "Internal only",
@@ -2606,6 +2616,10 @@
       "pending": "Processing…"
     },
     "complete": {
+      "reason": {
+        "vehicle": "Enter odometer and fuel level",
+        "signature": "Accept notice, name and signature"
+      },
       "action": "Complete check-in",
       "pending": "Completing…",
       "success": "Check-in completed"

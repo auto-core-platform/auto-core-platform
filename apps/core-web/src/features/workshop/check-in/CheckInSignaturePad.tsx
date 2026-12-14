@@ -20,6 +20,8 @@ type Props = {
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
   onSignatureCanvasClear?: () => void
+  /** The first stroke of a fresh drawing, so a parent can enable its action without reading the canvas. */
+  onSignatureInk?: () => void
   /** Receipt use: replaces the check-in title, notice and acknowledgement checkbox. */
   intro?: React.ReactNode
 }
@@ -88,6 +90,7 @@ export function CheckInSignaturePad({
   padRef,
   signaturePreviewUrl,
   onSignatureCanvasClear,
+  onSignatureInk,
   intro,
 }: Props) {
   const { t } = useTranslation('workshop')
@@ -203,6 +206,7 @@ export function CheckInSignaturePad({
     if (!hasInkRef.current) {
       hasInkRef.current = true
       setHasInk(true)
+      onSignatureInk?.()
     }
   }
 

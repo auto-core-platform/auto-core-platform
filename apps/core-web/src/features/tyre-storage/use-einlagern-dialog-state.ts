@@ -66,7 +66,7 @@ export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: E
     setStep(invalidStep)
     setFocusTick((tick) => tick + 1)
   }
-  return { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit }
+  return { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit, invalidStep }
 }
 
 export function useFocusFirstInvalid(form: RefObject<HTMLFormElement | null>, focusTick: number) {
