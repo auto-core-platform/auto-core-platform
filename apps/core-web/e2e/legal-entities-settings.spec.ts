@@ -583,12 +583,16 @@ test.describe('Legal entities seller settings', () => {
       });
     });
 
-    test('AUT-2276 WHEN the dialog is confirmed THEN the sidebar navigation goes through', async ({ page }) => {
+    test('AUT-2276 WHEN the dialog is confirmed THEN the sidebar navigation goes through', async ({ page }, testInfo) => {
       await openForm(page, () => ({ status: 200, body: {} }));
       await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
       await sidebarCustomers(page).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Verlassen' }).click();
       await expect(page).toHaveURL(/\/customers/);
+      await testInfo.attach('legal-entity-sidebar-leave-confirmed-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
 
     test('AUT-2276 WHEN nothing is open THEN the sidebar navigates without a dialog', async ({ page }, testInfo) => {

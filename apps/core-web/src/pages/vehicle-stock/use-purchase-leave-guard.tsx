@@ -80,23 +80,28 @@ export function PurchaseLeaveDialog({
   open,
   onCancel,
   onDiscard,
+  namespace = 'vehicleStock',
 }: {
   open: boolean
   onCancel: () => void
   onDiscard: () => void
+  /** Namespace holding the leave texts: `purchase.leave.*` in vehicleStock, `leaveGuard.*` in settings. */
+  namespace?: 'vehicleStock' | 'settings'
 }) {
-  const { t } = useTranslation('vehicleStock')
+  const { t: translate } = useTranslation(namespace)
+  const t = (key: 'title' | 'body' | 'stay' | 'discard') =>
+    namespace === 'settings' ? translate(`leaveGuard.${key}`) : translate(`purchase.leave.${key}`)
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('purchase.leave.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('purchase.leave.body')}</AlertDialogDescription>
+          <AlertDialogTitle>{t('title')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('body')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="max-sm:min-h-11">{t('purchase.leave.stay')}</AlertDialogCancel>
+          <AlertDialogCancel className="max-sm:min-h-11">{t('stay')}</AlertDialogCancel>
           <AlertDialogAction className="max-sm:min-h-11" onClick={onDiscard}>
-            {t('purchase.leave.discard')}
+            {t('discard')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

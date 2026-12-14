@@ -1198,7 +1198,12 @@ function LegalEntitySellerForm({
 
   return (
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
-      <PurchaseLeaveDialog open={leaveGuard.dialogOpen} onCancel={leaveGuard.cancel} onDiscard={leaveGuard.discard} />
+      <PurchaseLeaveDialog
+        namespace="settings"
+        open={leaveGuard.dialogOpen}
+        onCancel={leaveGuard.cancel}
+        onDiscard={leaveGuard.discard}
+      />
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-1.5">
           <h2 className="font-medium">{entity.name}</h2>

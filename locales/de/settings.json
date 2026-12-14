@@ -2939,5 +2939,11 @@
       "provider_rejected": "Google lehnt die Zugangsdaten ab.",
       "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
     }
+  },
+  "leaveGuard": {
+    "title": "Seite verlassen?",
+    "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
+    "stay": "Hier bleiben",
+    "discard": "Verlassen"
   }
 }
