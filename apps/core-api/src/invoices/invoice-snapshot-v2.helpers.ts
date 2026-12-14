@@ -866,7 +866,7 @@ export async function resolveInvoiceLineAllocations(
       : [];
   const catalogItemMap = new Map(catalogItems.map((item) => [item.id, item]));
 
-  return invoice.items.map((item) => {
+  return invoice.items.map((item, index) => {
     const allocation = resolveLineAllocation({
       invoice,
       item,
@@ -883,8 +883,8 @@ export async function resolveInvoiceLineAllocations(
         message:
           'Accounting mapping is incomplete for one or more invoice lines.',
         missingFields: ['mapping_rules'],
-        lineId: item.id,
-        lineDescription: item.description,
+        // 1-based position (rows can be recreated on save); sent to clients via the detail-key allowlist.
+        lineNumber: String(index + 1),
         taxRate,
       });
     }

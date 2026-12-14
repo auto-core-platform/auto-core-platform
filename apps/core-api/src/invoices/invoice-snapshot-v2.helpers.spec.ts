@@ -790,8 +790,7 @@ describe('invoice-snapshot-v2.helpers', () => {
       expect(error).toBeInstanceOf(UnprocessableEntityException);
       expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
         code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-        lineId: 'line-1',
-        lineDescription: 'BP-1044-AUD',
+        lineNumber: '1',
         taxRate: '0.00',
       });
     });

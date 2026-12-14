@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { invoiceKeys, useFinalizeInvoice, type CreateInvoicePayload, type useUpdateInvoice } from "@/api/sales"
 import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
+import { normalizeApiError } from "@/api/api-error"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
@@ -112,7 +113,13 @@ export function useInvoiceFinalize({
       setFinalizeOpen(false)
       navigate(detailPath)
     } catch (finalizeError) {
-      const message = translateSalesApiError(t, finalizeError, "errors.generic")
+      const apiError = normalizeApiError(finalizeError)
+      const { lineNumber, taxRate } = apiError?.params ?? {}
+      // AUT-2376: name the invoice line that lacks an accounting mapping for its tax rate.
+      const message =
+        apiError?.code === "ACCOUNTING_MAPPING_INCOMPLETE" && lineNumber && taxRate
+          ? t("finalize.mappingIncompleteLine", { line: lineNumber, taxRate })
+          : translateSalesApiError(t, finalizeError, "errors.generic")
       setFinalizeErrorMessage(message)
       toast.error(message)
     } finally {

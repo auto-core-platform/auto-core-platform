@@ -951,6 +951,32 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     })
 
+    it('AUT-2376: names the invoice line and tax rate that lack an accounting mapping', async () => {
+      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
+      mockFinalize(
+        vi.fn().mockRejectedValue(
+          Object.assign(new Error('api'), {
+            status: 422,
+            data: {
+              statusCode: 422,
+              code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+              params: { lineNumber: '2', taxRate: '0.00' },
+            },
+          }),
+        ),
+      )
+
+      renderPage()
+      openFinalizeDialog()
+      confirmFinalize()
+
+      expect(
+        await screen.findByText(
+          deSales.finalize.mappingIncompleteLine.replace('{{line}}', '2').replace('{{taxRate}}', '0.00'),
+        ),
+      ).toBeInTheDocument()
+    })
+
     it('clears the finalize error when the dialog is dismissed and reopened', async () => {
       mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
       mockFinalize(

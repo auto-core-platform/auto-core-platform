@@ -321,6 +321,98 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     expect(invoice.items[0].accounting_snapshot).toBeTruthy();
   });
 
+  it('AUT-2376: an order at 0 % stays 0 % through the editor save and finalize (revenue group at 20 %), never a silent 20 %', async () => {
+    const revenueGroup = await tenantPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: `AUT2376-${Date.now()}`,
+        tax_rate: 20,
+        account_number: '4000',
+      },
+    });
+    const item = await tenantPrisma.catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: `AUT2376-${Date.now()}`,
+        name: 'Export part',
+        cost_price: 10,
+        retail_price: 100,
+        revenue_group_id: revenueGroup.id,
+      },
+    });
+    const orderRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            catalog_item_id: item.id,
+            description: 'Export part',
+            quantity: 1,
+            unit_price: 100,
+            tax_rate: 0,
+          },
+        ],
+      })
+      .expect(201);
+    await tenantPrisma.salesOrder.updateMany({
+      where: { id: orderRes.body.id },
+      data: { status: 'CONFIRMED' },
+    });
+    const draft = (
+      await request(app.getHttpServer())
+        .post(`/api/sales-orders/${orderRes.body.id}/create-invoice`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(201)
+    ).body;
+
+    // The editor's autosave / finalize save sends the stored rate back.
+    await request(app.getHttpServer())
+      .patch(`/api/sales/invoices/${draft.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        items: [
+          {
+            catalogItemId: item.id,
+            description: 'Export part',
+            quantity: 1,
+            unitPrice: 100,
+            taxRate: 0,
+          },
+        ],
+      })
+      .expect(200);
+    const saved = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: draft.id },
+      include: { items: true },
+    });
+    expect(saved.items[0].tax_rate.toString()).toBe('0');
+    expect(saved.total_gross.toString()).toBe('100');
+
+    const finalizeRes = await request(app.getHttpServer())
+      .put(`/api/sales/invoices/${draft.id}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`);
+    const after = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: draft.id },
+      include: { items: true },
+    });
+    expect(after.items[0].tax_rate.toString()).toBe('0');
+    if (finalizeRes.status === 200) {
+      expect(after.status).toBe('FINALIZED');
+      expect(after.total_gross.toString()).toBe('100');
+    } else {
+      expect(finalizeRes.status).toBe(422);
+      expect(finalizeRes.body.code).toBe('ACCOUNTING_MAPPING_INCOMPLETE');
+      expect(finalizeRes.body.params).toMatchObject({
+        lineNumber: '1',
+        taxRate: '0.00',
+      });
+      expect(after.status).toBe('DRAFT');
+    }
+  });
+
   it.each([
     [
       'sales finalize',
@@ -547,6 +639,10 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       .expect(422);
 
     expect(response.body.code).toBe('ACCOUNTING_MAPPING_INCOMPLETE');
+    expect(response.body.params).toMatchObject({
+      lineNumber: expect.stringMatching(/^\d+$/),
+      taxRate: expect.stringMatching(/^\d+\.\d{2}$/),
+    });
 
     await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId, {
       includeVehicleMargin: true,
