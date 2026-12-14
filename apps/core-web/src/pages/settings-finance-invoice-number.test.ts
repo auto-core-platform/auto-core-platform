@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { invoicePrefixIssue, previewInvoiceNumber } from './settings-finance-invoice-number'
+import { financeSavePayload, invoiceFieldState, invoicePrefixIssue, previewInvoiceNumber } from './settings-finance-invoice-number'
 
 describe('invoicePrefixIssue (AUT-1652)', () => {
   it.each([
@@ -23,5 +23,45 @@ describe('previewInvoiceNumber (AUT-1652)', () => {
   })
   it('keeps a prefix without placeholder and trims it', () => {
     expect(previewInvoiceNumber(' INV- ', 12345, now)).toBe('INV-12345')
+  })
+})
+
+describe('invoiceFieldState', () => {
+  const base = { prefix: 'RE-{YYYY}-', nextNumber: 11, showErrors: false, hasNextNumberServerError: false }
+
+  it('previews the next number for valid input', () => {
+    expect(invoiceFieldState(base)).toMatchObject({ prefixIssue: null, nextNumberInvalid: false })
+    expect(invoiceFieldState(base).preview).toMatch(/^RE-\d{4}-0011$/)
+  })
+
+  it('names the prefix problem only after a save attempt and drops the preview', () => {
+    expect(invoiceFieldState({ ...base, prefix: ' ' })).toMatchObject({ prefixIssue: 'empty', prefixErrorKey: null, preview: null })
+    expect(invoiceFieldState({ ...base, prefix: ' ', showErrors: true }).prefixErrorKey).toBe('finance.invoicing.prefixEmpty')
+    expect(invoiceFieldState({ ...base, prefix: 'a b', showErrors: true }).prefixErrorKey).toBe('finance.invoicing.prefixInvalid')
+  })
+
+  it('drops the preview for a next number below 1 or one the API rejected', () => {
+    expect(invoiceFieldState({ ...base, nextNumber: 0 })).toMatchObject({ nextNumberInvalid: true, preview: null })
+    expect(invoiceFieldState({ ...base, hasNextNumberServerError: true }).preview).toBeNull()
+  })
+})
+
+describe('financeSavePayload', () => {
+  const form = { invoice_prefix: 'RE-', next_invoice_number: 5, lock_date: '' }
+
+  it('sends the series without a lock date when it was not changed', () => {
+    expect(financeSavePayload(form, '2026-10-31')).toEqual({ invoice_prefix: 'RE-', next_invoice_number: 5 })
+    expect(financeSavePayload({ ...form, lock_date: '2026-10-31' }, '2026-10-31')).toEqual({
+      invoice_prefix: 'RE-',
+      next_invoice_number: 5,
+    })
+  })
+
+  it('adds the lock date when it changed', () => {
+    expect(financeSavePayload({ ...form, lock_date: '2026-11-30' }, '2026-10-31')).toEqual({
+      invoice_prefix: 'RE-',
+      next_invoice_number: 5,
+      lock_date: '2026-11-30',
+    })
   })
 })

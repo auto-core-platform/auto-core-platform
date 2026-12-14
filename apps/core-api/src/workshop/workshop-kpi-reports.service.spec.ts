@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { WorkshopKpiReportsService } from './workshop-kpi-reports.service.js';
 
@@ -115,12 +111,15 @@ describe('WorkshopKpiReportsService', () => {
         { id: 'filter', sku: 'FILTER', name: 'Oil filter' },
       ]);
 
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-31',
-        groupBy: 'mechanic',
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-01',
+          to: '2026-01-31',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      );
 
       expect(report.parts_turnover).toMatchObject({
         issued_cost: '30.00',
@@ -151,12 +150,15 @@ describe('WorkshopKpiReportsService', () => {
         { id: 'idle', sku: 'IDLE', name: 'Transferred only' },
       ]);
 
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-31',
-        groupBy: 'mechanic',
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-01',
+          to: '2026-01-31',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      );
 
       const bySku = new Map(
         report.parts_turnover.slow_movers.map((row) => [row.sku, row]),
@@ -170,24 +172,30 @@ describe('WorkshopKpiReportsService', () => {
     const { service } = serviceForEmployeeSchedules([], []);
 
     await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2025-01-01',
-        to: '2026-01-02',
-        groupBy: 'mechanic',
-      }),
+      service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2025-01-01',
+          to: '2026-01-02',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('accepts a report range of exactly 366 calendar days', async () => {
     const { service } = serviceForEmployeeSchedules([], []);
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2025-01-01',
-      to: '2026-01-01',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2025-01-01',
+        to: '2026-01-01',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.data).toEqual([]);
   });
@@ -208,12 +216,15 @@ describe('WorkshopKpiReportsService', () => {
     );
 
     await expect(
-      service.getReport({
-        siteId: 'site-2',
-        from: '2026-01-01',
-        to: '2026-01-31',
-        groupBy: 'mechanic',
-      }),
+      service.getReport(
+        {
+          siteId: 'site-2',
+          from: '2026-01-01',
+          to: '2026-01-31',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      ),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.site.findFirst).not.toHaveBeenCalled();
   });
@@ -401,12 +412,15 @@ describe('WorkshopKpiReportsService', () => {
       siteContext as never,
     );
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-01',
-      to: '2026-01-03',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-03',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.data[0]).toMatchObject({
       available_hours: '8.00',
@@ -457,7 +471,11 @@ describe('WorkshopKpiReportsService', () => {
   });
 
   it('WHEN groupBy=mechanic and period=week THEN rows are mechanic x week and their sums match the total', async () => {
-    const invoiceFor = (id: string, date: string, mechanicId: string | null) => {
+    const invoiceFor = (
+      id: string,
+      date: string,
+      mechanicId: string | null,
+    ) => {
       const labor = line('LABOR', id, '2.00');
       return {
         id,
@@ -474,15 +492,25 @@ describe('WorkshopKpiReportsService', () => {
     };
     const { prisma, service } = reportService({
       employees: [{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }],
-      schedules: [{
-        employee_id: 'employee-1',
-        site_id: 'site-1',
-        effective_from: new Date('2026-01-01T00:00:00.000Z'),
-        days: fullWorkWeek,
-      }],
+      schedules: [
+        {
+          employee_id: 'employee-1',
+          site_id: 'site-1',
+          effective_from: new Date('2026-01-01T00:00:00.000Z'),
+          days: fullWorkWeek,
+        },
+      ],
       closedEntries: [
-        { employee_id: 'employee-1', started_at: new Date('2026-01-03T08:00:00.000Z'), ended_at: new Date('2026-01-03T12:00:00.000Z') },
-        { employee_id: 'employee-1', started_at: new Date('2026-01-13T08:00:00.000Z'), ended_at: new Date('2026-01-13T10:00:00.000Z') },
+        {
+          employee_id: 'employee-1',
+          started_at: new Date('2026-01-03T08:00:00.000Z'),
+          ended_at: new Date('2026-01-03T12:00:00.000Z'),
+        },
+        {
+          employee_id: 'employee-1',
+          started_at: new Date('2026-01-13T08:00:00.000Z'),
+          ended_at: new Date('2026-01-13T10:00:00.000Z'),
+        },
       ],
       invoices: [
         invoiceFor('1', '2026-01-03T10:00:00.000Z', 'employee-1'),
@@ -491,52 +519,56 @@ describe('WorkshopKpiReportsService', () => {
       ],
     });
 
-    const report = await service.getReport({
-      siteId: 'site-1', from: '2026-01-01', to: '2026-01-14', groupBy: 'mechanic', period: 'week',
-    });
-    const mechanicRows = report.data.filter((row) => row.mechanic_id === 'employee-1');
-    const unassignedRows = report.data.filter((row) => row.mechanic_id === null);
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-14',
+        groupBy: 'mechanic',
+        period: 'week',
+      },
+      { mechanicDetail: true },
+    );
+    const mechanicRows = report.data.filter(
+      (row) => row.mechanic_id === 'employee-1',
+    );
+    const unassignedRows = report.data.filter(
+      (row) => row.mechanic_id === null,
+    );
 
     expect(report.meta).toMatchObject({ groupBy: 'mechanic', period: 'week' });
     expect(mechanicRows.length).toBeGreaterThanOrEqual(3);
-    expect(new Set(mechanicRows.map((row) => row.period)).size).toBe(mechanicRows.length);
-    expect(mechanicRows.every((row) => row.key === `employee-1:${row.period}`)).toBe(true);
-    expect(mechanicRows.filter((row) => row.sold_hours === '2.00')).toHaveLength(2);
-    expect(mechanicRows.filter((row) => row.clocked_hours === '4.00')).toHaveLength(1);
+    expect(new Set(mechanicRows.map((row) => row.period)).size).toBe(
+      mechanicRows.length,
+    );
+    expect(
+      mechanicRows.every((row) => row.key === `employee-1:${row.period}`),
+    ).toBe(true);
+    expect(
+      mechanicRows.filter((row) => row.sold_hours === '2.00'),
+    ).toHaveLength(2);
+    expect(
+      mechanicRows.filter((row) => row.clocked_hours === '4.00'),
+    ).toHaveLength(1);
     expect(unassignedRows).toHaveLength(1);
-    expect(unassignedRows[0]).toMatchObject({ key: expect.stringMatching(/^unassigned:/), sold_hours: '2.00' });
+    expect(unassignedRows[0]).toMatchObject({
+      key: expect.stringMatching(/^unassigned:/),
+      sold_hours: '2.00',
+    });
     const sum = (field: 'sold_hours' | 'clocked_hours' | 'available_hours') =>
-      report.data.reduce((total, row) => total + Number(row[field]), 0).toFixed(2);
+      report.data
+        .reduce((total, row) => total + Number(row[field]), 0)
+        .toFixed(2);
     expect(sum('sold_hours')).toBe(report.totals.sold_hours);
     expect(sum('clocked_hours')).toBe(report.totals.clocked_hours);
     expect(sum('available_hours')).toBe(report.totals.available_hours);
     expect(prisma.invoice.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ workshop_order: { is: { tenant_id: 'tenant-1', site_id: 'site-1' } } }),
+        where: expect.objectContaining({
+          workshop_order: { is: { tenant_id: 'tenant-1', site_id: 'site-1' } },
+        }),
       }),
     );
-  });
-
-  it('forbids TECH before reading the requested site', async () => {
-    const prisma = { site: { findFirst: jest.fn() } };
-    const service = new WorkshopKpiReportsService(
-      prisma as never,
-      {
-        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'TECH' }),
-      } as never,
-      { listAuthorizedSiteIds: jest.fn() } as never,
-    );
-
-    await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-31',
-        groupBy: 'mechanic',
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.site.findFirst).not.toHaveBeenCalled();
   });
 
   const formerSchedule = {
@@ -558,12 +590,15 @@ describe('WorkshopKpiReportsService', () => {
     ]);
 
     for (const groupBy of ['mechanic', 'week', 'month'] as const) {
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-05',
-        to: '2026-01-05',
-        groupBy,
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-05',
+          to: '2026-01-05',
+          groupBy,
+        },
+        { mechanicDetail: true },
+      );
       if (groupBy === 'mechanic') {
         expect(report.data.map((row) => row.mechanic_name)).toEqual([
           'Active mechanic',
@@ -594,12 +629,15 @@ describe('WorkshopKpiReportsService', () => {
       ])
       .mockResolvedValueOnce([]);
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-05',
-      to: '2026-01-05',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-05',
+        to: '2026-01-05',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.data).toHaveLength(2);
     expect(report.data[1]).toMatchObject({
@@ -627,12 +665,15 @@ describe('WorkshopKpiReportsService', () => {
           },
         ])
         .mockResolvedValueOnce([]);
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-05',
-        to: '2026-01-08',
-        groupBy,
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-05',
+          to: '2026-01-08',
+          groupBy,
+        },
+        { mechanicDetail: true },
+      );
       // active: 4 days x 8h = 32h; former: Mon+Tue = 16h; booked 4h
       expect(report.totals.available_hours).toBe('48.00');
       expect(report.totals.clocked_hours).toBe('4.00');
@@ -666,12 +707,15 @@ describe('WorkshopKpiReportsService', () => {
       ],
     );
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-05',
-      to: '2026-01-05',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-05',
+        to: '2026-01-05',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.data).toEqual([]);
   });
@@ -889,12 +933,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       ],
     });
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-01',
-      to: '2026-01-31',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-31',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.unbilled_work).toEqual({
       order_count: 1,
@@ -927,12 +974,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
   it('reports zero unbilled work when nothing is waiting for an invoice (AUT-1983)', async () => {
     const { service } = reportService({});
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-01',
-      to: '2026-01-31',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-31',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.unbilled_work).toEqual({
       order_count: 0,
@@ -941,50 +991,19 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     });
   });
 
-  it('forbids a request without an authenticated role', async () => {
-    const { prisma, service } = reportService({ role: null });
-
-    await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-01',
-        groupBy: 'mechanic',
-      }),
-    ).rejects.toThrow(
-      new ForbiddenException(
-        'Workshop KPI reports are not available for this role',
-      ),
-    );
-    expect(prisma.site.findFirst).not.toHaveBeenCalled();
-  });
-
-  it.each(['owner', 'Sales'])(
-    'accepts the %s role case-insensitively',
-    async (role) => {
-      const { service } = reportService({ role });
-
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-01',
-        groupBy: 'mechanic',
-      });
-
-      expect(report.data).toEqual([]);
-    },
-  );
-
   it('rejects a range whose start is after its end', async () => {
     const { prisma, service } = reportService({});
 
     await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-02',
-        to: '2026-01-01',
-        groupBy: 'week',
-      }),
+      service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-02',
+          to: '2026-01-01',
+          groupBy: 'week',
+        },
+        { mechanicDetail: true },
+      ),
     ).rejects.toThrow(new BadRequestException('from must be on or before to'));
     expect(prisma.site.findFirst).not.toHaveBeenCalled();
   });
@@ -993,12 +1012,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     const { service } = reportService({});
 
     await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2025-01-01',
-        to: '2026-01-02',
-        groupBy: 'month',
-      }),
+      service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2025-01-01',
+          to: '2026-01-02',
+          groupBy: 'month',
+        },
+        { mechanicDetail: true },
+      ),
     ).rejects.toThrow(
       new BadRequestException(
         'Workshop KPI report range cannot exceed 366 calendar days',
@@ -1010,12 +1032,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     const { prisma, service } = reportService({ site: null });
 
     await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-01',
-        groupBy: 'mechanic',
-      }),
+      service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-01',
+          to: '2026-01-01',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      ),
     ).rejects.toThrow(
       new NotFoundException('Workshop KPI report site not found'),
     );
@@ -1038,12 +1063,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     });
 
     await expect(
-      service.getReport({
-        siteId: 'site-1',
-        from: '2026-01-05',
-        to: '2026-01-05',
-        groupBy: 'mechanic',
-      }),
+      service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-05',
+          to: '2026-01-05',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      ),
     ).rejects.toThrow(
       new BadRequestException(
         'Work schedule for Gap Mechanic is missing weekday data',
@@ -1154,12 +1182,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       ],
     });
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-29',
-      to: '2026-02-03',
-      groupBy: 'week',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-29',
+        to: '2026-02-03',
+        groupBy: 'week',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report).toEqual({
       data: [
@@ -1401,12 +1432,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       { id: 'fresh', sku: 'FRESH', name: 'Fresh stock' },
     ]);
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-01',
-      to: '2026-01-03',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-03',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.parts_turnover.slow_movers).toEqual([
       expect.objectContaining({
@@ -1460,12 +1494,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       { id: 'old', sku: 'OLD', name: 'Old stock' },
     ]);
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-01',
-      to: '2026-01-03',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-03',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.parts_turnover.slow_movers).toEqual([
       expect.objectContaining({ sku: 'OLD', last_receipt_date: '2025-09-01' }),
@@ -1485,12 +1522,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       { id: 'moved', sku: 'MOVED', name: 'Moved' },
     ]);
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-01',
-      to: '2026-01-03',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-03',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.parts_turnover.slow_movers).toEqual([]);
   });
@@ -1517,12 +1557,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       ],
     });
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-01-30',
-      to: '2026-02-02',
-      groupBy: 'month',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-01-30',
+        to: '2026-02-02',
+        groupBy: 'month',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.data).toEqual([
       expect.objectContaining({
@@ -1680,12 +1723,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       ],
     });
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-03-02',
-      to: '2026-03-02',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-03-02',
+        to: '2026-03-02',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report).toEqual({
       data: [
@@ -1893,12 +1939,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       ],
     });
 
-    const report = await service.getReport({
-      siteId: 'site-1',
-      from: '2026-03-02',
-      to: '2026-03-02',
-      groupBy: 'mechanic',
-    });
+    const report = await service.getReport(
+      {
+        siteId: 'site-1',
+        from: '2026-03-02',
+        to: '2026-03-02',
+        groupBy: 'mechanic',
+      },
+      { mechanicDetail: true },
+    );
 
     expect(report.data).toEqual([
       {
@@ -1992,12 +2041,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         openEntries: [openEntry('m1', '2026-10-01T08:00:00.000Z')],
       });
 
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-11-07',
-        to: '2026-12-06',
-        groupBy,
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-11-07',
+          to: '2026-12-06',
+          groupBy,
+        },
+        { mechanicDetail: true },
+      );
 
       expect(report.data[0].open_labor_entry_count).toBe(1);
       expect(report.totals.open_labor_entry_count).toBe(1);
@@ -2064,7 +2116,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         invoices: [unassignedInvoice],
       });
 
-      const report = await service.getReport(query);
+      const report = await service.getReport(query, { mechanicDetail: true });
 
       expect(report.data.map((row) => row.key)).toEqual(['m1', 'unassigned']);
       const [mechanic, unassigned] = report.data;
@@ -2109,7 +2161,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         ],
       });
 
-      const report = await service.getReport(query);
+      const report = await service.getReport(query, { mechanicDetail: true });
 
       expect(report.data.map((row) => row.key)).toEqual(['m1']);
       expect(report.meta.unassigned_orders).toEqual([]);
@@ -2136,12 +2188,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
       const { service } = oneMechanic();
 
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2026-12-01',
-        to: '2026-12-31',
-        groupBy: 'mechanic',
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-12-01',
+          to: '2026-12-31',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      );
 
       // Tue 01.12. - Fri 04.12. = 4 working days x 8h; Sat/Sun and later days add nothing
       expect(report.totals.available_hours).toBe('32.00');
@@ -2153,12 +2208,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
       const { service } = oneMechanic();
 
-      const report = await service.getReport({
-        siteId: 'site-1',
-        from: '2027-01-01',
-        to: '2027-01-31',
-        groupBy: 'mechanic',
-      });
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2027-01-01',
+          to: '2027-01-31',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      );
 
       expect(report.totals.available_hours).toBe('0.00');
       expect(report.meta.effective_to).toBe('2026-12-06');
@@ -2249,7 +2307,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.totals).toMatchObject({
       labor_net_revenue: '0.00',
@@ -2285,7 +2343,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.totals).toMatchObject({
       labor_net_revenue: '200.00',
@@ -2320,7 +2378,10 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport({ ...query, groupBy: 'week' });
+    const report = await service.getReport(
+      { ...query, groupBy: 'week' },
+      { mechanicDetail: true },
+    );
 
     const withLabor = report.data.filter(
       (row) => row.labor_net_revenue !== '0.00',
@@ -2335,7 +2396,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
   it('queries only finalized credit notes of the site with tenant scope', async () => {
     const { prisma, service } = reportService(base);
 
-    await service.getReport(query);
+    await service.getReport(query, { mechanicDetail: true });
 
     expect(prisma.creditNote.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -2368,13 +2429,17 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       site: { id: 'site-1', timezone: 'Europe/Vienna' },
     });
 
-    await service.getReport(query);
+    await service.getReport(query, { mechanicDetail: true });
 
     const where = prisma.creditNote.findMany.mock.calls[0][0].where;
     const creditNoteOnLastDay = new Date('2026-01-31T12:00:00.000Z');
-    expect(where.date.gte.getTime()).toBeLessThanOrEqual(creditNoteOnLastDay.getTime());
+    expect(where.date.gte.getTime()).toBeLessThanOrEqual(
+      creditNoteOnLastDay.getTime(),
+    );
     expect(where.date.lt).toEqual(new Date('2026-01-31T23:00:00.000Z'));
-    expect(where.date.lt.getTime()).toBeGreaterThan(creditNoteOnLastDay.getTime());
+    expect(where.date.lt.getTime()).toBeGreaterThan(
+      creditNoteOnLastDay.getTime(),
+    );
   });
 
   it('counts no order when a partial credit and a FULL remainder add up to the invoice', async () => {
@@ -2402,7 +2467,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.totals).toMatchObject({
       labor_net_revenue: '0.00',
@@ -2437,7 +2502,10 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport({ ...query, groupBy: 'week' });
+    const report = await service.getReport(
+      { ...query, groupBy: 'week' },
+      { mechanicDetail: true },
+    );
 
     const rows = report.data.filter((row) => row.labor_net_revenue !== '0.00');
     expect(rows.map((row) => row.closed_orders)).toEqual([1, 0]);
@@ -2486,7 +2554,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.totals.closed_orders).toBe(1);
     expect(report.totals.average_net_revenue_per_order).toBe('20.00');
@@ -2543,7 +2611,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.data.map((row) => row.labor_net_revenue)).toEqual([
       '133.33',
@@ -2606,7 +2674,9 @@ describe('WorkshopKpiReportsService.getReport line classification', () => {
     items,
   });
   const reportFor = (invoices: unknown[], creditNotes: unknown[] = []) =>
-    reportService({ invoices, creditNotes }).service.getReport(query);
+    reportService({ invoices, creditNotes }).service.getReport(query, {
+      mechanicDetail: true,
+    });
 
   it('books fee lines as their own figure, not as parts', async () => {
     const report = await reportFor([invoiceOf('670.00')]);
@@ -2800,7 +2870,7 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.throughput.periods).toEqual([
       {
@@ -2878,7 +2948,10 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
       ],
     });
 
-    const report = await service.getReport({ ...query, groupBy: 'mechanic' });
+    const report = await service.getReport(
+      { ...query, groupBy: 'mechanic' },
+      { mechanicDetail: true },
+    );
 
     expect(report.throughput.totals).toMatchObject({
       completed_orders: 3,
@@ -2897,11 +2970,16 @@ describe('WorkshopKpiReportsService.getReport throughput', () => {
     );
     const full = await reportService({
       throughputOrders: many,
-    }).service.getReport({ ...query, groupBy: 'mechanic' });
+    }).service.getReport(
+      { ...query, groupBy: 'mechanic' },
+      { mechanicDetail: true },
+    );
     expect(full.throughput.longest_orders).toHaveLength(5);
     expect(full.throughput.periods).toHaveLength(1);
 
-    const empty = await reportService({}).service.getReport(query);
+    const empty = await reportService({}).service.getReport(query, {
+      mechanicDetail: true,
+    });
     expect(empty.throughput).toEqual({
       periods: [],
       totals: {
@@ -2967,7 +3045,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     // Wed-Fri have a target but no clock-in and no leave
     expect(report.data[0]).toMatchObject({
@@ -3014,7 +3092,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     // Mon leave, Tue closed holiday, Thu = today (shift may still start), Fri = future: only Wed counts
     expect(report.totals.missing_attendance_days).toBe(1);
@@ -3026,7 +3104,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
     jest.useFakeTimers({ now: new Date('2026-12-05T08:00:00Z') });
     const { service } = reportService(base);
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     expect(report.data).toEqual([]);
     expect(report.totals).toMatchObject({
@@ -3056,7 +3134,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     // Mon + Tue at site-1: 8 h present, Tue has no clock-in
     expect(report.totals).toMatchObject({
@@ -3076,7 +3154,7 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       ],
     });
 
-    const report = await service.getReport(query);
+    const report = await service.getReport(query, { mechanicDetail: true });
 
     // Mon: open clock-in, Tue: doctor only (no CLOCK_IN) -> Tue, Wed, Thu, Fri
     expect(report.totals.missing_attendance_days).toBe(4);
@@ -3093,7 +3171,10 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       ],
     });
 
-    const report = await service.getReport({ ...query, groupBy: 'mechanic' });
+    const report = await service.getReport(
+      { ...query, groupBy: 'mechanic' },
+      { mechanicDetail: true },
+    );
 
     expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
     for (const row of [...report.data, report.totals]) {
@@ -3104,5 +3185,36 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
         available_hours: '40.00',
       });
     }
+  });
+  describe('without per-mechanic detail (AUT-1988)', () => {
+    it('keeps the totals but returns no mechanic rows, names or running entries', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+      const detailed = await reportService(base).service.getReport(
+        { ...query, groupBy: 'mechanic' },
+        { mechanicDetail: true },
+      );
+      const summary = await reportService(base).service.getReport(
+        { ...query, groupBy: 'mechanic' },
+        { mechanicDetail: false },
+      );
+
+      expect(detailed.data.length).toBeGreaterThan(0);
+      expect(summary.data).toEqual([]);
+      expect(summary.totals).toEqual(detailed.totals);
+      expect(summary.meta.unassigned_mechanics).toEqual([]);
+      expect(summary.open_labor_entries).toEqual([]);
+      expect(JSON.stringify(summary)).not.toContain('mechanic_name":"');
+    });
+
+    it('keeps period rows for week and month grouping', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+      const report = await reportService(base).service.getReport(
+        { ...query, groupBy: 'week' },
+        { mechanicDetail: false },
+      );
+
+      expect(report.data.length).toBeGreaterThan(0);
+      expect(report.data.every((row) => row.mechanic_name === null)).toBe(true);
+    });
   });
 });

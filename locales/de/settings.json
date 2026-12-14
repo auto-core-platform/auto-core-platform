@@ -124,6 +124,11 @@
       "fiscal": "Fiskalsteuerung",
       "accountingExport": "Buchhaltungsexport"
     },
+    "legalEntity": {
+      "label": "Rechtsträger",
+      "infoAria": "Hinweis zum Rechtsträger",
+      "info": "Präfix, nächste Nummer und Sperrdatum gelten je Rechtsträger."
+    },
     "fiscal": {
       "title": "Fiskalsteuerung",
       "adminOnlyHint": "Nur Inhaber/Admin dürfen Sperrdatum und Rechnungsnummern ändern.",
@@ -2939,5 +2944,11 @@
       "provider_rejected": "Google lehnt die Zugangsdaten ab.",
       "test_request_failed": "Test nicht möglich. Bitte erneut versuchen."
     }
+  },
+  "leaveGuard": {
+    "title": "Seite verlassen?",
+    "body": "Die Eingaben sind nicht gespeichert oder wurden abgelehnt und gehen verloren.",
+    "stay": "Hier bleiben",
+    "discard": "Verlassen"
   }
 }

@@ -7140,7 +7140,17 @@
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -7159,7 +7169,17 @@
       },
       "patch": {
         "operationId": "FinanceController_updateSettings",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -12046,6 +12066,85 @@
           }
         },
         "summary": "Read workshop KPIs for a site and date range",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
+    "/api/reports/workshop-kpis/mechanics": {
+      "get": {
+        "operationId": "WorkshopKpiReportsController_getWorkshopKpisByMechanic",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "mechanic",
+              "type": "string",
+              "enum": [
+                "mechanic",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read workshop KPIs including per-employee rows",
         "tags": [
           "Workshop reports"
         ]
@@ -40926,6 +41025,21 @@
           "orderedIds"
         ]
       },
+      "FinanceLegalEntityOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "FinanceSettingsResponseDto": {
         "type": "object",
         "properties": {
@@ -40934,6 +41048,18 @@
           },
           "fiscal_year_start_month": {
             "type": "number"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Legal entity whose invoice number series and lock date this response carries."
+          },
+          "legal_entities": {
+            "description": "Active legal entities to pick from; the picker is shown for two or more.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinanceLegalEntityOptionDto"
+            }
           },
           "lock_date": {
             "type": "string",
@@ -40985,6 +41111,8 @@
         "required": [
           "id",
           "fiscal_year_start_month",
+          "legal_entity_id",
+          "legal_entities",
           "next_invoice_number",
           "invoice_prefix",
           "next_sales_order_number",
@@ -61314,6 +61442,18 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "reassignedOrderIds": {
+            "description": "Update with reassignOpenOrdersTo: ids of the open orders taken from this employee.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restoredOrderCount": {
+            "type": "number",
+            "description": "Update with restoreOrderIds: number of orders given back to this employee."
           }
         },
         "required": [
@@ -61487,6 +61627,20 @@
             "format": "uuid",
             "nullable": true,
             "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
+          },
+          "restoreOrderIds": {
+            "description": "Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "restoreFromMechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Mechanic the orders were handed to on deactivation (null: they were left unassigned)."
           },
           "sortOrder": {
             "type": "number",
@@ -63927,6 +64081,28 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingDeviationDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "Count line the posting books a difference for."
+          },
+          "difference": {
+            "type": "string",
+            "description": "Difference that is booked (negative = shortage)."
+          },
+          "value": {
+            "type": "string",
+            "description": "Value of the difference at the booking cost."
+          }
+        },
+        "required": [
+          "lineId",
+          "difference",
+          "value"
+        ]
+      },
       "InventoryCountPostingPreviewDto": {
         "type": "object",
         "properties": {
@@ -63945,13 +64121,41 @@
           "movementsSinceEffectiveDate": {
             "type": "number",
             "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
+          },
+          "surplusCount": {
+            "type": "number",
+            "description": "Lines with a surplus (counted above on-hand)."
+          },
+          "surplusValue": {
+            "type": "string",
+            "description": "Value of all surpluses (positive)."
+          },
+          "shortageCount": {
+            "type": "number",
+            "description": "Lines with a shortage (counted below on-hand)."
+          },
+          "shortageValue": {
+            "type": "string",
+            "description": "Value of all shortages (negative)."
+          },
+          "topDeviations": {
+            "description": "Up to five lines with the largest absolute value.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingDeviationDto"
+            }
           }
         },
         "required": [
           "positionCount",
           "totalValue",
           "effectiveDate",
-          "movementsSinceEffectiveDate"
+          "movementsSinceEffectiveDate",
+          "surplusCount",
+          "surplusValue",
+          "shortageCount",
+          "shortageValue",
+          "topDeviations"
         ]
       },
       "CancelInventoryCountDto": {

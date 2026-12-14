@@ -76,7 +76,7 @@ async function mockApi(page: Page, report: unknown = matrixReport()) {
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE] }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) => {
     const period = new URL(route.request().url()).searchParams.get('period')
     return route.fulfill({ json: period === 'week' || period === 'month' ? report : seeded.report })
   })

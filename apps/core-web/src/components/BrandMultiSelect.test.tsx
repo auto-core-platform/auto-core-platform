@@ -4,14 +4,27 @@ import { BrandMultiSelect } from './BrandMultiSelect'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import deSettings from '../../../../locales/de/settings.json'
 import enSettings from '../../../../locales/en/settings.json'
+import { accessForRole } from '@/access/test-access'
 import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 
 const useBrandsMock = vi.hoisted(() => vi.fn())
 vi.mock('@/api/brands', () => ({ useBrands: useBrandsMock }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 
 describe('BrandMultiSelect (settings namespace not preloaded by the route)', () => {
   beforeEach(() => {
+    roleMock.role = 'ADMIN'
     stripLazyNamespacesForTest()
+  })
+
+  it('AUT-1826: ACCOUNTING (no brand.read) loads no brands and gets a disabled picker', () => {
+    roleMock.role = 'ACCOUNTING'
+    useBrandsMock.mockReturnValue({ data: undefined, isLoading: false })
+    render(<BrandMultiSelect value={[]} onChange={vi.fn()} />)
+
+    expect(useBrandsMock).toHaveBeenLastCalledWith(undefined, { enabled: false })
+    expect(screen.getByRole('combobox')).toHaveClass('pointer-events-none')
   })
 
   afterEach(async () => {

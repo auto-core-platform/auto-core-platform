@@ -121,10 +121,10 @@ export function KpiDelta({ metric, diff }: { metric: KpiDeltaMetric; diff: numbe
 }
 
 /** Comparison mode plus the second report query for the comparison range (off by default when the range is invalid). */
-export function useKpiComparison(filters: { siteId: string; from: string; to: string; groupBy: 'mechanic' | 'week' | 'month' }) {
+export function useKpiComparison(filters: { siteId: string; from: string; to: string; groupBy: 'mechanic' | 'week' | 'month' }, mechanicDetail: boolean) {
   const [compare, setCompare] = useState<KpiCompareMode>('previous')
   const range = compareRange(compare, filters.from, filters.to)
-  const query = useWorkshopKpiReport({ ...filters, from: range?.from ?? '', to: range?.to ?? '' }, range != null)
+  const query = useWorkshopKpiReport({ ...filters, from: range?.from ?? '', to: range?.to ?? '' }, range != null, { mechanicDetail })
   return {
     compare,
     setCompare,

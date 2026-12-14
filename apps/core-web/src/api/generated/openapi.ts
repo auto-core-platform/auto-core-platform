@@ -3604,6 +3604,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/workshop-kpis/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read workshop KPIs including per-employee rows */
+        get: operations["WorkshopKpiReportsController_getWorkshopKpisByMechanic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/mechanic-findings": {
         parameters: {
             query?: never;
@@ -12452,9 +12469,17 @@ export interface components {
             entity: components["schemas"]["CustomFieldEntity"];
             orderedIds: string[];
         };
+        FinanceLegalEntityOptionDto: {
+            id: string;
+            name: string;
+        };
         FinanceSettingsResponseDto: {
             id: string;
             fiscal_year_start_month: number;
+            /** @description Legal entity whose invoice number series and lock date this response carries. */
+            legal_entity_id: string | null;
+            /** @description Active legal entities to pick from; the picker is shown for two or more. */
+            legal_entities: components["schemas"]["FinanceLegalEntityOptionDto"][];
             lock_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
@@ -18376,6 +18401,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Update with reassignOpenOrdersTo: ids of the open orders taken from this employee. */
+            reassignedOrderIds?: string[];
+            /** @description Update with restoreOrderIds: number of orders given back to this employee. */
+            restoredOrderCount?: number;
         };
         EmployeesListMetaDto: {
             total: number;
@@ -18427,6 +18456,13 @@ export interface components {
              * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
              */
             reassignOpenOrdersTo?: string | null;
+            /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
+            restoreOrderIds?: string[];
+            /**
+             * Format: uuid
+             * @description Mechanic the orders were handed to on deactivation (null: they were left unassigned).
+             */
+            restoreFromMechanicId?: string | null;
             sortOrder?: number;
             /**
              * Format: uuid
@@ -19222,6 +19258,14 @@ export interface components {
             /** @description Count lines to count again. */
             lineIds: string[];
         };
+        InventoryCountPostingDeviationDto: {
+            /** @description Count line the posting books a difference for. */
+            lineId: string;
+            /** @description Difference that is booked (negative = shortage). */
+            difference: string;
+            /** @description Value of the difference at the booking cost. */
+            value: string;
+        };
         InventoryCountPostingPreviewDto: {
             /** @description Lines posting would book an adjustment for. */
             positionCount: number;
@@ -19231,6 +19275,16 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+            /** @description Lines with a surplus (counted above on-hand). */
+            surplusCount: number;
+            /** @description Value of all surpluses (positive). */
+            surplusValue: string;
+            /** @description Lines with a shortage (counted below on-hand). */
+            shortageCount: number;
+            /** @description Value of all shortages (negative). */
+            shortageValue: string;
+            /** @description Up to five lines with the largest absolute value. */
+            topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };
         CancelInventoryCountDto: {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */
@@ -26460,7 +26514,10 @@ export interface operations {
     };
     FinanceController_getSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26479,7 +26536,10 @@ export interface operations {
     };
     FinanceController_updateSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -29141,6 +29201,32 @@ export interface operations {
         };
     };
     WorkshopKpiReportsController_getWorkshopKpis: {
+        parameters: {
+            query: {
+                from: string;
+                groupBy?: "mechanic" | "week" | "month";
+                /** @description With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping. */
+                period?: "range" | "week" | "month";
+                siteId: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiReportsController_getWorkshopKpisByMechanic: {
         parameters: {
             query: {
                 from: string;

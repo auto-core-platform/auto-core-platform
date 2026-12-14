@@ -95,8 +95,8 @@ const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO'
 const STOCK_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/reports']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
-/** `/vendors` follows `vendor.read`: ACCOUNTING and TECH do not hold it (AUT-1827). */
-const VENDOR_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+/** `/vendors` follows `vendor.read`: ACCOUNTING holds it (AUT-1826), TECH does not (AUT-1827). */
+const VENDOR_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 
 /** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
 const WORKSHOP_BOARD_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']

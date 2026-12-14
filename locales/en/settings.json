@@ -124,6 +124,11 @@
       "fiscal": "Fiscal control",
       "accountingExport": "Accounting export"
     },
+    "legalEntity": {
+      "label": "Legal entity",
+      "infoAria": "Hint on the legal entity",
+      "info": "Prefix, next number and lock date apply per legal entity."
+    },
     "fiscal": {
       "title": "Fiscal Control",
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
@@ -2939,5 +2944,11 @@
       "provider_rejected": "Google rejects the credentials.",
       "test_request_failed": "Test failed. Please try again."
     }
+  },
+  "leaveGuard": {
+    "title": "Leave this page?",
+    "body": "Your input is not saved or was rejected and will be lost.",
+    "stay": "Stay",
+    "discard": "Leave"
   }
 }

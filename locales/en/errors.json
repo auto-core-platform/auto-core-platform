@@ -435,6 +435,7 @@
     "INVOICE_NOT_DRAFT": "Discounts can only be updated on DRAFT invoices.",
     "INVOICE_PAYMENT_TERMS_MISSING": "No payment term is set for the customer or the business. Please add a payment term.",
     "INVOICE_PREFIX_INVALID": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
+    "INVOICE_PREFIX_IN_USE": "Another legal entity already uses this prefix. Choose a different one.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "The source changed while posting. Reload and try again.",
     "INVOICE_TOTAL_NEGATIVE": "An invoice total cannot be negative. Use a credit note for corrections.",
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Workshop invoice drafts are changed in the workshop invoice flow.",

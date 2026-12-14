@@ -17,13 +17,14 @@ import errorsDe from '../../../../../locales/de/errors.json'
 import VendorList from './VendorList'
 
 let withoutPurchaseOrder = false
+let asAccounting = false
 const vendorOnlyAccess = () =>
   toAccess({
     permissions: ROLE_PERMISSIONS.ADMIN.filter((permission) => permission !== 'purchase.order.create'),
     uiProfile: 'STANDARD',
     permissionsVersion: 'test-vendor-only',
   })
-vi.mock('@/access/use-access', () => ({ useAccess: () => (withoutPurchaseOrder ? vendorOnlyAccess() : accessForRole('ADMIN')) }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => (asAccounting ? accessForRole('ACCOUNTING') : withoutPurchaseOrder ? vendorOnlyAccess() : accessForRole('ADMIN')) }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -88,6 +89,7 @@ const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1
 
 beforeEach(() => {
   withoutPurchaseOrder = false
+  asAccounting = false
   vendors = []
   posts = []
   listGate = null
@@ -170,6 +172,15 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { label: string }; cancel?: unknown }]
     expect(options.action.label).toBe(deCommon.actions.open)
     expect(options.cancel).toBeUndefined()
+  })
+
+  it('AUT-1826: loads no brands for ACCOUNTING (no brand.read) and offers no create button', async () => {
+    asAccounting = true
+    vendors = [{ id: 'vendor-1', name: 'Nordteile', email: 'nord@example.test', account_number: 'K1', supportedBrands: [], createdAt: '2026-11-08T00:00:00.000Z', updatedAt: '2026-11-08T00:00:00.000Z' }]
+    renderList()
+    expect(await screen.findByText('Nordteile')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: copy.list.create })).toBeNull()
+    expect(vi.mocked(fetchWithAuth).mock.calls.some(([url]) => String(url).startsWith('/api/brands'))).toBe(false)
   })
 
   it('creates a vendor with the name only and sends no email or creditor number', async () => {

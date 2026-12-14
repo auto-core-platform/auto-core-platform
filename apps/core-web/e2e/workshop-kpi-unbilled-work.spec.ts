@@ -31,7 +31,7 @@ async function mockApi(page: Page, unbilledWork: { order_count: number; labor_ho
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/capped-count'), (route) => route.fulfill({ json: e2eCappedCountBody(0) }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), (route) => route.fulfill({ json: e2eCursorPageBody([]) }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE, OTHER_SITE] }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) => {
     const q = new URL(route.request().url()).searchParams
     return route.fulfill({
       json: {

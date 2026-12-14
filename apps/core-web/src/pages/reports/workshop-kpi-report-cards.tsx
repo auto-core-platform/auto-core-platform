@@ -39,6 +39,7 @@ export function KpiFilters({
   from,
   to,
   groupBy,
+  canGroupByMechanic,
   period,
   compare,
   onSiteChange,
@@ -53,6 +54,7 @@ export function KpiFilters({
   from: string
   to: string
   groupBy: KpiGroupBy
+  canGroupByMechanic: boolean
   period: KpiPeriodMode
   compare: KpiCompareMode
   onSiteChange: (id: string) => void
@@ -94,7 +96,7 @@ export function KpiFilters({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="mechanic">{t('workshopKpi.groupByOptions.mechanic')}</SelectItem>
+            {canGroupByMechanic && <SelectItem value="mechanic">{t('workshopKpi.groupByOptions.mechanic')}</SelectItem>}
             <SelectItem value="week">{t('workshopKpi.groupByOptions.week')}</SelectItem>
             <SelectItem value="month">{t('workshopKpi.groupByOptions.month')}</SelectItem>
           </SelectContent>
