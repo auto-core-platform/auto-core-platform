@@ -23,7 +23,7 @@ export function AuditIntegrityStatus({ timezone }: { timezone: string }) {
       data-status={isLoading ? 'loading' : isError ? 'error' : data?.status}
       className={cn(
         'flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-sm',
-        broken ? 'border-destructive/40 bg-destructive/5 text-destructive' : 'border-border bg-muted/30 text-foreground',
+        broken ? 'border-destructive text-destructive' : 'border-border bg-muted/30 text-foreground',
       )}
     >
       {broken ? <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden /> : <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden />}
@@ -38,7 +38,7 @@ export function AuditIntegrityStatus({ timezone }: { timezone: string }) {
       <span className="text-xs text-muted-foreground">
         {t('auditLogs.integrity.retention', { years: data?.retentionYears ?? 7 })}
       </span>
-      <InfoHint label={t('auditLogs.integrity.hintLabel')}>{t('auditLogs.integrity.hint')}</InfoHint>
+      <InfoHint label={t('auditLogs.integrity.hintLabel')}>{t('auditLogs.integrity.info')}</InfoHint>
     </section>
   )
 }

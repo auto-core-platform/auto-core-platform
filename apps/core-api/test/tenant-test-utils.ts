@@ -510,9 +510,11 @@ export async function deleteAuditLogsForTest(
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
-    await tx.auditLog.deleteMany({
-      where: tenantId ? { tenant_id: tenantId } : {},
-    });
+    if (tenantId) {
+      await tx.$executeRaw`DELETE FROM audit_logs WHERE tenant_id = ${tenantId}`;
+    } else {
+      await tx.$executeRaw`DELETE FROM audit_logs`;
+    }
   });
 }
 
