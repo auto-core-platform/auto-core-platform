@@ -9,7 +9,6 @@ import {
   usePunchEmployeeClock,
 } from '@/api/hr'
 import type { components } from '@/api/generated/openapi'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -20,8 +19,9 @@ import {
 } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
+import { AttendanceShiftForm } from './AttendanceShiftForm'
+import { EntryNotices, useEntryNotices } from './AttendanceEntryExtras'
 import { isDraftComplete, isOccurredAtInFuture, todayInZone, toLocalParts, toOccurredAt, type AttendanceEntryDraft } from './attendance-entry-form'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
@@ -31,15 +31,21 @@ const EVENT_TYPES: readonly AttendanceEventType[] = ['CLOCK_IN', 'PAUSE', 'DOCTO
 export type AttendanceEntryTarget =
   | { mode: 'add'; employeeId: string; day: string }
   | { mode: 'correct'; event: AttendanceEvent }
-  | { mode: 'cancel'; event: AttendanceEvent }
+  | { mode: 'cancel'; event: AttendanceEvent; partner?: AttendanceEvent | null }
+  | { mode: 'shift'; employeeId: string; day: string }
+
+type EntryFormTarget = Exclude<AttendanceEntryTarget, { mode: 'shift' }>
 
 type AttendanceEntryDialogProps = {
   target: AttendanceEntryTarget | null
   timezone: string
+  /** Entries of the shown day, to find a replacement row after "already corrected". */
+  dayEvents?: readonly AttendanceEvent[]
+  onRetarget?: (target: AttendanceEntryTarget) => void
   onClose: () => void
 }
 
-function initialDraft(target: AttendanceEntryTarget, timezone: string): AttendanceEntryDraft {
+function initialDraft(target: EntryFormTarget, timezone: string): AttendanceEntryDraft {
   if (target.mode === 'add') return { type: 'CLOCK_OUT', date: target.day, time: '', reason: '' }
   const { date, time } = toLocalParts(target.event.occurredAt, timezone)
   return { type: target.event.type, date, time, reason: '' }
@@ -49,11 +55,15 @@ function initialDraft(target: AttendanceEntryTarget, timezone: string): Attendan
  * One dialog for the three manager actions on a time record: add a missing entry with time and note, correct an
  * entry (saved as a new linked entry) or cancel it with a reason. Originals stay in the history.
  */
-export function AttendanceEntryDialog({ target, timezone, onClose }: AttendanceEntryDialogProps) {
+export function AttendanceEntryDialog({ target, timezone, dayEvents = [], onRetarget, onClose }: AttendanceEntryDialogProps) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='sm:max-w-md' data-testid='attendance-entry-dialog' aria-describedby={undefined}>
-        {target ? <EntryForm target={target} timezone={timezone} onClose={onClose} /> : null}
+        {target?.mode === 'shift' ? (
+          <AttendanceShiftForm employeeId={target.employeeId} day={target.day} timezone={timezone} onClose={onClose} />
+        ) : target ? (
+          <EntryForm key={`${target.mode}-${'event' in target ? target.event.id : 'new'}`} target={target} timezone={timezone} dayEvents={dayEvents} onRetarget={onRetarget} onClose={onClose} />
+        ) : null}
       </DialogContent>
     </Dialog>
   )
@@ -103,20 +113,20 @@ type EntryMutations = {
   correct: ReturnType<typeof useCorrectAttendanceEvent>
   cancel: ReturnType<typeof useCancelAttendanceEvent>
 }
-type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string }
+type EntryValues = { type: AttendanceEventType; occurredAt: string | undefined; reason: string; withPartner: boolean; partnerEventId?: string }
 type EntryOptions = { onSuccess: () => void; onError: (failure: unknown) => void }
 
-function dispatchEntry(m: EntryMutations, target: AttendanceEntryTarget, v: EntryValues, options: EntryOptions) {
+function dispatchEntry(m: EntryMutations, target: EntryFormTarget, v: EntryValues, options: EntryOptions) {
   if (target.mode === 'add') {
     m.punch.mutate({ employeeId: target.employeeId, type: v.type, occurredAt: v.occurredAt, note: v.reason }, options)
   } else if (target.mode === 'correct') {
     m.correct.mutate({ eventId: target.event.id, payload: { type: v.type, occurredAt: v.occurredAt, reason: v.reason } }, options)
   } else {
-    m.cancel.mutate({ eventId: target.event.id, payload: { reason: v.reason } }, options)
+    m.cancel.mutate({ eventId: target.event.id, payload: { reason: v.reason, withPartner: v.withPartner || undefined, partnerEventId: v.withPartner ? v.partnerEventId : undefined } }, options)
   }
 }
 
-function EntryFooter({ mode, disabled, onClose }: { mode: AttendanceEntryTarget['mode']; disabled: boolean; onClose: () => void }) {
+function EntryFooter({ mode, disabled, onClose }: { mode: EntryFormTarget['mode']; disabled: boolean; onClose: () => void }) {
   const { t } = useTranslation('hr')
   return (
     <DialogFooter className='gap-2 max-sm:flex-col-reverse'>
@@ -128,10 +138,10 @@ function EntryFooter({ mode, disabled, onClose }: { mode: AttendanceEntryTarget[
   )
 }
 
-function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarget; timezone: string; onClose: () => void }) {
+function EntryForm({ target, timezone, dayEvents, onRetarget, onClose }: { target: EntryFormTarget; timezone: string; dayEvents: readonly AttendanceEvent[]; onRetarget?: (target: AttendanceEntryTarget) => void; onClose: () => void }) {
   const { t } = useTranslation('hr')
   const [draft, setDraft] = useState(() => initialDraft(target, timezone))
-  const [error, setError] = useState<string | null>(null)
+  const notices = useEntryNotices(target, dayEvents)
   const punch = usePunchEmployeeClock()
   const correct = useCorrectAttendanceEvent()
   const cancel = useCancelAttendanceEvent()
@@ -150,11 +160,11 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
         toast.success(t(`clock.entry.${target.mode}.success`))
         onClose()
       },
-      onError: (failure: unknown) => setError(getErrorMessage(failure, t('clock.entry.failed'))),
+      onError: notices.fail,
     }
     const reason = draft.reason.trim()
-    setError(null)
-    dispatchEntry({ punch, correct, cancel }, target, { type: draft.type as AttendanceEventType, occurredAt, reason }, options)
+    notices.clear()
+    dispatchEntry({ punch, correct, cancel }, target, { type: draft.type as AttendanceEventType, occurredAt, reason, withPartner: notices.withPartner, partnerEventId: target.mode === 'cancel' ? target.partner?.id : undefined }, options)
   }
 
   return (
@@ -172,11 +182,7 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
         <Input id='entry-reason' className='min-h-11' value={draft.reason} onChange={(event) => patch({ reason: event.target.value })} />
       </div>
 
-      {error ? (
-        <Alert variant='destructive' role='alert'>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      <EntryNotices {...notices.noticeProps} timezone={timezone} onRetarget={onRetarget} />
 
       <EntryFooter mode={target.mode} disabled={pending || timeInFuture || dateInFuture || !isDraftComplete(draft, withTime)} onClose={onClose} />
     </form>

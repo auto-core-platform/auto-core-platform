@@ -417,6 +417,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
+  'ATTENDANCE_EVENT_ALREADY_CORRECTED',
+  'ATTENDANCE_CANCEL_BREAKS_SEQUENCE',
+  'ATTENDANCE_PARTNER_MISMATCH',
+  'ATTENDANCE_SHIFT_INVALID',
+  'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
   'VEHICLE_VIN_DUPLICATE',
@@ -1088,6 +1093,18 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
+  // AUT-2399: the entry that does not fit the sequence (id, type, local time) and the row that replaced a corrected one.
+  ATTENDANCE_SEQUENCE_INVALID: [
+    'conflictingEventId',
+    'conflictingType',
+    'conflictingAt',
+  ],
+  ATTENDANCE_CANCEL_BREAKS_SEQUENCE: [
+    'conflictingEventId',
+    'conflictingType',
+    'conflictingAt',
+  ],
+  ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
