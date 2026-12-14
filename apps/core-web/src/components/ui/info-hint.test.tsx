@@ -23,6 +23,15 @@ describe('InfoHint', () => {
     expect(trigger.className).toContain('sm:m-0')
   })
 
+  it('keeps a 44px target on coarse pointers at and above sm (tablet touch, AUT-2288)', () => {
+    renderHint()
+    const trigger = screen.getByRole('button', { name: 'More info' })
+
+    expect(trigger.className).toContain('sm:pointer-coarse:min-h-11')
+    expect(trigger.className).toContain('sm:pointer-coarse:min-w-11')
+    expect(trigger.className).toContain('sm:pointer-coarse:-m-3.5')
+  })
+
   it('opens on click, closes on Escape and returns focus to the trigger', async () => {
     renderHint()
     const trigger = screen.getByRole('button', { name: 'More info' })
