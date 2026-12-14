@@ -2082,6 +2082,24 @@ describe('Loaner vehicles (e2e)', () => {
     expect(stored.status).toBe('RESERVED');
   });
 
+  it.each([
+    ['advisor', 201],
+    ['sales', 201],
+    ['mechanic', 403],
+  ] as const)('no-show as %s answers %i (AUT-2350)', async (who, status) => {
+    const created = await createReservedBooking();
+    setLoanerNowForTests(new Date('2026-10-10T08:00:01.000Z'));
+    const token = {
+      advisor: advisorToken,
+      sales: salesToken,
+      mechanic: mechanicToken,
+    }[who];
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.id}/no-show`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(status);
+  });
+
   it('marks a reserved booking as no-show', async () => {
     const created = await createReservedBooking();
     setLoanerNowForTests(new Date('2026-10-10T08:00:01.000Z'));

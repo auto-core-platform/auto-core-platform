@@ -1363,10 +1363,16 @@ describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)'
     });
   });
 
-  it('keeps the closed-booking error for bookings that are no longer reserved', async () => {
-    const { svc } = setup('CANCELLED');
-    await expect(svc.markNoShow('b1')).rejects.toMatchObject({
-      response: { code: 'LOANER_ALREADY_RETURNED' },
-    });
-  });
+  it.each([
+    ['CANCELLED', 'LOANER_ALREADY_RETURNED'],
+    ['HANDED_OVER', 'LOANER_INVALID_HANDOVER_STATE'],
+  ] as const)(
+    'keeps the state error for a %s booking instead of the too-early code',
+    async (status, code) => {
+      const { svc } = setup(status);
+      await expect(svc.markNoShow('b1')).rejects.toMatchObject({
+        response: { code },
+      });
+    },
+  );
 });

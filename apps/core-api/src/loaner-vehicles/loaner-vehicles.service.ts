@@ -827,7 +827,12 @@ export class LoanerVehiclesService {
         ) {
           throw loanerAlreadyReturnedException();
         }
-        throw loanerNoShowTooEarlyException();
+        if (existing.status === LoanerBookingStatus.RESERVED) {
+          throw loanerNoShowTooEarlyException();
+        }
+        throw loanerInvalidHandoverStateException(
+          'Only reserved bookings can be marked as no-show.',
+        );
       }
 
       const booking = await tx.loanerBooking.findFirstOrThrow({
