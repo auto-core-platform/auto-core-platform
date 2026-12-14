@@ -35,7 +35,11 @@ type Referenced = {
   invoice_number: string | null;
   total_gross: Prisma.Decimal;
   credit_notes: { total_gross: Prisma.Decimal; credit_number: string | null }[];
-  payments: { status: PaymentStatus; amount: Prisma.Decimal }[];
+  payments: {
+    status: PaymentStatus;
+    amount: Prisma.Decimal;
+    bank_transaction_id: string | null;
+  }[];
 };
 
 type Reason = BankReferencedInvoiceDto['reason'];
@@ -75,11 +79,16 @@ function blockedReason(
 
 function referenceReason(
   invoice: Referenced,
-  transfer: Pick<BankTransaction, 'legal_entity_id'>,
+  transfer: Pick<BankTransaction, 'id' | 'legal_entity_id'>,
 ): Reason | null {
   const blocked = blockedReason(invoice, transfer);
   if (blocked || isStillOpen(invoice)) return blocked;
-  return invoice.credit_notes.length > 0 ? 'CREDITED' : 'PAID';
+  if (invoice.credit_notes.length > 0) return 'CREDITED';
+  // Paid by this very transfer (partial allocation): not an overpayment.
+  const paidByTransfer = invoice.payments.some(
+    ({ bank_transaction_id }) => bank_transaction_id === transfer.id,
+  );
+  return paidByTransfer ? null : 'PAID';
 }
 
 /** Invoice numbers named in the reference that cannot be allocated, with the reason. */
@@ -125,7 +134,7 @@ export async function loadReferencedInvoices(
           },
         },
         orderBy: { id: 'asc' },
-        select: { status: true, amount: true },
+        select: { status: true, amount: true, bank_transaction_id: true },
       },
     },
   });
