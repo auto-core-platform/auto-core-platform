@@ -98,7 +98,7 @@ for (const { width, height } of VIEWPORTS) {
       await expect(confirm).toBeDisabled();
       await expect(dialog.getByTestId("disabled-reason")).toHaveText(D.warehouseRequired);
       await expect(dialog.getByText("→ Lager")).toHaveCount(0);
-      await expect(dialog.locator("thead").getByText(D.takeRest, { exact: true }).filter({ visible: true })).toHaveCount(width < 640 ? 0 : 1);
+      await expect(dialog.locator("thead").getByText(D.takeRest, { exact: true }).filter({ visible: true })).toHaveCount(1);
       await confirm.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-receive-no-warehouse-disabled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });

@@ -477,8 +477,9 @@ test.describe('Reifenlager', () => {
     }
     await odometer.fill('45.3')
     await expect(dialog.getByText(DE_INVENTORY.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
-    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
-    await expect(dialog).toBeVisible()
+    // AUT-2480: the invalid km keeps the save disabled and the reason stays visible under the button.
+    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toBeVisible()
     expect(bodies).toHaveLength(0)
     await testInfo.attach('aut-2311-einlagern-odometer-invalid-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await odometer.fill('45.300')

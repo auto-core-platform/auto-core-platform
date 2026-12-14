@@ -62,7 +62,7 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
     await dialog.getByLabel(oi.city, { exact: true }).fill('Wien')
     const create = dialog.getByRole('button', { name: oi.createOrder })
     await expect(create).toBeDisabled()
-    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.names)
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.blocked.customerFields.replace('{{fields}}', oi.lastName))
     await expect(create).not.toHaveAttribute('title')
     await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
     await testInfo.attach(`quick-intake-last-name-missing-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
