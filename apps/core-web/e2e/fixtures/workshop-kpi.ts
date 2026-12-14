@@ -40,12 +40,15 @@ const FLOW_URL = /\/api\/(reports\/workshop-kpis|me\/sites)/
 /** Collects page errors and failed or >=400 requests of the KPI/site endpoints (and console errors that are not network noise). */
 export function collectBrowserErrors(page: Page): string[] {
   const errors: string[] = []
+  const isNetworkNoise = (text: string) => text.startsWith('Failed to load resource')
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+    const text = message.text()
+    if (message.type() === 'error' && !isNetworkNoise(text)) errors.push(`console: ${text}`)
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('requestfailed', (request) => {
-    if (FLOW_URL.test(request.url())) errors.push(`requestfailed: ${request.url()}`)
+    const url = request.url()
+    if (FLOW_URL.test(url)) errors.push(`requestfailed: ${url}`)
   })
   page.on('response', (response) => {
     if (response.status() >= 400 && FLOW_URL.test(response.url())) errors.push(`${response.status()}: ${response.url()}`)

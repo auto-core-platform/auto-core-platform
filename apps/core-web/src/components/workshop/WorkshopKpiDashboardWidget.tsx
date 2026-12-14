@@ -17,6 +17,13 @@ import { kpiComparisonRanges } from '@/components/workshop/workshop-kpi-ranges'
 import { workshopKpiReportPath } from '@/pages/reports/workshop-kpi-url'
 import { KpiTargetBadge, KpiTargetMissingHint, targetValues, type KpiTargetValues } from '@/pages/reports/workshop-kpi-targets'
 
+/** "Stand: bis gestern (05.12.)" from the 2nd on; on the 1st the running day's cutoff time from the API. */
+function useKpiAsOfLabel(ranges: ReturnType<typeof kpiComparisonRanges>, effectiveAt: string | undefined) {
+  const { t } = useTranslation('workshop')
+  if (ranges.throughYesterday) return t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
+  return effectiveAt ? t('kpi.asOfToday', { time: effectiveAt.slice(11) }) : null
+}
+
 function percentage(value: string | null | undefined) {
   return value == null ? '—' : formatPercent(Number(value))
 }
@@ -176,12 +183,7 @@ export function WorkshopKpiDashboardWidget() {
   const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
   const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
-  const cutoffTime = current.data?.meta?.effective_at?.slice(11)
-  const asOfLabel = ranges.throughYesterday
-    ? t('kpi.asOfYesterday', { date: `${ranges.asOf.slice(8)}.${ranges.asOf.slice(5, 7)}.` })
-    : cutoffTime
-      ? t('kpi.asOfToday', { time: cutoffTime })
-      : null
+  const asOfLabel = useKpiAsOfLabel(ranges, current.data?.meta?.effective_at)
 
   const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
