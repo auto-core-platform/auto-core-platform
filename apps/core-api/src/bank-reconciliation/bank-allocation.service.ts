@@ -105,18 +105,20 @@ function invoiceRevision(invoice: BankInvoice, excludePayment?: string) {
 async function assertInvoicePeriodsOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  legalEntityId: string,
   invoices: readonly BankInvoice[],
 ) {
   let earliest: Date | undefined;
   for (const { date } of invoices) {
     if (!earliest || date < earliest) earliest = date;
   }
-  // The cutoff is tenant-wide, so the earliest invoice covers the entire split.
+  // The cutoff is per legal entity and all invoices of a transfer share it, so the earliest covers the split.
   if (earliest) {
     await lockFinanceSettingsAndAssertOpen(
       tx,
       tenantId,
       new Date(earliest.toISOString().slice(0, 10)),
+      legalEntityId,
     );
   }
 }
@@ -297,7 +299,12 @@ export class BankAllocationService {
       ids: command.allocations.map(({ invoiceId }) => invoiceId),
     });
     const plan = buildAllocationPlan(context, command, invoices);
-    await assertInvoicePeriodsOpen(tx, access.tenantId, invoices);
+    await assertInvoicePeriodsOpen(
+      tx,
+      access.tenantId,
+      transfer.legal_entity_id,
+      invoices,
+    );
     const evidence = await invoiceMatchEvidence(
       tx,
       {
@@ -369,7 +376,7 @@ export class BankAllocationService {
   }
 
   private async reverse(context: ActionContext, allocationId?: string) {
-    const { tx, payments, access } = context;
+    const { tx, payments, access, transfer } = context;
     if (!payments.length) throw bankMatchConflict();
     const latest = Math.max(
       ...payments.map((payment) => payment.bank_confirm_version ?? 0),
@@ -389,7 +396,12 @@ export class BankAllocationService {
       ids: selected.map(({ invoice_id }) => invoice_id),
     });
     assertAllBankInvoices(invoices.length, selected.length);
-    await assertInvoicePeriodsOpen(tx, access.tenantId, invoices);
+    await assertInvoicePeriodsOpen(
+      tx,
+      access.tenantId,
+      transfer.legal_entity_id,
+      invoices,
+    );
     const invoicesById = new Map(
       invoices.map((invoice) => [invoice.id, invoice]),
     );

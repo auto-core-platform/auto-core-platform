@@ -489,6 +489,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
   'INVOICE_PREFIX_INVALID',
+  'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',

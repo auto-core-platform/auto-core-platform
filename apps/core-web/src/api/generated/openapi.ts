@@ -12292,9 +12292,17 @@ export interface components {
             entity: components["schemas"]["CustomFieldEntity"];
             orderedIds: string[];
         };
+        FinanceLegalEntityOptionDto: {
+            id: string;
+            name: string;
+        };
         FinanceSettingsResponseDto: {
             id: string;
             fiscal_year_start_month: number;
+            /** @description Legal entity whose invoice number series and lock date this response carries. */
+            legal_entity_id: string | null;
+            /** @description Active legal entities to pick from; the picker is shown for two or more. */
+            legal_entities: components["schemas"]["FinanceLegalEntityOptionDto"][];
             lock_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
@@ -26208,7 +26216,10 @@ export interface operations {
     };
     FinanceController_getSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26227,7 +26238,10 @@ export interface operations {
     };
     FinanceController_updateSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

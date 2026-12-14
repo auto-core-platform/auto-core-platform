@@ -10,6 +10,7 @@ const mockSettings: {
   id: string
   tenant_id: string
   fiscal_year_start_month: number
+  legal_entity_id: string | null
   lock_date: string | null
   invoice_prefix: string
   next_invoice_number: number
@@ -21,6 +22,7 @@ const mockSettings: {
   id: 'fs-1',
   tenant_id: 'tenant-1',
   fiscal_year_start_month: 1,
+  legal_entity_id: 'le-1',
   lock_date: '2025-12-31T00:00:00.000Z',
   invoice_prefix: 'RE-2026-',
   next_invoice_number: 1001,
@@ -30,15 +32,25 @@ const mockSettings: {
   next_workshop_order_number: 1,
 }
 
+// react-query hands out a stable `data` object until the cache changes; the form effect depends on it.
+let mockSettingsCache: { key: string; data: object } | null = null
+const mockUseFinanceSettings = vi.fn((legalEntityId?: string) => {
+  void legalEntityId
+  const key = JSON.stringify([mockSettings, mockLegalEntities])
+  if (mockSettingsCache?.key !== key) {
+    mockSettingsCache = { key, data: { ...mockSettings, legal_entities: mockLegalEntities } }
+  }
+  return { data: mockSettingsCache.data, isLoading: false }
+})
+const mockUseUpdateFinanceSettings = vi.fn((legalEntityId?: string) => {
+  void legalEntityId
+  return { mutateAsync: mockMutateAsync, isPending: false }
+})
+let mockLegalEntities: Array<{ id: string; name: string }> = []
+
 vi.mock('@/api/useFinance', () => ({
-  useFinanceSettings: () => ({
-    data: mockSettings,
-    isLoading: false,
-  }),
-  useUpdateFinanceSettings: () => ({
-    mutateAsync: mockMutateAsync,
-    isPending: false,
-  }),
+  useFinanceSettings: (legalEntityId?: string) => mockUseFinanceSettings(legalEntityId),
+  useUpdateFinanceSettings: (legalEntityId?: string) => mockUseUpdateFinanceSettings(legalEntityId),
 }))
 
 vi.mock('@/components/settings/inventory-count-four-eyes-settings', () => ({
@@ -275,5 +287,60 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
     render(<FinanceTabHarness canEdit={true} />)
 
     expect(screen.queryByRole('button', { name: deSettings.finance.fiscal.previousMonthEnd })).not.toBeInTheDocument()
+  })
+})
+
+describe('FinanceSettingsTab per legal entity (AUT-1651)', () => {
+  beforeEach(() => {
+    mockUseFinanceSettings.mockClear()
+    mockUseUpdateFinanceSettings.mockClear()
+    mockMutateAsync.mockReset()
+    mockMutateAsync.mockResolvedValue(mockSettings)
+    mockLegalEntities = []
+  })
+
+  afterEach(() => {
+    cleanup()
+    mockLegalEntities = []
+  })
+
+  it('hides the legal entity picker for a tenant with one legal entity', () => {
+    mockLegalEntities = [{ id: 'le-1', name: 'Verkauf GmbH' }]
+    render(<FinanceTabHarness canEdit={true} />)
+
+    expect(screen.queryByTestId('finance-legal-entity-select')).not.toBeInTheDocument()
+    expect(mockUseFinanceSettings).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('shows the picker with two legal entities, preselecting the entity of the loaded settings', () => {
+    mockLegalEntities = [
+      { id: 'le-1', name: 'Verkauf GmbH' },
+      { id: 'le-2', name: 'Werkstatt GmbH' },
+    ]
+    mockSettings.legal_entity_id = 'le-2'
+    render(<FinanceTabHarness canEdit={true} />)
+
+    expect(screen.getByTestId('finance-legal-entity-select')).toHaveTextContent('Werkstatt GmbH')
+    expect(screen.getByLabelText(deSettings.finance.legalEntity.label)).toBeInTheDocument()
+    mockSettings.legal_entity_id = 'le-1'
+  })
+
+  it('shows the API message at the prefix field when another legal entity uses it', async () => {
+    mockMutateAsync.mockRejectedValueOnce({
+      status: 409,
+      data: {
+        statusCode: 409,
+        code: 'INVOICE_PREFIX_IN_USE',
+        message: 'Another legal entity already uses this invoice prefix.',
+      },
+    })
+    render(<FinanceTabHarness canEdit={true} />)
+
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.prefix), { target: { value: 'RE2-{YYYY}-' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+
+    const alert = await screen.findByText(/nutzt bereits ein anderer Rechtsträger/)
+    expect(alert).toHaveAttribute('id', 'prefix-error')
+    expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveAttribute('aria-invalid', 'true')
   })
 })

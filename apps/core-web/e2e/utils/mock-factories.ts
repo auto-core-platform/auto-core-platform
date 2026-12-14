@@ -539,6 +539,7 @@ export const createMockLaborOperation = (
 type MockFinanceSettings = {
   id: number;
   fiscal_year_start_month: number;
+  legal_entity_id: string | null;
   lock_date: string | null;
   invoice_prefix: string;
   next_invoice_number: number;
@@ -549,6 +550,7 @@ export const createMockFinanceSettings = (
 ): MockFinanceSettings => ({
   id: 1,
   fiscal_year_start_month: 1,
+  legal_entity_id: null,
   lock_date: null,
   invoice_prefix: 'INV-',
   next_invoice_number: 1000,

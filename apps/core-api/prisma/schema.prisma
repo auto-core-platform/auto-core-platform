@@ -127,6 +127,7 @@ model Tenant {
   salesOrderItems                  SalesOrderItem[]
   invoices                         Invoice[]
   invoiceSequences                 InvoiceSequence[]
+  legalEntityFinanceSettings       LegalEntityFinanceSettings[]
   invoiceItems                     InvoiceItem[]
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
@@ -680,6 +681,7 @@ model LegalEntity {
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
   accountingProfile                LegalEntityAccountingProfile?
+  financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
@@ -4457,12 +4459,32 @@ model InvoiceSequence {
   id        String @id @default(uuid())
   tenant_id String
   tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  /// AUT-1651: one gap-free number series per legal entity.
+  legal_entity_id String
   year      Int
   current   Int    @default(0)
 
-  @@unique([tenant_id, year]) // tenant-scoped
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
   @@map("invoice_sequences")
+}
+
+/// AUT-1651: invoice number series and fiscal lock date per legal entity. finance_settings keeps the tenant-wide rest.
+model LegalEntityFinanceSettings {
+  id                  String      @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  invoice_prefix      String      @default("RE-{YYYY}-")
+  next_invoice_number Int         @default(1)
+  lock_date           DateTime?
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id]) // tenant-scoped
+  @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
+  @@index([tenant_id])
+  @@map("legal_entity_finance_settings")
 }
 
 model InvoiceItem {

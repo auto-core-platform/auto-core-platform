@@ -123,6 +123,11 @@
       "fiscal": "Fiskalsteuerung",
       "accountingExport": "Buchhaltungsexport"
     },
+    "legalEntity": {
+      "label": "Rechtsträger",
+      "infoAria": "Hinweis zum Rechtsträger",
+      "info": "Präfix, nächste Nummer und Sperrdatum gelten je Rechtsträger."
+    },
     "fiscal": {
       "title": "Fiskalsteuerung",
       "lockDate": "Sperrdatum",
