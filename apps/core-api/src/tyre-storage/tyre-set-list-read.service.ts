@@ -28,8 +28,13 @@ export class TyreSetListReadService {
       this.tenantContext,
       this.permissionResolver,
     );
-    return queryTyreSetsForList(this.prisma, tenantId, siteId, query, (row) =>
-      toTyreSetListRowDto(row, canReadCustomer),
+    return queryTyreSetsForList(
+      this.prisma,
+      tenantId,
+      siteId,
+      query,
+      (row) => toTyreSetListRowDto(row, canReadCustomer),
+      canReadCustomer,
     );
   }
 }

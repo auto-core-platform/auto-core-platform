@@ -15751,8 +15751,8 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED" | "PREPARATION";
-            dailyRateCents: number | null;
-            insuranceNote: string | null;
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
             active: boolean;
             prepareAfterReturn: boolean;
             /** Format: date-time */
@@ -15851,10 +15851,10 @@ export interface components {
             id: string;
             displayName: string;
             siteId: string;
-            dailyRateCents: number | null;
-            insuranceNote: string | null;
+            dailyRateCents?: number | null;
+            insuranceNote?: string | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
-            legalEntity: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
+            legalEntity?: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
         LoanerBookingWorkshopOrderSummaryDto: {
             id: string;
@@ -15865,7 +15865,7 @@ export interface components {
             id: string;
             loanerVehicleId: string;
             workshopOrderId: string | null;
-            customerId: string;
+            customerId?: string;
             /** Format: date-time */
             plannedFrom: string;
             /** Format: date-time */
@@ -15882,10 +15882,10 @@ export interface components {
             fuelIn: number | null;
             damageNotesOut: string | null;
             damageNotesIn: string | null;
-            driverLicenceChecked: boolean;
-            licenceCheckedById: string | null;
-            licenceCheckedByName: string | null;
-            notes: string | null;
+            driverLicenceChecked?: boolean;
+            licenceCheckedById?: string | null;
+            licenceCheckedByName?: string | null;
+            notes?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -20450,7 +20450,8 @@ export interface components {
             scheduledStartAt: string;
             bayName?: string | null;
             plate?: string | null;
-            customerName: string;
+            /** @description Omitted without customer.read. */
+            customerName?: string;
             tyreSetId: string;
             setLabel: string;
             season: components["schemas"]["TyreSeason"];

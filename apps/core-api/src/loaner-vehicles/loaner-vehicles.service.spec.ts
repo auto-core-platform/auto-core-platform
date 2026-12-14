@@ -1231,12 +1231,14 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
       vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
       loanerVehicle: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'lv-1',
-          vehicle_id: 'v-1',
-          active: true,
-          status: 'AVAILABLE',
-        }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({
+            id: 'lv-1',
+            vehicle_id: 'v-1',
+            active: true,
+            status: 'AVAILABLE',
+          }),
       },
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
     };

@@ -26,7 +26,7 @@ describe('tyre storage operation table', () => {
 
 describe('tyre prepare operation table (AUT-1137)', () => {
   it.each([
-    ['prepareList', 'tyre.set.read'],
+    ['prepareList', 'tyre.set.detail.read'],
     ['tickPreparation', 'tyre.set.inspect'],
     ['untickPreparation', 'tyre.set.inspect'],
   ])(
@@ -34,10 +34,9 @@ describe('tyre prepare operation table (AUT-1137)', () => {
     (handler, key) => {
       const entry = OPERATION_TABLE[`TyreStorageController.${handler}`];
       expect(entry).toMatchObject({ kind: 'protected', permissions: [key] });
+      // prepareList is @MechanicAccessible, so the matrix lists TECH (AUT-2493); customerName is projected away.
       expect(entry.kind === 'protected' ? entry.legacy : []).toEqual(
-        handler === 'prepareList'
-          ? expect.not.arrayContaining(['TECH'])
-          : expect.arrayContaining(['TECH']),
+        expect.arrayContaining(['TECH']),
       );
     },
   );

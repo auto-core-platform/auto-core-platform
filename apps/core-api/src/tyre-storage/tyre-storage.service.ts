@@ -43,7 +43,10 @@ import {
   withLatestMeasurement,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
-import { queryTyreSetsForList } from './tyre-set-list.read.js';
+import {
+  queryTyreSetsForList,
+  tyreSetCustomerSelect,
+} from './tyre-set-list.read.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
@@ -211,6 +214,7 @@ export class TyreStorageService {
       siteId,
       query,
       (row) => toTyreSetListRowDto(row, canReadCustomer),
+      canReadCustomer,
       settings ? feeOpenPeriod(settings, this.clock.now()) : null,
     );
     const latest = await loadLatestTyreMeasurements(
@@ -235,6 +239,7 @@ export class TyreStorageService {
     const windowEnd = new Date(asOf);
     windowEnd.setUTCDate(windowEnd.getUTCDate() + settings.due_for_swap_days);
 
+    const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.tyreSet.findMany({
       where: {
         tenant_id: tenantId,
@@ -246,14 +251,7 @@ export class TyreStorageService {
         },
       },
       include: {
-        customer: {
-          select: {
-            first_name: true,
-            last_name: true,
-            phone: true,
-            email: true,
-          },
-        },
+        customer: { select: tyreSetCustomerSelect(canReadCustomer) },
         vehicle: { select: { plate: true } },
         location: { select: { code: true } },
       },
@@ -276,7 +274,6 @@ export class TyreStorageService {
       filtered.map((row) => row.vehicle_id),
     );
 
-    const canReadCustomer = await this.canReadCustomer();
     return {
       data: filtered.map((row) => ({
         ...this.toResponse(row, canReadCustomer, latest.get(row.id)),
@@ -314,17 +311,11 @@ export class TyreStorageService {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
+    const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.tyreSet.findMany({
       where: { tenant_id: tenantId, site_id: siteId, vehicle_id: vehicleId },
       include: {
-        customer: {
-          select: {
-            first_name: true,
-            last_name: true,
-            phone: true,
-            email: true,
-          },
-        },
+        customer: { select: tyreSetCustomerSelect(canReadCustomer) },
         vehicle: { select: { plate: true } },
         location: { select: { code: true } },
       },
@@ -335,7 +326,6 @@ export class TyreStorageService {
       { tenantId, siteId },
       rows.map((row) => row.id),
     );
-    const canReadCustomer = await this.canReadCustomer();
     return {
       data: rows.map((row) =>
         this.toResponse(row, canReadCustomer, latest.get(row.id)),
@@ -395,17 +385,11 @@ export class TyreStorageService {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
+    const canReadCustomer = await this.canReadCustomer();
     const row = await this.prisma.tyreSet.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
       include: {
-        customer: {
-          select: {
-            first_name: true,
-            last_name: true,
-            phone: true,
-            email: true,
-          },
-        },
+        customer: { select: tyreSetCustomerSelect(canReadCustomer) },
         vehicle: { select: { plate: true } },
         location: { select: { code: true } },
         events: includeEvents ? { orderBy: { occurred_at: 'desc' } } : false,
@@ -420,11 +404,7 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
-    const response = this.toResponse(
-      row,
-      await this.canReadCustomer(),
-      latestMeasurement,
-    );
+    const response = this.toResponse(row, canReadCustomer, latestMeasurement);
     if (latestMeasurement) return response;
     return {
       ...response,

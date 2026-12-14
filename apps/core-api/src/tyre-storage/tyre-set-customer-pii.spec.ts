@@ -1,6 +1,8 @@
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toMcpTyreSetRow } from '../mcp/mcp-compliance-read.mapper.js';
+import { mcpListTyreSets } from '../mcp/mcp-compliance-read.tyre-sets.js';
+import { mcpComplianceReadOutputSchemas } from '../mcp/mcp-tool-output-schemas.compliance-reads.js';
 import { dueForSwapCsvLine } from './tyre-storage-csv.helpers.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
@@ -287,6 +289,20 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       ]) {
         expect(JSON.stringify(mcp)).not.toContain(`"${key}"`);
       }
+    });
+
+    it('list_tyre_sets output of a non-reader passes the registered output schema', async () => {
+      const result = await mcpListTyreSets(
+        {} as never,
+        build('TECH'),
+        {},
+        25,
+        0,
+      );
+      expect(result.data).toHaveLength(1);
+      const parsed =
+        mcpComplianceReadOutputSchemas.list_tyre_sets.safeParse(result);
+      expect(parsed.error?.issues ?? []).toEqual([]);
     });
 
     it('keeps the customer fields for a reader', async () => {

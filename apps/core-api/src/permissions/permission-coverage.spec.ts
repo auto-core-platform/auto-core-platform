@@ -192,6 +192,16 @@ describe('permission coverage', () => {
     });
   });
 
+  it('keeps the storage receipt download closed to TECH (AUT-2493)', () => {
+    const route = realRoutes.find(
+      (candidate) => candidate.id === 'TyreReceiptController.download',
+    );
+    expect(route?.mechanicAccessible).toBe(false);
+    expect(OPERATION_TABLE['TyreReceiptController.download']).toMatchObject({
+      legacy: expect.not.arrayContaining(['TECH']),
+    });
+  });
+
   it('records legacy access that respects the global TECH and DEMO restrictions', () => {
     const byId = new Map(realRoutes.map((route) => [route.id, route]));
     const violations: string[] = [];

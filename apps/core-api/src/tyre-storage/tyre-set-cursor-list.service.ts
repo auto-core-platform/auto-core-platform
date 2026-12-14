@@ -83,7 +83,7 @@ export class TyreSetCursorListService {
                 where: {
                   AND: [where, { tenant_id: tenantId, site_id: siteId }],
                 },
-                include: tyreSetListInclude,
+                include: tyreSetListInclude(canReadCustomer),
                 orderBy,
                 take,
               }),

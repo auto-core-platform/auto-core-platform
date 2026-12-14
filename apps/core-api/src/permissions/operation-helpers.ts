@@ -33,6 +33,12 @@ export const EVERY_ROLE: readonly LegacyRole[] = [
   'DEMO',
   'ACCOUNTING',
 ];
+/** Every role but TECH: reads that expose customer or commercial data (AUT-2493). */
+export const EVERY_ROLE_EXCEPT_TECH: readonly LegacyRole[] = [
+  ...BACK_OFFICE,
+  'DEMO',
+  'ACCOUNTING',
+];
 export const TECH_ONLY: readonly LegacyRole[] = ['TECH'];
 
 type PermissionSet = PermissionId | readonly PermissionId[];

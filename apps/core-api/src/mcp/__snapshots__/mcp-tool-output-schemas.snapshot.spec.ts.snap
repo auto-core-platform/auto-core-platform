@@ -18146,7 +18146,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "gewaehrleistung_ends_on",
             "presumption_ends_on",
             "gewaehrleistung_rule_version",
-            "vehicle"
+            "vehicle",
+            "customer_name"
           ],
           "additionalProperties": false
         }
@@ -19381,7 +19382,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "stored_since",
             "planned_swap_on",
             "bin_label",
-            "customer_name",
             "vehicle_plate"
           ],
           "additionalProperties": false
