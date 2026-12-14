@@ -1179,6 +1179,7 @@ export function useAssignBoard() {
 export type RegistrationIntakeDetail = {
   id: string
   state: string
+  appliedCustomerId?: string | null
   failureCode?: string | null
   evidence?: {
     documentKind: string
