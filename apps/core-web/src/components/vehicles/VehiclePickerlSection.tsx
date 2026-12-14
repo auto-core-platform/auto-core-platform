@@ -90,7 +90,7 @@ function PickerlOrderCheckStatus({
   query,
   canRecord,
 }: {
-  query: Pick<ReturnType<typeof useOpenPickerlWorkshopOrder>, 'isLoading' | 'isError' | 'refetch'>
+  query: Pick<ReturnType<typeof useOpenPickerlWorkshopOrder>, 'isLoading' | 'isError' | 'isFetching' | 'refetch'>
   canRecord: boolean
 }) {
   const { t } = useTranslation('vehicles')
@@ -106,7 +106,7 @@ function PickerlOrderCheckStatus({
   return (
     <div className='flex flex-wrap items-center gap-2 text-xs text-destructive' role='alert' data-testid='pickerl-order-error'>
       <span>{t('pickerlSection.orderCheckFailed')}</span>
-      <Button size='sm' variant='outline' className='min-h-11' onClick={() => void query.refetch()}>
+      <Button size='sm' variant='outline' className='min-h-11' disabled={query.isFetching} onClick={() => void query.refetch()}>
         {t('pickerlSection.orderCheckRetry')}
       </Button>
     </div>

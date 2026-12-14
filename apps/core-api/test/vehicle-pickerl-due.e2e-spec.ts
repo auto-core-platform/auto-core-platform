@@ -367,6 +367,68 @@ describe('Pickerl Due (e2e)', () => {
     expect(res.text).toBe('');
   });
 
+  it('GET /vehicles/:id/pickerl-open-order answers 200 with the open §57a order', async () => {
+    const order = await runWithTenantContext(tenantId, async () => {
+      const le = await basePrisma.legalEntity.create({
+        data: { tenant_id: tenantId, name: 'Open Order GmbH', country_iso: 'AT', is_active: true },
+      });
+      const site = await basePrisma.site.create({
+        data: { tenant_id: tenantId, legal_entity_id: le.id, code: 'OO57', name: 'Open Order Site', is_active: true },
+      });
+      const admin = await basePrisma.user.findUniqueOrThrow({
+        where: { firebaseUid: adminFirebaseUid },
+      });
+      await basePrisma.siteMembership.create({
+        data: { tenant_id: tenantId, user_id: admin.id, site_id: site.id, is_active: true },
+      });
+      const vehicle = await basePrisma.vehicle.findFirstOrThrow({
+        where: { plate: 'W-DUE30' },
+      });
+      const template =
+        (await basePrisma.inspectionTemplate.findFirst({
+          where: { tenant_id: tenantId, code: 'PICKERL_57A_PREP', version: 1 },
+        })) ??
+        (await basePrisma.inspectionTemplate.create({
+          data: { tenant_id: tenantId, code: 'PICKERL_57A_PREP', title: '§57a preparation', version: 1, is_active: true },
+        }));
+      const created = await basePrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: site.id,
+          vehicle_id: vehicle.id,
+          order_number: 'WO-AUT2494-OPEN',
+          status: 'INTAKE',
+        },
+      });
+      await basePrisma.workshopInspection.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: created.id,
+          inspection_template_id: template.id,
+          title: '§57a preparation',
+        },
+      });
+      return { id: created.id, vehicleId: vehicle.id, siteId: site.id, legalEntityId: le.id };
+    });
+
+    try {
+      const res = await request(app.getHttpServer())
+        .get(`/api/vehicles/${order.vehicleId}/pickerl-open-order`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('x-site-id', order.siteId)
+        .expect(200);
+      expect(res.body).toMatchObject({ id: order.id, order_number: 'WO-AUT2494-OPEN' });
+    } finally {
+      // The site membership would narrow the sites of the tests that follow.
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.workshopOrder.delete({ where: { id: order.id } });
+        await basePrisma.siteMembership.deleteMany({ where: { site_id: order.siteId } });
+        await basePrisma.site.delete({ where: { id: order.siteId } });
+        await basePrisma.legalEntity.delete({ where: { id: order.legalEntityId } });
+      });
+    }
+  });
+
   const someVehicleId = '00000000-0000-4000-8000-000000000001';
   it.each([
     ['post', '/api/vehicles/nova/calculate'],
