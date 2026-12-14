@@ -8,6 +8,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { QueryKey } from '@tanstack/react-query'
 import type { MutableRefObject, ReactNode } from 'react'
 
+import type { SearchResultType } from '@/api/search'
 import type { DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import type { DataTableEmptyState } from './data-table-states'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
@@ -69,6 +70,8 @@ export type DataTableCoreProps<TData extends object> = {
   searchPlaceholder?: string
   emptyStateMessage?: string
   emptyState?: DataTableEmptyState
+  /** Entity of the list: an empty search result then offers similar records ("Meinten Sie …"). */
+  suggestionType?: SearchResultType
   bulkActions?: (selectedRows: TData[], controls: DataTableBulkControls) => ReactNode
   rowBehaviour?: DataTableRowBehaviour<TData>
   pageSizeOptions?: readonly number[]

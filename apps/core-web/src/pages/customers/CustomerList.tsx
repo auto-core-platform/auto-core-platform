@@ -184,6 +184,7 @@ export default function CustomerList() {
         }
         {...list.tableProps}
         searchPlaceholder={t('list.searchPlaceholder')}
+        suggestionType="customer"
         emptyState={
           list.isError
             ? undefined

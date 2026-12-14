@@ -40,6 +40,8 @@
     "retry": "Try again"
   },
   "dataTable": {
+    "didYouMean": "Did you mean:",
+    "didYouMeanLabel": "Suggestions",
     "noResults": "No results.",
     "rowsPerPage": "Rows per page",
     "rowsPerPageAria": "Rows per page",

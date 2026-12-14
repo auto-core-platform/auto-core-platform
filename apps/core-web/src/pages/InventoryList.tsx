@@ -93,6 +93,7 @@ export default function InventoryList() {
                 bypassSkeleton={pending.rows.length !== list.rows.length}
                 searchColumn="name"
                 searchPlaceholder={t('partsList.searchPlaceholder')}
+                suggestionType="part"
                 columnFilters={columnFilters}
                 setColumnFilters={setColumnFilters}
                 bulkActions={(selected, { clearSelection, selectOnly }) => (

@@ -243,6 +243,7 @@ export default function VehicleList() {
         {...list.tableProps}
         pageSizeOptions={VEHICLE_LIST_PAGE_SIZE_OPTIONS}
         searchPlaceholder={t('list.searchPlaceholder')}
+        suggestionType="vehicle"
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
