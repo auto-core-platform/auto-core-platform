@@ -1,4 +1,5 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -30,7 +31,9 @@ function renderBadge() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <LegacyOpenItemsBadge customerId='c1' />
+      <MemoryRouter>
+        <LegacyOpenItemsBadge customerId='c1' />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -42,12 +45,21 @@ describe('LegacyOpenItemsBadge', () => {
   })
   afterEach(cleanup)
 
-  it('shows the net open amount of the customer', async () => {
+  it.each<FixtureRole>(['OWNER', 'ADMIN', 'ACCOUNTING'])('shows the net open amount for %s without the flag request', async (role) => {
+    session.role = role
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary())))
     renderBadge()
     const badge = await screen.findByTestId('legacy-open-items-badge')
     expect(badge).toHaveTextContent(/58/)
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/customers/c1/summary')
+    expect(fetchWithAuth).not.toHaveBeenCalledWith(expect.stringContaining('/overdue-flag'))
+  })
+
+  it('links to the customer-filtered list and names count, overdue count and as-of date', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ count: 3, overdue_count: 2, as_of: '2026-11-30' }))))
+    renderBadge()
+    const badge = await screen.findByRole('link', { name: /3 Posten, davon 2 überfällig, Stand .*30/ })
+    expect(badge).toHaveAttribute('href', '/finance/legacy-open-items?customerId=c1')
   })
 
   it('renders nothing when the customer has no legacy items', async () => {
@@ -61,10 +73,21 @@ describe('LegacyOpenItemsBadge', () => {
     expect(screen.queryByTestId('legacy-open-items-badge')).not.toBeInTheDocument()
   })
 
-  it('does not request anything for a role without access', () => {
+  it('shows an amount-free overdue hint for SALES without calling the summary', async () => {
     session.role = 'SALES'
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customer_id: 'c1', has_overdue: true })))
+    renderBadge()
+    const hint = await screen.findByTestId('legacy-overdue-flag')
+    expect(hint).toHaveTextContent(/Buchhaltung/)
+    expect(hint).not.toHaveTextContent(/\d/)
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/customers/c1/overdue-flag')
+    expect(screen.queryByTestId('legacy-open-items-badge')).not.toBeInTheDocument()
+  })
+
+  it('does not request anything for a role without customer access', () => {
+    session.role = 'TECH'
     renderBadge()
     expect(fetchWithAuth).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('legacy-open-items-badge')).not.toBeInTheDocument()
   })
 })

@@ -937,6 +937,9 @@ type MockCreditNote = {
   }>;
   remainingLines: Array<{
     originalItemId: string;
+    originalQuantity?: string;
+    originalNet?: string;
+    originalTax?: string;
     remainingQuantity: string;
     remainingNet: string;
     remainingTax: string;
@@ -988,6 +991,9 @@ export const createMockInvoiceCreditContext = (
   remainingLines: overrides.remainingLines ?? [
     {
       originalItemId: 'invoice-item-1',
+      originalQuantity: '2.000',
+      originalNet: '100.00',
+      originalTax: '20.00',
       remainingQuantity: '2.000',
       remainingNet: '100.00',
       remainingTax: '20.00',
