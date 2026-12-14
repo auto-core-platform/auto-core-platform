@@ -1,4 +1,4 @@
-import { useOrderPartLinePalette } from "@/features/workshop/use-order-part-line-palette";
+import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
 import { useState } from "react";
@@ -95,7 +95,6 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  useOrderPartLinePalette(order, isLocked);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -136,6 +135,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
 
         <OrderOpenLoanerNotice order={order} />
+        <OrderPartLinePalette order={order} isLocked={isLocked} />
 
         <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
 
