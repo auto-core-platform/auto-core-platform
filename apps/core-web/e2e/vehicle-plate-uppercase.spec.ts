@@ -21,6 +21,8 @@ test.describe('Vehicle plate input (AUT-1749)', () => {
       postedPlate = (route.request().postDataJSON() as { plate?: string }).plate
       const created = createMockVehicleListItem({ id: 'veh-777', make: 'Skoda', model: 'Kodiaq', year: 2022, plate: String(postedPlate) })
       rows.unshift(created)
+      // The created vehicle is loaded once so it stays visible wherever the sort puts it (AUT-2289).
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-777'), (detail) => detail.fulfill({ json: created }))
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
     })
 
