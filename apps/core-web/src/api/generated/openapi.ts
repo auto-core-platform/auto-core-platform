@@ -3587,6 +3587,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/workshop-kpis/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read workshop KPIs including per-employee rows */
+        get: operations["WorkshopKpiReportsController_getWorkshopKpisByMechanic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/mechanic-findings": {
         parameters: {
             query?: never;
@@ -29006,6 +29023,32 @@ export interface operations {
         };
     };
     WorkshopKpiReportsController_getWorkshopKpis: {
+        parameters: {
+            query: {
+                from: string;
+                groupBy?: "mechanic" | "week" | "month";
+                /** @description With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping. */
+                period?: "range" | "week" | "month";
+                siteId: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiReportsController_getWorkshopKpisByMechanic: {
         parameters: {
             query: {
                 from: string;

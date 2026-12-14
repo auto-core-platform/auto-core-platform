@@ -600,8 +600,13 @@ const DEFINITIONS = [
   ],
   [
     'report.workshop_kpi.read',
-    'Werkstatt-Kennzahlen ansehen',
-    'View workshop KPIs',
+    'Werkstatt-Kennzahlen (Summen) ansehen',
+    'View workshop KPI totals',
+  ],
+  [
+    'report.workshop_kpi.mechanic.read',
+    'Werkstatt-Kennzahlen je Mitarbeiter ansehen',
+    'View workshop KPIs per employee',
   ],
   ['sales.order.create', 'Kundenauftrag anlegen', 'Create sales order'],
   ['sales.order.delete', 'Kundenauftrag löschen', 'Delete sales order'],

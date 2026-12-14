@@ -217,6 +217,7 @@ export type PermissionId =
   | 'registration_intake.read'
   | 'report.revenue.read'
   | 'report.weekly_pdf.generate'
+  | 'report.workshop_kpi.mechanic.read'
   | 'report.workshop_kpi.read'
   | 'sales.order.create'
   | 'sales.order.delete'

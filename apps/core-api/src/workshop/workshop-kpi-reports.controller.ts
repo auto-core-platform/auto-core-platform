@@ -17,6 +17,17 @@ export class WorkshopKpiReportsController {
   getWorkshopKpis(
     @Query() query: WorkshopKpiReportQueryDto,
   ): Promise<WorkshopKpiReportResponseDto> {
-    return this.reports.getReport(query);
+    return this.reports.getReport(query, { mechanicDetail: false });
+  }
+
+  @Get('workshop-kpis/mechanics')
+  @ApiOperation({
+    summary: 'Read workshop KPIs including per-employee rows',
+  })
+  @ApiOkResponse({ type: WorkshopKpiReportResponseDto })
+  getWorkshopKpisByMechanic(
+    @Query() query: WorkshopKpiReportQueryDto,
+  ): Promise<WorkshopKpiReportResponseDto> {
+    return this.reports.getReport(query, { mechanicDetail: true });
   }
 }
