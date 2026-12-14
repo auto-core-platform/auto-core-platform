@@ -506,6 +506,29 @@ describe('WorkshopBoard', () => {
 
       expect(toast.error).toHaveBeenCalledWith(errorsDe.codes[code].replace('{{orderNumber}}', 'WO-2026-0001'))
     })
+
+    it('names the blocking order, not the moved one, when the bay is occupied (AUT-2511)', async () => {
+      const { failMove } = dropOnMechanic()
+
+      await act(async () => {
+        failMove(
+          Object.assign(new Error('conflict'), {
+            status: 409,
+            data: {
+              code: 'WORKSHOP_BAY_OCCUPIED',
+              orderNumber: 'WO-2026-0074',
+              startAt: '2026-12-18T08:00:00.000Z',
+              endAt: '2026-12-18T10:00:00.000Z',
+            },
+          }),
+        )
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(
+        errorsDe.codes.WORKSHOP_BAY_OCCUPIED.replace('{{orderNumber}}', 'WO-2026-0074'),
+      )
+      expect(screen.getByTestId('workshop-order-card-order-1')).not.toHaveAttribute('aria-busy', 'true')
+    })
   })
 
   it('announces drag events with the order number and column label instead of ids', () => {

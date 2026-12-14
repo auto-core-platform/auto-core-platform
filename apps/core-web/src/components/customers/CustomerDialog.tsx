@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
@@ -23,12 +25,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
-import { nameRule } from './customer-name-rules'
+import { requiredIdentityRule } from './customer-name-rules'
+import { customerBlockedReason, isPersonNameRequired, missingCustomerIdentity } from './customer-identity'
 import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
 import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
-import { CustomerAddressFields } from './CustomerAddressFields'
+import { CustomerAddressFields, CustomerBlockedReason, CustomerRequiredAddressFields, REQUIRED_LABEL_CLASS, requiredLabelClass } from './CustomerAddressFields'
 import { CustomerMoreDetails } from './CustomerMoreDetails'
 import { hasMoreDetails } from './customer-more-details'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
@@ -51,9 +54,6 @@ interface CustomerDialogProps {
     /** Create mode only: values the form starts with, such as the entries of a refused create. */
     initialValues?: Partial<Customer>
 }
-
-/** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
-const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 const DEFAULT_CUSTOMER: Partial<Customer> = {
     type: 'PRIVATE',
@@ -94,7 +94,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, onSubmitDefault, isPending } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, isPending, existingCustomer } = useCustomerDialogSubmit({
         customer,
         isOpen,
         onCreate,
@@ -122,6 +122,10 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const canEditBlock = canEditCustomerBlock(role)
     const type = form.watch('type')
     const blockLevel = form.watch('block_level')
+    const missing = missingCustomerIdentity(form.watch())
+    const blockedReason = customerBlockedReason(missing, t)
+    const personNameRequired = isPersonNameRequired(type)
+    const personNameLabelClass = requiredLabelClass(personNameRequired)
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -142,7 +146,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         <FormField
                             control={form.control}
                             name="type"
-                            rules={{ deps: ['last_name', 'company_name'] }}
+                            rules={{ deps: ['first_name', 'last_name', 'company_name'] }}
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>{t('dialog.type')}</FormLabel>
@@ -167,7 +171,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 <FormField
                                     control={form.control}
                                     name="company_name"
-                                    rules={nameRule('company_name', t('dialog.errors.companyNameRequired'))}
+                                    rules={requiredIdentityRule('company_name', t('dialog.errors.companyNameRequired'))}
                                     render={({ field }) => (
                                         <FormItem className="sm:col-span-2">
                                             <FormLabel className={REQUIRED_LABEL_CLASS}>{t('dialog.companyName')}</FormLabel>
@@ -185,12 +189,12 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <FormField
                                 control={form.control}
                                 name="first_name"
-                                rules={{ deps: ['last_name'] }}
+                                rules={{ deps: ['last_name'], ...requiredIdentityRule('first_name', t('dialog.errors.firstNameRequired')) }}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>{t('dialog.firstName')}</FormLabel>
+                                        <FormLabel className={personNameLabelClass}>{t('dialog.firstName')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name} />
+                                            <Input aria-required={personNameRequired} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -199,12 +203,12 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <FormField
                                 control={form.control}
                                 name="last_name"
-                                rules={nameRule('last_name', t('dialog.errors.nameRequired'))}
+                                rules={requiredIdentityRule('last_name', t('dialog.errors.nameRequired'))}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className={type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS}>{t('dialog.lastName')}</FormLabel>
+                                        <FormLabel className={personNameLabelClass}>{t('dialog.lastName')}</FormLabel>
                                         <FormControl>
-                                            <Input aria-required={type !== 'COMPANY'} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
+                                            <Input aria-required={personNameRequired} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -236,6 +240,11 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                             <Input type="email" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.email} />
                                         </FormControl>
                                         <FormMessage />
+                                        {existingCustomer && form.formState.errors.email?.type === 'server' ? (
+                                            <Button asChild variant="outline" size="sm" className="min-h-11">
+                                                <Link to={`/customers/${existingCustomer.id}`}>{t('dialog.openExisting')}</Link>
+                                            </Button>
+                                        ) : null}
                                     </FormItem>
                                 )}
                             />
@@ -265,6 +274,8 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             )}
                         />
 
+                        <CustomerRequiredAddressFields control={form.control} />
+
                         <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={hasMoreDetails(customer)}>
                             <CustomerSalutationFields control={form.control} />
                             <CustomerAddressFields control={form.control} />
@@ -284,14 +295,18 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                     </form>
                 </Form>
                 <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
-                <DialogFooter className="max-sm:gap-2">
-                    <CustomerDialogActions
-                        isEdit={isEdit}
-                        withOpen={!!onCreate}
-                        isPending={isPending}
-                        onCancel={() => handleOpenChange(false)}
-                        onCreateOnly={form.handleSubmit(onSubmit)}
-                    />
+                <DialogFooter className="flex-col max-sm:gap-2 sm:flex-col sm:space-x-0">
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <CustomerDialogActions
+                            isEdit={isEdit}
+                            withOpen={!!onCreate}
+                            isPending={isPending}
+                            blocked={missing.length > 0}
+                            onCancel={() => handleOpenChange(false)}
+                            onCreateOnly={form.handleSubmit(onSubmit)}
+                        />
+                    </div>
+                    <CustomerBlockedReason reason={blockedReason} />
                 </DialogFooter>
             </DialogContent>
         </Dialog>

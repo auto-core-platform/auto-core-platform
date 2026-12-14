@@ -11,7 +11,8 @@ describe('workshop estimate overrun warning', () => {
     expect(
       computeWorkshopEstimateOverrun({
         approved: null,
-        currentLines: [{ source_line_id: 'line-9', gross: '999.00' }],
+        currentTotalGross: '999.00',
+        currentLines: [{ source_line_id: 'line-9' }],
         thresholdPct: 15,
       }),
     ).toBeNull();
@@ -21,9 +22,10 @@ describe('workshop estimate overrun warning', () => {
     expect(
       computeWorkshopEstimateOverrun({
         approved,
+        currentTotalGross: '115.00',
         currentLines: [
-          { source_line_id: 'line-1', gross: '60.00' },
-          { source_line_id: 'line-2', gross: '55.00' },
+          { source_line_id: 'line-1' },
+          { source_line_id: 'line-2' },
         ],
         thresholdPct: 15,
       }),
@@ -33,9 +35,10 @@ describe('workshop estimate overrun warning', () => {
   it('warns when the gross total exceeds approved × (1 + threshold)', () => {
     const warning = computeWorkshopEstimateOverrun({
       approved,
+      currentTotalGross: '115.01',
       currentLines: [
-        { source_line_id: 'line-1', gross: '60.00' },
-        { source_line_id: 'line-2', gross: '55.01' },
+        { source_line_id: 'line-1' },
+        { source_line_id: 'line-2' },
       ],
       thresholdPct: new Prisma.Decimal(15),
     });
@@ -54,9 +57,10 @@ describe('workshop estimate overrun warning', () => {
     expect(
       computeWorkshopEstimateOverrun({
         approved,
+        currentTotalGross: '115.00',
         currentLines: [
-          { source_line_id: 'line-1', gross: '60.00' },
-          { source_line_id: 'line-2', gross: '55.00' },
+          { source_line_id: 'line-1' },
+          { source_line_id: 'line-2' },
         ],
         thresholdPct: '15',
       }),
@@ -66,10 +70,11 @@ describe('workshop estimate overrun warning', () => {
   it('warns about new work lines even when the total stays flat', () => {
     const warning = computeWorkshopEstimateOverrun({
       approved,
+      currentTotalGross: '100.00',
       currentLines: [
-        { source_line_id: 'line-1', gross: '60.00' },
-        { source_line_id: 'line-2', gross: '30.00' },
-        { source_line_id: 'line-3', gross: '10.00' },
+        { source_line_id: 'line-1' },
+        { source_line_id: 'line-2' },
+        { source_line_id: 'line-3' },
       ],
       thresholdPct: 15,
     });

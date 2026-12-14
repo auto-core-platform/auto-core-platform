@@ -4,6 +4,13 @@ import { createMockCustomer, createMockListResponse } from './utils/mock-factori
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
 
+async function fillRequiredAddress(page: Page) {
+  await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
+  await page.getByLabel(DE_CUSTOMERS.dialog.zip, { exact: true }).fill('1010');
+  await page.getByLabel(DE_CUSTOMERS.dialog.city, { exact: true }).fill('Wien');
+}
+
+
 const TERMS = DE_CUSTOMERS.dialog.paymentTerms;
 
 async function mockCustomers(page: Page, onCreate: (body: Record<string, unknown>) => void) {
@@ -42,6 +49,7 @@ for (const viewport of [
 
       await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Ada');
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Lovelace');
+      await fillRequiredAddress(page);
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();

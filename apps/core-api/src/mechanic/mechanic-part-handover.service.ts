@@ -1,10 +1,11 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { executeConsumeReservation } from '../parts-requisition/parts-requisition-lifecycle.helpers.js';
+import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
+import { cancelOpenPartRequest } from '../workshop/workshop-part-request-cancel.js';
 import { assertTaskAccessibleAndNotDone } from './mechanic-task-access.js';
 
 /**
@@ -22,10 +23,14 @@ export class MechanicPartHandoverService {
     private readonly ledger: LedgerService,
   ) {}
 
-  async receiveStagedPart(
+  /** Loads the task and checks that it is the mechanic's and still open. */
+  private async withAccessibleTask(
     mechanicId: string,
     taskId: string,
-    lineItemId: string,
+    run: (
+      tx: Prisma.TransactionClient,
+      scope: { tenantId: string; siteId: string },
+    ) => Promise<void>,
   ): Promise<void> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -42,37 +47,45 @@ export class MechanicPartHandoverService {
         },
       });
       assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
+      await run(tx, { tenantId, siteId });
+    });
+  }
 
-      // Read before executeConsumeReservation takes its row locks: two concurrent taps end in a 409
-      // ("exceeds staged") from the consume guard, never in a double booking.
-      const staged = await tx.partsReservation.findMany({
-        where: {
-          tenant_id: tenantId,
-          workshop_task_line_item_id: lineItemId,
-          workshop_task_line_item: { workshop_task_id: taskId },
-          quantity_staged: { gt: new Prisma.Decimal(0) },
-        },
-        select: { id: true, quantity_staged: true },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  async receiveStagedPart(
+    mechanicId: string,
+    taskId: string,
+    lineItemId: string,
+  ): Promise<void> {
+    await this.withAccessibleTask(mechanicId, taskId, async (tx, scope) => {
+      await issueStagedLineQuantity(tx, {
+        ...scope,
+        lineItemId,
+        taskId,
+        ledger: this.ledger,
+        nothingStaged: () =>
+          new UnprocessableEntityException(
+            'No staged parts to receive for this line.',
+          ),
       });
-      const [first] = staged;
-      if (!first) {
-        throw new UnprocessableEntityException(
-          'No staged parts to receive for this line.',
-        );
-      }
-      const total = staged.reduce(
-        (sum, reservation) => sum.add(reservation.quantity_staged),
-        new Prisma.Decimal(0),
-      );
-      await executeConsumeReservation(
-        tx,
-        tenantId,
-        siteId,
-        first.id,
-        { quantity: total.toNumber() },
-        this.ledger,
-      );
+    });
+  }
+
+  /**
+   * AUT-2506: the assigned mechanic cancels an open free-text part request of the task, so the task can be
+   * completed without the parts desk fulfilling it.
+   */
+  async cancelPartRequest(
+    mechanicId: string,
+    taskId: string,
+    lineItemId: string,
+  ): Promise<void> {
+    await this.withAccessibleTask(mechanicId, taskId, async (tx, scope) => {
+      await cancelOpenPartRequest(tx, {
+        ...scope,
+        lineItemId,
+        taskId,
+        source: 'mechanic-part-request-cancel',
+      });
     });
   }
 }

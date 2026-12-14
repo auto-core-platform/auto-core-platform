@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { storedWindow } from '@/components/workshop/planner/planner-extend'
 import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
@@ -68,7 +69,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       }
       const before = context.bookings.find((row) => row.orderId === orderId)
       const previous: Slot | null = before
-        ? { bayId: before.bayId, startIso: before.scheduledStartAt, endIso: before.scheduledEndAt }
+        ? { bayId: before.bayId, ...storedWindow(before) }
         : null
       const orderNumber = before?.orderNumber
       setPendingMoves((current) => new Set(current).add(orderId))

@@ -7,9 +7,13 @@ import {
   QueryAuditLogsDto,
   AuditLogListResponseDto,
   AuditEntityTypeListResponseDto,
+  AuditIntegrityResponseDto,
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
+
+const SEARCH_RESOLVE_LIMIT = 50;
 
 export type RecordTenantAuditParams = {
   entityType: string;
@@ -28,11 +32,15 @@ export type RecordTenantAuditParams = {
   diff?: unknown;
 };
 
+/** Minimum retention shown to users; nothing in the app purges audit entries (ADR-0048). */
+export const AUDIT_RETENTION_YEARS = 7;
+
 @Injectable()
 export class AuditService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async findAll(query: QueryAuditLogsDto): Promise<AuditLogListResponseDto> {
@@ -41,7 +49,15 @@ export class AuditService {
       query.page,
       query.limit,
     );
-    const where = AuditQueryBuilder.buildWhere(tenantId, query);
+    const matchedEntityIds = await this.findEntityIdsByDisplayName(
+      tenantId,
+      query.search,
+    );
+    const where = AuditQueryBuilder.buildWhere(
+      tenantId,
+      query,
+      matchedEntityIds,
+    );
     const orderBy = AuditQueryBuilder.buildOrderBy(query);
 
     const [records, total] = await Promise.all([
@@ -60,6 +76,72 @@ export class AuditService {
       total,
       pagination,
       deleted,
+    );
+  }
+
+  /**
+   * Resolves a document number, plate or name to record ids from the live tables, so older log rows without a stored
+   * label (and the draft entry of an invoice that got its number later) are found too. Tenant-scoped, capped per type
+   * (a broad term stops resolving after SEARCH_RESOLVE_LIMIT records per type). Workshop orders are resolved only in the
+   * caller's authorized sites (the order access rule); invoices, vehicles and customers are tenant-wide like the log.
+   * A multi-word term ("Anna Huber") must have every word in the customer's company, first or last name.
+   */
+  private async findEntityIdsByDisplayName(
+    tenantId: string,
+    search?: string,
+  ): Promise<string[]> {
+    const term = search?.trim();
+    if (!term) return [];
+    const contains = { contains: term, mode: 'insensitive' as const };
+    const select = { id: true };
+    const take = SEARCH_RESOLVE_LIMIT;
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const [invoices, orders, vehicles, customers] = await Promise.all([
+      this.prisma.invoice.findMany({
+        where: {
+          tenant_id: tenantId,
+          OR: [{ invoice_number: contains }, { draft_number: contains }],
+        },
+        select,
+        take,
+      }),
+      this.prisma.workshopOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          order_number: contains,
+        },
+        select,
+        take,
+      }),
+      this.prisma.vehicle.findMany({
+        where: { tenant_id: tenantId, plate: contains },
+        select,
+        take,
+      }),
+      this.prisma.customer.findMany({
+        where: {
+          tenant_id: tenantId,
+          AND: term.split(/\s+/).map((word) => {
+            const wordContains = {
+              contains: word,
+              mode: 'insensitive' as const,
+            };
+            return {
+              OR: [
+                { company_name: wordContains },
+                { first_name: wordContains },
+                { last_name: wordContains },
+              ],
+            };
+          }),
+        },
+        select,
+        take,
+      }),
+    ]);
+    return [...invoices, ...orders, ...vehicles, ...customers].map(
+      (row) => row.id,
     );
   }
 
@@ -104,6 +186,29 @@ export class AuditService {
     };
   }
 
+  /** Stored result of the last integrity check; reads only, never walks the chain. */
+  async getIntegrity(): Promise<AuditIntegrityResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const check = await this.prisma.auditIntegrityCheck.findFirst({
+      where: { tenant_id: tenantId },
+    });
+    return toIntegrityResponse(check);
+  }
+
+  /**
+   * Runs the integrity job for the tenant: the trigger on audit_integrity_checks chains pending rows and verifies
+   * incrementally from the stored head (full re-walk once a day), so the chain hash is defined in SQL only.
+   */
+  async runIntegrityCheck(): Promise<AuditIntegrityResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const check = await this.prisma.auditIntegrityCheck.upsert({
+      where: { tenant_id: tenantId },
+      create: { tenant_id: tenantId },
+      update: { checked_at: new Date() },
+    });
+    return toIntegrityResponse(check);
+  }
+
   async recordTenantMutation(
     params: RecordTenantAuditParams,
     client: Pick<PrismaService, 'auditLog'> = this.prisma,
@@ -130,6 +235,34 @@ export class AuditService {
       },
     });
   }
+}
+
+type IntegrityRow = {
+  status: string;
+  checked_entries: number;
+  first_broken_index: number | null;
+  checked_at: Date;
+};
+
+function toIntegrityResponse(
+  check: IntegrityRow | null,
+): AuditIntegrityResponseDto {
+  if (!check) {
+    return {
+      status: 'UNCHECKED',
+      checkedEntries: 0,
+      checkedAt: null,
+      firstBrokenIndex: null,
+      retentionYears: AUDIT_RETENTION_YEARS,
+    };
+  }
+  return {
+    status: check.status === 'OK' ? 'OK' : 'BROKEN',
+    checkedEntries: check.checked_entries,
+    checkedAt: check.checked_at.toISOString(),
+    firstBrokenIndex: check.first_broken_index,
+    retentionYears: AUDIT_RETENTION_YEARS,
+  };
 }
 
 /** An explicit value (even null) wins; otherwise the authenticated user for USER writes, else null. */

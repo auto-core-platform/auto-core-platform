@@ -120,6 +120,7 @@
       "noAppointment": "Kein Termin",
       "value": "Auftragswert (netto)"
     },
+    "sellUnsupportedRole": "Verkauf von Neu- und Vorführwagen noch nicht möglich.",
     "unavailableReason": "Nur bei „Auf Lager“ oder „Reserviert“.",
     "cost": {
       "add": "Kosten erfassen",
@@ -228,6 +229,10 @@
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
     "viewStock": "Bestand anzeigen",
+    "unsupportedRole": {
+      "title": "Verkauf nicht möglich",
+      "body": "Neu- und Vorführwagen (Regelbesteuerung) können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge."
+    },
     "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
@@ -251,6 +256,7 @@
     "subtitleMargin": "Differenzbesteuerung",
     "subtitleFallback": "Gebrauchtwagen im Bestand auf Margenbesteuerung verkaufen.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",
+    "vehicleSummaryPlain": "{{year}} {{make}} {{model}}",
     "invoiceLink": "Rechnung {{number}}",
     "openInvoice": "Rechnung öffnen",
     "saveStatus": {

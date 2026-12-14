@@ -108,9 +108,9 @@ Case-insensitivity and umlauts: Postgres `ILIKE` matches German umlauts (`ä`, `
 | OWNER, ADMIN | yes | yes | yes | yes |
 | SALES | yes | yes | yes | – |
 | DEMO | yes | – | yes | – |
-| TECH | yes (customer name only, no email/phone) | – | – | – |
+| TECH | – | – | – | – |
 
-TECH customer, workshop_order, and appointment results carry no email or phone; email and phone input finds no customer. Any other role (service or API key principals) receives no groups.
+TECH receives only `mechanic_task` results (`MechanicTaskSearchProvider`, the only provider that allows TECH): no customer, vehicle, workshop order, appointment or tyre set hit, so no customer name, e-mail or phone reaches a mechanic through search (AUT-2493, ADR-0014 §8.2). The providers keep a defensive `restricted` mode for TECH (names only, no contact data). Any other role (service or API key principals) receives no groups.
 
 ## Site rule (ADR-0022)
 

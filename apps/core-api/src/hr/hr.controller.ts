@@ -16,6 +16,7 @@ import {
   CancelHrAttendanceDto,
   CorrectHrAttendanceDto,
   CreateHrAttendanceDto,
+  CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
 } from './dto/hr-attendance.dto.js';
@@ -51,6 +52,7 @@ import {
 } from './dto/hr-work-schedule.dto.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
+import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 
@@ -60,6 +62,7 @@ export class HrController {
   constructor(
     private readonly attendance: HrAttendanceService,
     private readonly attendanceCorrection: HrAttendanceCorrectionService,
+    private readonly attendanceShift: HrAttendanceShiftService,
     private readonly leave: HrLeaveService,
     private readonly workSchedule: HrWorkScheduleService,
   ) {}
@@ -139,6 +142,18 @@ export class HrController {
     @Body() dto: CreateHrAttendanceDto,
   ): Promise<PunchResponseDto> {
     return this.attendance.punchEmployee(dto);
+  }
+
+  @Post('attendance/shift')
+  @ApiOperation({
+    summary:
+      'Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 201, type: PunchResponseDto })
+  async createShift(
+    @Body() dto: CreateHrAttendanceShiftDto,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceShift.createShift(dto);
   }
 
   @Post('attendance/:eventId/cancel')

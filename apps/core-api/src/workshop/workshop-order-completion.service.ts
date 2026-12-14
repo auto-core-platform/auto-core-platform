@@ -399,7 +399,7 @@ export class WorkshopOrderCompletionService {
         ? WorkshopTaskStatus.DONE
         : task.status,
     );
-    const derivedNext = deriveOrderStatus(simulatedStatuses);
+    const derivedNext = deriveOrderStatus(simulatedStatuses, order.status);
     const wouldCompleteAnyTask = taskIdsToComplete.some(
       (id) => tasksById.get(id)?.status !== WorkshopTaskStatus.DONE,
     );

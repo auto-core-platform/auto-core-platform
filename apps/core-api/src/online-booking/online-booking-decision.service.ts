@@ -654,6 +654,8 @@ export class OnlineBookingDecisionService {
         tenantId,
         createDto,
         WorkshopOrderPurpose.CUSTOMER_REPAIR,
+        // A public booking brings no address.
+        false,
       );
       // Same checks as the staff create path: an order-blocked customer is refused (no override on accept),
       // and the customer's default bill-to is carried over.

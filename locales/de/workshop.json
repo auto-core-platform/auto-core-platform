@@ -625,6 +625,8 @@
       "region": "Noch nicht eingeplant",
       "title": "Ohne Arbeitsplatz ({{count}})",
       "schedule": "Einplanen",
+      "assignBay": "Bühne zuweisen",
+      "assignBayFor": "Bühne für {{orderNumber}} zuweisen",
       "scheduleFor": "{{orderNumber}} einplanen",
       "noMechanic": "Kein Mechaniker",
       "noSlot": "Kein Termin"
@@ -654,6 +656,7 @@
       "filterAll": "Alle anzeigen",
       "awayRegion": "Abwesenheiten",
       "conflict": "Außerhalb der Zeiten",
+      "overdueSince": "Überfällig seit {{date}}",
       "customerNotInformed": "Nicht informiert",
       "customerNotInformedTitle": "Kunde noch nicht informiert",
       "lockedRunning": "Läuft bereits – Ende verlängern",
@@ -696,6 +699,12 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Termin auf einer Hebebühne eintragen.",
+      "assignBayTitle": "Bühne zuweisen",
+      "assignBayDescription": "Bühne für laufenden Auftrag {{orderNumber}} wählen.",
+      "assignBayButton": "Bühne speichern",
+      "timeLocked": "Laufender Auftrag: Zeit bleibt unverändert.",
+      "needBay": "Bühne wählen, um zu speichern.",
+      "needWindow": "Gültige Zeit wählen, um zu speichern.",
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
@@ -914,6 +923,7 @@
       "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
+      "qtyExceedsOpen": "{{itemNo}}: {{requested}} eingegeben, max. {{open}} offen.",
       "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
@@ -931,12 +941,22 @@
       }
     },
     "requests": {
-      "title": "Offene Anforderungen",
+      "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
+      "requestedText": "Angefordert: {{text}}",
+      "stockLine": "Bestand: {{count}}",
+      "noStock": "Kein Bestand",
+      "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",
-      "loadFailed": "Laden fehlgeschlagen."
+      "loadFailed": "Laden fehlgeschlagen.",
+      "filterLabel": "Anzeige",
+      "filter": {
+        "open": "Offen",
+        "cancelled": "Storniert (7 Tage)"
+      },
+      "cancelledAt": "storniert {{date}}"
     }
   },
   "orders": {
@@ -1161,12 +1181,12 @@
       "openHeading": "Offene Punkte",
       "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
       "openEstimate": "KVA {{number}} nicht freigegeben.",
-      "openParts_one": "{{count}} Teil noch nicht entnommen.",
-      "openParts_other": "{{count}} Teile noch nicht entnommen.",
       "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
       "notifyLabel": "Kunde benachrichtigen",
       "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
-      "confirm": "Fertigmelden"
+      "confirm": "Fertigmelden",
+      "blockedHeading": "Offene Teile",
+      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren."
     },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
@@ -1188,6 +1208,8 @@
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
       "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "prioritySaved": "Priorität gespeichert",
+      "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
       "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
       "taskCreated": "Aufgabe erstellt",
       "taskCreateFailed": "Aufgabe konnte nicht erstellt werden",
@@ -2090,9 +2112,15 @@
   },
   "taskList": {
     "reportedIssue": "Gemeldetes Problem",
-    "highPriority": "Hohe Priorität",
     "reportedIssuePlaceholder": "Vom Kunden gemeldetes Problem…",
     "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
+    "priorityAria": "Priorität",
+    "priority": {
+      "none": "Keine Priorität",
+      "NORMAL": "Normal",
+      "HIGH": "Hohe Priorität",
+      "URGENT": "Dringend"
+    },
     "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
     "newTaskPlaceholder": "Neue Aufgabe…",
@@ -2353,7 +2381,18 @@
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
     "na": "k. A.",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
-    "pickerlOtherSiteConfirm": "Trotzdem anlegen"
+    "pickerlOtherSiteConfirm": "Trotzdem anlegen",
+    "street": "Straße",
+    "zip": "PLZ",
+    "city": "Ort",
+    "completeCustomer": {
+      "title": "Kundendaten ergänzen",
+      "save": "Speichern",
+      "saveFailed": "Kunde konnte nicht gespeichert werden"
+    },
+    "blocked": {
+      "customerFields": "Pflichtfelder fehlen: {{fields}}"
+    }
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -2577,6 +2616,7 @@
     },
     "actions": {
       "next": "Weiter",
+      "nextBlockedChecklist": "Noch {{count}} Prüfpunkte offen.",
       "back": "Zurück",
       "exit": "Zurück zum Auftrag",
       "backToOrder": "Zum Auftrag",
@@ -2598,10 +2638,23 @@
     },
     "complete": {
       "action": "Annahme abschließen",
+      "missing": "Es fehlt noch: {{fields}}",
+      "fields": {
+        "checklist": "Prüfpunkte",
+        "vehicle": "Kilometerstand und Tankfüllung",
+        "acknowledged": "Bestätigung",
+        "name": "Name",
+        "signature": "Unterschrift"
+      },
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen"
     },
     "review": {
+      "errors": {
+        "acknowledged": "Bitte bestätigen.",
+        "name": "Bitte Namen eintragen.",
+        "signature": "Bitte unterschreiben."
+      },
       "markerPhotosAria": "Fotos zu dieser Schadensmarkierung",
       "markerPhotoAlt": "Schadensfoto",
       "markerPhotoAttached": "Foto vorhanden",
@@ -2630,6 +2683,7 @@
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
       "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
+      "CHECK_IN_CHECKLIST_INCOMPLETE": "Bitte setzen Sie alle Prüfpunkte auf OK oder Mangel, bevor Sie abschließen.",
       "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen."
     },
     "inspection": {
@@ -2637,11 +2691,18 @@
       "description": "Sichtprüfung bei der Fahrzeugannahme.",
       "pass": "OK",
       "fail": "Mangel",
+      "passAll": "Alle OK",
       "noteFor": "Notiz: {{label}}",
       "passAria": "OK: {{label}}",
       "failAria": "Mangel: {{label}}",
       "loadError": "Annahme-Checkliste konnte nicht geladen werden.",
-      "saveError": "Annahme-Checkliste konnte nicht gespeichert werden."
+      "saveError": "Annahme-Checkliste konnte nicht gespeichert werden.",
+      "requiredError": "OK oder Mangel wählen",
+      "summary": {
+        "aria": "Zusammenfassung Annahme-Checkliste",
+        "okCount": "{{ok}} von {{total}} OK",
+        "unchecked": "{{count}} nicht geprüft"
+      }
     }
   },
   "publicEstimateApproval": {
@@ -2667,6 +2728,7 @@
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",
+    "rounding": "Rundung",
     "totalGross": "Summe brutto",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",
@@ -2882,9 +2944,11 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "callAria": "{{phone}} anrufen",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",
-      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+      "body": "Bestätigungscodes können gerade nicht versendet werden.",
+      "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
@@ -3090,5 +3154,26 @@
     "freeVehicles": "Freie Wagen",
     "noneFree": "Kein Wagen frei im Zeitraum.",
     "book": "Buchen"
+  },
+  "partBlockers": {
+    "paletteHeading": "Teile am Auftrag",
+    "state": {
+      "CANCEL_REQUEST": "Anforderung offen: {{label}}",
+      "PICK": "Nicht kommissioniert: {{label}}",
+      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}"
+    },
+    "pick": "Kommissionieren",
+    "issue": "Entnehmen",
+    "issueAria": "Entnehmen: {{label}}",
+    "cancel": "Anforderung stornieren",
+    "cancelAria": "Anforderung stornieren: {{label}}",
+    "issued": "Teil entnommen.",
+    "issueFailed": "Entnehmen fehlgeschlagen.",
+    "cancelled": "Anforderung storniert.",
+    "cancelFailed": "Stornieren fehlgeschlagen.",
+    "blockedTitle": "Aufgabe nicht abschließbar",
+    "blockedBody": "Offene Teile bei „{{title}}“.",
+    "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
+    "close": "Schließen"
   }
 }

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 import { BookingContactFields } from './BookingContactFields'
+import { BookingPhoneLink } from './BookingPhoneLink'
 import { BookingPrivacyNotice } from './BookingPrivacyNotice'
 import { BookingSlotPicker } from './BookingSlotPicker'
 import { BookingTypePicker } from './BookingTypePicker'
@@ -167,12 +168,21 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
 }
 
 /** Without outgoing mail the code never arrives, so the page says so instead of promising "Code sent". */
-function EmailUnavailableNotice() {
+function EmailUnavailableNotice({ phone }: { phone: string | null }) {
   const { t } = useTranslation('workshop')
+  const hasPhone = Boolean(phone?.trim())
   return (
     <Alert data-testid='booking-email-unavailable'>
       <AlertTitle>{t('publicBooking.emailUnavailable.title')}</AlertTitle>
-      <AlertDescription>{t('publicBooking.emailUnavailable.body')}</AlertDescription>
+      <AlertDescription>
+        <p>{t('publicBooking.emailUnavailable.body')}</p>
+        {hasPhone && (
+          <p className='flex flex-wrap items-center gap-x-2'>
+            {t('publicBooking.emailUnavailable.callUs')}
+            <BookingPhoneLink phone={phone} />
+          </p>
+        )}
+      </AlertDescription>
     </Alert>
   )
 }
@@ -180,7 +190,7 @@ function EmailUnavailableNotice() {
 /** The whole customer flow of /book/<slug>. */
 export function BookingFlow({ slug, profile }: BookingFlowProps) {
   const flow = useBookingFlow(slug, profile)
-  if (!profile.emailDeliveryAvailable) return <EmailUnavailableNotice />
+  if (!profile.emailDeliveryAvailable) return <EmailUnavailableNotice phone={profile.phone} />
   if (flow.stage === 'done') return <DoneCard flow={flow} profile={profile} />
   return (
     <div className='space-y-5'>

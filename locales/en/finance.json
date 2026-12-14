@@ -155,7 +155,9 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence missing",
       "CANCELLED_DOCUMENT": "Cancelled",
       "INACTIVE_SITE_BLOCKED": "Inactive site",
-      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing"
+      "MISSING_CREDITOR_ACCOUNT": "Creditor account missing",
+      "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -176,7 +178,9 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Not exported, no action needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
-      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only)."
+      "MISSING_CREDITOR_ACCOUNT": "Enter the creditor account on the vendor (digits only).",
+      "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -475,6 +479,8 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "warehouseRequired": "Select a target warehouse",
+        "warehouseSpecial": "Special warehouse",
         "toTote": "→ Job tote {{code}}",
         "toStock": "→ Stock",
         "noTote": "No job tote – receipt not possible",
@@ -1355,7 +1361,12 @@
     "appointment": "Appt. {{date}}",
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
-    "noCatalogItem": "No catalog item assigned.",
+    "assign": "Assign article",
+    "blocked": {
+      "noLines": "No orderable line selected.",
+      "noVendor": "Choose a vendor to order.",
+      "unitCost": "Enter a unit cost for every selected line."
+    },
     "noBrand": "Vehicle make unknown.",
     "noVendors": "No vendor for this make.",
     "vendorPlaceholder": "Choose vendor",

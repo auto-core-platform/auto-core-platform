@@ -1,3 +1,4 @@
+import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
 import { useState } from "react";
@@ -134,6 +135,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
 
         <OrderOpenLoanerNotice order={order} />
+        <OrderPartLinePalette order={order} isLocked={isLocked} />
 
         <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
 
@@ -200,6 +202,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               onSaveReportedIssue={(value) =>
                 void orderActions.saveReportedIssue(value)
               }
+              onSavePriority={(value) => void orderActions.savePriority(value)}
               onSaveNotes={(value) => void orderActions.saveNotes(value)}
               undoNotesAction={
                 <WorkshopOrderUndoNotesAction

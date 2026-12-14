@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -18,6 +19,8 @@ import {
   loadSiteCalendar,
   resolvePrepareTargetDate,
 } from './tyre-prepare-target-date.js';
+import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { loadPrepareRows } from './tyre-prepare-list.read.js';
 import {
   assertTyreStorageInspect,
@@ -46,6 +49,8 @@ export class TyrePrepareService {
     private readonly siteContext: SiteContextService,
     private readonly clock: TyreStorageClock,
     private readonly realtime: DashboardRealtimeService,
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async list(date?: string): Promise<TyrePrepareListResponseDto> {
@@ -65,7 +70,15 @@ export class TyrePrepareService {
     const rows = await loadPrepareRows(
       this.prisma,
       { tenantId, siteId },
-      { targetDate, timeZone, swap: settings },
+      {
+        targetDate,
+        timeZone,
+        swap: settings,
+        canReadCustomer: await canReadCustomerData(
+          this.tenantContext,
+          this.permissionResolver,
+        ),
+      },
     );
     return {
       targetDate,

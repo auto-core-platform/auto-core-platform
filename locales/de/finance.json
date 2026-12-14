@@ -155,7 +155,9 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
       "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
-      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt"
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
+      "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -176,7 +178,9 @@
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
-      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern)."
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
+      "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
+      "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -475,6 +479,8 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "warehouseRequired": "Ziellager wählen",
+        "warehouseSpecial": "Spezial-Lager",
         "toTote": "→ Auftragskiste {{code}}",
         "toStock": "→ Lager",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
@@ -1355,7 +1361,12 @@
     "appointment": "Termin {{date}}",
     "selectLine": "{{item}} auswählen",
     "missing": "Fehlt: {{quantity}}",
-    "noCatalogItem": "Kein Katalogartikel zugeordnet.",
+    "assign": "Artikel zuordnen",
+    "blocked": {
+      "noLines": "Keine bestellbare Zeile ausgewählt.",
+      "noVendor": "Lieferant wählen, dann bestellen.",
+      "unitCost": "Einstandspreis für alle gewählten Zeilen eingeben."
+    },
     "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein Lieferant für diese Marke.",
     "vendorPlaceholder": "Lieferant wählen",

@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useCreateInventoryItem, type CreateInventoryItemInput } from '@/api/inventory'
+import { inventoryItemDetailQueryOptions, useCreateInventoryItem, type CreateInventoryItemInput } from '@/api/inventory'
 import { describeAddItemFieldErrors, type AddItemDraft } from '@/components/add-item-form'
 import type { InventoryItem } from '@/api/types'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -31,16 +32,26 @@ export function useInventoryPendingCreate(
   dataUpdatedAt: number,
   /** Reloads page one of the cursor list (its `staleTime: 'static'` never refetches after the create). */
   refreshList: () => Promise<void>,
+  /** Identifies the list query (search, location, sort): the pinned new row is dropped when it changes. */
+  resetKey?: string,
 ) {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
   const createItem = useCreateInventoryItem()
+  const queryClient = useQueryClient()
+  /** The created item as a real row, so it stays visible and clickable wherever the sort puts it. */
+  const loadCreated = useCallback(
+    (id: string): Promise<InventoryItem> => queryClient.fetchQuery(inventoryItemDetailQueryOptions(id)),
+    [queryClient],
+  )
   const [draft, setDraft] = useState<AddItemDraft | null>(null)
   const pending = useListPendingCreate<CreateInventoryItemInput, InventoryItem>({
     create: createItem.mutateAsync,
     buildRow: buildPendingItem,
     serverRows,
     dataUpdatedAt,
+    loadCreated,
+    resetKey,
     describeError: (error) =>
       getErrorCode(error) === 'INVENTORY_ITEM_SKU_EXISTS'
         ? getErrorMessage(error)

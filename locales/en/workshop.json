@@ -625,6 +625,8 @@
       "region": "Not yet planned",
       "title": "No bay ({{count}})",
       "schedule": "Plan",
+      "assignBay": "Assign bay",
+      "assignBayFor": "Assign bay for {{orderNumber}}",
       "scheduleFor": "Plan {{orderNumber}}",
       "noMechanic": "No mechanic",
       "noSlot": "No slot"
@@ -654,6 +656,7 @@
       "filterAll": "Show all",
       "awayRegion": "Absences",
       "conflict": "Outside hours",
+      "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
       "lockedRunning": "Already running – extend the end",
@@ -696,6 +699,12 @@
     "createSheet": {
       "title": "Schedule workshop order",
       "description": "Search for a vehicle and enter an appointment on a lift.",
+      "assignBayTitle": "Assign bay",
+      "assignBayDescription": "Pick a bay for running order {{orderNumber}}.",
+      "assignBayButton": "Save bay",
+      "timeLocked": "Running order: time stays as is.",
+      "needBay": "Pick a bay to save.",
+      "needWindow": "Pick a valid time to save.",
       "scheduleTitle": "Plan appointment",
       "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
       "scheduleButton": "Save appointment",
@@ -914,6 +923,7 @@
       "qtyInvalidDecimal": "Quantity for {{itemNo}}: number ≥ 0, up to 3 decimals.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
+      "qtyExceedsOpen": "{{itemNo}}: {{requested}} entered, max. {{open}} open.",
       "useAvailable": "Set to {{available}}",
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
@@ -931,12 +941,22 @@
       }
     },
     "requests": {
-      "title": "Open requests",
+      "title": "Part requests",
       "assign": "Assign article",
+      "requestedText": "Requested: {{text}}",
+      "stockLine": "Stock: {{count}}",
+      "noStock": "Out of stock",
+      "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",
-      "loadFailed": "Loading failed."
+      "loadFailed": "Loading failed.",
+      "filterLabel": "View",
+      "filter": {
+        "open": "Open",
+        "cancelled": "Cancelled (7 days)"
+      },
+      "cancelledAt": "cancelled {{date}}"
     }
   },
   "orders": {
@@ -1161,12 +1181,12 @@
       "openHeading": "Open items",
       "openLoaner": "Loaner car not returned yet.",
       "openEstimate": "Estimate {{number}} not approved.",
-      "openParts_one": "{{count}} part not picked yet.",
-      "openParts_other": "{{count}} parts not picked yet.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
       "notify": "The customer is notified by email if a confirmed address exists.",
-      "confirm": "Mark finished"
+      "confirm": "Mark finished",
+      "blockedHeading": "Open parts",
+      "blockedReason": "Issue the parts or cancel the request first."
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -1188,6 +1208,8 @@
       "notesUndoSuccess": "Internal notes restored",
       "notesUndoFailed": "Undo unavailable",
       "reportedIssueSaved": "Reported issue saved",
+      "prioritySaved": "Priority saved",
+      "prioritySaveFailed": "Failed to save priority",
       "reportedIssueSaveFailed": "Failed to save reported issue",
       "taskCreated": "Task created",
       "taskCreateFailed": "Failed to create task",
@@ -2090,9 +2112,15 @@
   },
   "taskList": {
     "reportedIssue": "Reported issue",
-    "highPriority": "High priority",
     "reportedIssuePlaceholder": "Customer reported issue...",
     "reportedIssueEmpty": "Add reported issue",
+    "priorityAria": "Order priority",
+    "priority": {
+      "none": "No priority",
+      "NORMAL": "Normal",
+      "HIGH": "High priority",
+      "URGENT": "Urgent"
+    },
     "reportedIssueAria": "Workshop order reported issue",
     "repairTasks": "Repair tasks",
     "newTaskPlaceholder": "New task title...",
@@ -2353,7 +2381,18 @@
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
     "na": "N/A",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
-    "pickerlOtherSiteConfirm": "Create anyway"
+    "pickerlOtherSiteConfirm": "Create anyway",
+    "street": "Street",
+    "zip": "ZIP",
+    "city": "City",
+    "completeCustomer": {
+      "title": "Complete customer data",
+      "save": "Save",
+      "saveFailed": "Failed to save customer"
+    },
+    "blocked": {
+      "customerFields": "Required fields missing: {{fields}}"
+    }
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
@@ -2577,6 +2616,7 @@
     },
     "actions": {
       "next": "Next",
+      "nextBlockedChecklist": "{{count}} checks still open.",
       "back": "Back",
       "exit": "Back to order",
       "backToOrder": "Go to order",
@@ -2598,10 +2638,23 @@
     },
     "complete": {
       "action": "Complete check-in",
+      "missing": "Still missing: {{fields}}",
+      "fields": {
+        "checklist": "checks",
+        "vehicle": "odometer and fuel level",
+        "acknowledged": "acknowledgement",
+        "name": "name",
+        "signature": "signature"
+      },
       "pending": "Completing…",
       "success": "Check-in completed"
     },
     "review": {
+      "errors": {
+        "acknowledged": "Please confirm.",
+        "name": "Please enter a name.",
+        "signature": "Please sign."
+      },
       "markerPhotosAria": "Photos linked to this damage marker",
       "markerPhotoAlt": "Damage photo",
       "markerPhotoAttached": "Photo attached",
@@ -2630,6 +2683,7 @@
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
       "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
+      "CHECK_IN_CHECKLIST_INCOMPLETE": "Mark every check as OK or Issue before completing.",
       "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media."
     },
     "inspection": {
@@ -2637,11 +2691,18 @@
       "description": "Visual checks recorded during vehicle intake.",
       "pass": "OK",
       "fail": "Issue",
+      "passAll": "All OK",
       "noteFor": "Note: {{label}}",
       "passAria": "OK: {{label}}",
       "failAria": "Issue: {{label}}",
       "loadError": "Could not load the intake checklist.",
-      "saveError": "Could not save the intake checklist."
+      "saveError": "Could not save the intake checklist.",
+      "requiredError": "Choose OK or Issue",
+      "summary": {
+        "aria": "Intake checklist summary",
+        "okCount": "{{ok}} of {{total}} OK",
+        "unchecked": "{{count}} not checked"
+      }
     }
   },
   "publicEstimateApproval": {
@@ -2667,6 +2728,7 @@
     "net": "(net)",
     "totalNet": "Net total",
     "tax": "VAT",
+    "rounding": "Rounding",
     "totalGross": "Gross total",
     "decisionSectionAria": "Legal notices and decision",
     "legalAccepted": "I have read the notices above.",
@@ -2882,9 +2944,11 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",
-      "body": "Confirmation codes cannot be sent right now. Please call us."
+      "body": "Confirmation codes cannot be sent right now.",
+      "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",
@@ -3090,5 +3154,26 @@
     "freeVehicles": "Free cars",
     "noneFree": "No car free in this period.",
     "book": "Book"
+  },
+  "partBlockers": {
+    "paletteHeading": "Order parts",
+    "state": {
+      "CANCEL_REQUEST": "Request open: {{label}}",
+      "PICK": "Not picked: {{label}}",
+      "ISSUE": "Staged, not issued: {{label}}"
+    },
+    "pick": "Pick",
+    "issue": "Issue",
+    "issueAria": "Issue: {{label}}",
+    "cancel": "Cancel request",
+    "cancelAria": "Cancel request: {{label}}",
+    "issued": "Part issued.",
+    "issueFailed": "Issuing failed.",
+    "cancelled": "Request cancelled.",
+    "cancelFailed": "Cancelling failed.",
+    "blockedTitle": "Task cannot be completed",
+    "blockedBody": "Open parts on “{{title}}”.",
+    "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
+    "close": "Close"
   }
 }

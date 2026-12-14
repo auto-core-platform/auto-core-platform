@@ -31,3 +31,17 @@ export function isDraftComplete(draft: AttendanceEntryDraft, withTime: boolean):
   if (!draft.reason.trim()) return false
   return !withTime || Boolean(draft.type && draft.date && draft.time)
 }
+
+/** Same tolerance as the API (HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE): clock skew between client and server. */
+const FUTURE_TOLERANCE_MS = 2 * 60 * 1000
+
+/** True when the tenant wall-clock date and time lie beyond now plus the API tolerance. */
+export function isOccurredAtInFuture(timezone: string, date: string, time: string, now: Date = new Date()): boolean {
+  const iso = toOccurredAt(timezone, date, time)
+  return iso !== null && new Date(iso).getTime() > now.getTime() + FUTURE_TOLERANCE_MS
+}
+
+/** Today's date in the tenant time zone, the latest day an entry can be dated. */
+export function todayInZone(timezone: string, now: Date = new Date()): string {
+  return formatLocalDateInZone(now, timezone)
+}

@@ -15,6 +15,8 @@ export function createWorkshopBoardDragHandlers(
   orders: BoardOrder[],
   setActiveId: (id: string | null) => void,
   performBoardAssign: (orderId: string, target: BoardAssignmentTarget | null) => void,
+  /** Column id → resource name, so the move toast names the mechanic or bay instead of its id. */
+  columnLabels: ReadonlyMap<string, string> = new Map(),
 ) {
   return {
     onDragStart(event: DragStartEvent) {
@@ -43,7 +45,7 @@ export function createWorkshopBoardDragHandlers(
         performBoardAssign(orderId, {
           kind: viewMode === 'mechanic' ? 'mechanic' : 'bay',
           id: targetColumnId,
-          label: targetColumnId,
+          label: columnLabels.get(targetColumnId) ?? '',
         })
       }
       // Clear the drag only after the move is submitted, so the source column never flashes its empty state while it waits.

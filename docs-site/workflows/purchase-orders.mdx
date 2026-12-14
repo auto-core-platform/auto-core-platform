@@ -3,17 +3,17 @@ title: "Bestellungen"
 description: "Bestellung versenden, Teile am richtigen Lagerort empfangen und nur das abrechnen, was angekommen ist."
 ---
 
-**Bestellungen**: **Bestellung**. Status: **Entwurf → Gesendet → Teilweise → Abgeschlossen**. **Löschen** per Kontextmenü nur im Status **Entwurf**.
+**Bestellungen**: Knopf **Bestellung**. Status: **Entwurf → Gesendet → Teilweise → Abgeschlossen**. **Löschen** per Kontextmenü nur im Status **Entwurf**.
 
 <Steps>
-  <Step title="Entwurf">
-    [Lieferant](/workflows/vendors) wählen, Positionen hinzufügen (Katalogartikel, Menge, Preis).
+  <Step title="Bestellung anlegen">
+    **Bestellung** öffnet die Seite **Bestellung anlegen**: [Lieferant](/workflows/vendors), optional **Marke filtern**, dann **Bestellung anlegen**. Positionen kommen erst auf der Detailseite: Suche, **Menge**, **+ Hinzufügen**.
   </Step>
-  <Step title="Als gesendet markieren">
-    Bei **Entwurf** oben rechts **Als gesendet markieren**. Das bedeutet: die Bestellung ist das Haus verlassen.
+  <Step title="Senden">
+    Bei **Entwurf** **Per E-Mail senden** oder **Als gesendet markieren**. Als gesendet heißt: Die Bestellung hat das Haus verlassen. Beide Knöpfe sind gesperrt, solange die Bestellung keine Positionen hat.
   </Step>
   <Step title="Wareneingang buchen">
-    Solange der Status nicht **Abgeschlossen** ist: **Wareneingang buchen** im Dialog **Jetzt empfangen** bestätigen. Nach erfolgreicher Buchung bestätigt ein Toast **Wareneingang gebucht**. Teilweise Empfänge setzen den Status auf **Teilweise**. Für Werkstattaufträge reservierte Positionen gehen direkt in den Staging-Behälter des Auftrags, nicht in freien Bestand. Nicht verknüpfte Artikel nutzen den angegebenen Freibestands-Lagerplatz oder den Standard-Lagerplatz; freigegebene verknüpfte Positionen brauchen einen Freibestands-Lagerplatz.
+    Solange der Status nicht **Abgeschlossen** ist: **Wareneingang buchen**. Der Dialog heißt **Wareneingang für** die Bestellnummer und hat **Ziellager** (nur bei mehreren Lagern), **Alles erhalten**, **Rest übernehmen**, die Spalte **Jetzt empfangen**, **Lieferschein-Nr.**, **Lieferdatum** und **Notiz**. Bestätigen mit **Wareneingang bestätigen**. Toast **Wareneingang gebucht**, mit **Eingangsrechnung erfassen**. Teilweise Empfänge setzen den Status auf **Teilweise**. Für Werkstattaufträge reservierte Positionen gehen direkt in den Staging-Behälter des Auftrags, nicht in freien Bestand. Nicht verknüpfte Artikel nutzen den angegebenen Freibestands-Lagerplatz oder den Standard-Lagerplatz; freigegebene verknüpfte Positionen brauchen einen Freibestands-Lagerplatz.
   </Step>
   <Step title="Eingangsrechnung anlegen">
     **Eingangsrechnung anlegen (N Positionen)** nutzt nicht abgerechnete Empfangsmengen und öffnet eine neue Eingangsrechnung mit vorausgefülltem Lieferanten und Bestellung. Deaktiviert, wenn die Anzahl nicht abgerechneter Positionen 0 ist.
@@ -21,7 +21,7 @@ description: "Bestellung versenden, Teile am richtigen Lagerort empfangen und nu
 </Steps>
 
 <Warning>
-Nach **Abgeschlossen** ist kein Empfang mehr möglich. Die Fiskalsperre gilt weiterhin für datierte Empfänge und Rechnungen. Gesendete und abgeschlossene Bestellungen sind **Nur lesbar**, bis Sie **Bestellung ändern** bestätigen (**Bestellung ändern?**, *Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.*, **Ändern**).
+Nach **Abgeschlossen** ist kein Empfang mehr möglich. Die Fiskalsperre gilt weiterhin für datierte Empfänge und Rechnungen. Gesendete und teilweise empfangene Bestellungen sind gesperrt, bis Sie **Bestellung ändern** bestätigen (**Bestellung ändern?**, *Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.*, **Ändern**). Abgeschlossene Bestellungen sind **Nur lesbar**.
 </Warning>
 
 Hat der Standort mehrere Lager, fragt **Wareneingang buchen** nach **Ziellager**. Bei einem Lager entfällt die Auswahl. Die Liste lädt bei der Standardsortierung beim Scrollen nach (bis **2.000**). Suche: **Bestellungen durchsuchen…** Neue Positionen zeigen **EK**, nicht den Verkaufspreis.

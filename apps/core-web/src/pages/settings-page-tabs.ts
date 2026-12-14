@@ -48,6 +48,7 @@ export function canSeeTyreSettingsTab(access: Access | null | undefined): boolea
 /** Tabs gated by the read permission of their API; a member without it gets no entry and no deep link. */
 const TAB_READ_PERMISSION: Partial<Record<SettingsTab, PermissionId>> = {
     brands: "brand.read",
+    employees: "employee.read",
     bays: "bay.read",
     labor: "labor.read",
     locations: "stock.location.read",

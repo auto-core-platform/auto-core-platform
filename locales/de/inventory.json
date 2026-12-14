@@ -412,6 +412,8 @@
       "loading": "Inventur wird geladen…",
       "notFound": "Inventur nicht gefunden.",
       "blind": "Blind",
+      "blindScopeHintLabel": "Blindzählung",
+      "blindScopeHint": "Die Blindzählung verbirgt den Soll-Bestand nur hier. Teileliste, Artikel-Detail und Suche zeigen ihn weiter.",
       "progress": "Fortschritt",
       "blindHintLabel": "Hinweis zur Blindzählung",
       "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",
@@ -964,12 +966,24 @@
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
+      "sameBin": "Anderes Fach oder anderes Regal wählen.",
       "odometerInvalid": "Nur ganze Kilometer, z. B. 45.300",
       "odometer": "Kilometerstand",
       "note": "Notiz",
       "workshopOrderId": "Werkstattauftrag",
       "success": "Aktualisiert",
-      "failed": "Aktion fehlgeschlagen"
+      "failed": "Aktion fehlgeschlagen",
+      "outboundWarning": {
+        "title": "Sicherheitshinweis",
+        "belowWinter": "Profil unter {{value}} mm: kein Winterreifen in Österreich",
+        "belowLegal": "Profil unter dem gesetzlichen Minimum",
+        "urgent": "Zustand dringend: Reifen prüfen",
+        "tooOld": "Reifenalter über der Grenze",
+        "values": "Niedrigste Profiltiefe {{tread}} mm",
+        "age": "Reifenalter {{count}} Monate",
+        "customer": "Kunde informieren?",
+        "noteMark": "Trotz Warnung ausgegeben ({{details}})"
+      }
     },
     "summary": {
       "title": "Reifenlager",

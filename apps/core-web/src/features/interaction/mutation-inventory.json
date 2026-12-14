@@ -976,6 +976,13 @@
       "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
     },
     {
+      "operationId": "hr.attendance.createShift",
+      "owningHook": "useCreateAttendanceShift",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A whole shift is written in one transaction after the server checks the sequence on the end state; the dialog waits for the result and shows its error."
+    },
+    {
       "operationId": "platform-tenant.inviteAdmin",
       "owningHook": "useInvitePlatformTenantAdmin",
       "sourceFile": "api/platform-tenants.ts",
@@ -1093,6 +1100,13 @@
       "sourceFile": "api/useBankAccounting.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server checks that the transfer is still in follow-up under the finance settings lock before it records the required note and audit entry."
+    },
+    {
+      "operationId": "audit.integrity.runCheck",
+      "owningHook": "useRunAuditIntegrityCheck",
+      "sourceFile": "api/audit-integrity.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server chains pending audit entries and returns the verified chain result; the page shows it only after the response."
     }
   ]
 }

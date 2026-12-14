@@ -111,6 +111,51 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     });
   });
 
+  test.describe('tablet touch and desktop mouse targets (AUT-2299)', () => {
+    const CASES = [
+      { name: 'tablet-768', width: 768, height: 1024, hasTouch: true },
+      { name: 'desktop-1440', width: 1440, height: 900, hasTouch: false },
+    ];
+    for (const { name, width, height, hasTouch } of CASES) {
+      test.describe(name, () => {
+        test.use({ viewport: { width, height }, hasTouch });
+
+        test(`WHEN opened at ${width}px ${hasTouch ? 'with touch' : 'with a mouse'} THEN what-to-do, link, chips and hint are ${hasTouch ? 'at least 44px with an 8px gap' : 'compact'}`, async ({ page }, testInfo) => {
+          const { consoleErrors, failedResponses } = await openBlocked(page);
+          await page.goto(`${READINESS_URL}?dateFrom=2026-12-01&dateTo=2026-12-31`);
+          await page.waitForLoadState('networkidle');
+
+          const row = page.getByRole('row', { name: /RE-2026-0001/ });
+          const summary = row.locator('summary').first();
+          const link = row.getByRole('link', { name: 'Exportprofil öffnen' });
+          const ownerLink = page.getByRole('row', { name: /RE-2026-0003/ }).getByRole('link', { name: 'Beleg öffnen' });
+          const chip = page.getByRole('button', { name: /^Nicht unterstützter Steuermodus/ }).first();
+          const hint = page.getByRole('button', { name: HINT_NAME }).first();
+          const lockLink = page.getByRole('link', { name: deFinance.accountingExportReadiness.lockSettingsLink });
+          await row.scrollIntoViewIfNeeded();
+          const [summaryBox, linkBox] = [(await summary.boundingBox())!, (await link.boundingBox())!];
+          if (hasTouch) {
+            for (const target of [summary, link, ownerLink, chip, hint]) {
+              expect((await target.boundingBox())!.height, 'target height').toBeGreaterThanOrEqual(44);
+            }
+            if (await lockLink.count()) expect((await lockLink.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            expect(linkBox.y - (summaryBox.y + summaryBox.height), 'gap').toBeGreaterThanOrEqual(8);
+          } else {
+            expect(summaryBox.height).toBeLessThan(32);
+            expect(linkBox.height).toBeLessThan(32);
+            expect((await chip.boundingBox())!.height).toBeLessThan(44);
+          }
+          await testInfo.attach(`readiness-touch-targets-de-${width}`, {
+            body: await row.screenshot(),
+            contentType: 'image/png',
+          });
+          expect(failedResponses, 'failed API responses').toEqual([]);
+          expect(consoleErrors, 'console errors').toEqual([]);
+        });
+      });
+    }
+  });
+
   test.describe('country reason (AUT-1297)', () => {
     const COUNTRY_LABEL = deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY;
     const COUNTRY_TEXT = deFinance.accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY;

@@ -116,7 +116,6 @@
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
-    "movedHintNoAccess": "Employees are managed under HR.",
     "openHr": "Go to HR"
   },
   "finance": {
@@ -205,11 +204,7 @@
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
       "create": "Create Group",
-      "accountInUse": "Also used by “{{name}}”",
-      "taxRateOther": "Other rate…",
-      "taxRateCustom": "Custom rate (%)",
-      "taxRateConfirm": "Confirm non-standard rate",
-      "taxRateError": "Rate between 0 and 100, up to 2 decimals."
+      "accountInUse": "Also used by “{{name}}”"
     },
     "toast": {
       "created": "Revenue group created",
@@ -219,7 +214,8 @@
       "updated": "Revenue group saved",
       "updateFailed": "Revenue group could not be saved",
       "deactivated": "Revenue group deactivated",
-      "activated": "Revenue group activated"
+      "activated": "Revenue group activated",
+      "accountShared": "Same account, other rate: {{names}}"
     },
     "table": {
       "name": "Name",
@@ -937,6 +933,17 @@
       "WorkshopOrder": "Workshop order",
       "WorkshopTask": "Workshop task",
       "WorkshopTaskLineItem": "Task line item"
+    },
+    "integrity": {
+      "title": "Log integrity",
+      "checking": "Checking integrity …",
+      "unavailable": "Integrity check unavailable",
+      "ok": "Integrity checked: OK, {{count}} entries",
+      "broken": "Integrity broken from entry {{index}}",
+      "checkedAt": "Checked: {{time}}",
+      "retention": "Retention: min. {{years}} years",
+      "hintLabel": "Note on retention and integrity",
+      "info": "Each entry is chained to the previous one by a checksum. Later changes or deletions are detected by the check. Entries are not deleted automatically."
     }
   },
   "vehicleData": {
@@ -1756,6 +1763,11 @@
         "profileCode": "Profile code",
         "formatVersion": "Format version",
         "system": "Accounting system"
+      },
+      "purchaseExpenseAccount": {
+        "infoAria": "Note on the expense account",
+        "label": "Expense account for incoming bills",
+        "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
       },
       "datev": {
         "title": "DATEV export enabled",

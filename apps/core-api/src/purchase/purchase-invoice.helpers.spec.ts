@@ -210,6 +210,77 @@ describe('purchase-invoice.helpers', () => {
     });
   });
 
+  describe('calculateLineAmounts tax code rule (AUT-2570)', () => {
+    const codes = [
+      'DOMESTIC',
+      'INTRA_COMMUNITY',
+      'REVERSE_CHARGE',
+      'THIRD_COUNTRY',
+    ] as const;
+    const cents = (n: number) => Math.round(n * 100);
+
+    const line = (taxCode: (typeof codes)[number], taxRate: number) => [
+      { description: 'A', quantity: 1, unitPrice: 100, taxRate, taxCode },
+    ];
+    const rejected = codes
+      .filter((code) => code !== 'DOMESTIC')
+      .flatMap((code) => [10, 13, 20].map((rate) => [code, rate] as const));
+    const accepted = [
+      ...codes.map((code) => [code, 0] as const),
+      ...[10, 13, 20].map((rate) => ['DOMESTIC', rate] as const),
+    ];
+
+    it.each(rejected)(
+      '%s rejects rate %s with a field issue',
+      (taxCode, rate) => {
+        let thrown: unknown;
+        try {
+          calculateLineAmounts(line(taxCode, rate), 't');
+        } catch (error) {
+          thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(BadRequestException);
+        expect((thrown as BadRequestException).getResponse()).toMatchObject({
+          code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+          field_issues: [
+            {
+              field: 'items[0].taxRate',
+              code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+            },
+          ],
+        });
+      },
+    );
+
+    it.each(accepted)('%s accepts rate %s', (taxCode, rate) => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        line(taxCode, rate),
+        't',
+      );
+      expect(cents(totalAmount)).toBe(cents(100 + rate));
+      expect(linesData[0].tax_code).toBe(taxCode);
+    });
+
+    it.each(codes)('defaults a missing rate for %s', (taxCode) => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [{ description: 'A', quantity: 1, unitPrice: 100, taxCode }],
+        't',
+      );
+      const expected = taxCode === 'DOMESTIC' ? 20 : 0;
+      expect(linesData[0].tax_rate).toBe(expected);
+      expect(cents(totalAmount)).toBe(cents(100 + expected));
+    });
+
+    it('defaults to DOMESTIC with 20 % without code and rate', () => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [{ description: 'A', quantity: 1, unitPrice: 100 }],
+        't',
+      );
+      expect(linesData[0].tax_code).toBe('DOMESTIC');
+      expect(cents(totalAmount)).toBe(12000);
+    });
+  });
+
   describe('validatePoItemsAvailability', () => {
     const mockPoItemsById = new Map<string, PoItemWithOrderVendor>([
       [
