@@ -271,7 +271,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       const oldCode = codeOf(first?.body ?? null);
       const newCode = codeOf(rows[1]?.body ?? null);
       expect(newCode).not.toBe(oldCode);
-      const start = slot().toISOString();
+      const start = new Date(slot().getTime() + 2 * 3_600_000).toISOString();
       await request(app.getHttpServer())
         .post(api(`/requests/${requestId}/verify`))
         .set('Idempotency-Key', `key-${randomUUID()}`)
