@@ -27,11 +27,11 @@ type Props = {
 export function PurchaseBillSummaryBar({ summary, isError, active, onSelect }: Props) {
     const { t } = useTranslation('finance')
     if (isError) {
-        return <p className="text-sm text-muted-foreground" role="status">{t('purchaseBills.list.summary.loadFailed')}</p>
+        return <p className="mb-4 text-sm text-muted-foreground" role="status">{t('purchaseBills.list.summary.loadFailed')}</p>
     }
     return (
         <div
-            className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+            className="mb-4 grid grid-cols-3 gap-2"
             role="group"
             aria-label={t('purchaseBills.list.summary.title')}
             data-testid="purchase-bill-summary"
@@ -48,8 +48,8 @@ export function PurchaseBillSummaryBar({ summary, isError, active, onSelect }: P
                         data-testid={`purchase-bill-summary-${key}`}
                         className={`flex min-h-11 flex-col items-start rounded-md border px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pressed ? 'border-primary bg-accent' : 'bg-card'} ${key === 'overdue' && bucket && bucket.count > 0 ? 'text-destructive' : ''}`}
                     >
-                        <span className="text-xs text-muted-foreground">{t(`purchaseBills.list.summary.${key}`)}</span>
-                        <span className="text-lg font-semibold tabular-nums">
+                        <span className="text-xs leading-tight text-muted-foreground">{t(`purchaseBills.list.summary.${key}`)}</span>
+                        <span className="text-sm font-semibold tabular-nums sm:text-lg">
                             {bucket ? formatCurrency(parseFloat(bucket.amount)) : '–'}
                         </span>
                         {bucket && (

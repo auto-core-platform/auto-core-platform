@@ -126,7 +126,7 @@ describe('purchase invoice due filter (AUT-1531)', () => {
   it('WHEN due=overdue THEN the where is posted bills with a due date before today', () => {
     const where = buildPurchaseInvoiceListWhere(
       't1',
-      { due: 'overdue', status: 'DRAFT' },
+      { due: 'overdue', status: 'POSTED' },
       now,
     );
     expect(where).toMatchObject({
@@ -136,6 +136,16 @@ describe('purchase invoice due filter (AUT-1531)', () => {
     });
   });
 
+  it('WHEN a due filter meets a non-posted status THEN nothing matches instead of replacing the status', () => {
+    expect(
+      buildPurchaseInvoiceListWhere(
+        't1',
+        { due: 'overdue', status: 'DRAFT' },
+        now,
+      ),
+    ).toMatchObject({ status: 'POSTED', id: { in: [] } });
+  });
+
   it('WHEN due=due_soon THEN the where spans today to today + 7 days', () => {
     expect(
       buildPurchaseInvoiceListWhere('t1', { due: 'due_soon' }, now),
@@ -143,7 +153,7 @@ describe('purchase invoice due filter (AUT-1531)', () => {
       status: 'POSTED',
       due_date: {
         gte: new Date('2026-12-14T00:00:00.000Z'),
-        lte: new Date('2026-12-21T00:00:00.000Z'),
+        lt: new Date('2026-12-22T00:00:00.000Z'),
       },
     });
   });

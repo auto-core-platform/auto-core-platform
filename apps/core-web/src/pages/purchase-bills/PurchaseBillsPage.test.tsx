@@ -284,39 +284,6 @@ describe('PurchaseBillsPage summary tiles (AUT-1531)', () => {
     return calls[calls.length - 1][0] as { filters: { field: string; value: string }[] }
   }
 
-  it('WHEN the summary loads THEN open, overdue and due-in-7-days show their sums', () => {
-    renderPage()
-
-    expect(screen.getByTestId('purchase-bill-summary-open')).toHaveTextContent(/1\.080,00/)
-    expect(screen.getByTestId('purchase-bill-summary-overdue')).toHaveTextContent(/763,20/)
-    expect(screen.getByTestId('purchase-bill-summary-due_soon')).toHaveTextContent(/200,00/)
-    expect(screen.getByTestId('purchase-bill-summary-due_soon')).toHaveTextContent('Fällig in 7 Tagen')
-  })
-
-  it('WHEN no bills are open THEN the tiles show zero sums', () => {
-    asMock(summaryApi.usePurchaseInvoiceSummary).mockReturnValue({
-      data: {
-        open: { count: 0, amount: '0.00' },
-        overdue: { count: 0, amount: '0.00' },
-        due_soon: { count: 0, amount: '0.00' },
-      },
-      isError: false,
-    })
-
-    renderPage()
-
-    expect(screen.getByTestId('purchase-bill-summary-open')).toHaveTextContent(/0,00/)
-  })
-
-  it('WHEN the summary fails THEN a short message replaces the tiles and the list stays usable', () => {
-    asMock(summaryApi.usePurchaseInvoiceSummary).mockReturnValue({ data: undefined, isError: true })
-
-    renderPage()
-
-    expect(screen.getByText(deFinance.purchaseBills.list.summary.loadFailed)).toBeInTheDocument()
-    expect(screen.getByText('VB-001')).toBeInTheDocument()
-  })
-
   it('WHEN a tile is clicked THEN the matching filter is applied, and a second click clears it', async () => {
     renderPage()
 

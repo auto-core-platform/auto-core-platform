@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
@@ -6,13 +7,22 @@ import { trackErrors } from './utils/track-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
 /** AUT-1531: header sums of the bill list (open, overdue, due in 7 days); each tile applies its filter. */
+/** Calendar day in Europe/Vienna shifted by `offsetDays`, the zone the API counts days in. */
+function viennaDay(offsetDays: number): string {
+  const date = new Date(`${formatLocalDateInZone(new Date(), 'Europe/Vienna')}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + offsetDays)
+  return date.toISOString().slice(0, 10)
+}
+
 const VENDOR = createMockVendor({ id: 'v-sum', name: 'Lieferant Summen' })
+const amounts = (total: string) => ({ total_amount: total, open_amount: total, paid_amount: '0.00' })
 const ROWS = [
-  createMockPurchaseBill({ id: 'pi-overdue', vendor_invoice_number: 'SUM-OVERDUE', status: 'POSTED', vendor: VENDOR }),
-  createMockPurchaseBill({ id: 'pi-soon', vendor_invoice_number: 'SUM-SOON', status: 'POSTED', vendor: VENDOR }),
+  { ...createMockPurchaseBill({ id: 'pi-overdue', vendor_invoice_number: 'SUM-OVERDUE', status: 'POSTED', due_date: viennaDay(-5), vendor: VENDOR }), ...amounts('763.20') },
+  { ...createMockPurchaseBill({ id: 'pi-soon', vendor_invoice_number: 'SUM-SOON', status: 'POSTED', due_date: viennaDay(3), vendor: VENDOR }), ...amounts('200.00') },
+  { ...createMockPurchaseBill({ id: 'pi-draft', vendor_invoice_number: 'SUM-DRAFT', status: 'DRAFT', due_date: viennaDay(-5), vendor: VENDOR }), ...amounts('50.00') },
 ]
 const SUMMARY = {
-  open: { count: 3, amount: '1080.00' },
+  open: { count: 2, amount: '963.20' },
   overdue: { count: 1, amount: '763.20' },
   due_soon: { count: 1, amount: '200.00' },
 }
@@ -23,9 +33,12 @@ async function mockApi(page: Page, summary: { status: number; body: unknown } = 
     rows: ROWS,
     filterRows: (rows, params) => {
       const due = params.get('due')
-      if (due === 'overdue') return rows.filter((row) => row.id === 'pi-overdue')
-      if (due === 'due_soon') return rows.filter((row) => row.id === 'pi-soon')
-      return rows
+      const status = params.get('status')
+      return rows.filter(
+        (row) =>
+          (!status || row.status === status) &&
+          (!due || (row.id === (due === 'overdue' ? 'pi-overdue' : 'pi-soon'))),
+      )
     },
   })
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -53,7 +66,7 @@ for (const viewport of [
       await mockApi(page)
       await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
 
-      await expect(page.getByTestId('purchase-bill-summary-open')).toContainText('1.080,00')
+      await expect(page.getByTestId('purchase-bill-summary-open')).toContainText('963,20')
       await expect(page.getByTestId('purchase-bill-summary-overdue')).toContainText('763,20')
       await expect(page.getByTestId('purchase-bill-summary-due_soon')).toContainText('Fällig in 7 Tagen')
       await expect(page.getByTestId('purchase-bill-summary-due_soon')).toContainText('200,00')
@@ -91,7 +104,23 @@ for (const viewport of [
       await expect(page.getByText('SUM-OVERDUE').first()).toBeVisible()
       await expect(page.getByText('SUM-SOON').first()).toBeVisible()
       expect(requests.list.at(-1)?.searchParams.has('due')).toBe(false)
+      await page.mouse.move(0, 0)
       await attach(testInfo, `purchase-bills-summary-filter-cleared-de-${viewport.width}`, page)
+    })
+
+    test('a status chip after a tile drops the due filter and lists that status', async ({ page }, testInfo) => {
+      const requests = await mockApi(page)
+      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+      await page.getByTestId('purchase-bill-summary-overdue').click()
+      await expect(page.getByText('SUM-DRAFT')).toHaveCount(0)
+      await page.getByTestId('status-quick-filter-DRAFT').click()
+
+      await expect(page.getByText('SUM-DRAFT').first()).toBeVisible()
+      await expect(page.getByText('SUM-OVERDUE')).toHaveCount(0)
+      await expect(page.getByTestId('purchase-bill-summary-overdue')).toHaveAttribute('aria-pressed', 'false')
+      expect(requests.list.at(-1)?.searchParams.has('due')).toBe(false)
+      expect(requests.list.at(-1)?.searchParams.get('status')).toBe('DRAFT')
+      await attach(testInfo, `purchase-bills-summary-status-chip-de-${viewport.width}`, page)
     })
 
     test('when the summary fails the tiles give way to a short message', async ({ page }, testInfo) => {

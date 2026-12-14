@@ -226,7 +226,7 @@ export default function PurchaseBillsPage() {
                         <DataTableStatusQuickFilter
                             statuses={PURCHASE_INVOICE_STATUS_FILTERS}
                             active={purchaseInvoiceStatusFilter(queryParams)}
-                            onChange={(status) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'status', status))}
+                            onChange={(status) => tableState.setColumnFilters((previous) => withColumnFilter(withColumnFilter(previous, 'due', undefined), 'status', status))}
                         />
                         <VendorCombobox
                             value={purchaseInvoiceVendorFilter(queryParams)}

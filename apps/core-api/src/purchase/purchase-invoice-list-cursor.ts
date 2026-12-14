@@ -150,6 +150,10 @@ export function buildPurchaseInvoiceListWhere(
     ...(query.vendorId && { vendor_id: query.vendorId }),
     ...(query.status && { status: query.status }),
     ...(query.due && purchaseInvoiceDueWhere(query.due, now)),
+    // A due filter only applies to posted bills; any other status can match nothing.
+    ...(query.due &&
+      query.status &&
+      query.status !== PurchaseInvoiceStatus.POSTED && { id: { in: [] } }),
     ...(search && {
       OR: [
         { vendor_invoice_number: { contains: search, mode: 'insensitive' } },

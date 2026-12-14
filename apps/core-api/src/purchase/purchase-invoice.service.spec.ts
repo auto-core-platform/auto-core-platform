@@ -572,7 +572,7 @@ describe('PurchaseInvoiceService', () => {
     it('WHEN the due filter of the list is invalid THEN findAll rejects it', async () => {
       await expect(
         service.findAll(undefined, undefined, 1, 25, 'due_date', 'asc', undefined, 'later' as never),
-      ).rejects.toThrow();
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

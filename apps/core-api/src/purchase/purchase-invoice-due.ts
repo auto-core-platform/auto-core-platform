@@ -32,7 +32,8 @@ function dueBounds(now: Date) {
   const today = viennaIsoDay(now);
   return {
     today: addDays(today, 0),
-    soonEnd: addDays(today, PURCHASE_INVOICE_DUE_SOON_DAYS),
+    /** Exclusive end: the whole last day counts, also for due dates carrying a time of day. */
+    soonEnd: addDays(today, PURCHASE_INVOICE_DUE_SOON_DAYS + 1),
   };
 }
 
@@ -44,7 +45,7 @@ export function purchaseInvoiceDueWhere(
   const { today, soonEnd } = dueBounds(now);
   return {
     status: PurchaseInvoiceStatus.POSTED,
-    due_date: due === 'overdue' ? { lt: today } : { gte: today, lte: soonEnd },
+    due_date: due === 'overdue' ? { lt: today } : { gte: today, lt: soonEnd },
   };
 }
 
@@ -86,7 +87,7 @@ export function summarizePurchaseInvoices(
     if (!open.gt(0)) continue;
     add('open', open);
     if (row.due_date < today) add('overdue', open);
-    else if (row.due_date <= soonEnd) add('due_soon', open);
+    else if (row.due_date < soonEnd) add('due_soon', open);
   }
   return {
     open: { count: sums.open.count, amount: sums.open.amount.toFixed(2) },

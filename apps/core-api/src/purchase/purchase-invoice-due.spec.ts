@@ -61,4 +61,17 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
     );
     expect(result.overdue.count).toBe(1);
   });
+
+  it('WHEN a due date carries a time of day on day +7 THEN it still counts as due soon', () => {
+    const result = summarizePurchaseInvoices(
+      [
+        {
+          ...row('10.00', '2026-12-21'),
+          due_date: new Date('2026-12-21T10:00:00Z'),
+        },
+      ],
+      now,
+    );
+    expect(result.due_soon.count).toBe(1);
+  });
 });
