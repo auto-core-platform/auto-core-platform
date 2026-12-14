@@ -64,12 +64,16 @@ for (const width of [375, 1280] as const) {
       await testInfo.attach(`revenue-group-rate-options-de-only-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('never asks for legal entities, so roles without legal_entity.read see no 403', async ({ page }) => {
+    test('opening the dialog asks for the tax rates, not for legal entities (no 403 for roles without legal_entity.read)', async ({ page }) => {
       const requested: string[] = []
       page.on('request', (request) => requested.push(new URL(request.url()).pathname))
-      await openDialog(page, [0, 10, 13, 20])
+      await openDialog(page, [0, 10, 13, 20], [], async () => {
+        await page.waitForLoadState('networkidle')
+        requested.length = 0
+      })
       await expect(page.getByRole('combobox', { name: dlg.taxRate })).toContainText('20 %')
       expect(requested.filter((path) => path.includes('/api/legal-entities'))).toEqual([])
+      expect(requested.some((path) => path.endsWith('/api/finance/revenue-groups/tax-rates'))).toBe(true)
     })
   })
 }
