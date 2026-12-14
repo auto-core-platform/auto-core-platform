@@ -1,4 +1,4 @@
-import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
@@ -22,6 +22,7 @@ type PurchaseInvoiceLineFacts = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
+  tax_code: PurchaseTaxCode;
   line_total: Prisma.Decimal;
   purchase_order_item: {
     purchase_order: {
@@ -104,6 +105,7 @@ export async function loadOwnedPurchaseInvoices(
             quantity: true,
             unit_price: true,
             tax_rate: true,
+            tax_code: true,
             line_total: true,
             purchase_order_item: {
               select: {
@@ -205,24 +207,33 @@ export function buildPurchaseInvoiceRows(
   const expenseAccount = rules.purchaseExpenseAccount ?? '';
   const buckets = new Map<
     string,
-    { net: Prisma.Decimal; gross: Prisma.Decimal; lineId: string }
+    {
+      rate: string;
+      taxCode: PurchaseTaxCode;
+      net: Prisma.Decimal;
+      gross: Prisma.Decimal;
+      lineId: string;
+    }
   >();
   for (const line of invoice.lines) {
     const rate = line.tax_rate.toFixed(2);
-    const bucket = buckets.get(rate) ?? {
+    const key = `${rate}|${line.tax_code}`;
+    const bucket = buckets.get(key) ?? {
+      rate,
+      taxCode: line.tax_code,
       net: new Prisma.Decimal(0),
       gross: new Prisma.Decimal(0),
       lineId: line.id,
     };
-    buckets.set(rate, {
+    buckets.set(key, {
       ...bucket,
       net: bucket.net.plus(netOf(line)),
       gross: bucket.gross.plus(line.line_total),
     });
   }
-  return [...buckets.entries()]
-    .sort(([left], [right]) => Number(left) - Number(right))
-    .map(([rate, bucket]) => ({
+  return [...buckets.values()]
+    .sort((left, right) => Number(left.rate) - Number(right.rate))
+    .map((bucket) => ({
       documentId: invoice.id,
       documentKind: 'PURCHASE_INVOICE' as const,
       documentNumber: invoice.vendor_invoice_number,
@@ -231,14 +242,15 @@ export function buildPurchaseInvoiceRows(
       polarity: 'H' as const,
       net: bucket.net.toFixed(2),
       tax: bucket.gross.minus(bucket.net).toFixed(2),
-      taxRate: rate,
+      taxRate: bucket.rate,
+      taxCode: bucket.taxCode,
       gross: bucket.gross.toFixed(2),
       debtorAccount: (invoice.vendor.account_number ?? '').trim(),
       revenueAccount: expenseAccount,
       // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.
       buKey:
         rules.countryIso === 'DE'
-          ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(rate) ?? null)
+          ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(bucket.rate) ?? null)
           : null,
       bookingText: `ER ${invoice.vendor_invoice_number}`.slice(0, 60),
     }));

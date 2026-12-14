@@ -134,6 +134,22 @@ function assertPurchaseInvoiceAmountsWithinLimits(
   );
 }
 
+/** Rate for a line: DOMESTIC defaults to 20, IG/RC/third country only allow 0 (default 0). */
+function resolveTaxRate(taxCode: PurchaseTaxCode, taxRate?: number): number {
+  if (taxCode === PurchaseTaxCode.DOMESTIC) {
+    return taxRate ?? 20;
+  }
+  if (taxRate !== undefined && taxRate !== 0) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+      field: 'taxRate',
+      message:
+        'Bei innergemeinschaftlichem Erwerb, Reverse Charge und Drittland muss der Steuersatz 0 % sein.',
+    });
+  }
+  return 0;
+}
+
 export function calculateLineAmounts(
   items: LineInput[],
   tenantId: string,
@@ -141,15 +157,16 @@ export function calculateLineAmounts(
   let totalAmount = 0;
   const linesData = items.map((line) => {
     const lineNet = line.quantity * line.unitPrice;
-    const taxRate = line.taxRate ?? 20;
+    const taxCode = line.taxCode ?? PurchaseTaxCode.DOMESTIC;
+    const taxRate = resolveTaxRate(taxCode, line.taxRate);
     if (!ALLOWED_PURCHASE_TAX_RATES.includes(taxRate)) {
       throw new BadRequestException({
         code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
         message: 'The VAT rate must be one of 0, 10, 13 or 20 percent.',
       });
     }
-    const lineTax = lineNet * (taxRate / 100);
-    const lineTotal = lineNet + lineTax;
+    // Non-domestic codes always carry rate 0, so the payable is the net amount.
+    const lineTotal = lineNet + lineNet * (taxRate / 100);
     totalAmount += lineTotal;
     assertPurchaseInvoiceAmountsWithinLimits(line, lineTotal, totalAmount);
 
@@ -160,7 +177,7 @@ export function calculateLineAmounts(
       quantity: line.quantity,
       unit_price: line.unitPrice,
       tax_rate: taxRate,
-      tax_code: line.taxCode ?? PurchaseTaxCode.DOMESTIC,
+      tax_code: taxCode,
       line_total: lineTotal,
     };
   });

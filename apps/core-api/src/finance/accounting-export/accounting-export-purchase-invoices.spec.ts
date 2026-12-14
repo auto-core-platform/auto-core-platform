@@ -1,4 +1,4 @@
-import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
@@ -45,6 +45,7 @@ function line(
     site_id: string | null;
     site: { legal_entity_id: string } | null;
   } | null = null,
+  taxCode: PurchaseTaxCode = PurchaseTaxCode.DOMESTIC,
 ) {
   const gross = D(net).mul(D(rate).div(100).plus(1)).toFixed(2);
   return {
@@ -52,6 +53,7 @@ function line(
     quantity: D('1'),
     unit_price: D(net),
     tax_rate: D(rate),
+    tax_code: taxCode,
     line_total: D(gross),
     purchase_order_item: siteOrder ? { purchase_order: siteOrder } : null,
   };
@@ -151,6 +153,28 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     );
     expect(blockers.map((blocker) => blocker.code)).toEqual([
       'MISSING_CREDITOR_ACCOUNT',
+    ]);
+  });
+
+  it('carries the tax code into the booking rows without booking a self-assessment (AUT-2570)', () => {
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          lines: [
+            line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            line('l-2', '0', '50.00'),
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      RULES,
+    );
+    expect(
+      candidate.rows.map((row) => [row.taxCode, row.net, row.tax]),
+    ).toEqual([
+      ['INTRA_COMMUNITY', '100.00', '0.00'],
+      ['DOMESTIC', '50.00', '0.00'],
     ]);
   });
 

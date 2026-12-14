@@ -210,6 +210,68 @@ describe('purchase-invoice.helpers', () => {
     });
   });
 
+  describe('calculateLineAmounts tax code rule (AUT-2570)', () => {
+    const codes = [
+      'DOMESTIC',
+      'INTRA_COMMUNITY',
+      'REVERSE_CHARGE',
+      'THIRD_COUNTRY',
+    ] as const;
+    const cents = (n: number) => Math.round(n * 100);
+
+    describe.each(codes)('%s', (taxCode) => {
+      it.each([0, 10, 13, 20])('rate %s', (taxRate) => {
+        const run = () =>
+          calculateLineAmounts(
+            [
+              {
+                description: 'A',
+                quantity: 1,
+                unitPrice: 100,
+                taxRate,
+                taxCode,
+              },
+            ],
+            't',
+          );
+        if (taxCode !== 'DOMESTIC' && taxRate !== 0) {
+          expect(run).toThrow(BadRequestException);
+          try {
+            run();
+          } catch (error) {
+            expect((error as BadRequestException).getResponse()).toMatchObject({
+              code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
+              field: 'taxRate',
+            });
+          }
+          return;
+        }
+        const { linesData, totalAmount } = run();
+        expect(cents(totalAmount)).toBe(cents(100 + taxRate));
+        expect(linesData[0].tax_code).toBe(taxCode);
+      });
+    });
+
+    it.each(codes)('defaults a missing rate for %s', (taxCode) => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [{ description: 'A', quantity: 1, unitPrice: 100, taxCode }],
+        't',
+      );
+      const expected = taxCode === 'DOMESTIC' ? 20 : 0;
+      expect(linesData[0].tax_rate).toBe(expected);
+      expect(cents(totalAmount)).toBe(cents(100 + expected));
+    });
+
+    it('defaults to DOMESTIC with 20 % without code and rate', () => {
+      const { linesData, totalAmount } = calculateLineAmounts(
+        [{ description: 'A', quantity: 1, unitPrice: 100 }],
+        't',
+      );
+      expect(linesData[0].tax_code).toBe('DOMESTIC');
+      expect(cents(totalAmount)).toBe(12000);
+    });
+  });
+
   describe('validatePoItemsAvailability', () => {
     const mockPoItemsById = new Map<string, PoItemWithOrderVendor>([
       [
