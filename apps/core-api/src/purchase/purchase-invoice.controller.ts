@@ -49,6 +49,7 @@ import {
   PurchaseInvoicePaginatedResponseDto,
   PurchaseInvoiceDocumentResponseDto,
   PurchaseInvoiceResponseDto,
+  PurchaseInvoiceSummaryResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import {
   CancelPurchaseInvoiceDto,
@@ -56,6 +57,7 @@ import {
   RecordPurchaseInvoicePaymentDto,
 } from './dto/purchase-invoice-payment.dto.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
+import type { PurchaseInvoiceDueFilter } from './purchase-invoice-due.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @UseGuards(PermissionGuard)
@@ -122,18 +124,36 @@ export class PurchaseInvoiceController {
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'due', required: false, schema: { type: 'string' } })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('vendorId') vendorId?: string,
     @Query('status') status?: PurchaseInvoiceStatus,
     @Query('search') search?: string,
+    @Query('due') due?: PurchaseInvoiceDueFilter,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.list.cappedListCount(
-      { vendorId, status, search },
+      { vendorId, status, search, due },
       scopeContext,
     );
+  }
+
+  @Get('summary')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_summary',
+    summary:
+      'Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)',
+  })
+  @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({ type: PurchaseInvoiceSummaryResponseDto })
+  summary(
+    @Query('vendorId') vendorId?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.summary({ vendorId, search });
   }
 
   @Get()
@@ -150,6 +170,7 @@ export class PurchaseInvoiceController {
     },
   })
   @ApiQuery({ name: 'status', required: true, schema: { type: 'string' } })
+  @ApiQuery({ name: 'due', required: false, schema: { type: 'string' } })
   @ApiQuery({
     name: 'search',
     required: false,
@@ -194,6 +215,7 @@ export class PurchaseInvoiceController {
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
     @Query('search') search?: string,
+    @Query('due') due?: PurchaseInvoiceDueFilter,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     if (pagination === 'cursor' || cursor) {
@@ -202,6 +224,7 @@ export class PurchaseInvoiceController {
           vendorId,
           status,
           search,
+          due,
           sortField,
           sortDirection: parsePurchaseInvoiceSortDirection(sortDirection),
           limit,
@@ -219,6 +242,7 @@ export class PurchaseInvoiceController {
       sortBy,
       order,
       search,
+      due,
     );
   }
 

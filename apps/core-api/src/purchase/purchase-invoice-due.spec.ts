@@ -1,0 +1,64 @@
+import { summarizePurchaseInvoices } from './purchase-invoice-due.js';
+
+describe('summarizePurchaseInvoices (AUT-1531)', () => {
+  // Monday 14 Dec 2026 noon UTC; Vienna day is 2026-12-14.
+  const now = new Date('2026-12-14T12:00:00Z');
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const row = (
+    total: string,
+    due: string,
+    payments: { amount: string; discount_amount?: string }[] = [],
+  ) => ({
+    total_amount: total,
+    due_date: day(due),
+    payments: payments.map((p) => ({
+      amount: p.amount,
+      discount_amount: p.discount_amount ?? '0',
+    })),
+  });
+
+  it('WHEN bills are open THEN open, overdue and due soon are summed on the open amount', () => {
+    const result = summarizePurchaseInvoices(
+      [
+        row('763.20', '2026-12-13'),
+        row('200.00', '2026-12-14', [{ amount: '50.00' }]),
+        row('100.00', '2026-12-21'),
+        row('500.00', '2026-12-22'),
+      ],
+      now,
+    );
+    expect(result.open).toEqual({ count: 4, amount: '1513.20' });
+    expect(result.overdue).toEqual({ count: 1, amount: '763.20' });
+    expect(result.due_soon).toEqual({ count: 2, amount: '250.00' });
+  });
+
+  it('WHEN a bill is fully settled by payments THEN it is not counted', () => {
+    const result = summarizePurchaseInvoices(
+      [
+        row('100.00', '2026-12-01', [
+          { amount: '90.00', discount_amount: '10.00' },
+        ]),
+      ],
+      now,
+    );
+    expect(result.open).toEqual({ count: 0, amount: '0.00' });
+  });
+
+  it('WHEN there are no bills THEN every bucket is zero', () => {
+    expect(summarizePurchaseInvoices([], now)).toEqual({
+      open: { count: 0, amount: '0.00' },
+      overdue: { count: 0, amount: '0.00' },
+      due_soon: { count: 0, amount: '0.00' },
+    });
+  });
+
+  it('WHEN the UTC day already rolled over but Vienna is still the day before THEN today is the Vienna day', () => {
+    // 2026-12-14 23:30 UTC = 2026-12-15 00:30 Vienna
+    const late = new Date('2026-12-14T23:30:00Z');
+    const result = summarizePurchaseInvoices(
+      [row('10.00', '2026-12-14')],
+      late,
+    );
+    expect(result.overdue.count).toBe(1);
+  });
+});

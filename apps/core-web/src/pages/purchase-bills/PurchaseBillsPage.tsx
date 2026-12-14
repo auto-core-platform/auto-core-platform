@@ -9,6 +9,7 @@ import { useDeletePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import {
     PURCHASE_INVOICE_STATUS_FILTERS,
+    purchaseInvoiceDueFilter,
     purchaseInvoiceStatusFilter,
     purchaseInvoiceVendorFilter,
 } from '@/api/purchase-invoice-filters'
@@ -25,9 +26,12 @@ import { usePurchaseBillStatusLabel } from './purchase-bill-status'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
+import { resolveListSearch } from '@/api/data-table-query'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { usePurchaseInvoiceSummary } from '@/api/purchase-invoice-summary'
+import { activeSummaryTile, PurchaseBillSummaryBar, type PurchaseBillSummaryKey } from './PurchaseBillSummaryBar'
 import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -53,6 +57,21 @@ export default function PurchaseBillsPage() {
     })
 
     const list = usePurchaseInvoiceListState(queryParams)
+    const summary = usePurchaseInvoiceSummary({
+        vendorId: purchaseInvoiceVendorFilter(queryParams),
+        search: resolveListSearch(queryParams, ['vendor_invoice_number'])?.trim() || undefined,
+    })
+    const activeTile = activeSummaryTile(purchaseInvoiceStatusFilter(queryParams), purchaseInvoiceDueFilter(queryParams))
+    const selectSummaryTile = (key: PurchaseBillSummaryKey) => {
+        const next = activeTile === key ? undefined : key
+        tableState.setColumnFilters((previous) =>
+            withColumnFilter(
+                withColumnFilter(previous, 'status', next ? 'POSTED' : undefined),
+                'due',
+                next === 'open' ? undefined : next,
+            ),
+        )
+    }
     const deleteMutation = useDeletePurchaseInvoice()
     const data = list.bills
 
@@ -188,6 +207,13 @@ export default function PurchaseBillsPage() {
                     </Button>
                 )}
             </div>
+
+            <PurchaseBillSummaryBar
+                summary={summary.data}
+                isError={summary.isError}
+                active={activeTile}
+                onSelect={selectSummaryTile}
+            />
 
             <DataTable
                 columns={columns}

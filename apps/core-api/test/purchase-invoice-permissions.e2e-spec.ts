@@ -131,6 +131,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   > = [
     ['offset list', 'get', () => `${BILLS}?status=DRAFT&page=1`, false],
     ['capped count', 'get', () => `${BILLS}/capped-count`, false],
+    ['summary', 'get', () => `${BILLS}/summary`, false],
     ['detail', 'get', () => `${BILLS}/${invoiceId}`, false],
     ['create', 'post', () => BILLS, true],
     ['update', 'patch', () => `${BILLS}/${invoiceId}`, true],

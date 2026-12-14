@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531) */
+        get: operations["PurchaseInvoiceController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}": {
         parameters: {
             query?: never;
@@ -10509,6 +10526,16 @@ export interface components {
             document?: components["schemas"]["PurchaseInvoiceDocumentResponseDto"] | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        PurchaseInvoiceSummaryBucketDto: {
+            count: number;
+            /** @example 763.20 */
+            amount: string;
+        };
+        PurchaseInvoiceSummaryResponseDto: {
+            open: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
         };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
@@ -23460,6 +23487,7 @@ export interface operations {
             query: {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                due?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 order: string;
@@ -23549,6 +23577,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                due?: string;
                 search?: string;
                 status?: string;
                 vendorId?: string;
@@ -23567,6 +23596,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_summary: {
+        parameters: {
+            query?: {
+                search?: string;
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceSummaryResponseDto"];
                 };
             };
         };

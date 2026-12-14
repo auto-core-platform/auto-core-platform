@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { PurchaseInvoiceStatus, type Prisma } from '@prisma/client';
 import {
+  purchaseInvoiceDueWhere,
+  type PurchaseInvoiceDueFilter,
+} from './purchase-invoice-due.js';
+import {
   GLOBAL_LIST_LIMIT_MAX,
   LIST_CURSOR_ENDPOINT,
   LIST_STATUS_INVALID_CODE,
@@ -44,6 +48,8 @@ export type PurchaseInvoiceListFilters = {
   vendorId?: string;
   status?: PurchaseInvoiceStatus;
   search?: string;
+  /** AUT-1531: `overdue` or `due_soon` narrows to posted bills by due date. */
+  due?: PurchaseInvoiceDueFilter;
 };
 
 /** Cursor mode rejects an unknown status instead of letting the database enum cast fail. */
@@ -116,6 +122,7 @@ export function purchaseInvoiceListFilterContext(
   return {
     vendorId: query.vendorId ?? '',
     status: query.status ?? '',
+    due: query.due ?? '',
     search: normalizePurchaseInvoiceSearch(query.search) ?? '',
   };
 }
@@ -135,12 +142,14 @@ export function normalizePurchaseInvoiceSearch(
 export function buildPurchaseInvoiceListWhere(
   tenantId: string,
   query: PurchaseInvoiceListFilters,
+  now: Date = new Date(),
 ): Prisma.PurchaseInvoiceWhereInput {
   const search = normalizePurchaseInvoiceSearch(query.search);
   return {
     tenant_id: tenantId,
     ...(query.vendorId && { vendor_id: query.vendorId }),
     ...(query.status && { status: query.status }),
+    ...(query.due && purchaseInvoiceDueWhere(query.due, now)),
     ...(search && {
       OR: [
         { vendor_invoice_number: { contains: search, mode: 'insensitive' } },

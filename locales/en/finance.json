@@ -525,7 +525,16 @@
       "statusUnpaid": "Open",
       "statusPartiallyPaid": "Partially paid",
       "openAmount": "Open {{amount}}",
-      "vendorFilterAll": "All vendors"
+      "vendorFilterAll": "All vendors",
+      "summary": {
+        "title": "Totals",
+        "open": "Open",
+        "overdue": "Overdue",
+        "due_soon": "Due in 7 days",
+        "count_one": "{{count}} bill",
+        "count_other": "{{count}} bills",
+        "loadFailed": "Totals could not be loaded"
+      }
     },
     "detail": {
       "loading": "Loading bill details…",
