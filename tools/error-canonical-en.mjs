@@ -205,7 +205,14 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
-    'This entry does not fit the clock-in sequence of the day. Check the times and types.',
+    '"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}" does not fit the clock-in sequence. Check the times and types.',
+  ATTENDANCE_CANCEL_BREAKS_SEQUENCE:
+    'Cannot cancel: "$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}" would be left without its counterpart. Cancel that entry too.',
+  ATTENDANCE_EVENT_ALREADY_CORRECTED:
+    'This entry was already corrected. Correct the new entry instead.',
+  ATTENDANCE_SHIFT_INVALID:
+    'Check the shift: Clock out after clock in, breaks inside the shift.',
+  ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
