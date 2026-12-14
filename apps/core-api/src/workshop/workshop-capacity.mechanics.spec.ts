@@ -1,10 +1,13 @@
 import { Prisma } from '@prisma/client';
 import {
+  buildCapacityDays,
+  buildCapacityTotals,
   buildUnassignedCells,
   type CapacityOrderRow,
 } from './workshop-capacity.helpers.js';
 import {
   buildCapacityMechanics,
+  buildCapacityStaffing,
   mechanicDayCapacity,
   scheduleOn,
   worksAtSiteOn,
@@ -243,6 +246,148 @@ describe('workshop-capacity.mechanics', () => {
         isOverbooked: false,
       });
       expect(cells[1].orders).toEqual([]);
+    });
+  });
+
+  describe('buildCapacityStaffing and pooled figures', () => {
+    const saturday = {
+      date: '2026-10-17',
+      hours: { isClosed: false, openTime: '08:00', closeTime: '12:00' },
+    };
+    const week = [...days.slice(0, 3), saturday];
+    const trio = [
+      mechanic({ id: 'a', name: 'Florian' }),
+      mechanic({ id: 'b', name: 'Lukas' }),
+      mechanic({ id: 'c', name: 'Grok' }),
+    ];
+
+    it('counts no hours on a day nobody works (Saturday)', () => {
+      const staffing = buildCapacityStaffing({
+        mechanics: trio,
+        days: week,
+        siteId: SITE,
+      });
+      const [, , , sat] = buildCapacityDays(week, [], 3, staffing);
+      expect(sat).toMatchObject({
+        availableHours: 0,
+        freeHours: 0,
+        mechanicCount: 3,
+        presentMechanicCount: 0,
+        absentMechanicNames: [],
+      });
+    });
+
+    it('removes mechanics on leave and subtracts the break', () => {
+      const away = [
+        mechanic({
+          id: 'a',
+          name: 'Florian',
+          leaves: [{ startOn: '2026-10-12', endOn: '2026-10-16' }],
+        }),
+        mechanic({
+          id: 'b',
+          name: 'Lukas',
+          leaves: [{ startOn: '2026-10-13', endOn: '2026-10-14' }],
+        }),
+        mechanic({ id: 'c', name: 'Grok' }),
+      ];
+      const staffing = buildCapacityStaffing({
+        mechanics: away,
+        days: week,
+        siteId: SITE,
+      });
+      const [mon, , wed] = buildCapacityDays(week, [], 3, staffing);
+      expect(mon).toMatchObject({
+        availableHours: 16,
+        mechanicCount: 3,
+        presentMechanicCount: 2,
+        absentMechanicNames: ['Florian'],
+      });
+      expect(wed).toMatchObject({
+        availableHours: 8,
+        presentMechanicCount: 1,
+        absentMechanicNames: ['Florian', 'Lukas'],
+      });
+    });
+
+    it('rates overbooking against the present mechanics', () => {
+      const staffing = buildCapacityStaffing({
+        mechanics: [mechanic({ id: 'a' }), ...trio.slice(1)].map((m, i) =>
+          i < 2
+            ? { ...m, leaves: [{ startOn: '2026-10-12', endOn: '2026-10-12' }] }
+            : m,
+        ),
+        days: week,
+        siteId: SITE,
+      });
+      const [mon] = buildCapacityDays(
+        week,
+        [order({ orderId: 'x', localDate: '2026-10-12', bayId: 'bay-1' })],
+        3,
+        staffing,
+      );
+      // 8 h available, 6 h booked
+      expect(mon.utilizationPercent).toBe(75);
+      expect(mon.isOverbooked).toBe(false);
+      const totals = buildCapacityTotals(week, [], 3, '2026-10-12', staffing);
+      expect(totals.availableHours).toBe(8 + 24 + 24 + 0);
+    });
+
+    it('flags booked hours on an open day without any working mechanic as overbooked', () => {
+      const staffing = buildCapacityStaffing({
+        mechanics: trio,
+        days: week,
+        siteId: SITE,
+      });
+      const [, , , sat] = buildCapacityDays(
+        week,
+        [
+          order({
+            orderId: 'y',
+            localDate: '2026-10-17',
+            plannedLaborHours: new Prisma.Decimal(1.5),
+          }),
+        ],
+        3,
+        staffing,
+      );
+      expect(sat).toMatchObject({
+        availableHours: 0,
+        utilizationPercent: null,
+        isOverbooked: true,
+      });
+      const [closedDay] = buildCapacityDays(
+        [{ date: '2026-10-18', hours: closed }],
+        [order({ orderId: 'z', localDate: '2026-10-18' })],
+        3,
+      );
+      expect(closedDay.isOverbooked).toBe(false);
+    });
+
+    it('caps at the bay window and ignores inactive or other-site mechanics', () => {
+      const staffing = buildCapacityStaffing({
+        mechanics: [
+          mechanic({ id: 'a' }),
+          mechanic({ id: 'b', isActive: false }),
+          mechanic({ id: 'c', schedules: [schedule({ siteId: 'other' })] }),
+        ],
+        days: week,
+        siteId: SITE,
+      });
+      const [mon] = buildCapacityDays(week, [], 3, staffing);
+      expect(mon).toMatchObject({ availableHours: 8, mechanicCount: 1 });
+    });
+
+    it('keeps the bay window when the site has no mechanics', () => {
+      expect(
+        buildCapacityStaffing({ mechanics: [], days: week, siteId: SITE }),
+      ).toBeUndefined();
+      const [mon] = buildCapacityDays(week, [], 3, undefined);
+      expect(mon).toMatchObject({
+        availableHours: 28.5,
+        mechanicCount: null,
+        presentMechanicCount: null,
+      });
     });
   });
 });

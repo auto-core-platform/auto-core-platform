@@ -124,7 +124,7 @@ export class WorkshopCapacityDayDto {
   @ApiProperty({
     example: 28.5,
     description:
-      'Site-wide available hours that day: open window times the number of active bays.',
+      'Site-wide available hours that day: net hours of the present mechanics (work schedule minus break and leave), capped by the open window times the active bays. Without any mechanic the open window times the active bays.',
   })
   availableHours!: number;
 
@@ -145,6 +145,36 @@ export class WorkshopCapacityDayDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   holidayName!: string | null;
+
+  @ApiProperty({
+    description:
+      'True on an open day when planned hours exceed the available hours, also when nothing is available (no mechanic works) and utilizationPercent is null.',
+  })
+  isOverbooked!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 3,
+    description:
+      'Mechanics of the site that day. Null when the site has no mechanics (availability then follows the bays).',
+  })
+  mechanicCount!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 2,
+    description:
+      'Mechanics who work that day (scheduled and not on leave). Null without mechanics.',
+  })
+  presentMechanicCount!: number | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Mechanics on booked leave that day.',
+  })
+  absentMechanicNames!: string[];
 }
 
 export class WorkshopCapacityTotalsDto {

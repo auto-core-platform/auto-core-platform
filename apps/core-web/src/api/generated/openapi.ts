@@ -13488,7 +13488,7 @@ export interface components {
              */
             bookedHours: number;
             /**
-             * @description Site-wide available hours that day: open window times the number of active bays.
+             * @description Site-wide available hours that day: net hours of the present mechanics (work schedule minus break and leave), capped by the open window times the active bays. Without any mechanic the open window times the active bays.
              * @example 28.5
              */
             availableHours: number;
@@ -13503,6 +13503,20 @@ export interface components {
              */
             utilizationPercent: number | null;
             holidayName?: string | null;
+            /** @description True on an open day when planned hours exceed the available hours, also when nothing is available (no mechanic works) and utilizationPercent is null. */
+            isOverbooked: boolean;
+            /**
+             * @description Mechanics of the site that day. Null when the site has no mechanics (availability then follows the bays).
+             * @example 3
+             */
+            mechanicCount: number | null;
+            /**
+             * @description Mechanics who work that day (scheduled and not on leave). Null without mechanics.
+             * @example 2
+             */
+            presentMechanicCount: number | null;
+            /** @description Mechanics on booked leave that day. */
+            absentMechanicNames: string[];
         };
         WorkshopCapacityTotalsDto: {
             /** @example 171 */
