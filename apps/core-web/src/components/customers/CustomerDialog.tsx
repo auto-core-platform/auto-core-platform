@@ -53,6 +53,13 @@ interface CustomerDialogProps {
     initialValues?: Partial<Customer>
 }
 
+function nameReasonKey(values: Parameters<typeof missingCustomerNameFields>[0]) {
+    if (missingCustomerNameFields(values).length === 0) return null
+    return values.type === 'COMPANY' ? 'dialog.reason.company' : 'dialog.reason.name'
+}
+
+const privateNameLabelClass = (type: string | undefined) => (type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS)
+
 const DEFAULT_CUSTOMER: Partial<Customer> = {
     type: 'PRIVATE',
     first_name: '',
@@ -120,13 +127,13 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const canEditBlock = canEditCustomerBlock(role)
     const type = form.watch('type')
     const blockLevel = form.watch('block_level')
-    const missingName = missingCustomerNameFields({
+    const reasonKey = nameReasonKey({
         type,
         first_name: form.watch('first_name'),
         last_name: form.watch('last_name'),
         company_name: form.watch('company_name'),
     })
-    const reason = missingName.length === 0 ? null : t(type === 'COMPANY' ? 'dialog.reason.company' : 'dialog.reason.name')
+    const reason = reasonKey && t(reasonKey)
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -193,7 +200,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 rules={{ ...nameRule('first_name', t('dialog.errors.firstNameRequired')), deps: ['last_name'] }}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className={type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS}>{t('dialog.firstName')}</FormLabel>
+                                        <FormLabel className={privateNameLabelClass(type)}>{t('dialog.firstName')}</FormLabel>
                                         <FormControl>
                                             <Input aria-required={type !== 'COMPANY'} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name} />
                                         </FormControl>
@@ -207,7 +214,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 rules={nameRule('last_name', t('dialog.errors.nameRequired'))}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className={type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS}>{t('dialog.lastName')}</FormLabel>
+                                        <FormLabel className={privateNameLabelClass(type)}>{t('dialog.lastName')}</FormLabel>
                                         <FormControl>
                                             <Input aria-required={type !== 'COMPANY'} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
                                         </FormControl>

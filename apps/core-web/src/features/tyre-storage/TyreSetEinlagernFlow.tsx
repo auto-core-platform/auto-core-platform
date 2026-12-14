@@ -50,6 +50,17 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
   )
 }
 
+function useBlockedReason(invalidStep: string | null | undefined) {
+  const { t } = useTranslation(['inventory', 'common'])
+  if (!invalidStep) return null
+  return t(invalidStep === 'set' ? 'inventory:tyreStorage.einlagern.reason.set' : 'inventory:tyreStorage.einlagern.reason.storage')
+}
+
+function EinlagernTitle({ isExisting }: { isExisting: boolean }) {
+  const { t } = useTranslation(['inventory', 'common'])
+  return <>{isExisting ? t('inventory:tyreStorage.einlagern.titleExisting') : t('inventory:tyreStorage.einlagern.title')}</>
+}
+
 function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReuse }: Omit<Props, 'open'> & { onReuse: (set: TyreSet) => void }) {
   const { t } = useTranslation(['inventory', 'common'])
   useKeyboardInset(true)
@@ -60,6 +71,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
   const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
   const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit, invalidStep } = useEinlagernGuards(existing, draft, sameSeasonSets)
+  const blockedReason = useBlockedReason(invalidStep)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
@@ -74,7 +86,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
     collapseDetails: Boolean(prefill),
     hideDiscard: true,
     submitLabel: t('inventory:tyreStorage.einlagern.submit'),
-    submitBlockedReason: invalidStep ? t(invalidStep === 'set' ? 'inventory:tyreStorage.einlagern.reason.set' : 'inventory:tyreStorage.einlagern.reason.storage') : null,
+    submitBlockedReason: blockedReason,
     onStateChange: discard.onMeasurementState,
   })
   useEinlagernMeasurementSync(measurement.form, draft.season, prefill)
@@ -90,7 +102,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
           <form {...formProps} onSubmit={(event) => guardSubmit(event, submitMeasurement)}>
             <DialogHeader>
               <DialogTitle>
-                {existing ? t('inventory:tyreStorage.einlagern.titleExisting') : t('inventory:tyreStorage.einlagern.title')}
+                <EinlagernTitle isExisting={Boolean(existing)} />
               </DialogTitle>
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}

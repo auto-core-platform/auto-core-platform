@@ -26,6 +26,39 @@ type Props = {
   intro?: React.ReactNode
 }
 
+function SignatureSurface({ readOnly, previewUrl, canvasRef, handlers }: {
+  readOnly: boolean | undefined
+  previewUrl: string | null | undefined
+  canvasRef: React.RefObject<HTMLCanvasElement | null>
+  handlers: React.DOMAttributes<HTMLCanvasElement>
+}) {
+  const { t } = useTranslation('workshop')
+  if (readOnly && previewUrl) {
+    return (
+      <img
+        src={previewUrl}
+        alt={t('checkIn.review.signatureImageAlt')}
+        className="theme-light h-40 w-full rounded-md border border-muted bg-card object-contain"
+      />
+    )
+  }
+  return (
+    <canvas
+      ref={canvasRef}
+      className="theme-light h-40 w-full touch-none rounded-md border border-muted bg-card"
+      aria-label={t('checkIn.review.signatureCanvasAria')}
+      data-testid="check-in-signature-canvas"
+      {...handlers}
+    />
+  )
+}
+
+function CanvasHint({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return <p className="text-sm text-muted-foreground">{t('checkIn.review.signatureCanvasHint')}</p>
+}
+
 function useReportInk(hasInk: boolean, report: ((hasInk: boolean) => void) | undefined) {
   useEffect(() => report?.(hasInk), [hasInk, report])
 }
@@ -264,30 +297,13 @@ export function CheckInSignaturePad({
             </Button>
           )}
         </div>
-        {readOnly && signaturePreviewUrl ? (
-          <img
-            src={signaturePreviewUrl}
-            alt={t('checkIn.review.signatureImageAlt')}
-            className="theme-light h-40 w-full rounded-md border border-muted bg-card object-contain"
-          />
-        ) : (
-          <canvas
-            ref={canvasRef}
-            className="theme-light h-40 w-full touch-none rounded-md border border-muted bg-card"
-            aria-label={t('checkIn.review.signatureCanvasAria')}
-            data-testid="check-in-signature-canvas"
-            onPointerDown={startStroke}
-            onPointerMove={continueStroke}
-            onPointerUp={endStroke}
-            onPointerLeave={endStroke}
-            onPointerCancel={endStroke}
-          />
-        )}
-        {!readOnly && !hasInk && (
-          <p className="text-sm text-muted-foreground">
-            {t('checkIn.review.signatureCanvasHint')}
-          </p>
-        )}
+        <SignatureSurface
+          readOnly={readOnly}
+          previewUrl={signaturePreviewUrl}
+          canvasRef={canvasRef}
+          handlers={{ onPointerDown: startStroke, onPointerMove: continueStroke, onPointerUp: endStroke, onPointerLeave: endStroke, onPointerCancel: endStroke }}
+        />
+        <CanvasHint show={!readOnly && !hasInk} />
       </div>
     </section>
   )
