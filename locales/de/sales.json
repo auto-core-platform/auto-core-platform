@@ -131,6 +131,8 @@
       "loadFailed": "Rechnung konnte nicht geladen werden",
       "unsupportedTitle": "Nicht unterstützter Entwurf",
       "unsupportedDescription": "Diese Rechnung wurde nicht aus einem Kundenauftrag erstellt. Werkstatt- und Fahrzeugverkaufsrechnungen bearbeiten Sie im jeweiligen Bereich.",
+      "unsupportedWorkshopDescription": "Bearbeiten Sie diesen Entwurf im Werkstattauftrag.",
+      "openWorkshopOrder": "Zum Werkstattauftrag",
       "viewInvoice": "Rechnung anzeigen",
       "notEditableTitle": "Rechnung ist nicht bearbeitbar",
       "notEditableDescription": "Nur Rechnungsentwürfe können hier bearbeitet werden.",

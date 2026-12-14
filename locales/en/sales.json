@@ -131,6 +131,8 @@
       "loadFailed": "Failed to load invoice",
       "unsupportedTitle": "Unsupported draft",
       "unsupportedDescription": "This invoice was not created from a sales order. Edit workshop or vehicle-sale invoices from their source workflows instead.",
+      "unsupportedWorkshopDescription": "Edit this draft in the workshop order.",
+      "openWorkshopOrder": "Go to workshop order",
       "viewInvoice": "View invoice",
       "notEditableTitle": "Invoice is not editable",
       "notEditableDescription": "Only draft invoices can be edited here.",

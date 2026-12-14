@@ -57,4 +57,22 @@ describe('InvoiceDraftStatus', () => {
       '/sales/invoices/inv-1',
     )
   })
+
+  it('WHEN a workshop draft is opened in the editor THEN the main button leads to the workshop order', () => {
+    render(
+      <MemoryRouter>
+        <InvoiceDraftStatus
+          view="unsupported"
+          invoice={{ id: 'inv-1', workshop_order_id: 'wo-9' } as unknown as Invoice}
+          error={null}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(deSales.invoices.draft.unsupportedWorkshopDescription)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deSales.invoices.draft.openWorkshopOrder })).toHaveAttribute(
+      'href',
+      '/workshop/orders/wo-9',
+    )
+  })
 })
