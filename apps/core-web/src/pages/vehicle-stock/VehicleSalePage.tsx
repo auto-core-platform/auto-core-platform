@@ -43,12 +43,12 @@ function useVehicleSaleRecord() {
   const [searchParams] = useSearchParams()
   const { data: existing } = useVehicleSale(id)
   const vehicleId = existing?.vehicle_id || (searchParams.get('vehicleId') ?? '')
-  const { vehicle, stockVehicleId, canUpdateSale } = useSaleVehicle(existing, id, vehicleId)
+  const { vehicle, stockVehicleId, canUpdateSale, canOpenStock } = useSaleVehicle(existing, id, vehicleId)
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
   const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
-  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId }
+  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
 }
 
 function getSaleStatusFlags(
@@ -69,6 +69,8 @@ function useVehicleSaleRegistryActions({
   t,
   saleId,
   vehicleId,
+  canOpenStock,
+  invoiceId,
   isDraft,
   isCancelled,
   isFinalizing,
@@ -78,6 +80,8 @@ function useVehicleSaleRegistryActions({
   onDownload,
   onFinalize,
 }: {
+  canOpenStock: boolean
+  invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
   saleId: string
   vehicleId: string
@@ -103,9 +107,11 @@ function useVehicleSaleRegistryActions({
       isFinalizing,
       isDownloading,
       isSaving: saveStatus === 'saving',
+      canOpenStock,
+      invoiceId,
       confirmSummary,
     }),
-    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -131,7 +137,7 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId } =
+  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
     useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
   const invoicing = useVehicleSaleInvoicing()
@@ -172,6 +178,8 @@ export default function VehicleSalePage() {
     t,
     saleId: draft.saleId,
     vehicleId,
+    canOpenStock,
+    invoiceId: existing?.invoice?.id,
     isDraft,
     isCancelled,
     isFinalizing: invoicing.isFinalizing,
@@ -190,7 +198,7 @@ export default function VehicleSalePage() {
   return (
     <div className="space-y-6">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <VehicleSaleTitle vehicleId={stockVehicleId} vehicle={vehicle} sale={existing} />
+        <VehicleSaleTitle vehicleId={stockVehicleId} canOpenStock={canOpenStock} vehicle={vehicle} sale={existing} />
         <VehicleSaleActions
           saleId={draft.saleId}
           saveStatus={draft.saveStatus}

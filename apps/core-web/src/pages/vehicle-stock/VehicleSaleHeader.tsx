@@ -9,8 +9,6 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
 import { createVehicleSaleActions, isVehicleSaleUnsupportedRole, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
@@ -26,20 +24,16 @@ export function VehicleSaleTitle({
   vehicleId,
   vehicle,
   sale,
+  canOpenStock,
 }: {
+  canOpenStock: boolean
   vehicleId: string
   vehicle: VehicleStockDetail | undefined
   sale: VehicleSale | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
-  const canOpenStock = can(useAccess(), 'vehicle_stock.read')
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
-  // Without stock access the way back is the invoice of the sale, else the previous page.
-  const goBackWithoutStock = () => {
-    if (sale?.invoice) navigate(`/sales/invoices/${sale.invoice.id}`)
-    else navigate(-1)
-  }
   return (
     <div className="flex flex-wrap items-center gap-4">
       <Button
@@ -49,9 +43,7 @@ export function VehicleSaleTitle({
         aria-label={vehicleSaleBackLabel(t, vehicleId)}
         data-action-id={saleActions.back.id}
         onClick={() =>
-          !canOpenStock
-            ? goBackWithoutStock()
-            : executeEntityAction(
+          executeEntityAction(
             saleActions.back,
             {
               id: sale?.id ?? '',
@@ -61,6 +53,8 @@ export function VehicleSaleTitle({
               isFinalizing: false,
               isDownloading: false,
               isSaving: false,
+              canOpenStock,
+              invoiceId: sale?.invoice?.id,
             },
             { navigate, onDownload: () => {}, onFinalize: () => {} },
           )

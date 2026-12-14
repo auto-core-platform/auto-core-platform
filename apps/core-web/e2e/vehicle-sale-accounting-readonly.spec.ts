@@ -54,7 +54,11 @@ test.describe('Vehicle sale as ACCOUNTING (AUT-2355)', () => {
         stockCalls.push(route.request().url());
         return route.fulfill(json({ code: 'HTTP_403' }, 403));
       });
-      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => route.fulfill(json({ data: [], meta: { total: 0 } })));
+      const employeeCalls: string[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
+        employeeCalls.push(route.request().url());
+        return route.fulfill(json({ code: 'HTTP_403' }, 403));
+      });
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
         route.fulfill(json({ data: [], open_count: 0 })),
       );
@@ -68,8 +72,15 @@ test.describe('Vehicle sale as ACCOUNTING (AUT-2355)', () => {
         contentType: 'image/png',
       });
 
+      if (status === 'INVOICED') {
+        await page.getByRole('button', { name: deVehicleStock.sale.backAria }).click();
+        await expect(page).toHaveURL(/\/sales\/invoices\/inv-1$/);
+      }
       expect(stockCalls).toEqual([]);
       expect(listingCalls).toEqual([]);
+      expect(employeeCalls).toEqual([]);
+      await expect(page.getByText(/novaPreview\./)).toHaveCount(0);
+      await expect(page.getByLabel('NoVA-Netto-Preis')).toHaveCount(0);
       expect(writes).toEqual([]);
       expect(failedResponses, 'failed API responses').toEqual([]);
       expect(consoleErrors, 'console errors').toEqual([]);
@@ -88,4 +99,35 @@ test.describe('Vehicle sale as ACCOUNTING (AUT-2355)', () => {
       });
     }
   });
+});
+
+test.describe('Vehicle forms as SALES (AUT-2355)', () => {
+  for (const path of ['/vehicle-stock/purchases/new', '/vehicle-stock/sales/new']) {
+    test(`SALES still sees the form on ${path}`, async ({ page }, testInfo) => {
+      await mockAccountingReadinessPage(page);
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+        route.fulfill(
+          json({
+            userId: 'user-sales',
+            email: 'sales@example.com',
+            tenantId: 'tenant-1',
+            activeRole: 'SALES',
+            activeSiteId: 'site-1',
+            defaultLocale: 'de',
+            preferredLocale: null,
+            customFieldsEnabled: false,
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'SALES' }],
+          }),
+        ),
+      );
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.locator('input').first()).toBeVisible();
+      await testInfo.attach(`aut-2355-sales-form-${path.includes('purchases') ? 'purchase' : 'sale'}-new-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 });

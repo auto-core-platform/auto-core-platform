@@ -63,6 +63,9 @@ export type VehicleSaleActionRecord = {
   isFinalizing: boolean
   isDownloading: boolean
   isSaving: boolean
+  /** False without `vehicle_stock.read`: back then leads to the invoice or the previous page. */
+  canOpenStock?: boolean
+  invoiceId?: string
   /** Pre-built summary lines for the finalize confirmation. */
   confirmSummary?: string
 }
@@ -326,9 +329,15 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     label: t('sale.backAria'),
     labelFor: (record) => vehicleSaleBackLabel(t, record.vehicleId),
     icon: ArrowLeft,
-    isAllowed: canOpenVehicleStock,
+    isAllowed: (access) => canOpenVehicleStock(access) || can(access, 'vehicle_sale.read'),
     isEnabled: () => true,
     run: (record, { navigate }) => {
+      if (record.canOpenStock === false) {
+        if (record.invoiceId) navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', record.invoiceId))
+        else if (window.history.state?.idx > 0) navigate(-1)
+        else navigate('/')
+        return
+      }
       navigate(record.vehicleId ? `/vehicle-stock/${record.vehicleId}` : APP_ROUTE_PATHS.vehicleStock)
     },
   }

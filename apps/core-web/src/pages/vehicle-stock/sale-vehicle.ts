@@ -29,11 +29,13 @@ export function vehicleFromSale(sale: VehicleSale | undefined): VehicleStockDeta
  */
 export function useSaleVehicle(sale: VehicleSale | undefined, saleId: string, vehicleId: string) {
   const access = useAccess()
-  const stockVehicleId = can(access, 'vehicle_stock.read') ? vehicleId : ''
+  const canOpenStock = can(access, 'vehicle_stock.read')
+  const stockVehicleId = canOpenStock ? vehicleId : ''
   const { data: stockVehicle } = useVehicleStockDetail(stockVehicleId)
   return {
     vehicle: stockVehicle ?? vehicleFromSale(sale),
     stockVehicleId,
+    canOpenStock,
     canUpdateSale: can(access, saleId === 'new' ? 'vehicle_sale.create' : 'vehicle_sale.update'),
   }
 }
