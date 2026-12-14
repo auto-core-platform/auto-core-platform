@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckInDraftSnapshot } from './check-in-draft'
-import { checkInCompleteBlocker, checkInMissingFields } from './check-in-complete-blocker'
+import { checkInCompleteBlocker, checkInFooterReason, checkInMissingFields } from './check-in-complete-blocker'
 
 const draft = (odometer: number | null, fuel_level: number | null) =>
   ({ odometer, fuel_level }) as CheckInDraftSnapshot
@@ -44,5 +44,16 @@ describe('checkInMissingFields', () => {
       checkInMissingFields({ draft: draft(null, null), requiredChecksOpen: 2, acknowledged: false, signedByName: ' ', hasSignature: false }),
     ).toEqual(['checklist', 'vehicle', 'acknowledged', 'name', 'signature'])
     expect(checkInMissingFields({ ...full, hasSignature: false })).toEqual(['signature'])
+  })
+})
+
+describe('checkInFooterReason', () => {
+  const base = { nextBlockedByChecklist: false, requiredChecksOpen: 0, reviewing: false, missingFields: [] as never[] }
+
+  it('explains a blocked Weiter first, a blocked completion on the review step, otherwise nothing', () => {
+    expect(checkInFooterReason({ ...base, nextBlockedByChecklist: true, requiredChecksOpen: 2 })).toEqual({ kind: 'next', count: 2 })
+    expect(checkInFooterReason({ ...base, reviewing: true, missingFields: ['name'] })).toEqual({ kind: 'complete', fields: ['name'] })
+    expect(checkInFooterReason({ ...base, reviewing: true })).toBeNull()
+    expect(checkInFooterReason({ ...base, missingFields: ['name'] })).toBeNull()
   })
 })

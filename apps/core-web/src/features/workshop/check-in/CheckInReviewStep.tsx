@@ -32,6 +32,55 @@ type Props = {
   missing: CheckInMissingField[]
 }
 
+type DamageListProps = {
+  draft: CheckInDraftSnapshot
+  media: WorkshopCheckInMedia[]
+  localPreviewUrls: Record<string, string>
+}
+
+function DamageList({ draft, media, localPreviewUrls }: DamageListProps) {
+  const { t } = useTranslation('workshop')
+  if (draft.damage_markers.length === 0) return null
+  return (
+          <ul className="mt-4 space-y-3 text-sm" aria-label={t('checkIn.damageListAria')}>
+            {draft.damage_markers.map((marker) => (
+                <li key={marker.id} className="space-y-1">
+                  <div>
+                    {t(`checkIn.zones.${marker.zone_id as CheckInZoneId}`)} —{' '}
+                    {t(`checkIn.damageTypes.${marker.type}`)}
+                    {marker.note ? ` — ${marker.note}` : ''}
+                  </div>
+                  {marker.media_ids.length > 0 && (
+                    <ul className="flex flex-wrap gap-2" aria-label={t('checkIn.review.markerPhotosAria')}>
+                      {marker.media_ids.map((mediaId) => {
+                        const item = media.find((entry) => entry.id === mediaId)
+                        const src = localPreviewUrls[mediaId] ?? item?.preview_url ?? undefined
+                        return (
+                          <li key={mediaId}>
+                            {src ? (
+                              <img
+                                src={src}
+                                alt={t('checkIn.review.markerPhotoAlt')}
+                                className="h-16 w-16 rounded-md border object-cover"
+                              />
+                            ) : (
+                              <span
+                                className="flex h-16 w-16 items-center justify-center rounded-md border bg-muted px-1 text-center text-xs text-muted-foreground"
+                              >
+                                {t('checkIn.review.markerPhotoAttached')}
+                              </span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </li>
+            ))}
+          </ul>
+  )
+}
+
 export function CheckInReviewStep({
   orderId,
   orderNumber,
@@ -90,44 +139,7 @@ export function CheckInReviewStep({
             </dd>
           </div>
         </dl>
-        {draft.damage_markers.length > 0 && (
-          <ul className="mt-4 space-y-3 text-sm" aria-label={t('checkIn.damageListAria')}>
-            {draft.damage_markers.map((marker) => (
-                <li key={marker.id} className="space-y-1">
-                  <div>
-                    {t(`checkIn.zones.${marker.zone_id as CheckInZoneId}`)} —{' '}
-                    {t(`checkIn.damageTypes.${marker.type}`)}
-                    {marker.note ? ` — ${marker.note}` : ''}
-                  </div>
-                  {marker.media_ids.length > 0 && (
-                    <ul className="flex flex-wrap gap-2" aria-label={t('checkIn.review.markerPhotosAria')}>
-                      {marker.media_ids.map((mediaId) => {
-                        const item = media.find((entry) => entry.id === mediaId)
-                        const src = localPreviewUrls[mediaId] ?? item?.preview_url ?? undefined
-                        return (
-                          <li key={mediaId}>
-                            {src ? (
-                              <img
-                                src={src}
-                                alt={t('checkIn.review.markerPhotoAlt')}
-                                className="h-16 w-16 rounded-md border object-cover"
-                              />
-                            ) : (
-                              <span
-                                className="flex h-16 w-16 items-center justify-center rounded-md border bg-muted px-1 text-center text-xs text-muted-foreground"
-                              >
-                                {t('checkIn.review.markerPhotoAttached')}
-                              </span>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </li>
-            ))}
-          </ul>
-        )}
+        <DamageList draft={draft} media={media} localPreviewUrls={localPreviewUrls} />
         {record.status === 'COMPLETED' && record.completed_at && (
           <p className="mt-4 text-sm text-success" data-testid="check-in-completed-banner">
             {t('checkIn.review.completedAt', {

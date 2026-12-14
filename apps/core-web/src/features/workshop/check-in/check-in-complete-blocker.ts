@@ -46,3 +46,19 @@ export function checkInMissingFields(input: {
   if (!input.hasSignature) missing.push('signature')
   return missing
 }
+
+export type CheckInFooterReason =
+  | { kind: 'next'; count: number }
+  | { kind: 'complete'; fields: CheckInMissingField[] }
+
+/** Why "Weiter" or "Annahme abschließen" is disabled; shown as one visible line under the buttons. */
+export function checkInFooterReason(input: {
+  nextBlockedByChecklist: boolean
+  requiredChecksOpen: number
+  reviewing: boolean
+  missingFields: CheckInMissingField[]
+}): CheckInFooterReason | null {
+  if (input.nextBlockedByChecklist) return { kind: 'next', count: input.requiredChecksOpen }
+  if (!input.reviewing || input.missingFields.length === 0) return null
+  return { kind: 'complete', fields: input.missingFields }
+}

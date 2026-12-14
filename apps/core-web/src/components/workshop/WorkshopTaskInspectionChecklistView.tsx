@@ -60,6 +60,30 @@ type InspectionItemRowProps = {
   onSave: (values: { passed?: boolean; notes?: string }) => Promise<void>;
 };
 
+function isMissingVerdict(item: InspectionItem, readOnly: boolean, requiredError?: string) {
+  return Boolean(requiredError) && !readOnly && item.is_required === true && item.passed === null;
+}
+
+function ItemLabel({ label, error }: { label: string; error?: string }) {
+  return (
+    <div>
+      <span className="text-sm">
+        {label}
+        {error && (
+          <span className="text-destructive" aria-hidden="true">
+            {" *"}
+          </span>
+        )}
+      </span>
+      {error && (
+        <p className="text-xs text-destructive" data-testid="check-in-item-required-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function InspectionItemRow({
   item,
   draftNotes,
@@ -75,26 +99,11 @@ function InspectionItemRow({
     ? { size: "default" as const, className: "min-h-11" }
     : { size: "sm" as const, className: undefined };
   const savedNotes = item.notes ?? "";
-  const missingVerdict =
-    Boolean(labels.requiredError) && !readOnly && item.is_required === true && item.passed === null;
+  const missingVerdict = isMissingVerdict(item, readOnly, labels.requiredError);
 
   return (
     <li className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
-      <div>
-        <span className="text-sm">
-          {item.label_snapshot}
-          {missingVerdict && (
-            <span className="text-destructive" aria-hidden="true">
-              {" *"}
-            </span>
-          )}
-        </span>
-        {missingVerdict && (
-          <p className="text-xs text-destructive" data-testid="check-in-item-required-error">
-            {labels.requiredError}
-          </p>
-        )}
-      </div>
+      <ItemLabel label={item.label_snapshot} error={missingVerdict ? labels.requiredError : undefined} />
       <div className="flex gap-2">
         <Button
           type="button"

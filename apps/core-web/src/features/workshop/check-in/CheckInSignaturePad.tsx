@@ -57,6 +57,50 @@ function FieldError({ id, children }: { id: string; children: React.ReactNode })
   )
 }
 
+function SignedByNameField({
+  readOnly,
+  value,
+  onChange,
+  missing,
+}: {
+  readOnly: boolean
+  value: string
+  onChange: (value: string) => void
+  missing: Props['missing']
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="mt-4 space-y-2">
+      <Label htmlFor="check-in-signed-by-name">
+        {t('checkIn.review.signedByName')}
+        {missing && <RequiredMark />}
+      </Label>
+      <Input
+        id="check-in-signed-by-name"
+        className="min-h-11"
+        value={value}
+        disabled={readOnly}
+        maxLength={200}
+        onChange={(event) => onChange(event.target.value)}
+        autoComplete="name"
+        data-testid="check-in-signed-by-name"
+        aria-required={missing ? true : undefined}
+        aria-invalid={missing?.name ? true : undefined}
+        aria-describedby={missing?.name ? 'check-in-name-error' : undefined}
+      />
+      {missing?.name && <FieldError id="check-in-name-error">{t('checkIn.review.errors.name')}</FieldError>}
+    </div>
+  )
+}
+
+function SignatureHint({ show, missing }: { show: boolean; missing: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (missing) {
+    return <FieldError id="check-in-signature-error">{t('checkIn.review.errors.signature')}</FieldError>
+  }
+  return show ? <p className="text-sm text-muted-foreground">{t('checkIn.review.signatureCanvasHint')}</p> : null
+}
+
 function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange' | 'missing'>) {
   const { t } = useTranslation('workshop')
   return (
@@ -258,26 +302,12 @@ export function CheckInSignaturePad({
         <CheckInIntro readOnly={readOnly} acknowledged={acknowledged} onAcknowledgedChange={onAcknowledgedChange} missing={missing} />
       )}
 
-      <div className="mt-4 space-y-2">
-        <Label htmlFor="check-in-signed-by-name">
-          {t('checkIn.review.signedByName')}
-          {missing && <RequiredMark />}
-        </Label>
-        <Input
-          id="check-in-signed-by-name"
-          className="min-h-11"
-          value={signedByName}
-          disabled={readOnly}
-          maxLength={200}
-          onChange={(event) => onSignedByNameChange(event.target.value)}
-          autoComplete="name"
-          data-testid="check-in-signed-by-name"
-          aria-required={missing ? true : undefined}
-          aria-invalid={missing?.name ? true : undefined}
-          aria-describedby={missing?.name ? 'check-in-name-error' : undefined}
-        />
-        {missing?.name && <FieldError id="check-in-name-error">{t('checkIn.review.errors.name')}</FieldError>}
-      </div>
+      <SignedByNameField
+        readOnly={readOnly}
+        value={signedByName}
+        onChange={onSignedByNameChange}
+        missing={missing}
+      />
 
       <div className="mt-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -318,14 +348,7 @@ export function CheckInSignaturePad({
             onPointerCancel={endStroke}
           />
         )}
-        {missing?.signature && (
-          <FieldError id="check-in-signature-error">{t('checkIn.review.errors.signature')}</FieldError>
-        )}
-        {!readOnly && !hasInk && !missing?.signature && (
-          <p className="text-sm text-muted-foreground">
-            {t('checkIn.review.signatureCanvasHint')}
-          </p>
-        )}
+        <SignatureHint show={!readOnly && !hasInk} missing={missing?.signature === true} />
       </div>
     </section>
   )

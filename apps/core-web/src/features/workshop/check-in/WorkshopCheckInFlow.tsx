@@ -32,7 +32,7 @@ import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
-import { checkInCompleteBlocker, checkInMissingFields } from './check-in-complete-blocker'
+import { checkInCompleteBlocker, checkInFooterReason, checkInMissingFields } from './check-in-complete-blocker'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -106,6 +106,13 @@ function CheckInTyreStep({
       />
     </div>
   )
+}
+
+async function resolveSignatureMediaId({
+  existingMediaId,
+  ...upload
+}: Parameters<typeof uploadPadSignature>[0] & { existingMediaId: string | null }): Promise<string | null> {
+  return upload.signaturePad?.hasInk() ? uploadPadSignature(upload) : existingMediaId
 }
 
 async function uploadPadSignature({
@@ -617,15 +624,21 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
   })
   const nextBlockedByChecklist = step === 'vehicle' && !readOnly && requiredChecksOpen > 0
-  const completeBlockedReason =
-    step === 'review' && !readOnly && missingFields.length > 0
-      ? t('checkIn.complete.missing', {
-          fields: missingFields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
-        })
-      : null
-  const footerReason = nextBlockedByChecklist
-    ? t('checkIn.actions.nextBlockedChecklist', { count: requiredChecksOpen })
-    : completeBlockedReason
+  const reason = checkInFooterReason({
+    nextBlockedByChecklist,
+    requiredChecksOpen,
+    reviewing: step === 'review' && !readOnly,
+    missingFields,
+  })
+  const footerReason =
+    reason?.kind === 'next'
+      ? t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
+      : reason
+        ? t('checkIn.complete.missing', {
+            fields: reason.fields.map((field) => t(`checkIn.complete.fields.${field}`)).join(', '),
+          })
+        : null
+  const completeBlockedReason = reason?.kind === 'complete' ? footerReason : null
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -648,24 +661,18 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
 
     try {
-      const hasInk = signaturePadRef.current?.hasInk() ?? false
-      let mediaId = signatureMediaId
-      if (hasInk) {
-        mediaId = await uploadPadSignature({
-          signaturePad: signaturePadRef.current,
-          orderId,
-          revision,
-          uploadMedia: uploadCheckInMedia.mutateAsync,
-        })
-        if (!mediaId) {
-          toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
-          return
-        }
-        setSignatureMediaId(mediaId)
-      } else if (!mediaId) {
+      const mediaId = await resolveSignatureMediaId({
+        signaturePad: signaturePadRef.current,
+        existingMediaId: signatureMediaId,
+        orderId,
+        revision,
+        uploadMedia: uploadCheckInMedia.mutateAsync,
+      })
+      if (!mediaId) {
         toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
         return
       }
+      setSignatureMediaId(mediaId)
 
       const latestRevision =
         (await checkInQuery.refetch()).data?.revision ?? revision
