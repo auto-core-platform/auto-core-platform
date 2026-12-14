@@ -1,13 +1,16 @@
+import { useTranslation } from 'react-i18next'
+
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useRemainingLeaveLabel } from '@/components/hr/useRemainingLeaveLabel'
-import { scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
+import { formatNumber } from '@/lib/format'
+import { approxLeaveDays, scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
 
 type QueryState<T> = { data?: T; isLoading: boolean; isSuccess?: boolean }
 
 type RemainingLeaveBadgeProps = {
   year: number
   hrMe: QueryState<{ remainingLeaveMinutes: number }>
-  myLeave: QueryState<{ remainingMinutes: number }>
+  myLeave: QueryState<{ remainingMinutes: number; pendingMinutes?: number }>
   schedule: QueryState<{ current: { days: WorkScheduleDayLike[] } | null }>
 }
 
@@ -22,7 +25,26 @@ export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule }: Remaining
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  return <RemainingChip minutes={minutes} averageWorkdayMinutes={scheduleAverageWorkdayMinutes(schedule)} year={year} />
+  const averageWorkdayMinutes = scheduleAverageWorkdayMinutes(schedule)
+  return (
+    <>
+      <RemainingChip minutes={minutes} averageWorkdayMinutes={averageWorkdayMinutes} year={year} />
+      <PendingChip minutes={myLeave.data?.pendingMinutes ?? 0} averageWorkdayMinutes={averageWorkdayMinutes} />
+    </>
+  )
+}
+
+/** Open requests already reserve the balance ("vorgemerkt"); nothing is shown without any. */
+function PendingChip({ minutes, averageWorkdayMinutes }: { minutes: number; averageWorkdayMinutes: number }) {
+  const { t } = useTranslation('hr')
+  if (minutes <= 0) return null
+  const days = approxLeaveDays(minutes, averageWorkdayMinutes)
+  const amount = days === null ? t('leaveMinutes.min', { count: minutes }) : t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })
+  return (
+    <span data-testid='leave-pending-chip'>
+      <StatusBadge status='REQUESTED' label={t('leave.pending.reserved', { amount })} />
+    </span>
+  )
 }
 
 function RemainingChip({ minutes, averageWorkdayMinutes, year }: { minutes: number; averageWorkdayMinutes: number; year: number }) {

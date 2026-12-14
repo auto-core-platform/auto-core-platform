@@ -93,6 +93,10 @@ describe('EmployeeLeaveService', () => {
     const result = await service.attachRemaining('tenant-1', [baseEmployee]);
 
     expect(result[0].remainingLeaveMinutes).toBe(11055);
+    // AUT-1425: open requests reserve the balance like bookings.
+    expect(mockPrisma.leaveRequest.groupBy.mock.calls[0][0].where.status).toEqual(
+      { in: ['BOOKED', 'REQUESTED'] },
+    );
     expect(result[0].carryoverMinutes).toBe(1030);
     expect(result[0].leaveBalanceYear).toBe(2026);
   });

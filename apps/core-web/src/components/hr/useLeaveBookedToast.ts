@@ -30,7 +30,9 @@ export function useLeaveBookedToast(employees: ToastEmployee[], onShowMonth?: (m
       days === null
         ? t('leaveMinutes.min', { count: booking.minutesCharged ?? 0 })
         : t('leaveMinutes.days', { count: days, days: formatNumber(days, { maximumFractionDigits: 1 }) })
-    toast.success(t('leave.bookedToast.message', { name: owner?.name ?? t('leave.bookingSheet.employeeFallback'), range, charged }), {
+    const params = { name: owner?.name ?? t('leave.bookingSheet.employeeFallback'), range, charged }
+    const message = booking.status === 'REQUESTED' ? t('leave.bookedToast.requested', params) : t('leave.bookedToast.message', params)
+    toast.success(message, {
       action: onShowMonth
         ? { label: t('leave.bookedToast.show'), onClick: () => onShowMonth(booking.startOn.slice(0, 7)) }
         : undefined,

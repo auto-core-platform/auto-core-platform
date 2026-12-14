@@ -13,6 +13,7 @@ import type {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewPartDto,
   LeavePreviewResponseDto,
@@ -21,6 +22,7 @@ import type {
   PatchLeaveBalanceDto,
   QueryHrLeaveDto,
   QueryLeavePreviewDto,
+  RejectLeaveDto,
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -30,6 +32,7 @@ import type {
   ValidatedDateRange,
 } from './hr-leave.helpers.js';
 import {
+  ACTIVE_LEAVE_STATUSES,
   assertNotBeforeHireDate,
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
@@ -110,9 +113,13 @@ export class HrLeaveService {
       },
     });
 
-    const bookedMinutes = bookings
-      .filter((b) => b.status === LeaveRequestStatus.BOOKED)
-      .reduce((acc, curr) => acc + curr.minutes_charged, 0);
+    const minutesOf = (status: LeaveRequestStatus) =>
+      bookings
+        .filter((b) => b.status === status)
+        .reduce((acc, curr) => acc + curr.minutes_charged, 0);
+    // Open requests reserve the balance ("vorgemerkt") until decided.
+    const pendingMinutes = minutesOf(LeaveRequestStatus.REQUESTED);
+    const bookedMinutes = minutesOf(LeaveRequestStatus.BOOKED) + pendingMinutes;
 
     const allowanceMinutes = entitledAllowanceMinutes(
       balance.allowance_minutes,
@@ -131,6 +138,8 @@ export class HrLeaveService {
       allowanceMinutes,
       carryoverMinutes,
       remainingMinutes,
+      pendingMinutes,
+      requiresApproval: await this.requiresApproval(tenantId),
       bookings: bookings.map((b) => toLeaveRequestDto(b)),
     };
   }
@@ -140,8 +149,14 @@ export class HrLeaveService {
     const tenantId = await this.tenantContext.getTenantId();
     const createdByUserId = await this.resolvePostgresUserId();
     await this.assertSelfBookingNotInPast(tenantId, dto.startOn);
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    const isAdmin = role === 'OWNER' || role === 'ADMIN';
+    const needsApproval = !isAdmin && (await this.requiresApproval(tenantId));
 
     return this.createLeaveBooking({
+      status: needsApproval
+        ? LeaveRequestStatus.REQUESTED
+        : LeaveRequestStatus.BOOKED,
       tenantId,
       employeeId: me.id,
       annualLeaveMinutes: me.annual_leave_minutes,
@@ -297,7 +312,10 @@ export class HrLeaveService {
       throw new NotFoundException(`Leave request ${id} not found`);
     }
 
-    if (booking.status === LeaveRequestStatus.CANCELLED) {
+    if (
+      booking.status === LeaveRequestStatus.CANCELLED ||
+      booking.status === LeaveRequestStatus.REJECTED
+    ) {
       return toLeaveRequestDto(booking);
     }
 
@@ -498,6 +516,99 @@ export class HrLeaveService {
     };
   }
 
+  async getLeaveSettings(): Promise<LeaveSettingsDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    return { requiresApproval: await this.requiresApproval(tenantId) };
+  }
+
+  async updateLeaveSettings(dto: LeaveSettingsDto): Promise<LeaveSettingsDto> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { leave_requires_approval: dto.requiresApproval },
+      select: { leave_requires_approval: true },
+    });
+    return { requiresApproval: updated.leave_requires_approval };
+  }
+
+  /** Open requests awaiting a decision (OWNER/ADMIN), oldest first. */
+  async listPendingLeave(): Promise<LeaveRequestResponseDto[]> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: { tenant_id: tenantId, status: LeaveRequestStatus.REQUESTED },
+      orderBy: [{ start_on: 'asc' }, { createdAt: 'asc' }],
+      include: { employee: { select: { id: true, name: true, role: true } } },
+    });
+    return rows.map((row) => toLeaveRequestDto(row));
+  }
+
+  async approveLeave(id: string): Promise<LeaveRequestResponseDto> {
+    return this.decideLeave(id, {
+      status: LeaveRequestStatus.BOOKED,
+      reject_reason: null,
+    });
+  }
+
+  async rejectLeave(
+    id: string,
+    dto: RejectLeaveDto,
+  ): Promise<LeaveRequestResponseDto> {
+    const reason = dto.reason?.trim();
+    if (!reason) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.REJECT_REASON_REQUIRED,
+        message: 'A reason is required to reject leave',
+      });
+    }
+    return this.decideLeave(id, {
+      status: LeaveRequestStatus.REJECTED,
+      reject_reason: reason,
+    });
+  }
+
+  private async decideLeave(
+    id: string,
+    data: { status: LeaveRequestStatus; reject_reason: string | null },
+  ): Promise<LeaveRequestResponseDto> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const decidedByUserId = await this.resolvePostgresUserId();
+
+    // Compare-and-set: only an open request can be decided, exactly once.
+    const result = await this.prisma.leaveRequest.updateMany({
+      where: { id, tenant_id: tenantId, status: LeaveRequestStatus.REQUESTED },
+      data: {
+        ...data,
+        decided_by_user_id: decidedByUserId,
+        decided_at: new Date(),
+      },
+    });
+    const row = await this.prisma.leaveRequest.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: { employee: { select: { id: true, name: true, role: true } } },
+    });
+    if (!row) {
+      throw new NotFoundException(`Leave request ${id} not found`);
+    }
+    if (result.count === 0) {
+      throw new ConflictException({
+        code: LEAVE_ERROR_CODES.NOT_PENDING,
+        message: 'Leave request is not awaiting a decision',
+      });
+    }
+    return toLeaveRequestDto(row);
+  }
+
+  private async requiresApproval(tenantId: string): Promise<boolean> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { leave_requires_approval: true },
+    });
+    return tenant?.leave_requires_approval ?? false;
+  }
+
   // ── Private helpers ───────────────────────────────────────────────────────
 
   private async applyLeaveBalanceAdjustment(
@@ -681,7 +792,7 @@ export class HrLeaveService {
       where: {
         tenant_id: tenantId,
         employee_id: employeeId,
-        status: LeaveRequestStatus.BOOKED,
+        status: { in: ACTIVE_LEAVE_STATUSES },
         ...(excludeId && { id: { not: excludeId } }),
         start_on: { lte: range.endOnDate },
         end_on: { gte: range.startOnDate },
@@ -745,7 +856,7 @@ export class HrLeaveService {
       where: {
         tenant_id: tenantId,
         employee_id: employeeId,
-        status: LeaveRequestStatus.BOOKED,
+        status: { in: ACTIVE_LEAVE_STATUSES },
         ...(excludeId && { id: { not: excludeId } }),
         start_on: {
           gte: new Date(Date.UTC(year, 0, 1)),
@@ -769,6 +880,7 @@ export class HrLeaveService {
       endOnStr,
       note,
       createdByUserId,
+      status = LeaveRequestStatus.BOOKED,
     } = input;
 
     const ranges = splitDateRangeByYear(startOnStr, endOnStr);
@@ -807,7 +919,7 @@ export class HrLeaveService {
               employee_id: employeeId,
               start_on: range.startOnDate,
               end_on: range.endOnDate,
-              status: LeaveRequestStatus.BOOKED,
+              status,
               minutes_charged: minutesCharged,
               note: note?.trim() || null,
               created_by_user_id: createdByUserId,

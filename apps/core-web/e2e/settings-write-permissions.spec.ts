@@ -110,6 +110,24 @@ test.describe('Settings tabs follow read and write permissions (AUT-2142)', () =
     });
   });
 
+  test('ACCOUNTING sees why finance fields are locked and gets a reason for legal entities (AUT-1661)', async ({ page }, testInfo) => {
+    await openAs(page, 'ACCOUNTING', '/settings/finance');
+    await expect(page.getByTestId('finance-admin-only-hint')).toHaveText(DE_SETTINGS.finance.fiscal.adminOnlyHint);
+    await expect(page.getByLabel(DE_SETTINGS.finance.fiscal.lockDate).first()).toBeDisabled();
+    await attach(page, testInfo, 'settings-accounting-finance-admin-only-hint-de-1280');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId('finance-admin-only-hint')).toBeVisible();
+    await attach(page, testInfo, 'settings-accounting-finance-admin-only-hint-de-375');
+
+    await page.goto('/settings/legal-entities');
+    await expect(page).toHaveURL(/\/settings\/?$/);
+    const toastEl = page.locator('[data-sonner-toast]').filter({ hasText: DE_SETTINGS.page.sectionRestrictedAdmin });
+    await expect(toastEl).toBeVisible();
+    await expect(toastEl).toHaveAttribute('data-mounted', 'true');
+    await page.waitForTimeout(500);
+    await attach(page, testInfo, 'settings-accounting-legal-entities-no-access-de-375');
+  });
+
   test('SALES opens opening hours read-only with a hint', async ({ page }, testInfo) => {
     await openAs(page, 'SALES', '/settings/hours');
     await expect(page.getByTestId('settings-read-only-hint')).toHaveText('Nur lesend – Änderungen durch Admin');

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockEmptyPlanner } from './fixtures/hr-leave'
+import { mockEmptyPlanner, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /**
  * AUT-1421: WHEN start and end are valid THEN the "Urlaub buchen" dialog shows the workdays and the remaining
@@ -60,6 +60,7 @@ async function mockLeave(page: Page, preview: PreviewMock) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
+  await mockLeaveApprovalDefaults(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/leave\/preview/, (route) => {
     preview.requests.push(new URL(route.request().url()).searchParams.toString())

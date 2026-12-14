@@ -227,6 +227,16 @@ const DEFINITIONS = [
     'Abwesenheit für Mitarbeiter anlegen',
     'Create leave for employee',
   ],
+  [
+    'hr.leave.decide',
+    'Urlaubsanträge genehmigen oder ablehnen',
+    'Approve or reject leave requests',
+  ],
+  [
+    'hr.leave.settings.update',
+    'Urlaubsfreigabe einstellen',
+    'Configure leave approval',
+  ],
   ['hr.leave.read', 'Team-Abwesenheiten ansehen', 'View team leave'],
   ['hr.leave.update', 'Abwesenheit ändern', 'Edit leave'],
   ['hr.leave_balance.update', 'Urlaubskonto ändern', 'Edit leave balance'],

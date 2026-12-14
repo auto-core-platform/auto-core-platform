@@ -5,6 +5,7 @@
     "description": "Manage your platform configuration, master data, and storage locations.",
     "backToOverview": "Back to settings",
     "sectionRestricted": "No permission for this section.",
+    "sectionRestrictedAdmin": "No permission for this section. Owner/admin only.",
     "readOnly": "Read-only – changes by admin"
   },
   "overview": {
@@ -125,6 +126,7 @@
     },
     "fiscal": {
       "title": "Fiscal Control",
+      "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
       "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date.",
