@@ -11,6 +11,7 @@ import {
   findDeviatingVersionIds,
   loadEstimateDeviations,
 } from './workshop-estimate-list-deviation.js';
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { refreshSiteOverrunState } from './workshop-estimate-deviation-refresh.js';
 import { readOverrunThresholdPct } from './workshop-estimate-overrun-sync.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -54,6 +55,8 @@ export class WorkshopEstimateSiteVersionListService {
       scope,
       page.rows,
       await readOverrunThresholdPct(this.prisma, scope.tenantId),
+      await loadShopSuppliesSettings(this.prisma, scope.tenantId, scope.siteId),
+      this.prisma.workshopEstimateVersion,
     );
     return { ...page, deviations };
   }

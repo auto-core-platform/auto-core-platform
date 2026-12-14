@@ -170,6 +170,40 @@ describe('createDashboardRealtimeExtension handlers', () => {
       });
     });
 
+    it('never carries customer fields into the payload (AUT-2493)', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest.fn().mockResolvedValue({
+        id: 'set-1',
+        site_id: 'site-A',
+        customer_id: 'cust-1',
+        customer: {
+          first_name: 'A',
+          last_name: 'B',
+          phone: '+43 1',
+          email: 'a@b.test',
+        },
+      });
+
+      await runWithTenant(() =>
+        handlers.update.call(undefined, {
+          model: 'TyreSet',
+          args: { where: { id: 'set-1' }, data: { bin_label: 'A1' } },
+          query,
+        }),
+      );
+
+      const payload = emitEntityUpdated.mock.calls[0][1] as Record<
+        string,
+        unknown
+      >;
+      expect(Object.keys(payload).sort()).toEqual([
+        'action',
+        'entityId',
+        'siteId',
+        'type',
+      ]);
+    });
+
     it('does not emit for id-less bulk results', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const query = jest.fn().mockResolvedValue({ count: 3 });

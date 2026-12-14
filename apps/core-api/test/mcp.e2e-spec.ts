@@ -6365,6 +6365,7 @@ describe('MCP server (e2e)', () => {
         net: '50.00',
         vat: '10.00',
         gross: '60.00',
+        rounding: '0.00',
       });
       expect(proposed.proposal.preview.lines[0]?.gross).toBe('60.00');
       expect(proposed.proposal.preview.recipient_email_masked).toContain('@');

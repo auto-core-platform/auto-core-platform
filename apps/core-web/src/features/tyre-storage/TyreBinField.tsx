@@ -25,7 +25,7 @@ export function TyreBinField({ id, label, value, onChange, gate, disabled, showE
   const { t } = useTranslation('inventory')
   const occupied = gate.occupants.length > 0
   const showSuggestion = Boolean(gate.suggestion) && gate.suggestion.toUpperCase() !== value.trim().toUpperCase()
-  const occupants = gate.occupants.map((set) => `${set.number} (${set.customerName})`).join(', ')
+  const occupants = gate.occupants.map((set) => set.customerName ? `${set.number} (${set.customerName})` : set.number).join(', ')
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>

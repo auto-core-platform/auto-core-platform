@@ -72,6 +72,8 @@ export interface PublicEstimateView {
     total_net: string
     total_tax: string
     total_gross: string
+    /** Present when the shown line grosses differ from the total (AUT-2528): shown as its own row. */
+    rounding_amount?: string
     tax_breakdown: PublicEstimateTaxBucket[]
   }
   legal: {

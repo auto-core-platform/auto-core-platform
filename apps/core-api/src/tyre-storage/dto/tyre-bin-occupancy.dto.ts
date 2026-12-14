@@ -30,8 +30,11 @@ export class TyreBinOccupantDto {
   @ApiProperty({ example: 'TS-000004' })
   number!: string;
 
-  @ApiProperty()
-  customerName!: string;
+  @ApiProperty({
+    required: false,
+    description: 'Only with customer.read; the key is absent otherwise',
+  })
+  customerName?: string;
 }
 
 export class TyreBinOccupancyResponseDto {
