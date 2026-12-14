@@ -932,6 +932,11 @@ const DEFINITIONS = [
   ['workshop.holiday.manage', 'Feiertage verwalten', 'Manage holidays'],
   ['workshop.holiday.read', 'Feiertage ansehen', 'View holidays'],
   [
+    'workshop.kpi_target.manage',
+    'Werkstatt-Zielwerte pflegen',
+    'Manage workshop KPI targets',
+  ],
+  [
     'workshop.order.create',
     'Werkstattauftrag anlegen',
     'Create workshop order',

@@ -132,6 +132,7 @@ VALUES
   ('tyre_storage_media'),
   ('vendor_articles'),
   ('workshop_holidays'),
+  ('workshop_kpi_targets'),
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
   ('catalog_item_default_locations'),
@@ -868,6 +869,8 @@ VALUES
   ('workshop_inspections', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_inspections', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_inspections', 'workshop_tasks', 'tenant_id,workshop_task_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('workshop_kpi_targets', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_kpi_targets', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_media', 'employees', 'tenant_id,uploaded_by_employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_media', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_media', 'workshop_check_ins', 'tenant_id,check_in_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1301,6 +1304,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_opening_hours"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_online_booking_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_kpi_targets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_holidays"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

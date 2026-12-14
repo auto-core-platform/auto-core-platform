@@ -11996,6 +11996,78 @@
         ]
       }
     },
+    "/api/reports/workshop-kpi-targets": {
+      "get": {
+        "operationId": "WorkshopKpiTargetsController_getTargets",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiTargetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the KPI target values of a site",
+        "tags": [
+          "Workshop reports"
+        ]
+      },
+      "put": {
+        "operationId": "WorkshopKpiTargetsController_updateTargets",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopKpiTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiTargetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or clear the KPI target values of a site",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/mechanic-findings": {
       "get": {
         "operationId": "WorkshopEstimateController_listMechanicFindings",
@@ -49175,6 +49247,47 @@
           "open_labor_entries",
           "unbilled_work"
         ]
+      },
+      "WorkshopKpiTargetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "utilisationTargetPercent": {
+            "type": "string",
+            "nullable": true,
+            "example": "85.00"
+          },
+          "productivityTargetPercent": {
+            "type": "string",
+            "nullable": true,
+            "example": "100.00"
+          }
+        },
+        "required": [
+          "siteId",
+          "utilisationTargetPercent",
+          "productivityTargetPercent"
+        ]
+      },
+      "UpdateWorkshopKpiTargetsDto": {
+        "type": "object",
+        "properties": {
+          "utilisationTargetPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 200
+          },
+          "productivityTargetPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
       },
       "WorkshopMechanicFindingMediaDto": {
         "type": "object",

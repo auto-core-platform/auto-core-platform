@@ -4057,6 +4057,14 @@
         "candidatePhone"
       ]
     },
+    "WORKSHOP_KPI_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": true,
       "params": []

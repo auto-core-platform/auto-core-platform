@@ -36,11 +36,14 @@ export const kpiEmptyTurnover = {
   slow_movers: [],
 }
 
-/** Mocks the shell handshake and the KPI report API, then opens the report page. */
-export async function openMockedKpiReport(page: Page, report: unknown, status = 200): Promise<void> {
+export type KpiTargetsMock = { utilisationTargetPercent: string | null; productivityTargetPercent: string | null }
+
+/** Mocks the shell handshake, the KPI report and the site's KPI targets (none by default), then opens the report page. */
+export async function openMockedKpiReport(page: Page, report: unknown, status = 200, targets: KpiTargetsMock = { utilisationTargetPercent: null, productivityTargetPercent: null }): Promise<void> {
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [kpiSite] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: { siteId: kpiSite.id, ...targets } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
     status === 200 ? route.fulfill({ json: report }) : route.fulfill({ status, json: { message: 'boom' } }))
   await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')

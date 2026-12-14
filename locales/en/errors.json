@@ -949,6 +949,8 @@
     "WORKSHOP_HOLIDAY_DATE_TAKEN": "On {{existingDate}} \"{{existingName}}\" is already entered.",
     "WORKSHOP_HOLIDAY_REGION_INVALID": "The holiday country or region is invalid. Choose a region of the selected country.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "This email already belongs to a customer with another name.",
+    "WORKSHOP_KPI_TARGET_INVALID": "A target must be between 1 and 200 percent (at most 2 decimals).",
+    "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": "The site for these targets was not found.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "A task is already planned for this notice.",
     "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": "This notice is already closed.",
     "WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE": "Only campaigns and recalls can become a task.",

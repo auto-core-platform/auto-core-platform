@@ -262,6 +262,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopKpiTargetsController.getTargets': op(
+    'report.workshop_kpi.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'WorkshopKpiTargetsController.updateTargets': op(
+    'workshop.kpi_target.manage',
+    ADMINS,
+    'site',
+  ),
   'WorkshopEstimateController.listMechanicFindings': op(
     'workshop.finding.read',
     BACK_OFFICE,

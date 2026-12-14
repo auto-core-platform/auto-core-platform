@@ -358,6 +358,7 @@ export type PermissionId =
   | 'workshop.finding.read'
   | 'workshop.holiday.manage'
   | 'workshop.holiday.read'
+  | 'workshop.kpi_target.manage'
   | 'workshop.order.create'
   | 'workshop.order.invoice'
   | 'workshop.order.notes.undo'
