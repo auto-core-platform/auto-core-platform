@@ -9378,13 +9378,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             },
             "unit": {
               "type": "string",
-              "enum": [
-                "pcs",
-                "l",
-                "m",
-                "kg",
-                "set"
-              ]
+              "minLength": 1
             },
             "warehouse_location": {
               "type": [
@@ -20747,13 +20741,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             },
             "unit": {
               "type": "string",
-              "enum": [
-                "pcs",
-                "l",
-                "m",
-                "kg",
-                "set"
-              ]
+              "minLength": 1
             },
             "warehouse_location": {
               "type": [

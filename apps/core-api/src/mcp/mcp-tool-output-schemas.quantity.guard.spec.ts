@@ -2,8 +2,28 @@ import { z } from 'zod';
 import { mcpToolOutputSchemasWithWave2 } from './mcp-tool-output-schemas.merged.wave2.js';
 
 const QUANTITY_KEY = /quantity|qty|stock|available/i;
-// Counts of records (e.g. unvalued_stock_item_count) are integers by nature, not quantities.
-const COUNT_KEY = /(_count|Count)$/;
+// Deliberate exemptions (not an allowlist of tool fields): counts of records
+// (e.g. unvalued_stock_item_count) and day spans (days_in_stock) are integers
+// by nature, not quantities.
+const COUNT_KEY = /(_count|Count)$|^days_/;
+
+function containsInteger(schema: unknown): boolean {
+  if (typeof schema !== 'object' || schema === null) {
+    return false;
+  }
+  const { type, anyOf, oneOf } = schema as {
+    type?: unknown;
+    anyOf?: unknown[];
+    oneOf?: unknown[];
+  };
+  if (type === 'integer') {
+    return true;
+  }
+  if (Array.isArray(type) && type.includes('integer')) {
+    return true;
+  }
+  return [...(anyOf ?? []), ...(oneOf ?? [])].some(containsInteger);
+}
 
 function findIntegerQuantityPaths(node: unknown, path: string): string[] {
   if (Array.isArray(node)) {
@@ -17,10 +37,7 @@ function findIntegerQuantityPaths(node: unknown, path: string): string[] {
   const hits: string[] = [];
   for (const [key, value] of Object.entries(node)) {
     const child = `${path}.${key}`;
-    const isIntegerSchema =
-      typeof value === 'object' &&
-      value !== null &&
-      (value as Record<string, unknown>).type === 'integer';
+    const isIntegerSchema = containsInteger(value);
     if (QUANTITY_KEY.test(key) && !COUNT_KEY.test(key) && isIntegerSchema) {
       hits.push(child);
     }
@@ -44,6 +61,13 @@ describe('MCP output schemas: quantity fields are never integer (AUT-2552)', () 
   it('detects an integer quantity field (negative control)', () => {
     const schema = z.toJSONSchema(
       z.object({ items: z.array(z.object({ qty_free: z.number().int() })) }),
+    );
+    expect(findIntegerQuantityPaths(schema, 'x')).toHaveLength(1);
+  });
+
+  it('detects a nullable integer quantity field', () => {
+    const schema = z.toJSONSchema(
+      z.object({ quantity: z.number().int().nullable() }),
     );
     expect(findIntegerQuantityPaths(schema, 'x')).toHaveLength(1);
   });
