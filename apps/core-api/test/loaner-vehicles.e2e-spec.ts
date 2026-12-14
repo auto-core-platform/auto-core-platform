@@ -1954,7 +1954,7 @@ describe('Loaner vehicles (e2e)', () => {
       }
     });
 
-    it('reports customer and period of an overlapping follow-up booking', async () => {
+    it('names the follow-up customer in the 409 body the production filter sends', async () => {
       // Booking while the handed-over loan is overdue is rejected; keep the clock inside its window.
       setLoanerNowForTests(new Date('2026-10-11T08:00:00.000Z'));
       const created = await createHandedOverBooking();
@@ -1963,18 +1963,31 @@ describe('Loaner vehicles (e2e)', () => {
         plannedTo: '2026-10-15T18:00:00.000Z',
       });
 
-      const response = await request(app.getHttpServer())
-        .patch(`/api/workshop/loaner-bookings/${created.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
-        .expect(409);
-
-      expect(response.body.code).toBe(LOANER_BOOKING_OVERLAP);
-      expect(response.body.conflict).toEqual({
-        customerLabel: expect.any(String),
-        plannedFrom: '2026-10-13T08:00:00.000Z',
-        plannedTo: '2026-10-15T18:00:00.000Z',
+      // The default suite app skips the global filter, which hid that it dropped `conflict` (AUT-2349).
+      const filteredApp = await createE2eApp(undefined, {
+        productionErrorFilter: true,
       });
+      let body: Record<string, unknown>;
+      try {
+        const response = await request(filteredApp.getHttpServer())
+          .patch(`/api/workshop/loaner-bookings/${created.id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+          .expect(409);
+        body = response.body as Record<string, unknown>;
+      } finally {
+        await filteredApp.close();
+      }
+
+      const expected = {
+        bookedFrom: '13.10.2026 10:00',
+        bookedTo: '15.10.2026 20:00',
+        bookedBy: 'demo customer',
+      };
+      expect(body.code).toBe(LOANER_BOOKING_OVERLAP);
+      expect(body).toMatchObject(expected);
+      expect(body.params).toEqual(expected);
+      expect(body).not.toHaveProperty('conflict');
     });
 
     it.each([
