@@ -117,7 +117,6 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
   test('WHEN the check-in is completed THEN the order shows no open marker', async ({ page }, testInfo) => {
     await mockWorkshop(page, 'COMPLETED')
     await page.goto(`/workshop/orders/${ORDER_ID}`)
-    // AUT-2481: once completed, the main action is the next step (billing), not the check-in link.
     await expect(page.getByTestId('workshop-order-next-step')).toBeVisible()
     await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
     await expect(page.getByTestId('order-check-in-open')).toHaveCount(0)

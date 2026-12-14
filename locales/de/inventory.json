@@ -966,6 +966,7 @@
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
+      "sameBin": "Anderes Fach oder anderes Regal wählen.",
       "odometerInvalid": "Nur ganze Kilometer, z. B. 45.300",
       "odometer": "Kilometerstand",
       "note": "Notiz",
