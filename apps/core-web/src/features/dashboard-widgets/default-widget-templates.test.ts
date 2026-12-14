@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { can, toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { DASHBOARD_SOURCE_CHOICES, DASHBOARD_WIDGET_TEMPLATES, defaultWidgetsForAccess } from './default-widget-templates'
-import { filterWidgetRows, resolveWidgetRequest } from './data-source-registry'
-import { normalizeWidgetRows } from './widget-row-normalizers'
+import { resolveWidgetRequest } from './data-source-registry'
 
 const keys = (access: Parameters<typeof defaultWidgetsForAccess>[0]) => defaultWidgetsForAccess(access).map((widget) => widget.templateKey)
 
@@ -60,25 +59,20 @@ describe('defaultWidgetsForAccess', () => {
 })
 
 describe('invoice default widget requests', () => {
-  const rows = [
-    { id: 'a', status: 'ISSUED', outstanding_amount: '10.00', due_date: '2020-01-01T00:00:00.000Z' },
-    { id: 'b', status: 'ISSUED', outstanding_amount: '10.00', due_date: '2999-01-01T00:00:00.000Z' },
-    { id: 'c', status: 'PAID', outstanding_amount: '0.00', due_date: '2020-01-01T00:00:00.000Z' },
-    { id: 'd', status: 'DRAFT', outstanding_amount: '0.00', due_date: '2020-01-01T00:00:00.000Z' },
-  ]
-  const idsFor = (key: string) => {
-    const href = DASHBOARD_WIDGET_TEMPLATES.find((template) => template.templateKey === key)?.href ?? ''
-    const request = resolveWidgetRequest(href)
-    expect(request?.apiUrl).toBe('/api/sales/invoices')
-    return (filterWidgetRows(normalizeWidgetRows('invoices', rows), request) as { id: string }[]).map((row) => row.id)
-  }
+  const requestFor = (key: string) => resolveWidgetRequest(DASHBOARD_WIDGET_TEMPLATES.find((template) => template.templateKey === key)?.href ?? '')
 
-  it('WHEN the overdue widget loads THEN only open invoices past their due date count', () => {
-    expect(idsFor('invoicesOverdue')).toEqual(['a'])
-  })
-
-  it('WHEN the open widget loads THEN every invoice with a balance is listed, paid and draft ones are not', () => {
-    expect(idsFor('invoicesOpen')).toEqual(['a', 'b'])
+  it.each([
+    ['invoicesOverdue', 'OVERDUE'],
+    ['invoicesOpen', 'OPEN'],
+  ])('WHEN %s loads THEN the API gets one cursor page filtered by status %s and no row is filtered again on the client', (key, status) => {
+    const request = requestFor(key)
+    const url = new URL(request?.apiUrl ?? '', 'http://localhost')
+    expect(url.pathname).toBe('/api/sales/invoices')
+    expect(url.searchParams.get('pagination')).toBe('cursor')
+    expect(url.searchParams.get('limit')).toBe('25')
+    expect(url.searchParams.get('status')).toBe(status)
+    expect(request?.queryParams.filters).toEqual([])
+    expect(request?.hasClientOnlyFilters).toBe(false)
   })
 })
 

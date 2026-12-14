@@ -104,8 +104,6 @@ async function mockDashboardRest(page: Page) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
-  // The default role (ADMIN) also gets the finance widgets (AUT-2340); they are not under test here.
-  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0 } })),
   )
@@ -117,11 +115,50 @@ async function mockDashboardRest(page: Page) {
   }
 }
 
-async function mockDashboard(page: Page) {
+/** AUT-2340: invoice rows with a due date relative to now; the mock filters them by `status` like the API (open, overdue). */
+const DAY_MS = 86_400_000
+const invoice = (id: string, status: string, outstanding: string, dueInDays: number) => ({
+  id,
+  invoice_number: `RE-${id}`,
+  status,
+  outstanding_amount: outstanding,
+  total_gross: '120.00',
+  due_date: new Date(Date.now() + dueInDays * DAY_MS).toISOString(),
+  customer: { id: `c-${id}`, type: 'PRIVATE', first_name: 'Anna', last_name: `Kunde${id}` },
+})
+const INVOICE_ROWS = [
+  invoice('1', 'ISSUED', '120.00', -10),
+  invoice('2', 'ISSUED', '120.00', -3),
+  invoice('3', 'ISSUED', '120.00', 14),
+  invoice('4', 'PAID', '0.00', -20),
+  invoice('5', 'DRAFT', '0.00', 30),
+]
+
+function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
+  const status = params.get('status')
+  const open = (row: (typeof INVOICE_ROWS)[number]) => row.status === 'ISSUED' && Number(row.outstanding_amount) > 0
+  if (status === 'OPEN') return rows.filter(open)
+  if (status === 'OVERDUE') return rows.filter((row) => open(row) && new Date(row.due_date).getTime() < Date.now())
+  return rows
+}
+
+async function mockDashboard(page: Page, { role, permissions, invoices = [] }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS } = {}) {
+  if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+  if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
+  const invoiceRequests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoices, filterRows: filterInvoices })
   await mockWidgetStore(page)
   await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
-  return mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
+  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
+  return Object.assign(orderRequests, { invoiceRequests })
+}
+
+/** An empty dashboard whose defaults were already offered: the source picker is its primary action. */
+async function seedEmptyDashboard(page: Page) {
+  await page.addInitScript(([key]) => {
+    window.localStorage.setItem(key, '[]')
+    window.localStorage.setItem(`${key}:defaults`, '1')
+  }, [WIDGET_STORAGE_KEY])
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -169,10 +206,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
   test('empty dashboard offers Widget hinzufügen and adds a source without leaving the page', async ({ page }, testInfo) => {
     const problems = trackProblems(page)
     await mockDashboard(page)
-    await page.addInitScript(([key]) => {
-      window.localStorage.setItem(key, '[]')
-      window.localStorage.setItem(`${key}:defaults`, '1')
-    }, [WIDGET_STORAGE_KEY])
+    await seedEmptyDashboard(page)
 
     await page.goto('/dashboard')
 
@@ -275,5 +309,82 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
         expect(problems).toEqual([])
       })
     }
+  })
+
+  test.describe('AUT-2340: ACCOUNTING default widgets', () => {
+    test('first visit shows Überfällige and Offene Rechnungen with server numbers, no workshop day widgets; click opens the filtered list', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const requests = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS })
+      await page.goto('/dashboard')
+
+      const grid = page.locator('.dashboard-widgets-grid')
+      const card = (title: string) => grid.locator('> *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
+      await expect(card(TEMPLATES.invoicesOverdue).getByText('2', { exact: true })).toBeVisible()
+      await expect(grid.getByRole('button', { name: TEMPLATES.invoicesOpen, exact: true })).toBeVisible()
+      await expect(grid.getByText('RE-3')).toBeVisible()
+      for (const title of [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue]) {
+        await expect(grid.getByRole('button', { name: title, exact: true })).toHaveCount(0)
+      }
+      // The API filters and counts: one bounded cursor page per widget, never the unpaged list.
+      const { invoiceRequests } = requests
+      expect(invoiceRequests.list.every((url) => url.searchParams.get('pagination') === 'cursor' && url.searchParams.has('status'))).toBe(true)
+      expect(invoiceRequests.count.some((url) => url.searchParams.get('status') === 'OVERDUE')).toBe(true)
+      await grid.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-accounting-finance-widgets-de-desktop')
+
+      await grid.getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true }).click()
+      await expect(page).toHaveURL(/\/sales\/invoices\?filter_status=OVERDUE/)
+      expect(problems).toEqual([])
+    })
+
+    test('finance widgets are usable at 375px with 44px targets', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 800 })
+      await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS })
+      await page.goto('/dashboard')
+
+      const title = page.locator('.dashboard-widgets-grid').getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true })
+      await expect(title).toBeVisible()
+      expect((await title.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await title.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-accounting-finance-widgets-de-375')
+    })
+
+    test('no invoices: the overdue widget shows a real zero, no error', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await mockDashboard(page, { role: 'ACCOUNTING' })
+      await page.goto('/dashboard')
+
+      const grid = page.locator('.dashboard-widgets-grid')
+      const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true }) })
+      await expect(card.getByText('0', { exact: true })).toBeVisible()
+      await grid.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-accounting-no-invoices-de-desktop')
+      expect(problems).toEqual([])
+    })
+
+    test('Widget hinzufügen offers the invoices source to ACCOUNTING', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS })
+      await seedEmptyDashboard(page)
+      await page.goto('/dashboard')
+      await page.getByRole('button', { name: workshopDe.dashboard.addWidget }).click()
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Ausgangsrechnungen' })).toBeVisible()
+      await attach(page, testInfo, 'dashboard-accounting-source-picker-de-desktop')
+      expect(problems).toEqual([])
+    })
+
+    test('a member without the invoice read permission gets no finance widgets and the source picker does not offer the invoices source', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await mockDashboard(page, { permissions: ['customer.read'], invoices: INVOICE_ROWS })
+      await page.goto('/dashboard')
+      await expect(page.getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: TEMPLATES.invoicesOpen, exact: true })).toHaveCount(0)
+      await page.getByRole('button', { name: workshopDe.dashboard.addWidget }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Ausgangsrechnungen' })).toHaveCount(0)
+      await attach(page, testInfo, 'dashboard-tech-no-finance-widgets-de-desktop')
+      expect(problems).toEqual([])
+    })
   })
 })

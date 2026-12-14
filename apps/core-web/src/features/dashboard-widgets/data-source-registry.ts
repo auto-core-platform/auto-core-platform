@@ -2,6 +2,7 @@ import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-nor
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
+import { fetchCursorListCount, fetchCursorListPage } from '@/api/cursor-list-fetch'
 import {
   activeWorkshopOrderQuickFilter,
   resolveWorkshopOrderDays,
@@ -23,8 +24,11 @@ type WidgetSourceDefinition = {
   serverFilterFields?: readonly string[]
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
-  /** `filter_<field>` of the list URL that the client matches on another row field (derived values). */
-  clientFilterField?: Readonly<Record<string, string>>
+  /**
+   * Cursor-mode source behind the scope-context header (ADR-0038): the rows are one cursor page, the total comes from
+   * this capped-count path, which takes the same `status` and `search` as the list request.
+   */
+  cappedCountPath?: string
 }
 
 /**
@@ -49,6 +53,13 @@ function explicitWorkshopOrderHref(href: string): string {
 /** The href to store for a widget created from the list the user is looking at. */
 export function widgetHrefForList(sourceKey: string, href: string): string {
   return widgetSourceDefinitions.find((source) => source.key === sourceKey)?.widgetHref?.(href) ?? href
+}
+
+/** The `status` filter and the search of the widget href, as the invoice list APIs take them. */
+function setStatusAndSearch(params: URLSearchParams, queryParams: DataTableQueryParams) {
+  const status = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  if (status) params.set('status', status)
+  if (queryParams.search) params.set('search', queryParams.search)
 }
 
 const widgetSourceDefinitions: WidgetSourceDefinition[] = [
@@ -81,19 +92,21 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       params.set('pageSize', String(MAX_LIST_PAGE_SIZE))
       if (queryParams.sortField) params.set('sortBy', queryParams.sortField)
       if (queryParams.sortDirection) params.set('order', queryParams.sortDirection)
-      const status = queryParams.filters.find((filter) => filter.field === 'status')?.value
-      if (status) params.set('status', status)
-      if (queryParams.search) params.set('search', queryParams.search)
+      setStatusAndSearch(params, queryParams)
       return `/api/purchase-invoices?${params.toString()}`
     },
   },
   {
     key: 'invoices',
     pathPrefix: '/sales/invoices',
-    searchSentToApi: false,
-    // The unpaged list carries every invoice; "open" and "overdue" are derived in the row normalizer.
-    clientFilterField: { status: 'status_tokens' },
-    buildApiUrl: () => '/api/sales/invoices',
+    // `status` (incl. the derived OPEN and OVERDUE) is applied by the API, never again on a row.
+    serverFilterFields: ['status'],
+    cappedCountPath: '/api/sales/invoices/capped-count',
+    buildApiUrl: (queryParams) => {
+      const params = new URLSearchParams({ pagination: 'cursor', limit: '25' })
+      setStatusAndSearch(params, queryParams)
+      return `/api/sales/invoices?${params.toString()}`
+    },
   },
   {
     key: 'purchase-orders',
@@ -234,11 +247,7 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
   const source = resolveWidgetSourceByPath(url.pathname)
   if (!source) return null
 
-  const parsedParams = parseDataTableQueryParams(url.searchParams)
-  const queryParams = {
-    ...parsedParams,
-    filters: parsedParams.filters.map((filter) => ({ ...filter, field: source.clientFilterField?.[filter.field] ?? filter.field })),
-  }
+  const queryParams = parseDataTableQueryParams(url.searchParams)
   const queryForDashboard: DataTableQueryParams = {
     ...queryParams,
     page: 1,
@@ -256,8 +265,26 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
   }
 }
 
+/** One cursor page and the capped count of the same filter, both read under the active scope context. */
+async function fetchScopedWidgetRows(apiUrl: string, countPath: string): Promise<WidgetRowsResult> {
+  const { searchParams } = new URL(apiUrl, 'http://localhost')
+  const countParams = new URLSearchParams()
+  for (const key of ['status', 'search']) {
+    const value = searchParams.get(key)
+    if (value) countParams.set(key, value)
+  }
+  const signal = new AbortController().signal
+  const [page, count] = await Promise.all([
+    fetchCursorListPage<unknown>(apiUrl, signal),
+    fetchCursorListCount<{ count: number; scopeContextDigest?: string }>(`${countPath}?${countParams.toString()}`, signal),
+  ])
+  return { rows: page.data, total: Math.max(count.count, page.data.length) }
+}
+
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
 export async function fetchWidgetRows(apiUrl: string, sourceKey: string): Promise<WidgetRowsResult> {
+  const countPath = widgetSourceDefinitions.find((source) => source.key === sourceKey)?.cappedCountPath
+  if (countPath) return fetchScopedWidgetRows(apiUrl, countPath)
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {
