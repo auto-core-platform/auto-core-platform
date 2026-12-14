@@ -108,7 +108,13 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             type="button"
             size="sm"
             className="h-8 px-3 text-xs"
-            onClick={addStaged}
+            onClick={() => {
+              if (form.confirmAddItem()) {
+                requestAnimationFrame(() => {
+                  itemInputRef.current?.focus()
+                })
+              }
+            }}
             disabled={!form.stagedItem}
           >
             {t('purchaseOrders.detail.addButton')}
