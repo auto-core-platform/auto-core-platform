@@ -32,7 +32,8 @@ import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { CheckInCompleteAction } from './CheckInCompleteAction'
+import { checkInCompleteState } from './check-in-complete-state'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
@@ -601,6 +602,14 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     setStep(next)
   }
 
+  const completeState = checkInCompleteState(t, {
+    tyreMeasurementPending,
+    draft,
+    acknowledged,
+    signedByName,
+    hasSignature: hasSignatureInkOrMedia(signatureInk, signatureMediaId),
+  })
+
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
@@ -824,15 +833,21 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             </Button>
           )}
           {step === 'review' && !readOnly && (
-            <CheckInCompleteAction
-              draft={draft}
-              tyreMeasurementPending={tyreMeasurementPending}
-              acknowledged={acknowledged}
-              signedByName={signedByName}
-              hasSignature={hasSignatureInkOrMedia(signatureInk, signatureMediaId)}
-              pending={completeCheckIn.isPending}
-              onComplete={() => void handleComplete()}
-            />
+            <div className="flex flex-col gap-1 sm:items-end">
+              <Button
+                type="button"
+                className="min-h-11"
+                data-testid="check-in-complete"
+                disabled={completeCheckIn.isPending || completeState.blocked}
+                aria-describedby={disabledReasonDescribedBy('check-in-complete-reason', completeState.reason)}
+                onClick={() => void handleComplete()}
+              >
+                {completeCheckIn.isPending
+                  ? t('checkIn.complete.pending')
+                  : t('checkIn.complete.action')}
+              </Button>
+              <DisabledReason id="check-in-complete-reason" reason={completeState.reason} />
+            </div>
           )}
         </div>
       </footer>
