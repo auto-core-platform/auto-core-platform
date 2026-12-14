@@ -86,7 +86,7 @@
       "creditPartially": "Partially credited",
       "workshopOrder": "Workshop order",
       "issueInOrder": "Issue in workshop order",
-      "creditNoteGuidance": "Credit notes can only be issued by OWNER or ADMIN.",
+      "creditNoteGuidance": "Credit notes are issued by owner, admin or accounting.",
       "creditNote": "Credit Note",
       "generatingPdf": "Generating...",
       "downloadPdf": "Download PDF",

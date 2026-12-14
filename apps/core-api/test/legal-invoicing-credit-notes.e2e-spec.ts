@@ -1097,6 +1097,117 @@ describe('Legal invoicing credit notes (e2e)', () => {
     expect(unchanged.pdf_generated_at).toBeNull();
   });
 
+  it('AUT-1352: an ACCOUNTING member creates, edits, finalizes, prints and voids credit notes', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const bearer = await siteMemberBearer('ACCOUNTING', 'write-happy');
+    const auth = (req: request.Test) => req.set('Authorization', bearer);
+    const spyAutoPdf = jest
+      .spyOn(app.get(CreditNotePdfService), 'requestGenerationAfterFinalize')
+      .mockResolvedValue(undefined);
+    const generated = {
+      creditNoteId: 'pending',
+      bucket: 'e2e-credit-note-pdf',
+      key: 'credit-notes/e2e.pdf',
+      generatedAt: new Date(),
+    };
+    const spyGenerate = jest
+      .spyOn(app.get(CreditNotePdfService), 'generateNow')
+      .mockResolvedValue(generated);
+    try {
+      const draft = await createDraftCredit(
+        invoice.id,
+        { date: '2026-09-22', reason: 'ACCOUNTING creates', mode: 'FULL' },
+        bearer,
+      ).expect(201);
+
+      const edited = await auth(
+        request(app.getHttpServer()).patch(
+          `/api/credit-notes/${draft.body.id}`,
+        ),
+      )
+        .send({ expectedVersion: 1, reason: 'ACCOUNTING edits the reason' })
+        .expect(200);
+      expect(edited.body.reason).toBe('ACCOUNTING edits the reason');
+
+      const finalized = await finalizeCredit(
+        draft.body.id,
+        'aut1352-accounting-finalize',
+        bearer,
+      ).expect(201);
+      expect(finalized.body.status).toBe('FINALIZED');
+
+      await auth(
+        request(app.getHttpServer()).post(
+          `/api/credit-notes/${draft.body.id}/pdf`,
+        ),
+      )
+        .send({})
+        .expect(201);
+      expect(spyGenerate).toHaveBeenCalledTimes(1);
+
+      const second = await finalizeSalesInvoice();
+      const voidDraft = await createDraftCredit(
+        second.id,
+        { date: '2026-09-22', reason: 'ACCOUNTING voids', mode: 'FULL' },
+        bearer,
+      ).expect(201);
+      await auth(
+        request(app.getHttpServer()).post(
+          `/api/credit-notes/${voidDraft.body.id}/void`,
+        ),
+      )
+        .send({ expectedVersion: 1 })
+        .expect(201);
+      const voided = await tenantPrisma.creditNote.findFirstOrThrow({
+        where: { id: voidDraft.body.id },
+        select: { status: true },
+      });
+      expect(voided.status).toBe('VOID');
+    } finally {
+      spyAutoPdf.mockRestore();
+      spyGenerate.mockRestore();
+    }
+  });
+
+  it.each(['create from invoice', 'finalize'] as const)(
+    'AUT-1352: an ACCOUNTING member without site membership is refused %s with 403',
+    async (operation) => {
+      const invoice = await finalizeSalesInvoice();
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Admin draft, ACCOUNTING has no site',
+        mode: 'FULL',
+      }).expect(201);
+      const outsider = await siteMemberBearer(
+        'ACCOUNTING',
+        `no-site-${operation.split(' ').join('-')}`,
+        { withSiteMembership: false },
+      );
+
+      const attempt =
+        operation === 'finalize'
+          ? {
+              path: `/api/credit-notes/${draft.body.id}/finalize`,
+              body: { expectedVersion: 1, idempotencyKey: randomUUID() },
+            }
+          : {
+              path: `/api/invoices/${invoice.id}/credit-notes`,
+              body: { date: '2026-09-23', reason: 'No site', mode: 'FULL' },
+            };
+      await request(app.getHttpServer())
+        .post(attempt.path)
+        .set('Authorization', outsider)
+        .send(attempt.body)
+        .expect(403);
+
+      const untouched = await tenantPrisma.creditNote.findMany({
+        where: { original_invoice_id: invoice.id },
+        select: { id: true, status: true },
+      });
+      expect(untouched).toEqual([{ id: draft.body.id, status: 'DRAFT' }]);
+    },
+  );
+
   async function setFirstSnapshotItem(
     invoiceId: string,
     overrides: Record<string, string>,
