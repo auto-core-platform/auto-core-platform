@@ -66,11 +66,11 @@ const STOCK_HITS = [
   { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_available: 0, default_location: null },
 ]
 
-async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }]) {
+async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }], initialOrders: unknown[] = []) {
   await mockScopeContextHandshake(page)
   await mockInventoryPageChrome(page)
   let open = requests
-  let orders: unknown[] = []
+  let orders: unknown[] = initialOrders
   const assigned: unknown[] = []
   await page.route(/\/api\/workshop\/part-requests\/[^/]+\/assign/, async (route) => {
     assigned.push(route.request().postDataJSON())
@@ -142,6 +142,29 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(page.getByText('Bestand: 13 · Lagerplatz: A-01-02')).toBeVisible()
     await expect(page.getByText(R.noStock)).toBeVisible()
     await testInfo.attach('part-requests-assign-stock-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('assigned line keeps the mechanic text in the pick drawer (AUT-2309)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    const order = createMockWorkshopOrder({
+      ...ASSIGNED_ORDER,
+      tasks: [
+        {
+          ...ASSIGNED_ORDER.tasks[0],
+          lineItems: [{ ...ASSIGNED_ORDER.tasks[0].lineItems[0], requestedText: 'Kennzeichenhalter vorne' }],
+        },
+      ],
+    })
+    await mockPickList(page, [], undefined, [order])
+    await page.route(/\/api\/workshop\/orders\/order-1\/pick-availability/, (route) => route.fulfill({ json: { lines: [] } }))
+    await page.route(/\/api\/workshop\/orders\/order-1\/staging-totes/, (route) => route.fulfill({ json: { totes: [], suggestedLocationId: null } }))
+    await page.route(/\/api\/workshop\/orders\/order-1(\?.*)?$/, (route) => route.fulfill({ json: order }))
+
+    await page.goto('/workshop/pick-list')
+    await page.getByRole('row', { name: /WO-2026-0003/ }).click()
+    await expect(page.getByTestId('requested-text-note')).toHaveText('Angefordert: Kennzeichenhalter vorne')
+    await testInfo.attach('part-requests-requested-text-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
