@@ -86,7 +86,7 @@
       "creditPartially": "Teilweise gutgeschrieben",
       "workshopOrder": "Werkstattauftrag",
       "issueInOrder": "Im Werkstattauftrag ausstellen",
-      "creditNoteGuidance": "Gutschriften können nur Inhaber oder Administratoren ausstellen.",
+      "creditNoteGuidance": "Gutschriften stellen Inhaber, Admin oder Buchhaltung aus.",
       "creditNote": "Gutschrift",
       "generatingPdf": "Wird erstellt…",
       "downloadPdf": "PDF herunterladen",

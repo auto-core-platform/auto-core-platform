@@ -202,6 +202,7 @@ export default function VendorList() {
                 }
                 searchColumn="name"
                 searchPlaceholder={t('vendors.list.searchPlaceholder')}
+                suggestionType="vendor"
                 rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}
                 {...tableState}
             />

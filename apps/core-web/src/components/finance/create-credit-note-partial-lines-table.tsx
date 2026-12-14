@@ -28,7 +28,7 @@ export type CreateCreditNotePartialLine = {
   remainingTax?: string
   originalQuantity?: string
   originalNet?: string
-  taxRate?: number
+  originalTax?: string
 }
 
 type CreateCreditNotePartialLinesTableProps = {

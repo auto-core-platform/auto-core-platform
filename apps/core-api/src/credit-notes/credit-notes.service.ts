@@ -28,10 +28,7 @@ import type {
 } from '../invoices/invoice-snapshot-v2.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import {
-  assertSiteReadAccess,
-  assertTenantAdmin,
-} from '../site/site.authorization.js';
+import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   allocateCreditLineAmounts,
@@ -48,7 +45,10 @@ import {
   parseCalendarDateInTimeZone,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
-import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
+import {
+  assertCreditNoteReadAccess,
+  assertCreditNoteWriteRole,
+} from './credit-note-read-access.js';
 import {
   parseCreditNetAmount,
   parseCreditQuantity,
@@ -770,7 +770,7 @@ export class CreditNotesService {
   }
 
   private async assertCreditWriteAccess(tenantId: string, siteId: string) {
-    assertTenantAdmin(this.tenantContext);
+    assertCreditNoteWriteRole(this.tenantContext);
     await assertSiteReadAccess(
       this.prisma,
       this.tenantContext,
@@ -1299,13 +1299,15 @@ export class CreditNotesService {
       return [];
     }
 
+    const originalLines = extractOriginalLineSnapshots(originalSnapshot);
+    const originalById = new Map(originalLines.map((line) => [line.id, line]));
     return [
-      ...computeRemainingLineBalances(
-        extractOriginalLineSnapshots(originalSnapshot),
-        priorCredits,
-      ).entries(),
+      ...computeRemainingLineBalances(originalLines, priorCredits).entries(),
     ].map(([originalItemId, balance]) => ({
       originalItemId,
+      originalQuantity: originalById.get(originalItemId)!.quantity.toFixed(3),
+      originalNet: originalById.get(originalItemId)!.net.toFixed(2),
+      originalTax: originalById.get(originalItemId)!.tax.toFixed(2),
       remainingQuantity: balance.quantity.toFixed(3),
       remainingNet: balance.net.toFixed(2),
       remainingTax: balance.tax.toFixed(2),

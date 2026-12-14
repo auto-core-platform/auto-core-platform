@@ -119,6 +119,17 @@ export class CreditNoteRemainingLineDto {
   @ApiProperty()
   originalItemId!: string;
 
+  @ApiProperty({
+    description: 'Original line quantity from the invoice snapshot.',
+  })
+  originalQuantity!: string;
+
+  @ApiProperty({ description: 'Original line net (incl. discount shares).' })
+  originalNet!: string;
+
+  @ApiProperty({ description: 'Original line VAT from the invoice snapshot.' })
+  originalTax!: string;
+
   @ApiProperty()
   remainingQuantity!: string;
 

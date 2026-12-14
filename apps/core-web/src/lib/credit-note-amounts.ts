@@ -10,7 +10,7 @@ type RemainingBalance = {
   remainingTax?: string
   originalQuantity?: string
   originalNet?: string
-  taxRate?: number
+  originalTax?: string
 }
 
 const roundCents = (value: number) => Math.round(value * 100) / 100
@@ -34,13 +34,12 @@ export function readCreditLineAmounts(snapshot: unknown): CreditLineAmounts | nu
 
 /** Gross of crediting `credited` units at the original unit price, capped at the remaining net and VAT (server rule). */
 function previewAtOriginalPrice(credited: number, remaining: RemainingBalance): number | null {
-  const { remainingNet, remainingTax, originalQuantity, originalNet, taxRate } = remaining
+  const { remainingNet, remainingTax, originalQuantity, originalNet, originalTax } = remaining
   const originalQty = Number(originalQuantity)
   if (remainingNet === undefined || remainingTax === undefined || originalNet === undefined) return null
-  if (!(originalQty > 0) || taxRate === undefined) return null
+  if (!(originalQty > 0) || originalTax === undefined) return null
   const net = Math.min(roundCents((Number(originalNet) * credited) / originalQty), Number(remainingNet))
-  const originalTax = roundCents((Number(originalNet) * taxRate) / 100)
-  const tax = Math.min(roundCents((originalTax * credited) / originalQty), Number(remainingTax))
+  const tax = Math.min(roundCents((Number(originalTax) * credited) / originalQty), Number(remainingTax))
   return roundCents(net + tax)
 }
 

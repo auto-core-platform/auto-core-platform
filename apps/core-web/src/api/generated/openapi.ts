@@ -16779,6 +16779,12 @@ export interface components {
         };
         CreditNoteRemainingLineDto: {
             originalItemId: string;
+            /** @description Original line quantity from the invoice snapshot. */
+            originalQuantity: string;
+            /** @description Original line net (incl. discount shares). */
+            originalNet: string;
+            /** @description Original line VAT from the invoice snapshot. */
+            originalTax: string;
             remainingQuantity: string;
             remainingNet: string;
             remainingTax: string;

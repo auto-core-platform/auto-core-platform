@@ -62,7 +62,7 @@ type PartialLineState = {
   remainingTax?: string
   originalQuantity?: string
   originalNet?: string
-  taxRate?: number
+  originalTax?: string
 }
 
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
@@ -317,9 +317,9 @@ export function CreateCreditNoteDialog({
             remainingGross: remaining.remainingGross,
             remainingNet: remaining.remainingNet,
             remainingTax: remaining.remainingTax,
-            originalQuantity: item.quantity,
-            originalNet: item.line_total ?? String(Number(item.quantity) * Number(item.unit_price)),
-            taxRate: Number(item.tax_rate),
+            originalQuantity: remaining.originalQuantity,
+            originalNet: remaining.originalNet,
+            originalTax: remaining.originalTax,
           }
         })
         .filter((line): line is PartialLineState => line !== null),

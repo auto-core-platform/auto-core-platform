@@ -55919,6 +55919,18 @@
           "originalItemId": {
             "type": "string"
           },
+          "originalQuantity": {
+            "type": "string",
+            "description": "Original line quantity from the invoice snapshot."
+          },
+          "originalNet": {
+            "type": "string",
+            "description": "Original line net (incl. discount shares)."
+          },
+          "originalTax": {
+            "type": "string",
+            "description": "Original line VAT from the invoice snapshot."
+          },
           "remainingQuantity": {
             "type": "string"
           },
@@ -55934,6 +55946,9 @@
         },
         "required": [
           "originalItemId",
+          "originalQuantity",
+          "originalNet",
+          "originalTax",
           "remainingQuantity",
           "remainingNet",
           "remainingTax",

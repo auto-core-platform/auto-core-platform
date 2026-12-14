@@ -48,7 +48,7 @@ describe('quantity preview after an amount credit', () => {
     remainingGross: '107.99',
     originalQuantity: '3',
     originalNet: '99.99',
-    taxRate: 20,
+    originalTax: '20.00',
   }
 
   it('credits the original unit price, not the reduced remainder pro rata', () => {
@@ -60,5 +60,17 @@ describe('quantity preview after an amount credit', () => {
     expect(previewLineGross('3', afterAmountCredit)).toBe(107.99)
     expect(previewLineGross('2', { ...afterAmountCredit, remainingNet: '50.00', remainingTax: '10.00' })).toBe(60)
   })
-})
 
+  it('uses the snapshot amounts incl. the global discount share (3 x 100 net, 10 % off, 20 % VAT)', () => {
+    const discounted = {
+      remainingQuantity: '3.000',
+      remainingNet: '270.00',
+      remainingTax: '54.00',
+      remainingGross: '324.00',
+      originalQuantity: '3',
+      originalNet: '270.00',
+      originalTax: '54.00',
+    }
+    expect(previewLineGross('1', discounted)).toBe(108)
+  })
+})

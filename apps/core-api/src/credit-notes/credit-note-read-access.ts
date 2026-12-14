@@ -5,7 +5,7 @@ import { assertSiteReadAccess } from '../site/site.authorization.js';
 
 /**
  * Roles that may read credit notes (list, detail, PDF, invoice credit-note list).
- * Every write (create, update draft, finalize, void, generate PDF) stays OWNER/ADMIN.
+ * Writes use `CREDIT_NOTE_WRITE_ROLES` (AUT-1352).
  */
 export const CREDIT_NOTE_READ_ROLES: ReadonlySet<string> = new Set([
   'OWNER',
@@ -39,4 +39,24 @@ export async function assertCreditNoteReadAccess(
 ): Promise<void> {
   assertCreditNoteReadRole(tenantContext);
   await assertSiteReadAccess(prisma, tenantContext, tenantId, siteId);
+}
+
+/** Roles that may create, edit, finalize, void and generate the PDF of a credit note (AUT-1352). */
+export const CREDIT_NOTE_WRITE_ROLES: ReadonlySet<string> = new Set([
+  'OWNER',
+  'ADMIN',
+  'ACCOUNTING',
+]);
+
+/** Role half of the write gate; SALES, TECH and DEMO stay read-only or locked out. */
+export function assertCreditNoteWriteRole(
+  tenantContext: TenantContextService,
+): void {
+  if (
+    !CREDIT_NOTE_WRITE_ROLES.has(
+      tenantContext.getAuthenticatedUser()?.role ?? '',
+    )
+  ) {
+    throw new ForbiddenException('Credit note write access is required.');
+  }
 }
