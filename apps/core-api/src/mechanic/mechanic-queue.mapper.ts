@@ -4,6 +4,10 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import {
+  listBlockingPartLineIds,
+  type BlockingPartReservationInput,
+} from '../parts-requisition/parts-requisition.helpers.js';
 import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
 import type {
   MechanicLatestFindingDto,
@@ -75,6 +79,8 @@ export type RawQueueTaskRecord = {
     description: string;
     quantity: Prisma.Decimal | number;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
+    catalog_item_id: string | null;
+    parts_reservations: BlockingPartReservationInput[];
   }>;
   /** Open labor entries of the requesting mechanic (ended_at = null). */
   labor_entries?: Array<{ started_at: Date }>;
@@ -129,6 +135,11 @@ export function mapToMechanicQueueItem(
   const vehicle = order.vehicle;
   const bay = task.bay ?? order.bay ?? null; // task bay wins, else the order's bay (board assignment)
   const openLabor = task.labor_entries?.[0] ?? null;
+  // Same rule as the task detail, so card and task never disagree on open parts.
+  const blockingLineIds = listBlockingPartLineIds(
+    task.line_items,
+    task.line_items.flatMap((li) => li.parts_reservations),
+  );
 
   return {
     taskId: task.id,
@@ -159,6 +170,7 @@ export function mapToMechanicQueueItem(
       description: li.description,
       qty: Number(li.quantity),
       partExecutionStatus: li.part_execution_status ?? null,
+      blocksCompletion: blockingLineIds.has(li.id),
     })),
     updatedAt: task.updatedAt,
   } satisfies MechanicQueueItemDto;

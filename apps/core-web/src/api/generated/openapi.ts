@@ -16663,6 +16663,8 @@ export interface components {
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line blocks completing the task (same rule as the task detail). */
+            blocksCompletion: boolean;
         };
         MechanicQueueItemDto: {
             taskId: string;

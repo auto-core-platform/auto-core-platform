@@ -55372,12 +55372,17 @@
               "CANCELLED"
             ],
             "nullable": true
+          },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "True while this part line blocks completing the task (same rule as the task detail)."
           }
         },
         "required": [
           "id",
           "description",
-          "qty"
+          "qty",
+          "blocksCompletion"
         ]
       },
       "MechanicQueueItemDto": {
