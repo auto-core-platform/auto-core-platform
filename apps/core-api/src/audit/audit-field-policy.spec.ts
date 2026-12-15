@@ -175,13 +175,25 @@ describe('audit field policy (AUT-2667)', () => {
       applyAuditFieldPolicyToDiff(RESERVATION_AUDIT_ENTITY, {
         event: 'RESERVED',
         note_changed: true,
+        note: PII_TEXT,
         customer_name: PII_TEXT,
       }),
     ).toEqual({
       event: 'RESERVED',
       note_changed: true,
+      note: AUDIT_OMITTED_MARKER,
       customer_name: AUDIT_OMITTED_MARKER,
     });
+    expect(
+      applyAuditFieldPolicy(RESERVATION_AUDIT_ENTITY, {
+        note: { text: PII_TEXT },
+      }),
+    ).toEqual({ note: AUDIT_OMITTED_MARKER });
+    expect(
+      applyAuditFieldPolicyToDiff(RESERVATION_AUDIT_ENTITY, {
+        note: { before: null, after: PII_TEXT },
+      }),
+    ).toEqual({ note: { before: null, after: AUDIT_OMITTED_MARKER } });
   });
 
   it('Vendor bank values are written masked, never raw', () => {
@@ -194,6 +206,11 @@ describe('audit field policy (AUT-2667)', () => {
       bic: 'BKAUATWW',
     });
     expect(row).toEqual({ iban: 'AT61************3201', bic: 'BKAU****' });
+    expect(
+      applyAuditFieldPolicyToDiff('Vendor', { iban: 'AT611904300234573201' }),
+    ).toEqual({
+      iban: 'AT61************3201',
+    });
     expect(
       applyAuditFieldPolicyToDiff('Vendor', {
         iban: { before: null, after: 'AT611904300234573201' },

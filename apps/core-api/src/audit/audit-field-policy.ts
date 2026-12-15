@@ -17,7 +17,7 @@ export type AuditFieldPolicyTables = {
   denied: Readonly<Record<string, readonly string[]>>;
   full: ReadonlySet<string>;
   masked: Readonly<
-    Record<string, Readonly<Partial<Record<string, (v: string) => string>>>>
+    Record<string, Readonly<Partial<Record<string, (v: unknown) => unknown>>>>
   >;
 };
 
@@ -66,9 +66,15 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
   VehicleReservation: ['reserved_until', 'deposit', 'event', 'note_changed'],
 };
 
+/** Masks a string value; anything else (an object or array hiding the value) becomes the marker. */
+const maskString =
+  (mask: (value: string) => string) =>
+  (value: unknown): unknown =>
+    typeof value === 'string' ? mask(value) : AUDIT_OMITTED_MARKER;
+
 /** The vendor bank history (AUT-1828) needs a change trail; the log keeps only the masked form. */
 export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
-  Vendor: { iban: maskIban, bic: maskBic },
+  Vendor: { iban: maskString(maskIban), bic: maskString(maskBic) },
   // Free text of the reservation note never reaches the log: a set note shows as the marker, null stays null.
   VehicleReservation: { note: () => AUDIT_OMITTED_MARKER },
 };
@@ -256,7 +262,7 @@ function keptValue(
   tables: AuditFieldPolicyTables,
 ): unknown {
   const mask = tables.masked[model]?.[field];
-  return mask && typeof value === 'string' ? mask(value) : value;
+  return mask && value !== null && value !== undefined ? mask(value) : value;
 }
 
 /** Replaces the value of every field the policy does not allow by the marker; field names stay. */
@@ -301,7 +307,7 @@ export function applyAuditFieldPolicyToDiff(
         after: keptValue(key, field, entry.after, tables),
       };
     } else {
-      result[field] = entry;
+      result[field] = keptValue(key, field, entry, tables);
     }
   }
   return result;
