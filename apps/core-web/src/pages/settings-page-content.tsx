@@ -11,6 +11,7 @@ import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
+import { safeReturnPath } from "@/lib/safe-return-path"
 import { LocationCreateCard } from "./location-create-card"
 import { LocationEditDialog } from "./location-edit-dialog"
 import { LocationTreeItem } from "./location-tree-item"
@@ -125,11 +126,6 @@ function LocationRowActions({ location, onDelete, onEdit }: { location: StorageL
             </AlertDialog>
         </div>
     )
-}
-
-/** Only same-app paths are accepted as return target (no protocol-relative or absolute URLs). */
-function safeReturnPath(value: string | null): string | undefined {
-    return value && value.startsWith('/') && !value.startsWith('//') ? value : undefined
 }
 
 // ─── Storage Locations Tab Content ─────────────────────────────────────────

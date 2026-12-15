@@ -1169,6 +1169,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await mockSettingsBootstrap(page);
     const locations: Array<Record<string, unknown>> = [
       createMockStorageLocation({ id: 'wh-vie-01', code: 'WH-VIE-01', name: 'Lager Wien', type: 'warehouse' }),
+      createMockStorageLocation({ id: 'loc-bin-009', code: 'BIN-009', name: 'Fach Neun', type: 'bin' }),
     ];
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations/tree'), (route) =>
       route.fulfill({ json: locations }),
@@ -1179,17 +1180,23 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         locations.push(created);
         return route.fulfill({ status: 201, json: created });
       }
-      return route.fulfill({ json: locations });
+      return route.fulfill({ json: locations.filter((entry) => entry.type !== 'staging_tote') });
     });
 
     await page.goto('/workshop/pick-list');
     await page.getByText(mockedOrder.order_number).first().click();
     await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    const treeLoaded = page.waitForResponse((response) => response.url().includes('/api/inventory/locations/tree'));
     await page.getByRole('link', { name: PICK.drawer.createTote }).click();
+    await treeLoaded;
 
     const form = DE_SETTINGS.storageLocations.form;
     await expect(page.getByRole('combobox', { name: form.type })).toContainText(DE_SETTINGS.storageLocations.types.staging_tote);
     await expect(page.getByRole('combobox', { name: form.parent })).toContainText('Lager Wien');
+    await page.getByRole('combobox', { name: form.parent }).click();
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await expect(page.getByRole('option', { name: /Lager Wien/ })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByLabel(form.name, { exact: true }).fill('ZS-TOTE-');
     await page.getByLabel(form.code, { exact: true }).fill('ZS-TOTE-');
     await page.getByLabel(DE_SETTINGS.storageLocations.series.toggle).check();
@@ -1200,6 +1207,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await page.getByRole('button', { name: DE_SETTINGS.storageLocations.series.submit }).click();
     await expect.poll(() => locations.filter((entry) => entry.type === 'staging_tote').length).toBe(5);
     expect(locations.map((entry) => entry.code)).toContain('ZS-TOTE-005');
+    await expect(page.getByText(/Behälter angelegt: 5/)).toBeVisible();
+    await expect(page.getByText(/Behälter angelegt: 5/)).toBeHidden({ timeout: 15_000 });
 
     await page.getByRole('link', { name: DE_SETTINGS.storageLocations.series.backToPicking }).click();
     await expect(page).toHaveURL(/\/workshop\/pick-list/);
