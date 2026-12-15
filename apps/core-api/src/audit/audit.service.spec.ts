@@ -271,7 +271,7 @@ describe('AuditService', () => {
     prisma.tenantMember.findMany.mockResolvedValue([
       {
         user: {
-          id: sampleAuditLog.actor_user_id,
+          firebaseUid: sampleAuditLog.actor_user_id,
           firstName: 'Anna',
           lastName: 'Huber',
         },
@@ -291,7 +291,7 @@ describe('AuditService', () => {
 
   it('searches the actor by name through tenant members, never an email column on the row', async () => {
     prisma.tenantMember.findMany
-      .mockResolvedValueOnce([{ user_id: 'user-9' }])
+      .mockResolvedValueOnce([{ user: { firebaseUid: 'user-9' } }])
       .mockResolvedValue([]);
 
     await service.findAll({ search: 'huber' });

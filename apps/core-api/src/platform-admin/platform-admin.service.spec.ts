@@ -872,7 +872,7 @@ describe('PlatformAdminService', () => {
       ]);
 
       mockSystemPrisma.user.findMany.mockResolvedValue([
-        { id: 'root-user', email: 'root@example.com' },
+        { firebaseUid: 'root-user', email: 'root@example.com' },
       ]);
 
       const result = await service.findHistory('tenant-2');

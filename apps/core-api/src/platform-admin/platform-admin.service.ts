@@ -325,11 +325,13 @@ export class PlatformAdminService {
     ];
     const actors = actorIds.length
       ? await this.systemPrisma.user.findMany({
-          where: { id: { in: actorIds } },
-          select: { id: true, email: true },
+          where: { firebaseUid: { in: actorIds } },
+          select: { firebaseUid: true, email: true },
         })
       : [];
-    const emailById = new Map(actors.map((actor) => [actor.id, actor.email]));
+    const emailById = new Map(
+      actors.map((actor) => [actor.firebaseUid, actor.email]),
+    );
     return {
       data: rows.map((row) =>
         mapPlatformTenantHistoryEntry(

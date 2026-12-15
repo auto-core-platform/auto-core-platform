@@ -105,10 +105,12 @@ export class AuditService {
           ],
         },
       },
-      select: { user_id: true },
+      select: { user: { select: { firebaseUid: true } } },
       take: SEARCH_RESOLVE_LIMIT,
     });
-    return members.map((member) => member.user_id);
+    return members.flatMap((member) =>
+      member.user.firebaseUid ? [member.user.firebaseUid] : [],
+    );
   }
 
   /** Actor display names for this page, read from the tenant's members at read time (one batched query). */
@@ -125,15 +127,17 @@ export class AuditService {
     ];
     if (ids.length === 0) return new Map();
     const members = await this.prisma.tenantMember.findMany({
-      where: { tenant_id: tenantId, user_id: { in: ids } },
+      where: { tenant_id: tenantId, user: { firebaseUid: { in: ids } } },
       select: {
-        user: { select: { id: true, firstName: true, lastName: true } },
+        user: {
+          select: { firebaseUid: true, firstName: true, lastName: true },
+        },
       },
     });
     const names = new Map<string, string>();
     for (const { user } of members) {
       const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-      if (name) names.set(user.id, name);
+      if (name && user.firebaseUid) names.set(user.firebaseUid, name);
     }
     return names;
   }
