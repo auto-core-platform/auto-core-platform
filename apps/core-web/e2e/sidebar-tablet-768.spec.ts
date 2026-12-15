@@ -44,7 +44,7 @@ test.describe('AUT-1457: sidebar on a tablet', () => {
     // The table scrolls inside its own container, so the page-level check above is not enough.
     const scroller = page.locator('table').first().locator('xpath=ancestor::*[contains(@class,"overflow-x-auto") or contains(@class,"overflow-auto")][1]');
     await expect.poll(() => scroller.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
-    for (const name of [DE_INVENTORY.partsList.columns.part, DE_INVENTORY.partsList.columns.description, DE_INVENTORY.partsList.columns.storageLocation, DE_INVENTORY.partsList.columns.price]) {
+    for (const name of [DE_INVENTORY.partsList.columns.part, DE_INVENTORY.partsList.columns.description, DE_INVENTORY.partsList.columns.available, DE_INVENTORY.partsList.columns.onOrder]) {
       const header = page.getByRole('columnheader', { name: new RegExp(name) });
       await expect(header).toBeVisible();
       const box = (await header.boundingBox())!;
@@ -119,11 +119,11 @@ test.describe('AUT-1457: icon rail on touch', () => {
 test.describe('AUT-1457: column menu on a tablet', () => {
   test.use({ hasTouch: true });
 
-  test('WHEN a tablet visitor checks Verfügbar in the column menu THEN the column shows and ?cols= stays as it was', async ({ page }, testInfo) => {
+  test('WHEN a tablet visitor checks Standardplatz in the column menu THEN the column shows and ?cols= stays as it was', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 768, height: 1024 });
     await openParts(page);
-    const available = new RegExp(DE_INVENTORY.partsList.columns.available);
+    const available = new RegExp(DE_INVENTORY.partsList.columns.defaultLocation);
     await expect(page.getByRole('columnheader', { name: available })).toHaveCount(0);
 
     await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();
@@ -144,7 +144,7 @@ test.describe('AUT-1457: column menu on a tablet', () => {
     // Closing the menu leaves the pointer on a row, which prefetches that part's detail.
     await page.route(/\/api\/inventory\/item-\d+$/, (route) => route.fulfill({ json: createMockInventoryItem({ id: 'item-0' }) }));
     await openParts(page, '/inventory?cols=name');
-    const available = new RegExp(DE_INVENTORY.partsList.columns.available);
+    const available = new RegExp(DE_INVENTORY.partsList.columns.defaultLocation);
     await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();
     await page.getByRole('menuitemcheckbox', { name: available }).click();
     await expect(page.getByRole('menuitemcheckbox', { name: available })).toHaveAttribute('aria-checked', 'true');

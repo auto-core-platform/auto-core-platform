@@ -189,10 +189,10 @@ export function vehicleDetailQueryOptions<TVehicle = Vehicle>(id: string) {
   }
 }
 
-export function useVehicle<TVehicle = Vehicle>(id: string) {
+export function useVehicle<TVehicle = Vehicle>(id: string, options?: { enabled?: boolean }) {
   return useQuery<TVehicle>({
     ...vehicleDetailQueryOptions<TVehicle>(id),
-    enabled: !!id,
+    enabled: !!id && (options?.enabled ?? true),
   })
 }
 

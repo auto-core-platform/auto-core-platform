@@ -489,6 +489,7 @@
           "taskPauseFailed": "Failed to pause task",
           "taskCompleted": "Task marked as complete",
           "taskCompleteFailed": "Failed to complete task",
+          "estimateNotApproved": "Estimate not approved yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
           "taskAlreadyInProgress": "This task is already being worked on. Please refresh."
@@ -657,6 +658,7 @@
       "filterAffected": "Affected only",
       "filterAll": "Show all",
       "awayRegion": "Absences",
+      "dayOf": "Day {{index}}/{{count}}",
       "conflict": "Outside hours",
       "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
@@ -675,6 +677,7 @@
       "today": "Today",
       "jumpToDate": "Jump to date",
       "createOrder": "+ Workshop Order",
+      "loadError": "Planner could not be loaded",
       "noBaysTitle": "No bays configured",
       "noBaysDescription": "Add bays in Settings to start scheduling workshop orders.",
       "goToSettings": "Go to Settings",
@@ -785,7 +788,8 @@
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
-      "untilClose": "Until closing"
+      "untilClose": "Until closing",
+      "plusDay": "+1 day"
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1159,7 +1163,8 @@
       "invalid": "End must be after start",
       "reasonFormat": "Enter the time as HH:mm",
       "reasonLater": "End must be later than before",
-      "endOnly": "Running order: only the end can be extended"
+      "endOnly": "Running order: only the end can be extended",
+      "endDate": "End date"
     },
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
@@ -1534,11 +1539,9 @@
     },
     "fitmentModal": {
       "title": "Fitment catalog search",
-      "description": "Catalog search for this vehicle",
       "searchOtherSource": "Search other source",
       "identityStale": "Vehicle identity missing or stale.",
       "reResolve": "Re-resolve now",
-      "footer": "Task {{taskId}} · Vehicle {{vehicleId}} · No add-to-order in M1",
       "searchAftermarket": "Search aftermarket",
       "assemblyGroups": "Assembly groups",
       "loadingGroups": "Loading groups...",
@@ -1619,7 +1622,8 @@
   },
   "checkoutSummary": {
     "title": "Draft invoice",
-    "hint": "Grouped by task. Task-level discount (%) cascades to every nested line.",
+    "infoLabel": "Invoice draft hint",
+    "infoText": "Grouped by task. Task-level discount (%) cascades to every nested line.",
     "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",
@@ -2159,6 +2163,7 @@
     "internalNotes": "Internal notes",
     "internalNotesPlaceholder": "Notes visible to service advisors and mechanics...",
     "internalNotesEmpty": "Add internal notes",
+    "internalNotesNone": "No internal notes",
     "internalNotesAria": "Workshop internal notes",
     "markComplete": "Mark task \"{{title}}\" complete",
     "markIncomplete": "Mark task \"{{title}}\" incomplete",
@@ -2310,7 +2315,6 @@
     "netTotal": "Net total",
     "grossTotal": "Gross total",
     "title": "Checkout",
-    "description": "Review discounts and issue the invoice without leaving this job.",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
@@ -2562,7 +2566,6 @@
     "damageEmpty": "No damage marked yet.",
     "sketch": {
       "aria": "Vehicle sketch — select an area to mark damage",
-      "hint": "Tap a vehicle area on the sketch or choose from the list.",
       "hasMarker": "damage marked"
     },
     "save": {
@@ -2646,7 +2649,6 @@
       "condition": {
         "nav": "2 · Condition",
         "photosTitle": "Photos",
-        "photosHint": "Capture damage. Photos can be linked to a marker.",
         "damageTitle": "Mark damage"
       },
       "review": {
@@ -2704,12 +2706,12 @@
       "signatureTitle": "Customer signature",
       "signatureSimpleEsignNotice": "Simple electronic signature for evidence only — not a qualified electronic signature (QES).",
       "signatureAcknowledgementLabel": "I confirm the vehicle condition and handed-over items documented above were recorded together. This is not approval of repairs or a cost estimate.",
+      "signatureLegalInfoAria": "Signature notice",
       "signatureAcknowledgementAria": "Acknowledgement checkbox",
       "signedByName": "Signer name",
       "signatureDrawLabel": "Draw signature",
       "signatureClear": "Clear signature",
       "signatureCanvasAria": "Signature drawing area",
-      "signatureCanvasHint": "Sign with finger or stylus in the box above.",
       "signatureImageAlt": "Captured signature",
       "completedAt": "Completed on {{date}}"
     },

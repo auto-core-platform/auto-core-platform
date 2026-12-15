@@ -12,7 +12,7 @@ type LineOverrides = {
   onHandAtCount?: number;
   currentOnHand?: number;
   currentReserved?: number;
-  countPostedSinceEntry?: boolean;
+  countPostedSinceEntry?: string | null;
 };
 
 function line(overrides: LineOverrides): CountPostingLineInput {
@@ -40,13 +40,14 @@ describe('planInventoryCountPosting', () => {
         countedQty: 3,
         onHandAtCount: 2,
         currentOnHand: 3,
-        countPostedSinceEntry: true,
+        countPostedSinceEntry: 'IV-2026-0018',
       }),
     ]);
 
     expect(first.rows.map((row) => row.difference.toString())).toEqual(['1']);
     expect(second.rows).toEqual([]);
     expect(second.alreadyBooked).toHaveLength(1);
+    expect(second.alreadyBooked[0].bookedByCountNumber).toBe('IV-2026-0018');
   });
 
   it('posts counted minus on-hand at the entry position', () => {

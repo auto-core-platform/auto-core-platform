@@ -36,10 +36,10 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
     <div className="min-h-screen bg-muted/50">
       <NewVersionAvailableBanner />
       <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-y-2 border-b border-border bg-card pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 shadow-sm">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-semibold tracking-tight text-foreground">ACP</span>
           {activeTenant ? (
-            <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            <span className="max-w-[10rem] truncate rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               {activeTenant.name}
             </span>
           ) : null}
@@ -47,7 +47,7 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
             {t('shell.mechanicBadge')}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <InstallAppButton />
           {userEmail ? (
             <span className="hidden max-w-[160px] truncate text-xs text-muted-foreground sm:block">{userEmail}</span>

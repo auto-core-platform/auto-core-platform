@@ -82,10 +82,10 @@ function PriceValue({ vehicleId, price, eligible, isError, isLoading }: {
   const { t } = useTranslation('vehicleStock')
   if (price != null) return <>{formatCurrency(price)}</>
   if (isError) return <>{t('stockDetail.listingLoadFailed')}</>
-  if (!eligible) return <>–</>
+  if (!eligible || isLoading) return <>–</>
   return (
     <Link to={`/vehicle-stock/${vehicleId}/listing`} className={LINK_CLASS}>
-      {isLoading ? '…' : t('stockDetail.setPrice')}
+      {t('stockDetail.setPrice')}
     </Link>
   )
 }

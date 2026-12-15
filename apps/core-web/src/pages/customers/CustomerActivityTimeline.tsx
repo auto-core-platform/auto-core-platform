@@ -146,7 +146,12 @@ function ActivityTimelineRow({ item }: { item: CustomerActivityItem }) {
   const displayTitle = formatActivityTitle(item, t('activity.types.email'))
 
   return (
-    <li className='flex flex-col gap-2 rounded-md border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between'>
+    <li
+      className={cn(
+        'relative flex flex-col gap-2 rounded-md border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between',
+        item.ref_link && 'hover:bg-muted/50 focus-within:ring-2 focus-within:ring-ring',
+      )}
+    >
       <div className='flex min-w-0 items-start gap-3'>
         <div className='mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground'>
           <Icon className='h-4 w-4' aria-hidden='true' />
@@ -162,22 +167,19 @@ function ActivityTimelineRow({ item }: { item: CustomerActivityItem }) {
             </time>
             <ActivityStatusBadge status={item.summary.status} />
           </div>
-          <p className='truncate text-sm font-medium text-foreground'>{displayTitle}</p>
+          {item.ref_link ? (
+            <Link
+              to={item.ref_link}
+              className='flex min-h-11 items-center text-sm font-medium text-foreground after:absolute after:inset-0 after:content-[""] focus-visible:outline-none'
+            >
+              <span className='truncate'>{displayTitle}</span>
+            </Link>
+          ) : (
+            <p className='truncate text-sm font-medium text-foreground'>{displayTitle}</p>
+          )}
           <ActivitySummaryText item={item} />
         </div>
       </div>
-
-      {item.ref_link && (
-        <Link
-          to={item.ref_link}
-          className={cn(
-            buttonVariants({ variant: 'outline', size: 'sm' }),
-            'min-h-11 shrink-0 self-start sm:self-center',
-          )}
-        >
-          {t('activity.openRecord')}
-        </Link>
-      )}
     </li>
   )
 }

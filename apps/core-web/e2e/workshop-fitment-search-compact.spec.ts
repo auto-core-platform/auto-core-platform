@@ -79,11 +79,9 @@ for (const { language, copy, width } of CASES) {
       const fm = copy.catalog.fitmentModal
       await expect(dialog.getByText(fm.title)).toBeVisible()
 
-      // Radix needs a description for a11y; it is screen-reader-only, so nothing is rendered on screen.
-      const description = dialog.getByText(fm.description)
-      await expect(description).toHaveClass(/sr-only/)
-      const box = await description.boundingBox()
-      expect(box === null || (box.width <= 1 && box.height <= 1)).toBe(true)
+      // AUT-2447: no subtitle, no internal IDs, no milestone note.
+      await expect(dialog.getByText(/Katalogsuche für dieses Fahrzeug|Catalog search for this vehicle/i)).toHaveCount(0)
+      await expect(dialog.getByText(/in M1|(Aufgabe|Task|Fahrzeug|Vehicle) [0-9a-f]{8}\b/)).toHaveCount(0)
       await expect(dialog.getByText(fm.identityStale)).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: fm.reResolve })).toHaveCount(0)
 

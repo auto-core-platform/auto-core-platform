@@ -16,6 +16,7 @@ import {
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
+  canInvoiceWorkshopOrder,
   canManageWorkshopTasks,
   canOpenBackOfficeDetail,
   isWorkshopOrderLockedStatus,
@@ -173,7 +174,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'run',
       label: t('checkoutSummary.createDraft'),
       icon: FileText,
-      isAllowed: canOpenBackOfficeDetail,
+      isAllowed: canInvoiceWorkshopOrder,
       isEnabled: canCreateWorkOrderDraftInvoice,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice, (page) => page.createDraftInvoice),
     },
@@ -209,7 +210,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'run',
       label: t('checkoutSummary.reopenTask'),
       icon: Pencil,
-      isAllowed: canOpenBackOfficeDetail,
+      isAllowed: canManageWorkshopTasks,
       isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderReopenTask, record, (taskId, page) =>

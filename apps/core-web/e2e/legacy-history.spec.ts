@@ -99,12 +99,13 @@ async function shot(target: Page | Locator, testInfo: TestInfo, name: string) {
 }
 
 test.describe('AUT-629: legacy history tab', () => {
-  test('lists legacy documents read-only with the legacy banner (375px)', async ({ page }, testInfo) => {
+  test('lists legacy documents read-only without a banner sentence (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockCustomer(page, [summary])
     await page.goto(`/customers/${CUSTOMER_ID}?tab=history`)
 
-    await expect(page.getByText(legacy.banner).first()).toBeVisible()
+    // AUT-2437: the tab carries no explanatory sentence; the rows are the content.
+    await expect(page.getByText(legacy.banner)).toHaveCount(0)
     const row = page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') })
     await expect(row).toBeVisible()
     await expect(page.getByText(legacy.priorSystem, { exact: true })).toBeVisible()
@@ -189,8 +190,7 @@ test.describe('AUT-629: legacy history tab', () => {
     }
     await page.goto(`/vehicles/${VEHICLE_ID}`)
     await page.getByRole('tab', { name: deCommon.legacyHistory.tab }).click()
-
-    await expect(historyPanel(page).getByText(legacy.banner)).toBeVisible()
+    await expect(historyPanel(page).getByText(legacy.banner)).toHaveCount(0)
     await expect(page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') })).toBeVisible()
     await expect(page.getByText(legacy.priorSystem, { exact: true })).toBeVisible()
     await shot(historyPanel(page), testInfo, 'legacy-history-vehicle-de-375')

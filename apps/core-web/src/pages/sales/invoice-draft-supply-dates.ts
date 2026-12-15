@@ -26,8 +26,9 @@ export function draftSupplyDates(invoice: Pick<Invoice, "date" | "supply_date_fr
   return { supplyDate: from, supplyDateTo: to && from && to.getTime() !== from.getTime() ? to : null }
 }
 
-/** Autosave payload part. An end without a start is never sent. */
+/** Autosave payload part. An end without a start and an end before the start are never sent. */
 export function supplyDatePayload(supplyDate: Date | null, supplyDateTo: Date | null) {
+  if (supplyDateRangeError(supplyDate, supplyDateTo)) return {}
   return {
     supplyDateFrom: supplyDate ? format(supplyDate, "yyyy-MM-dd") : null,
     supplyDateTo: supplyDate && supplyDateTo ? format(supplyDateTo, "yyyy-MM-dd") : null,

@@ -178,6 +178,7 @@ export function AddItemDialog({
                                     name="sku"
                                     placeholder={t('inventory:addItemDialog.skuPlaceholder')}
                                     required
+                                    maxLength={64}
                                     {...fieldProps('sku')}
                                     {...(skuDuplicate.duplicate ? { 'aria-invalid': true, 'aria-describedby': 'sku-exists' } : {})}
                                     onChange={() => skuDuplicate.clear()}
@@ -204,7 +205,7 @@ export function AddItemDialog({
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="name">{t('inventory:addItemDialog.name')}</Label>
-                            <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required {...fieldProps('name')} />
+                            <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required maxLength={200} {...fieldProps('name')} />
                             {renderError("name")}
                         </div>
                         <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />

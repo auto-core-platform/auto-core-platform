@@ -126,7 +126,7 @@ test.describe('Vehicle sale Gewährleistung save feedback', () => {
 
 test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
   for (const width of [1280, 375]) {
-    test(`${width}px: neutral hint until the shortening is checked, then inline registration field`, async ({ page }, testInfo) => {
+    test(`${width}px: no help line until the shortening is checked, then the inline registration field`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       const errors = trackErrors(page);
       await mockNoEmployees(page);
@@ -141,10 +141,10 @@ test.describe('Vehicle sale missing first registration (AUT-1707)', () => {
 
       const checkbox = page.getByRole('checkbox', { name: SHORTENING_CHECKBOX });
       await expect(checkbox).toBeVisible();
-      await expect(page.getByText(SHORTENING_MESSAGE)).not.toHaveClass(/text-destructive/);
+      await expect(page.getByText(SHORTENING_MESSAGE)).toHaveCount(0);
       await expect(page.getByRole('textbox', { name: deVehicleStock.sale.warranty.firstRegistrationLabel })).toHaveCount(0);
       await checkbox.scrollIntoViewIfNeeded();
-      await testInfo.attach(`sale-shortening-unchecked-neutral-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await testInfo.attach(`sale-shortening-unchecked-no-help-line-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       await checkbox.click();
       await expect(page.getByText(SHORTENING_MESSAGE).first()).toHaveClass(/text-destructive/);

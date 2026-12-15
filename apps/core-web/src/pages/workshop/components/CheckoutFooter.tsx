@@ -95,14 +95,9 @@ export function CheckoutFooter({
       {isCheckoutOpen && (
         <div className="border-t px-4 pb-4 pt-4 md:px-6">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">
-                {t("checkout.title")}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {t("checkout.description")}
-              </p>
-            </div>
+            <h2 className="text-lg font-semibold tracking-tight">
+              {t("checkout.title")}
+            </h2>
             <WorkOrderDetailActionButton
               binding={summaryProps.actionBinding}
               actionId={ENTITY_ACTION_IDS.workOrderCheckout}

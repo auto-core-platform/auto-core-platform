@@ -182,7 +182,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.workshopPlanner',
         to: '/workshop/planner',
         icon: Calendar,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'workshop.planner.read'),
         isActive: prefixMatch('/workshop/planner'),
       },
       {

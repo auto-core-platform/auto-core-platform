@@ -622,6 +622,41 @@ describe('invoice-snapshot-v2.helpers', () => {
       expect(viennaDueDay).toBe('2026-11-08');
     });
 
+    it('keeps a due date set by hand when issuing', () => {
+      const { dueDate } = computeInvoiceDates(
+        {
+          date: new Date('2026-12-14T12:00:00.000Z'),
+          supply_date_from: null,
+          supply_date_to: null,
+          due_date: new Date('2026-12-20T12:00:00.000Z'),
+          due_date_manual: true,
+        },
+        14,
+      );
+      expect(dueDate.toISOString()).toBe('2026-12-20T12:00:00.000Z');
+    });
+
+    it('refuses to issue with a due date before the invoice date', () => {
+      expect(() =>
+        computeInvoiceDates(
+          {
+            date: new Date('2026-12-14T12:00:00.000Z'),
+            supply_date_from: null,
+            supply_date_to: null,
+            due_date: new Date('2026-12-01T12:00:00.000Z'),
+            due_date_manual: true,
+          },
+          14,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'INVOICE_DUE_BEFORE_INVOICE_DATE',
+          }),
+        }),
+      );
+    });
+
     it('normalizes default supplyFrom and supplyTo to noon UTC of the Vienna calendar day', () => {
       // 2027-01-01 00:30 CET (UTC+1) = 2026-12-31T23:30:00.000Z
       const { supplyFrom, supplyTo, dueDate } = computeInvoiceDates(

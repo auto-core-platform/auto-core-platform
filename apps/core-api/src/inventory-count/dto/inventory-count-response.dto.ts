@@ -72,6 +72,13 @@ export class InventoryCountLineResponseDto {
       'Difference posting books (completed) or booked (posted): counted minus on-hand at count.',
   })
   bookingDifference!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again.',
+  })
+  alreadyBookedByCountNumber!: string | null;
   @ApiProperty({ type: [InventoryCountEntryResponseDto] })
   entries!: InventoryCountEntryResponseDto[];
 }
@@ -141,6 +148,16 @@ export class InventoryCountPostingDeviationDto {
   value!: string;
 }
 
+export class InventoryCountPostingBlockedLineDto {
+  @ApiProperty() lineId!: string;
+  @ApiProperty() sku!: string;
+  @ApiProperty() locationCode!: string;
+  @ApiProperty({
+    description: 'Other stocktake that already booked this bin.',
+  })
+  bookedByCountNumber!: string;
+}
+
 export class InventoryCountPostingPreviewDto {
   @ApiProperty({ description: 'Lines posting would book an adjustment for.' })
   positionCount!: number;
@@ -163,6 +180,12 @@ export class InventoryCountPostingPreviewDto {
   shortageCount!: number;
   @ApiProperty({ description: 'Value of all shortages (negative).' })
   shortageValue!: string;
+  @ApiProperty({
+    type: () => [InventoryCountPostingBlockedLineDto],
+    description:
+      'Lines another stocktake already booked after they were counted; posting is refused until they are counted again.',
+  })
+  alreadyBooked!: InventoryCountPostingBlockedLineDto[];
   @ApiProperty({
     type: () => [InventoryCountPostingDeviationDto],
     description: 'Up to five lines with the largest absolute value.',

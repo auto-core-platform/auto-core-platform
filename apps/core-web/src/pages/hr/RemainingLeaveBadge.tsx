@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useRemainingLeaveLabel } from '@/components/hr/useRemainingLeaveLabel'
 import { formatNumber } from '@/lib/format'
-import { approxLeaveDays, scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
+import { approxLeaveDays, displayAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
 
 type QueryState<T> = { data?: T; isLoading: boolean; isSuccess?: boolean }
 
@@ -17,8 +17,6 @@ type RemainingLeaveBadgeProps = {
   averageWorkdayMinutes?: number
 }
 
-const NO_SCHEDULE = { isLoading: false, isSuccess: true, data: { current: null } } as const
-
 /**
  * Remaining leave in working days ("Rest: ≈ 25 Tage"), exact minutes in the tooltip. Nothing is shown until the
  * profile, the leave balance and the work schedule are loaded, so the number does not change afterwards; without
@@ -30,7 +28,7 @@ export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule, averageWork
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  const averageWorkdayMinutes = ownMinutes ?? scheduleAverageWorkdayMinutes(schedule ?? NO_SCHEDULE)
+  const averageWorkdayMinutes = ownMinutes ?? displayAverageWorkdayMinutes(schedule ?? { isSuccess: false })
   return (
     <>
       <RemainingChip minutes={minutes} averageWorkdayMinutes={averageWorkdayMinutes} year={year} />

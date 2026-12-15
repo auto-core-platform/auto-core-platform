@@ -788,11 +788,7 @@
       "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
       "header": {
-        "account": "Account no. {{number}}",
-        "openOrders_one": "{{count}} open order",
-        "openOrders_other": "{{count}} open orders",
-        "openBills_one": "{{count}} open bill",
-        "openBills_other": "{{count}} open bills"
+        "account": "Account no. {{number}}"
       },
       "importPriceList": "+ Import price list",
       "purchaseOrder": "Purchase order",
@@ -835,10 +831,9 @@
       "allSites": "All sites",
       "siteFilterAria": "Filter by site",
       "ordersLoadFailed": "Could not load orders",
-      "ordersTotal_one": "{{count}} open order",
-      "ordersTotal_other": "{{count}} open orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
+      "brandsHintLabel": "Brands hint",
       "brandsHint": "Changes are saved automatically. Selected brands will be available for parts procurement from this vendor.",
       "brandsAria": "Manage supported brands for {{name}}",
       "loadingArticles": "Loading vendor articles…",
@@ -870,9 +865,7 @@
       },
       "payables": {
         "title": "Payables",
-        "openCount_one": "{{count}} open bill",
-        "openCount_other": "{{count}} open bills",
-        "overdueOf": ", of which overdue {{amount}} ({{count}})",
+        "overdueOf": "of which overdue {{amount}} ({{count}})",
         "none": "No open payables"
       },
       "invoices": {

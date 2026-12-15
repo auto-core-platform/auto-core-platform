@@ -489,6 +489,12 @@ export class InventoryCountService {
       surplusValue: preview.surplusValue.toString(),
       shortageCount: preview.shortageCount,
       shortageValue: preview.shortageValue.toString(),
+      alreadyBooked: preview.alreadyBooked.map((line) => ({
+        lineId: line.lineId,
+        sku: line.sku,
+        locationCode: line.locationCode,
+        bookedByCountNumber: line.bookedByCountNumber ?? '',
+      })),
       topDeviations: preview.topDeviations.map((row) => ({
         lineId: row.lineId,
         difference: row.difference.toString(),
