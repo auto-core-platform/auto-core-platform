@@ -187,6 +187,8 @@ export function MechanicTaskDetailView({
         onRequestPart={partRequest.openRequestPart}
         onReceivePart={(lineItemId) => void partReceive.handleReceive(lineItemId)}
         receivingLineId={partReceive.receivingLineId}
+        onReceiveAll={() => void partReceive.handleReceiveAll()}
+        receivingAll={partReceive.receivingAll}
         onCancelRequest={(lineItemId) => void partReceive.handleCancelRequest(lineItemId)}
         cancelingLineId={partReceive.cancelingLineId}
       />

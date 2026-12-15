@@ -17,6 +17,8 @@ type PartsSectionProps = {
   onRequestPart: () => void;
   onReceivePart: (lineItemId: string) => void;
   receivingLineId: string | null;
+  onReceiveAll?: () => void;
+  receivingAll?: boolean;
   onCancelRequest: (lineItemId: string) => void;
   cancelingLineId: string | null;
 };
@@ -44,7 +46,10 @@ function PartLineName({
   return (
     <div className="flex min-w-0 flex-col">
       <span className="text-sm font-medium">{description}</span>
-      <RequestedTextNote requestedText={requestedText} description={description} />
+      <RequestedTextNote
+        requestedText={requestedText}
+        description={description}
+      />
       {toteCode ? (
         <span className="text-sm font-medium text-success">
           {t("mechanic.taskDetail.parts.tote", { code: toteCode })}
@@ -145,6 +150,29 @@ function PartLineStatus({
   );
 }
 
+/** AUT-2308: one tap books every staged line; only offered when more than one line is staged. */
+function ReceiveAllButton({
+  count,
+  onReceiveAll,
+  disabled,
+}: {
+  count: number;
+  onReceiveAll: () => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation("workshop");
+  return (
+    <Button
+      className="min-h-11 w-full sm:w-auto"
+      disabled={disabled}
+      aria-label={t("mechanic.taskDetail.parts.receiveAllAria")}
+      onClick={onReceiveAll}
+    >
+      {t("mechanic.taskDetail.parts.receiveAll", { count })}
+    </Button>
+  );
+}
+
 function PartLineRow({
   lineItem,
   stagingToteCode,
@@ -175,6 +203,8 @@ export function PartsSection({
   onRequestPart,
   onReceivePart,
   receivingLineId,
+  onReceiveAll,
+  receivingAll = false,
   onCancelRequest,
   cancelingLineId,
 }: PartsSectionProps) {
@@ -184,6 +214,10 @@ export function PartsSection({
   const onlyStagedBlocks =
     blockers.length > 0 &&
     blockers.every((lineItem) => lineItem.partExecutionStatus === "STAGED");
+  const stagedCount = isDone
+    ? 0
+    : blockers.filter((lineItem) => lineItem.partExecutionStatus === "STAGED")
+        .length;
 
   return (
     <Card>
@@ -221,20 +255,31 @@ export function PartsSection({
             {t("mechanic.taskDetail.parts.empty")}
           </p>
         ) : (
-          <ul className="divide-y divide-border">
-            {partItems.map((lineItem) => (
-              <PartLineRow
-                key={lineItem.id}
-                lineItem={lineItem}
-                stagingToteCode={stagingToteCode}
-                isDone={isDone}
-                onReceivePart={onReceivePart}
-                receivingLineId={receivingLineId}
-                onCancelRequest={onCancelRequest}
-                cancelingLineId={cancelingLineId}
-              />
-            ))}
-          </ul>
+          <>
+            {onReceiveAll && stagedCount > 1 ? (
+              <div className="pb-3">
+                <ReceiveAllButton
+                  count={stagedCount}
+                  onReceiveAll={onReceiveAll}
+                  disabled={receivingAll || receivingLineId !== null}
+                />
+              </div>
+            ) : null}
+            <ul className="divide-y divide-border">
+              {partItems.map((lineItem) => (
+                <PartLineRow
+                  key={lineItem.id}
+                  lineItem={lineItem}
+                  stagingToteCode={stagingToteCode}
+                  isDone={isDone}
+                  onReceivePart={onReceivePart}
+                  receivingLineId={receivingAll ? "all" : receivingLineId}
+                  onCancelRequest={onCancelRequest}
+                  cancelingLineId={cancelingLineId}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </CardContent>
     </Card>

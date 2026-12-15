@@ -373,7 +373,7 @@
         "resume": "Fortsetzen",
         "pause": "Pausieren",
         "complete": "Abschließen",
-        "completeBlocked": "Erst Teile ausgeben lassen"
+        "completeBlocked": "Erst „Teile erhalten“ tippen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -396,6 +396,11 @@
         "tote": "Behälter {{code}}",
         "receive": "Teile erhalten",
         "receiveAria": "Teile erhalten: {{description}}",
+        "receiveAll": "Alle Teile erhalten ({{count}})",
+        "receiveAllAria": "Alle bereitgelegten Teile erhalten",
+        "receiveAllToast": {
+          "success": "Alle Teile als ausgegeben gebucht."
+        },
         "receiveToast": {
           "success": "Teile als ausgegeben gebucht.",
           "failed": "Teile konnten nicht ausgegeben werden."

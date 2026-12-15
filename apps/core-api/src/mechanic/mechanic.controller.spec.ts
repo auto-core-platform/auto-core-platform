@@ -66,7 +66,10 @@ describe('MechanicController', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-  const mockPartHandover = { receiveStagedPart: jest.fn() };
+  const mockPartHandover = {
+    receiveStagedPart: jest.fn(),
+    receiveAllStagedParts: jest.fn(),
+  };
   const mockInspectionService = {
     getTaskChecklist: jest.fn(),
     updateTaskChecklistForMechanic: jest.fn(),
@@ -280,6 +283,19 @@ describe('MechanicController', () => {
 
     expect(mockPartSuggestions.search).toHaveBeenCalledWith(MECHANIC_ID, TASK_ID, 'öl');
     expect(result).toEqual({ data });
+  });
+
+  it('receiveAllParts books all staged lines out, then returns the refreshed detail', async () => {
+    mockPartHandover.receiveAllStagedParts.mockResolvedValue(undefined);
+    mockMechanicService.getMechanicTaskDetail.mockResolvedValue(baseDetail);
+
+    const result = await controller.receiveAllParts(TASK_ID);
+
+    expect(mockPartHandover.receiveAllStagedParts).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      TASK_ID,
+    );
+    expect(result).toBe(baseDetail);
   });
 
   it('receivePart books the staged line out, then returns the refreshed detail', async () => {
