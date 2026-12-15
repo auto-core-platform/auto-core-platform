@@ -10,6 +10,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -22,6 +23,7 @@ const EMAIL = `erasure-${SUFFIX}@example.com`;
 const NEW_EMAIL = `erasure-new-${SUFFIX}@example.com`;
 const PHONE = '+43 660 7654321';
 const STREET = `Erasuregasse ${SUFFIX}`;
+const NON_ADMIN_ROLES = ['SALES', 'ACCOUNTING', 'TECH'] as const;
 const PERSONAL_VALUES = [
   LAST_NAME,
   NEW_LAST_NAME,
@@ -37,6 +39,9 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
   let tenantId: string;
   let prismaT: PrismaService;
   let ownerToken: string;
+  const memberTokens: Record<string, string> = {};
+  let authServiceRef: AuthService;
+  let tenantRef: Awaited<ReturnType<typeof createTestTenant>>;
   let customerId: string;
 
   const auditRows = () =>
@@ -59,10 +64,31 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
 
     basePrisma = app.get<PrismaService>(PrismaService);
     const authService = app.get<AuthService>(AuthService);
+    authServiceRef = authService;
     const tenant = await createTestTenant(basePrisma, 'aut2665');
+    tenantRef = tenant;
     tenantId = tenant.tenantId;
     prismaT = createTenantAwarePrisma(basePrisma, tenantId);
     ownerToken = createTestAuthToken(authService, tenant, { role: 'OWNER' });
+
+    for (const role of NON_ADMIN_ROLES) {
+      const user = await basePrisma.user.create({
+        data: {
+          firebaseUid: `e2e-2665-${role}-${SUFFIX}`,
+          email: `${role.toLowerCase()}-2665-${SUFFIX}@example.com`,
+        },
+      });
+      await seedTestTenantMember(basePrisma, {
+        tenantId,
+        userId: user.id,
+        role,
+      });
+      memberTokens[role] = createTestAuthToken(authServiceRef, tenantRef, {
+        sub: user.firebaseUid ?? undefined,
+        email: user.email ?? undefined,
+        role,
+      });
+    }
 
     const created = await request(app.getHttpServer())
       .post('/api/customers')
@@ -105,6 +131,18 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
     );
     expect(update.entity_label).toBeNull();
   });
+
+  it.each(NON_ADMIN_ROLES)(
+    'role matrix: %s gets 403 on erase of a live customer and writes no audit row',
+    async (role) => {
+      const before = (await auditRows()).length;
+      await request(app.getHttpServer())
+        .post(`/api/customers/${customerId}/erase`)
+        .set('Authorization', `Bearer ${memberTokens[role]}`)
+        .expect(403);
+      expect(await auditRows()).toHaveLength(before);
+    },
+  );
 
   describe('after the erasure', () => {
     let rowCountAfterFirstErase: number;
@@ -194,6 +232,26 @@ describe('Customer erasure leaves no personal data in the audit log (AUT-2665, e
       expect(
         (await auditRows()).filter((row) => row.source === 'GDPR_ERASURE'),
       ).toHaveLength(1);
+    });
+
+    it.each(NON_ADMIN_ROLES)(
+      'role matrix: %s gets 403 on a repeated erase and writes no audit row',
+      async (role) => {
+        await request(app.getHttpServer())
+          .post(`/api/customers/${customerId}/erase`)
+          .set('Authorization', `Bearer ${memberTokens[role]}`)
+          .expect(403);
+        expect(await auditRows()).toHaveLength(rowCountAfterFirstErase);
+      },
+    );
+
+    it('anti-criterion 3: the audit hash chain stays valid after PATCH, masked rows and erase', async () => {
+      const check = await request(app.getHttpServer())
+        .post('/api/audit-logs/integrity/check')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+      expect(check.body.status).toBe('OK');
+      expect(check.body.checkedEntries).toBeGreaterThan(0);
     });
   });
 });

@@ -26,3 +26,48 @@ export async function findErasedCustomerIds(
   });
   return new Set(rows.map((row) => row.entity_id));
 }
+
+type MaskableAuditRecord = {
+  entity_type: string;
+  entity_id: string;
+  entity_label: string | null;
+  before: unknown;
+  after: unknown;
+  diff: unknown;
+  changed_fields: unknown;
+  redacted_fields: unknown;
+};
+
+/**
+ * Raw audit rows with the snapshots, diff and label of erased customers removed (one lookup per call, none when the
+ * rows hold no customer). Every reader that hands raw rows out uses this, so rows written before the field policy
+ * stay protected until they are cleaned.
+ */
+export async function withoutErasedCustomerData<T extends MaskableAuditRecord>(
+  prisma: Pick<PrismaService, 'auditLog'>,
+  tenantId: string,
+  records: readonly T[],
+): Promise<T[]> {
+  const customerIds = [
+    ...new Set(
+      records
+        .filter((record) => record.entity_type === 'Customer')
+        .map((record) => record.entity_id),
+    ),
+  ];
+  const erased = await findErasedCustomerIds(prisma, tenantId, customerIds);
+  if (erased.size === 0) return [...records];
+  return records.map((record) =>
+    record.entity_type === 'Customer' && erased.has(record.entity_id)
+      ? {
+          ...record,
+          entity_label: null,
+          before: null,
+          after: null,
+          diff: null,
+          changed_fields: [],
+          redacted_fields: [],
+        }
+      : record,
+  );
+}
