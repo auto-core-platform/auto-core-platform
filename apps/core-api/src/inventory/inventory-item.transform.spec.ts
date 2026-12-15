@@ -130,3 +130,37 @@ describe('transformInventoryListItem warehouse location (AUT-1470)', () => {
     expect(transformInventoryListItem(row(), atp, 's1').warehouse_location).toBeNull();
   });
 });
+
+describe('transformInventoryListItem best stock bin (AUT-2426)', () => {
+  const stock = (name: string, onHand: string, reserved: string) => ({
+    id: name,
+    location_id: name,
+    quantity_on_hand: new Prisma.Decimal(onHand),
+    quantity_reserved: new Prisma.Decimal(reserved),
+    location: { name, site_id: 's1', type: 'bin' },
+  });
+
+  it('names the bin with the most available stock, like Ctrl+K', () => {
+    const out = transformInventoryListItem(
+      row({
+        stocks: [
+          stock('Standardplatz', '1', '0'),
+          stock('Regal A, Fach 01', '15', '2'),
+          stock('Regal B', '9', '9'),
+        ],
+      }),
+      atp,
+      's1',
+    );
+    expect(out.warehouse_location).toBe('Regal A, Fach 01');
+  });
+
+  it('falls back to the first bin when nothing is available', () => {
+    const out = transformInventoryListItem(
+      row({ stocks: [stock('Regal B', '2', '2'), stock('Regal C', '0', '0')] }),
+      atp,
+      's1',
+    );
+    expect(out.warehouse_location).toBe('Regal B');
+  });
+});
