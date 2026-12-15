@@ -434,6 +434,8 @@
       "interval_other": "Next inspection in {{count}} years"
     },
     "dueMonthPlaceholder": "Select month",
+    "firstRegistrationMissing": "First registration missing – please check the interval.",
+    "firstRegistrationLink": "Add first registration",
     "dueYearPlaceholder": "Select year",
     "errors": {
       "inspectedOnRequired": "Please enter the inspection date.",

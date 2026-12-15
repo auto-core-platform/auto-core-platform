@@ -426,7 +426,8 @@
   "tenantInactive": {
     "title": "Zugang deaktiviert",
     "message": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "platformTenants": "Zur Mandantenverwaltung"
   },
   "shortcuts": {
     "title": "Tastenkürzel",
