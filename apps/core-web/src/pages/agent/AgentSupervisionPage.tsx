@@ -13,7 +13,7 @@ import { DecisionShadowTab } from './components/DecisionShadowTab'
 import { TraceAuditDetailDialog } from './components/TraceAuditDetailDialog'
 
 // Each label stays whole. On a phone the row wraps instead of squeezing a tab until the text hits the border.
-const TAB_TRIGGER_CLASS = 'max-sm:min-h-11 max-sm:shrink-0'
+const TAB_TRIGGER_CLASS = 'max-sm:min-h-11 max-sm:shrink-0 pointer-coarse:min-h-11'
 
 export default function AgentSupervisionPage() {
   const { t } = useTranslation('agent')
@@ -55,7 +55,7 @@ export default function AgentSupervisionPage() {
         onValueChange={setCurrentTab}
         className="space-y-6"
       >
-        <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap">
+        <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap pointer-coarse:sm:h-auto">
           <TabsTrigger value="approvals" data-testid="tab-approvals" className={TAB_TRIGGER_CLASS}>
             {t('tabs.approvals')}
           </TabsTrigger>

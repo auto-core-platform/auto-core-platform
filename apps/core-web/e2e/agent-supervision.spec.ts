@@ -285,6 +285,11 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
         const stackedGap = Math.max(rejectBox.y - (approveBox.y + approveBox.height), approveBox.y - (rejectBox.y + rejectBox.height))
         expect(Math.max(gap, stackedGap)).toBeGreaterThanOrEqual(8)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+        for (const id of ['tab-approvals', 'tab-activity', 'tab-decision-shadow']) {
+          expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44)
+        }
+        const open = page.locator('[data-testid^="triage-open-"]').first()
+        if (await open.isVisible()) expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await testInfo.attach(`aut-1245-touch-targets-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(problems).toEqual([])
       })
