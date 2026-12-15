@@ -31,9 +31,12 @@ export function useSalesOrderCreateGuards(
   const [pending, setPending] = useState<(() => void) | null>(null)
 
   // Separate calls: navigate(number) and navigate(string) are distinct overloads.
-  const go = (target: string | number) => (typeof target === 'number' ? navigate(target) : navigate(target))
-
-  useUnsavedLeaveGuard(hasUnsavedEntries, (proceed) => setPending(() => proceed))
+  const { allowNextPop } = useUnsavedLeaveGuard(hasUnsavedEntries, (proceed) => setPending(() => proceed))
+  const go = (target: string | number) => {
+    if (typeof target !== 'number') return navigate(target)
+    allowNextPop()
+    return navigate(target)
+  }
 
   const done = async () => {
     if (!form.getValues('customer_id')) {

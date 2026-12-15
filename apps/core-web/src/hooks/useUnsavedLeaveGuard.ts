@@ -78,4 +78,11 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
     }
     return registerPopStateInterceptor(onPop)
   }, [])
+
+  /** Call before a confirmed history jump (`navigate(-1)`): the next popstate is the page's own and must not ask again. */
+  return {
+    allowNextPop: () => {
+      bypass.current = true
+    },
+  }
 }

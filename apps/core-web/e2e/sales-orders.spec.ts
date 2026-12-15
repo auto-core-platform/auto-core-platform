@@ -492,6 +492,22 @@ test.describe('Sales order editor save (AUT-1202)', () => {
     expect(errors).toEqual([])
   })
 
+  test('back arrow asks once and Verwerfen leaves at 375px', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    await openNewOrderFromList(page)
+    await addOilFilterLine(page)
+
+    await page.getByRole('button', { name: deSales.orders.create.backAria }).click()
+    await page.getByRole('button', { name: deSales.orders.create.leave.discard }).click()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await testInfo.attach('sales-order-back-arrow-discarded-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
   test('saved draft leaves by back, link and reload without a prompt at 375px', async ({ page }, testInfo) => {
     const errors = trackFlowErrors(page)
     await openNewOrderFromList(page)
