@@ -1535,7 +1535,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, entityLabel, actor name, and requestId",
             "schema": {
               "type": "string"
             }
@@ -33866,10 +33866,10 @@
             "nullable": true,
             "description": "User ID of the actor who performed the mutation"
           },
-          "actorEmail": {
+          "actorName": {
             "type": "string",
             "nullable": true,
-            "description": "Email of the actor who performed the mutation"
+            "description": "Name of the actor, resolved at read time from actorUserId within the tenant (no email is stored on audit rows)"
           },
           "actorRole": {
             "type": "string",

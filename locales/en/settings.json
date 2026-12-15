@@ -827,7 +827,7 @@
       "targetId": "Target ID: {{id}}",
       "occurredAt": "Occurred At",
       "actorType": "Actor Type",
-      "actorEmail": "Actor Email",
+      "actorName": "Actor",
       "actorRole": "Actor Role",
       "requestId": "Request ID",
       "sourceIp": "Source / IP",

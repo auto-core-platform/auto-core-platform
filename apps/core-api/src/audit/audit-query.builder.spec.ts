@@ -67,7 +67,9 @@ describe('AuditQueryBuilder', () => {
       const where = AuditQueryBuilder.buildWhere(tenantId, {
         entityType: 'CatalogItem',
       });
-      expect(where.entity_type).toEqual({ in: ['CatalogItem', 'CATALOG_ITEM'] });
+      expect(where.entity_type).toEqual({
+        in: ['CatalogItem', 'CATALOG_ITEM'],
+      });
       expect(where.tenant_id).toBe(tenantId);
     });
 
@@ -121,7 +123,7 @@ describe('AuditQueryBuilder', () => {
       });
     });
 
-    it('should apply search term to entity_type, entity_id, entity_label, actor_email, and request_id insensitive contains', () => {
+    it('should apply search term to entity_type, entity_id, entity_label, and request_id insensitive contains', () => {
       const where = AuditQueryBuilder.buildWhere(tenantId, {
         search: '  term123  ',
       });
@@ -129,9 +131,19 @@ describe('AuditQueryBuilder', () => {
         { entity_type: { contains: 'term123', mode: 'insensitive' } },
         { entity_id: { contains: 'term123', mode: 'insensitive' } },
         { entity_label: { contains: 'term123', mode: 'insensitive' } },
-        { actor_email: { contains: 'term123', mode: 'insensitive' } },
         { request_id: { contains: 'term123', mode: 'insensitive' } },
       ]);
+    });
+
+    it('adds actor user ids matched by name to the search, never an email column', () => {
+      const where = AuditQueryBuilder.buildWhere(
+        tenantId,
+        { search: 'anna' },
+        [],
+        ['user-1'],
+      );
+      expect(where.OR).toContainEqual({ actor_user_id: { in: ['user-1'] } });
+      expect(JSON.stringify(where)).not.toContain('actor_email');
     });
 
     it('should ignore empty or whitespace-only search term', () => {
@@ -169,7 +181,6 @@ describe('AuditQueryBuilder', () => {
           { entity_type: { contains: 'keyword', mode: 'insensitive' } },
           { entity_id: { contains: 'keyword', mode: 'insensitive' } },
           { entity_label: { contains: 'keyword', mode: 'insensitive' } },
-          { actor_email: { contains: 'keyword', mode: 'insensitive' } },
           { request_id: { contains: 'keyword', mode: 'insensitive' } },
         ],
       });
@@ -282,7 +293,6 @@ describe('AuditQueryBuilder', () => {
       entity_label: 'RE-2026-0007',
       action: AuditLogAction.UPDATE,
       actor_user_id: 'user-789',
-      actor_email: 'finance@example.com',
       actor_role: 'ACCOUNTANT',
       actor_type: AuditActorType.USER,
       request_id: 'req-abc',
@@ -310,7 +320,7 @@ describe('AuditQueryBuilder', () => {
         entityLabel: 'RE-2026-0007',
         action: AuditLogAction.UPDATE,
         actorUserId: 'user-789',
-        actorEmail: 'finance@example.com',
+        actorName: null,
         actorRole: 'ACCOUNTANT',
         actorType: AuditActorType.USER,
         requestId: 'req-abc',
@@ -347,7 +357,6 @@ describe('AuditQueryBuilder', () => {
         entity_label: null,
         action: AuditLogAction.CREATE,
         actor_user_id: null,
-        actor_email: null,
         actor_role: null,
         actor_type: AuditActorType.SYSTEM,
         request_id: null,

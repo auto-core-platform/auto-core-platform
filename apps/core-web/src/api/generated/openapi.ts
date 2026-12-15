@@ -10399,8 +10399,8 @@ export interface components {
             action: "CREATE" | "UPDATE" | "DELETE";
             /** @description User ID of the actor who performed the mutation */
             actorUserId?: string | null;
-            /** @description Email of the actor who performed the mutation */
-            actorEmail?: string | null;
+            /** @description Name of the actor, resolved at read time from actorUserId within the tenant (no email is stored on audit rows) */
+            actorName?: string | null;
             /** @description Role of the actor at mutation time */
             actorRole?: string | null;
             /**
@@ -23684,7 +23684,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actor name, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";

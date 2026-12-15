@@ -29,7 +29,6 @@ export class ImportAuditWriter {
         entity_id: entityId,
         action,
         actor_user_id: actorUserId,
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,
@@ -62,7 +61,6 @@ export class ImportAuditWriter {
         action:
           event === 'created' ? AuditLogAction.CREATE : AuditLogAction.UPDATE,
         actor_user_id: actorUserId,
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,
@@ -95,7 +93,6 @@ export class ImportAuditWriter {
         entity_id: jobId,
         action: AuditLogAction.UPDATE,
         actor_user_id: actorUserId,
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,

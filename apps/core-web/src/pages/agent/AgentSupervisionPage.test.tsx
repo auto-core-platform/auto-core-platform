@@ -249,7 +249,7 @@ const mockTraceDetail = {
       entityType: 'SalesOrder',
       entityId: 'so-123',
       action: 'UPDATE' as const,
-      actorEmail: 'supervisor@example.com',
+      actorName: 'Supervisor',
       actorType: 'USER' as const,
       occurredAt: '2026-10-04T12:05:01.000Z',
     },
@@ -655,7 +655,7 @@ describe('AgentSupervisionPage', () => {
       expect(
         screen.getByText(new RegExp(deAgent.traceDialog.correlatedAudit.slice(0, 20), 'i')),
       ).toBeInTheDocument()
-      expect(screen.getByText(/supervisor@example.com/)).toBeInTheDocument()
+      expect(screen.getByText(/Supervisor/)).toBeInTheDocument()
     })
   })
 

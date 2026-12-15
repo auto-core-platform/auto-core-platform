@@ -469,7 +469,6 @@ function buildAuditLogData(
     entity_label: payload.entityLabel,
     action: payload.action,
     actor_user_id: actor.user.userId ?? null,
-    actor_email: actor.user.email ?? null,
     actor_role: actor.user.role ?? null,
     actor_type: resolveActorType(actor.user, actor.requestMeta),
     request_id:

@@ -53,10 +53,15 @@ export class AuditService {
       tenantId,
       query.search,
     );
+    const matchedActorUserIds = await this.findActorUserIdsByName(
+      tenantId,
+      query.search,
+    );
     const where = AuditQueryBuilder.buildWhere(
       tenantId,
       query,
       matchedEntityIds,
+      matchedActorUserIds,
     );
     const orderBy = AuditQueryBuilder.buildOrderBy(query);
 
@@ -71,12 +76,66 @@ export class AuditService {
     ]);
 
     const deleted = await this.findDeletedEntityKeys(tenantId, records);
+    const actorNames = await this.resolveActorNames(tenantId, records);
     return AuditQueryBuilder.buildPaginatedResponse(
       records,
       total,
       pagination,
       deleted,
+      actorNames,
     );
+  }
+
+  /** Members of this tenant whose name or email matches the term; the log stores only actor_user_id. */
+  private async findActorUserIdsByName(
+    tenantId: string,
+    search?: string,
+  ): Promise<string[]> {
+    const term = search?.trim();
+    if (!term) return [];
+    const contains = { contains: term, mode: 'insensitive' as const };
+    const members = await this.prisma.tenantMember.findMany({
+      where: {
+        tenant_id: tenantId,
+        user: {
+          OR: [
+            { firstName: contains },
+            { lastName: contains },
+            { email: contains },
+          ],
+        },
+      },
+      select: { user_id: true },
+      take: SEARCH_RESOLVE_LIMIT,
+    });
+    return members.map((member) => member.user_id);
+  }
+
+  /** Actor display names for this page, read from the tenant's members at read time (one batched query). */
+  private async resolveActorNames(
+    tenantId: string,
+    records: { actor_user_id: string | null }[],
+  ): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(
+        records
+          .map((record) => record.actor_user_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    if (ids.length === 0) return new Map();
+    const members = await this.prisma.tenantMember.findMany({
+      where: { tenant_id: tenantId, user_id: { in: ids } },
+      select: {
+        user: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+    const names = new Map<string, string>();
+    for (const { user } of members) {
+      const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+      if (name) names.set(user.id, name);
+    }
+    return names;
   }
 
   /**
@@ -225,7 +284,6 @@ export class AuditService {
         entity_id: params.entityId,
         action: params.action,
         actor_user_id: resolveActorUserId(params, actorType, authUser?.userId),
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: actorType,
         ...requestFields(requestMeta, params.source),

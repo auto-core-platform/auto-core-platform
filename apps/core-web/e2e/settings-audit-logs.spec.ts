@@ -21,7 +21,7 @@ const rows: Row[] = Array.from({ length: TOTAL }, (_, index) => ({
   entityId: index === TOTAL - 1 ? 'RE-2026-0007' : `RE-2026-${String(1000 + index)}`,
   action: index % 2 === 0 ? 'UPDATE' : 'CREATE',
   actorUserId: index % 3 === 0 ? 'user-anna' : 'user-bernd',
-  actorEmail: index % 3 === 0 ? 'anna@example.test' : 'bernd@example.test',
+  actorName: index % 3 === 0 ? 'Anna Huber' : 'Bernd Mayer',
   actorRole: 'ADMIN',
   actorType: 'USER',
   requestId: `req-${index}`,
@@ -290,7 +290,7 @@ for (const width of [375, 1280] as const) {
         entityId: removedMemberId,
         action: 'DELETE',
         actorUserId: 'user-anna',
-        actorEmail: 'anna@example.test',
+        actorName: 'Anna Huber',
         before: { id: removedMemberId, role: 'TECH', is_active: true },
         changedFields: [],
       }
@@ -310,8 +310,30 @@ for (const width of [375, 1280] as const) {
       await expect(sheet).toBeVisible()
       await expect(sheet).toContainText(deSettings.auditLogs.entityTypes.TenantMember)
       await expect(sheet).toContainText(removedMemberId)
-      await expect(sheet).toContainText('anna@example.test')
+      await expect(sheet).toContainText('Anna Huber')
       await testInfo.attach(`audit-logs-member-removed-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-2669: the list shows the actor name resolved at read time, never an email', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const nameRow: Row = { ...rows[0]!, id: 'audit-actor-name', actorUserId: 'user-anna', actorName: 'Anna Huber', actorType: 'USER' }
+      await installApi(page, [])
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) =>
+        route.fulfill(json({ data: [nameRow], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+      )
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      const entry = page.getByRole('button', { name: /UPDATE/ }).first()
+      await expect(entry).toBeVisible()
+      await expectNoPageScroll(page)
+      await entry.click()
+      const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
+      await expect(sheet).toBeVisible()
+      await expect(sheet).toContainText(deSettings.auditLogs.sheet.actorName)
+      await expect(sheet).toContainText('Anna Huber')
+      await expect(page.getByText(/anna@example\.test/)).toHaveCount(0)
+      await testInfo.attach(`audit-logs-actor-name-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

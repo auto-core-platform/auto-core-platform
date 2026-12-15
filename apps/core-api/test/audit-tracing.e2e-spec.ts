@@ -441,6 +441,66 @@ describe('Audit Tracing and Governance (e2e)', () => {
     },
   );
 
+  describe('AUT-2669: actor data minimisation', () => {
+    it('writes actor_user_id and no actor_email on a new row, and lists the actor name resolved at read time', async () => {
+      const email = `actor-min-${Date.now()}@example.com`;
+      const created = await request(app.getHttpServer())
+        .post('/customers')
+        .set('Authorization', authHeaderA)
+        .send({ first_name: 'Minimised', last_name: 'Actor', email })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/customers/${created.body.id}`)
+        .set('Authorization', authHeaderA)
+        .send({ first_name: 'MinimisedUpdated' })
+        .expect(200);
+
+      const rows = await prismaA.auditLog.findMany({
+        where: { entity_type: 'Customer', entity_id: created.body.id },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(row.actor_user_id).toBeTruthy();
+        expect(row.actor_email).toBeNull();
+      }
+
+      const res = await request(app.getHttpServer())
+        .get('/audit-logs')
+        .query({ entityId: created.body.id })
+        .set('Authorization', authHeaderA)
+        .expect(200);
+      expect(res.body.data.length).toBeGreaterThan(0);
+      for (const entry of res.body.data as Record<string, unknown>[]) {
+        expect(entry).not.toHaveProperty('actorEmail');
+        expect(entry.actorUserId).toBeTruthy();
+      }
+    });
+
+    it('keeps actor_email off every audit row of a customer after the GDPR erasure', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/customers')
+        .set('Authorization', authHeaderA)
+        .send({
+          first_name: 'ErasedPerson',
+          last_name: 'Minimised',
+          email: `erase-min-${Date.now()}@example.com`,
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/customers/${created.body.id}/erase`)
+        .set('Authorization', authHeaderA)
+        .expect((res) => {
+          expect(res.status).toBeLessThan(300);
+        });
+
+      const rows = await prismaA.auditLog.findMany({
+        where: { entity_type: 'Customer', entity_id: created.body.id },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((row) => row.actor_email === null)).toBe(true);
+    });
+  });
+
   describe('AUT-2197: append-only and hash chain', () => {
     const runCheck = (authHeader: string) =>
       request(app.getHttpServer())

@@ -35,9 +35,10 @@ export class AuditLogResponseDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'Email of the actor who performed the mutation',
+    description:
+      'Name of the actor, resolved at read time from actorUserId within the tenant (no email is stored on audit rows)',
   })
-  actorEmail?: string | null;
+  actorName?: string | null;
 
   @ApiPropertyOptional({
     type: String,

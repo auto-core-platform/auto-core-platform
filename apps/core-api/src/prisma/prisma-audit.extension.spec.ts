@@ -27,7 +27,12 @@ import type { VehicleMediaStorage } from '../vehicle-stock/vehicle-media/vehicle
 const TENANT_ID = 'tenant-audit-123';
 
 function runWithContext<T>(
-  userOverrides?: { userId?: string; email?: string; role?: string; tenantId?: string },
+  userOverrides?: {
+    userId?: string;
+    email?: string;
+    role?: string;
+    tenantId?: string;
+  },
   metaOverrides?: {
     requestId?: string;
     traceId?: string;
@@ -38,7 +43,7 @@ function runWithContext<T>(
   },
   fn?: () => T,
 ): T {
-  const callback = fn ?? (() => (undefined as unknown as T));
+  const callback = fn ?? (() => undefined as unknown as T);
   return TenantContextStorage.run(() => {
     TenantContextStorage.setUser({
       userId: userOverrides?.userId ?? 'user-1',
@@ -48,8 +53,7 @@ function runWithContext<T>(
     });
     TenantContextStorage.setRequestMeta({
       requestId: metaOverrides?.requestId ?? 'req-123',
-      traceId:
-        metaOverrides?.traceId ?? '00000000-0000-4000-8000-000000000001',
+      traceId: metaOverrides?.traceId ?? '00000000-0000-4000-8000-000000000001',
       auditCorrelationId: metaOverrides?.auditCorrelationId,
       source: metaOverrides?.source ?? 'API',
       ip: metaOverrides?.ip ?? '127.0.0.1',
@@ -123,13 +127,21 @@ describe('Prisma Audit Extension', () => {
 
       const result = await runWithContext(
         { userId: 'user-1', email: 'user@example.com', role: 'MANAGER' },
-        { requestId: 'req-abc', source: 'API', ip: '192.168.1.1', userAgent: 'Chrome/120' },
+        {
+          requestId: 'req-abc',
+          source: 'API',
+          ip: '192.168.1.1',
+          userAgent: 'Chrome/120',
+        },
         () =>
           applyAuditUpdate.call(
             mockContext,
             mockContext,
             'Customer',
-            { where: { id: 'cust-1' }, data: { name: 'New Customer Name', email: 'new@example.com' } },
+            {
+              where: { id: 'cust-1' },
+              data: { name: 'New Customer Name', email: 'new@example.com' },
+            },
             queryFn,
           ),
       );
@@ -141,6 +153,11 @@ describe('Prisma Audit Extension', () => {
       });
 
       expect(mockAuditLogCreate).toHaveBeenCalledTimes(1);
+      const written = (
+        mockAuditLogCreate.mock.calls[0] as [{ data: Record<string, unknown> }]
+      )[0].data;
+      expect(written.actor_user_id).toBe('user-1');
+      expect(written).not.toHaveProperty('actor_email');
       expect(mockAuditLogCreate).toHaveBeenCalledWith({
         data: {
           tenant_id: TENANT_ID,
@@ -149,7 +166,6 @@ describe('Prisma Audit Extension', () => {
           entity_label: 'Hans Huber',
           action: 'UPDATE',
           actor_user_id: 'user-1',
-          actor_email: 'user@example.com',
           actor_role: 'MANAGER',
           actor_type: 'USER',
           request_id: 'req-abc',
@@ -217,7 +233,10 @@ describe('Prisma Audit Extension', () => {
           mockContext,
           mockContext,
           'Vendor',
-          { where: { id: 'vend-1' }, data: { name: 'Vendor A Updated', apiKey: 'secret-key-2' } },
+          {
+            where: { id: 'vend-1' },
+            data: { name: 'Vendor A Updated', apiKey: 'secret-key-2' },
+          },
           queryFn,
         ),
       );
@@ -355,7 +374,9 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('bypasses non-audited models without calling auditLog.create', async () => {
-      const queryFn = jest.fn().mockResolvedValue({ id: 'tenant-1', name: 'New Tenant' });
+      const queryFn = jest
+        .fn()
+        .mockResolvedValue({ id: 'tenant-1', name: 'New Tenant' });
 
       const result = await runWithContext(undefined, undefined, () =>
         applyAuditUpdate.call(
@@ -408,7 +429,9 @@ describe('Prisma Audit Extension', () => {
 
     it('does not write AuditLog when business mutation query throws', async () => {
       mockModelFindFirst.mockResolvedValue({ id: 'cust-1', name: 'Customer' });
-      const queryFn = jest.fn().mockRejectedValue(new Error('DB update failed'));
+      const queryFn = jest
+        .fn()
+        .mockRejectedValue(new Error('DB update failed'));
 
       await expect(
         runWithContext(undefined, undefined, () =>
@@ -463,7 +486,6 @@ describe('Prisma Audit Extension', () => {
           entity_label: null,
           action: 'DELETE',
           actor_user_id: 'user-2',
-          actor_email: 'admin@acme.com',
           actor_role: 'ADMIN',
           actor_type: 'USER',
           request_id: 'req-del-1',
@@ -625,7 +647,6 @@ describe('Prisma Audit Extension', () => {
             entity_label: null,
             action: 'UPDATE',
             actor_user_id: 'user-1',
-            actor_email: 'user@example.com',
             actor_role: 'MANAGER',
             actor_type: 'USER',
             request_id: 'req-guard-1',
@@ -685,7 +706,6 @@ describe('Prisma Audit Extension', () => {
             entity_label: null,
             action: 'UPDATE',
             actor_user_id: 'user-1',
-            actor_email: 'admin@example.com',
             actor_role: 'ADMIN',
             actor_type: 'USER',
             request_id: 'req-123',
@@ -707,7 +727,6 @@ describe('Prisma Audit Extension', () => {
             entity_label: null,
             action: 'UPDATE',
             actor_user_id: 'user-1',
-            actor_email: 'admin@example.com',
             actor_role: 'ADMIN',
             actor_type: 'USER',
             request_id: 'req-123',
@@ -1018,9 +1037,7 @@ describe('Prisma Audit Extension', () => {
         .fn()
         .mockResolvedValueOnce([beforeRow])
         .mockResolvedValueOnce([afterRow]);
-      const txAuditLogCreateMany = jest
-        .fn()
-        .mockResolvedValue({ count: 1 });
+      const txAuditLogCreateMany = jest.fn().mockResolvedValue({ count: 1 });
       const txClient = {
         vehicle: { findFirst: jest.fn(), findMany: txFindMany },
         auditLog: { createMany: txAuditLogCreateMany },
@@ -1296,7 +1313,6 @@ describe('Prisma Audit Extension', () => {
             entity_label: null,
             action: 'DELETE',
             actor_user_id: 'user-del',
-            actor_email: 'del@acme.com',
             actor_role: 'ADMIN',
             actor_type: 'USER',
             request_id: 'req-del-many',
@@ -1316,7 +1332,6 @@ describe('Prisma Audit Extension', () => {
             entity_label: null,
             action: 'DELETE',
             actor_user_id: 'user-del',
-            actor_email: 'del@acme.com',
             actor_role: 'ADMIN',
             actor_type: 'USER',
             request_id: 'req-del-many',
@@ -1640,7 +1655,11 @@ describe('Prisma Audit Extension', () => {
     });
 
     it('records create in dry-run collector when upsert creates a new row', async () => {
-      const createdRow = { id: 'brand-dry-1', tenant_id: TENANT_ID, name: 'BMW' };
+      const createdRow = {
+        id: 'brand-dry-1',
+        tenant_id: TENANT_ID,
+        name: 'BMW',
+      };
       const collector = new DryRunChangeCollector();
       const contextWithBrand = {
         ...mockContext,
@@ -1708,7 +1727,14 @@ describe('Prisma Audit Extension', () => {
     it.each([
       ['update', { where: { id: 'cust-1' }, data: { name: 'After' } }],
       ['delete', { where: { id: 'cust-1' } }],
-      ['upsert', { where: { id: 'cust-1' }, update: { name: 'After' }, create: { name: 'After' } }],
+      [
+        'upsert',
+        {
+          where: { id: 'cust-1' },
+          update: { name: 'After' },
+          create: { name: 'After' },
+        },
+      ],
       ['updateMany', { where: { id: 'cust-1' }, data: { name: 'After' } }],
       ['deleteMany', { where: { id: 'cust-1' } }],
     ] as const)(
@@ -1750,21 +1776,27 @@ describe('Prisma Audit Extension', () => {
         const txClient = {
           customer: txCustomerDelegate,
           auditLog: {
-            create: jest.fn().mockRejectedValue(new Error('audit insert failed')),
-            createMany: jest.fn().mockRejectedValue(new Error('audit insert failed')),
+            create: jest
+              .fn()
+              .mockRejectedValue(new Error('audit insert failed')),
+            createMany: jest
+              .fn()
+              .mockRejectedValue(new Error('audit insert failed')),
           },
         };
 
-        const txFn = jest.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) => {
-          try {
-            const res = await cb(txClient);
-            committedWrites.push(...txStagedWrites);
-            return res;
-          } catch (err) {
-            txStagedWrites.length = 0;
-            throw err;
-          }
-        });
+        const txFn = jest.fn(
+          async (cb: (tx: typeof txClient) => Promise<unknown>) => {
+            try {
+              const res = await cb(txClient);
+              committedWrites.push(...txStagedWrites);
+              return res;
+            } catch (err) {
+              txStagedWrites.length = 0;
+              throw err;
+            }
+          },
+        );
 
         const outerCtx = {
           ...mockContext,
@@ -1776,8 +1808,12 @@ describe('Prisma Audit Extension', () => {
               .mockResolvedValueOnce([afterRow]),
           },
           auditLog: {
-            create: jest.fn().mockRejectedValue(new Error('audit insert failed')),
-            createMany: jest.fn().mockRejectedValue(new Error('audit insert failed')),
+            create: jest
+              .fn()
+              .mockRejectedValue(new Error('audit insert failed')),
+            createMany: jest
+              .fn()
+              .mockRejectedValue(new Error('audit insert failed')),
           },
           $transaction: txFn,
         };
@@ -1805,7 +1841,14 @@ describe('Prisma Audit Extension', () => {
     it.each([
       ['update', { where: { id: 'cust-1' }, data: { name: 'After' } }],
       ['delete', { where: { id: 'cust-1' } }],
-      ['upsert', { where: { id: 'cust-1' }, update: { name: 'After' }, create: { name: 'After' } }],
+      [
+        'upsert',
+        {
+          where: { id: 'cust-1' },
+          update: { name: 'After' },
+          create: { name: 'After' },
+        },
+      ],
       ['updateMany', { where: { id: 'cust-1' }, data: { name: 'After' } }],
       ['deleteMany', { where: { id: 'cust-1' } }],
     ] as const)(
@@ -1877,24 +1920,26 @@ describe('Prisma Audit Extension', () => {
           updateMany: jest.fn().mockResolvedValue({ count: totalRows }),
         },
         auditLog: {
-          createMany: jest.fn().mockImplementation(async (args: { data: unknown[] }) => {
-            inFlightCreateMany += 1;
-            maxConcurrentCreateMany = Math.max(
-              maxConcurrentCreateMany,
-              inFlightCreateMany,
-            );
-            chunkSizes.push(args.data.length);
-            await Promise.resolve();
-            inFlightCreateMany -= 1;
-            return { count: args.data.length };
-          }),
+          createMany: jest
+            .fn()
+            .mockImplementation(async (args: { data: unknown[] }) => {
+              inFlightCreateMany += 1;
+              maxConcurrentCreateMany = Math.max(
+                maxConcurrentCreateMany,
+                inFlightCreateMany,
+              );
+              chunkSizes.push(args.data.length);
+              await Promise.resolve();
+              inFlightCreateMany -= 1;
+              return { count: args.data.length };
+            }),
         },
       };
 
       const outerCtx = {
         ...mockContext,
-        $transaction: jest.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) =>
-          cb(txClient),
+        $transaction: jest.fn(
+          async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
         ),
       };
       const { invokeOp } = createAuditTestClient(outerCtx);
@@ -1962,7 +2007,8 @@ describe('Prisma Audit Extension', () => {
           },
           auditLog: {
             create: jest.fn().mockImplementation(async () => {
-              emittedBeforeAuditInsert = emitEntityUpdated.mock.calls.length > 0;
+              emittedBeforeAuditInsert =
+                emitEntityUpdated.mock.calls.length > 0;
               if (shouldFailAudit) {
                 throw new Error('audit insert failed');
               }
@@ -1973,8 +2019,9 @@ describe('Prisma Audit Extension', () => {
 
         return {
           ...mockContext,
-          $transaction: jest.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) =>
-            cb(txClient),
+          $transaction: jest.fn(
+            async (cb: (tx: typeof txClient) => Promise<unknown>) =>
+              cb(txClient),
           ),
         };
       };
@@ -2026,7 +2073,11 @@ describe('Prisma Audit Extension', () => {
       registerVehicleMediaPurgeStorage(storage);
 
       try {
-        const beforeVehicle = { id: 'veh-1', tenant_id: TENANT_ID, vin: 'VIN123' };
+        const beforeVehicle = {
+          id: 'veh-1',
+          tenant_id: TENANT_ID,
+          vin: 'VIN123',
+        };
         let purgedBeforeAuditInsert = false;
 
         const makeClient = (shouldFailAudit: boolean) => {
@@ -2054,8 +2105,9 @@ describe('Prisma Audit Extension', () => {
 
           return {
             ...mockContext,
-            $transaction: jest.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) =>
-              cb(txClient),
+            $transaction: jest.fn(
+              async (cb: (tx: typeof txClient) => Promise<unknown>) =>
+                cb(txClient),
             ),
           };
         };
@@ -2090,7 +2142,9 @@ describe('Prisma Audit Extension', () => {
           vehicleId: 'veh-1',
         });
       } finally {
-        registerVehicleMediaPurgeStorage(previousStorage as VehicleMediaStorage);
+        registerVehicleMediaPurgeStorage(
+          previousStorage as VehicleMediaStorage,
+        );
       }
     });
 
@@ -2103,7 +2157,10 @@ describe('Prisma Audit Extension', () => {
       [
         'updateMany',
         applyAuditUpdateMany,
-        { where: { id: 'other-tenant-cust' }, data: { tenant_id: 'other-tenant' } },
+        {
+          where: { id: 'other-tenant-cust' },
+          data: { tenant_id: 'other-tenant' },
+        },
       ],
     ] as const)(
       'propagates cross-tenant %s rejection from the extended tx client without writing an audit log',
@@ -2130,14 +2187,21 @@ describe('Prisma Audit Extension', () => {
 
         const extendedClient = {
           ...mockContext,
-          $transaction: jest.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) =>
-            cb(txClient),
+          $transaction: jest.fn(
+            async (cb: (tx: typeof txClient) => Promise<unknown>) =>
+              cb(txClient),
           ),
         };
 
         await expect(
           runWithContext(undefined, undefined, () =>
-            handler.call(extendedClient, extendedClient, 'Customer', args, jest.fn()),
+            handler.call(
+              extendedClient,
+              extendedClient,
+              'Customer',
+              args,
+              jest.fn(),
+            ),
           ),
         ).rejects.toThrow(NotFoundException);
 
@@ -2146,7 +2210,6 @@ describe('Prisma Audit Extension', () => {
       },
     );
   });
-
 
   describe('createAuditExtension', () => {
     it('defines prisma extension', () => {
@@ -2167,19 +2230,35 @@ describe('Prisma Audit Extension', () => {
         auditLog: { create: txAuditCreate },
       };
 
-      const capturedHooks: Record<string, Record<string, (p: any) => Promise<unknown>>> = {};
+      const capturedHooks: Record<
+        string,
+        Record<string, (p: any) => Promise<unknown>>
+      > = {};
       interface FakeExtendedClient {
         $transaction: jest.Mock;
-        $extends: jest.Mock<FakeExtendedClient, [ { query: { $allModels: Record<string, (p: any) => Promise<unknown>> } } ]>;
+        $extends: jest.Mock<
+          FakeExtendedClient,
+          [
+            {
+              query: {
+                $allModels: Record<string, (p: any) => Promise<unknown>>;
+              };
+            },
+          ]
+        >;
       }
       const fakeExtendedClient: FakeExtendedClient = {
-        $transaction: jest.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) =>
-          cb(txClient),
+        $transaction: jest.fn(
+          async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient),
         ),
-        $extends: jest.fn((def: { query: { $allModels: Record<string, (p: any) => Promise<unknown>> } }): FakeExtendedClient => {
-          capturedHooks.$allModels = def.query.$allModels;
-          return fakeExtendedClient;
-        }),
+        $extends: jest.fn(
+          (def: {
+            query: { $allModels: Record<string, (p: any) => Promise<unknown>> };
+          }): FakeExtendedClient => {
+            capturedHooks.$allModels = def.query.$allModels;
+            return fakeExtendedClient;
+          },
+        ),
       };
 
       const extFactory = createAuditExtension() as unknown as (
@@ -2188,14 +2267,11 @@ describe('Prisma Audit Extension', () => {
       extFactory(fakeExtendedClient);
 
       await runWithContext(undefined, undefined, () =>
-        capturedHooks.$allModels.update.call(
-          fakeExtendedClient,
-          {
-            model: 'Customer',
-            args: { where: { id: 'cust-1' }, data: { name: 'After' } },
-            query: jest.fn(),
-          },
-        ),
+        capturedHooks.$allModels.update.call(fakeExtendedClient, {
+          model: 'Customer',
+          args: { where: { id: 'cust-1' }, data: { name: 'After' } },
+          query: jest.fn(),
+        }),
       );
 
       expect(fakeExtendedClient.$transaction).toHaveBeenCalledTimes(1);
