@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import {
   ApiBadGatewayResponse,
   ApiOkResponse,
@@ -6,7 +6,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import { DemoAgentSessionResponseDto } from './dto/demo-agent-session.dto.js';
+import {
+  DemoAgentDemoIdsDto,
+  DemoAgentSessionResponseDto,
+} from './dto/demo-agent-session.dto.js';
 import { DemoAgentService } from './demo-agent.service.js';
 
 @ApiTags('demo-agent')
@@ -26,5 +29,11 @@ export class DemoAgentController {
   })
   createSession(): Promise<DemoAgentSessionResponseDto> {
     return this.demoAgentService.createSession();
+  }
+
+  @Get('demo-ids')
+  @ApiOkResponse({ type: DemoAgentDemoIdsDto })
+  getDemoIds(): Promise<DemoAgentDemoIdsDto> {
+    return this.demoAgentService.getDemoIds();
   }
 }

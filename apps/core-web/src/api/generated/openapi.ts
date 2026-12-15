@@ -7780,6 +7780,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo-agent/demo-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DemoAgentController_getDemoIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/catalog-providers": {
         parameters: {
             query?: never;
@@ -19993,6 +20009,13 @@ export interface components {
             vehicleStockId: string | null;
             /** @description Plate of the demo workshop order vehicle (or another tenant customer vehicle) for the intake search. */
             demoLicensePlate: string | null;
+            /** @description Public online booking slug of the tenant (/book/<slug>), null when online booking is off. */
+            bookingSlug: string | null;
+            /**
+             * Format: uuid
+             * @description Newest workshop order created from an accepted online booking request.
+             */
+            latestBookingOrderId: string | null;
         };
         DemoAgentSessionResponseDto: {
             /** @description Short-lived ElevenLabs WebRTC conversation token. */
@@ -37709,6 +37732,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    DemoAgentController_getDemoIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoAgentDemoIdsDto"];
+                };
             };
         };
     };

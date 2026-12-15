@@ -735,6 +735,12 @@
       "notConfigured": "Der Demo-Agent ist auf dem Server nicht eingerichtet.",
       "session": "Die Demo konnte nicht gestartet werden.",
       "connection": "Die Verbindung zum Demo-Agenten wurde unterbrochen."
+    },
+    "bookingQr": {
+      "title": "Bucht euch einen Termin",
+      "close": "QR-Code schließen",
+      "alt": "QR-Code zur Online-Buchung",
+      "code": "Bestätigungscode für die Demo: {{code}}"
     }
   }
 }

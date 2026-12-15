@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/api/api-error'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
-import { createDemoAgentSession } from './demo-agent-api'
+import { createDemoAgentSession, fetchDemoAgentIds } from './demo-agent-api'
+import { DemoAgentBookingQr } from './DemoAgentBookingQr'
 import { createTourHighlighter } from './demo-agent-highlight'
 import { isDemoAgentHiddenPath } from './demo-agent-routes'
 import { createDemoAgentClientTools, createDemoAgentSessionBridge } from './demo-agent-tools'
@@ -15,7 +16,7 @@ import { createDemoAgentClientTools, createDemoAgentSessionBridge } from './demo
 /** Spoken by the agent, so it stays in German whatever the UI language is. */
 const FIRST_MESSAGES = {
   guided:
-    'Hallo zusammen! Ich führe euch in den nächsten fünf Minuten live durch die Auto Core Platform – von der Fahrzeugannahme über Werkstatt, Teilelager und Fahrzeughandel bis zur KI-Freigabe. Ihr könnt mich jederzeit unterbrechen, wenn ihr Fragen habt. Sollen wir direkt bei der Fahrzeugannahme starten?',
+    'Hallo zusammen! Heute spielen wir einen echten Werkstattauftrag live durch – und zwar mit euren eigenen Terminen. Holt kurz eure Handys raus: Ich zeige euch gleich einen QR-Code, über den ihr euch einen Termin buchen könnt. Bereit?',
   qa: 'Hallo zusammen! Ich bin euer Guide für die Auto Core Platform. Stellt mir einfach direkt eure Fragen – ich springe dabei auch live in die passenden Bereiche der App.',
 } as const
 
@@ -33,6 +34,7 @@ function DemoAgentPanel() {
   const [micMuted, setMicMuted] = React.useState(false)
   const [starting, setStarting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [bookingQrUrl, setBookingQrUrl] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     bridge.setNavigate((path) => {
@@ -47,6 +49,20 @@ function DemoAgentPanel() {
         getDemoIds: bridge.getDemoIds,
         navigate: bridge.navigate,
         currentRoute,
+        setBookingQrUrl,
+        refreshDemoIds: async () => {
+          const ids = await fetchDemoAgentIds()
+          // Once a booking was accepted during the demo, its order is the one the agent plays through.
+          const next = {
+            ...ids,
+            workshopOrderId: ids.latestBookingOrderId ?? ids.workshopOrderId,
+          }
+          bridge.setDemoIds(next)
+          return next
+        },
+        openInNewTab: (path) => {
+          window.open(path, '_blank', 'noopener')
+        },
       }),
     [bridge, highlighter],
   )
@@ -56,6 +72,7 @@ function DemoAgentPanel() {
     micMuted,
     onDisconnect: (details) => {
       highlighter.clear()
+      setBookingQrUrl(null)
       setMicMuted(false)
       if (details.reason === 'error') {
         setError(t('demoAgent.errors.connection'))
@@ -73,7 +90,9 @@ function DemoAgentPanel() {
     setStarting(true)
     try {
       try {
-        const probe = await navigator.mediaDevices.getUserMedia({ audio: true })
+        const probe = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        })
         // The SDK opens its own stream; the probe only asks for permission up front.
         probe.getTracks().forEach((track) => track.stop())
       } catch {
@@ -101,6 +120,7 @@ function DemoAgentPanel() {
 
   const end = () => {
     highlighter.clear()
+    setBookingQrUrl(null)
     conversation.endSession()
     setMicMuted(false)
   }
@@ -109,89 +129,92 @@ function DemoAgentPanel() {
   const busy = starting || conversation.status === 'connecting'
 
   return (
-    <div
-      className="fixed right-5 bottom-[calc(var(--phone-nav-h,0px)+1.25rem)] z-50 flex max-w-[calc(100vw-2.5rem)] flex-col items-end gap-2 print:hidden"
-      data-testid="demo-agent-widget"
-    >
-      {error ? (
-        <div
-          role="alert"
-          className="flex max-w-sm items-start gap-2 rounded-md border border-destructive/50 bg-background py-2 pr-1 pl-3 text-sm text-destructive shadow-md"
-        >
-          <span className="pt-1.5">{error}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={t('demoAgent.dismissError')}
-            onClick={() => setError(null)}
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
-
+    <>
+      {bookingQrUrl ? <DemoAgentBookingQr url={bookingQrUrl} onClose={() => setBookingQrUrl(null)} /> : null}
       <div
-        role="group"
-        aria-label={t('demoAgent.label')}
-        className="flex items-center gap-1.5 rounded-full border bg-background/95 p-1.5 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80"
+        className="fixed right-5 bottom-[calc(var(--phone-nav-h,0px)+1.25rem)] z-50 flex max-w-[calc(100vw-2.5rem)] flex-col items-end gap-2 print:hidden"
+        data-testid="demo-agent-widget"
       >
-        {connected ? (
-          <>
-            <span className="flex items-center gap-2 px-2 text-sm text-muted-foreground" aria-live="polite">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'size-2 rounded-full',
-                  conversation.isSpeaking ? 'animate-pulse bg-primary' : 'bg-muted-foreground',
-                )}
-              />
-              {conversation.isSpeaking ? t('demoAgent.speaking') : t('demoAgent.listening')}
-            </span>
+        {error ? (
+          <div
+            role="alert"
+            className="flex max-w-sm items-start gap-2 rounded-md border border-destructive/50 bg-background py-2 pr-1 pl-3 text-sm text-destructive shadow-md"
+          >
+            <span className="pt-1.5">{error}</span>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 rounded-full"
-              aria-pressed={micMuted}
-              aria-label={micMuted ? t('demoAgent.unmute') : t('demoAgent.mute')}
-              onClick={() => setMicMuted((muted) => !muted)}
+              className="size-8"
+              aria-label={t('demoAgent.dismissError')}
+              onClick={() => setError(null)}
             >
-              {micMuted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+              <X aria-hidden="true" />
             </Button>
-            <Button type="button" variant="destructive" size="sm" className="rounded-full" onClick={end}>
-              <PhoneOff aria-hidden="true" />
-              {t('demoAgent.end')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              type="button"
-              size="sm"
-              className="rounded-full"
-              disabled={busy}
-              onClick={() => void start('guided')}
-            >
-              <Sparkles aria-hidden="true" />
-              {busy ? t('demoAgent.connecting') : t('demoAgent.startGuided')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              disabled={busy}
-              onClick={() => void start('qa')}
-            >
-              <MessageCircleQuestionMark aria-hidden="true" />
-              {t('demoAgent.startQa')}
-            </Button>
-          </>
-        )}
+          </div>
+        ) : null}
+
+        <div
+          role="group"
+          aria-label={t('demoAgent.label')}
+          className="flex items-center gap-1.5 rounded-full border bg-background/95 p-1.5 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80"
+        >
+          {connected ? (
+            <>
+              <span className="flex items-center gap-2 px-2 text-sm text-muted-foreground" aria-live="polite">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-2 rounded-full',
+                    conversation.isSpeaking ? 'animate-pulse bg-primary' : 'bg-muted-foreground',
+                  )}
+                />
+                {conversation.isSpeaking ? t('demoAgent.speaking') : t('demoAgent.listening')}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 rounded-full"
+                aria-pressed={micMuted}
+                aria-label={micMuted ? t('demoAgent.unmute') : t('demoAgent.mute')}
+                onClick={() => setMicMuted((muted) => !muted)}
+              >
+                {micMuted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+              </Button>
+              <Button type="button" variant="destructive" size="sm" className="rounded-full" onClick={end}>
+                <PhoneOff aria-hidden="true" />
+                {t('demoAgent.end')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="rounded-full"
+                disabled={busy}
+                onClick={() => void start('guided')}
+              >
+                <Sparkles aria-hidden="true" />
+                {busy ? t('demoAgent.connecting') : t('demoAgent.startGuided')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                disabled={busy}
+                onClick={() => void start('qa')}
+              >
+                <MessageCircleQuestionMark aria-hidden="true" />
+                {t('demoAgent.startQa')}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 

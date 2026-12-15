@@ -1,17 +1,24 @@
 import { collectVisibleTourIds, waitForTourElement, type TourHighlighter } from './demo-agent-highlight'
 import { clickTourAnchor, fillTourAnchor } from './demo-agent-interact'
-import { DEMO_TOUR_STATIONS, resolveDemoRoute, type DemoIds } from './demo-agent-routes'
+import { demoBookingUrl, DEMO_OTP_CODE } from './demo-agent-booking'
+import { DEMO_TOUR_STATIONS, opensInMechanicTab, resolveDemoRoute, type DemoIds } from './demo-agent-routes'
 
 const NAVIGATION_SETTLE_MS = 150
 const CLICK_SETTLE_MS = 300
 const FILL_SETTLE_MS = 400
 const INTERACTION_WAIT_MS = 3000
+const READ_TEXT_MAX_CHARS = 1500
 
 type ToolDeps = {
   highlighter: TourHighlighter
   getDemoIds: () => DemoIds | null
   navigate: (path: string) => void
   currentRoute: () => string
+  /** Shows the booking QR overlay for this URL, or hides it with null. */
+  setBookingQrUrl: (url: string | null) => void
+  /** Loads fresh demo ids from the API (e.g. after a booking was accepted). */
+  refreshDemoIds: () => Promise<DemoIds>
+  openInNewTab: (path: string) => void
 }
 
 function readString(parameters: Record<string, unknown>, key: string): string {
@@ -27,7 +34,15 @@ const visibleTourIdsText = () => collectVisibleTourIds().join(', ') || 'none'
  * The client tools of the ElevenLabs demo agent. Results are plain text for the agent;
  * a tool never throws, so a failed step does not end the conversation.
  */
-export function createDemoAgentClientTools({ highlighter, getDemoIds, navigate, currentRoute }: ToolDeps) {
+export function createDemoAgentClientTools({
+  highlighter,
+  getDemoIds,
+  navigate,
+  currentRoute,
+  setBookingQrUrl,
+  refreshDemoIds,
+  openInNewTab,
+}: ToolDeps) {
   return {
     navigateTo: async (parameters: Record<string, unknown>): Promise<string> => {
       const requested = readString(parameters, 'route')
@@ -36,6 +51,10 @@ export function createDemoAgentClientTools({ highlighter, getDemoIds, navigate, 
         return `Navigation failed: ${resolved.reason} Current route: ${currentRoute()}.`
       }
       highlighter.clear()
+      if (opensInMechanicTab(resolved.path)) {
+        openInNewTab(resolved.path)
+        return `Opened the mechanic tablet view ${resolved.path} in a new browser tab. Its elements cannot be highlighted from here; describe it while the presenter shows that tab.`
+      }
       navigate(resolved.path)
       await wait(NAVIGATION_SETTLE_MS)
       return resolved.usedFallback
@@ -88,6 +107,46 @@ export function createDemoAgentClientTools({ highlighter, getDemoIds, navigate, 
       if (refusal) return `Could not fill ${targetId}: ${refusal}.`
       await wait(FILL_SETTLE_MS)
       return `Typed "${value}" into ${targetId}. Visible tour ids now: ${visibleTourIdsText()}.`
+    },
+
+    readElementText: async (parameters: Record<string, unknown>): Promise<string> => {
+      const targetId = readString(parameters, 'targetId')
+      if (!targetId) return 'No targetId was given. Call getCurrentContext to see the visible tour ids.'
+      const anchor = await waitForTourElement(targetId, INTERACTION_WAIT_MS)
+      if (!anchor) {
+        return `Element data-tour="${targetId}" was not found on route ${currentRoute()}. Visible tour ids: ${visibleTourIdsText()}.`
+      }
+      const text = (anchor instanceof HTMLElement ? anchor.innerText : (anchor.textContent ?? ''))
+        .replace(/\s+/g, ' ')
+        .trim()
+      return text ? text.slice(0, READ_TEXT_MAX_CHARS) : `${targetId} shows no text.`
+    },
+
+    showBookingQr: (): string => {
+      const slug = getDemoIds()?.bookingSlug
+      if (!slug) {
+        return 'Online booking is not enabled for this tenant, so there is no booking page to show.'
+      }
+      const url = demoBookingUrl(slug)
+      highlighter.clear()
+      setBookingQrUrl(url)
+      return `The QR code for ${url} is shown full screen. Colleagues confirm their booking with the code ${DEMO_OTP_CODE}.`
+    },
+
+    hideBookingQr: (): string => {
+      setBookingQrUrl(null)
+      return 'QR code hidden.'
+    },
+
+    refreshDemoData: async (): Promise<string> => {
+      try {
+        const ids = await refreshDemoIds()
+        return ids.latestBookingOrderId
+          ? `Demo data refreshed. :demo order routes now use the order from the newest accepted booking (${ids.latestBookingOrderId}).`
+          : 'Demo data refreshed. No order from an accepted online booking exists yet.'
+      } catch {
+        return 'Demo data could not be refreshed. The previous ids stay in use.'
+      }
     },
 
     clearHighlight: (): string => {

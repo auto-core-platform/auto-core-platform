@@ -50,9 +50,11 @@ import {
   normalizePlate,
 } from './online-booking-normalize.js';
 import {
+  DEMO_OTP_CODE,
   OnlineBookingOtpDelivery,
   generateOtpCode,
   hashOtpCode,
+  isDemoOtpEnabled,
   otpMatches,
 } from './online-booking-otp.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
@@ -470,7 +472,8 @@ export class OnlineBookingRequestService {
         message: 'The code has expired.',
       });
     }
-    if (!otpMatches(request.id, code, request.otp_hash)) {
+    const demoCode = isDemoOtpEnabled() && code === DEMO_OTP_CODE;
+    if (!demoCode && !otpMatches(request.id, code, request.otp_hash)) {
       throw new BadRequestException({
         code: ONLINE_BOOKING_OTP_INVALID_CODE,
         message: 'The code is not correct.',

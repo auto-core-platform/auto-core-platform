@@ -160,6 +160,7 @@ function SelectionForm({
         </Button>
         <Button
           className="max-md:min-h-11"
+          data-tour="booking-accept-confirm"
           disabled={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
           onClick={() => onConfirm(buildAcceptPayload(selection))}
         >

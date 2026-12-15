@@ -20,6 +20,7 @@ describe('DemoAgentService', () => {
   const invoiceFindFirst = jest.fn<FindFirst>();
   const purchaseOrderFindFirst = jest.fn<FindFirst>();
   const vehicleFindFirst = jest.fn<FindFirst>();
+  const bookingSettingsFindFirst = jest.fn<FindFirst>();
   const fetchMock = jest.fn<typeof fetch>();
 
   const prisma = {
@@ -27,6 +28,7 @@ describe('DemoAgentService', () => {
     invoice: { findFirst: invoiceFindFirst },
     purchaseOrder: { findFirst: purchaseOrderFindFirst },
     vehicle: { findFirst: vehicleFindFirst },
+    workshopOnlineBookingSettings: { findFirst: bookingSettingsFindFirst },
   } as unknown as PrismaService;
 
   const tenantContext = {
@@ -52,6 +54,9 @@ describe('DemoAgentService', () => {
     invoiceFindFirst.mockResolvedValue({ id: 'inv-1' });
     purchaseOrderFindFirst.mockResolvedValue({ id: 'po-1' });
     vehicleFindFirst.mockResolvedValue({ id: 'veh-1' });
+    bookingSettingsFindFirst.mockResolvedValue({
+      public_slug: 'demo-werkstatt',
+    });
   });
 
   afterAll(() => {
@@ -70,6 +75,8 @@ describe('DemoAgentService', () => {
         purchaseOrderId: 'po-1',
         vehicleStockId: 'veh-1',
         demoLicensePlate: 'W-123AB',
+        bookingSlug: 'demo-werkstatt',
+        latestBookingOrderId: 'wo-1',
       },
     });
 
@@ -127,6 +134,7 @@ describe('DemoAgentService', () => {
     invoiceFindFirst.mockResolvedValue(null);
     purchaseOrderFindFirst.mockRejectedValue(new Error('db down'));
     vehicleFindFirst.mockResolvedValue(null);
+    bookingSettingsFindFirst.mockResolvedValue(null);
 
     const session = await service.createSession();
 
@@ -136,7 +144,24 @@ describe('DemoAgentService', () => {
       purchaseOrderId: null,
       vehicleStockId: null,
       demoLicensePlate: null,
+      bookingSlug: null,
+      latestBookingOrderId: null,
     });
+  });
+
+  it('refreshes demo ids without asking ElevenLabs for a token', async () => {
+    const ids = await service.getDemoIds();
+
+    expect(ids.bookingSlug).toBe('demo-werkstatt');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(workshopOrderFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: tenantId,
+          online_booking_request_id: { not: null },
+        },
+      }),
+    );
   });
 
   it('throws a bad gateway error when ElevenLabs refuses the token', async () => {

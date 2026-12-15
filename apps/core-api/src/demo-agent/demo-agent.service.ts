@@ -104,20 +104,35 @@ export class DemoAgentService {
     };
   }
 
+  /** Fresh demo ids, e.g. after the agent accepted a booking request during the demo. */
+  async getDemoIds(): Promise<DemoAgentDemoIdsDto> {
+    return this.findDemoIds(await this.tenantContext.getTenantId());
+  }
+
   private async findDemoIds(tenantId: string): Promise<DemoAgentDemoIdsDto> {
-    const [workshopOrder, invoiceId, purchaseOrderId, vehicleStockId] =
-      await Promise.all([
-        this.safeLookup('workshopOrderId', () =>
-          this.findWorkshopOrder(tenantId),
-        ),
-        this.safeLookup('invoiceId', () => this.findInvoiceId(tenantId)),
-        this.safeLookup('purchaseOrderId', () =>
-          this.findPurchaseOrderId(tenantId),
-        ),
-        this.safeLookup('vehicleStockId', () =>
-          this.findVehicleStockId(tenantId),
-        ),
-      ]);
+    const [
+      workshopOrder,
+      invoiceId,
+      purchaseOrderId,
+      vehicleStockId,
+      bookingSlug,
+      latestBookingOrderId,
+    ] = await Promise.all([
+      this.safeLookup('workshopOrderId', () =>
+        this.findWorkshopOrder(tenantId),
+      ),
+      this.safeLookup('invoiceId', () => this.findInvoiceId(tenantId)),
+      this.safeLookup('purchaseOrderId', () =>
+        this.findPurchaseOrderId(tenantId),
+      ),
+      this.safeLookup('vehicleStockId', () =>
+        this.findVehicleStockId(tenantId),
+      ),
+      this.safeLookup('bookingSlug', () => this.findBookingSlug(tenantId)),
+      this.safeLookup('latestBookingOrderId', () =>
+        this.findLatestBookingOrderId(tenantId),
+      ),
+    ]);
     const demoLicensePlate =
       workshopOrder?.plate ??
       (await this.safeLookup('demoLicensePlate', () =>
@@ -129,6 +144,8 @@ export class DemoAgentService {
       purchaseOrderId,
       vehicleStockId,
       demoLicensePlate,
+      bookingSlug,
+      latestBookingOrderId,
     };
   }
 
@@ -203,6 +220,30 @@ export class DemoAgentService {
       select: { id: true },
     });
     return latest?.id ?? null;
+  }
+
+  private async findBookingSlug(tenantId: string): Promise<string | null> {
+    const settings = await this.prisma.workshopOnlineBookingSettings.findFirst({
+      where: {
+        tenant_id: tenantId,
+        tenant: { online_booking_enabled: true },
+        site: { is_active: true },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { public_slug: true },
+    });
+    return settings?.public_slug ?? null;
+  }
+
+  private async findLatestBookingOrderId(
+    tenantId: string,
+  ): Promise<string | null> {
+    const order = await this.prisma.workshopOrder.findFirst({
+      where: { tenant_id: tenantId, online_booking_request_id: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    return order?.id ?? null;
   }
 
   private async findCustomerVehiclePlate(

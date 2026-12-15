@@ -735,6 +735,12 @@
       "notConfigured": "The demo agent is not set up on the server.",
       "session": "The demo could not be started.",
       "connection": "The connection to the demo agent was lost."
+    },
+    "bookingQr": {
+      "title": "Book an appointment",
+      "close": "Close QR code",
+      "alt": "QR code for online booking",
+      "code": "Confirmation code for the demo: {{code}}"
     }
   }
 }

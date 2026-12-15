@@ -1,4 +1,5 @@
 import { isKnownAppPath, LOGIN_PATH } from '@/lib/app-route-paths'
+import { isMechanicPath } from '@/lib/shell-paths'
 import { isPublicApprovalPath } from '@/lib/public-approval-path'
 import { isPublicBookingPath } from '@/lib/public-booking-path'
 
@@ -9,21 +10,45 @@ export type DemoIds = {
   vehicleStockId: string | null
   /** Plate of an existing vehicle the agent can type into the intake search. */
   demoLicensePlate: string | null
+  /** Public online booking slug (/book/<slug>) for the QR code. */
+  bookingSlug: string | null
+  /** Newest order created from an accepted online booking request. */
+  latestBookingOrderId: string | null
 }
 
 type DemoRoute = {
   template: string
-  idKey: Exclude<keyof DemoIds, 'demoLicensePlate'>
+  idKey: 'workshopOrderId' | 'invoiceId' | 'purchaseOrderId' | 'vehicleStockId'
   fallback: string
 }
 
 /** Placeholder routes the agent may use. The most specific template comes first. */
 const DEMO_ROUTES: readonly DemoRoute[] = [
-  { template: '/workshop/orders/:demo/check-in', idKey: 'workshopOrderId', fallback: '/workshop/orders' },
-  { template: '/workshop/orders/:demo', idKey: 'workshopOrderId', fallback: '/workshop/orders' },
-  { template: '/sales/invoices/:demo', idKey: 'invoiceId', fallback: '/sales/invoices' },
-  { template: '/purchase-orders/:demo', idKey: 'purchaseOrderId', fallback: '/purchase-orders' },
-  { template: '/vehicle-stock/:demo', idKey: 'vehicleStockId', fallback: '/vehicle-stock' },
+  {
+    template: '/workshop/orders/:demo/check-in',
+    idKey: 'workshopOrderId',
+    fallback: '/workshop/orders',
+  },
+  {
+    template: '/workshop/orders/:demo',
+    idKey: 'workshopOrderId',
+    fallback: '/workshop/orders',
+  },
+  {
+    template: '/sales/invoices/:demo',
+    idKey: 'invoiceId',
+    fallback: '/sales/invoices',
+  },
+  {
+    template: '/purchase-orders/:demo',
+    idKey: 'purchaseOrderId',
+    fallback: '/purchase-orders',
+  },
+  {
+    template: '/vehicle-stock/:demo',
+    idKey: 'vehicleStockId',
+    fallback: '/vehicle-stock',
+  },
 ]
 
 export type DemoTourStation = {
@@ -40,6 +65,13 @@ export type DemoTourStation = {
 export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
   { route: '/dashboard', tourIds: ['dashboard-kpis', 'dashboard-widgets'] },
   {
+    route: '/workshop/booking-requests',
+    tourIds: ['booking-requests-list'],
+    clickIds: ['booking-accept-1', 'booking-accept-2', 'booking-accept-3', 'booking-accept-confirm'],
+  },
+  { route: '/workshop/planner', tourIds: ['planner-board'] },
+  { route: '/mechanic/queue', tourIds: ['mechanic-queue'] },
+  {
     route: '/workshop/intake',
     tourIds: ['intake-search-results', 'intake-today-list'],
     fillIds: ['intake-search-input'],
@@ -50,7 +82,10 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
     tourIds: ['checkin-flow'],
     clickIds: ['checkin-step-1-tab', 'checkin-step-2-tab', 'checkin-step-3-tab', 'checkin-next-btn'],
   },
-  { route: '/workshop/orders/:demo', tourIds: ['order-details', 'order-tasks', 'order-checkout'] },
+  {
+    route: '/workshop/orders/:demo',
+    tourIds: ['order-details', 'order-tasks', 'order-checkout'],
+  },
   { route: '/workshop/board', tourIds: ['board-header', 'board-columns'] },
   {
     route: '/workshop/pick-list',
@@ -74,8 +109,7 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
 const STATION_HINT = `Use one of these routes: ${DEMO_TOUR_STATIONS.map((station) => station.route).join(', ')}.`
 
 export type ResolvedDemoRoute =
-  | { kind: 'resolved'; path: string; usedFallback: boolean }
-  | { kind: 'invalid'; reason: string }
+  { kind: 'resolved'; path: string; usedFallback: boolean } | { kind: 'invalid'; reason: string }
 
 function normalizeRoute(route: string): string {
   const trimmed = route.trim()
@@ -89,14 +123,20 @@ export function resolveDemoRoute(route: string, demoIds: DemoIds | null): Resolv
     return { kind: 'invalid', reason: 'No route was given.' }
   }
   if (/^[a-z][a-z0-9+.-]*:/i.test(route.trim()) || route.trim().startsWith('//')) {
-    return { kind: 'invalid', reason: 'Only in-app paths such as /workshop/orders are allowed.' }
+    return {
+      kind: 'invalid',
+      reason: 'Only in-app paths such as /workshop/orders are allowed.',
+    }
   }
 
   const path = normalizeRoute(route)
   if (!path.includes(':demo')) {
     const pathname = path.split(/[?#]/)[0]
     if (!isKnownAppPath(pathname)) {
-      return { kind: 'invalid', reason: `The route ${pathname} does not exist in the app. ${STATION_HINT}` }
+      return {
+        kind: 'invalid',
+        reason: `The route ${pathname} does not exist in the app. ${STATION_HINT}`,
+      }
     }
     return { kind: 'resolved', path, usedFallback: false }
   }
@@ -118,6 +158,11 @@ export function resolveDemoRoute(route: string, demoIds: DemoIds | null): Resolv
     path: match.template.replace(':demo', encodeURIComponent(id)),
     usedFallback: false,
   }
+}
+
+/** Mechanic tablet pages run in their own shell without the widget, so they open in a new tab. */
+export function opensInMechanicTab(path: string): boolean {
+  return isMechanicPath(path.split(/[?#]/)[0])
 }
 
 /** Public pages and print views never show the widget. */

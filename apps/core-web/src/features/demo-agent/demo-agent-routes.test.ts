@@ -7,6 +7,8 @@ const ids: DemoIds = {
   purchaseOrderId: null,
   vehicleStockId: 'veh-1',
   demoLicensePlate: 'W-123AB',
+  bookingSlug: 'demo-werkstatt',
+  latestBookingOrderId: null,
 }
 
 describe('resolveDemoRoute', () => {
@@ -16,7 +18,9 @@ describe('resolveDemoRoute', () => {
       path: '/workshop/orders/wo-1/check-in',
       usedFallback: false,
     })
-    expect(resolveDemoRoute('/vehicle-stock/:demo', ids)).toMatchObject({ path: '/vehicle-stock/veh-1' })
+    expect(resolveDemoRoute('/vehicle-stock/:demo', ids)).toMatchObject({
+      path: '/vehicle-stock/veh-1',
+    })
   })
 
   it('falls back to the list view when the tenant has no record', () => {
@@ -25,11 +29,16 @@ describe('resolveDemoRoute', () => {
       path: '/purchase-orders',
       usedFallback: true,
     })
-    expect(resolveDemoRoute('/sales/invoices/:demo', null)).toMatchObject({ path: '/sales/invoices', usedFallback: true })
+    expect(resolveDemoRoute('/sales/invoices/:demo', null)).toMatchObject({
+      path: '/sales/invoices',
+      usedFallback: true,
+    })
   })
 
   it('keeps plain in-app routes and refuses external or unknown demo routes', () => {
-    expect(resolveDemoRoute('workshop/board/', ids)).toMatchObject({ path: '/workshop/board' })
+    expect(resolveDemoRoute('workshop/board/', ids)).toMatchObject({
+      path: '/workshop/board',
+    })
     expect(resolveDemoRoute('https://example.com', ids).kind).toBe('invalid')
     expect(resolveDemoRoute('/customers/:demo', ids).kind).toBe('invalid')
     expect(resolveDemoRoute('/vehicle-intake', ids).kind).toBe('invalid')
