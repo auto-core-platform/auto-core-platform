@@ -10927,8 +10927,8 @@ export interface components {
             note?: string;
         };
         CancelPurchaseInvoicePaymentDto: {
-            /** @description Required: blank values are rejected by the service. */
-            reason?: string;
+            /** @description Blank values are rejected with a specific error code. */
+            reason: string;
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;

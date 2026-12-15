@@ -35443,9 +35443,12 @@
         "properties": {
           "reason": {
             "type": "string",
-            "description": "Required: blank values are rejected by the service."
+            "description": "Blank values are rejected with a specific error code."
           }
-        }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "UnbilledReceiptItemDto": {
         "type": "object",

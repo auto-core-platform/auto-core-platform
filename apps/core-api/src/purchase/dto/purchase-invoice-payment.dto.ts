@@ -37,8 +37,9 @@ export class RecordPurchaseInvoicePaymentDto {
 }
 
 export class CancelPurchaseInvoicePaymentDto {
-  @ApiPropertyOptional({
-    description: 'Required: blank values are rejected by the service.',
+  @ApiProperty({
+    required: true,
+    description: 'Blank values are rejected with a specific error code.',
   })
   @IsOptional()
   @IsString()
