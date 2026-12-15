@@ -17,7 +17,13 @@ vi.mock('@/api/useInvoiceSettlement', () => ({
   useReconcileSettlement: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
+let bankEnabled = true
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { bankReconciliationEnabled: bankEnabled } }),
+}))
+
 afterEach(() => {
+  bankEnabled = true
   cleanup()
   vi.clearAllMocks()
 })
@@ -59,7 +65,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={{ ...base, permissions }} /></MemoryRouter>)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deFinance.settlement.fiscalOffSettings })).not.toBeInTheDocument()
   })
 
   it('renders nothing for roles that cannot issue invoices while fiscal settlement is off', () => {
@@ -82,22 +88,95 @@ describe('fiscal settlement disabled (AUT-844)', () => {
   })
 })
 
-describe('ACCOUNTING without settlement record permission (AUT-1352)', () => {
-  it('renders no payment panel although it may create credit notes', () => {
+describe('ACCOUNTING without settlement record permission (AUT-1352, AUT-2633)', () => {
+  const mockSettlement = (outstanding: string) =>
     vi.mocked(useInvoiceSettlement).mockReturnValue({
-      data: { rksvMode: 'OFF', payment: null },
+      data: { rksvMode: 'OFF', payment: null, outstanding },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
-
-    const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ACCOUNTING')} />,
+  const renderFor = (role: Parameters<typeof accessForRole>[0], status: string) =>
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole(role)} />
+      </MemoryRouter>,
     )
 
+  it('shows one bank reconciliation link on an open issued invoice, no record button', () => {
+    mockSettlement('80.00')
+    renderFor('ACCOUNTING', 'ISSUED')
+
+    const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })
+    expect(link.getAttribute('href')).toBe('/finance/bank-reconciliation')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it.each(['PAID', 'DRAFT', 'CANCELLED'])('shows nothing on a %s invoice', (status) => {
+    mockSettlement('0.00')
+    const { container } = renderFor('ACCOUNTING', status)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows nothing when the open amount is 0 (paid and fully credited)', () => {
+    mockSettlement('0.00')
+    const { container } = renderFor('ACCOUNTING', 'ISSUED')
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows no link when bank reconciliation is disabled for the tenant', () => {
+    bankEnabled = false
+    mockSettlement('80.00')
+    const { container } = renderFor('ACCOUNTING', 'ISSUED')
+    expect(container.querySelector('a')).toBeNull()
+  })
+})
+
+describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
+  const mockOff = (outstanding: string) =>
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null, outstanding },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+  const renderAdmin = (status: string) =>
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('ADMIN')} />
+      </MemoryRouter>,
+    )
+
+  it.each(['PAID', 'DRAFT', 'CANCELLED'])('hides the notice on a %s invoice', (status) => {
+    mockOff('0.00')
+    const { container } = renderAdmin(status)
+    expect(screen.queryByText(deFinance.settlement.fiscalOff)).not.toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('hides the notice on an issued invoice with nothing open (paid and fully credited)', () => {
+    mockOff('0.00')
+    const { container } = renderAdmin('ISSUED')
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('turns the bank line into a link on an open invoice', () => {
+    mockOff('80.00')
+    renderAdmin('ISSUED')
+    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext }).getAttribute('href')).toBe(
+      '/finance/bank-reconciliation',
+    )
   })
 })
 
 describe('SALES may issue but not collect (AUT-1602)', () => {
+  it('shows the cashier/admin hint without any link (no bank access)', () => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('SALES')} />)
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it.each(['ISSUED', 'FINALIZED'])('shows the cashier/admin hint and no record button on a %s invoice', (status) => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: undefined,

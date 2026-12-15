@@ -21271,6 +21271,13 @@ export interface components {
             status: "SETTLED" | "REVERSED";
             amount: string;
             currency: string;
+            /**
+             * @description Booking date of the bank transaction (YYYY-MM-DD).
+             * @example 2026-12-14
+             */
+            bookingDate: string | null;
+            /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
+            reference: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;

@@ -385,13 +385,44 @@ describe('Bank reconciliation matching (e2e)', () => {
         amount: '40.00',
         method: 'BANK_TRANSFER',
         status: 'SETTLED',
+        bookingDate: first.booking_date.toISOString().slice(0, 10),
+        reference: first.bank_ref,
       }),
       expect.objectContaining({
         amount: '80.00',
         method: 'BANK_TRANSFER',
         status: 'SETTLED',
+        bookingDate: second.booking_date.toISOString().slice(0, 10),
+        reference: second.bank_ref,
       }),
     ]);
+  });
+
+  it('never exposes payer name, payment purpose or counter-account in the payment history (AUT-2633)', async () => {
+    const invoice = await fixture.invoice('RE-HISTORY-PII');
+    const transfer = await fixture.transfer('Verwendungszweck RE-HISTORY-PII');
+    await confirm(transfer.id, invoice.id).expect(200);
+
+    const result = await request(app.getHttpServer())
+      .get(`/api/invoices/${invoice.id}/settlement`)
+      .set('Authorization', admin)
+      .expect(200);
+    const [entry] = result.body.bankPayments as Array<Record<string, unknown>>;
+    expect(Object.keys(entry).sort()).toEqual(
+      [
+        'amount',
+        'bookingDate',
+        'currency',
+        'id',
+        'method',
+        'reference',
+        'status',
+      ].sort(),
+    );
+    const serialized = JSON.stringify(result.body);
+    expect(serialized).not.toContain('Max Muster');
+    expect(serialized).not.toContain('Verwendungszweck');
+    expect(serialized).not.toMatch(/iban/i);
   });
 
   it('reopens an invoice on undo and retains its reversed payment', async () => {
