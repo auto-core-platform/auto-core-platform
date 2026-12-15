@@ -669,6 +669,8 @@
       "priceDeviationNoPercent": "{{delta}} vs. order",
       "postPriceDeviationSummary_one": "{{count}} line more expensive than ordered, {{total}}",
       "postPriceDeviationSummary_other": "{{count}} lines more expensive than ordered, {{total}}",
+      "postPriceCheaperSummary_one": "{{count}} line cheaper, {{total}}",
+      "postPriceCheaperSummary_other": "{{count}} lines cheaper, {{total}}",
       "toast": {
         "billCreated": "Bill created",
         "createFailed": "Failed to create bill",

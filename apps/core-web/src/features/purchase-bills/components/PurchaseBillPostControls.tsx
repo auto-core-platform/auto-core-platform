@@ -65,16 +65,26 @@ export function PurchaseBillPostDialog({
                 })
               : t('purchaseBills.form.postConfirmDescription')}
           </AlertDialogDescription>
-          {deviationSummary.count > 0 && (
+          {(deviationSummary.count > 0 || deviationSummary.cheaperCount > 0) && (
             <p
               role="status"
               data-testid="post-price-deviation-summary"
               className="text-sm font-medium text-destructive"
             >
-              {t('purchaseBills.form.postPriceDeviationSummary', {
-                count: deviationSummary.count,
-                total: formatSignedCurrency(deviationSummary.total),
-              })}
+              {[
+                deviationSummary.count > 0 &&
+                  t('purchaseBills.form.postPriceDeviationSummary', {
+                    count: deviationSummary.count,
+                    total: formatSignedCurrency(deviationSummary.total),
+                  }),
+                deviationSummary.cheaperCount > 0 &&
+                  t('purchaseBills.form.postPriceCheaperSummary', {
+                    count: deviationSummary.cheaperCount,
+                    total: formatSignedCurrency(deviationSummary.cheaperTotal),
+                  }),
+              ]
+                .filter(Boolean)
+                .join(', ')}
             </p>
           )}
         </AlertDialogHeader>
