@@ -5,6 +5,7 @@ import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIn
 import { Button } from '@/components/ui/button'
 import { AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { formatCurrency } from '@/lib/utils'
+import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
 import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBillPostControls'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { PurchaseBillFormModel } from '../form-model'
@@ -62,7 +63,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
         <div className="flex items-center gap-4">
           {isEdit ? (
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <DocumentSaveIndicator status={saveStatus} />
 
               <PurchaseBillPostDialog form={form}>
@@ -73,6 +74,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
                   </Button>
                 </AlertDialogTrigger>
               </PurchaseBillPostDialog>
+              <PurchaseBillDraftMenu form={form} />
             </div>
           ) : (
             <div className="flex gap-2">

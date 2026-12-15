@@ -787,15 +787,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     grossTotal: totals?.grandTotal ?? 0,
   })
 
-  const handleVendorChange = (nextVendorId: string) => {
-    if (nextVendorId === vendorId) return
-    if (linesManager.lines.length > 0) {
-      const proceed = window.confirm(
-        i18n.t('purchaseBills.form.changeVendorConfirm', { ns: 'finance' }),
-      )
-      if (!proceed) return
-    }
-
+  const applyVendorChange = (nextVendorId: string) => {
     setVendorId(nextVendorId)
     linesManager.setLines([])
     quickEntry.clearQuickEntry()
@@ -896,7 +888,9 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isCreating,
     isPosting,
     isPending,
-    handleVendorChange,
+    applyVendorChange,
+    clearPendingSave,
+    abortInFlightSave,
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,
