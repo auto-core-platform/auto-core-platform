@@ -30,6 +30,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { canImportWorkshopMeasurement, canReadWorkshopMeasurements } from '@/features/actions/action-role-predicates'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -40,6 +41,16 @@ import {
 
 type WorkshopOrderMeasurementsSectionProps = {
   orderId: string
+}
+
+/** Loads results and device sources only for members the API lets read them (AUT-2406). */
+function usePermittedMeasurementReads(orderId: string, page: number) {
+  const access = useAccess()
+  const canRead = canReadWorkshopMeasurements(access)
+  return {
+    measurementsQuery: useWorkshopMeasurements(orderId, page, canRead),
+    deviceSourcesQuery: useInspectionDeviceSources(canRead && canImportWorkshopMeasurement(access)),
+  }
 }
 
 function useMeasurementSectionAction(
@@ -171,8 +182,7 @@ export function WorkshopOrderMeasurementsSection({
 }: WorkshopOrderMeasurementsSectionProps) {
   const { t } = useTranslation('workshop')
   const [page, setPage] = useState(1)
-  const measurementsQuery = useWorkshopMeasurements(orderId, page)
-  const deviceSourcesQuery = useInspectionDeviceSources()
+  const { measurementsQuery, deviceSourcesQuery } = usePermittedMeasurementReads(orderId, page)
   const previewMutation = usePreviewWorkshopMeasurement(orderId)
   const applyMutation = useApplyWorkshopMeasurement(orderId)
 

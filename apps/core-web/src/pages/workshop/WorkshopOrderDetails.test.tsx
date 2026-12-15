@@ -899,6 +899,75 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.getAllByText("Nicht gesetzt").length).toBeGreaterThanOrEqual(2);
     });
 
+    describe("read-only role (AUT-2406)", () => {
+      const scheduledCompleted = {
+        ...multiTaskOrder,
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      };
+      const readUrls = [
+        "/measurements",
+        "/inspection-device-sources",
+        "/api/tyre-sets/by-vehicle",
+        "/api/settings/catalog-providers",
+      ];
+      const requestedReadUrls = () =>
+        asMock(fetchWithAuth).mock.calls
+          .map(([url]) => String(url))
+          .filter((url) => /\/api\/vehicles\/[^/?]+$/.test(url) || readUrls.some((part) => url.includes(part)));
+
+      beforeEach(() => {
+        asMock(fetchWithAuth).mockResolvedValue({ ok: true, json: async () => ({ data: [] }) });
+      });
+
+      afterEach(() => {
+        asMock(fetchWithAuth).mockReset();
+      });
+
+      it("WHEN ACCOUNTING opens a completed order THEN no write button shows and no 403-prone read is requested", async () => {
+        accessRole.role = "ACCOUNTING";
+        setupDefaultMocks(scheduledCompleted);
+        renderComponent();
+
+        fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+
+        expect(screen.queryByRole("button", { name: checkoutSummaryCopy.createDraft })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: checkoutSummaryCopy.reopenTask })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: deWorkshop.measurementsSection.import })).not.toBeInTheDocument();
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(requestedReadUrls()).toEqual([]);
+      });
+
+      it("WHEN SALES opens the same order THEN the write buttons and reads stay", async () => {
+        accessRole.role = "SALES";
+        setupDefaultMocks(scheduledCompleted);
+        renderComponent();
+
+        fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+
+        expect(screen.getByRole("button", { name: checkoutSummaryCopy.createDraft })).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: checkoutSummaryCopy.reopenTask }).length).toBeGreaterThan(0);
+        expect(screen.getByRole("button", { name: deWorkshop.measurementsSection.import, hidden: true })).toBeInTheDocument();
+        await waitFor(() => expect(requestedReadUrls().length).toBeGreaterThan(0));
+      });
+
+      it.each([
+        ["ACCOUNTING", false],
+        ["SALES", true],
+      ] as const)("WHEN %s opens a scheduled order THEN the date picker shows: %s", (role, shown) => {
+        accessRole.role = role;
+        setupDefaultMocks({ ...scheduledCompleted, status: "SCHEDULED" });
+        renderComponent();
+
+        if (shown) expect(screen.getByTestId("order-date-picker")).toBeInTheDocument();
+        else expect(screen.queryByTestId("order-date-picker")).not.toBeInTheDocument();
+      });
+    });
+
     it("saves a searched schedule date through the server-confirmed order update", async () => {
       const mutateAsync = vi.fn().mockResolvedValue({});
       setupDefaultMocks({

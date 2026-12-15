@@ -2,6 +2,8 @@ import { Loader2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
+import { useAccess } from '@/access/use-access'
+import { canReadCatalogProviderSettings, canReadVehicle } from '@/features/actions/action-role-predicates'
 import { useCatalogProviderSettings } from '@/api/useCatalogProviderSettings'
 import { useResolveVehicleIdentity, useVehicle } from '@/api/vehicles'
 import type { Vehicle } from '@/api/types'
@@ -26,8 +28,9 @@ export function VehicleIdentityBanner({
   onIdentityResolved,
 }: VehicleIdentityBannerProps) {
   const { t } = useTranslation('workshop')
-  const { data: vehicle, isLoading: isVehicleLoading } = useVehicle(vehicleId)
-  const { data: catalogSettings } = useCatalogProviderSettings()
+  const access = useAccess()
+  const { data: vehicle, isLoading: isVehicleLoading } = useVehicle(vehicleId, { enabled: canReadVehicle(access) })
+  const { data: catalogSettings } = useCatalogProviderSettings({ enabled: canReadCatalogProviderSettings(access) })
   const resolveIdentity = useResolveVehicleIdentity()
 
   const oemConcern = findOemConcernForMakeBrandId(

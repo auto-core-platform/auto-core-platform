@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTyreSetsByVehicle } from '@/api/tyre-storage'
+import { useAccess } from '@/access/use-access'
+import { canReadTyreSetsByVehicle, canReadWorkshopMeasurements } from '@/features/actions/action-role-predicates'
 import { useTyreMeasurements } from '@/api/tyre-measurements'
 import { useWorkshopMeasurements } from '@/api/workshop-measurements'
 import { WorkshopOrderMeasurementsSection } from '@/components/workshop/WorkshopOrderMeasurementsSection'
@@ -18,8 +20,9 @@ const ORDER_PARENT_KIND = 'order' as const
 export function OrderMeasurementsGroup({ orderId, vehicleId, tyreSets }: { orderId: string; vehicleId: string; tyreSets: ReactNode }) {
   const { t } = useTranslation('workshop')
   const tyre = useTyreMeasurements({ kind: ORDER_PARENT_KIND, id: orderId }, true)
-  const brakes = useWorkshopMeasurements(orderId)
-  const storedSets = useTyreSetsByVehicle(vehicleId)
+  const access = useAccess()
+  const brakes = useWorkshopMeasurements(orderId, 1, canReadWorkshopMeasurements(access))
+  const storedSets = useTyreSetsByVehicle(vehicleId, canReadTyreSetsByVehicle(access))
   const hasData =
     (tyre.data?.data.length ?? 0) > 0 ||
     (brakes.data?.data.length ?? 0) > 0 ||

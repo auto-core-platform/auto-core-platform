@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { TooltipHint } from '@/components/ui/tooltip'
 import { Plus } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import { canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
 import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -24,6 +26,7 @@ export default function WorkshopOrderList() {
   const { t: tCommon } = useTranslation('common')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const canCreate = canCreateWorkshopEntry(useAccess())
   const [createOpen, setCreateOpen] = useState(false)
   const presentationLatencyRef = useRef<number | null>(null)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -52,10 +55,12 @@ export default function WorkshopOrderList() {
                 {t('orders.list.partsPickQueue')}
               </Button>
             </TooltipHint>
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className='h-4 w-4 mr-2' />
-              {t('orders.list.newOrder')}
-            </Button>
+            {canCreate ? (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus className='h-4 w-4 mr-2' />
+                {t('orders.list.newOrder')}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -71,10 +76,12 @@ export default function WorkshopOrderList() {
         toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
         emptyState={quick.emptyState(
           list.isError,
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className='h-4 w-4 mr-2' />
-            {t('orders.list.emptyAction')}
-          </Button>,
+          canCreate ? (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className='h-4 w-4 mr-2' />
+              {t('orders.list.emptyAction')}
+            </Button>
+          ) : null,
         )}
         rowBehaviour={rowBehaviour}
         {...tableState}
