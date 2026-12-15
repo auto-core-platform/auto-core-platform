@@ -7,6 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { changeUiLanguage } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { formatDate } from '@/lib/format'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
@@ -526,17 +527,46 @@ describe('PurchaseOrderDetail behavior', () => {
       ).toBeInTheDocument()
     })
 
-    it('notes accepted and returned over-delivery on the line for the invoice check', () => {
+    // The API sends Prisma decimals as strings; i18next only pluralizes a numeric count (AUT-2429).
+    it.each([
+      { lang: 'de' as const, accepted: '2', rejected: '3', lines: ['2 Stück Mehrlieferung angenommen', '3 Stück an Lieferant zurückgesendet'] },
+      { lang: 'de' as const, accepted: '1.000', rejected: '2.000', lines: ['1 Stück Mehrlieferung angenommen', '2 Stück an Lieferant zurückgesendet'] },
+      { lang: 'en' as const, accepted: '2', rejected: '2', lines: ['2 units over-delivery accepted', '2 units returned to vendor'] },
+      { lang: 'en' as const, accepted: '1.000', rejected: '1.000', lines: ['1 unit over-delivery accepted', '1 unit returned to vendor'] },
+    ])('notes string quantities $accepted/$rejected on the line for the invoice check ($lang)', async ({ lang, accepted, rejected, lines }) => {
+      await changeUiLanguage(lang)
       setPo({
         ...draftPurchaseOrder,
         status: 'PARTIAL',
-        items: [{ ...draftPurchaseOrder.items[0], quantity: 12, quantity_received: 10, quantity_over_accepted: 2, quantity_rejected: 3 }],
+        items: [
+          {
+            ...draftPurchaseOrder.items[0],
+            quantity: 12,
+            quantity_received: 10,
+            quantity_over_accepted: accepted as unknown as number,
+            quantity_rejected: rejected as unknown as number,
+          },
+        ],
       })
       renderPage()
 
       const note = screen.getByTestId('over-delivery-note-item-1')
-      expect(within(note).getByText('2 Stück Mehrlieferung angenommen')).toBeInTheDocument()
-      expect(within(note).getByText('3 Stück an Lieferant zurückgesendet')).toBeInTheDocument()
+      for (const line of lines) expect(within(note).getByText(line)).toBeInTheDocument()
+    })
+
+    it('shows no over-delivery note for zero string quantities', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        items: [
+          {
+            ...draftPurchaseOrder.items[0],
+            quantity_over_accepted: '0' as unknown as number,
+            quantity_rejected: '0.000' as unknown as number,
+          },
+        ],
+      })
+      renderPage()
+      expect(screen.queryByTestId('over-delivery-note-item-1')).not.toBeInTheDocument()
     })
 
     it('shows no over-delivery note for a regular line', () => {
