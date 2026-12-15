@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
-import { HrLeaveRecalcService } from '../hr/hr-leave-recalc.service.js';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { OPENHOLIDAYS_FETCH } from './openholidays.client.js';
 import {
   mockPrisma,
@@ -44,7 +44,7 @@ describe('WorkshopHolidayService', () => {
     getSettingsForSite: jest.fn(),
   };
   const fetchMock = jest.fn();
-  const leaveRecalc = { recalculateActiveLeaves: jest.fn() };
+  const leaveRecalc = { notify: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -55,7 +55,7 @@ describe('WorkshopHolidayService', () => {
         workshopSiteProvider,
         { provide: WorkshopSettingsService, useValue: settingsService },
         { provide: OPENHOLIDAYS_FETCH, useValue: fetchMock },
-        { provide: HrLeaveRecalcService, useValue: leaveRecalc },
+        { provide: WorkshopHolidayChangeHooks, useValue: leaveRecalc },
       ],
     }).compile();
 
@@ -66,8 +66,8 @@ describe('WorkshopHolidayService', () => {
     settingsService.getSettingsForSite.mockResolvedValue(settings);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     fetchMock.mockReset();
-    leaveRecalc.recalculateActiveLeaves.mockReset();
-    leaveRecalc.recalculateActiveLeaves.mockResolvedValue({
+    leaveRecalc.notify.mockReset();
+    leaveRecalc.notify.mockResolvedValue({
       recalculatedLeaves: 0,
       refundedMinutes: 0,
     });
@@ -218,10 +218,7 @@ describe('WorkshopHolidayService', () => {
 
     await service.deleteHoliday('h-1');
 
-    expect(leaveRecalc.recalculateActiveLeaves).toHaveBeenCalledWith(
-      '2026-12-25',
-      '2026-12-25',
-    );
+    expect(leaveRecalc.notify).toHaveBeenCalledWith('2026-12-25', '2026-12-25');
 
     expect(mockPrisma.workshopHoliday.deleteMany).toHaveBeenCalledWith({
       where: { id: 'h-1', tenant_id: TENANT_ID, site_id: 'site-1' },
@@ -414,14 +411,14 @@ describe('WorkshopHolidayService', () => {
       ok: true,
       json: async () => [],
     });
-    leaveRecalc.recalculateActiveLeaves.mockResolvedValue({
+    leaveRecalc.notify.mockResolvedValue({
       recalculatedLeaves: 3,
       refundedMinutes: 1020,
     });
 
     const result = await service.importPublicHolidays({});
 
-    expect(leaveRecalc.recalculateActiveLeaves).toHaveBeenCalledWith(
+    expect(leaveRecalc.notify).toHaveBeenCalledWith(
       `${result.yearFrom}-01-01`,
       `${result.yearTo}-12-31`,
     );

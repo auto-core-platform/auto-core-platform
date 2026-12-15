@@ -4,12 +4,11 @@ import {
   ConflictException,
   ForbiddenException,
   Inject,
-  forwardRef,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
-import { HrLeaveRecalcService } from '../hr/hr-leave-recalc.service.js';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -127,8 +126,7 @@ export class WorkshopHolidayService {
     private readonly settingsService: WorkshopSettingsService,
     @Inject(OPENHOLIDAYS_FETCH)
     private readonly openHolidaysFetch: OpenHolidaysFetch,
-    @Inject(forwardRef(() => HrLeaveRecalcService))
-    private readonly leaveRecalc: HrLeaveRecalcService,
+    private readonly changeHooks: WorkshopHolidayChangeHooks,
   ) {}
 
   async listHolidays(
@@ -355,7 +353,7 @@ export class WorkshopHolidayService {
       }
     });
 
-    const recalc = await this.leaveRecalc.recalculateActiveLeaves(
+    const recalc = await this.changeHooks.notify(
       `${yearFrom}-01-01`,
       `${yearTo}-12-31`,
     );
@@ -369,7 +367,7 @@ export class WorkshopHolidayService {
     repeatsAnnually: boolean,
   ): Promise<void> {
     const day = repeatsAnnually ? undefined : formatUtcDateOnly(observedOn);
-    await this.leaveRecalc.recalculateActiveLeaves(day, day);
+    await this.changeHooks.notify(day, day);
   }
 
   private async assertNoCollision(

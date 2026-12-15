@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { CommonModule } from '../common/index.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -18,12 +18,7 @@ import { HrWorkdayService } from './hr-workday.service.js';
 import { HrController } from './hr.controller.js';
 
 @Module({
-  imports: [
-    PrismaModule,
-    CommonModule,
-    forwardRef(() => WorkshopModule),
-    AuditModule,
-  ],
+  imports: [PrismaModule, CommonModule, WorkshopModule, AuditModule],
   controllers: [HrController],
   providers: [
     HrIdentityService,

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { AuditLogAction, LeaveType } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -7,6 +7,7 @@ import {
   ACTIVE_LEAVE_STATUSES,
   formatUtcDateOnly,
 } from './hr-leave.helpers.js';
+import { WorkshopHolidayChangeHooks } from '../workshop/workshop-holiday-change-hooks.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
 export interface LeaveRecalcResult {
@@ -16,13 +17,20 @@ export interface LeaveRecalcResult {
 
 /** Re-charges active vacation bookings after holidays changed (AUT-2393). */
 @Injectable()
-export class HrLeaveRecalcService {
+export class HrLeaveRecalcService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly workdayService: HrWorkdayService,
     private readonly audit: AuditService,
+    private readonly holidayHooks: WorkshopHolidayChangeHooks,
   ) {}
+
+  onModuleInit(): void {
+    this.holidayHooks.register((from, to) =>
+      this.recalculateActiveLeaves(from, to),
+    );
+  }
 
   /**
    * Recalculates minutes_charged of REQUESTED/BOOKED vacation overlapping

@@ -24,6 +24,7 @@ import { PublicEstimateApprovalService } from './public-estimate-approval/public
 import { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
@@ -55,7 +56,6 @@ import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { WorkshopOrderRescheduleNoticeController } from './workshop-order-reschedule-notice.controller.js';
 import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
-import { HrModule } from '../hr/hr.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
@@ -113,7 +113,6 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     VehicleStockModule,
     PartsRequisitionModule,
     AuditModule,
-    forwardRef(() => HrModule),
     forwardRef(() => RegistrationIntakeModule),
     MechanicMcpModule,
     FollowUpModule,
@@ -180,6 +179,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopPdfRenderer,
     WorkshopSettingsService,
     WorkshopHolidayService,
+    WorkshopHolidayChangeHooks,
     WorkshopSiteCopyService,
     WorkshopCalendarImpactService,
     WorkshopPlannerService,
@@ -196,6 +196,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     { provide: OPENHOLIDAYS_FETCH, useValue: fetch },
   ],
   exports: [
+    WorkshopHolidayChangeHooks,
     WorkshopSettingsService,
     WorkshopScheduleService,
     WorkshopIntakeService,

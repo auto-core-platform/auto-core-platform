@@ -34,6 +34,7 @@ describe('HrLeaveRecalcService', () => {
       tenantContext as never,
       workday as never,
       audit as never,
+      { register: jest.fn() } as never,
     );
   });
 
