@@ -69,7 +69,7 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
         },
         {
             accessorKey: 'price',
-            meta: { label: t('partsList.columns.price'), mobile: 'trailing', numeric: true },
+            meta: { label: t('partsList.columns.price'), mobile: 'trailing', numeric: true, hideOnTablet: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} />,
             cell: ({ row }) => <InventoryPriceCell item={row.original} />,
         },
