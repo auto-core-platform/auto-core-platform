@@ -50,22 +50,39 @@ function writeStoredGroupState(state: SidebarGroupState) {
   }
 }
 
+/** The workshop board and planner need the width for columns, so they collapse the sidebar earlier. */
+export const WORKSHOP_SIDEBAR_AUTO_COLLAPSE_BELOW_PX = 1280
+
+const WORKSHOP_WIDE_PATHS = ['/workshop/board', '/workshop/planner']
+
+function isWorkshopWidePath(pathname: string) {
+  return WORKSHOP_WIDE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+}
+
+function autoOpen(pathname: string) {
+  const threshold = isWorkshopWidePath(pathname)
+    ? WORKSHOP_SIDEBAR_AUTO_COLLAPSE_BELOW_PX
+    : SIDEBAR_AUTO_COLLAPSE_BELOW_PX
+  return window.innerWidth >= threshold
+}
+
 /**
  * Whether the sidebar is expanded. Without a stored choice it starts expanded on wide screens and
- * collapsed below 1024 px. An explicit choice is kept per browser and wins on every width.
+ * collapsed below 1024 px (below 1280 px on the workshop board and planner). An explicit choice is
+ * kept per browser and wins on every width and page.
  */
-export function useSidebarOpen() {
-  const [open, setOpenState] = useState(() => {
+export function useSidebarOpen(pathname = '') {
+  const [choice, setChoice] = useState<boolean | null>(() => {
     const collapsed = readStoredCollapsed()
-    return collapsed === null ? window.innerWidth >= SIDEBAR_AUTO_COLLAPSE_BELOW_PX : !collapsed
+    return collapsed === null ? null : !collapsed
   })
 
   const setOpen = useCallback((nextOpen: boolean) => {
-    setOpenState(nextOpen)
+    setChoice(nextOpen)
     writeStoredCollapsed(!nextOpen)
   }, [])
 
-  return [open, setOpen] as const
+  return [choice ?? autoOpen(pathname), setOpen] as const
 }
 
 /** Open state of one navigation group. Groups start open, and the choice is kept per browser. */

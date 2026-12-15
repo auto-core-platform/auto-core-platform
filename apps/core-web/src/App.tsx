@@ -182,7 +182,7 @@ function AppShell({
   const effectiveUserKey = userId ?? userEmail ?? `anon-${deviceId}`
   const activeTenantId = activeTenant?.id ?? null
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
-  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen(useLocation().pathname)
 
   return (
     <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
