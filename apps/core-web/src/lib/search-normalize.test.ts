@@ -24,6 +24,16 @@ describe('matchesSearchFields', () => {
     expect(matchesSearchFields(fields, 'audi bmw')).toBe(false)
   })
 
+  it('finds words spread over vehicle, task and order number (AUT-2320)', () => {
+    const rows = ['Bremsbeläge vorne erneuern', 'WO-2026-0051', 'W-57A', '2019 Audi A4']
+    for (const q of ['Audi Bremse', 'audi  bremse', '0051 57a', 'bremse vorne audi']) {
+      expect(matchesSearchFields(rows, q)).toBe(true)
+    }
+    expect(matchesSearchFields(['Klimaservice', 'W-1', '2020 Renault Clio'], 'Clio Klima')).toBe(true)
+    expect(matchesSearchFields(rows, 'Audi Klima')).toBe(false)
+    expect(matchesSearchFields(rows, 'Audi Bmw')).toBe(false)
+  })
+
   it('returns true for a blank query and false for no match', () => {
     expect(matchesSearchFields(fields, '  ')).toBe(true)
     expect(matchesSearchFields(fields, 'W 9999 XX')).toBe(false)
