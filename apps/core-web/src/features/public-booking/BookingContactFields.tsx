@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { ContactValues } from './booking-validation'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -15,18 +16,20 @@ type FieldSpec = {
   type?: string
   autoComplete: string
   inputMode?: 'email' | 'tel'
+  required?: boolean
 }
 
 const FIELDS: FieldSpec[] = [
-  { key: 'name', labelKey: 'name', autoComplete: 'name' },
+  { key: 'name', labelKey: 'name', autoComplete: 'name', required: true },
   {
     key: 'email',
     labelKey: 'email',
     type: 'email',
     autoComplete: 'email',
     inputMode: 'email',
+    required: true,
   },
-  { key: 'plate', labelKey: 'plate', autoComplete: 'off' },
+  { key: 'plate', labelKey: 'plate', autoComplete: 'off', required: true },
   {
     key: 'phone',
     labelKey: 'phone',
@@ -51,22 +54,26 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
   const { t } = useTranslation('workshop')
   const set = (key: keyof ContactValues, value: string) => onChange({ ...values, [key]: value })
   return (
-    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+    <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
       {FIELDS.map((field) => (
-        <div key={field.key} className='space-y-1'>
-          <Label htmlFor={`booking-${field.key}`}>{t(`publicBooking.fields.${field.labelKey}`)}</Label>
+        <div key={field.key} className='space-y-1.5'>
+          <Label htmlFor={`booking-${field.key}`} className={field.required ? REQUIRED_LABEL_CLASS : undefined}>
+            {t(`publicBooking.fields.${field.labelKey}`)}
+          </Label>
           <Input
             id={`booking-${field.key}`}
             type={field.type ?? 'text'}
             inputMode={field.inputMode}
             autoComplete={field.autoComplete}
+            aria-required={field.required || undefined}
+            className='bg-card'
             maxLength={MAX_LENGTH[field.key]}
             value={values[field.key]}
             onChange={(event) => set(field.key, event.target.value)}
           />
         </div>
       ))}
-      <div className='space-y-1 sm:col-span-2'>
+      <div className='space-y-1.5 sm:col-span-2'>
         <Label htmlFor='booking-message'>{t('publicBooking.fields.message')}</Label>
         <Textarea
           id='booking-message'
@@ -74,7 +81,7 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
           maxLength={MAX_LENGTH.message}
           value={values.message}
           onChange={(event) => set('message', event.target.value)}
-          className='flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm'
+          className='flex w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm'
         />
       </div>
     </div>

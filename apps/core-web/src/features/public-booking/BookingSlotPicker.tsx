@@ -1,124 +1,184 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '@/components/ui/button'
+import { addLocalDays, formatLocalDateInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { SlotsState } from './use-booking-slots'
-import { groupSlotsByDay } from './slot-helpers'
-import type { SlotDay, SlotPeriod, SlotWindow } from './slot-helpers'
+import {
+  calendarMonths,
+  calendarWeeks,
+  formatDayLong,
+  formatMonthShort,
+  groupSlotsByDay,
+  weekdayHeaders,
+} from './slot-helpers'
+import type { SlotDay, SlotPeriod, SlotRange } from './slot-helpers'
 
 type BookingSlotPickerProps = {
   state: SlotsState
-  window: SlotWindow
+  range: SlotRange
+  now: Date
   timezone: string
   selected: string | null
   onSelect: (startAt: string) => void
-  onPage: (delta: -1 | 1) => void
+  onRetry: () => void
 }
 
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 const PERIODS: SlotPeriod[] = ['morning', 'afternoon']
 
-const NEXT_KEYS: Record<string, (index: number, count: number) => number> = {
-  ArrowRight: (index, count) => (index + 1) % count,
-  ArrowDown: (index, count) => (index + 1) % count,
-  ArrowLeft: (index, count) => (index - 1 + count) % count,
-  ArrowUp: (index, count) => (index - 1 + count) % count,
-  Home: () => 0,
-  End: (_index, count) => count - 1,
+/** The bookable day an arrow key moves to: left/right by one free day, up/down by a week, Home/End to the ends. */
+function nextBookableKey(key: string, eventKey: string, bookable: string[]): string | undefined {
+  switch (eventKey) {
+    case 'ArrowRight':
+      return bookable.find((candidate) => candidate > key)
+    case 'ArrowLeft':
+      return [...bookable].reverse().find((candidate) => candidate < key)
+    case 'ArrowDown':
+      return bookable.find((candidate) => candidate >= addLocalDays(key, 7))
+    case 'ArrowUp':
+      return [...bookable].reverse().find((candidate) => candidate <= addLocalDays(key, -7))
+    case 'Home':
+      return bookable[0]
+    case 'End':
+      return bookable[bookable.length - 1]
+    default:
+      return undefined
+  }
 }
 
-/** Step 1: a horizontally scrollable strip of day chips, a radio group with roving focus. */
-function DayStrip({
-  days,
-  activeKey,
-  selectedDayKey,
-  onPick,
-}: {
+type CalendarProps = {
   days: SlotDay[]
-  activeKey: string
-  selectedDayKey: string | undefined
+  firstKey: string
+  lastKey: string
+  todayKey: string
+  activeKey: string | undefined
   onPick: (key: string) => void
-}) {
-  const { t } = useTranslation('workshop')
-  const chipRefs = useRef<Array<HTMLButtonElement | null>>([])
+}
 
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const next = NEXT_KEYS[event.key]
-    if (!next) return
+/** Step 1: the whole bookable window as a month-style grid, Monday to Sunday, without paging or scrolling. */
+function BookingCalendar({ days, firstKey, lastKey, todayKey, activeKey, onPick }: CalendarProps) {
+  const { t, i18n } = useTranslation('workshop')
+  const captionId = useId()
+  const locale = i18n.language
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  const counts = useMemo(() => new Map(days.map((day): [string, number] => [day.key, day.slots.length])), [days])
+  const bookable = useMemo(() => days.map((day) => day.key), [days])
+  const weeks = calendarWeeks(firstKey, lastKey)
+  const months = calendarMonths(firstKey, lastKey, locale)
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, key: string) => {
+    const target = nextBookableKey(key, event.key, bookable)
+    if (!target) return
     event.preventDefault()
-    const target = next(index, days.length)
-    onPick(days[target].key)
-    chipRefs.current[target]?.focus()
+    onPick(target)
+    buttons.current.get(target)?.focus()
   }
 
   return (
-    <div
-      role='radiogroup'
-      aria-label={t('publicBooking.dayGroup')}
-      className='flex snap-x gap-2 overflow-x-auto p-1'
-      data-testid='booking-days'
-    >
-      {days.map((day, index) => {
-        const active = day.key === activeKey
-        return (
-          <button
-            key={day.key}
-            ref={(element) => {
-              chipRefs.current[index] = element
-            }}
-            type='button'
-            role='radio'
-            aria-checked={active}
-            aria-label={t('publicBooking.dayChipAria', { day: day.label, count: day.slots.length })}
-            tabIndex={active ? 0 : -1}
-            onClick={() => onPick(day.key)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-            className={cn(
-              'flex min-h-11 min-w-[4.75rem] shrink-0 snap-start flex-col items-center justify-center rounded-lg border px-3 py-1.5 leading-tight transition-colors',
-              FOCUS_RING,
-              active
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-input bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
-              !active && day.key === selectedDayKey && 'border-primary',
-            )}
-          >
-            <span className='text-xs font-medium'>{day.weekday}</span>
-            <span className='text-sm font-semibold'>{day.date}</span>
-            <span className={cn('text-xs', active ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              {t('publicBooking.freeCount', { count: day.slots.length })}
-            </span>
-          </button>
-        )
-      })}
+    <div className='space-y-2'>
+      <div className='flex items-baseline justify-between gap-2'>
+        <p id={captionId} className='text-sm font-semibold'>
+          {months.length === 1 ? months[0] : t('publicBooking.calendar.monthSpan', { first: months[0], last: months[1] })}
+        </p>
+        <p className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+          <span aria-hidden='true' className='h-1.5 w-1.5 rounded-full bg-primary' />
+          {t('publicBooking.calendar.legend')}
+        </p>
+      </div>
+      <div role='grid' aria-labelledby={captionId} className='space-y-1' data-testid='booking-calendar'>
+        <div role='row' className='grid grid-cols-7 gap-1'>
+          {weekdayHeaders(locale).map((weekday) => (
+            <div
+              key={weekday.long}
+              role='columnheader'
+              aria-label={weekday.long}
+              className='py-1 text-center text-xs font-medium text-muted-foreground'
+            >
+              {weekday.short}
+            </div>
+          ))}
+        </div>
+        {weeks.map((week) => (
+          <div key={week[0]} role='row' className='grid grid-cols-7 gap-1'>
+            {week.map((key) => {
+              const count = counts.get(key) ?? 0
+              const inWindow = key >= firstKey && key <= lastKey
+              const isActive = key === activeKey
+              const isToday = key === todayKey
+              const showMonth = inWindow && (key.endsWith('-01') || key === firstKey)
+              const dayLong = formatDayLong(key, locale)
+              return (
+                <div key={key} role='gridcell' aria-selected={count > 0 ? isActive : undefined}>
+                  <button
+                    ref={(element) => {
+                      if (element) buttons.current.set(key, element)
+                      else buttons.current.delete(key)
+                    }}
+                    type='button'
+                    disabled={count === 0}
+                    tabIndex={count > 0 && isActive ? 0 : -1}
+                    aria-current={isToday ? 'date' : undefined}
+                    aria-label={
+                      count > 0
+                        ? t('publicBooking.calendar.dayFree', { day: dayLong, count })
+                        : t('publicBooking.calendar.dayClosed', { day: dayLong })
+                    }
+                    onClick={() => onPick(key)}
+                    onKeyDown={(event) => onKeyDown(event, key)}
+                    className={cn(
+                      'flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm leading-none tabular-nums transition-colors',
+                      FOCUS_RING,
+                      isActive && 'bg-primary font-semibold text-primary-foreground shadow-sm',
+                      !isActive && count > 0 && 'bg-primary/10 font-semibold text-foreground hover:bg-primary/20',
+                      count === 0 && (inWindow ? 'text-muted-foreground/70' : 'text-muted-foreground/40'),
+                      isToday && !isActive && 'ring-1 ring-inset ring-foreground/40',
+                    )}
+                  >
+                    {showMonth && (
+                      <span aria-hidden='true' className='mb-0.5 text-xs font-medium'>
+                        {formatMonthShort(key, locale)}
+                      </span>
+                    )}
+                    <span aria-hidden='true'>{Number(key.slice(8))}</span>
+                    <span
+                      aria-hidden='true'
+                      className={cn(
+                        'mt-1 h-1 w-1 rounded-full',
+                        count > 0 ? (isActive ? 'bg-primary-foreground' : 'bg-primary') : 'bg-transparent',
+                      )}
+                    />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
 
 /** Step 2: the free start times of the chosen day, split into morning and afternoon. */
-function TimeGrid({
-  day,
-  selected,
-  onSelect,
-}: {
-  day: SlotDay
-  selected: string | null
-  onSelect: (startAt: string) => void
-}) {
-  const { t } = useTranslation('workshop')
+function TimeGrid({ day, selected, onSelect }: { day: SlotDay; selected: string | null; onSelect: (startAt: string) => void }) {
+  const { t, i18n } = useTranslation('workshop')
+  const headingId = useId()
   return (
-    <div role='group' aria-label={t('publicBooking.slotsAria', { day: day.label })} className='space-y-3'>
+    <section aria-labelledby={headingId} className='space-y-3'>
+      <h3 id={headingId} className='text-sm font-semibold'>
+        {t('publicBooking.timesFor', { day: formatDayLong(day.key, i18n.language) })}
+      </h3>
       {PERIODS.map((period) => {
         const slots = day.slots.filter((slot) => slot.period === period)
         if (slots.length === 0) return null
+        const label = period === 'morning' ? t('publicBooking.morning') : t('publicBooking.afternoon')
         return (
-          <div key={period} className='space-y-1.5'>
-            <h3 className='text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
-              {period === 'morning' ? t('publicBooking.morning') : t('publicBooking.afternoon')}
-            </h3>
-            <div className='grid grid-cols-3 gap-2 min-[400px]:grid-cols-4 sm:grid-cols-6'>
+          <div key={period} role='group' aria-label={label} className='space-y-1.5'>
+            <p className='text-xs font-medium uppercase tracking-wide text-muted-foreground'>{label}</p>
+            <div className='grid grid-cols-4 gap-2 sm:grid-cols-5'>
               {slots.map((slot) => {
                 const pressed = selected === slot.startAt
                 return (
@@ -128,11 +188,11 @@ function TimeGrid({
                     aria-pressed={pressed}
                     onClick={() => onSelect(slot.startAt)}
                     className={cn(
-                      'min-h-11 w-full rounded-md border px-2 text-sm font-medium tabular-nums transition-colors',
+                      'min-h-11 w-full rounded-lg border text-sm font-medium tabular-nums transition-colors',
                       FOCUS_RING,
                       pressed
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-input bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                        : 'border-input bg-card text-foreground hover:border-primary/60 hover:bg-primary/5',
                     )}
                   >
                     {slot.label}
@@ -143,15 +203,15 @@ function TimeGrid({
           </div>
         )
       })}
-    </div>
+    </section>
   )
 }
 
 /**
- * Free start times in two steps: pick a day from the strip, then a time of that day; with earlier/later paging.
- * Only start times: no capacity or customer data.
+ * Day calendar for the whole bookable window, then the free times of the chosen day. Only start times: no capacity
+ * or customer data.
  */
-export function BookingSlotPicker({ state, window, timezone, selected, onSelect, onPage }: BookingSlotPickerProps) {
+export function BookingSlotPicker({ state, range, now, timezone, selected, onSelect, onRetry }: BookingSlotPickerProps) {
   const { t } = useTranslation('workshop')
   const [pickedDay, setPickedDay] = useState<string | null>(null)
   const slots = state.status === 'ready' ? state.slots : null
@@ -162,7 +222,7 @@ export function BookingSlotPicker({ state, window, timezone, selected, onSelect,
   }
   if (state.status === 'loading') {
     return (
-      <p className='flex items-center gap-2 text-sm text-muted-foreground' role='status'>
+      <p className='flex min-h-11 items-center gap-2 text-sm text-muted-foreground' role='status'>
         <Loader2 className='h-4 w-4 animate-spin' />
         {t('publicBooking.slotsLoading')}
       </p>
@@ -170,45 +230,38 @@ export function BookingSlotPicker({ state, window, timezone, selected, onSelect,
   }
   if (state.status !== 'ready') {
     return (
-      <p role='alert' className='text-sm text-destructive'>
-        {t('publicBooking.slotsFailed')}
-      </p>
+      <div role='alert' className='space-y-2'>
+        <p className='text-sm text-destructive'>{t('publicBooking.slotsFailed')}</p>
+        <button type='button' className={buttonVariants({ variant: 'outline' })} onClick={onRetry}>
+          {t('publicBooking.retry')}
+        </button>
+      </div>
     )
   }
 
-  // The day of the chosen slot wins over the first day, so coming back to the form shows the chosen time.
+  const todayKey = formatLocalDateInZone(now, timezone)
+  const endKey = formatLocalDateInZone(new Date(Date.parse(range.to) - 1), timezone)
+  const lastKey = endKey > todayKey ? endKey : todayKey
+  // The day of the chosen slot wins over the first free day, so coming back to the form shows the chosen time.
   const selectedDayKey = selected ? days.find((day) => day.slots.some((slot) => slot.startAt === selected))?.key : undefined
   const activeDay =
     days.find((day) => day.key === pickedDay) ?? days.find((day) => day.key === selectedDayKey) ?? days[0]
 
   return (
-    <div className='space-y-3' data-testid='booking-slots'>
+    <div className='space-y-5' data-testid='booking-slots'>
+      <BookingCalendar
+        days={days}
+        firstKey={todayKey}
+        lastKey={lastKey}
+        todayKey={todayKey}
+        activeKey={activeDay?.key}
+        onPick={setPickedDay}
+      />
       {activeDay ? (
-        <>
-          <DayStrip days={days} activeKey={activeDay.key} selectedDayKey={selectedDayKey} onPick={setPickedDay} />
-          <TimeGrid day={activeDay} selected={selected} onSelect={onSelect} />
-        </>
+        <TimeGrid day={activeDay} selected={selected} onSelect={onSelect} />
       ) : (
         <p className='text-sm text-muted-foreground'>{t('publicBooking.noSlots')}</p>
       )}
-      <div className='flex gap-2'>
-        <button
-          type='button'
-          className={buttonVariants({ variant: 'outline' })}
-          disabled={!window.hasPrevious}
-          onClick={() => onPage(-1)}
-        >
-          {t('publicBooking.earlier')}
-        </button>
-        <button
-          type='button'
-          className={buttonVariants({ variant: 'outline' })}
-          disabled={!window.hasNext}
-          onClick={() => onPage(1)}
-        >
-          {t('publicBooking.later')}
-        </button>
-      </div>
     </div>
   )
 }

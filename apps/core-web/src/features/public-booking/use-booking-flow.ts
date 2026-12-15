@@ -16,7 +16,6 @@ export type BookingStage = 'form' | 'code' | 'done'
 export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [typeId, setTypeId] = useState<string | null>(() => preselectedBookingTypeId(window.location.search, profile))
   const [slotStart, setSlotStart] = useState<string | null>(null)
-  const [page, setPage] = useState(0)
   const [now, setNow] = useState(() => new Date())
   const [contact, setContact] = useState<ContactValues>(EMPTY_CONTACT)
   const [stage, setStage] = useState<BookingStage>('form')
@@ -27,14 +26,13 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   const [error, setError] = useState<string | null>(null)
   const [slotTaken, setSlotTaken] = useState(false)
   const keyRef = useRef<{ signature: string; key: string } | null>(null)
-  const slots = useBookingSlots(slug, profile, typeId, page, now)
+  const slots = useBookingSlots(slug, profile, typeId, now)
 
   const codeActions = useCodeStepActions({ slug, requestId, setStage, setCode, setError })
 
   const chooseType = (id: string) => {
     setTypeId(id)
     setSlotStart(null)
-    setPage(0)
   }
 
   const idempotencyKey = (signature: string): string => {
@@ -91,7 +89,6 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
         // The code stays valid: offer the next free slots and verify again with the new choice.
         setSlotTaken(true)
         setSlotStart(null)
-        setPage(0)
         setNow(new Date())
       } else {
         setError(bookingErrorMessage(caught))
@@ -99,11 +96,6 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     } finally {
       setBusy(false)
     }
-  }
-
-  const changePage = (delta: -1 | 1) => {
-    setPage((current) => Math.max(0, current + delta))
-    setSlotStart(null)
   }
 
   const chooseSlot = (startAt: string) => {
@@ -125,7 +117,6 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
     slots,
     chooseType,
     chooseSlot,
-    changePage,
     setContact,
     setCode,
     submit,
