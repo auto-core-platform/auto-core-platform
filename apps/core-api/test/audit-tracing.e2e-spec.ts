@@ -950,7 +950,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     expect(log.tenant_id).toBe(tenantA);
     expect(log.actor_user_id).toBe(tenantARef.firebaseUid);
     expect(log.actor_role).toBe('ADMIN');
-    expect(log.actor_email).toBe(tenantARef.email);
+    expect(log.actor_email).toBeNull();
     expect(log.after).toBeNull();
     expect(log.before).toMatchObject({
       id: membership.id,
@@ -1006,7 +1006,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     });
     expect(log.actor_user_id).toBe(tenantARef.firebaseUid);
     expect(log.actor_role).toBe('ADMIN');
-    expect(log.actor_email).toBe(tenantARef.email);
+    expect(log.actor_email).toBeNull();
     expect((log.before as { role?: string }).role).toBe(TenantMemberRole.TECH);
     expect((log.after as { role?: string }).role).toBe(TenantMemberRole.SALES);
     expect(

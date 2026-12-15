@@ -20,6 +20,7 @@ describe('AuditService', () => {
     workshopOrder: { findMany: jest.Mock };
     vehicle: { findMany: jest.Mock };
     customer: { findMany: jest.Mock };
+    tenantMember: { findMany: jest.Mock };
   };
   let tenantContext: {
     getTenantId: jest.Mock;
@@ -34,6 +35,7 @@ describe('AuditService', () => {
     entity_label: 'Huber Hans',
     action: AuditLogAction.UPDATE,
     actor_user_id: 'user-1',
+    actor_email: null,
     actor_role: 'ADMIN',
     actor_type: AuditActorType.USER,
     request_id: 'req-123',

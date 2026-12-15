@@ -8,7 +8,6 @@ import {
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
   ACTOR_DB_ID,
-  ACTOR_EMAIL,
   JOB_ID,
   SOURCE_SYSTEM,
   TENANT_ID,
@@ -604,7 +603,6 @@ describe('ImportService customer import (characterization)', () => {
           entity_id: 'cust-new',
           action: AuditLogAction.CREATE,
           actor_user_id: ACTOR_DB_ID,
-          actor_email: ACTOR_EMAIL,
           actor_role: 'ADMIN',
           actor_type: 'USER',
           source: 'import',
