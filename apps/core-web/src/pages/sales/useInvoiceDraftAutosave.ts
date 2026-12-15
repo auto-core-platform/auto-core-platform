@@ -130,8 +130,9 @@ export function useInvoiceDraftAutosave({
     [],
   )
 
+  const isValid = editor.isValid
   const enabled = Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markIdle } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
@@ -159,8 +160,13 @@ export function useInvoiceDraftAutosave({
     if (!payload || !hydratedRef.current) return
     latestPayloadRef.current = payload
     if (paused) return
+    // Held-back input (bad line, empty date) must not leave the header on "saved".
+    if (!isValid) {
+      markInvalid()
+      return
+    }
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, paused])
+  }, [buildPayload, triggerAutoSave, markInvalid, isValid, paused])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }

@@ -36,6 +36,7 @@ const editorWith = (overrides: Partial<Editor> = {}) =>
   ({
     customer,
     items: [],
+    isValid: true,
     hydrateFromSnapshot: vi.fn(),
     ...overrides,
   }) as unknown as Editor
@@ -242,6 +243,55 @@ describe('useInvoiceDraftAutosave', () => {
       rerender({ isPaused: true })
 
       expect(result.current.saveStatus).toBe('idle')
+    })
+  })
+
+  describe('held-back input', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const payload = () => ({
+      customerId: 'cust-1',
+      items: [{ catalogItemId: undefined, description: '', quantity: -2, unitPrice: 1, taxRate: 20 }],
+      notes: undefined,
+    })
+
+    const fixedPayload = () => ({ ...payload(), items: [{ ...payload().items[0], description: 'Pads', quantity: 2 }] })
+
+    it('shows "invalid" and sends nothing while the draft is not valid, then saves once it is', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const { result, rerender } = renderAutosave({
+        editor: editorWith({ isValid: false }),
+        mutateAsync,
+        buildPayload: payload,
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
+      })
+      expect(result.current.saveStatus).toBe('invalid')
+      expect(mutateAsync).not.toHaveBeenCalled()
+
+      rerender({ isPaused: false })
+      expect(result.current.saveStatus).toBe('invalid')
+    })
+
+    it('returns to "saved" after the input is corrected', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const editor = editorWith({ isValid: false })
+      const { result, rerender } = renderAutosave({ editor, mutateAsync, buildPayload: fixedPayload })
+      expect(result.current.saveStatus).toBe('invalid')
+
+      ;(editor as { isValid: boolean }).isValid = true
+      rerender({ isPaused: false })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
+      })
+      expect(result.current.saveStatus).toBe('saved')
     })
   })
 })

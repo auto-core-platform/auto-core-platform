@@ -4,6 +4,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 
 /** AUT-1583: the draft editor flags invalid lines before saving and keeps "issue" locked. */
 const INVOICE_ID = 'inv-validation-1'
@@ -233,6 +235,46 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       expect(saved.items).toHaveLength(1)
       expect(saved.items[0].description).toBe('Brake pads')
       expect(problems).toEqual([])
+    })
+  }
+})
+
+test.describe('Invoice draft held-back input (AUT-2379)', () => {
+  for (const { lang, copy, common, width } of [
+    { lang: 'de', copy: deSales, common: deCommon, width: 375 },
+    { lang: 'en', copy: enSales, common: enCommon, width: 1280 },
+  ] as const) {
+    test(`WHEN quantity is 0 at ${width}px (${lang}) THEN the save status says not saved and a reason sits under the disabled button; fixing it clears both`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, lang, width)
+      const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
+      const reason = page.getByTestId('disabled-reason')
+      await expect(reason).toHaveCount(0)
+
+      await page.locator('input[type="number"]').first().fill('0')
+
+      await expect(page.getByText(common.documentSave.invalid)).toBeVisible()
+      await expect(page.getByText(common.documentSave.saved)).toHaveCount(0)
+      await expect(finalize).toBeDisabled()
+      await expect(reason).toHaveText(copy.invoices.draft.blockReason.quantity.replace('{{position}}', '1'))
+      await expect(finalize).toHaveAttribute('aria-describedby', 'invoice-finalize-reason')
+      await page.waitForTimeout(1500)
+      expect(patches).toEqual([])
+      await testInfo.attach(`invoice-draft-held-back-invalid-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.locator('input[type="number"]').first().fill('2')
+
+      await expect(page.getByText(common.documentSave.saved)).toBeVisible()
+      await expect(reason).toHaveCount(0)
+      await expect(finalize).toBeEnabled()
+      expect(JSON.parse(patches[0]).items[0].quantity).toBe(2)
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-draft-held-back-fixed-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   }
 })

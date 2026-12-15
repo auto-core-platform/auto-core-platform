@@ -164,7 +164,18 @@
       "noteConflict": "Konflikt: {{note}}",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
-      "finalizeFailed": "Rechnung konnte nicht ausgestellt werden"
+      "finalizeFailed": "Rechnung konnte nicht ausgestellt werden",
+      "blockReason": {
+        "customer": "Kunde fehlt",
+        "noLines": "Mindestens eine Position nötig",
+        "description": "Beschreibung in Position {{position}} fehlt",
+        "quantity": "Menge in Position {{position}} muss größer als 0 sein",
+        "taxRate": "USt-Satz in Position {{position}} wählen",
+        "totalNegative": "Summe unter 0 – Gutschrift verwenden",
+        "date": "Rechnungsdatum fehlt",
+        "dueDate": "Fälligkeitsdatum fehlt",
+        "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn"
+      }
     }
   },
   "orders": {

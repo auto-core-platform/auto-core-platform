@@ -76,6 +76,8 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
         await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
         await expect(page.getByRole('alert').filter({ hasText: copy.invoices.draft.dateRequired })).toBeVisible()
         await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
+        await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+        await expect(page.getByTestId('disabled-reason')).toBeVisible()
         expect(pageErrors).toEqual([])
         expect(httpErrors).toEqual([])
         expect(consoleErrors).toEqual([])

@@ -85,3 +85,22 @@ describe('InvoiceDraftHeader', () => {
     expect(screen.getByText(deSales.finalize.salesOrderBlocked)).toBeInTheDocument()
   })
 })
+
+describe('InvoiceDraftHeader disabled reason (AUT-2379)', () => {
+  it('shows the block reason under the disabled finalize button and hides it when enabled', () => {
+    const reason = deSales.invoices.draft.blockReason.quantity.replace('{{position}}', '1')
+    const { rerender } = renderHeader({ isValid: false, blockReason: reason })
+
+    const button = screen.getByRole('button', { name: deSales.invoices.draft.finalize })
+    expect(button).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+    expect(button).toHaveAttribute('aria-describedby', 'invoice-finalize-reason')
+
+    rerender(
+      <MemoryRouter>
+        <InvoiceDraftHeader {...headerProps({ isValid: true, blockReason: null })} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+})
