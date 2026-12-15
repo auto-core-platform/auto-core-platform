@@ -2826,6 +2826,22 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
       "public": true,
       "params": []

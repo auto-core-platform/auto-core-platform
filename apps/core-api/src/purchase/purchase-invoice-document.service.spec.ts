@@ -54,7 +54,9 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
       sizeBytes: PDF.length,
     });
     const key = storage.publishImmutableObject.mock.calls[0][0].key as string;
-    expect(key).toMatch(/^purchase-invoices\/t-1\/inv-1\/document-[0-9a-f]{64}\.pdf$/);
+    expect(key).toMatch(
+      /^purchase-invoices\/t-1\/inv-1\/document-[0-9a-f]{64}\.pdf$/,
+    );
     expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -81,9 +83,14 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
     prisma.purchaseInvoice.findFirst.mockResolvedValue({
       status: PurchaseInvoiceStatus.POSTED,
     });
-    await expect(
-      service.upload('inv-1', { originalname: 'a.pdf', buffer: PDF }),
-    ).rejects.toThrow(ConflictException);
+    const rejected = service.upload('inv-1', {
+      originalname: 'a.pdf',
+      buffer: PDF,
+    });
+    await expect(rejected).rejects.toBeInstanceOf(ConflictException);
+    await expect(rejected).rejects.toMatchObject({
+      response: { code: 'PURCHASE_DOCUMENT_LOCKED' },
+    });
     expect(storage.publishImmutableObject).not.toHaveBeenCalled();
   });
 
@@ -105,7 +112,7 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
   });
 
   it.each([
-    ['missing', undefined, BadRequestException],
+    ['missing', undefined, BadRequestException, 'PURCHASE_DOCUMENT_REQUIRED'],
     [
       'oversized',
       {
@@ -113,14 +120,18 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
         buffer: Buffer.alloc(PURCHASE_DOCUMENT_MAX_BYTES + 1),
       },
       PayloadTooLargeException,
+      'PURCHASE_DOCUMENT_TOO_LARGE',
     ],
     [
       'unsupported',
       { originalname: 'x.pdf', buffer: Buffer.from('MZ not a pdf') },
       UnsupportedMediaTypeException,
+      'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
     ],
-  ])('rejects a %s file', async (_name, file, error) => {
-    await expect(service.upload('inv-1', file)).rejects.toThrow(error);
+  ])('rejects a %s file', async (_name, file, error, code) => {
+    const rejected = service.upload('inv-1', file);
+    await expect(rejected).rejects.toBeInstanceOf(error);
+    await expect(rejected).rejects.toMatchObject({ response: { code } });
     expect(storage.publishImmutableObject).not.toHaveBeenCalled();
   });
 

@@ -1,3 +1,4 @@
+import { PurchaseInvoiceDocumentUploadInterceptor } from './purchase-invoice-document-upload.interceptor.js';
 import {
   Controller,
   Get,
@@ -261,6 +262,7 @@ export class PurchaseInvoiceController {
   @Post(':id/document')
   @HttpCode(200)
   @UseInterceptors(
+    PurchaseInvoiceDocumentUploadInterceptor,
     FileInterceptor('file', {
       limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES },
     }),
