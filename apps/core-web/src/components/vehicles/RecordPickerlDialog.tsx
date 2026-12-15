@@ -16,10 +16,10 @@ import { useCreateVehicleInspectionRecord, type CreateVehicleInspectionRecordDto
 import { PickerlDueFields, PickerlInspectedOnField } from './PickerlDueFields'
 import { usePickerlFieldErrors } from './usePickerlFieldErrors'
 import { usePickerlFormSync } from './usePickerlFormSync'
-import { PickerlFirstRegistrationMissing } from './PickerlFirstRegistrationMissing'
+import { PickerlSuggestionNotes } from './PickerlSuggestionNotes'
 import { PickerlOpenOrder } from './PickerlOpenOrder'
 import { useRecordPickerlOrderLink } from './useRecordPickerlOrderLink'
-import { pickerlSuggestionReason, usePickerlSuggestionState } from './pickerl-suggestion'
+import { usePickerlSuggestionState } from './pickerl-suggestion'
 
 type RecordPickerlDialogProps = {
   vehicleId: string
@@ -162,12 +162,7 @@ export function RecordPickerlDialog({
               setDueMonth(value)
             }}
           />
-          {firstRegistrationMissing && <PickerlFirstRegistrationMissing vehicleId={vehicleId} />}
-          {applied && (
-            <p className='text-sm text-muted-foreground' data-testid='pickerl-suggestion-reason'>
-              {pickerlSuggestionReason(t, applied)}
-            </p>
-          )}
+          <PickerlSuggestionNotes vehicleId={vehicleId} firstRegistrationMissing={firstRegistrationMissing} applied={applied} />
           <div className='grid gap-2'>
             <Label htmlFor='pickerl-station'>{t('vehicles:recordPickerlDialog.stationOptional')}</Label>
             <Input
