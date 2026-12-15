@@ -216,7 +216,7 @@ export function VehicleSaleWarrantySection({
         blockReason={shorteningBlockReason}
         canCheckWithoutRegistration={registrationMissing}
         saveError={shorteningSaveError}
-        message={shorteningSaveError ?? shorteningBlockReason}
+        message={shorteningSaveError ?? (form.shorteningNegotiated || !registrationMissing ? shorteningBlockReason : null)}
         clearSaveError={clearShorteningSaveError}
       />
       {form.shorteningNegotiated && form.buyerIsConsumer && registrationMissing && vehicle ? (
