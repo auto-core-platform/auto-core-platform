@@ -78,7 +78,6 @@
     "features/workshop/check-in/CheckInConflictDialog.tsx::key:checkIn.offline.conflict.description",
     "features/workshop/check-in/CheckInOfflinePurgeDialog.tsx::key:checkIn.offline.purge.description",
     "features/workshop/check-in/CheckInReviewStep.tsx::key:checkIn.steps.review.subtitle",
-    "features/workshop/check-in/CheckInVehicleSketch.tsx::key:checkIn.sketch.hint",
     "features/workshop/warranty-claims/WarrantyClaimDecisionDialog.tsx::dialog-description",
     "features/workshop/warranty-claims/WarrantyClaimDecisionDialog.tsx::key:warranty.decisionDialog.description",
     "pages/agent/AgentSupervisionPage.tsx::key:banner.description",
@@ -119,8 +118,6 @@
     "pages/vehicle-stock/VehicleStockReportsPage.tsx::page-header-subtitle",
     "pages/vehicles/GewaehrleistungDueList.tsx::key:gewaehrleistungDue.description",
     "pages/workshop/LoanerBookingPrintPage.tsx::page-header-subtitle",
-    "pages/workshop/WorkshopBoardEmptyResources.tsx::key:board.emptyResources.description",
-    "pages/workshop/components/CheckoutFooter.tsx::key:checkout.description",
-    "pages/workshop/components/CheckoutSummary.tsx::key:checkoutSummary.hint"
+    "pages/workshop/WorkshopBoardEmptyResources.tsx::key:board.emptyResources.description"
   ]
 }

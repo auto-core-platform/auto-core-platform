@@ -4,6 +4,7 @@ import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { VendorContactDetails, type VendorContactsSave } from './vendor-contact-details'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
@@ -150,10 +151,15 @@ export function VendorBrandsTab({
   return (
     <Card>
       <CardHeader className='pb-3'>
-        <CardTitle className='text-base font-semibold flex items-center gap-2'>
-          <Tags className='h-4 w-4' />
-          {t('vendors.detail.tabs.supportedBrands', { ns: 'finance' })}
-        </CardTitle>
+        <div className='flex items-center gap-2'>
+          <CardTitle className='text-base font-semibold flex items-center gap-2'>
+            <Tags className='h-4 w-4' />
+            {t('vendors.detail.tabs.supportedBrands', { ns: 'finance' })}
+          </CardTitle>
+          <InfoHint label={t('vendors.detail.brandsHintLabel', { ns: 'finance' })} data-testid='vendor-brands-hint'>
+            {t('vendors.detail.brandsHint', { ns: 'finance' })}
+          </InfoHint>
+        </div>
       </CardHeader>
       <CardContent>
         <BrandMultiSelect
@@ -163,7 +169,6 @@ export function VendorBrandsTab({
           disabled={!canEdit}
           ariaLabel={t('vendors.detail.brandsAria', { ns: 'finance', name: vendor.name })}
         />
-        <p className='text-xs text-muted-foreground mt-3'>{t('vendors.detail.brandsHint', { ns: 'finance' })}</p>
       </CardContent>
     </Card>
   )

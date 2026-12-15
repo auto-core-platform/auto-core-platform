@@ -307,7 +307,6 @@
     "resetFilters": "Reset filters",
     "loadMore": "Load more",
     "loadingMore": "Loading more entries…",
-    "openRecord": "Open record",
     "filterLabel": "Filter by type",
     "filters": {
       "orders": "Orders",

@@ -1624,7 +1624,8 @@
   },
   "checkoutSummary": {
     "title": "Rechnungsentwurf",
-    "hint": "Nach Aufgaben gruppiert. Aufgabenrabatt (%) wirkt auf alle Unterzeilen.",
+    "infoLabel": "Hinweis zum Rechnungsentwurf",
+    "infoText": "Nach Aufgaben gruppiert. Aufgabenrabatt (%) wirkt auf alle Unterzeilen.",
     "invoiceLabel": "Rechnung: {{number}}",
     "createDraft": "Rechnungsentwurf anlegen",
     "issue": "Rechnung ausstellen",
@@ -2316,7 +2317,6 @@
     "netTotal": "Summe netto",
     "grossTotal": "Summe brutto",
     "title": "Abrechnung",
-    "description": "Rabatte prüfen und Rechnung stellen, ohne den Auftrag zu verlassen.",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
@@ -2568,7 +2568,6 @@
     "damageEmpty": "Noch keine Schäden markiert.",
     "sketch": {
       "aria": "Fahrzeugskizze — Bereich für Schadensmarkierung wählen",
-      "hint": "Tippen Sie auf einen Bereich in der Skizze oder wählen Sie aus der Liste.",
       "hasMarker": "Schaden markiert"
     },
     "save": {
@@ -2652,7 +2651,6 @@
       "condition": {
         "nav": "2 · Zustand",
         "photosTitle": "Fotos",
-        "photosHint": "Schäden fotografieren. Fotos können einer Markierung zugeordnet werden.",
         "damageTitle": "Schäden markieren"
       },
       "review": {
@@ -2710,12 +2708,12 @@
       "signatureTitle": "Kundenunterschrift",
       "signatureSimpleEsignNotice": "Einfache elektronische Signatur nur als Nachweis — keine qualifizierte elektronische Signatur (QES).",
       "signatureAcknowledgementLabel": "Ich bestätige, dass die oben dokumentierten Angaben zum Fahrzeugzustand und zu den übergebenen Gegenständen gemeinsam aufgenommen wurden. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
+      "signatureLegalInfoAria": "Hinweis zur Unterschrift",
       "signatureAcknowledgementAria": "Bestätigungsfeld",
       "signedByName": "Name der unterzeichnenden Person",
       "signatureDrawLabel": "Unterschrift zeichnen",
       "signatureClear": "Unterschrift löschen",
       "signatureCanvasAria": "Unterschriftsfeld",
-      "signatureCanvasHint": "Bitte mit Finger oder Stift im Feld unterschreiben.",
       "signatureImageAlt": "Erfasste Unterschrift",
       "completedAt": "Abgeschlossen am {{date}}"
     },

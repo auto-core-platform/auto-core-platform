@@ -93,7 +93,6 @@ export function CheckInVehicleSketch({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{t('checkIn.sketch.hint')}</p>
       <div
         ref={sketchRef}
         className="check-in-vehicle-sketch relative mx-auto min-w-80 max-w-sm rounded-md border bg-card p-2"

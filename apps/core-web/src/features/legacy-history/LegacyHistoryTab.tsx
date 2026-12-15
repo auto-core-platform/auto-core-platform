@@ -45,7 +45,6 @@ export function LegacyHistoryTab({ scope }: { scope: LegacyDocumentScope }) {
 
   return (
     <div className='space-y-3'>
-      <p className='text-sm text-muted-foreground'>{t('legacyHistory.banner')}</p>
       <Card>
         <CardContent className='p-0'>
           {query.isPending ? (

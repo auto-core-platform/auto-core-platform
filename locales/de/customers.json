@@ -307,7 +307,6 @@
     "resetFilters": "Filter zurücksetzen",
     "loadMore": "Mehr laden",
     "loadingMore": "Weitere Einträge werden geladen…",
-    "openRecord": "Eintrag öffnen",
     "filterLabel": "Nach Typ filtern",
     "filters": {
       "orders": "Aufträge",

@@ -93,6 +93,49 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
     },
   ];
 
+  test('AUT-2437: every Verlauf row is one link (click and keyboard), no "Eintrag öffnen"', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: sampleItems, meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+      }),
+    );
+
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
+      for (const item of sampleItems) {
+        await expect(page.getByRole('link', { name: item.title })).toHaveAttribute('href', item.ref_link);
+      }
+      await testInfo.attach(`customer-activity-rows-linked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+
+    // Click on the row body (outside the title text) opens the entry.
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+    const row = page.getByRole('listitem').filter({ hasText: 'RE-2026-0042' });
+    const box = (await row.boundingBox())!;
+    await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2);
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-1$/);
+
+    // Keyboard: focus the row link and press Enter.
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+    await page.getByRole('link', { name: 'GS-2026-0005' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/finance\/credit-notes\/cn-1$/);
+  });
+
   test('filters by Rechnungen chip and persists filter in URL', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -139,7 +182,8 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       await expect(invoicesChip).toBeVisible();
       expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-      const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
+      await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
+      const openLink = page.getByRole('link', { name: 'RE-2026-0042' }).first();
       expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
       const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

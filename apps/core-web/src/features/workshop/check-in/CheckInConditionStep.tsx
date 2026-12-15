@@ -147,7 +147,6 @@ export function CheckInConditionStep({
         <h2 id="check-in-photos-heading" className="text-xl font-semibold">
           {t('checkIn.steps.condition.photosTitle')}
         </h2>
-        <p className="text-sm text-muted-foreground">{t('checkIn.steps.condition.photosHint')}</p>
         <input
           id="check-in-camera-input"
           ref={fileInputRef}

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { InfoHint } from '@/components/ui/info-hint'
 
 export type CheckInSignaturePadHandle = {
   hasInk: () => boolean
@@ -93,19 +94,21 @@ function SignedByNameField({
   )
 }
 
-function SignatureHint({ show, missing }: { show: boolean; missing: boolean }) {
+function SignatureHint({ missing }: { missing: boolean }) {
   const { t } = useTranslation('workshop')
-  if (missing) {
-    return <FieldError id="check-in-signature-error">{t('checkIn.review.errors.signature')}</FieldError>
-  }
-  return show ? <p className="text-sm text-muted-foreground">{t('checkIn.review.signatureCanvasHint')}</p> : null
+  return missing ? <FieldError id="check-in-signature-error">{t('checkIn.review.errors.signature')}</FieldError> : null
 }
 
 function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknowledgedChange' | 'missing'>) {
   const { t } = useTranslation('workshop')
   return (
     <>
-      <h3 className="text-lg font-medium">{t('checkIn.review.signatureTitle')}</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="text-lg font-medium">{t('checkIn.review.signatureTitle')}</h3>
+        <InfoHint label={t('checkIn.review.signatureLegalInfoAria')} data-testid="check-in-signature-legal-info">
+          <span className="block">{t('checkIn.review.signatureSimpleEsignNotice')}</span>
+        </InfoHint>
+      </div>
       <CheckInAcknowledgement {...props} />
     </>
   )
@@ -120,7 +123,6 @@ function CheckInAcknowledgement({
   const { t } = useTranslation('workshop')
   return (
     <>
-      <p className="mt-1 text-sm text-muted-foreground">{t('checkIn.review.signatureSimpleEsignNotice')}</p>
       <div className="mt-4 flex items-start gap-3">
         <Checkbox
           id="check-in-acknowledged"
@@ -295,7 +297,7 @@ export function CheckInSignaturePad({
   intro,
 }: Props) {
   const { t } = useTranslation('workshop')
-  const { canvasRef, hasInk, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
+  const { canvasRef, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
     readOnly,
     padRef,
     onInkChange,
@@ -358,7 +360,7 @@ export function CheckInSignaturePad({
             onPointerCancel={endStroke}
           />
         )}
-        <SignatureHint show={!readOnly && !hasInk} missing={missing?.signature === true} />
+        <SignatureHint missing={missing?.signature === true} />
       </div>
     </section>
   )

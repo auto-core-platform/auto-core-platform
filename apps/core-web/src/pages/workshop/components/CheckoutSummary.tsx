@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -229,9 +230,11 @@ export function CheckoutSummary({
     <Card className='border-primary/20'>
       <CardHeader className='pb-3'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
-          <div>
+          <div className='flex items-center gap-2'>
             <CardTitle as='h3' className='text-base font-semibold'>{t('checkoutSummary.title')}</CardTitle>
-            <p className='text-xs text-muted-foreground mt-1'>{t('checkoutSummary.hint')}</p>
+            <InfoHint label={t('checkoutSummary.infoLabel')} data-testid='checkout-summary-hint'>
+              {t('checkoutSummary.infoText')}
+            </InfoHint>
           </div>
           <CheckoutInvoiceActions
             activeInvoiceId={activeInvoiceId}

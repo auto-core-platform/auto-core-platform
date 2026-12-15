@@ -68,21 +68,16 @@ function OrderSiteFilter({ value, onChange }: { value: string; onChange: (value:
 function OrderPager({
   page,
   pageCount,
-  total,
   onPage,
 }: {
   page: number
   pageCount: number
-  total: number
   onPage: (page: number) => void
 }) {
-  const { t } = useTranslation(['finance', 'common'])
+  if (pageCount <= 1) return null
   return (
-    <div className='flex flex-wrap items-center justify-between gap-2 p-3'>
-      <span className='text-sm text-muted-foreground'>
-        {t('vendors.detail.ordersTotal', { ns: 'finance', count: total })}
-      </span>
-      {pageCount > 1 && <PageNav page={page} pageCount={pageCount} onPage={onPage} />}
+    <div className='flex flex-wrap items-center justify-end gap-2 p-3'>
+      <PageNav page={page} pageCount={pageCount} onPage={onPage} />
     </div>
   )
 }
@@ -133,7 +128,7 @@ export function VendorOpenOrdersTab({ vendorId }: { vendorId: string }) {
           </TableBody>
         </Table>
         {data && data.meta.totalCount > 0 && (
-          <OrderPager page={page} pageCount={data.meta.pageCount} total={data.meta.totalCount} onPage={setPage} />
+          <OrderPager page={page} pageCount={data.meta.pageCount} onPage={setPage} />
         )}
       </CardContent>
     </Card>
