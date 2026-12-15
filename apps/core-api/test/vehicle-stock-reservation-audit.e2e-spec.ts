@@ -7,6 +7,10 @@ import {
 
 const NOTE = 'Kunde zahlt bar, Finanzierung läuft';
 const BUYER_NAME = 'Buyer Person';
+// Derived from the clock the API compares against, never a literal day.
+const RESERVED_UNTIL = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+  .toISOString()
+  .slice(0, 10);
 
 /** AUT-2667: the reservation journal holds IDs and structured values only; names are resolved when read. */
 describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
@@ -32,13 +36,13 @@ describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
       .set('Authorization', `Bearer ${suite.authToken}`)
       .send({
         reserved_for_customer_id: suite.buyerId,
-        reserved_until: '2099-12-31',
+        reserved_until: RESERVED_UNTIL,
         reservation_deposit: 500,
         reservation_note: NOTE,
       })
       .expect(200);
 
-    const rows = await suite.basePrisma.auditLog.findMany({
+    const rows = await suite.prisma.auditLog.findMany({
       where: {
         tenant_id: suite.tenantId,
         entity_type: 'VehicleReservation',
@@ -49,7 +53,7 @@ describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].after).toEqual({
       customer_id: suite.buyerId,
-      reserved_until: '2099-12-31',
+      reserved_until: RESERVED_UNTIL,
       note: '[OMITTED]',
       deposit: '500.00',
     });
@@ -68,7 +72,7 @@ describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
         event: 'RESERVED',
         customer_name: BUYER_NAME,
         previous_customer_name: null,
-        reserved_until: '2099-12-31',
+        reserved_until: RESERVED_UNTIL,
         note: null,
       }),
     ]);

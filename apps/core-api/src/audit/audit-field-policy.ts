@@ -139,6 +139,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'AccountingExport',
   'AgentPolicyRule',
   'AttendanceEvent',
+  'CustomerDunningBlock',
+  'InvoiceDunningState',
   'BankExportBatch',
   'BankTransaction',
   'CATALOG_ITEM',
