@@ -2,7 +2,7 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
-import { useCustomer } from '@/api/customers'
+import { useCustomer, useUpdateCustomer } from '@/api/customers'
 import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/api/workshop'
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
@@ -112,6 +112,7 @@ export function WorkshopOrderIntakeDialog({
   const navigate = useNavigate()
   const createOrder = useCreateWorkshopOrder()
   const registerIntake = useRegisterIntake()
+  const updateCustomer = useUpdateCustomer()
 
   const [activeTab, setActiveTab] = useState<IntakeTab>('existing')
   const [search, setSearch] = useState('')
@@ -312,7 +313,9 @@ export function WorkshopOrderIntakeDialog({
         pickerlOpened: t('orderIntake.toastPickerlOpened'),
         orderCreated: t('orderIntake.toastOrderCreated'),
         createFailed: t('orderIntake.toastCreateFailed'),
+        phoneSaveFailed: t('quickRegister.phoneSaveFailed'),
       },
+      updateCustomerPhone: (id, phone) => updateCustomer.mutateAsync({ id, data: { phone } }),
       registerVehicle: (payload) => registerIntake.mutateAsync(payload) as Promise<ExistingVehicle>,
       createOrder: async (payload) => {
         let order: Awaited<ReturnType<typeof createOrder.mutateAsync>>
@@ -481,6 +484,7 @@ export function WorkshopOrderIntakeDialog({
 
           <QuickRegisterCustomerMatch
             candidate={customerMatch}
+            entered={{ email: newCustomer.email, phone: newCustomer.phone }}
             disabled={pending}
             onChoose={handleCreateOrder}
           />

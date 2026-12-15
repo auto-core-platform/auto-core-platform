@@ -1292,8 +1292,19 @@
     "match": {
       "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
-      "createNew": "Trotzdem neu anlegen"
-    }
+      "createNew": "Trotzdem neu anlegen",
+      "emailNotSaved": "Die E-Mail {{email}} gehört schon {{name}} und wird beim neuen Kunden nicht gespeichert.",
+      "otherEmail": "Andere E-Mail (optional)",
+      "otherEmailInvalid": "Bitte eine gültige E-Mail eingeben",
+      "createWithoutEmail": "Ohne E-Mail anlegen",
+      "createWithEmail": "Mit neuer E-Mail anlegen",
+      "phoneReplace": "{{name}} hat {{old}}. {{phone}} als Telefon speichern?",
+      "phoneAdd": "Telefon {{phone}} bei {{name}} speichern?",
+      "phoneSave": "Telefon übernehmen",
+      "phoneKeep": "Nur Kunde verwenden",
+      "back": "Zurück"
+    },
+    "phoneSaveFailed": "Telefonnummer konnte nicht gespeichert werden"
   },
   "startService": {
     "pickup": {

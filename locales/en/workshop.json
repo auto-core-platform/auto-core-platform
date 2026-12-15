@@ -1292,8 +1292,19 @@
     "match": {
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
-      "createNew": "Create new anyway"
-    }
+      "createNew": "Create new anyway",
+      "emailNotSaved": "The email {{email}} already belongs to {{name}} and is not saved for the new customer.",
+      "otherEmail": "Other email (optional)",
+      "otherEmailInvalid": "Enter a valid email",
+      "createWithoutEmail": "Create without email",
+      "createWithEmail": "Create with new email",
+      "phoneReplace": "{{name}} has {{old}}. Save {{phone}} as phone?",
+      "phoneAdd": "Save phone {{phone}} for {{name}}?",
+      "phoneSave": "Save phone",
+      "phoneKeep": "Use customer only",
+      "back": "Back"
+    },
+    "phoneSaveFailed": "Could not save the phone number"
   },
   "startService": {
     "pickup": {
