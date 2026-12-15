@@ -10,6 +10,7 @@ import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
 /** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
@@ -377,17 +378,33 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
   })
-  test('sidebar, browser back and reload ask before unsaved lines without customer are lost', async ({ page }, testInfo) => {
-    const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Oil Filter', price: 10 })
+  /** Console errors, page errors and failed sales-order calls of the flow (failed loads of unmocked shell calls are noise). */
+  const trackFlowErrors = (page: Page) => {
     const errors: string[] = []
+    const isFlowUrl = (url: string) => url.includes('/api/sales-orders')
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return
+      const noise = message.text().startsWith('Failed to load resource') && !isFlowUrl(message.location().url)
+      if (!noise) errors.push(`console: ${message.text()}`)
+    })
     page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
     page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      if (response.status() >= 400 && isFlowUrl(response.url())) errors.push(`${response.status()} ${response.url()}`)
+    })
+    return errors
+  }
+
+  /** Mocks the create flow; POST/PATCH return a saved draft. Opens the new-order page from the list via the link. */
+  const openNewOrderFromList = async (page: Page, customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })) => {
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Oil Filter', price: 10 })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-leave-1', order_number: 'SO-2026-0700', status: 'DRAFT', customer }),
+      items: [{ id: 'line-1' }],
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
-      route.fulfill({ json: createMockListResponse([]) }),
+      route.fulfill({ json: createMockListResponse([customer]) }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
       route.fulfill({ json: createMockListResponse([part]) }),
@@ -396,15 +413,60 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       route.fulfill({ json: { count: 0, isCapped: false } }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
-      route.fulfill({ json: createMockListResponse([]) }),
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, json: saved() })
+        : route.fulfill({ json: createMockListResponse([]) }),
     )
-
-    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-leave-1'), (route) =>
+      route.fulfill({ json: saved() }),
+    )
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
     await page.getByRole('link', { name: deSales.orders.list.newOrder }).click()
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
+  }
+
+  const addOilFilterLine = async (page: Page) => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
     await expect(page.locator('input[type="number"]')).toHaveCount(3)
+  }
+
+  const openSidebarCustomers = async (page: Page) => {
+    await page.getByRole('button', { name: deNav.phoneNav.more }).click()
+    await page.getByRole('link', { name: deNav.modules.customers }).first().click()
+  }
+
+  test('sidebar link asks before unsaved lines without customer are lost at 375px', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    await openNewOrderFromList(page)
+    await addOilFilterLine(page)
+
+    await openSidebarCustomers(page)
+    await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+    await testInfo.attach('sales-order-sidebar-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
+    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+
+    await openSidebarCustomers(page)
+    await page.getByRole('button', { name: deSales.orders.create.leave.discard }).click()
+    await expect(page).toHaveURL(/\/customers$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await testInfo.attach('sales-order-sidebar-discarded-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('browser back and reload ask before unsaved lines without customer are lost at 375px', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    await openNewOrderFromList(page)
+    await addOilFilterLine(page)
 
     await page.goBack()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
@@ -427,6 +489,36 @@ test.describe('Sales order editor save (AUT-1202)', () => {
     await page.goBack()
     await page.getByRole('button', { name: deSales.orders.create.leave.discard }).click()
     await expect(page).toHaveURL(/\/sales-orders$/)
+    expect(errors).toEqual([])
+  })
+
+  test('saved draft leaves by back, link and reload without a prompt at 375px', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    await openNewOrderFromList(page)
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+    await addOilFilterLine(page)
+    await expect(page.getByText(deCommon.documentSave.saved)).toBeVisible()
+
+    const reloadPrompted = await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(reloadPrompted).toBe(false)
+
+    await openSidebarCustomers(page)
+    await expect(page).toHaveURL(/\/customers$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await testInfo.attach('sales-order-saved-leaves-without-prompt-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     expect(errors).toEqual([])
   })
 

@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import type { SalesOrderForm } from './sales-order-form'
-import { useUnsavedLeaveGuard } from './useUnsavedLeaveGuard'
+import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 
 /**
  * Guards of the create page: "Done" without a customer stays on the page (field error + focus),

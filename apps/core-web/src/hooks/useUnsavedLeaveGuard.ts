@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
-import { internalLinkTarget } from '@/pages/vehicle-stock/use-purchase-leave-guard'
+import { internalLinkTarget, registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
 
 type Ask = (proceed: () => void) => void
 
@@ -39,8 +38,8 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
       if (!latest.current.hasUnsaved()) return
       const target = internalLinkTarget(event)
       if (!target) return
+      // preventDefault only: the Link skips navigation, and item handlers (closing the mobile sheet) still run.
       event.preventDefault()
-      event.stopPropagation()
       latest.current.ask(() => navigate(target))
     }
     document.addEventListener('click', onClick, true)
