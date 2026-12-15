@@ -176,9 +176,11 @@ export class HrWorkdayService {
     const weekday = isoWeekdayFromUtcDate(year, month, day);
     const dayRow = schedule.days.find((row) => row.weekday === weekday);
     if (!dayRow) {
-      throw new BadRequestException(
-        `No work schedule day found for weekday ${weekday}`,
-      );
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORK_SCHEDULE,
+        message: `No work schedule day found for weekday ${weekday}`,
+        date: dateStr,
+      });
     }
     if (!dayRow.is_working) {
       return 0;

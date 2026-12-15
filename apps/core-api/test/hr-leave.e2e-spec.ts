@@ -236,7 +236,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
           HR_TEST_ANNUAL_LEAVE_MINUTES - part.minutesCharged,
         );
       }
-    
+
       const team = await request(app.getHttpServer())
         .get(`/api/hr/leave?from=${yearEnd}-12-01&to=${nextYear}-01-31`)
         .set('Authorization', `Bearer ${ownerAuthToken}`)
@@ -580,25 +580,28 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     it.each([
       ['SALES', () => salesAuthToken],
       ['TECH', () => techAuthToken],
-    ])('POST /api/hr/leave with leaveType SICK returns 403 for %s and books nothing (AUT-1433)', async (_role, token) => {
-      const start = addDays(bookingStart, 140);
-      await request(app.getHttpServer())
-        .post('/api/hr/leave')
-        .set('Authorization', `Bearer ${token()}`)
-        .send({
-          employeeId: deskEmployeeId,
-          startOn: start,
-          endOn: start,
-          leaveType: 'SICK',
-        })
-        .expect(403);
+    ])(
+      'POST /api/hr/leave with leaveType SICK returns 403 for %s and books nothing (AUT-1433)',
+      async (_role, token) => {
+        const start = addDays(bookingStart, 140);
+        await request(app.getHttpServer())
+          .post('/api/hr/leave')
+          .set('Authorization', `Bearer ${token()}`)
+          .send({
+            employeeId: deskEmployeeId,
+            startOn: start,
+            endOn: start,
+            leaveType: 'SICK',
+          })
+          .expect(403);
 
-      const rows = await request(app.getHttpServer())
-        .get(`/api/hr/leave?from=${start}&to=${start}`)
-        .set('Authorization', `Bearer ${ownerAuthToken}`)
-        .expect(200);
-      expect(rows.body).toEqual([]);
-    });
+        const rows = await request(app.getHttpServer())
+          .get(`/api/hr/leave?from=${start}&to=${start}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(rows.body).toEqual([]);
+      },
+    );
 
     it('rejects an unknown leaveType with 400 (AUT-1433)', async () => {
       await request(app.getHttpServer())
@@ -656,6 +659,141 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       expect(res.body.code).toBe('LEAVE_BEFORE_HIRE_DATE');
       expect(res.body.hiredOn).toBe(dayBeforeHire(0));
+    });
+
+    describe('LEAVE_NO_WORK_SCHEDULE and LEAVE_CANCELLED_NOT_EDITABLE (AUT-2392)', () => {
+      let noScheduleEmployeeId: string;
+      let noScheduleAuthToken: string;
+      const noScheduleDate = addDays(bookingStart, 7);
+
+      /** Moves the only schedule version behind the booked days: nothing covers them. */
+      const startScheduleAfterBooking = (employeeId: string) =>
+        runWithTenantContext(tenantId, () =>
+          basePrisma.employeeWorkSchedule.updateMany({
+            where: { tenant_id: tenantId, employee_id: employeeId },
+            data: {
+              effective_from: new Date(
+                `${addDays(noScheduleDate, 14)}T00:00:00.000Z`,
+              ),
+            },
+          }),
+        );
+
+      beforeAll(async () => {
+        const authService = app.get<AuthService>(AuthService);
+        await runWithTenantContext(tenantId, async () => {
+          const firebaseUid = `e2e-noschedule-leave-${Date.now()}`;
+          const user = await basePrisma.user.create({
+            data: {
+              firebaseUid,
+              email: `e2e-noschedule-leave-${Date.now()}@test.local`,
+            },
+          });
+          await seedTestTenantMember(basePrisma, {
+            tenantId,
+            userId: user.id,
+            role: 'TECH',
+          });
+          noScheduleAuthToken = authService.createTestToken({
+            sub: firebaseUid,
+            email: user.email,
+            tenantId,
+            role: 'TECH',
+          });
+          const employee = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name: 'No Schedule Mechanic',
+            role: 'MECHANIC',
+            userId: user.id,
+            hiredOn: new Date('2026-01-01T00:00:00.000Z'),
+          });
+          noScheduleEmployeeId = employee.id;
+        });
+        await startScheduleAfterBooking(noScheduleEmployeeId);
+      });
+
+      it('POST /api/hr/leave returns LEAVE_NO_WORK_SCHEDULE with the date', async () => {
+        const res = await request(app.getHttpServer())
+          .post('/api/hr/leave')
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({
+            employeeId: noScheduleEmployeeId,
+            startOn: noScheduleDate,
+            endOn: addDays(noScheduleDate, 1),
+          })
+          .expect(400);
+
+        expect(res.body.code).toBe('LEAVE_NO_WORK_SCHEDULE');
+        expect(res.body.params.date).toBe(noScheduleDate);
+      });
+
+      it('POST /api/hr/me/leave returns LEAVE_NO_WORK_SCHEDULE with the date', async () => {
+        const res = await request(app.getHttpServer())
+          .post('/api/hr/me/leave')
+          .set('Authorization', `Bearer ${noScheduleAuthToken}`)
+          .send({
+            startOn: noScheduleDate,
+            endOn: addDays(noScheduleDate, 1),
+          })
+          .expect(400);
+
+        expect(res.body.code).toBe('LEAVE_NO_WORK_SCHEDULE');
+        expect(res.body.params.date).toBe(noScheduleDate);
+      });
+
+      it('PATCH /api/hr/leave/:id returns LEAVE_NO_WORK_SCHEDULE with the date', async () => {
+        const employee = await runWithTenantContext(tenantId, () =>
+          seedTestEmployee(basePrisma, {
+            tenantId,
+            name: 'Patch No Schedule Mechanic',
+            role: 'MECHANIC',
+            hiredOn: new Date('2026-01-01T00:00:00.000Z'),
+          }),
+        );
+        const booked = await request(app.getHttpServer())
+          .post('/api/hr/leave')
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({
+            employeeId: employee.id,
+            startOn: bookingStart,
+            endOn: bookingStart,
+          })
+          .expect(201);
+        await startScheduleAfterBooking(employee.id);
+
+        const res = await request(app.getHttpServer())
+          .patch(`/api/hr/leave/${booked.body.id}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({ endOn: addDays(bookingStart, 1) })
+          .expect(400);
+
+        expect(res.body.code).toBe('LEAVE_NO_WORK_SCHEDULE');
+        expect(res.body.params.date).toBe(bookingStart);
+      });
+
+      it('PATCH /api/hr/leave/:id on a cancelled booking returns LEAVE_CANCELLED_NOT_EDITABLE', async () => {
+        const booked = await request(app.getHttpServer())
+          .post('/api/hr/leave')
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({
+            employeeId: deskEmployeeId,
+            startOn: addDays(bookingStart, 150),
+            endOn: addDays(bookingStart, 150),
+          })
+          .expect(201);
+        await request(app.getHttpServer())
+          .post(`/api/hr/leave/${booked.body.id}/cancel`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+        const res = await request(app.getHttpServer())
+          .patch(`/api/hr/leave/${booked.body.id}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({ endOn: addDays(bookingStart, 151) })
+          .expect(400);
+
+        expect(res.body.code).toBe('LEAVE_CANCELLED_NOT_EDITABLE');
+      });
     });
 
     it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {

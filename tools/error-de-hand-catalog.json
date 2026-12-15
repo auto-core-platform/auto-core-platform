@@ -797,7 +797,7 @@
   "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
   "LEAVE_BEFORE_HIRE_DATE": "Urlaub kann nicht vor dem Eintrittsdatum ({{hiredOn}}) beginnen.",
   "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
-  "LEAVE_NO_WORK_SCHEDULE": "Für {{date}} ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.",
+  "LEAVE_NO_WORK_SCHEDULE": "Kein Arbeitszeitmodell am {{date}} – Modell oder Eintrittsdatum ergänzen.",
   "LEAVE_CANCELLED_NOT_EDITABLE": "Stornierter Urlaub kann nicht bearbeitet werden.",
   "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
   "SITE_CODE_TAKEN": "Dieser Standortcode ist bereits vergeben.",

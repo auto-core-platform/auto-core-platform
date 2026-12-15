@@ -475,7 +475,7 @@
     "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
     "LEAVE_NOT_PENDING": "Antrag wurde bereits entschieden.",
     "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
-    "LEAVE_NO_WORK_SCHEDULE": "Für {{date}} ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.",
+    "LEAVE_NO_WORK_SCHEDULE": "Kein Arbeitszeitmodell am {{date}} – Modell oder Eintrittsdatum ergänzen.",
     "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
     "LEAVE_REJECT_REASON_REQUIRED": "Bitte einen Grund angeben.",
     "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",

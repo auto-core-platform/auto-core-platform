@@ -144,7 +144,7 @@ test.describe('Leave booking errors (AUT-1415)', () => {
       params: { date: '2026-12-01' },
       startOn: '2026-12-01',
       endOn: '2026-12-02',
-      text: 'Für 01.12.2026 ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.',
+      text: 'Kein Arbeitszeitmodell am 01.12.2026 – Modell oder Eintrittsdatum ergänzen.',
     }
     await page.setViewportSize({ width: 1280, height: 800 })
     const problems = watchForErrors(page)
