@@ -1992,7 +1992,7 @@ describe('MechanicExecutionService', () => {
         });
       });
 
-      it('keeps the line a Fehlmenge with no partial booking when stock is short', async () => {
+      it('reserves only the free stock when stock is short; the rest stays a Fehlmenge', async () => {
         arrange(1);
 
         await service.requestPart(MECHANIC_ID, TASK_ID, {
@@ -2001,8 +2001,11 @@ describe('MechanicExecutionService', () => {
           qty: 2,
         });
 
-        expect(mockAtp.reserveOnHand).not.toHaveBeenCalled();
-        expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+        expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
+          expect.objectContaining({ quantity: new Prisma.Decimal(1) }),
+          expect.anything(),
+        );
+        expect(mockPrisma.partsReservation.create).toHaveBeenCalledTimes(1);
       });
     });
 
