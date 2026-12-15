@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   canEditWorkshopOrderTimes,
+  defaultEndDate,
   scheduleFromLocalTimes,
   shiftScheduleToLocalDate,
 } from './workshop-schedule-date'
@@ -49,5 +50,23 @@ describe('AUT-2073 time helpers', () => {
         scheduledEndAt: '2026-08-21T07:00:00.000Z',
       }),
     ).toBe(expected)
+  })
+})
+
+describe('AUT-2410 end on a later day', () => {
+  it('puts the end on the chosen later local day', () => {
+    expect(
+      scheduleFromLocalTimes('2026-08-21T06:00:00.000Z', '08:00', '11:00', DEFAULT_TIME_ZONE, '2026-08-22'),
+    ).toEqual({
+      scheduledStartAt: '2026-08-21T06:00:00.000Z',
+      scheduledEndAt: '2026-08-22T09:00:00.000Z',
+    })
+  })
+
+  it('opens an overdue end on today and a future end on its own day', () => {
+    const now = new Date('2026-08-22T08:00:00.000Z')
+    expect(defaultEndDate('2026-08-21T07:00:00.000Z', now, DEFAULT_TIME_ZONE)).toBe('2026-08-22')
+    expect(defaultEndDate('2026-08-22T15:00:00.000Z', now, DEFAULT_TIME_ZONE)).toBe('2026-08-22')
+    expect(defaultEndDate('2026-08-24T07:00:00.000Z', now, DEFAULT_TIME_ZONE)).toBe('2026-08-24')
   })
 })

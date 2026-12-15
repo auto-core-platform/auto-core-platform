@@ -367,6 +367,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   describe("change history link", () => {
@@ -1040,6 +1041,9 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it("AUT-2073: a running order keeps its start, only the end can be extended", async () => {
+      // Not overdue: the end editor opens on the planned end day.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-08-21T06:30:00.000Z"));
       const mutateAsync = vi.fn().mockResolvedValue({});
       setupDefaultMocks({
         ...baseOrder,

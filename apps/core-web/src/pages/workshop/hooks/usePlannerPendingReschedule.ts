@@ -18,7 +18,14 @@ type Slot = { bayId: string; startIso: string; endIso: string }
 function slotLabel(slot: Slot, context: RescheduleContext): string {
   const start = new Date(slot.startIso)
   const date = formatDateLabel(formatLocalDateInZone(start, context.plannerTimezone), context.plannerTimezone)
-  const range = `${formatTimeInZone(slot.startIso, context.plannerTimezone)}–${formatTimeInZone(slot.endIso, context.plannerTimezone)}`
+  const startTime = formatTimeInZone(slot.startIso, context.plannerTimezone)
+  const endTime = formatTimeInZone(slot.endIso, context.plannerTimezone)
+  const endDay = formatLocalDateInZone(new Date(slot.endIso), context.plannerTimezone)
+  // An end on a later day (AUT-2410) names that day, so the toast does not read like an unchanged booking.
+  const range =
+    endDay === formatLocalDateInZone(start, context.plannerTimezone)
+      ? `${startTime}–${endTime}`
+      : `${startTime} – ${formatDateLabel(endDay, context.plannerTimezone)} ${endTime}`
   const bay = context.bays?.find((row) => row.id === slot.bayId)?.name
   return bay ? `${bay}, ${date} ${range}` : `${date} ${range}`
 }
