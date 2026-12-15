@@ -2162,6 +2162,7 @@
     "internalNotes": "Internal notes",
     "internalNotesPlaceholder": "Notes visible to service advisors and mechanics...",
     "internalNotesEmpty": "Add internal notes",
+    "internalNotesNone": "No internal notes",
     "internalNotesAria": "Workshop internal notes",
     "markComplete": "Mark task \"{{title}}\" complete",
     "markIncomplete": "Mark task \"{{title}}\" incomplete",
