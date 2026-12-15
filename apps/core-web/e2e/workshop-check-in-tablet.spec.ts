@@ -295,6 +295,7 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await page.getByTestId('check-in-signed-by-name').fill('Signer Example')
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
 
+    await page.getByTestId('check-in-signature-canvas').scrollIntoViewIfNeeded()
     const canvasBox = await page.getByTestId('check-in-signature-canvas').boundingBox()
     await page.mouse.move(canvasBox!.x + 30, canvasBox!.y + 40)
     await page.mouse.down()
