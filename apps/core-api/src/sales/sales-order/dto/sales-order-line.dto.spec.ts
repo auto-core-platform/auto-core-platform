@@ -53,7 +53,7 @@ describe('sales order line validation', () => {
   });
 
   describe('coded errors (AUT-2377)', () => {
-    const codeOf = async (run: Promise<unknown>) =>
+    const responseOf = async (run: Promise<unknown>) =>
       (
         (await run.catch((e: unknown) => e)) as BadRequestException
       ).getResponse();
@@ -93,7 +93,7 @@ describe('sales order line validation', () => {
       'create: %s names code, field and 1-based line',
       async (_n, patch, code, field) => {
         expect(
-          await codeOf(create([line, { ...line, ...patch }])),
+          await responseOf(create([line, { ...line, ...patch }])),
         ).toMatchObject({
           code,
           line: '2',
@@ -103,7 +103,9 @@ describe('sales order line validation', () => {
     );
 
     it('update: quantity 0 names the code and the line', async () => {
-      expect(await codeOf(update([{ ...line, quantity: 0 }]))).toMatchObject({
+      expect(
+        await responseOf(update([{ ...line, quantity: 0 }])),
+      ).toMatchObject({
         code: 'SALES_ORDER_ITEM_QUANTITY_INVALID',
         line: '1',
       });
