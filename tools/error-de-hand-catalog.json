@@ -847,6 +847,7 @@
   "WORKSHOP_REGISTER_FIELD_BLANK": "Das Feld darf nicht leer sein.",
   "WORKSHOP_REGISTER_FIELD_TOO_LONG": "Der Wert ist zu lang.",
   "WORKSHOP_REGISTER_VALIDATION_FAILED": "Einige Felder sind ungültig.",
+  "VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "VENDOR_VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "VENDOR_IBAN_INVALID": "IBAN ungültig (Prüfziffer).",
   "VENDOR_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",

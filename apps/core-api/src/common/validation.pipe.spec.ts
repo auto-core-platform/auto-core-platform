@@ -1,6 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsNumber, IsString, Min, ValidateNested } from 'class-validator';
+import {
+  IsEmail,
+  IsInt,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { createGlobalValidationPipe } from './validation.pipe.js';
 
 const coded = (code: string) => ({ summary: code, code });
@@ -72,8 +83,98 @@ describe('global validation pipe: nested coded issues', () => {
     });
   });
 
-  it('keeps the plain 400 when no constraint carries a code', async () => {
+  it('reports an uncoded failure as a generic issue instead of raw validator text', async () => {
     const body = await run({ label: 'x', row: { qty: 1 }, rows: 'nope' });
-    expect(body).not.toHaveProperty('field_issues');
+    expect(body).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      field_issues: [{ field: 'rows', code: 'invalid_list' }],
+    });
+  });
+});
+
+describe('global validation pipe: generic field issues (AUT-2477)', () => {
+  class PlainDto {
+    @IsString()
+    @MaxLength(120)
+    name!: string;
+
+    @IsOptional()
+    @IsEmail()
+    email?: string;
+
+    @IsOptional()
+    @IsISO8601()
+    startsAt?: string;
+
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    @Max(100)
+    level?: number;
+  }
+
+  const plain = async (body: unknown) =>
+    (
+      (await pipe
+        .transform(body, { type: 'body', metatype: PlainDto })
+        .catch((e: unknown) => e)) as BadRequestException
+    ).getResponse() as {
+      code: string;
+      message: string;
+      field_issues: { field: string; code: string }[];
+    };
+
+  it('reports a missing field as required, never as too long', async () => {
+    const body = await plain({});
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.field_issues).toEqual([{ field: 'name', code: 'required' }]);
+    expect(JSON.stringify(body)).not.toMatch(/shorter|must be|should not/);
+  });
+
+  it('lists an invalid e-mail with its own issue', async () => {
+    const body = await plain({ name: 'x', email: 'kein-email' });
+    expect(body.field_issues).toEqual([
+      { field: 'email', code: 'invalid_email' },
+    ]);
+  });
+
+  it('names an unknown property', async () => {
+    const body = await plain({ name: 'x', foo: 1 });
+    expect(body.field_issues).toEqual([
+      {
+        field: 'foo',
+        code: 'unknown_property',
+      },
+    ]);
+  });
+
+  it('lists every invalid field once, with a date issue on the date field', async () => {
+    const body = await plain({
+      name: 'x'.repeat(121),
+      email: 'a',
+      startsAt: 'morgen',
+      level: 101,
+    });
+    expect(body.field_issues.map((i) => [i.field, i.code])).toEqual([
+      ['name', 'too_long'],
+      ['email', 'invalid_email'],
+      ['startsAt', 'invalid_date'],
+      ['level', 'too_large'],
+    ]);
+  });
+
+  it('reports a missing numeric value as required only, not as a range error', async () => {
+    class NumDto {
+      @IsInt()
+      @Min(0)
+      @Max(100)
+      level!: number;
+    }
+    const error = (await pipe
+      .transform({}, { type: 'body', metatype: NumDto })
+      .catch((e: unknown) => e)) as BadRequestException;
+    expect(error.getResponse()).toMatchObject({
+      field_issues: [{ field: 'level', code: 'required' }],
+    });
   });
 });

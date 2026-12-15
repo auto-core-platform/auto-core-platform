@@ -14,17 +14,90 @@ const PIPE_OPTIONS = {
 
 type CodedContext = { summary?: string; code?: string };
 
+export const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
+
+type FieldIssue = { field: string; code: string };
+
 type CodedIssues = {
   summary: string;
-  issues: { field: string; code: string }[];
+  issues: FieldIssue[];
   line?: string;
 };
 
 type CollectState = {
-  byField: Map<string, string>;
+  byField: Map<string, FieldIssue>;
   summary?: string;
   line?: string;
 };
+
+/**
+ * Language-neutral issue codes for class-validator constraints without an own `context.code`. The client translates
+ * them; the API never sends the English validator sentence (AUT-585, AUT-2477).
+ */
+const GENERIC_ISSUE_BY_CONSTRAINT: Readonly<Record<string, string>> = {
+  isDefined: 'required',
+  whitelistValidation: 'unknown_property',
+  isEmail: 'invalid_email',
+  isUuid: 'invalid_uuid',
+  isIso8601: 'invalid_date',
+  isDateString: 'invalid_date',
+  isDate: 'invalid_date',
+  isInt: 'invalid_number',
+  isNumber: 'invalid_number',
+  isNumberString: 'invalid_number',
+  isDecimal: 'invalid_number',
+  isPositive: 'too_small',
+  isNegative: 'too_large',
+  min: 'too_small',
+  max: 'too_large',
+  minLength: 'too_short',
+  maxLength: 'too_long',
+  length: 'invalid_length',
+  isBoolean: 'invalid_boolean',
+  isString: 'invalid_text',
+  isEnum: 'invalid_option',
+  isIn: 'invalid_option',
+  matches: 'invalid_format',
+  isArray: 'invalid_list',
+  arrayMinSize: 'too_few_items',
+  arrayMaxSize: 'too_many_items',
+  arrayUnique: 'duplicate_items',
+  isObject: 'invalid_object',
+  nestedValidation: 'invalid_list',
+  isPhoneNumber: 'invalid_phone',
+};
+
+const TYPE_CONSTRAINTS = new Set([
+  'isString',
+  'isNumber',
+  'isInt',
+  'isBoolean',
+  'isEnum',
+  'isIn',
+  'isUuid',
+  'isEmail',
+  'isIso8601',
+  'isDateString',
+  'isDate',
+  'isArray',
+  'isObject',
+]);
+
+function isMissing(value: unknown): boolean {
+  return value === undefined || value === null;
+}
+
+/** A missing value reports `required` only and a blank one `blank` only; range and type checks on top would mislead. */
+function genericIssue(error: ValidationError): string | null {
+  const types = Object.keys(error.constraints ?? {});
+  if (types.length === 0) return null;
+  if (types.includes('whitelistValidation')) return 'unknown_property';
+  if (isMissing(error.value)) return 'required';
+  if (types.includes('isNotEmpty')) return 'blank';
+  // A wrong type explains the failure better than the range checks that fail with it.
+  const type = types.find((t) => TYPE_CONSTRAINTS.has(t)) ?? types[0];
+  return GENERIC_ISSUE_BY_CONSTRAINT[type] ?? 'invalid';
+}
 
 function codedContext(
   error: ValidationError,
@@ -43,7 +116,11 @@ function lineOf(path: string[]): string | undefined {
   return index === undefined ? undefined : String(Number(index) + 1);
 }
 
-function collectCodedIssues(
+function issueOf(field: string, code: string): FieldIssue {
+  return { field, code };
+}
+
+function collectIssues(
   errors: ValidationError[],
   path: string[],
   state: CollectState,
@@ -51,51 +128,51 @@ function collectCodedIssues(
   for (const error of errors) {
     const here = [...path, error.property];
     const field = here.join('.');
+    let coded = false;
     for (const type of Object.keys(error.contexts ?? {})) {
       const context = codedContext(error, type);
       if (!context) continue;
+      coded = true;
       state.summary ??= context.summary;
       state.line ??= lineOf(here);
       if (type === 'isNotEmpty' || !state.byField.has(field)) {
-        state.byField.set(field, context.code);
+        state.byField.set(field, issueOf(field, context.code));
       }
     }
-    collectCodedIssues(error.children ?? [], here, state);
+    const generic = coded ? null : genericIssue(error);
+    if (generic && !state.byField.has(field)) {
+      state.byField.set(field, issueOf(field, generic));
+    }
+    collectIssues(error.children ?? [], here, state);
   }
 }
 
 /**
- * Constraints that carry a `context` with `summary` and `code` (see `TrimmedNonEmptyString`) become a 400 whose
- * `code` is the summary and whose `field_issues` name the field (dotted path for nested items) and the issue code,
- * so the client can show a localized message per field. A blank field reports `blank` only, never `tooLong` as
- * well. Issues inside an array carry the 1-based position as `line`.
+ * Every failed constraint becomes a `field_issues` entry (dotted path for nested items) with a language-neutral code,
+ * one per field. Constraints that carry a `context` with `summary` and `code` (see `TrimmedNonEmptyString`) set the
+ * response `code` to their summary; otherwise it is `VALIDATION_FAILED`. A missing value reports `required` only, a
+ * blank field `blank` only, never `tooLong` as well. Issues inside an array carry the 1-based position as `line`.
  */
-function codedFieldIssues(errors: ValidationError[]): CodedIssues | null {
+function fieldIssuesOf(errors: ValidationError[]): CodedIssues {
   const state: CollectState = { byField: new Map() };
-  collectCodedIssues(errors, [], state);
-  if (!state.summary) return null;
+  collectIssues(errors, [], state);
   return {
-    summary: state.summary,
-    issues: [...state.byField].map(([field, code]) => ({ field, code })),
+    summary: state.summary ?? VALIDATION_FAILED_CODE,
+    issues: [...state.byField.values()],
     line: state.line,
   };
 }
 
 export function createGlobalValidationPipe(): ValidationPipe {
-  const defaultFactory = new ValidationPipe(
-    PIPE_OPTIONS,
-  ).createExceptionFactory();
   return new ValidationPipe({
     ...PIPE_OPTIONS,
     exceptionFactory: (errors) => {
-      const coded = codedFieldIssues(errors);
-      const fallback = defaultFactory(errors) as BadRequestException;
-      if (!coded) return fallback;
+      const result = fieldIssuesOf(errors);
       return new BadRequestException({
-        code: coded.summary,
-        message: (fallback.getResponse() as { message?: unknown }).message,
-        field_issues: coded.issues,
-        ...(coded.line ? { line: coded.line } : {}),
+        code: result.summary,
+        message: 'Validation failed',
+        field_issues: result.issues,
+        ...(result.line ? { line: result.line } : {}),
       });
     },
   });

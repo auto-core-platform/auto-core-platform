@@ -897,6 +897,7 @@
     "UNSUPPORTED_TAX_PROFILE": "Margin-scheme invoices only support full-document credits.",
     "UNSUPPORTED_UNIT": "Unsupported unit.",
     "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media.",
+    "VALIDATION_FAILED": "Some fields are invalid.",
     "VALIDATION_RETRIES_EXHAUSTED": "Validation retries exhausted.",
     "VALUATION_CURRENCY_UNSUPPORTED": "Valuation currency unsupported.",
     "VALUATION_IDEMPOTENCY_KEY_INVALID": "VALUATION_IDEMPOTENCY_KEY_INVALID: A valid Idempotency-Key header is required.",

@@ -40496,11 +40496,7 @@
             "additionalProperties": true,
             "description": "Tenant-defined custom field values keyed by definition key."
           }
-        },
-        "required": [
-          "first_name",
-          "last_name"
-        ]
+        }
       },
       "CustomerActivityItemDto": {
         "type": "object",

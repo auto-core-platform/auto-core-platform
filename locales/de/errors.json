@@ -897,6 +897,7 @@
     "UNSUPPORTED_TAX_PROFILE": "Margenrechnungen unterstützen nur Gutschriften über das gesamte Dokument.",
     "UNSUPPORTED_UNIT": "Einheit wird nicht unterstützt.",
     "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen.",
+    "VALIDATION_FAILED": "Einige Felder sind ungültig.",
     "VALIDATION_RETRIES_EXHAUSTED": "Validierungswiederholungen aufgebraucht.",
     "VALUATION_CURRENCY_UNSUPPORTED": "Bewertungswährung wird nicht unterstützt.",
     "VALUATION_IDEMPOTENCY_KEY_INVALID": "Die Anfrage konnte nicht eindeutig zugeordnet werden. Bitte laden Sie die Seite neu.",

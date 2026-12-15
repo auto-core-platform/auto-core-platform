@@ -12401,8 +12401,8 @@ export interface components {
         CreateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
             company_name?: string;
-            first_name: string;
-            last_name: string;
+            first_name?: string;
+            last_name?: string;
             email?: string | null;
             contact_email_ok?: boolean;
             phone?: string;

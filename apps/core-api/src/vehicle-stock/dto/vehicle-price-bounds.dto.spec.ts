@@ -43,4 +43,28 @@ describe('vehicle price fields stay within Decimal(12,2)', () => {
     const response = error?.getResponse() as { field_issues?: { field: string }[] } | undefined;
     expect(response?.field_issues?.map((issue) => issue.field) ?? []).not.toContain(field);
   });
+
+  it.each(CASES)('reports a missing price as required, never as too large ($name)', async ({ cls, field }) => {
+    const error = await run(cls, {});
+    // A PATCH may omit the field; the create DTOs must say `required`.
+    if (!error) return;
+    const response = error.getResponse() as {
+      code: string;
+      field_issues: { field: string; code: string }[];
+    };
+    const issue = response.field_issues.find((row) => row.field === field);
+    if (issue) expect(issue.code).toBe('required');
+    expect(response.code).not.toBe('VEHICLE_PRICE_TOO_LARGE');
+  });
+
+  it.each(CASES)('reports a non-numeric price as invalid_number ($name)', async ({ cls, field }) => {
+    const response = (await run(cls, { [field]: 'abc' }))?.getResponse() as {
+      code: string;
+      field_issues: { field: string; code: string }[];
+    };
+    expect(response.code).toBe('VALIDATION_FAILED');
+    expect(response.field_issues).toEqual(
+      expect.arrayContaining([{ field, code: 'invalid_number' }]),
+    );
+  });
 });
