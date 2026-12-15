@@ -172,6 +172,82 @@ describe('createDashboardRealtimeExtension handlers', () => {
     });
   });
 
+  describe('site of the order for workshop rows (AUT-2705)', () => {
+    const parentWith = (site: string | null, fails = false) => ({
+      $parent: {
+        workshopOrder: {
+          findFirst: jest
+            .fn()
+            .mockImplementation(() =>
+              fails
+                ? Promise.reject(new Error('not committed'))
+                : Promise.resolve(site ? { site_id: site } : null),
+            ),
+        },
+        workshopTask: {
+          findFirst: jest.fn().mockResolvedValue({
+            workshop_order: { site_id: site },
+          }),
+        },
+      },
+    });
+
+    it.each([
+      ['WorkshopTask', { id: 'r1', workshop_order_id: 'o1' }, 'WORKSHOP_TASK'],
+      [
+        'WorkshopMedia',
+        { id: 'r1', workshop_order_id: 'o1' },
+        'WORKSHOP_MEDIA',
+      ],
+      [
+        'WorkshopTaskLineItem',
+        { id: 'r1', workshop_task_id: 't1' },
+        'WORKSHOP_TASK_LINE_ITEM',
+      ],
+      ['LaborEntry', { id: 'r1', workshop_task_id: 't1' }, 'LABOR_ENTRY'],
+    ])(
+      'sends a back-office %s write without request scope to the site room of its order',
+      async (model, row, type) => {
+        const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+        await runWithTenant(() =>
+          handlers.update.call(parentWith('site-B'), {
+            model,
+            args: { where: { id: 'r1' }, data: {} },
+            query: jest.fn().mockResolvedValue(row),
+          }),
+        );
+
+        expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+          type,
+          action: 'UPDATED',
+          entityId: 'r1',
+          siteId: 'site-B',
+        });
+      },
+    );
+
+    it('keeps the tenant room when the order site cannot be read', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.update.call(parentWith('site-B', true), {
+          model: 'WorkshopTask',
+          args: { where: { id: 'r1' }, data: {} },
+          query: jest
+            .fn()
+            .mockResolvedValue({ id: 'r1', workshop_order_id: 'o1' }),
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'r1',
+      });
+    });
+  });
+
   describe('request site scope (AUT-2705)', () => {
     it('sends a task write of a guarded mechanic request to the site room of the order', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();

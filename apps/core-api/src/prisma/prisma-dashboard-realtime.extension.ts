@@ -100,6 +100,7 @@ export function emitRealtimeForOperation(
   operation: string,
   result: unknown,
   actionOverride?: DashboardEntityAction,
+  siteHint?: string,
 ) {
   const action = actionOverride ?? operationToAction(operation);
   if (DashboardRealtimeDeferStorage.isDeferred()) {
@@ -121,11 +122,12 @@ export function emitRealtimeForOperation(
     // updateMany/deleteMany return { count }; SavedViewsService emits the slim event with id + listPath.
     return;
   }
-  const enriched = enrichRealtimePayload(type, result, {
+  const enriched = enrichRealtimePayload(
     type,
-    action,
-    entityId,
-  });
+    result,
+    { type, action, entityId },
+    siteHint,
+  );
   const pending = pendingDashboardRealtimeEmits.getStore();
   if (pending) {
     const dedupeKey = `${tenantId}:${type}:${action}:${entityId ?? ''}`;
@@ -145,6 +147,48 @@ function readStringField(obj: unknown, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+type SiteLookupClient = {
+  workshopOrder?: { findFirst: (args: unknown) => Promise<unknown> };
+  workshopTask?: { findFirst: (args: unknown) => Promise<unknown> };
+};
+
+/**
+ * The site of the order a task, line-item, media or labor-entry row belongs to (ADR-0022), so its event goes to that
+ * site's room and not to every socket of the tenant. Undefined when the row has no order link or the lookup fails
+ * (for example an order that is not committed yet); the event then keeps the request scope or the tenant room.
+ */
+async function resolveOrderSiteId(
+  ctx: unknown,
+  model: string,
+  result: unknown,
+): Promise<string | undefined> {
+  const type = modelNameToEntityType(model);
+  if (!type || !REQUEST_SITE_SCOPED_TYPES.has(type)) return undefined;
+  const parent = (ctx as { $parent?: SiteLookupClient } | undefined)?.$parent;
+  if (!parent) return undefined;
+  const orderId = readStringField(result, 'workshop_order_id');
+  const taskId = readStringField(result, 'workshop_task_id');
+  try {
+    if (orderId) {
+      const order = await parent.workshopOrder?.findFirst({
+        where: { id: orderId },
+        select: { site_id: true },
+      });
+      return readStringField(order, 'site_id');
+    }
+    if (taskId) {
+      const task = (await parent.workshopTask?.findFirst({
+        where: { id: taskId },
+        select: { workshop_order: { select: { site_id: true } } },
+      })) as { workshop_order?: unknown } | null | undefined;
+      return readStringField(task?.workshop_order, 'site_id');
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 /** Workshop entities whose events follow the site of the request's order (set by the mechanic site guard). */
 const REQUEST_SITE_SCOPED_TYPES: ReadonlySet<DashboardEntityType> = new Set([
   'WORKSHOP_TASK',
@@ -161,9 +205,11 @@ function enrichRealtimePayload(
     action: DashboardEntityAction;
     entityId?: string;
   },
+  siteHint?: string,
 ) {
   if (REQUEST_SITE_SCOPED_TYPES.has(type)) {
-    const siteId = DashboardRealtimeSiteStorage.current();
+    // The site of the row's order wins; the request scope of the mechanic guard is the fallback (AUT-2705).
+    const siteId = siteHint ?? DashboardRealtimeSiteStorage.current();
     return siteId ? { ...base, siteId } : base;
   }
   if (!result || typeof result !== 'object') {
@@ -201,9 +247,24 @@ type QueryParams<R> = {
 
 /** Builds a `$allModels` handler that runs the write first and emits its realtime event after it resolves. */
 function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
-  return async <R>({ model, args, query }: QueryParams<R>): Promise<R> => {
+  return async function <R>(
+    this: unknown,
+    { model, args, query }: QueryParams<R>,
+  ): Promise<R> {
     const result = await query(args);
-    emitRealtimeForOperation(dashboardRealtime, model, operation, result);
+    const siteHint = await resolveOrderSiteId(
+      Prisma.getExtensionContext(this),
+      model,
+      result,
+    );
+    emitRealtimeForOperation(
+      dashboardRealtime,
+      model,
+      operation,
+      result,
+      undefined,
+      siteHint,
+    );
     return result;
   };
 }
@@ -241,6 +302,7 @@ export function createDashboardRealtimeExtension(
             'upsert',
             result,
             existed ? 'UPDATED' : 'CREATED',
+            await resolveOrderSiteId(ctx, model, result),
           );
           return result;
         },
