@@ -1,10 +1,13 @@
 import type { PublicBookingAltchaChallenge } from '@/api/public-online-booking'
+import { sha256Bytes } from './sha256-fallback'
 
 const encoder = new TextEncoder()
 
 async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(value))
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const bytes = encoder.encode(value)
+  // crypto.subtle only exists in secure contexts; a phone on http://<LAN-IP> (demo setup) falls back to plain JS.
+  const digest = globalThis.crypto?.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)) : sha256Bytes(bytes)
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /**

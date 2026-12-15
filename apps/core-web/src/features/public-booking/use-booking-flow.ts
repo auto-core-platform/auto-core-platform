@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { fetchAltchaChallenge, submitBookingRequest, verifyBookingRequest } from '@/api/public-online-booking'
 import type { PublicBookingHold, PublicBookingProfile } from '@/api/public-online-booking'
 import { i18n } from '@/lib/i18n'
+import { generateId } from '@/lib/id'
 import { solveAltcha } from './altcha-solver'
 import { preselectedBookingTypeId } from './booking-type-preselect'
 import { bookingErrorMessage, isSlotTaken } from './booking-errors'
@@ -38,7 +39,7 @@ export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
   }
 
   const idempotencyKey = (signature: string): string => {
-    if (keyRef.current?.signature !== signature) keyRef.current = { signature, key: crypto.randomUUID() }
+    if (keyRef.current?.signature !== signature) keyRef.current = { signature, key: generateId() }
     return keyRef.current.key
   }
 
