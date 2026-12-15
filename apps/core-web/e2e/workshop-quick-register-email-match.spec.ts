@@ -12,16 +12,17 @@ const conflictBody = {
   candidateCustomerId: 'cust-max',
   candidateName: 'Max Mustermann',
   candidatePhone: '+43 664 1234567',
+  candidateEmailMatch: true,
 }
 
 /** Only the one expected 409 of the register call (and the browser's console line for it) may appear. */
 const EXPECTED_409 = [/^409: .*\/api\/workshop\/register/, /^console: Failed to load resource.*409/]
 
 /** Records every body; the first answer is the email-match 409, later ones succeed. */
-async function mockRegister(page: Page, bodies: Record<string, unknown>[]) {
+async function mockRegister(page: Page, bodies: Record<string, unknown>[], conflict: Record<string, unknown> = conflictBody) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
     bodies.push(route.request().postDataJSON() as Record<string, unknown>)
-    if (bodies.length === 1) await route.fulfill({ status: 409, json: conflictBody })
+    if (bodies.length === 1) await route.fulfill({ status: 409, json: conflict })
     else await route.fulfill({ status: 201, json: { id: 'veh-1', customer: { id: 'cust-max' } } })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
@@ -158,6 +159,22 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     await step.getByRole('button', { name: copy.match.createWithEmail }).click()
     await expect.poll(() => bodies.length).toBe(2)
     expect(bodies[1]).toMatchObject({ createNewCustomer: true, email: 'susanne@example.at', firstName: 'Susanne' })
+  })
+
+  test('phone match with an unused email: no email warning, the typed email is kept', async ({ page }, testInfo) => {
+    const bodies: Record<string, unknown>[] = []
+    const phoneMatch = { ...conflictBody, candidateEmailMatch: undefined }
+    await mockRegister(page, bodies, phoneMatch)
+    const { dialog, copy } = await submitWithSharedEmail(page, 'de', { email: 'susanne@example.at' })
+    await dialog.getByRole('button', { name: copy.match.createNew }).click()
+
+    await expect.poll(() => bodies.length).toBe(2)
+    await expect(dialog.getByTestId('customer-match-new')).toHaveCount(0)
+    expect(bodies[1]).toMatchObject({ createNewCustomer: true, email: 'susanne@example.at' })
+    await testInfo.attach('quick-register-match-phone-only-no-email-warning-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('another email that is malformed shows an error and sends nothing', async ({ page }, testInfo) => {

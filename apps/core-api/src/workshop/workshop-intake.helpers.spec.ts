@@ -1036,6 +1036,7 @@ describe('workshop-intake.helpers', () => {
         candidateCustomerId: 'c-email',
         candidateName: 'Max Mustermann',
         candidatePhone: '+43 664 1234567',
+        candidateEmailMatch: true,
       });
       expect(prisma.customer.create).not.toHaveBeenCalled();
     });
@@ -1124,6 +1125,7 @@ describe('workshop-intake.helpers', () => {
         candidateName: 'Max Mustermann',
         candidatePhone: '+43 664 1234567',
       });
+      expect((error as ConflictException).getResponse()).not.toHaveProperty('candidateEmailMatch');
       expect(prisma.customer.findMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-1',
       });

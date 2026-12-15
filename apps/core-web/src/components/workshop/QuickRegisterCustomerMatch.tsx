@@ -11,6 +11,8 @@ export interface CustomerMatchCandidate {
     id: string
     name: string
     phone?: string
+    /** True when the typed email belongs to this customer; false for a phone or name match. */
+    emailMatch: boolean
 }
 
 /** The existing customer behind the 409 email match, or null for any other error. */
@@ -21,7 +23,7 @@ export function customerMatchFromError(error: unknown): CustomerMatchCandidate |
     const name = body?.candidateName
     if (typeof id !== 'string' || typeof name !== 'string') return null
     const phone = body?.candidatePhone
-    return { id, name, phone: typeof phone === 'string' ? phone : undefined }
+    return { id, name, phone: typeof phone === 'string' ? phone : undefined, emailMatch: body?.candidateEmailMatch === true }
 }
 
 export type CustomerMatchChoice =
@@ -74,13 +76,13 @@ export function QuickRegisterCustomerMatch({ candidate, disabled, onChoose, ente
             {step === 'choose' ? (
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <Button ref={useExistingRef} type="button" className="min-h-11" disabled={disabled} onClick={() => (newPhone ? setStep('phone') : onChoose({ customerId: candidate.id }))}>{t('quickRegister.match.useExisting')}</Button>
-                    <Button type="button" variant="outline" className="min-h-11" disabled={disabled} onClick={() => (enteredEmail ? setStep('new') : onChoose({ createNewCustomer: true }))}>{t('quickRegister.match.createNew')}</Button>
+                    <Button type="button" variant="outline" className="min-h-11" disabled={disabled} onClick={() => (enteredEmail && candidate.emailMatch ? setStep('new') : onChoose({ createNewCustomer: true }))}>{t('quickRegister.match.createNew')}</Button>
                 </div>
             ) : null}
             {step === 'phone' && newPhone ? (
                 <PhoneStep candidate={candidate} phone={newPhone} disabled={disabled} onChoose={onChoose} onBack={() => setStep('choose')} />
             ) : null}
-            {step === 'new' && enteredEmail ? (
+            {step === 'new' && enteredEmail && candidate.emailMatch ? (
                 <NewCustomerStep candidateName={candidate.name} email={enteredEmail} disabled={disabled} onChoose={onChoose} onBack={() => setStep('choose')} />
             ) : null}
         </div>
@@ -120,7 +122,7 @@ function NewCustomerStep({ candidateName, email, disabled, onChoose, onBack }: S
     const invalid = attempted && typed !== '' && !EMAIL_SHAPE.test(typed)
     const submit = () => {
         if (typed !== '' && !EMAIL_SHAPE.test(typed)) return setAttempted(true)
-        onChoose(typed ? { createNewCustomer: true, email: typed } : { createNewCustomer: true })
+        onChoose({ createNewCustomer: true, email: typed || undefined })
     }
     return (
         <div className="space-y-2" data-testid="customer-match-new">

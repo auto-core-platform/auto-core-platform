@@ -2207,7 +2207,8 @@
       "public": true,
       "params": [
         "bookedFrom",
-        "bookedTo"
+        "bookedTo",
+        "bookedBy"
       ]
     },
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
@@ -4158,7 +4159,8 @@
       "params": [
         "candidateCustomerId",
         "candidateName",
-        "candidatePhone"
+        "candidatePhone",
+        "candidateEmailMatch"
       ]
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {

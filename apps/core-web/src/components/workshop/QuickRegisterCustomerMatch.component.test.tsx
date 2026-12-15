@@ -4,12 +4,12 @@ import { QuickRegisterCustomerMatch } from './QuickRegisterCustomerMatch'
 import { deWorkshop } from '@/test/de-workshop'
 
 const match = deWorkshop.quickRegister.match
-const candidate = { id: 'c-max', name: 'Max Mustermann', phone: '+43 664 1234567' }
+const candidate = { id: 'c-max', name: 'Max Mustermann', phone: '+43 664 1234567', emailMatch: true }
 
 afterEach(cleanup)
 
-function renderMatch(entered: { email?: string; phone?: string }, onChoose = vi.fn()) {
-  render(<QuickRegisterCustomerMatch candidate={candidate} disabled={false} entered={entered} onChoose={onChoose} />)
+function renderMatch(entered: { email?: string; phone?: string }, onChoose = vi.fn(), match = candidate) {
+  render(<QuickRegisterCustomerMatch candidate={match} disabled={false} entered={entered} onChoose={onChoose} />)
   return onChoose
 }
 
@@ -42,6 +42,13 @@ describe('QuickRegisterCustomerMatch', () => {
     expect(onChoose).not.toHaveBeenCalled()
     expect(screen.getByTestId('customer-match-new')).toHaveTextContent('Die E-Mail max@example.at gehört schon Max Mustermann und wird beim neuen Kunden nicht gespeichert.')
     fireEvent.click(screen.getByRole('button', { name: match.createWithoutEmail }))
+    expect(onChoose).toHaveBeenCalledWith({ createNewCustomer: true, email: undefined })
+  })
+
+  it('does not claim the email is taken when the match came from phone or name', () => {
+    const onChoose = renderMatch({ email: 'susanne@example.at', phone: '+43 664 1234567' }, vi.fn(), { ...candidate, emailMatch: false })
+    fireEvent.click(screen.getByRole('button', { name: match.createNew }))
+    expect(screen.queryByTestId('customer-match-new')).toBeNull()
     expect(onChoose).toHaveBeenCalledWith({ createNewCustomer: true })
   })
 

@@ -12,7 +12,11 @@ describe('customerMatchFromError', () => {
             customerMatchFromError(
                 conflict({ candidateCustomerId: 'c-1', candidateName: 'Max Mustermann', candidatePhone: '+43 664 1234567' }),
             ),
-        ).toEqual({ id: 'c-1', name: 'Max Mustermann', phone: '+43 664 1234567' })
+        ).toEqual({ id: 'c-1', name: 'Max Mustermann', phone: '+43 664 1234567', emailMatch: false })
+    })
+
+    it('flags a match on the typed email', () => {
+        expect(customerMatchFromError(conflict({ candidateCustomerId: 'c-1', candidateName: 'Max', candidateEmailMatch: true }))?.emailMatch).toBe(true)
     })
 
     it('leaves the phone out when the customer has none', () => {

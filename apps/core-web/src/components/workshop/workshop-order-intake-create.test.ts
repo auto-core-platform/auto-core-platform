@@ -209,7 +209,7 @@ describe('submitWorkshopIntakeOrder', () => {
     it('hands the candidate to the prompt instead of a dead-end toast, creating no order', async () => {
       const input = newCustomerDeps({ registerVehicle: vi.fn().mockRejectedValue(matchError) })
       await submitWorkshopIntakeOrder(input)
-      expect(input.notify.onCustomerMatch).toHaveBeenCalledWith({ id: 'c-max', name: 'Max Mustermann', phone: undefined })
+      expect(input.notify.onCustomerMatch).toHaveBeenCalledWith({ id: 'c-max', name: 'Max Mustermann', phone: undefined, emailMatch: false })
       expect(input.notify.toastError).not.toHaveBeenCalled()
       expect(input.createOrder).not.toHaveBeenCalled()
     })
@@ -234,7 +234,7 @@ describe('submitWorkshopIntakeOrder', () => {
       await submitWorkshopIntakeOrder(input)
       expect(registerVehicle.mock.calls[0][0]).not.toHaveProperty('updatePhone')
       expect(input.updateCustomerPhone).toHaveBeenCalledWith('c-max', '0699 1111111')
-      expect(input.createOrder).toHaveBeenCalled()
+      expect(input.createOrder).toHaveBeenCalledWith(expect.objectContaining({ vehicleId: 'v-1', customerId: 'c-max' }))
     })
 
     it('reports a failed phone save but still creates the order', async () => {
@@ -246,7 +246,7 @@ describe('submitWorkshopIntakeOrder', () => {
       })
       await submitWorkshopIntakeOrder(input)
       expect(input.notify.toastError).toHaveBeenCalledWith('phone-failed')
-      expect(input.createOrder).toHaveBeenCalled()
+      expect(input.createOrder).toHaveBeenCalledWith(expect.objectContaining({ vehicleId: 'v-1', customerId: 'c-max' }))
     })
 
     it('does not touch the phone when the advisor keeps the existing one', async () => {
