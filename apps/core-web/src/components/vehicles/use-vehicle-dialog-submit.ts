@@ -33,9 +33,11 @@ export function useVehicleDialogSubmit({ vehicleId, isOpen, onSaved, ownCreatedT
     const createMutation = useCreateVehicle()
     const updateMutation = useUpdateVehicle()
     const inFlight = useRef(false)
+    const isOpenRef = useRef(isOpen)
     const [vinRefusal, setVinRefusal] = useState<VinRefusal | null>(null)
 
     useEffect(() => {
+        isOpenRef.current = isOpen
         if (!isOpen) setVinRefusal(null)
     }, [isOpen])
 
@@ -58,6 +60,8 @@ export function useVehicleDialogSubmit({ vehicleId, isOpen, onSaved, ownCreatedT
             await save(payload)
             finish()
         } catch (error) {
+            // An answer that arrives after the dialog was closed must not resurface on the next opening.
+            if (!isOpenRef.current) return
             if (isVinShownAtField(error)) setVinRefusal({ error, vin: normalizeVin(payload.vin) })
             else toast.error(t('dialog.saveFailed'))
         } finally {

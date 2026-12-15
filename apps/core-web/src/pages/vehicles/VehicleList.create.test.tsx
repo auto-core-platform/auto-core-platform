@@ -160,6 +160,30 @@ describe('VehicleList create waits for the server (AUT-2485)', () => {
     expect(screen.queryByRole('row', { name: /Skoda Octavia/ })).not.toBeInTheDocument()
   })
 
+  it('shows the server text of an invalid VIN at the VIN field and keeps the dialog open', async () => {
+    renderList()
+    await waitFor(() => expect(server.gets).toBe(1))
+    server.gate = newGate()
+    await fillVehicle('WVWZZZ1KZ8W123457')
+    clickCreate()
+
+    server.gate.resolve(httpResponse(400, { statusCode: 400, code: 'VEHICLE_VIN_INVALID', message: 'vin invalid' }))
+
+    const notice = await screen.findByTestId('vehicle-vin-refusal')
+    expect(notice).toHaveTextContent(errorsDe.codes.VEHICLE_VIN_INVALID)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText(deVehicles.dialog.make)).toHaveValue('Skoda')
+  })
+
+  it('shows a quiet em dash instead of "Nicht zugewiesen" for unassigned vehicles (AUT-1112)', async () => {
+    server.vehicles = [serverVehicle('srv-unassigned')]
+    renderList()
+
+    await screen.findByText('Skoda Octavia')
+    expect(screen.queryByText(deVehicles.shared.unassigned)).not.toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
   describe('VIN already taken (AUT-1747)', () => {
     it('keeps the dialog open with every entry and names the vehicle at the VIN field, not in the list', async () => {
       renderList()
