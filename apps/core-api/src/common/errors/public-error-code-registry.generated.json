@@ -1307,6 +1307,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_DESCRIPTION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": {
       "public": true,
       "params": []
@@ -1525,6 +1529,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PART_NAME_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_POSSIBLE_DUPLICATE": {
       "public": true,
       "params": []
@@ -1545,6 +1553,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_SKU_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_SOURCE_ALREADY_EXISTS": {
       "public": true,
       "params": []
@@ -1562,6 +1574,10 @@
       "params": []
     },
     "IMPORT_SUPPLIER_ARTICLE_NO_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_SUPPLIER_ARTICLE_NO_TOO_LONG": {
       "public": true,
       "params": []
     },

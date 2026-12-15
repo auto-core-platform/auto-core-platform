@@ -7,6 +7,10 @@ import {
   requiredIssue,
 } from './canonical-csv-cell.util.js';
 import { recordsEqual } from './customer-import.logic.js';
+import {
+  CATALOG_ITEM_NAME_MAX_LENGTH,
+  CATALOG_ITEM_SKU_MAX_LENGTH,
+} from '../inventory/dto/inventory-item-text.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type {
   DryRunRowResult,
@@ -212,6 +216,12 @@ function readRequiredPartStrings(
       message: 'sku is required',
       field: 'sku',
     });
+  } else if (sku.length > CATALOG_ITEM_SKU_MAX_LENGTH) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.SKU_TOO_LONG,
+      message: `sku must be at most ${CATALOG_ITEM_SKU_MAX_LENGTH} characters`,
+      field: 'sku',
+    });
   }
 
   const name = cell(record, mapping, 'name');
@@ -219,6 +229,12 @@ function readRequiredPartStrings(
     issues.push({
       code: IMPORT_ERROR_CODES.PART_NAME_REQUIRED,
       message: 'name is required',
+      field: 'name',
+    });
+  } else if (name.length > CATALOG_ITEM_NAME_MAX_LENGTH) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.PART_NAME_TOO_LONG,
+      message: `name must be at most ${CATALOG_ITEM_NAME_MAX_LENGTH} characters`,
       field: 'name',
     });
   }
