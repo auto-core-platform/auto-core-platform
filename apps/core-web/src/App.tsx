@@ -1,3 +1,5 @@
+// Side effect: installs the back/forward guard listener before the router's own.
+import '@/lib/navigation-guard'
 import {
   BrowserRouter as Router,
   matchPath,
