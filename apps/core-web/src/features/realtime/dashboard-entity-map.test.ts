@@ -10,12 +10,18 @@ import { purchaseOrderKeys } from "@/api/purchase-orders";
 import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
-import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
+import {
+  vehicleGewaehrleistungKeys,
+  vehicleStockKeys,
+} from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendor-keys";
 import { workshopKeys } from "@/api/workshop";
+import { invoiceKeys } from "@/api/sales";
 import {
   getDashboardSourceKeysForEntityType,
   getDomainQueryKeysForEntityType,
+  getQueryKeysToInvalidateForEntity,
+  getQueryKeysToInvalidateForEntityType,
   isEntityUpdatedPayload,
 } from "@/features/realtime/dashboard-entity-map";
 
@@ -96,10 +102,9 @@ describe("dashboard realtime entity mapping", () => {
       customerKeys.all,
     ]);
     expect(getDomainQueryKeysForEntityType("VENDOR")).toEqual([vendorKeys.all]);
-    expect(getDomainQueryKeysForEntityType("WORKSHOP_BOOKING_REQUEST")).toEqual([
-      bookingRequestKeys.all,
-      workshopKeys.all,
-    ]);
+    expect(getDomainQueryKeysForEntityType("WORKSHOP_BOOKING_REQUEST")).toEqual(
+      [bookingRequestKeys.all, workshopKeys.all],
+    );
   });
 
   it("maps stock transfer events to transfer and inventory query keys", () => {
@@ -183,5 +188,29 @@ describe("dashboard realtime entity mapping", () => {
 
     expect(isEntityUpdatedPayload(null)).toBe(false);
     expect(isEntityUpdatedPayload(undefined)).toBe(false);
+  });
+});
+
+describe("targeted invalidation of one invoice (AUT-2508)", () => {
+  it("reloads exactly the invoice of an INVOICE event plus the lists, not every invoice detail", () => {
+    const keys = getQueryKeysToInvalidateForEntity({
+      type: "INVOICE",
+      entityId: "inv-1",
+    });
+
+    expect(keys).toContainEqual(invoiceKeys.detail("inv-1"));
+    expect(keys).toContainEqual([...invoiceKeys.all, "cursor-list"]);
+    expect(keys).toContainEqual([...invoiceKeys.all, "capped-count"]);
+    expect(keys).not.toContainEqual(invoiceKeys.all);
+    expect(keys).not.toContainEqual(invoiceKeys.detail("inv-2"));
+  });
+
+  it("stays type-wide for a bulk summary without an id and for other entity types", () => {
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "INVOICE" }),
+    ).toContainEqual(invoiceKeys.all);
+    expect(
+      getQueryKeysToInvalidateForEntity({ type: "VENDOR", entityId: "v-1" }),
+    ).toEqual(getQueryKeysToInvalidateForEntityType("VENDOR"));
   });
 });

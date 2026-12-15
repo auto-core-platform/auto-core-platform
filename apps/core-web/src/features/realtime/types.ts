@@ -38,7 +38,10 @@ export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 export interface EntityUpdatedPayload {
   type: RealtimeEntityType;
   action: RealtimeEntityAction;
+  /** Present on every event except the summary of a bulk write above the server cap (`bulk: true`). */
   entityId?: string;
+  bulk?: boolean;
+  siteId?: string;
   timestamp: string;
 }
 

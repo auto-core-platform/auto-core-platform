@@ -10,7 +10,6 @@ import {
   PostPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
 import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
-import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
@@ -64,7 +63,6 @@ function skontoSnapshot(data: {
 export class PurchaseInvoiceService {
   constructor(
     private prisma: PrismaService,
-    private readonly realtimeService: DashboardRealtimeService,
     private readonly tenantContext: TenantContextService,
     private readonly lifecycleService: PurchaseInvoiceLifecycleService = new PurchaseInvoiceLifecycleService(
       prisma,
@@ -310,12 +308,6 @@ export class PurchaseInvoiceService {
       return created;
     });
 
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'CREATED',
-      entityId: invoice.id,
-    });
-
     return omitDocumentStorage(invoice);
   }
 
@@ -440,12 +432,6 @@ export class PurchaseInvoiceService {
       return updated;
     });
 
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: id,
-    });
-
     return omitDocumentStorage(updatedInvoice);
   }
 
@@ -456,12 +442,6 @@ export class PurchaseInvoiceService {
       id,
       dto.acknowledgeTotalDifference === true,
     );
-
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: id,
-    });
 
     return this.findOne(id);
   }
@@ -533,23 +513,12 @@ export class PurchaseInvoiceService {
   }
 
   private async afterPaymentChange(tenantId: string, id: string) {
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: id,
-    });
     return this.findOne(id);
   }
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const result = await this.lifecycleService.remove(tenantId, id);
-
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'DELETED',
-      entityId: id,
-    });
 
     return result;
   }
@@ -561,12 +530,6 @@ export class PurchaseInvoiceService {
       invoiceId,
       lineId,
     );
-
-    this.realtimeService.emitEntityUpdated(tenantId, {
-      type: 'PURCHASE_INVOICE',
-      action: 'UPDATED',
-      entityId: invoiceId,
-    });
 
     return result;
   }

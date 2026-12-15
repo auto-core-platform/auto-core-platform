@@ -710,6 +710,13 @@ export class PurchaseReceiptService {
     orderId: string,
     currentStatus: PurchaseOrderStatus,
   ): Promise<PurchaseOrderWithItems> {
+    // Every receipt touches the header: `updatedAt` rises and the realtime extension emits one PURCHASE_ORDER event
+    // per receipt after commit (deduplicated within the transaction), also when the status stays (AUT-2508).
+    await tx.purchaseOrder.update({
+      where: { id: orderId },
+      data: { updatedAt: new Date() },
+      select: { id: true },
+    });
     const updatedPO = await tx.purchaseOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
       include: { items: PURCHASE_ORDER_ITEMS_ORDERED },

@@ -10,7 +10,10 @@ import { invoiceKeys } from "@/api/sales";
 import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
-import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
+import {
+  vehicleGewaehrleistungKeys,
+  vehicleStockKeys,
+} from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendor-keys";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
@@ -175,10 +178,43 @@ export function getQueryKeysToInvalidateForEntityType(
   type: RealtimeEntityType,
 ): QueryKey[] {
   const target = getEntityInvalidationTarget(type);
-  const dashboardQueryKeys = target.dashboardSourceKeys.map(
-    (sourceKey) => dashboardWidgetKeys.source(sourceKey),
+  const dashboardQueryKeys = target.dashboardSourceKeys.map((sourceKey) =>
+    dashboardWidgetKeys.source(sourceKey),
   );
   return [...dashboardQueryKeys, ...target.domainQueryKeys];
+}
+
+/** Invoice query families that are not one invoice's detail: lists, counts and the billable-orders backlog. */
+const INVOICE_LIST_QUERY_SEGMENTS = [
+  "cursor-list",
+  "capped-count",
+  "unpaged",
+  "billable-orders",
+] as const;
+
+/**
+ * Keys to invalidate for one event. An INVOICE event with an entityId reloads exactly that invoice's detail and the
+ * invoice lists, not every other open invoice detail (AUT-2508); every other event stays type-wide.
+ */
+export function getQueryKeysToInvalidateForEntity(
+  payload: Pick<EntityUpdatedPayload, "type" | "entityId">,
+): QueryKey[] {
+  const keys = getQueryKeysToInvalidateForEntityType(payload.type);
+  if (payload.type !== "INVOICE" || !payload.entityId) {
+    return keys;
+  }
+  const targeted: QueryKey[] = [
+    invoiceKeys.detail(payload.entityId),
+    ...INVOICE_LIST_QUERY_SEGMENTS.map(
+      (segment) => [...invoiceKeys.all, segment] as QueryKey,
+    ),
+  ];
+  return [
+    ...keys.filter(
+      (queryKey) => hashKey(queryKey) !== hashKey(invoiceKeys.all),
+    ),
+    ...targeted,
+  ];
 }
 
 /**
@@ -203,7 +239,9 @@ export function getRealtimeResyncQueryKeys(): QueryKey[] {
         (other) =>
           other !== queryKey &&
           other.length < queryKey.length &&
-          other.every((part, index) => hashKey([part]) === hashKey([queryKey[index]])),
+          other.every(
+            (part, index) => hashKey([part]) === hashKey([queryKey[index]]),
+          ),
       ),
   );
 }
@@ -226,10 +264,12 @@ export function isEntityUpdatedPayload(
 }
 
 /** Dashboard widgets refetch whole row lists, so a burst of events (an import) refetches them less often than the domain queries. */
-const DASHBOARD_WIDGET_WINDOW_MS = 10_000
-const DOMAIN_QUERY_WINDOW_MS = 2_000
+const DASHBOARD_WIDGET_WINDOW_MS = 10_000;
+const DOMAIN_QUERY_WINDOW_MS = 2_000;
 
 /** How long realtime events for this query key are coalesced into one refetch. */
 export function getRealtimeInvalidationWindowMs(queryKey: QueryKey): number {
-  return queryKey[0] === dashboardWidgetKeys.all[0] ? DASHBOARD_WIDGET_WINDOW_MS : DOMAIN_QUERY_WINDOW_MS;
+  return queryKey[0] === dashboardWidgetKeys.all[0]
+    ? DASHBOARD_WIDGET_WINDOW_MS
+    : DOMAIN_QUERY_WINDOW_MS;
 }
