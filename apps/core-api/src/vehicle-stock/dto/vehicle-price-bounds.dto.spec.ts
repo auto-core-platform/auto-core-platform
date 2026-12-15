@@ -83,9 +83,14 @@ describe('vehicle price fields stay within Decimal(12,2)', () => {
         code: string;
         field_issues: { field: string; code: string }[];
       };
-      expect(response.code).toBe('VALIDATION_FAILED');
+      const code =
+        field === 'sale_price' ? 'VEHICLE_SALE_PRICE_REQUIRED' : 'required';
+      expect(response.code).toBe(
+        field === 'sale_price' ? code : 'VALIDATION_FAILED',
+      );
+      expect(response.code).not.toBe('VEHICLE_PRICE_TOO_LARGE');
       expect(response.field_issues).toEqual(
-        expect.arrayContaining([{ field, code: 'required' }]),
+        expect.arrayContaining([{ field, code }]),
       );
     },
   );
@@ -104,9 +109,14 @@ describe('vehicle price fields stay within Decimal(12,2)', () => {
         code: string;
         field_issues: { field: string; code: string }[];
       };
-      expect(response.code).toBe('VALIDATION_FAILED');
+      const code =
+        field === 'sale_price' ? 'VEHICLE_SALE_PRICE_INVALID' : 'invalid_number';
+      expect(response.code).toBe(
+        field === 'sale_price' ? code : 'VALIDATION_FAILED',
+      );
+      expect(response.code).not.toBe('VEHICLE_PRICE_TOO_LARGE');
       expect(response.field_issues).toEqual(
-        expect.arrayContaining([{ field, code: 'invalid_number' }]),
+        expect.arrayContaining([{ field, code }]),
       );
     },
   );

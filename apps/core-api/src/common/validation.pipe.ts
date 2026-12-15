@@ -12,7 +12,12 @@ const PIPE_OPTIONS = {
   forbidNonWhitelisted: true,
 };
 
-type CodedContext = { summary?: string; code?: string };
+type CodedContext = {
+  summary?: string;
+  code?: string;
+  /** Own code when the value is missing (`undefined`/`null`) instead of wrong. */
+  requiredCode?: string;
+};
 
 export const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
 
@@ -102,12 +107,16 @@ function genericIssue(error: ValidationError): string | null {
 function codedContext(
   error: ValidationError,
   type: string,
-): Required<CodedContext> | null {
+): { code: string; summary: string } | null {
   const context = error.contexts?.[type] as CodedContext | undefined;
   if (!error.constraints?.[type] || !context?.code || !context.summary) {
     return null;
   }
-  return { code: context.code, summary: context.summary };
+  const code =
+    isMissing(error.value) && context.requiredCode
+      ? context.requiredCode
+      : context.code;
+  return { code, summary: code === context.code ? context.summary : code };
 }
 
 /** 1-based position of the first array element on the path (`items.0.quantity` -> "1"). */

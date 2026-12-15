@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { ValidateBy } from 'class-validator';
+import { IsNumber, ValidateBy } from 'class-validator';
 
 /** Largest amount a Decimal(12,2) price column holds. */
 export const MAX_VEHICLE_PRICE = 9_999_999_999.99;
@@ -32,4 +32,21 @@ export function MaxVehiclePrice(): PropertyDecorator {
       },
     ),
   );
+}
+
+export const VEHICLE_SALE_PRICE_REQUIRED = 'VEHICLE_SALE_PRICE_REQUIRED';
+export const VEHICLE_SALE_PRICE_INVALID = 'VEHICLE_SALE_PRICE_INVALID';
+
+/**
+ * `IsNumber` for the sale price with an own code per failure: missing -> `VEHICLE_SALE_PRICE_REQUIRED`, not a number
+ * -> `VEHICLE_SALE_PRICE_INVALID` (AUT-2477), never `VEHICLE_PRICE_TOO_LARGE`.
+ */
+export function SalePriceNumber(): PropertyDecorator {
+  return IsNumber(undefined, {
+    context: {
+      summary: VEHICLE_SALE_PRICE_INVALID,
+      code: VEHICLE_SALE_PRICE_INVALID,
+      requiredCode: VEHICLE_SALE_PRICE_REQUIRED,
+    },
+  });
 }

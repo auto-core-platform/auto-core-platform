@@ -12,6 +12,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  MaxVehiclePrice,
+  SalePriceNumber,
+} from '../vehicle-stock/dto/vehicle-price-limit.js';
 import { createGlobalValidationPipe } from './validation.pipe.js';
 
 const coded = (code: string) => ({ summary: code, code });
@@ -176,5 +180,53 @@ describe('global validation pipe: generic field issues (AUT-2477)', () => {
     expect(error.getResponse()).toMatchObject({
       field_issues: [{ field: 'level', code: 'required' }],
     });
+  });
+});
+
+describe('per-constraint codes and date/range fields (AUT-2477)', () => {
+  class SalePriceDto {
+    @Type(() => Number)
+    @SalePriceNumber()
+    @Min(0.01)
+    @MaxVehiclePrice()
+    sale_price!: number;
+  }
+  class WindowDto {
+    @IsOptional()
+    @IsISO8601({ strict: true })
+    scheduledStartAt?: string;
+    @IsOptional()
+    @IsISO8601({ strict: true })
+    scheduledEndAt?: string;
+  }
+  const pipe = createGlobalValidationPipe();
+  const refuse = async (metatype: new () => object, body: unknown) => {
+    try {
+      await pipe.transform(body, { type: 'body', metatype });
+    } catch (error) {
+      return (error as BadRequestException).getResponse() as Record<
+        string,
+        unknown
+      >;
+    }
+    throw new Error('expected a refusal');
+  };
+
+  it.each([
+    [{}, 'VEHICLE_SALE_PRICE_REQUIRED'],
+    [{ sale_price: 'abc' }, 'VEHICLE_SALE_PRICE_INVALID'],
+    [{ sale_price: 1e12 }, 'VEHICLE_PRICE_TOO_LARGE'],
+  ])('answers %j with %s, never "too large" for missing/abc', async (body, code) => {
+    const answer = await refuse(SalePriceDto, body);
+    expect(answer.code).toBe(code);
+    expect(answer.field_issues).toEqual([{ field: 'sale_price', code }]);
+  });
+
+  it('reports an unparsable start on the start field only', async () => {
+    const answer = await refuse(WindowDto, { scheduledStartAt: 'morgen' });
+    expect(answer.code).toBe('VALIDATION_FAILED');
+    expect(answer.field_issues).toEqual([
+      { field: 'scheduledStartAt', code: 'invalid_date' },
+    ]);
   });
 });
