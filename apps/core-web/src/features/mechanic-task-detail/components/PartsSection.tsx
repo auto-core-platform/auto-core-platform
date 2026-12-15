@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
+import { formatQuantity } from "@/lib/format";
 
 type PartLine = MechanicTaskDetail["lineItems"][number];
 
@@ -123,7 +124,7 @@ function PartLineStatus({
   return (
     <>
       <span className="text-sm text-muted-foreground">
-        {t("mechanic.taskDetail.parts.qty", { qty: lineItem.qty })}
+        {t("mechanic.taskDetail.parts.qty", { qty: formatQuantity(lineItem.qty) })}
       </span>
       {showOpen ? (
         <span className="text-xs font-medium text-warning">
