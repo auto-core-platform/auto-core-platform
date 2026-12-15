@@ -1,5 +1,5 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { WorkshopMediaUrlStrategy } from '@prisma/client';
+import { EmployeeRole, WorkshopMediaUrlStrategy } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import {
@@ -132,7 +132,7 @@ export class WorkshopMediaUploadMcpService {
           ],
         },
       },
-      select: { id: true },
+      select: { id: true, role: true },
     });
     if (!employee) {
       throw new UnprocessableEntityException(
@@ -162,8 +162,8 @@ export class WorkshopMediaUploadMcpService {
     });
     const memberSiteIds = await this.siteAccess.memberSiteIds();
     const doneMessage = `Cannot upload media for completed task ${input.workshop_task_id}.`;
-    if (authUser.role === 'TECH') {
-      // A mechanic needs the assignment as well (AUT-2705); back-office callers only the site membership.
+    if (employee.role === EmployeeRole.MECHANIC) {
+      // A mechanic (employee profile) needs the assignment as well (AUT-2705); back-office callers only the site membership.
       assertTaskAccessibleAndNotDone(
         task,
         input.workshop_task_id,
