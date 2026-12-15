@@ -63,7 +63,8 @@ export class SettlementPaymentSummaryDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'Display name of the user who recorded the payment (GET only).',
+    description:
+      'Display name of the user who recorded the payment (GET only).',
   })
   recordedByName?: string | null;
 
