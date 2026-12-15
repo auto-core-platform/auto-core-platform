@@ -1,5 +1,6 @@
 import { LocationType, Prisma } from '@prisma/client';
 import type { AtpService, AtpStockInput } from './atp.service.js';
+import { pickPrimaryStockLocation } from './primary-stock-location.js';
 import { catalogItemRevisionToJsonInteger } from './catalog-item-revision-json.util.js';
 
 type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
@@ -98,6 +99,7 @@ export function transformInventoryListItem(
   item: CatalogItemWithStocksAndBrand,
   atpService: AtpService,
   siteId: string,
+  scopeLocationIds?: ReadonlySet<string>,
 ) {
   const eligibleStocks = filterAtpStocks(item.stocks, siteId);
   const totals = atpService.sumAtp(eligibleStocks.map(toAtpStockInput), {
@@ -106,6 +108,11 @@ export function transformInventoryListItem(
   });
   const available = totals.quantityAvailable.toNumber();
   const brandVendors = toBrandVendors(item);
+
+  const primaryLocation = pickPrimaryStockLocation(
+    eligibleStocks,
+    scopeLocationIds,
+  );
 
   let status: 'IN_STOCK' | 'OUT_OF_STOCK' | 'SUPERSEDED';
   if (item.superseded_by) {
@@ -130,7 +137,9 @@ export function transformInventoryListItem(
     status,
     quantity_available: available,
     unit: item.unit,
-    warehouse_location: eligibleStocks[0]?.location?.name || null,
+    warehouse_location: primaryLocation?.label ?? null,
+    warehouse_location_quantity: primaryLocation?.quantity ?? null,
+    warehouse_location_more: primaryLocation?.more ?? 0,
     default_location: pickListDefaultLocationName(item.defaultLocations),
     default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),

@@ -34,6 +34,8 @@ type MockEmployeesApiOptions = {
   /** The one employee of the list; its id is the route target of GET/PATCH. */
   employee: { id: string } & Record<string, unknown>
   members?: unknown[]
+  /** Further employees that only appear in the list. */
+  otherEmployees?: unknown[]
   /** A status >= 400 makes `/api/tenant-members` fail. */
   membersStatus?: number
   /** A status >= 400 makes PATCH fail with `patchBody`. */
@@ -48,7 +50,7 @@ export async function mockEmployeesApi(page: Page, options: MockEmployeesApiOpti
   const patches: Array<Record<string, unknown>> = []
   const members = options.members ?? []
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
+    route.fulfill(json({ data: [employee, ...(options.otherEmployees ?? [])], meta: { total: 1 + (options.otherEmployees?.length ?? 0), page: 1, limit: 100, totalPages: 1 } })),
   )
   await page.route(new RegExp(`/api/employees/${employee.id}$`), async (route) => {
     if (options.patchStatus && options.patchStatus >= 400) {

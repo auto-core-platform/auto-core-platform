@@ -12,6 +12,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
+import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { assertTaskPartsComplete } from '../parts-requisition/task-parts-conflict.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
@@ -35,6 +36,8 @@ export function pauseReasonToTaskStatus(
     case LaborPauseReason.SWITCHED_TO_HIGHER_PRIORITY:
       return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.OTHER:
+      return WorkshopTaskStatus.PAUSED;
+    case LaborPauseReason.ATTENDANCE_PUNCH:
       return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.AUTO_SHIFT_CLOSE:
       return null; // scheduler-only: no task status change
@@ -228,6 +231,24 @@ export interface CompleteLaborAndTaskParams {
 }
 
 /**
+ * AUT-2405: the last task completes the order, which needs an approved estimate.
+ * A mechanic cannot override: without approval (or an earlier advisor reason) the
+ * completion stops with WORKSHOP_ESTIMATE_NOT_APPROVED and the order stays open.
+ */
+async function assertEstimateGateForLastTask(
+  tx: Prisma.TransactionClient,
+  params: CompleteLaborAndTaskParams,
+): Promise<void> {
+  if (!params.allOtherTasksDone) {
+    return;
+  }
+  await assertEstimateApprovedOrAcknowledged(tx, {
+    tenantId: params.tenantId,
+    orderId: params.orderId,
+  });
+}
+
+/**
  * Atomically completes active labor, marks task DONE, and transitions
  * order to COMPLETED if all other tasks are complete.
  */
@@ -254,6 +275,7 @@ export async function completeLaborAndTask(
     MECHANIC_TASK_PARTS_OPEN,
     'Task cannot be completed while part lines are still open.',
   );
+  await assertEstimateGateForLastTask(tx, params);
 
   if (openEntryId) {
     const laborEntryUpdate = await tx.laborEntry.updateMany({

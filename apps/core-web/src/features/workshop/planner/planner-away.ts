@@ -22,8 +22,13 @@ export function buildAwayDays(dates: string[], employeesAway: PlannerEmployeeAwa
     .filter((day) => day.names.length > 0)
 }
 
-/** Order ids planned for a mechanic who is away on a visible date the order touches. */
-export function findAffectedOrderIds(
+/** Key of one order on one visible date, as used by the away context. */
+export function awayDayKey(orderId: string, date: string): string {
+  return `${orderId}__${date}`
+}
+
+/** Order/date keys where the planned mechanic is away on that very date (AUT-2411). */
+export function findAffectedOrderDays(
   bookings: PlannerBooking[],
   dates: string[],
   employeesAway: PlannerEmployeeAway[],
@@ -45,9 +50,23 @@ export function findAffectedOrderIds(
         Date.parse(booking.scheduledStartAt) < to &&
         Date.parse(booking.scheduledEndAt) > from
       ) {
-        affected.add(booking.orderId)
+        affected.add(awayDayKey(booking.orderId, date))
       }
     }
   }
   return affected
+}
+
+/** Order ids planned for a mechanic who is away on a visible date the order touches. */
+export function findAffectedOrderIds(
+  bookings: PlannerBooking[],
+  dates: string[],
+  employeesAway: PlannerEmployeeAway[],
+  timezone: string,
+): Set<string> {
+  const ids = new Set<string>()
+  for (const key of findAffectedOrderDays(bookings, dates, employeesAway, timezone)) {
+    ids.add(key.slice(0, key.lastIndexOf('__')))
+  }
+  return ids
 }

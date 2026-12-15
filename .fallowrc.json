@@ -44,10 +44,30 @@
   "health": {
     "ignore": ["**/*.spec.ts", "**/*.e2e-spec.ts", "**/*.test.ts", "**/*.test.tsx"]
   },
+  "boundaries": {
+    "zones": [
+      { "name": "web-ui", "patterns": ["apps/core-web/src/components/ui/**"] },
+      { "name": "web-lib", "patterns": ["apps/core-web/src/lib/**"] },
+      { "name": "web-features", "patterns": ["apps/core-web/src/features/**"] },
+      { "name": "web-pages", "patterns": ["apps/core-web/src/pages/**"] },
+      { "name": "web-app-shell", "patterns": ["apps/core-web/src/app/**", "apps/core-web/src/*.{ts,tsx}"] },
+      { "name": "web-shared", "patterns": ["apps/core-web/src/**"] }
+    ],
+    "rules": [
+      { "from": "web-ui", "allow": ["web-lib", "web-shared"] },
+      { "from": "web-lib", "allow": ["web-ui", "web-shared"] }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["apps/core-web/src/**/*.test.{ts,tsx}", "apps/core-web/src/**/*.spec.{ts,tsx}"],
+      "rules": { "boundary-violation": "off" }
+    }
+  ],
   "rules": {
     "added-suppression": "error",
     "weakened-tests": "error",
-    "boundary-violation": "off",
+    "boundary-violation": "error",
     "policy-violation": "off"
   }
 }

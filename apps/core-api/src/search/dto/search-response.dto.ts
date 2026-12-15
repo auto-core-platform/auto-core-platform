@@ -55,6 +55,11 @@ export class SearchResultDto {
   binLocation?: string | null;
 
   @ApiPropertyOptional({
+    description: 'Parts only: number of further bins with available stock.',
+  })
+  binLocationMore?: number;
+
+  @ApiPropertyOptional({
     description:
       'Parts only: open quantity on order or in transit to the active site.',
   })

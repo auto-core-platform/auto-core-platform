@@ -17,6 +17,7 @@ import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+import { RoleLandingRedirect } from '@/lib/post-login-path'
 
 /** Old `/purchase-invoices/new` (PO "create bill" links): the bill form now lives at `/purchase-bills/new`. */
 function PurchaseInvoiceNewRedirect() {
@@ -31,7 +32,9 @@ function TyrePrepareGate({ children }: { children: React.ReactNode }) {
   if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const allowed = sessionQuery.data?.tyrePrepareListEnabled === true && canOpenTyrePrepareList(access)
-  return allowed ? <>{children}</> : <Lazy.NotFoundPage />
+  if (allowed) return <>{children}</>
+  // The feature is on but the member may not read tyre sets: say so instead of "page not found".
+  return sessionQuery.data?.tyrePrepareListEnabled === true ? <NoAccessState /> : <Lazy.NotFoundPage />
 }
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
@@ -58,7 +61,7 @@ export function AppRoutes() {
 
   return (
     <AnimatedRouteTreeShell layoutGroupId="app-routes">
-              <Route path={APP_ROUTE_PATHS.home} element={<Navigate to={APP_ROUTE_PATHS.inventory} replace />} />
+              <Route path={APP_ROUTE_PATHS.home} element={<RoleLandingRedirect />} />
               <Route
                 path={APP_ROUTE_PATHS.vehicleStockAlias}
                 element={<Navigate to={APP_ROUTE_PATHS.vehicleStock} replace />}
@@ -82,7 +85,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
                 <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />
                 <Route path={APP_ROUTE_PATHS.stockTransferDetail} element={<Lazy.StockTransferDetail />} />
-                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<Lazy.TyreStorageListPage />} />
+                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<RequirePermission anyOf={['tyre.set.read']}><Lazy.TyreStorageListPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
                 <Route
                   path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
@@ -221,7 +224,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopPickList} element={<Lazy.WorkshopPickList />} />
                 <Route path={APP_ROUTE_PATHS.workshopPickToteSlip} element={<LightDocumentRoute><Lazy.WorkshopPickToteSlipPage /></LightDocumentRoute>} />
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
-                <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
+                <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<RequirePermission anyOf={['workshop.planner.read']}><Lazy.WorkshopPlannerPage /></RequirePermission>} />
                 <Route element={<LazyNamespaceLayout namespaces={['hr']} />}>
                   <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
                 </Route>

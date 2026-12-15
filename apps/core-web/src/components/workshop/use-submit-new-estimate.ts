@@ -28,9 +28,13 @@ export function useSubmitNewEstimate(onDone: () => void) {
         : await createTask
             .mutateAsync({ orderId: quote.orderId, title: t('estimateQuote.defaultTaskTitle') })
             .catch(() => undefined)
-      toast.success(quote.reused ? t('estimateQuote.reused') : t('estimateQuote.created'))
+      toast.success(
+        quote.reused
+          ? t('estimateQuote.reused', { number: quote.estimateNumber, order: quote.orderNumber })
+          : t('estimateQuote.created', { number: quote.estimateNumber }),
+      )
       onDone()
-      navigate(newEstimateOrderPath(quote.orderId, task?.id))
+      navigate(newEstimateOrderPath(quote.orderId, task?.id, quote.version))
     } catch (cause: unknown) {
       setError(getErrorMessage(cause, t('estimateQuote.failed')))
     }

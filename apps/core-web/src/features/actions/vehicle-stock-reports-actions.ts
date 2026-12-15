@@ -3,7 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { Download } from 'lucide-react'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canViewVehicleStockReports } from './action-role-predicates'
+import { canViewVehicleStockMargin, canViewVehicleStockReports } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type VehicleStockReportTab = 'age' | 'margin'
@@ -85,12 +85,16 @@ export function createVehicleStockReportsActions(t: TFunction<'vehicleStock'>) {
     label: t('reports.ageTab'),
     run: (_record, { changeTab }) => changeTab('age'),
   })
-  const showMargin = reportsAction({
-    id: ENTITY_ACTION_IDS.vehicleStockReportsShowMargin,
-    kind: 'run',
-    label: t('reports.marginTab'),
-    run: (_record, { changeTab }) => changeTab('margin'),
-  })
+  const showMargin = {
+    ...reportsAction({
+      id: ENTITY_ACTION_IDS.vehicleStockReportsShowMargin,
+      kind: 'run',
+      label: t('reports.marginTab'),
+      run: (_record, { changeTab }) => changeTab('margin'),
+    }),
+    isAllowed: canViewVehicleStockMargin,
+    whenUnavailable: () => 'hide' as const,
+  }
   const previousPage = reportsAction({
     id: ENTITY_ACTION_IDS.vehicleStockReportsPreviousPage,
     kind: 'run',

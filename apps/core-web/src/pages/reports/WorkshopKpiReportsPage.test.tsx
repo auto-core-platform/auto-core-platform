@@ -567,10 +567,10 @@ describe('KPI period on screen', () => {
       meta: { ...reportData.meta, unassigned_mechanics: names.map((name, index) => ({ id: `e${index}`, name })) },
     })
     const { rerender } = render(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['Lukas Hofer'])} /></MemoryRouter>)
-    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('1 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer. Seine Stunden fehlen')
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('1 Mechaniker ohne Standort: Lukas Hofer')
 
     rerender(<MemoryRouter><UnassignedMechanicsNotice report={noticeFor(['A', 'B', 'C', 'D', 'E'])} /></MemoryRouter>)
-    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('5 Mechaniker ohne Standort im Arbeitszeitmodell: A, B, C und 2 weitere.')
+    expect(screen.getByTestId('kpi-unassigned-mechanics')).toHaveTextContent('5 Mechaniker ohne Standort: A, B, C und 2 weitere')
   })
 })
 

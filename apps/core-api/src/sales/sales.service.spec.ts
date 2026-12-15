@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -559,6 +560,67 @@ describe('SalesService', () => {
         }),
       }),
     );
+  });
+
+  it('updateDraft stores a due date set by hand and marks it manual', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      date: new Date('2026-12-14T12:00:00.000Z'),
+      global_discount_type: null,
+      global_discount_value: null,
+      supply_date_from: null,
+      supply_date_to: null,
+      items: [],
+    });
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
+    tx.invoice.updateMany.mockResolvedValue({ count: 1 });
+    tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
+
+    await service.updateDraft('inv-1', {
+      customerId: 'cust-1',
+      dueDate: '2026-12-14',
+      items: [
+        { description: 'Labor', quantity: 1, unitPrice: 100, taxRate: 20 },
+      ],
+    });
+
+    expect(tx.invoice.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          due_date: new Date('2026-12-14T12:00:00.000Z'),
+          due_date_manual: true,
+        }),
+      }),
+    );
+  });
+
+  it('updateDraft rejects a due date before the invoice date with 422 and its own code', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      date: new Date('2026-12-14T12:00:00.000Z'),
+      global_discount_type: null,
+      global_discount_value: null,
+      supply_date_from: null,
+      supply_date_to: null,
+      items: [],
+    });
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
+
+    const call = service.updateDraft('inv-1', {
+      customerId: 'cust-1',
+      dueDate: '2026-12-01',
+      items: [
+        { description: 'Labor', quantity: 1, unitPrice: 100, taxRate: 20 },
+      ],
+    });
+
+    await expect(call).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(call).rejects.toMatchObject({
+      response: { code: 'INVOICE_DUE_BEFORE_INVOICE_DATE' },
+    });
+    expect(tx.invoice.updateMany).not.toHaveBeenCalled();
   });
 
   it('Scenario 6: updateDraft keeps existing global discount alongside line discounts', async () => {

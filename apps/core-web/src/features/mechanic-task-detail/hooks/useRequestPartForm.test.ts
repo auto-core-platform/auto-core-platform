@@ -23,6 +23,30 @@ describe('useRequestPartForm', () => {
     asMock(mechanicApi.useRequestPart).mockReturnValue({ mutateAsync, isPending: false })
   })
 
+  it.each([
+    ['PART_REQUEST_DESCRIPTION_REQUIRED', 'descriptionRequired'],
+    ['PART_REQUEST_DESCRIPTION_TOO_LONG', 'descriptionTooLong'],
+  ])('shows a server %s at the description field, not as a toast', async (issueCode, expected) => {
+    mutateAsync.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          code: 'PART_REQUEST_VALIDATION_FAILED',
+          field_issues: [{ field: 'description', code: issueCode }],
+        },
+      },
+    })
+    const { result } = renderHook(() => useRequestPartForm('task-1'))
+    act(() => result.current.updatePartForm({ description: 'y', qty: '5' }))
+
+    await act(async () => {
+      await result.current.handleRequestPartSubmit()
+    })
+
+    expect(result.current.partFormErrors).toEqual({ description: expected })
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it('shows a server PART_REQUEST_QTY_TOO_LARGE at the quantity field, not as a toast', async () => {
     mutateAsync.mockRejectedValue({
       response: { status: 400, data: { code: 'PART_REQUEST_QTY_TOO_LARGE', max: 999 } },

@@ -115,6 +115,16 @@ export class CustomerSearchProvider implements SearchProvider {
           orderBy: ORDER_BY,
           take,
         }),
+      fetchPhonetic: (codes, take) =>
+        this.prisma.customer.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            AND: codes.map((code) => ({ phonetic_codes: { has: code } })),
+          },
+          select: restricted ? BASE_SELECT : FULL_SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
     });
     return rows.map(toResult);
   }

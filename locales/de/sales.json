@@ -104,6 +104,8 @@
         "description": "Beschreibung",
         "qty": "Menge",
         "remaining": "Rest",
+        "remainingHint": "Noch gutschreibbare Menge",
+        "remainingHintLabel": "Erklärung zu Rest",
         "unitPrice": "Einzelpreis",
         "discount": "Rabatt",
         "tax": "USt.",
@@ -152,6 +154,7 @@
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
       "supplyRangeInvalid": "Ende vor Beginn",
+      "dueBeforeInvoiceDate": "Fälligkeit nicht vor Rechnungsdatum",
       "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
@@ -162,6 +165,11 @@
       "internalNotesAria": "Interne Notiz zur Rechnung",
       "internalNotesSaved": "Interne Notiz gespeichert",
       "internalNotesFailed": "Interne Notiz nicht gespeichert",
+      "customerNote": "Anmerkung auf der Rechnung",
+      "customerNoteEmpty": "Anmerkung hinzufügen",
+      "customerNoteAria": "Anmerkung auf der Rechnung (für den Kunden sichtbar)",
+      "customerNoteSaved": "Anmerkung gespeichert",
+      "customerNoteFailed": "Anmerkung nicht gespeichert",
       "noteConflict": "Konflikt: {{note}}",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
@@ -175,7 +183,8 @@
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "date": "Rechnungsdatum fehlt",
         "dueDate": "Fälligkeitsdatum fehlt",
-        "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn"
+        "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
+        "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
       }
     }
   },

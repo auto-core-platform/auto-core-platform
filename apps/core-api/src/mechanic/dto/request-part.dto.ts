@@ -3,16 +3,23 @@ import { WorkshopPartLineExecutionStatus } from '@prisma/client';
 import { MAX_PART_REQUEST_QTY } from '../part-request-quantity.js';
 import { Transform } from 'class-transformer';
 import {
-  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   MaxLength,
   Min,
 } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 
 export const REQUEST_PART_ITEM_NO_MAX_LENGTH = 100;
 export const REQUEST_PART_DESCRIPTION_MAX_LENGTH = 500;
+
+/** AUT-2318: coded 400 for a blank / over-long description (summary code + `field_issues`). */
+export const PART_REQUEST_TEXT_ERROR_CODES = {
+  summary: 'PART_REQUEST_VALIDATION_FAILED',
+  blank: 'PART_REQUEST_DESCRIPTION_REQUIRED',
+  tooLong: 'PART_REQUEST_DESCRIPTION_TOO_LONG',
+};
 
 const trimString = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -44,10 +51,10 @@ export class RequestPartDto {
     description: 'Part description; trimmed, must not be blank',
     maxLength: REQUEST_PART_DESCRIPTION_MAX_LENGTH,
   })
-  @Transform(trimString)
-  @IsString()
-  @IsNotEmpty({ message: 'description must not be blank' })
-  @MaxLength(REQUEST_PART_DESCRIPTION_MAX_LENGTH)
+  @TrimmedNonEmptyString(
+    REQUEST_PART_DESCRIPTION_MAX_LENGTH,
+    PART_REQUEST_TEXT_ERROR_CODES,
+  )
   description!: string;
 
   @ApiProperty({

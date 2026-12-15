@@ -64,7 +64,6 @@ export class BankFollowUpService {
           entity_id: id,
           action: AuditLogAction.UPDATE,
           actor_user_id: access.userId,
-          actor_email: actor?.email ?? null,
           actor_role: actor?.role ?? null,
           actor_type: AuditActorType.USER,
           before: { accountingHandled: false },

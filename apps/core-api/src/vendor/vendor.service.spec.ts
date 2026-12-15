@@ -33,6 +33,9 @@ describe('VendorService', () => {
     auditLog: {
       findMany: jest.fn(),
     },
+    tenantMember: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     purchaseOrder: {
       count: jest.fn(),
       findMany: jest.fn(),
@@ -87,7 +90,9 @@ describe('VendorService', () => {
       expect(result?.linked_records_count).toBe(4);
       expect(result).not.toHaveProperty('_count');
       expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'v-1', tenant_id: 'tenant-1' } }),
+        expect.objectContaining({
+          where: { id: 'v-1', tenant_id: 'tenant-1' },
+        }),
       );
     });
   });
@@ -256,9 +261,13 @@ describe('VendorService', () => {
         {
           before: { iban: null },
           after: { iban: 'AT611904300234573201' },
-          actor_email: 'buchhaltung@example.test',
+          actor_user_id: 'uid-1',
           occurred_at: new Date('2026-01-01T10:00:00Z'),
         },
+      ]);
+
+      mockPrisma.tenantMember.findMany.mockResolvedValue([
+        { user: { firebaseUid: 'uid-1', email: 'buchhaltung@example.test' } },
       ]);
 
       const history = await service.getBankHistory('v-1');
@@ -828,8 +837,19 @@ describe('VendorService', () => {
     });
 
     it('returns the vendor when it exists', async () => {
-      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1', _count: { purchase_orders: 0, purchase_invoices: 0, vehicle_purchases: 0, vendorArticles: 0 } });
-      await expect(service.findOne('v-1')).resolves.toEqual({ id: 'v-1', linked_records_count: 0 });
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        _count: {
+          purchase_orders: 0,
+          purchase_invoices: 0,
+          vehicle_purchases: 0,
+          vendorArticles: 0,
+        },
+      });
+      await expect(service.findOne('v-1')).resolves.toEqual({
+        id: 'v-1',
+        linked_records_count: 0,
+      });
     });
   });
 

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as vehiclesApi from '@/api/vehicles'
@@ -221,9 +221,8 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(oi.toastCreateFailed)
-    })
+    expect(await screen.findByTestId('intake-create-error')).toHaveTextContent(oi.toastCreateFailed)
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('sends the reported issue and the internal note as separate fields and omits an empty note', async () => {
@@ -432,47 +431,94 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-live')
   })
 
-  it('closes the dialog and hands the pending row the live order when list-pending create hits a 409', async () => {
-    const onPendingOrder = vi.fn()
-    const onPendingOrderFailed = vi.fn()
+  it('keeps the list-mode dialog open and shows the live order when the create hits a 409', async () => {
     const onOpenChange = vi.fn()
-    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({
-      mutateAsync: vi.fn().mockRejectedValue(
-        Object.assign(new Error('Vehicle already has active order WO-2026-0007'), {
-          status: 409,
-          data: {
-            message: 'Vehicle already has active order WO-2026-0007',
-            code: 'VEHICLE_HAS_ACTIVE_ORDER',
-            orderId: 'order-live',
-            orderNumber: 'WO-2026-0007',
-          },
-        }),
-      ),
-      isPending: false,
-    } as never)
-
-    render(
-      <WorkshopOrderIntakeDialog
-        open
-        onOpenChange={onOpenChange}
-        listPendingMode
-        onPendingOrder={onPendingOrder}
-        onPendingOrderFailed={onPendingOrderFailed}
-      />,
+    const mutateAsync = vi.fn().mockRejectedValue(
+      Object.assign(new Error('Vehicle already has active order WO-2026-0007'), {
+        status: 409,
+        data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'order-live', orderNumber: 'WO-2026-0007' },
+      }),
     )
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} listCreateMode />)
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
-    await waitFor(() => expect(onPendingOrderFailed).toHaveBeenCalledTimes(1))
+    expect(await screen.findByTestId('intake-conflict')).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the fuel level reason at the field, focuses it and keeps the inputs after a 400', async () => {
+    const onOpenChange = vi.fn()
+    const mutateAsync = vi.fn().mockRejectedValue(
+      Object.assign(new Error('bad'), { status: 400, data: { message: ['fuelLevel must not be greater than 100'] } }),
+    )
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} listCreateMode />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '150' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    expect(await screen.findByText(oi.errors.fuelLevel)).toBeInTheDocument()
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    expect(fuel.value).toBe('150')
+    expect(document.activeElement).toBe(fuel)
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([409, 422])('offers no retry after a %s and keeps the dialog open', async (status) => {
+    const mutateAsync = vi.fn().mockRejectedValue(Object.assign(new Error('refused'), { status, data: {} }))
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} listCreateMode />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    expect(await screen.findByTestId('intake-create-error')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers a retry in the dialog after a 5xx and sends the create again only on click', async () => {
+    const mutateAsync = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503, data: {} }))
+      .mockResolvedValueOnce({ id: 'order-new', order_number: 'WO-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+    const onOrderCreated = vi.fn()
+    const onOpenChange = vi.fn()
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} listCreateMode onOrderCreated={onOrderCreated} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    fireEvent.click(await screen.findByRole('button', { name: oi.retryCreate }))
+    await waitFor(() => expect(onOrderCreated).toHaveBeenCalledWith('order-new'))
+    expect(mutateAsync).toHaveBeenCalledTimes(2)
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(onPendingOrderFailed.mock.calls[0][0]).toBe(onPendingOrder.mock.calls[0][1].localId)
-    expect(onPendingOrderFailed.mock.calls[0][1]).toEqual({
-      message: oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0007'),
-      conflict: { orderId: 'order-live', orderNumber: 'WO-2026-0007' },
-    })
-    expect(toast.error).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('says why the create button is locked while the server has not answered', () => {
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: true } as never)
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} listCreateMode />)
+
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.creating)
   })
 
   // Regression: a failing vehicle registration on the new-vehicle tab rejected unhandled, with no toast.
@@ -555,11 +601,9 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
-        'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut. (ref: req-5xx-1)',
-      )
-    })
+    expect(await screen.findByTestId('intake-create-error')).toHaveTextContent(
+      'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut. (ref: req-5xx-1)',
+    )
   })
 
   it('hides the existing-order alert once a different vehicle is selected', async () => {
@@ -763,13 +807,12 @@ describe('WorkshopOrderIntakeDialog', () => {
         },
       }),
     )
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledTimes(1)
-    })
+    await act(() => new Promise((done) => setTimeout(done, 30)))
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
 
     expect(screen.queryByRole('button', { name: openWo20260007 })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('intake-create-error')).not.toBeInTheDocument()
   })
 
   describe('scheduled appointment (AUT-1955)', () => {

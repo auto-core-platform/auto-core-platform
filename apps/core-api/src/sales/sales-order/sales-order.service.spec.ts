@@ -41,6 +41,8 @@ function foundSalesOrder(
       email: null,
       phone: null,
       phone_digits: null,
+      search_key: null,
+      phonetic_codes: [],
       vat_id: null,
       address_street: null,
       address_city: null,
@@ -588,6 +590,7 @@ describe('SalesOrderService', () => {
   it('confirms DRAFT sales order in the same transaction as invoice creation', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
+        notes: 'INTERNAL-ONLY-sales-order-note',
         items: [
           {
             id: 'item-1',
@@ -646,6 +649,9 @@ describe('SalesOrderService', () => {
       }),
     );
     expect(invoiceTransaction.invoice.create).toHaveBeenCalled();
+    const data = invoiceTransaction.invoice.create.mock.calls[0][0].data;
+    expect(JSON.stringify(data)).not.toContain('INTERNAL-ONLY');
+    expect(data.notes).toBeUndefined();
   });
 
   it('AUT-1629: createInvoiceFromOrder copies line order and position 1:1 for five lines', async () => {

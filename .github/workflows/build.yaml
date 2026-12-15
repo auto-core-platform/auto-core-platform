@@ -1167,10 +1167,10 @@ jobs:
 
       - name: Fallow audit
         if: steps.override.outputs.skip != 'true'
-        uses: fallow-rs/fallow@b4b9ebb937498e1b0505466fb99ddb388750915b # v3.53.0
+        uses: fallow-rs/fallow@0300a5aee919a1627338fdffd55adc25b9c3e6b7 # v3.57.0
         with:
           command: audit
-          version: 3.43.2
+          version: 3.57.0
           gate: new-only
           # SARIF lands in the fallow-audit artifact. Code-scanning upload is off: audit SARIF has
           # several runs per category, which the CodeQL upload action rejects.

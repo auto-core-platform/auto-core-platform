@@ -31,8 +31,8 @@
     "inactive": "inaktiv",
     "unassignedRow": {
       "label": "Ohne Mechaniker",
-      "assign_one": "{{count}} Auftrag ohne Mechaniker – zuordnen",
-      "assign_other": "{{count}} Aufträge ohne Mechaniker – zuordnen"
+      "assign_one": "{{count}} zuordnen",
+      "assign_other": "{{count}} zuordnen"
     },
     "never": "Nie",
     "laborPerformance": {
@@ -40,8 +40,8 @@
       "rateHint": "Ø Stundensatz = Arbeit netto ÷ fakturierte Std. Erlös/Std. gestempelt = Arbeit netto ÷ gestempelte Std. — bei 0 Std.",
       "title": "Arbeitsleistung",
       "empty": "Keine Daten für den ausgewählten Zeitraum.",
-      "unassignedMechanics_one": "{{count}} Mechaniker ohne Standort im Arbeitszeitmodell: {{- names}}. Seine Stunden fehlen in „Verfügbar“.",
-      "unassignedMechanics_other": "{{count}} Mechaniker ohne Standort im Arbeitszeitmodell: {{- names}}. Ihre Stunden fehlen in „Verfügbar“.",
+      "unassignedMechanics_one": "{{count}} Mechaniker ohne Standort: {{- names}}",
+      "unassignedMechanics_other": "{{count}} Mechaniker ohne Standort: {{- names}}",
       "unassignedMechanicsMore": "{{names}} und {{count}} weitere",
       "unassignedMechanicsLink": "Arbeitszeit zuordnen",
       "columns": {

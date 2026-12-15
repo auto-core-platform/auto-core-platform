@@ -51,7 +51,15 @@ export async function bankFixture(prisma: PrismaService, tenantId: string) {
           total_tax: 20,
         },
       }),
-    transfer: async (reference: string, amount = 120) => {
+    transfer: async (
+      reference: string,
+      amount = 120,
+      remitter: {
+        name?: string;
+        ibanLast4?: string;
+        ibanFingerprint?: string;
+      } = {},
+    ) => {
       const statement = await prisma.bankStatementImport.create({
         data: {
           ...ownership,
@@ -71,7 +79,9 @@ export async function bankFixture(prisma: PrismaService, tenantId: string) {
           is_credit: true,
           bank_ref: randomUUID(),
           reference_text: reference,
-          remitter_name: 'Max Muster',
+          remitter_name: remitter.name ?? 'Max Muster',
+          remitter_iban_last4: remitter.ibanLast4,
+          remitter_iban_fingerprint: remitter.ibanFingerprint,
         },
       });
     },

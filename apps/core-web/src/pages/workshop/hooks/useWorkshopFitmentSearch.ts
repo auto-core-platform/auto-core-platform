@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAccess } from '@/access/use-access'
+import { canReadCatalogProviderSettings, canReadVehicle } from '@/features/actions/action-role-predicates'
 import { useCatalogProviderSettings } from '@/api/useCatalogProviderSettings'
 import { useResolveVehicleIdentity, useVehicle } from '@/api/vehicles'
 import type { WorkshopOrder } from '@/api/types'
@@ -17,8 +19,11 @@ import { getErrorMessage } from '@/lib/error-utils'
 export function useWorkshopFitmentSearch(order: WorkshopOrder) {
   const { t } = useTranslation('workshop')
   const resolveIdentity = useResolveVehicleIdentity()
-  const { data: vehicleIdentity } = useVehicle(order.vehicle.id)
-  const { data: catalogProviderSettings } = useCatalogProviderSettings()
+  const access = useAccess()
+  const { data: vehicleIdentity } = useVehicle(order.vehicle.id, { enabled: canReadVehicle(access) })
+  const { data: catalogProviderSettings } = useCatalogProviderSettings({
+    enabled: canReadCatalogProviderSettings(access),
+  })
   const [catalogSearchSession, setCatalogSearchSession] =
     useState<CatalogSearchSession>(createEmptyCatalogSearchSession)
   const [fitmentSearchTaskId, setFitmentSearchTaskId] = useState<string | null>(null)
@@ -61,7 +66,6 @@ export function useWorkshopFitmentSearch(order: WorkshopOrder) {
         },
         workshopOrderId: order.id,
         taskId: fitmentSearchTaskId,
-        vehicleId: order.vehicle.id,
         oemConcernCode,
         isIdentityStale: isVehicleIdentityStale(vehicleIdentity),
         onSearchSessionUpdate: handleCatalogSearchSessionUpdate,

@@ -15,6 +15,7 @@ import { expectNoPageScroll, pageOverflow } from './utils/phone-layout';
 import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval';
 import type { InventoryPriceOperationDto } from '../src/api/inventory-price-operations';
 
+const DE_NAV_SEARCH_PLACEHOLDER = 'Teile, Kunden, Fahrzeuge, Aufträge…';
 const RUN_SEEDED_SMOKE_TESTS = process.env.E2E_LIVE_BACKEND === 'true';
 
 function priceOperation(sku: string): InventoryPriceOperationDto {
@@ -1334,6 +1335,127 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       return region.scrollWidth - region.clientWidth;
     });
     expect(tableOverflow, 'desktop ledger table fits without clipping Cost').toBeLessThanOrEqual(0);
+  });
+});
+
+/** AUT-2292: Lagerort column shows "Code — Name", the bin quantity and "+N" for further bins. */
+test.describe('Inventory — Lagerort column (AUT-2292)', () => {
+  test('WHEN a part has stock in two bins THEN the list shows Code — Name, its quantity and +1; a single bin shows no +N', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({
+          id: 'item-two',
+          sku: 'BP-1026-HEL',
+          name: 'Bremsbelag',
+          quantity_available: 32,
+          warehouse_location: 'WH-VIE-01-A01 — Regal A',
+          warehouse_location_quantity: 26,
+          warehouse_location_more: 1,
+        }),
+        createMockInventoryItem({
+          id: 'item-one',
+          sku: 'AF-1006-BOS',
+          name: 'Luftfilter',
+          quantity_available: 4,
+          warehouse_location: 'WH-VIE-01-BIN-01 — Standardplatz',
+          warehouse_location_quantity: 4,
+          warehouse_location_more: 0,
+        }),
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+
+    await page.goto('/inventory');
+
+    const two = page.locator('[data-table-row="true"]').filter({ hasText: 'BP-1026-HEL' });
+    const one = page.locator('[data-table-row="true"]').filter({ hasText: 'AF-1006-BOS' });
+    await expect(two.getByText('WH-VIE-01-A01 — Regal A +1')).toBeVisible();
+    await expect(one.getByText('WH-VIE-01-BIN-01 — Standardplatz', { exact: false })).toBeVisible();
+    await expect(one).not.toContainText('Standardplatz +');
+    await testInfo.attach('aut-2292-lagerort-code-name-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    // Ctrl+K shows the same main bin plus "+1" for the same part.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ json: { mechanics: [], bays: [] } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/x-ndjson',
+        body: `${JSON.stringify({
+          type: 'part',
+          results: [
+            {
+              type: 'part',
+              id: 'item-two',
+              title: 'Bremsbelag',
+              subtitle: 'BP-1026-HEL',
+              href: '/inventory/item-two/ledger?sku=BP-1026-HEL',
+              score: 1,
+              availableQuantity: 32,
+              binLocation: 'WH-VIE-01-A01 — Regal A',
+              binLocationMore: 1,
+            },
+          ],
+        })}\n`,
+      }),
+    );
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByPlaceholder(DE_NAV_SEARCH_PLACEHOLDER);
+    await expect(palette).toBeVisible();
+    await palette.fill('BP-1026');
+    await expect(page.getByRole('option', { name: /WH-VIE-01-A01 — Regal A \+1/ })).toBeVisible();
+    await testInfo.attach('aut-2292-ctrlk-code-name-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('WHEN a warehouse filter is set THEN Lagerort and its quantity come from the filtered warehouse while Verfügbar stays the site total', async ({ page }, testInfo) => {
+    const warehouseId = '11111111-1111-4111-8111-111111111111';
+    const errors = trackErrors(page);
+    const filtered = createMockInventoryItem({
+      id: 'item-two',
+      sku: 'BP-1026-HEL',
+      name: 'Bremsbelag',
+      quantity_available: 32,
+      warehouse_location: 'WH-VIE-01-A01 — Regal A',
+      warehouse_location_quantity: 6,
+      warehouse_location_more: 0,
+    });
+    await mockCursorList(page, { path: '/api/inventory', rows: [filtered] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: warehouseId, name: 'Main Showroom (Vienna)', code: 'WH-VIE-01', type: 'warehouse' }]),
+      }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+
+    await page.goto('/inventory');
+    await page.getByRole('combobox', { name: DE_INVENTORY.partsList.locationAria }).click();
+    await page.getByRole('option', { name: 'Main Showroom (Vienna)' }).click();
+    await expect(page).toHaveURL(new RegExp(warehouseId));
+
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'BP-1026-HEL' });
+    await expect(row.getByText(/WH-VIE-01-A01 — Regal A · 6/)).toBeVisible();
+    await expect(row).toContainText('32');
+    await testInfo.attach('aut-2292-lagerort-filtered-warehouse-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 });
 

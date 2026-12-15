@@ -138,10 +138,23 @@ describe('HrAttendanceService', () => {
         });
         prisma.attendanceEvent.create.mockResolvedValue(created(type));
         prisma.laborEntry.findMany.mockResolvedValue([
-          { id: 'le-1', workshop_task_id: 'task-1' },
+          {
+            id: 'le-1',
+            workshop_task_id: 'task-1',
+            workshop_task: { title: 'Bremsbeläge vorne' },
+          },
         ]);
 
-        await service.punchMe(type);
+        const result = await service.punchMe(type);
+
+        // AUT-2319: the receipt names the paused task; the office sees a
+        // dedicated reason instead of a manual-pause "OTHER".
+        expect(result.pausedTasks).toEqual([
+          { id: 'task-1', title: 'Bremsbeläge vorne' },
+        ]);
+        expect(
+          prisma.laborEntry.updateMany.mock.calls[0][0].data.pause_reason,
+        ).toBe('ATTENDANCE_PUNCH');
 
         expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -419,6 +432,7 @@ describe('HrAttendanceService', () => {
             {
               id: 'le-1',
               workshop_task_id: 'task-1',
+              workshop_task: { title: 'Bremsbeläge vorne' },
             },
           ]);
 
@@ -843,8 +857,20 @@ describe('HrAttendanceService', () => {
         row(AttendanceEventType.CLOCK_OUT),
       );
       prisma.laborEntry.findMany
-        .mockResolvedValueOnce([{ id: 'le-a', workshop_task_id: 'task-a' }])
-        .mockResolvedValueOnce([{ id: 'le-b', workshop_task_id: 'task-b' }]);
+        .mockResolvedValueOnce([
+          {
+            id: 'le-a',
+            workshop_task_id: 'task-a',
+            workshop_task: { title: 'A' },
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'le-b',
+            workshop_task_id: 'task-b',
+            workshop_task: { title: 'B' },
+          },
+        ]);
       failTransaction(1);
 
       await service.punchMe(AttendanceEventType.CLOCK_OUT);
@@ -954,7 +980,7 @@ describe('HrAttendanceService', () => {
       );
     });
 
-    it('returns the average workday of the current schedule, 480 without one', async () => {
+    it('returns the average workday of the current schedule, 0 (unknown) without any schedule', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue(null);
       prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
       prisma.leaveRequest.aggregate.mockResolvedValue({
@@ -972,7 +998,30 @@ describe('HrAttendanceService', () => {
       });
 
       expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(240);
-      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(480);
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(null);
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(0);
+    });
+
+    it('uses the earliest future schedule when no version is effective yet', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      prisma.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          days: [
+            {
+              is_working: true,
+              start_time: '07:30',
+              end_time: '16:30',
+              break_minutes: 30,
+            },
+          ],
+        });
+
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(510);
     });
   });
 

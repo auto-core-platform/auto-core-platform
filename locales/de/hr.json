@@ -75,6 +75,8 @@
       "title": "Mitarbeiterdetails",
       "hireDate": "Eintrittsdatum",
       "leaveAllowance": "Urlaubsanspruch",
+      "entitlementStarts": "Anspruch beginnt am {{date}}",
+      "entitlementProrated": "Anteilig {{year}}: {{months}} von 12 Monaten (ab {{date}}) = {{amount}}",
       "remaining": "Resturlaub",
       "login": "Anmeldung",
       "allowanceDays": "Urlaubsanspruch (Tage)",
@@ -140,6 +142,7 @@
       "placeholder": "Konto wählen",
       "none": "Kein Konto",
       "linked": "Verknüpft",
+      "linkedTo": "verknüpft mit {{name}}",
       "loadFailed": "Konten konnten nicht geladen werden.",
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
       "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
@@ -335,6 +338,8 @@
     "PAUSE": "Pause ab {{time}}",
     "DOCTOR": "Arzt ab {{time}}",
     "CLOCK_OUT": "Ausgestempelt um {{time}}",
+    "withPausedTasks_one": "{{message}} · Aufgabe {{title}} pausiert",
+    "withPausedTasks_other": "{{message}} · {{count}} Aufgaben pausiert",
     "forEmployee": "{{name}}: {{message}}"
   },
   "leave": {
@@ -448,7 +453,18 @@
       "type": "Art",
       "typeNoDeduction": "Zieht keinen Urlaub ab."
     },
+    "dayPart": {
+      "label": "Tagesanteil",
+      "FULL": "Ganzer Tag",
+      "MORNING": "Vormittag",
+      "AFTERNOON": "Nachmittag",
+      "short": {
+        "MORNING": "Vm.",
+        "AFTERNOON": "Nm."
+      }
+    },
     "preview": {
+      "halfDay": "Halber Tag",
       "unavailable": "Vorschau nicht verfügbar",
       "noWorkdays": "Keine Arbeitstage im Zeitraum",
       "insufficient": "Nicht genug Resturlaub",

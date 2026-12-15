@@ -4,13 +4,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
-import { workshopKeys } from '@/api/workshop'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { deWorkshop } from '@/test/de-workshop'
 import deCommon from '../../../../../locales/de/common.json'
-import deErrors from '../../../../../locales/de/errors.json'
 import WorkshopOrderList from './WorkshopOrderList'
 
 // Only the network boundary is faked. The real list, intake dialog, create mutation and orders query run together.
@@ -18,6 +16,10 @@ vi.mock('@/api/client', () => ({
   API_BASE_URL: 'http://127.0.0.1:3000',
   fetchWithAuth: vi.fn(),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: 'ADMIN' } }),
 }))
@@ -124,7 +126,7 @@ function renderList(initialEntry = OFFSET_LIST) {
   )
 }
 
-/** Opens the real intake dialog, picks the vehicle and submits. */
+/** Opens the real intake dialog, picks the vehicle and submits; the dialog stays until the server answered. */
 async function submitIntake() {
   fireEvent.click(await screen.findByRole('button', { name: deWorkshop.orders.list.newOrder }))
   fireEvent.change(await screen.findByPlaceholderText(oi.searchPlaceholder), { target: { value: 'W-12345' } })
@@ -132,11 +134,9 @@ async function submitIntake() {
   fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
   fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
   fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
 
 const pendingRows = () => screen.queryAllByText(loading.pendingRow)
-const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 const settle = () => act(() => new Promise((done) => setTimeout(done, 30)))
 
 beforeEach(() => {
@@ -149,209 +149,53 @@ afterEach(() => {
   vi.mocked(fetchWithAuth).mockReset()
 })
 
-describe('WorkshopOrderList list-create lifecycle', () => {
-  // Regression: the settle callback captured dataUpdatedAt from the submit click, so any refetch that landed
-  // during the POST dropped the pending row before the new order existed in the list.
-  it('keeps the pending row through an unrelated refetch and one create refetch, then swaps in the server row', async () => {
+describe('WorkshopOrderList create (AUT-2700)', () => {
+  it('waits for the server, then closes the dialog and lists the new order without a placeholder row', async () => {
     renderList()
     await screen.findByText(deWorkshop.orders.list.emptyFiltered)
-    expect(server.orderListGets).toBe(1)
 
     server.postGate = deferred<Response>()
     await submitIntake()
-    expect(pendingRows()).toHaveLength(1)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(pendingRows()).toHaveLength(0)
+    await waitFor(() => expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled())
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.creating)
+
+    server.orders = [serverOrder('order-new', 'WO-2026-0100')]
+    server.postGate.resolve(httpResponse(201, serverOrder('order-new', 'WO-2026-0100')))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
+    expect(pendingRows()).toHaveLength(0)
     expect(server.postBodies).toEqual([expect.objectContaining({ customerId: 'customer-1', vehicleId: 'vehicle-1' })])
-
-    await act(() => queryClient.refetchQueries({ queryKey: workshopKeys.orders() }))
-    expect(server.orderListGets).toBe(2)
-    expect(pendingRows()).toHaveLength(1)
-
-    server.orders = [serverOrder('order-new', 'WO-2026-0100')]
-    server.listGate = deferred<void>()
-    const releaseList = server.listGate
-    server.postGate.resolve(httpResponse(201, serverOrder('order-new', 'WO-2026-0100')))
-
-    await waitFor(() => expect(server.orderListGets).toBe(3))
-    expect(pendingRows()).toHaveLength(1)
-    expect(screen.queryByText('WO-2026-0100')).not.toBeInTheDocument()
-
-    releaseList.resolve()
-    expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
-    expect(pendingRows()).toHaveLength(0)
-    expect(bodyRows()).toHaveLength(1)
-    await settle()
-    expect(server.orderListGets).toBe(3)
   })
 
-  // A new order that sorts onto another page never shows up in the refetch, so the row must clear on the refetch itself.
-  it('drops the settled pending row when the create refetch does not contain the new order', async () => {
-    server.orders = [serverOrder('order-old', 'WO-2026-0001')]
-    renderList()
-    await screen.findByText('WO-2026-0001')
-
-    server.postGate = deferred<Response>()
-    await submitIntake()
-    expect(pendingRows()).toHaveLength(1)
-
-    server.listGate = deferred<void>()
-    const releaseList = server.listGate
-    server.postGate.resolve(httpResponse(201, serverOrder('order-new', 'WO-2026-0100')))
-    await waitFor(() => expect(server.orderListGets).toBe(2))
-    expect(pendingRows()).toHaveLength(1)
-
-    releaseList.resolve()
-    await waitFor(() => expect(pendingRows()).toHaveLength(0))
-    expect(bodyRows()).toHaveLength(1)
-    expect(screen.queryByRole('heading', { name: 'Order detail route' })).not.toBeInTheDocument()
-  })
-
-  // Regression: Retry only reopened an empty intake dialog and left the failed row behind.
-  it('retries the failed submission with the same payload on the same row', async () => {
-    server.postResults = [
-      httpResponse(500, {}),
-      httpResponse(201, serverOrder('order-new', 'WO-2026-0100')),
-    ]
+  it.each([400, 409, 422])('keeps the dialog and its inputs after a %s, adds no row and never sends the create again', async (status) => {
+    server.postResults = [httpResponse(status, { statusCode: status })]
     renderList()
     await screen.findByText(deWorkshop.orders.list.emptyFiltered)
 
     await submitIntake()
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(deErrors.codes.HTTP_500)
-    expect(pendingRows()).toHaveLength(1)
+    expect(await screen.findByTestId('intake-create-error')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect((document.getElementById('order-intake-odometer') as HTMLInputElement).value).toBe('12000')
+    expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: loading.retry })).not.toBeInTheDocument()
+    expect(pendingRows()).toHaveLength(0)
+    await settle()
+    expect(server.postBodies).toHaveLength(1)
+  })
 
+  it('offers the retry in the dialog after a 500 and lists the order once the retry works', async () => {
+    server.postResults = [httpResponse(500, {}), httpResponse(201, serverOrder('order-new', 'WO-2026-0100'))]
+    renderList()
+    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
+
+    await submitIntake()
+    fireEvent.click(await screen.findByRole('button', { name: oi.retryCreate }))
     server.orders = [serverOrder('order-new', 'WO-2026-0100')]
-    fireEvent.click(within(alert).getByRole('button', { name: loading.retry }))
-
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(server.postBodies).toHaveLength(2)
-    expect(server.postBodies[1]).toEqual(server.postBodies[0])
-    expect(pendingRows()).toHaveLength(0)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(bodyRows()).toHaveLength(1)
-  })
-
-  it('shows a single pending row while the retry is in flight', async () => {
-    server.postResults = [httpResponse(500, {})]
-    renderList()
-    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
-    await submitIntake()
-    const alert = await screen.findByRole('alert')
-
-    server.postGate = deferred<Response>()
-    fireEvent.click(within(alert).getByRole('button', { name: loading.retry }))
-
-    await waitFor(() => expect(server.postBodies).toHaveLength(2))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(pendingRows()).toHaveLength(1)
-    expect(bodyRows()).toHaveLength(1)
-  })
-
-  it('keeps the error marker and re-offers Retry when the retry fails again', async () => {
-    server.postResults = [httpResponse(500, {}), httpResponse(503, {})]
-    renderList()
-    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
-    await submitIntake()
-    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: loading.retry }))
-
-    expect(await screen.findByText(deErrors.codes.HTTP_503)).toBeInTheDocument()
-    expect(pendingRows()).toHaveLength(1)
-    expect(screen.getByRole('button', { name: loading.retry })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: loading.dismiss }))
-    expect(pendingRows()).toHaveLength(0)
-  })
-
-  // Regression: closing the dialog on submit turned the VEHICLE_HAS_ACTIVE_ORDER 409 into plain text without the link.
-  it('offers the existing order from the pending row when the vehicle already has an active order', async () => {
-    server.postResults = [
-      httpResponse(409, {
-        message: 'Vehicle already has active order WO-2026-0007',
-        code: 'VEHICLE_HAS_ACTIVE_ORDER',
-        orderId: 'order-live',
-        orderNumber: 'WO-2026-0007',
-      }),
-    ]
-    renderList()
-    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
-    await submitIntake()
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0007'))
-    expect(within(alert).queryByRole('button', { name: loading.retry })).not.toBeInTheDocument()
-    const open = within(alert).getByRole('button', { name: oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0007') })
-    expect(open).toHaveClass('min-h-11')
-
-    fireEvent.click(open)
-    expect(await screen.findByRole('heading', { name: 'Order detail route' })).toBeInTheDocument()
-  })
-})
-
-describe('WorkshopOrderList pending row shortcuts', () => {
-  // Regression: row shortcuts looked the focused row up among the pending rows too, so "o" on a failed row's
-  // controls opened /workshop/orders/<client-generated id>, an order that does not exist.
-  it.each([
-    ['a failed create with Retry', httpResponse(500, {}), loading.retry],
-    [
-      'a 409 with Open order',
-      httpResponse(409, {
-        message: 'Vehicle already has active order WO-2026-0007',
-        code: 'VEHICLE_HAS_ACTIVE_ORDER',
-        orderId: 'order-live',
-        orderNumber: 'WO-2026-0007',
-      }),
-      oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0007'),
-    ],
-  ])('does not run the open-order shortcut from the controls of %s', async (_label, failure, buttonName) => {
-    server.postResults = [failure]
-    renderList()
-    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
-    await submitIntake()
-    const control = within(await screen.findByRole('alert')).getByRole('button', { name: buttonName })
-
-    act(() => control.focus())
-    fireEvent.keyDown(control, { key: 'o', code: 'KeyO' })
-    await settle()
-
-    expect(screen.queryByRole('heading', { name: 'Order detail route' })).not.toBeInTheDocument()
-  })
-})
-
-describe('WorkshopOrderList pending row pointer and keyboard paths', () => {
-  const conflict = httpResponse(409, {
-    message: 'Vehicle already has active order WO-2026-0007',
-    code: 'VEHICLE_HAS_ACTIVE_ORDER',
-    orderId: 'order-live',
-    orderNumber: 'WO-2026-0007',
-  })
-  // Regression: a desktop pending row kept onRowClick/onRowPrefetch wired, so clicking or hovering it opened the peek
-  // sheet and fetched /workshop/orders/<client-generated id>, an order that does not exist.
-  it.each([
-    ['in flight', () => { server.postGate = deferred<Response>() }],
-    ['failed', () => { server.postResults = [httpResponse(500, {})] }],
-    ['a 409', () => { server.postResults = [conflict] }],
-  ])('treats the pending row as inert while %s', async (_state, arrange) => {
-    arrange()
-    renderList()
-    await screen.findByText(deWorkshop.orders.list.emptyFiltered)
-    await submitIntake()
-    const cell = screen.getByText('2018 Volkswagen Golf VII').closest('td') as HTMLElement
-    const row = cell.closest('tr') as HTMLElement
-    expect(row).not.toHaveClass('cursor-pointer')
-
-    fireEvent.pointerEnter(row, { pointerType: 'mouse' })
-    fireEvent.pointerDown(cell, { pointerType: 'mouse' })
-    fireEvent.click(cell)
-    fireEvent.click(row)
-    act(() => row.focus())
-    fireEvent.keyDown(row, { key: 'Enter' })
-    fireEvent.keyDown(row, { key: 'ContextMenu' })
-    await act(() => new Promise((done) => setTimeout(done, 300)))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: deCommon.dataTable.closeContextMenu })).not.toBeInTheDocument()
-    const detailGets = vi.mocked(fetchWithAuth).mock.calls.filter(([url]) => /^\/api\/workshop\/orders\/[^/?]+$/.test(String(url)))
-    expect(detailGets).toEqual([])
   })
 })
 
@@ -436,20 +280,17 @@ describe('WorkshopOrderList infinite mode create (AUT-956)', () => {
   afterEach(() => restoreLayout())
   afterAll(settleVirtualizerTimers)
 
-  // Regression: the infinite list never refetches after a create, so the settled row kept its pending marker for good.
-  it('drops the settled pending row and offers "Liste aktualisieren" without refetching the list', async () => {
+  it('reloads the list after a create, so the new order shows without "Liste aktualisieren"', async () => {
     server.orders = [serverOrder('order-old', 'WO-2026-0001')]
     renderList('/workshop/orders')
     expect(await screen.findByText('WO-2026-0001')).toBeInTheDocument()
-    const listGets = server.orderListGets
 
-    server.postGate = deferred<Response>()
+    server.postResults = [httpResponse(201, serverOrder('order-new', 'WO-2026-0100'))]
+    server.orders = [serverOrder('order-new', 'WO-2026-0100'), serverOrder('order-old', 'WO-2026-0001')]
     await submitIntake()
-    expect(pendingRows()).toHaveLength(1)
 
-    server.postGate.resolve(httpResponse(201, serverOrder('order-new', 'WO-2026-0100')))
-    await waitFor(() => expect(pendingRows()).toHaveLength(0))
-    expect(await screen.findByRole('button', { name: deCommon.dataTable.refreshList })).toBeInTheDocument()
-    expect(server.orderListGets).toBe(listGets)
+    expect(await screen.findByText('WO-2026-0100')).toBeInTheDocument()
+    expect(pendingRows()).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: deCommon.dataTable.refreshList })).not.toBeInTheDocument()
   })
 })

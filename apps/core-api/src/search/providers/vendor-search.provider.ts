@@ -116,6 +116,17 @@ export class VendorSearchProvider implements SearchProvider {
           orderBy: ORDER_BY,
           take,
         }),
+      fetchPhonetic: (codes, take) =>
+        this.prisma.vendor.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            is_active: true,
+            AND: codes.map((code) => ({ phonetic_codes: { has: code } })),
+          },
+          select: SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
     });
     return rows.map(toResult);
   }

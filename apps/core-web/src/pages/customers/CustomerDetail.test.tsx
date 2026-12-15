@@ -925,8 +925,8 @@ describe('CustomerDetail characterization', () => {
       renderDetail(baseCustomer())
 
       expect(screen.getByRole('tab', { name: deCustomers.detail.tabs.activity })).toHaveAttribute('aria-selected', 'true')
-      expect(screen.getByText('RE-2026-0001')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: deCustomers.activity.openRecord })).toHaveAttribute('href', '/sales/invoices/inv-1')
+      expect(screen.queryByText('Eintrag öffnen')).toBeNull()
+      expect(screen.getByRole('link', { name: 'RE-2026-0001' })).toHaveAttribute('href', '/sales/invoices/inv-1')
     })
 
     it('toggles the Rechnungen filter chip and passes invoice,credit_note to useCustomerActivity', () => {
@@ -982,7 +982,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE', actor_email: 'admin@example.com' },
+                  summary: { action: 'UPDATE' },
                 },
                 {
                   id: 'mail-1',

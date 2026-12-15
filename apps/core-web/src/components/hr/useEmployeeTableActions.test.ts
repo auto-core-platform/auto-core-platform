@@ -32,6 +32,7 @@ const dummyEmployee: Employee = {
   averageWorkdayMinutes: 515,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: 11330,
+  entitledLeaveMinutes: 11330,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',
 }

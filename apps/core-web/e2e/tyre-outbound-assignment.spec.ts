@@ -141,13 +141,13 @@ test.describe('AUT-2440 Auszulagernder Satz am Auftrag', () => {
     await testInfo.attach('aut-2440-outbound-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the member may not check out sets THEN the order offers no assignment', async ({ page }, testInfo) => {
+  test('WHEN the member may not read tyre sets THEN the order shows no tyre section and no assignment', async ({ page }, testInfo) => {
     await mockOrder(page, { sets: [winter, summer], role: 'ACCOUNTING' })
     await page.setViewportSize({ width: 1280, height: 900 })
     await openOrder(page)
     await expect(page.getByText('W-OUT-244').first()).toBeVisible()
     await expect(panel(page)).toHaveCount(0)
-    await page.getByText(deInventory.tyreStorage.summary.title).first().scrollIntoViewIfNeeded()
+    await expect(page.getByText(deInventory.tyreStorage.summary.title)).toHaveCount(0)
     await testInfo.attach('aut-2440-outbound-no-checkout-hidden-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

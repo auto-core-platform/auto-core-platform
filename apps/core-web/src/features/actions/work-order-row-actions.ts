@@ -399,6 +399,15 @@ export function createWorkshopOrderTyreMeasurementAction(
   }
 }
 
+/** Same steps as the planner menu; "+1 Tag" only for running orders (AUT-2410). */
+function extendSteps(status: string): readonly { key: 'plus30' | 'plus60' | 'plusDay'; minutes: number }[] {
+  const steps = [
+    { key: 'plus30', minutes: 30 },
+    { key: 'plus60', minutes: 60 },
+  ] as const
+  return status === 'IN_PROGRESS' ? [...steps, { key: 'plusDay', minutes: 24 * 60 }] : steps
+}
+
 const EDIT_TIMES_ACTION_ID = `${ENTITY_ACTION_IDS.workOrderReschedule}.editTimes`
 
 /** Planned and running orders: change the times on the order page or lengthen the end (start stays). */
@@ -415,9 +424,9 @@ function buildExtendChildren(
       run: (record, ctx) =>
         ctx.navigate(`${workshopOrderDetailPath(record.id)}?action=${EDIT_TIMES_ACTION_ID}`),
     },
-    ...([30, 60] as const).map((minutes) => ({
-      id: `${ENTITY_ACTION_IDS.workOrderReschedule}.plus${minutes}`,
-      label: t(`planner.extend.plus${minutes}`),
+    ...extendSteps(row.status).map(({ key, minutes }) => ({
+      id: `${ENTITY_ACTION_IDS.workOrderReschedule}.${key}`,
+      label: t(`planner.extend.${key}`),
       run: (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) =>
         ctx.reschedule?.({
           orderId: record.id,

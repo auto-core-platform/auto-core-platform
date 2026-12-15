@@ -1,4 +1,10 @@
-import { DiscountType, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  CreditNoteStatus,
+  DiscountType,
+  InvoiceStatus,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { buildInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
   mcpCustomerName,
@@ -52,6 +58,7 @@ function draftWithItems(
           : new Prisma.Decimal(item.line_discount_value),
     })),
     credit_notes: [],
+    payments: [],
   };
 }
 
@@ -111,6 +118,8 @@ describe('toMcpInvoiceListRow', () => {
         first_name: 'Erika',
         last_name: 'Beispiel',
       },
+      credit_notes: [],
+      payments: [],
     });
 
     expect(row).toEqual({
@@ -121,7 +130,98 @@ describe('toMcpInvoiceListRow', () => {
       issued_at: '2026-09-20T00:00:00.000Z',
       total_gross: '1234.50',
       currency: 'EUR',
+      payment: {
+        payment_state: 'OPEN',
+        paid: '0.00',
+        credited: '0.00',
+        outstanding: '1234.50',
+        customer_credit: '0.00',
+      },
     });
+  });
+});
+
+describe('derived payment block (AUT-2660)', () => {
+  const base = {
+    id: INVOICE_ID,
+    invoice_number: 'RE-2026-0083',
+    status: InvoiceStatus.ISSUED as InvoiceStatus,
+    date: new Date('2026-09-20T00:00:00.000Z'),
+    currency: 'EUR',
+    total_gross: new Prisma.Decimal('288.00'),
+    snapshot: null,
+    customer: {
+      id: CUSTOMER_ID,
+      type: 'PRIVATE' as const,
+      company_name: null,
+      first_name: 'Erika',
+      last_name: 'Beispiel',
+    },
+  };
+  const settled = (amount: string) => ({
+    status: PaymentStatus.SETTLED,
+    amount: new Prisma.Decimal(amount),
+  });
+  const finalized = (total: string) => ({
+    status: CreditNoteStatus.FINALIZED,
+    total_gross: new Prisma.Decimal(total),
+  });
+
+  it('reports OVERPAID and the customer credit after paid 250 and credited 120 of 288', () => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [finalized('120.00')],
+      payments: [settled('250.00')],
+    });
+
+    expect(row.status).toBe('ISSUED');
+    expect(row.payment).toEqual({
+      payment_state: 'OVERPAID',
+      paid: '250.00',
+      credited: '120.00',
+      outstanding: '0.00',
+      customer_credit: '82.00',
+    });
+  });
+
+  it.each([
+    ['OPEN', [], [], '288.00'],
+    ['PARTIAL', [], ['100.00'], '188.00'],
+    ['PAID', [], ['288.00'], '0.00'],
+    ['CREDITED', ['288.00'], [], '0.00'],
+  ] as const)('reports %s', (state, credits, payments, outstanding) => {
+    const row = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: credits.map(finalized),
+      payments: payments.map(settled),
+    });
+
+    expect(row.payment).toMatchObject({
+      payment_state: state,
+      outstanding,
+      customer_credit: '0.00',
+    });
+  });
+
+  it('ignores a draft credit note and reports no payment block for a draft or cancelled invoice', () => {
+    const open = toMcpInvoiceListRow({
+      ...base,
+      credit_notes: [
+        {
+          status: CreditNoteStatus.DRAFT,
+          total_gross: new Prisma.Decimal('50'),
+        },
+      ],
+      payments: [],
+    });
+    expect(open.payment?.payment_state).toBe('OPEN');
+
+    for (const status of [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED]) {
+      expect(
+        toMcpInvoiceListRow({ ...base, status, credit_notes: [], payments: [] })
+          .payment,
+      ).toBeNull();
+    }
   });
 });
 
@@ -159,13 +259,17 @@ describe('list total for committed and draft invoices', () => {
         first_name: 'Erika',
         last_name: 'Beispiel',
       },
+      credit_notes: [],
+      payments: [],
     };
   }
 
   it('shows the snapshot total for an issued invoice, the figure the PDF prints', () => {
-    expect(toMcpInvoiceListRow(listRecord(InvoiceStatus.ISSUED))).toMatchObject({
-      total_gross: '1.80',
-    });
+    expect(toMcpInvoiceListRow(listRecord(InvoiceStatus.ISSUED))).toMatchObject(
+      {
+        total_gross: '1.80',
+      },
+    );
   });
 
   it('shows the snapshot total for finalized, paid, and cancelled invoices', () => {
@@ -236,7 +340,10 @@ describe('list total for committed and draft invoices', () => {
 
   it('shows the stored total for a committed invoice without a usable snapshot', () => {
     expect(
-      toMcpInvoiceListRow({ ...listRecord(InvoiceStatus.ISSUED), snapshot: null }),
+      toMcpInvoiceListRow({
+        ...listRecord(InvoiceStatus.ISSUED),
+        snapshot: null,
+      }),
     ).toMatchObject({ total_gross: '1.79' });
   });
 });
@@ -326,7 +433,10 @@ describe('stored lines against the snapshot builder', () => {
   };
 
   /** Net and gross that the snapshot builder, the PDF source, gives for the same lines. */
-  function builderLines(items: LineInput[], taxMode: 'STANDARD' | 'MARGIN_SCHEME') {
+  function builderLines(
+    items: LineInput[],
+    taxMode: 'STANDARD' | 'MARGIN_SCHEME',
+  ) {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: {
         id: INVOICE_ID,
@@ -339,7 +449,11 @@ describe('stored lines against the snapshot builder', () => {
         supply_date_to: null,
         notes: null,
         total_gross: new Prisma.Decimal('0'),
-        customer: { type: 'PRIVATE', first_name: 'Erika', last_name: 'Beispiel' },
+        customer: {
+          type: 'PRIVATE',
+          first_name: 'Erika',
+          last_name: 'Beispiel',
+        },
         vehicle: null,
       } as never,
       seller: SELLER as never,

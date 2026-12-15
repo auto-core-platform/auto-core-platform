@@ -147,8 +147,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'STAGING_TOTE_OCCUPIED',
+  'PURCHASE_DOCUMENT_REQUIRED',
+  'PURCHASE_DOCUMENT_TOO_LARGE',
+  'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
+  'PURCHASE_DOCUMENT_LOCKED',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
   'PURCHASE_PAYMENT_DATE_INVALID',
   'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
@@ -307,8 +312,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IDEMPOTENCY_KEY_REUSED',
   'INVENTORY_REVISION_CONFLICT',
   'INVENTORY_ITEM_SKU_EXISTS',
+  // AUT-1474: role may not receive, adjust or edit items.
+  'INVENTORY_MUTATION_FORBIDDEN',
   // AUT-1461: part number already used (case-insensitive, per tenant).
   'CATALOG_ITEM_SKU_TAKEN',
+  // AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED).
+  'CATALOG_ITEM_VALIDATION_FAILED',
+  'CATALOG_ITEM_SKU_BLANK',
+  'CATALOG_ITEM_SKU_TOO_LONG',
+  'CATALOG_ITEM_NAME_BLANK',
+  'CATALOG_ITEM_NAME_TOO_LONG',
   'OPERATION_FENCED',
   'OPERATION_UNRESOLVED',
   'OUTCOME_UNAVAILABLE',
@@ -339,6 +352,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field.
+  'STOCK_ADJUST_BOTH_GIVEN',
+  'STOCK_ADJUST_QUANTITY_REQUIRED',
+  'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
@@ -348,6 +365,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED).
+  'PART_REQUEST_VALIDATION_FAILED',
+  'PART_REQUEST_DESCRIPTION_REQUIRED',
+  'PART_REQUEST_DESCRIPTION_TOO_LONG',
+  // AUT-2359: blank vehicle make/model (field_issues of VEHICLE_VALIDATION_FAILED).
+  'VEHICLE_VALIDATION_FAILED',
+  'VEHICLE_MAKE_REQUIRED',
+  'VEHICLE_MODEL_REQUIRED',
   // AUT-1686: stock transfer quantity cap (Decimal(10,3)). The create dialog shows the message at the field.
   'STOCK_TRANSFER_QTY_TOO_LARGE',
   // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
@@ -401,6 +426,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_REJECT_REASON_REQUIRED',
   'LEAVE_NO_WORK_SCHEDULE',
   'LEAVE_CANCELLED_NOT_EDITABLE',
+  'INVOICE_SUPPLY_DATE_INVALID',
+  'INVOICE_DUE_DATE_INVALID',
+  'INVOICE_DUE_BEFORE_INVOICE_DATE',
+  'INVOICE_SUPPLY_PERIOD_INVALID',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -735,6 +764,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_ROW_LIMIT_EXCEEDED',
   'IMPORT_ROW_STALE',
   'IMPORT_SKU_REQUIRED',
+  // AUT-2417: part number / name over the item limits (64 / 200) in part and supplier price list imports.
+  'IMPORT_SKU_TOO_LONG',
+  'IMPORT_PART_NAME_TOO_LONG',
+  'IMPORT_SUPPLIER_ARTICLE_NO_TOO_LONG',
+  'IMPORT_DESCRIPTION_TOO_LONG',
   'IMPORT_SUPERSESSION_CYCLE',
   'IMPORT_SUPPLIER_ARTICLE_NO_REQUIRED',
   'IMPORT_SUPPLIER_VENDOR_REQUIRED',
@@ -1080,6 +1114,8 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  PART_REQUEST_VALIDATION_FAILED: ['field_issues'],
+  VEHICLE_VALIDATION_FAILED: ['field_issues'],
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['field_issues'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['field_issues'],
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],

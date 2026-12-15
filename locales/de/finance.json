@@ -8,9 +8,6 @@
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
     "createExport": "Export erstellen",
-    "print": "Drucken",
-    "finalize": "Abschließen",
-    "void": "Ungültig stellen",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Als bezahlt markieren",
@@ -27,9 +24,6 @@
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
-    "draftForInvoiceCustomer": "Entwurf zu {{invoice}} · {{customer}}",
-    "draftForInvoice": "Entwurf zu {{invoice}}",
-    "draftPlain": "Entwurf",
     "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",
@@ -232,11 +226,14 @@
       "tax": "USt",
       "gross": "Brutto",
       "creditedLines": "Gutgeschriebene Positionen",
+      "remainingHintLabel": "Hinweis zur Spalte Rest",
+      "remainingHint": "Noch gutschreibbare Menge dieser Position: Rechnung minus bisherige Gutschriften.",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
-        "action": "Ins Lager buchen"
+        "action": "Ins Lager buchen",
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
       },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
@@ -265,7 +262,13 @@
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
       },
       "customer": "Kunde",
-      "lineNet": "Netto-Betrag"
+      "lineNet": "Netto-Betrag",
+      "actions": {
+        "finalize": "Gutschrift abschließen",
+        "void": "Entwurf ungültig stellen",
+        "downloadPdf": "PDF herunterladen"
+      },
+      "backToInvoice": "Zurück zu {{invoice}}"
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -291,6 +294,10 @@
         "fixAmounts": "Korrigieren Sie ungültige Nachlässe, bevor Sie den Entwurf anlegen."
       },
       "lineGross": "Brutto",
+      "balanceHint": {
+        "paid": "Rechnung ist bereits bezahlt: Die Gutschrift erhöht das Kundenguthaben.",
+        "exceedsRest": "Gutschrift übersteigt den offenen Rest: Der Mehrbetrag wird Kundenguthaben."
+      },
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
       "modeAmount": "Preisnachlass (Betrag oder %)",
@@ -319,10 +326,22 @@
       "fullyCredited": "Vollständig gutgeschrieben",
       "loadFailed": "Rechnung konnte nicht geladen werden"
     },
-    "amountInputAria": "Nachlass für {{description}}"
+    "amountInputAria": "Nachlass für {{description}}",
+    "title": {
+      "draftForInvoiceCustomer": "Gutschrift-Entwurf zu {{invoice}} · {{customer}}",
+      "draftForInvoice": "Gutschrift-Entwurf zu {{invoice}}",
+      "draftPlain": "Gutschrift-Entwurf",
+      "voided": "{{title}} (ungültig)"
+    }
   },
   "settlement": {
     "title": "Abrechnung",
+    "payments": {
+      "title": "Zahlungen",
+      "sourceBank": "Bankabgleich",
+      "booked": "Verbucht",
+      "reversed": "Storniert"
+    },
     "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
@@ -650,6 +669,8 @@
       "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
       "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
       "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
+      "postPriceCheaperSummary_one": "{{count}} Position günstiger, {{total}}",
+      "postPriceCheaperSummary_other": "{{count}} Positionen günstiger, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
@@ -736,7 +757,7 @@
       "toast": {
         "uploaded": "Beleg angehängt",
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
-        "invalidType": "Nur PDF, JPG oder PNG",
+        "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
       }
     },
@@ -788,11 +809,7 @@
       "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
       "header": {
-        "account": "Kreditorennr. {{number}}",
-        "openOrders_one": "{{count}} offene Bestellung",
-        "openOrders_other": "{{count}} offene Bestellungen",
-        "openBills_one": "{{count}} offene Rechnung",
-        "openBills_other": "{{count}} offene Rechnungen"
+        "account": "Kreditorennr. {{number}}"
       },
       "importPriceList": "+ Preisliste importieren",
       "purchaseOrder": "Bestellung",
@@ -835,10 +852,9 @@
       "allSites": "Alle Standorte",
       "siteFilterAria": "Nach Standort filtern",
       "ordersLoadFailed": "Bestellungen konnten nicht geladen werden",
-      "ordersTotal_one": "{{count}} offene Bestellung",
-      "ordersTotal_other": "{{count}} offene Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
+      "brandsHintLabel": "Hinweis zu Marken",
       "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",
       "brandsAria": "Unterstützte Marken für {{name}} verwalten",
       "loadingArticles": "Lieferanten-Artikel werden geladen…",
@@ -870,9 +886,7 @@
       },
       "payables": {
         "title": "Verbindlichkeiten",
-        "openCount_one": "{{count}} offene Rechnung",
-        "openCount_other": "{{count}} offene Rechnungen",
-        "overdueOf": ", davon überfällig {{amount}} ({{count}})",
+        "overdueOf": "davon überfällig {{amount}} ({{count}})",
         "none": "Keine offenen Verbindlichkeiten"
       },
       "invoices": {
@@ -1292,6 +1306,7 @@
       "total": "Offen",
       "overdue": "Davon überfällig",
       "nonEur": "{{count}} in Fremdwährung, nicht summiert",
+      "credit": "Guthaben Kunden",
       "region": "Altersstruktur"
     },
     "buckets": {
@@ -1303,6 +1318,7 @@
     },
     "filters": {
       "overdueOnly": "Nur überfällig",
+      "creditOnly": "Nur Guthaben",
       "minOutstanding": "Offen ab (€)",
       "dueFrom": "Fällig ab",
       "dueTo": "Fällig bis",
@@ -1331,6 +1347,7 @@
       "underReview": "Zahlung in Prüfung",
       "overpayment": "Überzahlung"
     },
+    "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
@@ -1338,7 +1355,7 @@
   "customerCredit": {
     "label": "Guthaben Kunde",
     "noteLabel": "Hinweis zum Guthaben",
-    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+    "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   },
   "shortages": {
     "title": "Offene Teileanforderungen",

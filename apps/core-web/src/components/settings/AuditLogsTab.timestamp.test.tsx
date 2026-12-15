@@ -15,7 +15,7 @@ vi.mock('@/api/audit', () => ({
           entityId: 'cust-uuid-1',
           action: 'UPDATE',
           actorUserId: 'user-uuid-1',
-          actorEmail: 'admin@autocore.test',
+          actorName: 'Admin User',
           actorRole: 'ADMIN',
           actorType: 'USER',
           requestId: 'req-abc-123',

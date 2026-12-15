@@ -67,7 +67,7 @@ for (const width of [375, 1280]) {
       await expect(card.getByText("PO-2026-0005")).toBeVisible();
       await expect(card.getByText("PO-2026-0006")).toBeVisible();
       await expect(card.getByRole("columnheader", { name: "Standort" })).toBeVisible();
-      await expect(card.getByText("2 offene Bestellungen")).toBeVisible();
+      await expect(card.getByText(/offene Bestellung/)).toHaveCount(0);
       await card.scrollIntoViewIfNeeded();
       await testInfo.attach(`vendor-open-orders-all-sites-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
 

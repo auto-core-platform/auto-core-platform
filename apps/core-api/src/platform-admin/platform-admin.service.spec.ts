@@ -23,6 +23,7 @@ const mockSystemPrisma = {
   },
   auditLog: { create: jest.fn(), findMany: jest.fn() },
   tenantMember: { findMany: jest.fn() },
+  user: { findMany: jest.fn().mockResolvedValue([]) },
   site: { findMany: jest.fn().mockResolvedValue([]) },
   financeSettings: { findMany: jest.fn().mockResolvedValue([]) },
   $transaction: jest.fn(),
@@ -117,8 +118,16 @@ describe('PlatformAdminService', () => {
     const longSlug = 'a'.repeat(64);
 
     it.each([
-      ['create', { name: longName, slug: 'ok' }, 'PLATFORM_TENANT_NAME_TOO_LONG'],
-      ['create', { name: 'X', slug: longSlug }, 'PLATFORM_TENANT_SLUG_TOO_LONG'],
+      [
+        'create',
+        { name: longName, slug: 'ok' },
+        'PLATFORM_TENANT_NAME_TOO_LONG',
+      ],
+      [
+        'create',
+        { name: 'X', slug: longSlug },
+        'PLATFORM_TENANT_SLUG_TOO_LONG',
+      ],
       ['update', { name: longName }, 'PLATFORM_TENANT_NAME_TOO_LONG'],
       ['update', { slug: longSlug }, 'PLATFORM_TENANT_SLUG_TOO_LONG'],
     ] as const)(
@@ -182,14 +191,24 @@ describe('PlatformAdminService', () => {
           role: 'TECH',
           is_active: true,
           createdAt,
-          user: { id: 'u1', email: 'tech@x.at', firstName: null, lastName: null },
+          user: {
+            id: 'u1',
+            email: 'tech@x.at',
+            firstName: null,
+            lastName: null,
+          },
         },
         {
           id: 'm2',
           role: 'ADMIN',
           is_active: false,
           createdAt,
-          user: { id: 'u2', email: 'admin@x.at', firstName: 'Ada', lastName: 'Min' },
+          user: {
+            id: 'u2',
+            email: 'admin@x.at',
+            firstName: 'Ada',
+            lastName: 'Min',
+          },
         },
       ]);
 
@@ -199,7 +218,10 @@ describe('PlatformAdminService', () => {
         expect.objectContaining({ where: { tenant_id: 'tenant-2' } }),
       );
       expect(result.map((m) => m.email)).toEqual(['admin@x.at', 'tech@x.at']);
-      expect(result[0]).toMatchObject({ displayName: 'Ada Min', isActive: false });
+      expect(result[0]).toMatchObject({
+        displayName: 'Ada Min',
+        isActive: false,
+      });
       expect(result[1].displayName).toBeNull();
     });
 
@@ -558,7 +580,6 @@ describe('PlatformAdminService', () => {
       entity_id: 'tenant-2',
       action: 'CREATE',
       actor_user_id: 'root-user',
-      actor_email: 'root@example.com',
       after: expect.objectContaining({
         name: 'North Branch',
         slug: 'north-branch',
@@ -834,7 +855,6 @@ describe('PlatformAdminService', () => {
           id: 'log-1',
           action: 'UPDATE',
           actor_user_id: 'root-user',
-          actor_email: 'root@example.com',
           occurred_at: new Date('2026-12-08T08:00:00.000Z'),
           before: { isActive: true },
           after: { isActive: false },
@@ -844,12 +864,15 @@ describe('PlatformAdminService', () => {
           id: 'log-0',
           action: 'CREATE',
           actor_user_id: 'root-user',
-          actor_email: 'root@example.com',
           occurred_at: new Date('2026-12-01T08:00:00.000Z'),
           before: null,
           after: { name: 'North Branch', isActive: true },
           changed_fields: [],
         },
+      ]);
+
+      mockSystemPrisma.user.findMany.mockResolvedValue([
+        { firebaseUid: 'root-user', email: 'root@example.com' },
       ]);
 
       const result = await service.findHistory('tenant-2');

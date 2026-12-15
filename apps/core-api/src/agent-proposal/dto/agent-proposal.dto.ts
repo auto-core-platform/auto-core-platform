@@ -231,6 +231,13 @@ export class AgentProposalWorkshopOrderSummaryDto {
   site_name!: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Id of the site that owns the order.',
+  })
+  site_id!: string | null;
+
+  @ApiProperty({
     description:
       'False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site.',
   })

@@ -83,6 +83,52 @@ describe('useSidebarOpen', () => {
   })
 })
 
+describe('useSidebarOpen on the workshop board and planner', () => {
+  it.each(['/workshop/board', '/workshop/planner'])('starts collapsed at 1279 px on %s without a stored choice', (path) => {
+    setViewportWidth(1279)
+
+    const { result } = renderHook(() => useSidebarOpen(path))
+
+    expect(result.current[0]).toBe(false)
+  })
+
+  it('starts expanded at 1280 px on the board', () => {
+    const { result } = renderHook(() => useSidebarOpen('/workshop/board'))
+
+    expect(result.current[0]).toBe(true)
+  })
+
+  it('keeps the 1024 px rule on other pages', () => {
+    setViewportWidth(1100)
+
+    const { result } = renderHook(() => useSidebarOpen('/inventory'))
+
+    expect(result.current[0]).toBe(true)
+  })
+
+  it('collapses when the route changes to the board and expands again on another page', () => {
+    setViewportWidth(1100)
+    const { result, rerender } = renderHook(({ path }) => useSidebarOpen(path), { initialProps: { path: '/inventory' } })
+    expect(result.current[0]).toBe(true)
+
+    rerender({ path: '/workshop/board' })
+    expect(result.current[0]).toBe(false)
+
+    rerender({ path: '/customers' })
+    expect(result.current[0]).toBe(true)
+  })
+
+  it('keeps a manual expand across board and planner', () => {
+    setViewportWidth(1100)
+    const { result, rerender } = renderHook(({ path }) => useSidebarOpen(path), { initialProps: { path: '/workshop/board' } })
+
+    act(() => result.current[1](true))
+    rerender({ path: '/workshop/planner' })
+
+    expect(result.current[0]).toBe(true)
+  })
+})
+
 describe('useSidebarGroupOpen', () => {
   it('starts open for a group without a stored choice', () => {
     const { result } = renderHook(() => useSidebarGroupOpen('sales'))

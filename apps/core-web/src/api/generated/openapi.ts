@@ -5265,6 +5265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/parts-receive-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm receipt of all staged parts of the task (books them out of the job tote) */
+        post: operations["MechanicController_receiveAllParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/cancel": {
         parameters: {
             query?: never;
@@ -8840,6 +8857,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_offerDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard-widgets/swap": {
         parameters: {
             query?: never;
@@ -10263,6 +10296,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -10355,6 +10392,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -10391,8 +10432,8 @@ export interface components {
             action: "CREATE" | "UPDATE" | "DELETE";
             /** @description User ID of the actor who performed the mutation */
             actorUserId?: string | null;
-            /** @description Email of the actor who performed the mutation */
-            actorEmail?: string | null;
+            /** @description Name of the actor, resolved at read time from actorUserId within the tenant (no email is stored on audit rows) */
+            actorName?: string | null;
             /** @description Role of the actor at mutation time */
             actorRole?: string | null;
             /**
@@ -10902,6 +10943,7 @@ export interface components {
             note?: string;
         };
         CancelPurchaseInvoicePaymentDto: {
+            /** @description Blank values are rejected with a specific error code. */
             reason: string;
         };
         UnbilledReceiptItemDto: {
@@ -11637,6 +11679,7 @@ export interface components {
             customerId: string;
             /** Format: uuid */
             vehicleId?: string;
+            /** @description Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes. */
             notes?: string;
             internalNotes?: string;
             /**
@@ -11649,6 +11692,11 @@ export interface components {
              * @example 2026-11-30
              */
             supplyDateTo?: string | null;
+            /**
+             * @description Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default.
+             * @example 2026-12-31
+             */
+            dueDate?: string | null;
             items: components["schemas"]["CreateInvoiceItemDto"][];
         };
         WouldChangeItemDto: {
@@ -11931,6 +11979,11 @@ export interface components {
          * @enum {string}
          */
         CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /**
+         * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
+         * @enum {string}
+         */
+        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
         InvoiceTaxBucketDto: {
             /** @example 20.00 */
             rate: string;
@@ -12038,6 +12091,8 @@ export interface components {
              * @example 161.40
              */
             customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -12165,6 +12220,8 @@ export interface components {
              * @example 161.40
              */
             customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -12894,6 +12951,11 @@ export interface components {
             paymentUnderReview: boolean;
             /** @description Paid and credited exceed the gross amount. */
             overpayment: boolean;
+            /**
+             * @description Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.
+             * @example 82.00
+             */
+            customerCredit: string;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -12957,9 +13019,17 @@ export interface components {
             totalOutstanding: string;
             /** @example 0.00 */
             totalOverdue: string;
+            /** @description Open invoices only; credit rows are not counted. */
             invoiceCount: number;
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
+            /**
+             * @description Sum of the customer credit of the matching EUR invoices.
+             * @example 82.00
+             */
+            totalCustomerCredit: string;
+            /** @description Matching EUR invoices with customer credit. */
+            creditInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
             /**
              * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
@@ -13671,6 +13741,27 @@ export interface components {
             openTime?: string;
             closeTime?: string;
         };
+        HolidayLeaveRecalcDto: {
+            /** @description Active vacation bookings re-charged after the change */
+            recalculatedLeaves: number;
+            /** @description Net minutes given back to leave balances (negative: charged) */
+            refundedMinutes: number;
+            /** @description Bookings that could not be re-charged */
+            skippedLeaves: number;
+        };
+        CreateWorkshopHolidayResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @example 2026-12-24 */
+            observedOn: string;
+            repeatsAnnually: boolean;
+            isClosed: boolean;
+            openTime?: string | null;
+            closeTime?: string | null;
+            source: components["schemas"]["WorkshopHolidaySource"];
+            leaveRecalc: components["schemas"]["HolidayLeaveRecalcDto"];
+        };
         CalendarImpactHolidayDto: {
             /**
              * Format: uuid
@@ -13727,6 +13818,12 @@ export interface components {
             subdivisionCode?: string | null;
         };
         ImportWorkshopHolidaysResponseDto: {
+            /** @description Active vacation bookings re-charged after the change */
+            recalculatedLeaves: number;
+            /** @description Net minutes given back to leave balances (negative: charged) */
+            refundedMinutes: number;
+            /** @description Bookings that could not be re-charged */
+            skippedLeaves: number;
             imported: number;
             skipped: number;
             yearFrom: number;
@@ -14463,7 +14560,7 @@ export interface components {
              * @description Reason of the latest pause while the task is paused or waiting.
              * @enum {string|null}
              */
-            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
+            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH" | null;
             /** @description Short note the mechanic gave for an OTHER pause. */
             pauseNote?: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
@@ -15276,6 +15373,13 @@ export interface components {
             orderNumber: string;
             /** Format: uuid */
             estimateId: string;
+            /** @example KV-2026-0011 */
+            estimateNumber: string;
+            /**
+             * @description Number of the newest estimate version (anchor target).
+             * @example 1
+             */
+            version: number;
             /** @description True when the vehicle already had an open order (and estimate) that was reused. */
             reused: boolean;
         };
@@ -17084,6 +17188,8 @@ export interface components {
             vehicle_description: string | null;
             /** @description Name of the site that owns the order. */
             site_name: string | null;
+            /** @description Id of the site that owns the order. */
+            site_id: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
@@ -18671,6 +18777,11 @@ export interface components {
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
             /**
+             * @description Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.
+             * @example 3850
+             */
+            entitledLeaveMinutes: number;
+            /**
              * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
              * @example 480
              */
@@ -18778,7 +18889,7 @@ export interface components {
             clockState: components["schemas"]["AttendanceState"];
             remainingLeaveMinutes: number;
             /**
-             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @description Average working minutes per workday of the applicable work schedule, 0 without one (leave is then shown in minutes); basis for showing leave minutes as days.
              * @example 480
              */
             averageWorkdayMinutes: number;
@@ -18834,9 +18945,16 @@ export interface components {
             type: components["schemas"]["AttendanceEventType"];
             note?: string;
         };
+        PausedTaskDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         PunchResponseDto: {
             state: components["schemas"]["AttendanceState"];
             event: components["schemas"]["AttendanceEventResponseDto"];
+            /** @description Tasks paused because this punch closed the open labor entries. */
+            pausedTasks?: components["schemas"]["PausedTaskDto"][];
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -18911,6 +19029,11 @@ export interface components {
              * @example 2850
              */
             minutesCharged: number;
+            /**
+             * @description FULL, or MORNING/AFTERNOON for a half-day booking
+             * @enum {string}
+             */
+            dayPart: "FULL" | "MORNING" | "AFTERNOON";
             note?: string | null;
             cancelReason?: string | null;
             rejectReason?: string | null;
@@ -18952,6 +19075,11 @@ export interface components {
              * @example 2026-09-05
              */
             endOn: string;
+            /**
+             * @description Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.
+             * @enum {string}
+             */
+            dayPart?: "FULL" | "MORNING" | "AFTERNOON";
             /** @example Summer vacation */
             note?: string;
         };
@@ -18968,6 +19096,11 @@ export interface components {
              * @example 2026-09-05
              */
             endOn: string;
+            /**
+             * @description Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.
+             * @enum {string}
+             */
+            dayPart?: "FULL" | "MORNING" | "AFTERNOON";
             /** @example Summer vacation */
             note?: string;
             /**
@@ -21211,6 +21344,13 @@ export interface components {
             status: "SETTLED" | "REVERSED";
             amount: string;
             currency: string;
+            /**
+             * @description Booking date of the bank transaction (YYYY-MM-DD).
+             * @example 2026-12-14
+             */
+            bookingDate: string | null;
+            /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
+            reference: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -21265,6 +21405,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: number of further bins with available stock. */
+            binLocationMore?: number;
             /** @description Parts only: open quantity on order or in transit to the active site. */
             onOrderQuantity?: number;
         };
@@ -21373,6 +21515,8 @@ export interface components {
         };
         DashboardWidgetsListResponseDto: {
             data: components["schemas"]["DashboardWidgetDto"][];
+            /** @description True once the role templates were offered to this user in this tenant (on any device). */
+            defaultsOffered: boolean;
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -21398,6 +21542,14 @@ export interface components {
         ImportDashboardWidgetsResponseDto: {
             imported: number;
             skipped: number;
+        };
+        OfferDashboardWidgetDefaultsDto: {
+            /** @description Role templates in display order; an empty list only records the offer. */
+            widgets: components["schemas"]["ImportDashboardWidgetItemDto"][];
+        };
+        OfferDashboardWidgetDefaultsResponseDto: {
+            /** @description Templates created now; 0 when they were offered before. */
+            created: number;
         };
         CreateDashboardWidgetDto: {
             /** @example Offene Aufträge */
@@ -23614,7 +23766,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actor name, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";
@@ -27169,6 +27321,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 cursor?: string;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
@@ -27203,6 +27357,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 cursor?: string;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
@@ -27236,6 +27392,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
@@ -27266,6 +27424,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
@@ -28493,7 +28653,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkshopHolidayDto"];
+                    "application/json": components["schemas"]["CreateWorkshopHolidayResponseDto"];
                 };
             };
         };
@@ -28578,11 +28738,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HolidayLeaveRecalcDto"];
+                };
             };
         };
     };
@@ -32579,6 +32741,27 @@ export interface operations {
             };
         };
     };
+    MechanicController_receiveAllParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
     MechanicController_cancelPartRequest: {
         parameters: {
             query?: never;
@@ -35990,6 +36173,8 @@ export interface operations {
     HrController_previewLeave: {
         parameters: {
             query: {
+                /** @description Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL. */
+                dayPart?: "FULL" | "MORNING" | "AFTERNOON";
                 /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
                 employeeId?: string;
                 endOn: string;
@@ -39579,6 +39764,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportDashboardWidgetsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_offerDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferDashboardWidgetDefaultsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferDashboardWidgetDefaultsResponseDto"];
                 };
             };
         };

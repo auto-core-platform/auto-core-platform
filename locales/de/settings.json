@@ -365,6 +365,8 @@
       "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
+      "preview": "Codes: {{codes}}",
+      "backToPicking": "Zurück zur Kommissionierung",
       "toggle": "Als Serie anlegen",
       "from": "Von",
       "to": "Bis",
@@ -827,7 +829,7 @@
       "targetId": "Ziel-ID: {{id}}",
       "occurredAt": "Zeitpunkt",
       "actorType": "Akteurtyp",
-      "actorEmail": "E-Mail des Akteurs",
+      "actorName": "Akteur",
       "actorRole": "Rolle des Akteurs",
       "requestId": "Request-ID",
       "sourceIp": "Quelle / IP",
@@ -1051,6 +1053,10 @@
       "saved": "Werkstattzeiten gespeichert",
       "saveFailed": "Werkstattzeiten konnten nicht gespeichert werden",
       "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
+      "leavesRecalculated_one": "{{count}} Urlaubsbuchung neu berechnet, {{hours}} Std. zurückgebucht",
+      "leavesRecalculated_other": "{{count}} Urlaubsbuchungen neu berechnet, {{hours}} Std. zurückgebucht",
+      "leavesRecalculatedCount_one": "{{count}} Urlaubsbuchung neu berechnet",
+      "leavesRecalculatedCount_other": "{{count}} Urlaubsbuchungen neu berechnet",
       "importFailed": "Gesetzliche Feiertage konnten nicht importiert werden",
       "holidayDeleted": "Feiertag gelöscht",
       "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden",
@@ -2714,7 +2720,11 @@
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, der Arbeitsplatz wird frei.",
     "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Arbeitsplätze werden frei.",
     "disableConfirm": "Ausschalten und absagen",
-    "disableConfirmPlain": "Ausschalten"
+    "disableConfirmPlain": "Ausschalten",
+    "turnedOn": "Online-Buchung eingeschaltet.",
+    "turnedOff": "Online-Buchung ausgeschaltet.",
+    "turnedOffCancelled_one": "Online-Buchung ausgeschaltet. {{count}} Anfrage abgesagt.",
+    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt."
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",

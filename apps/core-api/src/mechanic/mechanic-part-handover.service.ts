@@ -71,6 +71,47 @@ export class MechanicPartHandoverService {
   }
 
   /**
+   * AUT-2308: books every staged line of the task out of the job tote in one transaction ("Alle Teile erhalten").
+   * Same consume path and the same task-assignment check as the per-line route; all or nothing.
+   */
+  async receiveAllStagedParts(
+    mechanicId: string,
+    taskId: string,
+  ): Promise<void> {
+    await this.withAccessibleTask(mechanicId, taskId, async (tx, scope) => {
+      const staged = await tx.partsReservation.findMany({
+        where: {
+          tenant_id: scope.tenantId,
+          workshop_task_line_item: { workshop_task_id: taskId },
+          quantity_staged: { gt: 0 },
+        },
+        select: { workshop_task_line_item_id: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      const lineItemIds = [
+        ...new Set(staged.map((row) => row.workshop_task_line_item_id)),
+      ];
+      if (lineItemIds.length === 0) {
+        throw new UnprocessableEntityException(
+          'No staged parts to receive for this task.',
+        );
+      }
+      for (const lineItemId of lineItemIds) {
+        await issueStagedLineQuantity(tx, {
+          ...scope,
+          lineItemId,
+          taskId,
+          ledger: this.ledger,
+          nothingStaged: () =>
+            new UnprocessableEntityException(
+              'No staged parts to receive for this line.',
+            ),
+        });
+      }
+    });
+  }
+
+  /**
    * AUT-2506: the assigned mechanic cancels an open free-text part request of the task, so the task can be
    * completed without the parts desk fulfilling it.
    */

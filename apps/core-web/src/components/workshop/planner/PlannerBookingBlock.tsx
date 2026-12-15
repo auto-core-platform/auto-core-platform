@@ -19,6 +19,9 @@ import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 import { isPlannerDragReschedulable } from '@/features/workshop/planner/planner-drag-reschedule'
+import { awayDayKey } from '@/features/workshop/planner/planner-away'
+import { bookingDayPart } from '@/features/workshop/planner/planner-multiday'
+import { type HoursConflict } from '@/features/workshop/planner/planner-hours'
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
@@ -26,13 +29,15 @@ interface PlannerBookingBlockProps {
   style?: React.CSSProperties
   isDragging?: boolean
   /** Booked on a closed day or outside opening hours (AUT-2137). */
-  isConflict?: boolean
+  conflict?: HoursConflict | null
   targetLabel?: string | null
   /** Planner timezone, used for the peek times. */
   timezone: string
   /** Drag overlay only: the drop window is already taken by another order (AUT-2065). */
   blockedLabel?: string | null
   week?: { date: string; timezone: string }
+  /** Day view: the shown date (week cards carry it in `week`). */
+  date?: string
   /** Mechanic rows: moving between cells is not a bay move, so the card stays put. */
   noDrag?: boolean
 }
@@ -71,13 +76,19 @@ function BookingStatus({
   )
 }
 
-function ConflictNote({ show }: { show: boolean }) {
+function ConflictNote({ conflict }: { conflict: HoursConflict | null }) {
   const { t } = useTranslation('workshop')
-  if (!show) return null
+  if (!conflict) return null
+  const label =
+    conflict.kind === 'OUTSIDE_HOURS'
+      ? t('planner.grid.conflict')
+      : conflict.holidayName
+        ? t('planner.grid.conflictHoliday', { name: conflict.holidayName })
+        : t('planner.grid.conflictClosed')
   return (
     <p data-testid="planner-booking-conflict" className="flex max-w-full items-center gap-1 truncate font-medium text-destructive">
       <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
-      <span className="truncate">{t('planner.grid.conflict')}</span>
+      <span className="truncate">{label}</span>
     </p>
   )
 }
@@ -160,18 +171,44 @@ function OverlapMarker({ booking }: { booking: PlannerBooking }) {
   )
 }
 
+function DayPartChip({ booking, date, timezone }: { booking: PlannerBooking; date?: string; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  const part = date ? bookingDayPart(booking, date, timezone) : null
+  if (!part) return null
+  return (
+    <span
+      data-testid="planner-booking-day-part"
+      className="w-fit whitespace-nowrap rounded-full border border-border px-1.5 tabular-nums text-muted-foreground"
+    >
+      {t('planner.grid.dayOf', { index: part.index, count: part.count })}
+    </span>
+  )
+}
+
+/** Times of the part shown on this date: a multi-day card never shows the same clock time twice (AUT-2411). */
+function dayPartTimes(booking: PlannerBooking, date: string, timezone: string): string {
+  const part = bookingDayPart(booking, date, timezone)
+  const start = formatTimeInZone(booking.scheduledStartAt, timezone)
+  const end = formatTimeInZone(booking.scheduledEndAt, timezone)
+  if (!part) return `${start}–${end}`
+  if (part.startsToday) return `${start}–`
+  return part.endsToday ? `–${end}` : ''
+}
+
 function WeekTimeRow({
   booking,
   timezone,
+  date,
   status,
 }: {
   booking: PlannerBooking
   timezone: string
+  date: string
   status: React.ReactNode
 }) {
   return (
     <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
-      <span>{formatTimeInZone(booking.scheduledStartAt, timezone)}–{formatTimeInZone(booking.scheduledEndAt, timezone)}</span>
+      <span>{dayPartTimes(booking, date, timezone)}</span>
       {status}
     </div>
   )
@@ -206,7 +243,7 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
 function BookingHeader({
   booking,
   isMoving,
-  isConflict,
+  conflict,
   reserveTrigger,
   showInitials,
   children,
@@ -214,7 +251,7 @@ function BookingHeader({
   booking: PlannerBooking
   showInitials: boolean
   isMoving: boolean
-  isConflict: boolean
+  conflict: HoursConflict | null
   /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
   reserveTrigger: boolean
   children: React.ReactNode
@@ -241,7 +278,7 @@ function BookingHeader({
           model
         )}
       </p>
-      <ConflictNote show={isConflict} />
+      <ConflictNote conflict={conflict} />
       <CustomerNotInformedMarker show={booking.customerNotInformed === true} />
       {children}
     </div>
@@ -252,8 +289,9 @@ function BookingDetails({
   booking,
   isMoving,
   isMechanicAway,
-  isConflict,
+  conflict,
   week,
+  date,
   reserveTrigger,
   showMenu,
   timezone,
@@ -262,20 +300,22 @@ function BookingDetails({
   timezone: string
   isMoving: boolean
   isMechanicAway: boolean
-  isConflict: boolean
+  conflict: HoursConflict | null
   week: PlannerBookingBlockProps['week']
+  date?: string
   reserveTrigger: boolean
   showMenu: boolean
 }) {
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const header = { booking, isMoving, isConflict, reserveTrigger, showInitials: !!week }
+  const header = { booking, isMoving, conflict, reserveTrigger, showInitials: !!week }
 
   if (week) {
     return (
       <>
         <BookingHeader {...header}>
-          <WeekTimeRow booking={booking} timezone={week.timezone} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
+          <WeekTimeRow booking={booking} timezone={week.timezone} date={week.date} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
         </BookingHeader>
+        <DayPartChip booking={booking} date={week.date} timezone={week.timezone} />
         <OverdueMarker booking={booking} timezone={timezone} />
         {isMechanicAway && <MechanicAwayMarker />}
         {chip}
@@ -288,6 +328,7 @@ function BookingDetails({
       <BookingHeader {...header}>
         <DayStatusRow status={status} chip={chip} isMechanicAway={isMechanicAway} />
       </BookingHeader>
+      <DayPartChip booking={booking} date={date} timezone={timezone} />
       <OverdueMarker booking={booking} timezone={timezone} />
       {chip}
       {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
@@ -305,18 +346,18 @@ function blockClassName(opts: {
   isDraggable: boolean
   isActive: boolean
   isMechanicAway: boolean
-  isConflict: boolean
+  conflict: HoursConflict | null
   isHighlighted: boolean
   week: PlannerBookingBlockProps['week']
 }) {
-  const { booking, isDragging, isDraggable, isActive, isMechanicAway, isConflict, isHighlighted, week } = opts
+  const { booking, isDragging, isDraggable, isActive, isMechanicAway, conflict, isHighlighted, week } = opts
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-26'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
     isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',
-    cardTone(booking, isMechanicAway, isConflict),
+    cardTone(booking, isMechanicAway, !!conflict),
     isHighlighted && 'ring-2 ring-primary',
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
@@ -401,29 +442,41 @@ function useLockedRunningReason(booking: PlannerBooking, flags: { isDragging: bo
   }
 }
 
+function draggableId(orderId: string, weekDate: string | undefined, isOverlay: boolean): string {
+  if (isOverlay) return `overlay-${orderId}`
+  return weekDate ? `${orderId}__${weekDate}` : orderId
+}
+
+/** The planned mechanic is away on this very date, not just somewhere within the order (AUT-2411). */
+function useIsMechanicAway(orderId: string, week: PlannerBookingBlockProps['week'], date: string | undefined): boolean {
+  const awayDays = React.useContext(PlannerAwayOrdersContext)
+  const shown = week?.date ?? date
+  return !!shown && awayDays.has(awayDayKey(orderId, shown))
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
   isDragging = false,
-  isConflict = false,
+  conflict = null,
   targetLabel,
   timezone,
   blockedLabel,
   week,
   noDrag = false,
+  date,
 }: PlannerBookingBlockProps) {
   const isHighlighted = React.useContext(PlannerHighlightContext).has(booking.orderId)
   const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
-  const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
+  const isMechanicAway = useIsMechanicAway(booking.orderId, week, date)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = shouldReserveTrigger(booking, { canExtend, week: !!week, isDragging })
   const lockedReason = useLockedRunningReason(booking, { isDragging, noDrag })
   const isDraggable = canDragBooking(booking, { isMoving, isDragging, noDrag })
-  const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
-    id: isDragging ? `overlay-${booking.orderId}` : bookingDragId,
+    id: draggableId(booking.orderId, week?.date, isDragging),
     data: { orderId: booking.orderId },
     disabled: !isDraggable,
   })
@@ -438,14 +491,14 @@ export function PlannerBookingBlock({
       style={{ ...style, ...dragStyle }}
       data-testid={`planner-booking-${booking.orderId}`}
       data-order-id={booking.orderId}
-      data-conflict={isConflict ? 'true' : undefined}
+      data-conflict={conflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
       title={lockedReason.title}
       onPointerDown={lockedReason.onPointerDown}
-      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, conflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
+      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} conflict={conflict} week={week} date={date} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel isDragging={isDragging} label={targetLabel} blockedLabel={blockedLabel} />
     </button>
   )

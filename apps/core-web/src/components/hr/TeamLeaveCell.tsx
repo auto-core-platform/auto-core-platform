@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { LeaveRequest } from '@/api/hr'
+import { dayPartLabelKey } from '@/components/hr/leave-day-part'
 import { leaveTypeClass, leaveTypeLabelKey, leaveTypeShortKey } from '@/components/hr/leave-type'
 import { cn } from '@/lib/utils'
 
@@ -47,8 +48,15 @@ function useBookingShortLabel(booking: LeaveRequest): string {
 function useBookingStatusLabel(booking: LeaveRequest): string {
   const { t } = useTranslation('hr')
   const typeLabel = t(leaveTypeLabelKey(booking.leaveType))
-  return booking.status === 'REQUESTED' ? `${typeLabel}, ${t('leave.status.REQUESTED')}` : typeLabel
+  const label = booking.dayPart === 'FULL' ? typeLabel : `${typeLabel}, ${t(dayPartLabelKey(booking.dayPart))}`
+  return booking.status === 'REQUESTED' ? `${label}, ${t('leave.status.REQUESTED')}` : label
 }
+
+/** Half day: an inner fill covers only the left (morning) or right (afternoon) half; the cell stays whole and clickable. */
+const HALF_FILL = {
+  MORNING: 'left-0',
+  AFTERNOON: 'right-0',
+} as const
 
 type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
   booking: LeaveRequest
@@ -68,9 +76,10 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
       data-status={booking.status}
       className={cn(
         'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        leaveTypeClass(booking.leaveType),
+        booking.dayPart === 'FULL' && leaveTypeClass(booking.leaveType),
         booking.status === 'REQUESTED' && REQUESTED_HATCH,
       )}
+      data-day-part={booking.dayPart}
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
@@ -79,6 +88,13 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
       title={booking.note || holidayName || t(leaveTypeLabelKey(booking.leaveType))}
       onClick={() => onBookedCellClick(booking)}
     >
+      {booking.dayPart === 'FULL' ? null : (
+        <span
+          aria-hidden='true'
+          data-testid={`leave-half-fill-${employeeId}-${date}`}
+          className={cn('pointer-events-none absolute inset-y-0 w-1/2 border-y', leaveTypeClass(booking.leaveType), HALF_FILL[booking.dayPart])}
+        />
+      )}
       {bar.span > 0 && (
         <span
           data-testid={`leave-bar-label-${employeeId}-${date}`}
@@ -106,6 +122,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
       type='button'
       data-testid={`leave-cell-${employeeId}-${date}`}
       data-status={booking.status}
+      data-day-part={booking.dayPart}
       className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-0.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
@@ -122,7 +139,14 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
           booking.status === 'REQUESTED' && REQUESTED_HATCH,
         )}
       >
-        {shortLabel}
+        {booking.dayPart === 'FULL' ? (
+          shortLabel
+        ) : (
+          <span className='flex min-w-0 flex-col items-center leading-tight'>
+            <span className='max-w-full truncate'>{shortLabel}</span>
+            <span className='max-w-full truncate'>{t(`leave.dayPart.short.${booking.dayPart}`)}</span>
+          </span>
+        )}
       </span>
     </button>
   )

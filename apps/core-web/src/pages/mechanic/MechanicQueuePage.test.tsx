@@ -87,6 +87,7 @@ function setupDefaultMocks(items: MechanicQueueItem[] = [makeQueueItem()]) {
   )
   asMock(hrApi.useHrMeClock).mockReturnValue(createClockQueryMock())
   asMock(hrApi.usePunchClock).mockReturnValue(createPunchMutationMock())
+  asMock(mechanicApi.useStartTask).mockReturnValue({ mutate: vi.fn(), isPending: false })
 }
 
 function renderQueuePage(initialPath = '/mechanic/queue') {

@@ -30,7 +30,10 @@ import {
 } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { assertCanMutateInventoryStock } from './inventory-access.guards.js';
+import {
+  assertCanMutateInventoryStock,
+  inventoryMutationForbidden,
+} from './inventory-access.guards.js';
 import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
 import {
   computeExtendedValue,
@@ -194,9 +197,7 @@ export class InventoryItemMutationsService {
     const tenantId = await this.tenantContext.getTenantId();
     const access = await this.resolveMemberAccess(tenantId);
     if (!access.permissions.has('stock.adjust')) {
-      throw new ForbiddenException(
-        'Only OWNER or ADMIN can receive, adjust, or edit inventory items.',
-      );
+      throw inventoryMutationForbidden();
     }
 
     await this.requireCatalogItem(tenantId, itemId);
@@ -235,9 +236,7 @@ export class InventoryItemMutationsService {
     const tenantId = await this.tenantContext.getTenantId();
     const access = await this.resolveMemberAccess(tenantId);
     if (!access.permissions.has('stock.adjust')) {
-      throw new ForbiddenException(
-        'Only OWNER or ADMIN can receive, adjust, or edit inventory items.',
-      );
+      throw inventoryMutationForbidden();
     }
     const isCount = this.assertAdjustmentMode(dto);
     if (!isCount && dto.quantity === 0) {
@@ -358,9 +357,7 @@ export class InventoryItemMutationsService {
     ]);
     const access = await this.resolveMemberAccess(tenantId);
     if (!access.permissions.has('stock.adjust')) {
-      throw new ForbiddenException(
-        'Only OWNER or ADMIN can receive, adjust, or edit inventory items.',
-      );
+      throw inventoryMutationForbidden();
     }
 
     const createdByUserId = await this.resolveInternalUserId();
@@ -707,15 +704,24 @@ export class InventoryItemMutationsService {
       if (value !== undefined) assertStockQuantityWithinLimit(value);
     }
     const isCount = dto.countedQuantity !== undefined;
-    if (isCount === (dto.quantity !== undefined)) {
-      throw new BadRequestException(
-        'Send either quantity or countedQuantity, not both.',
-      );
+    const isDelta = dto.quantity !== undefined;
+    if (isCount && isDelta) {
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_BOTH_GIVEN',
+        message: 'Send either quantity or countedQuantity, not both.',
+      });
+    }
+    if (!isCount && !isDelta) {
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_QUANTITY_REQUIRED',
+        message: 'Send quantity or countedQuantity.',
+      });
     }
     if (isCount && dto.expectedQuantity === undefined) {
-      throw new BadRequestException(
-        'expectedQuantity is required with countedQuantity.',
-      );
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
+        message: 'expectedQuantity is required with countedQuantity.',
+      });
     }
     return isCount;
   }

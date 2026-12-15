@@ -2,7 +2,6 @@
 import '@/lib/navigation-guard'
 import {
   BrowserRouter as Router,
-  matchPath,
   Navigate,
   Route,
   Routes,
@@ -34,7 +33,7 @@ import { isFirebaseEmailLinkSignInUrl } from '@/auth/landing-demo-email-link'
 import { AdminPhoneNav } from '@/components/navigation/AdminPhoneNav'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
-import { useSidebarOpen } from '@/components/navigation/sidebar-state'
+import { useRouteSidebarOpen } from '@/components/navigation/sidebar-state'
 import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
@@ -48,9 +47,11 @@ import {
   APP_ROUTE_PATHS,
   LANDING_DEMO_SIGN_IN_FINISH_ALT_PATH,
   LOGIN_PATH,
+  MECHANIC_ROUTE_PATHS,
   isKnownAppPath,
 } from '@/lib/app-route-paths'
 import { isMechanicPath, isPlatformPath } from '@/lib/shell-paths'
+import { isMechanicAllowedPath, PostLoginRedirect } from '@/lib/post-login-path'
 import { GlobalErrorBoundary } from '@/components/GlobalErrorBoundary'
 import { NewVersionAvailableBanner } from '@/components/NewVersionAvailableBanner'
 import { RouteTitle } from '@/components/RouteTitle'
@@ -182,7 +183,7 @@ function AppShell({
   const effectiveUserKey = userId ?? userEmail ?? `anon-${deviceId}`
   const activeTenantId = activeTenant?.id ?? null
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
-  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
+  const [sidebarOpen, setSidebarOpen] = useRouteSidebarOpen()
 
   return (
     <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
@@ -250,6 +251,10 @@ function resolveShellRedirect(input: {
   const mechanicPath = isMechanicPath(input.pathname)
   const mechanicMode = input.mechanicMode
 
+  if (mechanicMode && input.pathname === APP_ROUTE_PATHS.home) {
+    return MECHANIC_ROUTE_PATHS.queue
+  }
+
   if (mechanicPath && !mechanicMode) {
     return ADMIN_HOME_PATH
   }
@@ -289,13 +294,7 @@ export function ShellRouter(props: ShellRouterProps) {
     return <NoAccessShell onSignOut={props.onSignOut} />
   }
 
-  const mechanicDetailPath = mechanicMode && (
-    matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, location.pathname) !== null ||
-    matchPath({ path: APP_ROUTE_PATHS.tyreStoragePrepare, end: true }, location.pathname) !== null ||
-    matchPath({ path: APP_ROUTE_PATHS.tyreStoragePreparePrint, end: true }, location.pathname) !== null ||
-    matchPath({ path: APP_ROUTE_PATHS.tyreStorageDetail, end: true }, location.pathname) !== null
-  )
-  const mechanicRoute = isMechanicPath(location.pathname) || mechanicDetailPath
+  const mechanicRoute = mechanicMode ? isMechanicAllowedPath(location.pathname) : isMechanicPath(location.pathname)
 
   if (mechanicMode && !mechanicRoute) {
     return (
@@ -339,11 +338,6 @@ function NoAccessShell({ onSignOut }: { onSignOut: () => void }) {
   )
 }
 
-function resolvePostLoginPath(state: unknown) {
-  const from = (state as { from?: Location } | null)?.from?.pathname
-  return from && isKnownAppPath(from) ? from : APP_ROUTE_PATHS.inventory
-}
-
 function LoginRoute() {
   const { user, loading, authInitTimedOut } = useAuth()
   const location = useLocation()
@@ -360,7 +354,7 @@ function LoginRoute() {
   }
 
   if (user && !emailLinkSignIn) {
-    return <Navigate to={resolvePostLoginPath(location.state)} replace />
+    return <PostLoginRedirect from={(location.state as { from?: Location } | null)?.from?.pathname} />
   }
 
   if (emailLinkSignIn) {

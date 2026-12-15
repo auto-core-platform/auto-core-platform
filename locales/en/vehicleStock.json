@@ -37,7 +37,7 @@
       "reservedFor": "Reserved for",
       "location": "Parking spot"
     },
-    "openRecallBadge": "Recall open",
+    "openNoticeBadge": "Action open",
     "standingDaysUnit": "{{count}} d",
     "standingDaysLong": "Long-stander: {{count}} days",
     "standingDaysAria": "{{count}} days in stock",
@@ -331,12 +331,13 @@
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
-      "openRecall": "Warning: open recall."
+      "openNotice": "Warning: {{label}} “{{title}}” open."
     }
   },
   "reports": {
     "title": "Vehicle reports",
     "description": "Stock age and gross margin for dealer inventory.",
+    "descriptionNoMargin": "Stock age of dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
     "tabsAria": "Vehicle reports",
@@ -401,6 +402,7 @@
       "avgDays": "Avg. days in stock",
       "over90": "Over 90 days",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "over90DetailNoCost": "{{count}} · {{share}}",
       "aria": "Stock age totals"
     },
     "marginTotals": {

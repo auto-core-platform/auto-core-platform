@@ -334,7 +334,7 @@ describe('VendorDetail Price List & Articles integration', () => {
       expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
       expect(screen.getByText('PO-1')).toBeInTheDocument()
       expect(screen.getByText('PO-2')).toBeInTheDocument()
-      expect(screen.getByText('2 offene Bestellungen')).toBeInTheDocument()
+      expect(screen.queryByText(/offene Bestellung/)).toBeNull()
       expect(screen.getByRole('combobox', { name: 'Nach Standort filtern' })).toHaveTextContent('Alle Standorte')
     })
 
@@ -342,7 +342,7 @@ describe('VendorDetail Price List & Articles integration', () => {
       mockOpenOrders([order('1', 'SENT', vienna)], 45, 3)
       renderComponent()
 
-      expect(screen.getByText('45 offene Bestellungen')).toBeInTheDocument()
+      expect(screen.queryByText(/offene Bestellung/)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
       expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
     })
@@ -394,7 +394,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(billLink.closest('tr')).toHaveClass('relative')
   })
 
-  it('AUT-1846: header shows account number, brands and open counts instead of a UUID fragment', () => {
+  it('AUT-1846: header shows account number and brands, no open counts (AUT-2437), no UUID fragment', () => {
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { ...mockVendor, id: 'c2447829-aaaa-bbbb-cccc-111122223333', supportedBrands: [{ id: 1, name: 'Bosch' }] },
       isLoading: false,
@@ -403,7 +403,8 @@ describe('VendorDetail Price List & Articles integration', () => {
     payablesMock.data = { open_count: 1, open_amount: '10', overdue_count: 0, overdue_amount: '0' }
     renderComponent()
     const summary = screen.getByTestId('vendor-header-summary')
-    expect(summary).toHaveTextContent('Kreditorennr. ACC-1234 · Bosch · 1 offene Bestellung · 1 offene Rechnung')
+    expect(summary).toHaveTextContent('Kreditorennr. ACC-1234 · Bosch')
+    expect(summary).not.toHaveTextContent(/offene (Bestellung|Rechnung)/)
     expect(screen.queryByText(/c2447829/)).toBeNull()
   })
 

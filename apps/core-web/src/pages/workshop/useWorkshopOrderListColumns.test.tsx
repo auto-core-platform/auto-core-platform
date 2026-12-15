@@ -5,11 +5,10 @@ import type { TFunction } from 'i18next'
 import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
 
 const t = ((key: string) => key) as unknown as TFunction<'workshop'>
-const actions = { onDismissPending: () => {}, onRetryPending: () => {}, onOpenOrder: () => {} }
 
 function columnIds(names: ReadonlyMap<string, string> | null) {
   const { result } = renderHook(() =>
-    useWorkshopOrderListColumns(t, t as unknown as never, actions, names),
+    useWorkshopOrderListColumns(t, t as unknown as never, names),
   )
   return result.current.map((column) => ('accessorKey' in column ? column.accessorKey : column.id))
 }

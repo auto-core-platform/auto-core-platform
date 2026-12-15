@@ -25,7 +25,7 @@ const reservedVehicle = {
   reserved_by: { id: 'u-1', firstName: 'Anna', lastName: 'Admin', email: 'a@x.at' },
   reservation_history: [
     {
-      id: 'h-1', occurred_at: '2019-12-30T10:00:00.000Z', event: 'RESERVED', actor_email: 'a@x.at',
+      id: 'h-1', occurred_at: '2019-12-30T10:00:00.000Z', event: 'RESERVED', actor_name: 'Anna Huber',
       customer_name: 'Susi Sorglos', previous_customer_name: null, reserved_until: '2020-01-01', note: null,
     },
   ],

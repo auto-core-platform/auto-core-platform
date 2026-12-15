@@ -29,6 +29,7 @@
     "orderNumber": "Auftrags-Nr.",
     "site": "Standort",
     "otherSiteHint": "Nur in „{{site}}“ genehmigbar – Standort wechseln",
+    "switchSite": "Zu „{{site}}“ wechseln",
     "lockedHint": "Auftrag nicht mehr änderbar – nur ablehnen",
     "reasons": {
       "AGENT_PROPOSAL_ORDER_INVOICED": "Auftrag schon abgerechnet – Position per Nachtrag erfassen",
@@ -142,6 +143,13 @@
       "noResultsDesc": "Suche oder Filter anpassen.",
       "rejectionReason": "Ablehnungsgrund",
       "statusFailed": "Fehlgeschlagen"
+    },
+    "finding": {
+      "photoAlt": "Befund-Foto {{index}}",
+      "photoTitle": "Befund-Foto",
+      "photosLoading": "Fotos werden geladen …",
+      "photosUnavailable_one": "{{count}} Foto nicht abrufbar",
+      "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
     }
   },
   "rejectDialog": {

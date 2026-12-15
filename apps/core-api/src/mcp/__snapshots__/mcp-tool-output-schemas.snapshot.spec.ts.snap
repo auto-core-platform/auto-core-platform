@@ -1306,6 +1306,53 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         ],
         "additionalProperties": false
       },
+      "payment": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "payment_state": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "PARTIAL",
+                  "PAID",
+                  "OVERPAID",
+                  "CREDITED"
+                ]
+              },
+              "paid": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              },
+              "credited": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              },
+              "outstanding": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              },
+              "customer_credit": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$",
+                "description": "Paid beyond the gross minus finalized credit notes (Kundenguthaben)"
+              }
+            },
+            "required": [
+              "payment_state",
+              "paid",
+              "credited",
+              "outstanding",
+              "customer_credit"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "workshop_order": {
         "anyOf": [
           {
@@ -5706,7 +5753,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "missing_stock_in_date",
             "stock_in_date",
             "age_bucket",
-            "cost_basis",
             "asking_price",
             "location"
           ],
@@ -5739,7 +5785,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         },
         "required": [
           "over_90_count",
-          "over_90_cost_basis",
           "bucket_counts"
         ],
         "additionalProperties": false
@@ -7582,6 +7627,53 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "currency": {
               "type": "string",
               "minLength": 1
+            },
+            "payment": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "payment_state": {
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "PARTIAL",
+                        "PAID",
+                        "OVERPAID",
+                        "CREDITED"
+                      ]
+                    },
+                    "paid": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                    },
+                    "credited": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                    },
+                    "outstanding": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                    },
+                    "customer_credit": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$",
+                      "description": "Paid beyond the gross minus finalized credit notes (Kundenguthaben)"
+                    }
+                  },
+                  "required": [
+                    "payment_state",
+                    "paid",
+                    "credited",
+                    "outstanding",
+                    "customer_credit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -7591,7 +7683,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "customer",
             "issued_at",
             "total_gross",
-            "currency"
+            "currency",
+            "payment"
           ],
           "additionalProperties": false
         }
@@ -11560,6 +11653,53 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "name"
         ],
         "additionalProperties": false
+      },
+      "payment": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "payment_state": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "PARTIAL",
+                  "PAID",
+                  "OVERPAID",
+                  "CREDITED"
+                ]
+              },
+              "paid": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              },
+              "credited": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              },
+              "outstanding": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+              },
+              "customer_credit": {
+                "type": "string",
+                "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$",
+                "description": "Paid beyond the gross minus finalized credit notes (Kundenguthaben)"
+              }
+            },
+            "required": [
+              "payment_state",
+              "paid",
+              "credited",
+              "outstanding",
+              "customer_credit"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "workshop_order": {
         "anyOf": [
@@ -16035,7 +16175,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "missing_stock_in_date",
             "stock_in_date",
             "age_bucket",
-            "cost_basis",
             "asking_price",
             "location"
           ],
@@ -16068,7 +16207,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         },
         "required": [
           "over_90_count",
-          "over_90_cost_basis",
           "bucket_counts"
         ],
         "additionalProperties": false
@@ -18261,6 +18399,53 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "currency": {
               "type": "string",
               "minLength": 1
+            },
+            "payment": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "payment_state": {
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "PARTIAL",
+                        "PAID",
+                        "OVERPAID",
+                        "CREDITED"
+                      ]
+                    },
+                    "paid": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                    },
+                    "credited": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                    },
+                    "outstanding": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                    },
+                    "customer_credit": {
+                      "type": "string",
+                      "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$",
+                      "description": "Paid beyond the gross minus finalized credit notes (Kundenguthaben)"
+                    }
+                  },
+                  "required": [
+                    "payment_state",
+                    "paid",
+                    "credited",
+                    "outstanding",
+                    "customer_credit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -18270,7 +18455,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "customer",
             "issued_at",
             "total_gross",
-            "currency"
+            "currency",
+            "payment"
           ],
           "additionalProperties": false
         }

@@ -478,7 +478,7 @@ describe('WorkshopOrderPickDrawer', () => {
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('', 2), isLoading: false })
       render(
         <QueryClientProvider client={createQueryClient()}>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={['/workshop/pick-list?q=1']}>
             <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
           </MemoryRouter>
         </QueryClientProvider>,
@@ -490,7 +490,10 @@ describe('WorkshopOrderPickDrawer', () => {
       renderEmpty()
       expect(screen.getByText(deWorkshop.pick.drawer.noTote)).toBeInTheDocument()
       expect(screen.getByText(deWorkshop.pick.drawer.noToteHint)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: deWorkshop.pick.drawer.createTote })).toHaveAttribute('href', '/settings/locations')
+      expect(screen.getByRole('link', { name: deWorkshop.pick.drawer.createTote })).toHaveAttribute(
+        'href',
+        `/settings/locations?type=staging_tote&returnTo=${encodeURIComponent('/workshop/pick-list?q=1')}`,
+      )
     })
 
     it('shows no link without location permission', () => {

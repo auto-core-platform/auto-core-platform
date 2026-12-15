@@ -2,15 +2,19 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
 import { runRescheduleWorkshopOrder } from '@/features/actions/work-order-row-actions'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import {
   canEditWorkshopOrderTimes,
   canRescheduleWorkshopOrder,
   isEndOnlySchedule,
   scheduleFromLocalTimes,
+  timesEditorDates,
   workshopScheduleDateOptions,
 } from '../workshop-schedule-date'
 
@@ -25,7 +29,8 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
   const start = instant(order.scheduledStartAt ?? order.scheduled_start_at)
   const end = instant(order.scheduledEndAt ?? order.scheduled_end_at)
   const bayId = order.bayId ?? order.bay_id ?? null
-  const canEdit = canRescheduleWorkshopOrder({
+  const mayUpdate = canUpdateWorkshopOrder(useAccess())
+  const canEdit = mayUpdate && canRescheduleWorkshopOrder({
     status: order.status,
     bayId,
     scheduledStartAt: start,
@@ -35,15 +40,16 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
   const options = workshopScheduleDateOptions(new Date(), DEFAULT_TIME_ZONE, currentDate)
   const label = options.find((option) => option.value === currentDate)?.label ?? t('orderHeader.notSet')
 
-  const endDate = end ? formatLocalDateInZone(new Date(end), DEFAULT_TIME_ZONE) : null
-  const timesEditable =
-    canEditWorkshopOrderTimes({ status: order.status, bayId, scheduledStartAt: start, scheduledEndAt: end }) &&
-    currentDate === endDate
   const endOnly = isEndOnlySchedule(order.status)
+  const dates = timesEditorDates({ endOnly, startIso: start, endIso: end, now: new Date(), timeZone: DEFAULT_TIME_ZONE })
+  const timesEditable =
+    mayUpdate &&
+    canEditWorkshopOrderTimes({ status: order.status, bayId, scheduledStartAt: start, scheduledEndAt: end }) &&
+    !dates.sameDayOnly
 
-  const saveTimes = async (startTime: string, endTime: string) => {
+  const saveTimes = async (startTime: string, endTime: string, nextEndDate: string) => {
     if (!timesEditable || !start || !bayId) return false
-    const next = scheduleFromLocalTimes(start, startTime, endTime, DEFAULT_TIME_ZONE)
+    const next = scheduleFromLocalTimes(start, startTime, endTime, DEFAULT_TIME_ZONE, nextEndDate)
     if (!next) return false
     try {
       await updateOrder.mutateAsync({
@@ -54,7 +60,10 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
       })
       return true
     } catch (error: unknown) {
-      toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+      toast.error(
+        bayOccupiedMessage(error, t, DEFAULT_TIME_ZONE) ??
+          getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
+      )
       return false
     }
   }
@@ -78,6 +87,10 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
     times: {
       canEdit: timesEditable,
       endOnly,
+      startDate: dates.startDate,
+      endDate: dates.openEndDate,
+      currentEndDate: dates.endDate,
+      endDateOptions: dates.endDateOptions,
       start: formatTimeInZone(start, DEFAULT_TIME_ZONE) ?? '',
       end: formatTimeInZone(end, DEFAULT_TIME_ZONE) ?? '',
       pending: updateOrder.isPending,

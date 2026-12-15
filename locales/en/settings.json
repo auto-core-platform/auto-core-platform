@@ -365,6 +365,8 @@
       "updateFailed": "Failed to save location"
     },
     "series": {
+      "preview": "Codes: {{codes}}",
+      "backToPicking": "Back to picking",
       "toggle": "Create as series",
       "from": "From",
       "to": "To",
@@ -827,7 +829,7 @@
       "targetId": "Target ID: {{id}}",
       "occurredAt": "Occurred At",
       "actorType": "Actor Type",
-      "actorEmail": "Actor Email",
+      "actorName": "Actor",
       "actorRole": "Actor Role",
       "requestId": "Request ID",
       "sourceIp": "Source / IP",
@@ -1051,6 +1053,10 @@
       "saved": "Workshop hours saved",
       "saveFailed": "Failed to save workshop hours",
       "importSuccess": "Imported {{imported}} public holidays ({{skipped}} skipped)",
+      "leavesRecalculated_one": "{{count}} leave booking recalculated, {{hours}} h given back",
+      "leavesRecalculated_other": "{{count}} leave bookings recalculated, {{hours}} h given back",
+      "leavesRecalculatedCount_one": "{{count}} leave booking recalculated",
+      "leavesRecalculatedCount_other": "{{count}} leave bookings recalculated",
       "importFailed": "Failed to import public holidays",
       "holidayDeleted": "Holiday deleted",
       "holidayDeleteFailed": "Failed to delete holiday",
@@ -2714,7 +2720,11 @@
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
     "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
     "disableConfirm": "Turn off and cancel",
-    "disableConfirmPlain": "Turn off"
+    "disableConfirmPlain": "Turn off",
+    "turnedOn": "Online booking turned on.",
+    "turnedOff": "Online booking turned off.",
+    "turnedOffCancelled_one": "Online booking turned off. {{count}} request cancelled.",
+    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled."
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",

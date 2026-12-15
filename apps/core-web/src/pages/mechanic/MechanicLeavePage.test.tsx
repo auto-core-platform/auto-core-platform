@@ -89,6 +89,25 @@ describe('MechanicLeavePage', () => {
     expect(findSmallTouchTargets(document.body)).toEqual([])
   })
 
+  it('AUT-2391: converts the remaining minutes with the own 510-minute workday, like the office view', async () => {
+    apiMocks.useHrMe.mockReturnValue(
+      query({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, remainingLeaveMinutes: 9960, averageWorkdayMinutes: 510, timezone: TIMEZONE }),
+    )
+    apiMocks.useMyLeave.mockImplementation((year: number) => query({ year, remainingMinutes: year === CURRENT_YEAR ? 9960 : 12000, bookings: [] }))
+    renderPage()
+    expect(await screen.findByText(`Rest ${CURRENT_YEAR}: ≈ 19,5 Tage`)).toBeVisible()
+    expect(screen.getByText(`Rest ${CURRENT_YEAR + 1}: ≈ 23,5 Tage`)).toBeVisible()
+  })
+
+  it('AUT-2391: shows minutes instead of estimated days while the own workday is unknown', async () => {
+    apiMocks.useHrMe.mockReturnValue(
+      query({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, remainingLeaveMinutes: 9960, averageWorkdayMinutes: 0, timezone: TIMEZONE }),
+    )
+    renderPage()
+    expect(await screen.findAllByText(/Rest \d{4}: 12000 Min/)).toHaveLength(2)
+    expect(screen.queryByText(/Tage/)).toBeNull()
+  })
+
   it('opens the booking sheet from the book button', async () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Urlaub eintragen' }))

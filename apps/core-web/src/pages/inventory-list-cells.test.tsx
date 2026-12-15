@@ -72,4 +72,22 @@ describe('Location cells (AUT-1470)', () => {
     expect(texts[0]).toBe(texts[1])
     expect(texts[0]).toBe(deInventory.partsList.notAvailable)
   })
+
+  it('AUT-2292: WHEN a bin holds stock THEN the cell shows "Code — Name", its quantity and "+N" for further bins', () => {
+    const row = {
+      ...item(32),
+      warehouse_location: 'WH-VIE-01-A01 — Regal A',
+      warehouse_location_quantity: 6,
+      warehouse_location_more: 1,
+    }
+    const { container } = render(<InventoryLocationCell item={row} />)
+    expect(container.textContent).toContain('WH-VIE-01-A01 — Regal A +1')
+    expect(container.textContent).toContain('6')
+  })
+
+  it('AUT-2292: WHEN only one bin holds stock THEN no "+N" is shown', () => {
+    const row = { ...item(6), warehouse_location: 'WH-VIE-01-A01 — Regal A', warehouse_location_quantity: 6, warehouse_location_more: 0 }
+    const { container } = render(<InventoryLocationCell item={row} />)
+    expect(container.textContent).not.toContain('+')
+  })
 })

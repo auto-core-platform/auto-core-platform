@@ -80,7 +80,7 @@ export type VendorBankChange = {
 type AuditRow = {
   before: unknown;
   after: unknown;
-  actor_email: string | null;
+  actor_user_id: string | null;
   occurred_at: Date;
 };
 
@@ -93,7 +93,10 @@ function readString(snapshot: unknown, key: string): string | null {
 const MASKERS = { iban: maskIban, bic: maskBic } as const;
 
 /** One entry per changed bank field of the audited vendor updates. Values are masked. */
-export function toVendorBankChanges(rows: AuditRow[]): VendorBankChange[] {
+export function toVendorBankChanges(
+  rows: AuditRow[],
+  emailByUid: ReadonlyMap<string, string> = new Map(),
+): VendorBankChange[] {
   const changes: VendorBankChange[] = [];
   for (const row of rows) {
     for (const field of ['iban', 'bic'] as const) {
@@ -105,7 +108,8 @@ export function toVendorBankChanges(rows: AuditRow[]): VendorBankChange[] {
         field,
         oldValue: before === null ? null : mask(before),
         newValue: after === null ? null : mask(after),
-        actorEmail: row.actor_email,
+        actorEmail:
+          (row.actor_user_id && emailByUid.get(row.actor_user_id)) || null,
         occurredAt: row.occurred_at,
       });
     }

@@ -130,3 +130,65 @@ describe('transformInventoryListItem warehouse location (AUT-1470)', () => {
     expect(transformInventoryListItem(row(), atp, 's1').warehouse_location).toBeNull();
   });
 });
+
+describe('transformInventoryListItem primary bin (AUT-2292)', () => {
+  const stock = (id: string, onHand: string, reserved: string) => ({
+    id,
+    location_id: id,
+    quantity_on_hand: new Prisma.Decimal(onHand),
+    quantity_reserved: new Prisma.Decimal(reserved),
+    location: {
+      code: `C-${id}`,
+      name: 'Standardplatz',
+      site_id: 's1',
+      type: 'bin',
+    },
+  });
+
+  it('shows "Code — Name" of the fullest bin plus the count of further bins', () => {
+    const out = transformInventoryListItem(
+      row({
+        stocks: [
+          stock('a', '1', '0'),
+          stock('b', '15', '2'),
+          stock('c', '9', '9'),
+        ],
+      }),
+      atp,
+      's1',
+    );
+    expect(out.warehouse_location).toBe('C-b — Standardplatz');
+    expect(out.warehouse_location_quantity).toBe(13);
+    expect(out.warehouse_location_more).toBe(1);
+  });
+
+  it('shows no "+N" with a single bin', () => {
+    const out = transformInventoryListItem(
+      row({ stocks: [stock('a', '4', '0')] }),
+      atp,
+      's1',
+    );
+    expect(out.warehouse_location_more).toBe(0);
+  });
+
+  it('uses only bins of the filtered warehouse and its quantity', () => {
+    const out = transformInventoryListItem(
+      row({ stocks: [stock('tire', '26', '0'), stock('vie', '6', '0')] }),
+      atp,
+      's1',
+      new Set(['vie']),
+    );
+    expect(out.warehouse_location).toBe('C-vie — Standardplatz');
+    expect(out.warehouse_location_quantity).toBe(6);
+    expect(out.warehouse_location_more).toBe(0);
+  });
+
+  it('falls back to the lowest bin id when nothing is available', () => {
+    const out = transformInventoryListItem(
+      row({ stocks: [stock('b', '2', '2'), stock('a', '0', '0')] }),
+      atp,
+      's1',
+    );
+    expect(out.warehouse_location).toBe('C-a — Standardplatz');
+  });
+});

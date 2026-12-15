@@ -35,6 +35,8 @@ import {
   useFormatMoneyWithTaxBasis,
   useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
+import { SwitchSiteButton } from './ApprovalsTab.switchSite'
+import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
 
@@ -355,6 +357,13 @@ function ProposalActions({
         </Button>
       )}
       {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
+      {isHumanOnly || !isOtherSiteProposal(proposal) ? null : (
+        <SwitchSiteButton
+          siteId={proposal.workshop_order_summary?.site_id}
+          siteName={proposal.workshop_order_summary?.site_name}
+          proposalId={proposal.id}
+        />
+      )}
       <Button
         type="button"
         variant="outline"
@@ -572,7 +581,7 @@ function ProposalDetailsPanel({
           </ul>
         </div>
       ) : null}
-      {proposal.preview_json ? (
+      {proposal.preview_json && !isMechanicFindingAction(proposal.action_type) ? (
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
             {t('approvals.previewDiff')}:
@@ -580,12 +589,14 @@ function ProposalDetailsPanel({
           <pre>{JSON.stringify(proposal.preview_json, null, 2)}</pre>
         </div>
       ) : null}
-      <div>
-        <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
-          {t('approvals.payloadJson')}:
+      {!isMechanicFindingAction(proposal.action_type) && (
+        <div>
+          <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+            {t('approvals.payloadJson')}:
+          </div>
+          <pre>{JSON.stringify(proposal.payload_json, null, 2)}</pre>
         </div>
-        <pre>{JSON.stringify(proposal.payload_json, null, 2)}</pre>
-      </div>
+      )}
     </div>
   )
 }
@@ -710,6 +721,8 @@ export function ProposalCard({
       )}
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
+
+      {isMechanicFindingAction(proposal.action_type) && <MechanicFindingEvidence proposal={proposal} />}
 
       {isWorkshopOrderLine && !compactLine && (
         <ProposedLinesTable proposal={proposal} payload={payload} />

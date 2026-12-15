@@ -298,6 +298,8 @@
       "punchError": "Failed to punch attendance clock",
       "runningSection": "Running now",
       "runningSince": "Running since {{time}}",
+      "resume": "Resume",
+      "resumeFailed": "Resume failed",
       "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
@@ -373,7 +375,8 @@
         "resume": "Resume",
         "pause": "Pause",
         "complete": "Complete",
-        "completeBlocked": "Parts must be issued first"
+        "completeBlocked": "Parts must be issued first",
+        "completeBlockedStaged": "Tap “Parts received” first"
       },
       "vehicle": {
         "title": "Vehicle",
@@ -396,6 +399,10 @@
         "tote": "Tote {{code}}",
         "receive": "Parts received",
         "receiveAria": "Parts received: {{description}}",
+        "receiveAll": "Receive all parts ({{count}})",
+        "receiveAllToast": {
+          "success": "All parts booked as issued."
+        },
         "receiveToast": {
           "success": "Parts booked as issued.",
           "failed": "Could not issue the parts."
@@ -489,6 +496,7 @@
           "taskPauseFailed": "Failed to pause task",
           "taskCompleted": "Task marked as complete",
           "taskCompleteFailed": "Failed to complete task",
+          "estimateNotApproved": "Estimate not approved yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
           "taskAlreadyInProgress": "This task is already being worked on. Please refresh."
@@ -497,6 +505,7 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Enter a part or description.",
+          "descriptionTooLong": "Description is too long (max. 500 characters).",
           "quantityMin": "Quantity must be at least 0.01.",
           "quantityMax": "Quantity too large (max. {{max}}).",
           "quantityDecimals": "Quantity: max. 3 decimal places."
@@ -590,6 +599,7 @@
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
       "AUTO_SHIFT_CLOSE": "shift end",
+      "ATTENDANCE_PUNCH": "clocked out",
       "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
       "OTHER": "other"
     },
@@ -657,7 +667,10 @@
       "filterAffected": "Affected only",
       "filterAll": "Show all",
       "awayRegion": "Absences",
+      "dayOf": "Day {{index}}/{{count}}",
       "conflict": "Outside hours",
+      "conflictClosed": "Closed",
+      "conflictHoliday": "Holiday: {{name}}",
       "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
@@ -675,6 +688,7 @@
       "today": "Today",
       "jumpToDate": "Jump to date",
       "createOrder": "+ Workshop Order",
+      "loadError": "Planner could not be loaded",
       "noBaysTitle": "No bays configured",
       "noBaysDescription": "Add bays in Settings to start scheduling workshop orders.",
       "goToSettings": "Go to Settings",
@@ -785,7 +799,8 @@
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
-      "untilClose": "Until closing"
+      "untilClose": "Until closing",
+      "plusDay": "+1 day"
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1159,7 +1174,8 @@
       "invalid": "End must be after start",
       "reasonFormat": "Enter the time as HH:mm",
       "reasonLater": "End must be later than before",
-      "endOnly": "Running order: only the end can be extended"
+      "endOnly": "Running order: only the end can be extended",
+      "endDate": "End date"
     },
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
@@ -1534,11 +1550,9 @@
     },
     "fitmentModal": {
       "title": "Fitment catalog search",
-      "description": "Catalog search for this vehicle",
       "searchOtherSource": "Search other source",
       "identityStale": "Vehicle identity missing or stale.",
       "reResolve": "Re-resolve now",
-      "footer": "Task {{taskId}} · Vehicle {{vehicleId}} · No add-to-order in M1",
       "searchAftermarket": "Search aftermarket",
       "assemblyGroups": "Assembly groups",
       "loadingGroups": "Loading groups...",
@@ -1619,7 +1633,8 @@
   },
   "checkoutSummary": {
     "title": "Draft invoice",
-    "hint": "Grouped by task. Task-level discount (%) cascades to every nested line.",
+    "infoLabel": "Invoice draft hint",
+    "infoText": "Grouped by task. Task-level discount (%) cascades to every nested line.",
     "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",
@@ -2159,6 +2174,7 @@
     "internalNotes": "Internal notes",
     "internalNotesPlaceholder": "Notes visible to service advisors and mechanics...",
     "internalNotesEmpty": "Add internal notes",
+    "internalNotesNone": "No internal notes",
     "internalNotesAria": "Workshop internal notes",
     "markComplete": "Mark task \"{{title}}\" complete",
     "markIncomplete": "Mark task \"{{title}}\" incomplete",
@@ -2310,7 +2326,6 @@
     "netTotal": "Net total",
     "grossTotal": "Gross total",
     "title": "Checkout",
-    "description": "Review discounts and issue the invoice without leaving this job.",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
@@ -2390,7 +2405,8 @@
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
       "fuel": "Enter the fuel level (%)",
-      "override": "Customer block: enter a reason"
+      "override": "Customer block: enter a reason",
+      "creating": "Creating…"
     },
     "notesPlaceholder": "Issue notes...",
     "internalNote": "Internal note (optional)",
@@ -2433,6 +2449,10 @@
     },
     "blocked": {
       "customerFields": "Required fields missing: {{fields}}"
+    },
+    "retryCreate": "Try again",
+    "errors": {
+      "fuelLevel": "Fuel level max. 100 %"
     }
   },
   "registrationIntake": {
@@ -2562,7 +2582,6 @@
     "damageEmpty": "No damage marked yet.",
     "sketch": {
       "aria": "Vehicle sketch — select an area to mark damage",
-      "hint": "Tap a vehicle area on the sketch or choose from the list.",
       "hasMarker": "damage marked"
     },
     "save": {
@@ -2646,7 +2665,6 @@
       "condition": {
         "nav": "2 · Condition",
         "photosTitle": "Photos",
-        "photosHint": "Capture damage. Photos can be linked to a marker.",
         "damageTitle": "Mark damage"
       },
       "review": {
@@ -2704,12 +2722,12 @@
       "signatureTitle": "Customer signature",
       "signatureSimpleEsignNotice": "Simple electronic signature for evidence only — not a qualified electronic signature (QES).",
       "signatureAcknowledgementLabel": "I confirm the vehicle condition and handed-over items documented above were recorded together. This is not approval of repairs or a cost estimate.",
+      "signatureLegalInfoAria": "Signature notice",
       "signatureAcknowledgementAria": "Acknowledgement checkbox",
       "signedByName": "Signer name",
       "signatureDrawLabel": "Draw signature",
       "signatureClear": "Clear signature",
       "signatureCanvasAria": "Signature drawing area",
-      "signatureCanvasHint": "Sign with finger or stylus in the box above.",
       "signatureImageAlt": "Captured signature",
       "completedAt": "Completed on {{date}}"
     },
@@ -3188,12 +3206,13 @@
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
-    "submit": "Create",
+    "submit": "Create order with estimate",
+    "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
     "cancel": "Cancel",
     "defaultTaskTitle": "Estimate",
-    "created": "Estimate created",
-    "reused": "Opened existing order",
+    "created": "Estimate {{number}} created",
+    "reused": "Estimate {{number}} created in order {{order}}",
     "failed": "Could not create the estimate."
   },
   "orderLoaner": {

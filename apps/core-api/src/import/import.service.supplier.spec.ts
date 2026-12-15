@@ -8,7 +8,6 @@ import {
 } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
-  ACTOR_EMAIL,
   JOB_ID,
   TENANT_ID,
   arrangeApply,
@@ -826,7 +825,6 @@ describe('ImportService supplier price list (characterization)', () => {
           entity_id: JOB_ID,
           action: AuditLogAction.UPDATE,
           actor_user_id: 'user-db-id',
-          actor_email: ACTOR_EMAIL,
           actor_role: 'ADMIN',
           actor_type: AuditActorType.USER,
           source: 'import',

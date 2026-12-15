@@ -20,7 +20,7 @@ for (const width of [375, 1280]) {
     await openMockedKpiReport(page, { ...report, meta })
 
     const notice = page.getByTestId('kpi-unassigned-mechanics')
-    await expect(notice).toContainText('2 Mechaniker ohne Standort im Arbeitszeitmodell: Lukas Hofer, Anna Berger.')
+    await expect(notice).toContainText('2 Mechaniker ohne Standort: Lukas Hofer, Anna Berger')
     await expect(notice).not.toContainText('Europe/Vienna')
     const link = notice.getByRole('link', { name: /Arbeitszeit zuordnen/ })
     await expect(link).toHaveAttribute('href', '/hr/employees')

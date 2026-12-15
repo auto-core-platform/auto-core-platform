@@ -10,7 +10,8 @@ import { LaborPauseReason } from '@prisma/client';
 
 /**
  * Allowed pause reasons for the Pause endpoint.
- * AUTO_SHIFT_CLOSE is reserved for the nightly scheduler and is excluded here.
+ * AUTO_SHIFT_CLOSE (nightly scheduler) and ATTENDANCE_PUNCH (set by the
+ * attendance punch) are reserved and excluded here.
  */
 const PAUSE_REASONS = [
   LaborPauseReason.WAITING_PARTS,

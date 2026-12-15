@@ -76,6 +76,17 @@ export type SettlementPaymentSummary = {
   fiscalReceipts: FiscalReceiptSummary[]
 }
 
+/** One bank allocation of the payment history; only date, amount and internal reference (no payer data). */
+export type BankPaymentHistoryItem = {
+  id: string
+  method: string
+  status: 'SETTLED' | 'REVERSED' | string
+  amount: string
+  currency: string
+  bookingDate: string | null
+  reference: string | null
+}
+
 export type SettlementResponse = {
   invoiceId: string
   invoiceStatus: string
@@ -84,6 +95,7 @@ export type SettlementResponse = {
   /** Gross minus finalized credit notes minus settled payments; set on GET only. */
   outstanding?: string
   payment: SettlementPaymentSummary | null
+  bankPayments?: BankPaymentHistoryItem[]
 }
 
 export const invoiceSettlementKeys = {

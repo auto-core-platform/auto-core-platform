@@ -104,6 +104,8 @@
         "description": "Description",
         "qty": "Qty",
         "remaining": "Remaining",
+        "remainingHint": "Quantity still available to credit",
+        "remainingHintLabel": "About Remaining",
         "unitPrice": "Unit Price",
         "discount": "Discount",
         "tax": "Tax",
@@ -152,6 +154,7 @@
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
       "supplyRangeInvalid": "End before start",
+      "dueBeforeInvoiceDate": "Due date not before invoice date",
       "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
@@ -162,6 +165,11 @@
       "internalNotesAria": "Internal note on the invoice",
       "internalNotesSaved": "Internal note saved",
       "internalNotesFailed": "Internal note was not saved",
+      "customerNote": "Remark on the invoice",
+      "customerNoteEmpty": "Add remark",
+      "customerNoteAria": "Remark on the invoice (visible to the customer)",
+      "customerNoteSaved": "Remark saved",
+      "customerNoteFailed": "Remark was not saved",
       "noteConflict": "Conflict: {{note}}",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
@@ -175,7 +183,8 @@
         "totalNegative": "Total below 0 – use a credit note",
         "date": "Invoice date is missing",
         "dueDate": "Due date is missing",
-        "supplyRange": "Supply period: end is before start"
+        "supplyRange": "Supply period: end is before start",
+        "dueBeforeDate": "Due date before invoice date"
       }
     }
   },

@@ -1462,6 +1462,15 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
       quantity_available: 4,
       default_location: 'A-01',
     })
+    const noDefault = createMockInventoryItem({
+      id: 'part-nodef',
+      sku: 'OF-1007-MAH',
+      name: 'Oil Filter Mahle',
+      price: 67,
+      quantity_available: 15,
+      default_location: null,
+      warehouse_location: 'Regal A, Fach 01',
+    })
     const outOfStock = createMockInventoryItem({
       id: 'part-out',
       sku: 'OIL-1004',
@@ -1478,7 +1487,7 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
-      route.fulfill({ json: createMockListResponse([inStock, outOfStock]) }),
+      route.fulfill({ json: createMockListResponse([inStock, noDefault, outOfStock]) }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
       await route.fulfill({ json: createMockListResponse([]) })
@@ -1490,6 +1499,7 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     const outOfStockOption = page.getByRole('option', { name: /OIL-1004/ })
     await expect(inStockOption).toContainText('verfügbar 4')
     await expect(inStockOption).toContainText('Lagerplatz A-01')
+    await expect(page.getByRole('option', { name: /OF-1007-MAH/ })).toContainText('Lagerplatz Regal A, Fach 01')
     await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)
     expect((await inStockOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     const popover = await page.locator('[data-radix-popper-content-wrapper] > *').first().boundingBox()

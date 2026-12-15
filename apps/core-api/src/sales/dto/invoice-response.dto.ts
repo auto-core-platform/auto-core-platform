@@ -6,6 +6,10 @@ import {
   InvoiceTaxMode,
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
+import {
+  INVOICE_PAYMENT_STATES,
+  type InvoicePaymentState,
+} from '../../finance/receivables/invoice-balance.js';
 import { CustomerVehicleReferenceDto } from './customer-vehicle-reference.dto.js';
 
 export class InvoiceItemResponseDto {
@@ -208,6 +212,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).',
   })
   customer_credit_amount?: string;
+
+  @ApiPropertyOptional({
+    enum: INVOICE_PAYMENT_STATES,
+    enumName: 'InvoicePaymentState',
+    description:
+      'Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).',
+  })
+  payment_state?: InvoicePaymentState;
 
   @ApiPropertyOptional({
     type: String,

@@ -1,5 +1,6 @@
 import type { components } from '@/api/generated/openapi'
 import { formatTimeInZone } from '@/lib/format'
+import { bookingDayPart } from './planner-multiday'
 import {
   formatLocalDate,
   isoWeekdayFromDate,
@@ -175,19 +176,29 @@ export function outsideOpeningHours(
   return { isClosed: hours.isClosed, openTime: hours.openTime, closeTime: hours.closeTime }
 }
 
+export type HoursConflict = { kind: 'CLOSED' | 'OUTSIDE_HOURS'; holidayName?: string }
+
 /**
  * A booked appointment that now sits on a closed day or outside the opening window
  * (AUT-2137). Past appointments and floor occupancy are not conflicts.
  */
-export function isBookingInHoursConflict(
+export function bookingHoursConflict(
   booking: { occupancyKind: string; scheduledStartAt: string; scheduledEndAt: string },
   hours: EffectiveHours,
   timezone: string,
   date: string,
   now: Date,
-): boolean {
-  if (booking.occupancyKind !== 'BOOKING') return false
+): HoursConflict | null {
+  if (booking.occupancyKind !== 'BOOKING') return null
   const end = new Date(booking.scheduledEndAt)
-  if (end <= now) return false
-  return isOutsideEffectiveHours(new Date(booking.scheduledStartAt), end, hours, timezone, date)
+  if (end <= now) return null
+  const part = bookingDayPart(booking, date, timezone)
+  // Multi-day: each day is checked on its own part; middle days are whole days and never conflict (AUT-2411).
+  if (part && !part.startsToday && !part.endsToday) return null
+  const window = hours.openTime && hours.closeTime ? buildDayWindow(hours, timezone, date) : null
+  const start = part && !part.startsToday && window ? window.start : new Date(booking.scheduledStartAt)
+  const partEnd = part && !part.endsToday && window ? window.end : end
+  if (!isOutsideEffectiveHours(start, partEnd, hours, timezone, date)) return null
+  // Same kinds as the settings impact check: a closed day reads "Closed", not "Outside hours".
+  return hours.isClosed ? { kind: 'CLOSED', holidayName: hours.holidayName } : { kind: 'OUTSIDE_HOURS' }
 }

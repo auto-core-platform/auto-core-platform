@@ -164,7 +164,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
       const row = page.getByRole('row', { name: /BRK-0001/ })
       expect((await row.boundingBox())!.height).toBeLessThan(60)
       // Mechanic names in the notice are not shown HTML-escaped.
-      await expect(page.getByText(/ohne Standort im Arbeitszeitmodell: O'Brien & Söhne/)).toBeVisible()
+      await expect(page.getByText(/ohne Standort: O'Brien & Söhne/)).toBeVisible()
       const content = page.getByRole('heading', { level: 1 }).locator('xpath=ancestor::div[contains(@class,"space-y-6")][1]')
       expect(await controlsShorterThan44(content), 'controls under 44px').toEqual([])
       await expectNoPageScroll(page)

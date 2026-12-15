@@ -75,6 +75,8 @@
       "title": "Employee Details",
       "hireDate": "Hire date",
       "leaveAllowance": "Leave allowance",
+      "entitlementStarts": "Entitlement starts on {{date}}",
+      "entitlementProrated": "Pro rata {{year}}: {{months}} of 12 months (from {{date}}) = {{amount}}",
       "remaining": "Remaining",
       "login": "Login",
       "allowanceDays": "Leave allowance (days)",
@@ -140,6 +142,7 @@
       "placeholder": "Select account",
       "none": "No account",
       "linked": "Linked",
+      "linkedTo": "linked to {{name}}",
       "loadFailed": "Could not load accounts.",
       "empty": "No active team members. Invite someone first.",
       "mechanicWithoutAccount": "No account: no queue, no clocking in.",
@@ -335,6 +338,8 @@
     "PAUSE": "Pause from {{time}}",
     "DOCTOR": "Doctor from {{time}}",
     "CLOCK_OUT": "Clocked out at {{time}}",
+    "withPausedTasks_one": "{{message}} · task {{title}} paused",
+    "withPausedTasks_other": "{{message}} · {{count}} tasks paused",
     "forEmployee": "{{name}}: {{message}}"
   },
   "leave": {
@@ -448,7 +453,18 @@
       "type": "Type",
       "typeNoDeduction": "Does not reduce leave."
     },
+    "dayPart": {
+      "label": "Part of day",
+      "FULL": "Full day",
+      "MORNING": "Morning",
+      "AFTERNOON": "Afternoon",
+      "short": {
+        "MORNING": "AM",
+        "AFTERNOON": "PM"
+      }
+    },
     "preview": {
+      "halfDay": "Half day",
       "unavailable": "Preview unavailable",
       "noWorkdays": "No workdays in range",
       "insufficient": "Not enough leave left",

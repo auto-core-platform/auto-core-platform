@@ -24,7 +24,7 @@ export function listingPrice(raw: unknown): number | null {
   return Number.isFinite(value) ? value : null
 }
 
-export function stockMargin(price: number | null | undefined, costBasis: string | number): number | null {
+export function stockMargin(price: number | null | undefined, costBasis: string | number | undefined): number | null {
   if (price == null) return null
   const cost = Number(costBasis)
   return Number.isFinite(cost) ? price - cost : null
@@ -82,10 +82,10 @@ function PriceValue({ vehicleId, price, eligible, isError, isLoading }: {
   const { t } = useTranslation('vehicleStock')
   if (price != null) return <>{formatCurrency(price)}</>
   if (isError) return <>{t('stockDetail.listingLoadFailed')}</>
-  if (!eligible) return <>–</>
+  if (!eligible || isLoading) return <>–</>
   return (
     <Link to={`/vehicle-stock/${vehicleId}/listing`} className={LINK_CLASS}>
-      {isLoading ? '…' : t('stockDetail.setPrice')}
+      {t('stockDetail.setPrice')}
     </Link>
   )
 }
@@ -119,12 +119,16 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
             t('stockDetail.noReceivedAt')
           )}
         </Figure>
-        <Figure label={t('stockDetail.costBasis')} testId="stock-figure-cost">
-          {formatCurrency(vehicle.cost_basis)}
-        </Figure>
-        <Figure label={t('stockDetail.margin')} testId="stock-figure-margin">
-          {margin != null ? formatCurrency(margin) : '–'}
-        </Figure>
+        {vehicle.cost_basis != null && (
+          <>
+            <Figure label={t('stockDetail.costBasis')} testId="stock-figure-cost">
+              {formatCurrency(vehicle.cost_basis)}
+            </Figure>
+            <Figure label={t('stockDetail.margin')} testId="stock-figure-margin">
+              {margin != null ? formatCurrency(margin) : '–'}
+            </Figure>
+          </>
+        )}
         <Figure label={t('stockDetail.location')} testId="stock-figure-location">
           {vehicle.location?.name ?? t('stockDetail.noLocation')}
         </Figure>

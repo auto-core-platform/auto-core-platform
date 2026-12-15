@@ -22,6 +22,14 @@ export const CANONICAL_EN_MESSAGES = {
     "No working days in this period.",
   LEAVE_NO_WORK_SCHEDULE:
     "No work schedule for {{date}}. Add one or set the hire date.",
+  INVOICE_DUE_DATE_INVALID:
+    "Due date is not a valid date.",
+  INVOICE_DUE_BEFORE_INVOICE_DATE:
+    "Due date is before the invoice date.",
+  INVOICE_SUPPLY_DATE_INVALID:
+    "Supply date is not a valid date.",
+  INVOICE_SUPPLY_PERIOD_INVALID:
+    "Supply period is invalid.",
   LEAVE_CANCELLED_NOT_EDITABLE:
     "Cancelled leave cannot be edited.",
   LEAVE_START_IN_PAST:
@@ -35,7 +43,13 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
+  INVENTORY_MUTATION_FORBIDDEN: "You do not have permission for this.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
+  CATALOG_ITEM_VALIDATION_FAILED: "Some fields are invalid.",
+  CATALOG_ITEM_SKU_BLANK: "The part number is required.",
+  CATALOG_ITEM_SKU_TOO_LONG: "The part number is too long (max. 64 characters).",
+  CATALOG_ITEM_NAME_BLANK: "The name is required.",
+  CATALOG_ITEM_NAME_TOO_LONG: "The name is too long (max. 200 characters).",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
@@ -368,6 +382,14 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with the same details already exists. Check duplicate rows and existing vehicle data.',
   IMPORT_OWNER_CONTACT_CONFLICT:
     'The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.',
+  IMPORT_SKU_TOO_LONG:
+    "The part number is too long (max. 64 characters). Please shorten it in this row.",
+  IMPORT_PART_NAME_TOO_LONG:
+    "The name is too long (max. 200 characters). Please shorten it in this row.",
+  IMPORT_SUPPLIER_ARTICLE_NO_TOO_LONG:
+    "The supplier article number is too long (max. 64 characters). Please shorten it in this row.",
+  IMPORT_DESCRIPTION_TOO_LONG:
+    "The description is too long (max. 200 characters). Please shorten it in this row.",
   IMPORT_PART_NAME_REQUIRED:
     'The item name is missing. Enter a name for this row.',
   IMPORT_POSSIBLE_DUPLICATE:
@@ -604,6 +626,9 @@ export const CANONICAL_EN_MESSAGES = {
   INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
+  STOCK_ADJUST_BOTH_GIVEN: 'Send either quantity or counted quantity, not both.',
+  STOCK_ADJUST_QUANTITY_REQUIRED: 'Send quantity or counted quantity.',
+  STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED: 'Send the expected stock with the counted quantity.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:

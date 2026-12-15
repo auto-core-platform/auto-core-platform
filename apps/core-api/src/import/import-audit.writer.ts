@@ -1,6 +1,10 @@
 import { AuditActorType, AuditLogAction, Prisma } from '@prisma/client';
 import type { ImportJobStatus } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import {
+  applyAuditFieldPolicy,
+  applyAuditFieldPolicyToDiff,
+} from '../audit/audit-field-policy.js';
 import { buildImportAuditDiff } from './import-audit.util.js';
 import { IMPORT_SOURCE } from './import.constants.js';
 import type { ImportJobTotals } from './import.types.js';
@@ -21,7 +25,12 @@ export class ImportAuditWriter {
     after: unknown,
   ): Promise<void> {
     const authUser = this.tenantContext.getAuthenticatedUser();
-    const diff = buildImportAuditDiff(before, after);
+    const diff = applyAuditFieldPolicyToDiff(
+      entityType,
+      buildImportAuditDiff(before, after),
+    );
+    const safeBefore = applyAuditFieldPolicy(entityType, before);
+    const safeAfter = applyAuditFieldPolicy(entityType, after);
     await tx.auditLog.create({
       data: {
         tenant_id: tenantId,
@@ -29,14 +38,15 @@ export class ImportAuditWriter {
         entity_id: entityId,
         action,
         actor_user_id: actorUserId,
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,
-        before: before ? (before as Prisma.InputJsonValue) : Prisma.JsonNull,
+        before: safeBefore
+          ? (safeBefore as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
         after: {
-          ...(after && typeof after === 'object'
-            ? (after as Record<string, unknown>)
+          ...(safeAfter && typeof safeAfter === 'object'
+            ? (safeAfter as Record<string, unknown>)
             : {}),
           importJobId,
         },
@@ -62,7 +72,6 @@ export class ImportAuditWriter {
         action:
           event === 'created' ? AuditLogAction.CREATE : AuditLogAction.UPDATE,
         actor_user_id: actorUserId,
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,
@@ -95,7 +104,6 @@ export class ImportAuditWriter {
         entity_id: jobId,
         action: AuditLogAction.UPDATE,
         actor_user_id: actorUserId,
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,

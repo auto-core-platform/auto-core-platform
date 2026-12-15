@@ -16,6 +16,7 @@ type OrderSummary = {
   vehicle_registration: string
   vehicle_description: string
   site_name: string
+  site_id: string
   in_active_site: boolean
   is_locked?: boolean
 }
@@ -28,6 +29,7 @@ export const DEFAULT_ORDER: OrderSummary = {
   vehicle_registration: 'G-12345AB',
   vehicle_description: '2018 VW Golf VII',
   site_name: 'Wien',
+  site_id: 'site-wien',
   in_active_site: true,
   is_locked: false,
 }
@@ -76,17 +78,18 @@ export function watchErrors(page: Page): string[] {
   return errors
 }
 
-export async function openSupervision(page: Page, proposals: ProposalFixture[]) {
+export async function openSupervision(page: Page, proposals: ProposalFixture[] | (() => ProposalFixture[]), sites: unknown[] = []) {
+  const current = () => (typeof proposals === 'function' ? proposals() : proposals)
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json(sites)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) =>
     route.fulfill(
       json({
-        data: proposals.map((item) => ({ kind: 'PENDING_APPROVAL', entity_id: item.id, site_id: 'site-graz', reason: 'AGENT_PROPOSAL_PENDING', created_at: item.created_at, due_at: null, record_link: '/agent/supervision', allowed_action: 'APPROVE_REJECT' })),
+        data: current().map((item) => ({ kind: 'PENDING_APPROVAL', entity_id: item.id, site_id: 'site-graz', reason: 'AGENT_PROPOSAL_PENDING', created_at: item.created_at, due_at: null, record_link: '/agent/supervision', allowed_action: 'APPROVE_REJECT' })),
         next_cursor: null,
       }),
     ),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals'), (route) => route.fulfill(json({ data: proposals })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals'), (route) => route.fulfill(json({ data: current() })))
   await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
 }

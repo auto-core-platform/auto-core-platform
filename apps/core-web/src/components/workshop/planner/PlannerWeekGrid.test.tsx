@@ -139,7 +139,7 @@ describe('PlannerWeekGrid', () => {
     expect({
       conflict: closedCard.dataset.conflict,
       label: within(closedCard).queryByTestId('planner-booking-conflict')?.textContent,
-    }).toEqual({ conflict: 'true', label: deWorkshop.planner.grid.conflict })
+    }).toEqual({ conflict: 'true', label: 'Feiertag: Betriebsversammlung' })
 
     rerender(
       <MemoryRouter>

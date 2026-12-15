@@ -9,14 +9,14 @@ const MECHANIC_ID = '11111111-1111-4111-8111-111111111111'
 const USER_ID = '22222222-2222-4222-8222-222222222222'
 const TAKEN_USER_ID = '33333333-3333-4333-8333-333333333333'
 
-const member = (userId: string, firstName: string, lastName: string, email: string) => ({
+const member = (userId: string, firstName: string, lastName: string, email: string, role = 'TECH') => ({
   id: `m-${userId}`,
   tenantId: 'test-tenant',
   userId,
   email,
   firstName,
   lastName,
-  role: 'TECH',
+  role,
   isActive: true,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -42,6 +42,7 @@ const baseEmployee = {
 type Options = {
   employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }
   members?: unknown[]
+  otherEmployees?: unknown[]
   membersStatus?: number
   patchStatus?: number
   patchBody?: unknown
@@ -145,6 +146,36 @@ test.describe('Employee login account (AUT-1391)', () => {
       await expect(page.getByTestId('employee-account-field')).toContainText('tablet-mechanic@auto.core.at')
       await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
       await testInfo.attach(`account-email-in-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems, 'console/network errors').toEqual([])
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2286 picker shows role, disables accounts linked to another employee (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockEmployees(page, {
+        members: [
+          member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
+          member('44444444-4444-4444-8444-444444444444', 'Anna', 'Admin', 'anna.admin@example.com', 'ADMIN'),
+          member(USER_ID, 'Tom', 'Tech', 'tom.tech@example.com'),
+        ],
+        otherEmployees: [{ ...baseEmployee, id: '55555555-5555-4555-8555-555555555555', name: 'Lukas Hofer', userId: TAKEN_USER_ID }],
+      })
+      await openDetail(page, width)
+      await page.getByLabel('Benutzerkonto').click()
+
+      const options = page.getByRole('option')
+      await expect(options.nth(1)).toContainText('Tom Tech (tom.tech@example.com)')
+      await expect(options.nth(1)).toContainText('Mechaniker')
+      await expect(options.nth(2)).toContainText('Administrator')
+      await expect(options.nth(3)).toContainText('verknüpft mit Lukas Hofer')
+      await expect(options.nth(3)).toHaveAttribute('aria-disabled', 'true')
+      for (let index = 1; index < 4; index += 1) {
+        const box = await options.nth(index).boundingBox()
+        expect(box, `option ${index} visible`).not.toBeNull()
+        expect(box!.x + box!.width, `option ${index} inside viewport`).toBeLessThanOrEqual(width)
+      }
+      await testInfo.attach(`account-picker-linked-disabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console/network errors').toEqual([])
     })
   }

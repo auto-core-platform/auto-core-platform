@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   PURCHASE_PAYMENT_ERROR_CODES as CODES,
   openAmount,
+  requireCancelReason,
   resolvePaymentInput,
   settledAmount,
 } from './purchase-invoice-payment.helpers.js';
@@ -112,9 +113,10 @@ export class PurchaseInvoicePaymentService {
     userId: string | undefined,
     invoiceId: string,
     paymentId: string,
-    reason: string,
+    reason: string | undefined,
     now: Date = new Date(),
   ): Promise<void> {
+    const trimmedReason = requireCancelReason(reason);
     await this.prisma.$transaction(async (tx) => {
       // Same invoice lock as record(): a concurrent record() must see this cancel before it settles the bill.
       await tx.purchaseInvoice.updateMany({
@@ -143,7 +145,7 @@ export class PurchaseInvoicePaymentService {
         data: {
           cancelled_at: now,
           cancelled_by_user_id: userId ?? null,
-          cancel_reason: reason.trim(),
+          cancel_reason: trimmedReason,
         },
       });
       if (claimed.count === 0) {

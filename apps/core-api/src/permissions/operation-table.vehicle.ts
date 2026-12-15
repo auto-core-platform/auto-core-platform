@@ -294,8 +294,8 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
   ),
   'VehicleStockController.marginReport': op(
-    'vehicle_stock.report.margin',
-    BACK_OFFICE_DEMO,
+    'vehicle_stock.cost.read',
+    ADMINS,
     'site',
   ),
   'VehicleStockController.gewaehrleistungDue': op(

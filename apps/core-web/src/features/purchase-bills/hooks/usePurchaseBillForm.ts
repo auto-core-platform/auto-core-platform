@@ -12,7 +12,7 @@ import {
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
 import {
@@ -380,9 +380,10 @@ export async function executeCreatePurchaseBillDraft(params: {
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
     if (params.documentFile) {
-      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFile).catch(() =>
-        toast.error(i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' })),
-      )
+      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFile).catch((error: unknown) => {
+        const generic = i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' })
+        toast.error(getErrorCode(error)?.startsWith('PURCHASE_DOCUMENT_') ? getErrorMessage(error, generic) : generic)
+      })
     }
     params.onSuccess(result)
   } catch (error: unknown) {

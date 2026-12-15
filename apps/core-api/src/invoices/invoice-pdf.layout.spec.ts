@@ -650,6 +650,7 @@ describe('invoice-pdf.layout', () => {
           date: new Date('2026-09-20T10:00:00.000Z'),
           date_day: new Date('2026-09-20T00:00:00.000Z'),
           due_date: new Date('2026-10-04T10:00:00.000Z'),
+          due_date_manual: false,
           supply_date_from: new Date('2026-09-20T00:00:00.000Z'),
           supply_date_to: new Date('2026-09-20T00:00:00.000Z'),
           currency: 'EUR',
@@ -886,6 +887,7 @@ describe('invoice-pdf.layout', () => {
       const header = buildInvoiceHeader('CN-2026-0002', escapeHtml, snapshot);
 
       expect(header).toContain('<h1>Rechnungskorrektur</h1>');
+      expect(header).toContain('CN-2026-0002 · zu Rechnung RE-2026-0042');
       expect(header).not.toContain('Gutschrift');
       expect(header).not.toContain('Stornorechnung');
     });

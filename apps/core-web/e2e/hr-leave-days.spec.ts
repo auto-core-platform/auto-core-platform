@@ -105,9 +105,12 @@ test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining a
 
   expect(csv).toContain('Urlaub (Tage)')
   expect(csv).toContain('Rest (Tage)')
-  expect(csv).toContain('25')
-  expect(csv).toContain('20,8 Tage')
+  // AUT-2287: plain numbers without unit, so Excel reads them as numbers.
+  const cells = csv.split(/\r?\n/)[1].split(';')
+  expect(cells).toContain('25')
+  expect(cells).toContain('20,8')
   expect(csv).not.toMatch(/\bMin\./)
+  expect(csv).not.toContain('Tage;')
   await page.getByText('20,8 Tage').scrollIntoViewIfNeeded()
   // The downloaded file as an image: the evidence is the file content, not the page behind the download.
   const csvPage = await page.context().newPage()

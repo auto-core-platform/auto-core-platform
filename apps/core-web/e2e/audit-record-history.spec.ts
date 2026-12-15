@@ -15,7 +15,7 @@ const entry = (overrides: Record<string, unknown>) => ({
   tenantId: 'tenant-1',
   action: 'UPDATE',
   actorUserId: 'user-anna',
-  actorEmail: 'anna@example.test',
+  actorName: 'Anna Huber',
   actorRole: 'ADMIN',
   actorType: 'USER',
   requestId: 'req-1',

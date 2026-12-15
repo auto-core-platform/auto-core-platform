@@ -157,7 +157,8 @@ const stockAgeRow = z.object({
   missing_stock_in_date: z.boolean(),
   stock_in_date: nullableString,
   age_bucket: nullableString,
-  cost_basis: decimalString,
+  // Absent without vehicle_stock.cost.read.
+  cost_basis: decimalString.optional(),
   asking_price: decimalString,
   location: nullableString,
 });
@@ -233,7 +234,7 @@ const purchaseOrderLine = z.object({
 
 const stockSummaryTotals = z.object({
   over_90_count: count,
-  over_90_cost_basis: decimalString,
+  over_90_cost_basis: decimalString.optional(),
   bucket_counts: z.record(z.string(), count),
 });
 

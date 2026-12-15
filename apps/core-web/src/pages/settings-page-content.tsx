@@ -11,6 +11,7 @@ import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
+import { safeReturnPath } from "@/lib/safe-return-path"
 import { LocationCreateCard } from "./location-create-card"
 import { LocationEditDialog } from "./location-edit-dialog"
 import { LocationTreeItem } from "./location-tree-item"
@@ -135,6 +136,9 @@ function StorageLocationsTab() {
     const [editing, setEditing] = React.useState<StorageLocation | null>(null)
     const deleteMutation = useDeleteLocation()
     const canManage = can(useAccess(), 'stock.location.manage')
+    const [searchParams] = useSearchParams()
+    const initialType = searchParams.get('type') === 'staging_tote' ? 'staging_tote' : undefined
+    const returnTo = safeReturnPath(searchParams.get('returnTo'))
 
     const handleDelete = async (id: string) => {
         try {
@@ -172,7 +176,7 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} /> : null}
+            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} initialType={initialType} returnTo={returnTo} /> : null}
             {canManage ? <LocationEditDialog location={editing} tree={tree ?? []} onClose={() => setEditing(null)} /> : null}
         </div>
     )

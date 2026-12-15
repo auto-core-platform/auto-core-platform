@@ -87,9 +87,14 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('reserves the full line quantity from free stock at the site', async () => {
       const tx = buildTx({ freeStock: 10 });
 
-      await reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
-        partLine(),
-      ]);
+      await reserveNewPartLines(
+        tx as never,
+        atp as never,
+        lockRows,
+        't-1',
+        's-1',
+        [partLine()],
+      );
 
       expect(atp.reserveOnHand).toHaveBeenCalledWith(
         { stockId: 'stock-a', quantity: dec(4) },
@@ -110,12 +115,36 @@ describe('workshop line reservations (AUT-2038)', () => {
       });
     });
 
-    it('books nothing when stock is short (no partial double booking)', async () => {
+    it('reserves only the free stock when stock is short; the rest stays a Fehlmenge', async () => {
       const tx = buildTx({ freeStock: 3 });
 
-      await reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
-        partLine(),
-      ]);
+      await reserveNewPartLines(
+        tx as never,
+        atp as never,
+        lockRows,
+        't-1',
+        's-1',
+        [partLine()],
+      );
+
+      expect(atp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(3) },
+        tx,
+      );
+      expect(tx.partsReservation.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('books nothing when no stock is free', async () => {
+      const tx = buildTx({ freeStock: 0 });
+
+      await reserveNewPartLines(
+        tx as never,
+        atp as never,
+        lockRows,
+        't-1',
+        's-1',
+        [partLine()],
+      );
 
       expect(atp.reserveOnHand).not.toHaveBeenCalled();
       expect(tx.partsReservation.create).not.toHaveBeenCalled();
@@ -131,9 +160,14 @@ describe('workshop line reservations (AUT-2038)', () => {
     ])('skips %s', async (_name, overrides) => {
       const tx = buildTx({ freeStock: 10 });
 
-      await reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
-        partLine(overrides),
-      ]);
+      await reserveNewPartLines(
+        tx as never,
+        atp as never,
+        lockRows,
+        't-1',
+        's-1',
+        [partLine(overrides)],
+      );
 
       expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
       expect(atp.reserveOnHand).not.toHaveBeenCalled();
@@ -141,7 +175,12 @@ describe('workshop line reservations (AUT-2038)', () => {
   });
 
   describe('syncLineReservationQuantity', () => {
-    const line = { id: 'line-1', catalog_item_id: 'cat-1', quantity: dec(4) };
+    const line = {
+      id: 'line-1',
+      catalog_item_id: 'cat-1',
+      quantity: dec(4),
+      part_execution_status: null,
+    };
 
     it('reserves only the delta when the quantity grows and stock exists', async () => {
       const tx = buildTx({
@@ -162,7 +201,7 @@ describe('workshop line reservations (AUT-2038)', () => {
       );
     });
 
-    it('keeps the existing reservation and books nothing when the delta is not in stock', async () => {
+    it('keeps the existing reservation and adds at most the free stock when the delta is not fully in stock', async () => {
       const tx = buildTx({ freeStock: 1, reservations: [openReservation()] });
 
       await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
@@ -172,7 +211,10 @@ describe('workshop line reservations (AUT-2038)', () => {
         newQuantity: dec(6),
       });
 
-      expect(atp.reserveOnHand).not.toHaveBeenCalled();
+      expect(atp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(1) },
+        tx,
+      );
       expect(tx.partsReservation.updateMany).not.toHaveBeenCalled();
     });
 
@@ -257,7 +299,9 @@ describe('workshop line reservations (AUT-2038)', () => {
         ['shrinks to 3: gives back 3 of the on-hand 4', 3, dec(1)],
         ['shrinks to 2: gives back all 4 on-hand', 2, dec(0)],
       ])('%s', async (_name, newQuantity, remaining) => {
-        const tx = buildTx({ reservations: [openReservation(), requisition()] });
+        const tx = buildTx({
+          reservations: [openReservation(), requisition()],
+        });
 
         await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
           tenantId: 't-1',
@@ -299,7 +343,32 @@ describe('workshop line reservations (AUT-2038)', () => {
       });
     });
 
-    it('leaves a line without any reservation to the pick-time fallback', async () => {
+    it.each([
+      { name: 'free stock covers the quantity', freeStock: 10, expected: 6 },
+      { name: 'free stock is below the quantity', freeStock: 3, expected: 3 },
+    ])(
+      'reserves an unreserved pending-pick line on a quantity change: $name',
+      async ({ freeStock, expected }) => {
+        const tx = buildTx({ freeStock, reservations: [] });
+
+        await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
+          tenantId: 't-1',
+          siteId: 's-1',
+          line: {
+            ...line,
+            part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+          },
+          newQuantity: dec(6),
+        });
+
+        expect(atp.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-a', quantity: dec(expected) },
+          tx,
+        );
+      },
+    );
+
+    it('leaves an unreserved line that is not waiting for picking alone', async () => {
       const tx = buildTx({ freeStock: 10, reservations: [] });
 
       await syncLineReservationQuantity(tx as never, atp as never, lockRows, {

@@ -520,6 +520,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
       'editTimes',
       'plus30',
       'plus60',
+      'plusDay',
     ])
   })
 })
@@ -588,14 +589,14 @@ describe('credit note print page and palette parity', () => {
     const action = section!.items[0]
     expect(action.id).toBe('creditNote.print')
     expect(isRegisteredEntityActionId(action.id)).toBe(true)
-    expect(action.label).toBe('Drucken')
+    expect(action.label).toBe('PDF herunterladen')
     render(createElement(RegistryActionButton<CreditNoteActionRecord, CreditNoteRowActionContext>, {
       action: definition,
       record: creditNoteToActionRecord(makeCreditNote({ pdfGeneratedAt }), accessForRole(role)),
       runContext: { t: translations.finance, generateAndDownload: vi.fn() },
       access: accessForRole(role),
     }))
-    expect(screen.getByRole('button', { name: 'Drucken' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toHaveAttribute(
       'data-action-id',
       'creditNote.print',
     )
@@ -1073,10 +1074,13 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
   })
 
-  it('withholds estimate and resume actions from ACCOUNTING while keeping importMeasurement', () => {
+  it('withholds estimate, resume and importMeasurement from ACCOUNTING (AUT-2406)', () => {
     const { items } = buildOrderSection('ACCOUNTING', sentEstimate)
     const ids = items.map((item) => item.id)
-    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(buildOrderSection('SALES', sentEstimate).items.map((item) => item.id)).toContain(
+      ENTITY_ACTION_IDS.workOrderImportMeasurement,
+    )
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)

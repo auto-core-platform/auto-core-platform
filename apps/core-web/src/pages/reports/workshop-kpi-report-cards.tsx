@@ -348,7 +348,7 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
   const turnover = report?.parts_turnover
 
   return (
-    <Card>
+    <Card data-testid="kpi-parts-turnover">
       <CardHeader>
         <div className="flex items-center gap-1">
           <CardTitle>{t('workshopKpi.partsTurnover.title')}</CardTitle>
@@ -371,9 +371,11 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
             counter: money(turnover?.counter_issued_cost, missing),
           })}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t('workshopKpi.partsTurnover.unvaluedStock', { count: turnover?.unvalued_stock_item_count ?? 0 })}
-        </p>
+        {(turnover?.unvalued_stock_item_count ?? 0) > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="kpi-unvalued-stock">
+            {t('workshopKpi.partsTurnover.unvaluedStock', { count: turnover?.unvalued_stock_item_count ?? 0 })}
+          </p>
+        )}
         <h3 className="mb-2 mt-5 text-sm font-semibold">{t('workshopKpi.partsTurnover.slowMoversTitle')}</h3>
         <div className="[contain:inline-size]">
           <Table className="max-sm:min-w-max max-sm:whitespace-nowrap">

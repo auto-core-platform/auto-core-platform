@@ -7,6 +7,8 @@ import {
 } from './operation-helpers.js';
 import type { OperationTable } from './operation-types.js';
 
+const ITEM_CREATORS = [...ADMINS, 'DEMO'] as const;
+
 export const INVENTORY_OPERATIONS: OperationTable = {
   'LocationController.getTree': op(
     'stock.location.read',
@@ -114,14 +116,15 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   ),
   'InventoryController.findAll': op('stock.read', BACK_OFFICE_DEMO, 'site'),
   'InventoryController.cappedCount': op('stock.read', BACK_OFFICE_DEMO, 'site'),
+  // AUT-1474: SALES neither creates nor edits items (price and master data stay with OWNER/ADMIN).
   'InventoryController.lookupSku': op(
     'stock.item.create',
-    BACK_OFFICE_DEMO,
+    ITEM_CREATORS,
     'site',
   ),
   'InventoryController.createItem': op(
     'stock.item.create',
-    BACK_OFFICE_DEMO,
+    ITEM_CREATORS,
     'site',
   ),
   'PartsRequisitionController.createReservation': op(

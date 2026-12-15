@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import { Upload } from 'lucide-react'
 
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { canImportWorkshopMeasurement } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 import { workOrderDetailPath } from './work-order-detail-actions'
@@ -34,7 +34,7 @@ export function createWorkOrderMeasurementActions(
       kind: 'dialog',
       label: t('measurementsSection.import'),
       icon: Upload,
-      isAllowed: canOpenBackOfficeDetail,
+      isAllowed: canImportWorkshopMeasurement,
       isEnabled: (record) => Boolean(record.id),
       run: (record, context) => {
         if (context.page?.openImport) {

@@ -1,4 +1,5 @@
 import { AuditLogAction, Prisma, VehicleStockStatus } from '@prisma/client';
+import { AUDIT_OMITTED_MARKER } from '../audit/audit-field-policy.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 
 /** Virtual `stock_status` filter value: reserved vehicles whose validity day has passed. */
@@ -10,11 +11,14 @@ export const RESERVATION_AUDIT_ENTITY = 'VehicleReservation';
 export type ReservationEvent =
   'RESERVED' | 'RESERVATION_CHANGED' | 'RESERVATION_RELEASED';
 
+/**
+ * What the reservation journal stores (AUT-2667): IDs and structured values only. The customer name is resolved when
+ * the history is read; the free-text note is never stored, only the marker that one was set.
+ */
 export type ReservationSnapshot = {
   customer_id: string | null;
-  customer_name: string | null;
   reserved_until: string | null;
-  note: string | null;
+  note: typeof AUDIT_OMITTED_MARKER | null;
   deposit: string | null;
 };
 
@@ -23,11 +27,6 @@ type ReservationRow = {
   reserved_until: Date | null;
   reservation_note: string | null;
   reservation_deposit?: Prisma.Decimal | number | string | null;
-  reserved_for_customer?: {
-    first_name: string;
-    last_name: string;
-    company_name: string | null;
-  } | null;
 };
 
 export function customerDisplayName(
@@ -44,19 +43,13 @@ export function customerDisplayName(
   );
 }
 
-export function reservationSnapshot(
-  row: ReservationRow,
-  customerName: string | null = customerDisplayName(
-    row.reserved_for_customer ?? null,
-  ),
-): ReservationSnapshot {
+export function reservationSnapshot(row: ReservationRow): ReservationSnapshot {
   return {
     customer_id: row.reserved_for_customer_id ?? null,
-    customer_name: customerName,
     reserved_until: row.reserved_until
       ? row.reserved_until.toISOString().slice(0, 10)
       : null,
-    note: row.reservation_note ?? null,
+    note: row.reservation_note ? AUDIT_OMITTED_MARKER : null,
     deposit:
       row.reservation_deposit === null || row.reservation_deposit === undefined
         ? null
@@ -125,6 +118,7 @@ export function reservationAuditParams(
   before: ReservationSnapshot,
   after: ReservationSnapshot,
   actorUserId: string | undefined,
+  noteChanged = false,
 ) {
   return {
     entityType: RESERVATION_AUDIT_ENTITY,
@@ -133,14 +127,14 @@ export function reservationAuditParams(
     actorUserId,
     before: before as unknown as Prisma.InputJsonValue,
     after: after as unknown as Prisma.InputJsonValue,
-    diff: { event } as Prisma.InputJsonValue,
+    diff: { event, note_changed: noteChanged } as Prisma.InputJsonValue,
   };
 }
 
 type ReservationAuditRow = {
   id: string;
   occurred_at: Date;
-  actor_email: string | null;
+  actor_user_id: string | null;
   before: Prisma.JsonValue;
   after: Prisma.JsonValue;
   diff: Prisma.JsonValue;
@@ -152,8 +146,31 @@ function asSnapshot(value: Prisma.JsonValue): Partial<ReservationSnapshot> {
     : {};
 }
 
+/** Customer ID -> display name, resolved tenant-scoped when the history is read. */
+export type ReservationCustomerNames = ReadonlyMap<string, string>;
+
+/** Customer IDs a journal page refers to; names stored in old rows are ignored. */
+export function reservationHistoryCustomerIds(
+  rows: ReservationAuditRow[],
+): string[] {
+  const ids = new Set<string>();
+  for (const row of rows) {
+    for (const snapshot of [asSnapshot(row.before), asSnapshot(row.after)]) {
+      if (typeof snapshot.customer_id === 'string')
+        ids.add(snapshot.customer_id);
+    }
+  }
+  return [...ids];
+}
+
 /** One journal line of the reservation history: what happened, who did it, for whom and until when. */
-export function mapReservationHistory(rows: ReservationAuditRow[]) {
+export function mapReservationHistory(
+  rows: ReservationAuditRow[],
+  customerNames: ReservationCustomerNames = new Map(),
+  actorNames: ReadonlyMap<string, string> = new Map(),
+) {
+  const nameOf = (customerId: string | null | undefined) =>
+    (customerId ? customerNames.get(customerId) : undefined) ?? null;
   return rows.map((row) => {
     const before = asSnapshot(row.before);
     const after = asSnapshot(row.after);
@@ -162,11 +179,12 @@ export function mapReservationHistory(rows: ReservationAuditRow[]) {
       id: row.id,
       occurred_at: row.occurred_at,
       event: diff?.event ?? null,
-      actor_email: row.actor_email,
-      customer_name: after.customer_name ?? before.customer_name ?? null,
-      previous_customer_name: before.customer_name ?? null,
+      actor_name:
+        (row.actor_user_id && actorNames.get(row.actor_user_id)) || null,
+      customer_name: nameOf(after.customer_id ?? before.customer_id),
+      previous_customer_name: nameOf(before.customer_id),
       reserved_until: after.reserved_until ?? null,
-      note: after.note ?? null,
+      note: null,
     };
   });
 }

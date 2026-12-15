@@ -85,6 +85,7 @@ describe('employee.helpers', () => {
       };
       const leaveSummary = {
         remainingLeaveMinutes: 10000,
+        entitledLeaveMinutes: 9500,
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
         averageWorkdayMinutes: 480,
@@ -106,6 +107,7 @@ describe('employee.helpers', () => {
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
         remainingLeaveMinutes: 10000,
+        entitledLeaveMinutes: 9500,
         averageWorkdayMinutes: 480,
         createdAt: raw.createdAt,
         updatedAt: raw.updatedAt,

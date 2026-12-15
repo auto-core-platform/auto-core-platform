@@ -9,7 +9,6 @@ export type PurchaseOrderAuditRow = {
   entity_id: string;
   action: 'CREATE' | 'UPDATE' | 'DELETE';
   actor_user_id: string | null;
-  actor_email: string | null;
   actor_type: 'USER' | 'SYSTEM' | 'MIGRATION';
   occurred_at: Date;
   before: unknown;
@@ -124,6 +123,7 @@ export function auditRowCatalogItemId(
 export function mapPurchaseOrderHistory(
   rows: readonly PurchaseOrderAuditRow[],
   lineLabels: ReadonlyMap<string, string>,
+  actorEmails: ReadonlyMap<string, string> = new Map(),
 ): PurchaseOrderHistoryEventDto[] {
   return rows.flatMap((row) => {
     const drafts =
@@ -134,8 +134,14 @@ export function mapPurchaseOrderHistory(
       ...draft,
       occurredAt: row.occurred_at.toISOString(),
       actor:
-        row.actor_user_id || row.actor_email || isSystem
-          ? { userId: row.actor_user_id, email: row.actor_email, isSystem }
+        row.actor_user_id || isSystem
+          ? {
+              userId: row.actor_user_id,
+              email:
+                (row.actor_user_id && actorEmails.get(row.actor_user_id)) ||
+                null,
+              isSystem,
+            }
           : null,
       itemLabel: draft.itemId ? (lineLabels.get(draft.itemId) ?? null) : null,
     }));

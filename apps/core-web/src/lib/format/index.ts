@@ -17,9 +17,11 @@ export {
   formatWeekdayShort,
   formatNumber,
   formatQuantity,
+  formatQuantityLocalized,
   formatQuantityInput,
   formatOdometerKm,
   formatPercent,
+  formatTaxRatePercent,
   formatTimeInZone,
 } from './display'
 

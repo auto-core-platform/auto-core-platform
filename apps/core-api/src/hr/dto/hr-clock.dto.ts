@@ -111,6 +111,14 @@ export class ClockResponseDto {
   summary!: AttendanceDaySummaryDto;
 }
 
+export class PausedTaskDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  title!: string;
+}
+
 export class PunchResponseDto {
   @ApiProperty({
     enum: ATTENDANCE_STATES,
@@ -120,6 +128,13 @@ export class PunchResponseDto {
 
   @ApiProperty({ type: AttendanceEventResponseDto })
   event!: AttendanceEventResponseDto;
+
+  @ApiPropertyOptional({
+    type: [PausedTaskDto],
+    description:
+      'Tasks paused because this punch closed the open labor entries.',
+  })
+  pausedTasks?: PausedTaskDto[];
 }
 
 export class HrMeEmployeeDto {
@@ -154,7 +169,7 @@ export class HrMeResponseDto {
 
   @ApiProperty({
     description:
-      'Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.',
+      'Average working minutes per workday of the applicable work schedule, 0 without one (leave is then shown in minutes); basis for showing leave minutes as days.',
     example: 480,
   })
   averageWorkdayMinutes!: number;
