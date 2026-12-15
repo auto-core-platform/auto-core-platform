@@ -46,7 +46,7 @@ const hiddenWidth = (page: Page) =>
   page.getByRole('region', { name: 'Scrollbare Tabelle' }).evaluate((node) => node.scrollWidth - node.clientWidth)
 
 /** Every value of the line is visible inside the screen and nothing hides in the table's scroll region. */
-async function expectCardWithoutSideScroll(page: Page, testInfo: TestInfo, width: number) {
+async function expectCardWithoutSideScroll(page: Page, width: number) {
   const errors = trackErrors(page)
   await openBill(page)
 
@@ -61,18 +61,19 @@ async function expectCardWithoutSideScroll(page: Page, testInfo: TestInfo, width
   const box = (await line.locator('td').last().boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(width)
   expect(errors).toEqual([])
-  await attach(testInfo, `purchase-bill-lines-cards-de-${width}`, page)
 }
 
 test.describe('Eingangsrechnung Positionen (AUT-2343) on phone and tablet', () => {
   test('WHEN the posted bill opens at 390px THEN all values of a line are visible without sideways scrolling', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await expectCardWithoutSideScroll(page, testInfo, 390)
+    await expectCardWithoutSideScroll(page, 390)
+    await testInfo.attach('purchase-bill-lines-cards-de-390', { body: await page.getByRole('heading', { name: 'Positionen' }).locator('..').screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the posted bill opens at 768px THEN no column is cut off', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 })
-    await expectCardWithoutSideScroll(page, testInfo, 768)
+    await expectCardWithoutSideScroll(page, 768)
+    await testInfo.attach('purchase-bill-lines-cards-de-768', { body: await page.getByRole('heading', { name: 'Positionen' }).locator('..').screenshot(), contentType: 'image/png' })
   })
 })
 
