@@ -43,6 +43,40 @@ export function describeSendError(error: unknown): string {
   return i18n.t('estimateSend.genericError', { ns: 'workshop' })
 }
 
+function SendErrorAlert({
+  message,
+  missingFields,
+  customerId,
+}: {
+  message: string
+  missingFields: MissingCustomerField[]
+  customerId?: string
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Alert variant='destructive'>
+      <AlertDescription>{message}</AlertDescription>
+      {missingFields.length > 0 && customerId && (
+        <Link
+          to={`/customers/${encodeURIComponent(customerId)}`}
+          className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
+        >
+          {missingFields.some(isAddressField) ? t('issueConfirm.addAddress') : t('issueConfirm.openCustomer')}
+        </Link>
+      )}
+    </Alert>
+  )
+}
+
+function describeSendFailure(
+  error: unknown,
+  missing: MissingCustomerField[],
+  t: (key: 'issueConfirm.customerIncomplete', options: { fields: string }) => string,
+): string {
+  if (missing.length === 0) return describeSendError(error)
+  return t('issueConfirm.customerIncomplete', { fields: missingCustomerFieldLabels(missing, (key) => String(i18n.t(key))) })
+}
+
 interface EstimateSendDialogProps {
   version: WorkshopEstimateVersionSummary | null
   customer: EstimateSendCustomer | null
@@ -85,11 +119,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
     } catch (sendError: unknown) {
       const missing = getMissingCustomerFields(sendError)
       setMissingFields(missing)
-      setError(
-        missing.length > 0
-          ? t('issueConfirm.customerIncomplete', { fields: missingCustomerFieldLabels(missing, (key) => String(i18n.t(key))) })
-          : describeSendError(sendError),
-      )
+      setError(describeSendFailure(sendError, missing, t))
     } finally {
       setWorking(null)
     }
@@ -130,19 +160,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
           </div>
         )}
 
-        {error && (
-          <Alert variant='destructive'>
-            <AlertDescription>{error}</AlertDescription>
-            {missingFields.length > 0 && customer && (
-              <Link
-                to={`/customers/${encodeURIComponent(customer.id)}`}
-                className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
-              >
-                {missingFields.some(isAddressField) ? t('issueConfirm.addAddress') : t('issueConfirm.openCustomer')}
-              </Link>
-            )}
-          </Alert>
-        )}
+        {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
       <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>

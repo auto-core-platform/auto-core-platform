@@ -466,11 +466,11 @@ describe('Workshop estimate PDF (e2e)', () => {
       expect(refused.body).toMatchObject({
         code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
       });
-      const row = await prisma.workshopEstimateVersion.findUniqueOrThrow({
+      const row = await prisma.workshopEstimateVersion.findFirst({
         where: { id: versionId },
       });
-      expect(row.status).toBe('DRAFT');
-      expect(row.pdf_storage_key).toBeNull();
+      expect(row?.status).toBe('DRAFT');
+      expect(row?.pdf_storage_key).toBeNull();
       expect(renderSpy.mock.calls.length).toBe(rendersBefore);
     } finally {
       await prisma.customer.update({
