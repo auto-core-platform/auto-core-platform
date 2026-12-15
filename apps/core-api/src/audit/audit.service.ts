@@ -11,6 +11,11 @@ import {
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import {
+  actorLabel,
+  findAuditActorIdsByName,
+  resolveAuditActors,
+} from './audit-actor.resolver.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
@@ -93,24 +98,7 @@ export class AuditService {
   ): Promise<string[]> {
     const term = search?.trim();
     if (!term) return [];
-    const contains = { contains: term, mode: 'insensitive' as const };
-    const members = await this.prisma.tenantMember.findMany({
-      where: {
-        tenant_id: tenantId,
-        user: {
-          OR: [
-            { firstName: contains },
-            { lastName: contains },
-            { email: contains },
-          ],
-        },
-      },
-      select: { user: { select: { firebaseUid: true } } },
-      take: SEARCH_RESOLVE_LIMIT,
-    });
-    return members.flatMap((member) =>
-      member.user.firebaseUid ? [member.user.firebaseUid] : [],
-    );
+    return findAuditActorIdsByName(this.prisma, tenantId, term);
   }
 
   /** Actor display names for this page, read from the tenant's members at read time (one batched query). */
@@ -118,26 +106,15 @@ export class AuditService {
     tenantId: string,
     records: { actor_user_id: string | null }[],
   ): Promise<Map<string, string>> {
-    const ids = [
-      ...new Set(
-        records
-          .map((record) => record.actor_user_id)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ];
-    if (ids.length === 0) return new Map();
-    const members = await this.prisma.tenantMember.findMany({
-      where: { tenant_id: tenantId, user: { firebaseUid: { in: ids } } },
-      select: {
-        user: {
-          select: { firebaseUid: true, firstName: true, lastName: true },
-        },
-      },
-    });
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      records.map((record) => record.actor_user_id),
+    );
     const names = new Map<string, string>();
-    for (const { user } of members) {
-      const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-      if (name && user.firebaseUid) names.set(user.firebaseUid, name);
+    for (const [id, actor] of actors) {
+      const label = actorLabel(actor);
+      if (label) names.set(id, label);
     }
     return names;
   }

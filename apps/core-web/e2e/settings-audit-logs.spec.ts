@@ -327,6 +327,12 @@ for (const width of [375, 1280] as const) {
       const entry = page.getByRole('button', { name: /UPDATE/ }).first()
       await expect(entry).toBeVisible()
       await expectNoPageScroll(page)
+      // The phone card lists only entity, status and time; the actor column exists on the table layout.
+      if (width >= 768) {
+        await expect(page.getByRole('row').filter({ hasText: 'Anna Huber' }).first()).toBeVisible()
+        await expect(page.getByText(/anna@example\.test/)).toHaveCount(0)
+        await testInfo.attach(`audit-logs-actor-name-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      }
       await entry.click()
       const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
       await expect(sheet).toBeVisible()

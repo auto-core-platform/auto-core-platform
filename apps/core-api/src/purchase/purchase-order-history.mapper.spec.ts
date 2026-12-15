@@ -10,7 +10,6 @@ function row(over: Partial<PurchaseOrderAuditRow>): PurchaseOrderAuditRow {
     entity_id: 'line-1',
     action: 'UPDATE',
     actor_user_id: 'u1',
-    actor_email: 'lead@example.test',
     actor_type: 'USER',
     occurred_at: new Date('2026-12-06T08:00:00.000Z'),
     before: null,
@@ -38,6 +37,7 @@ describe('mapPurchaseOrderHistory', () => {
         }),
       ],
       labels,
+      new Map([['u1', 'lead@example.test']]),
     );
     expect(events.map((e) => e.type)).toEqual(['ORDER_CREATED', 'ORDER_SENT']);
     expect(events[1]).toMatchObject({
@@ -137,6 +137,18 @@ describe('mapPurchaseOrderHistory', () => {
     ]);
   });
 
+  it('shows no email for a known user id the tenant cannot resolve (the row stores none)', () => {
+    const [event] = mapPurchaseOrderHistory(
+      [row({ diff: { quantity: { before: '1', after: '2' } } })],
+      labels,
+    );
+    expect(event.actor).toEqual({
+      userId: 'u1',
+      email: null,
+      isSystem: false,
+    });
+  });
+
   it('skips unchanged numeric values and marks system writes', () => {
     const events = mapPurchaseOrderHistory(
       [
@@ -144,7 +156,6 @@ describe('mapPurchaseOrderHistory', () => {
         row({
           id: 'job',
           actor_user_id: null,
-          actor_email: null,
           actor_type: 'SYSTEM',
           diff: { quantity: { before: '1', after: '2' } },
         }),

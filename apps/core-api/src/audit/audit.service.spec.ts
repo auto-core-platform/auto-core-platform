@@ -271,7 +271,9 @@ describe('AuditService', () => {
     prisma.tenantMember.findMany.mockResolvedValue([
       {
         user: {
+          id: 'db-id',
           firebaseUid: sampleAuditLog.actor_user_id,
+          email: 'anna@example.test',
           firstName: 'Anna',
           lastName: 'Huber',
         },
@@ -289,9 +291,27 @@ describe('AuditService', () => {
     expect(result.data[0]).not.toHaveProperty('actorEmail');
   });
 
+  it('resolves the actor name when the row carries the database user id', async () => {
+    prisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user: {
+          id: sampleAuditLog.actor_user_id,
+          firebaseUid: 'firebase-other',
+          email: 'anna@example.test',
+          firstName: 'Anna',
+          lastName: 'Huber',
+        },
+      },
+    ]);
+
+    const result = await service.findAll({});
+
+    expect(result.data[0].actorName).toBe('Anna Huber');
+  });
+
   it('searches the actor by name through tenant members, never an email column on the row', async () => {
     prisma.tenantMember.findMany
-      .mockResolvedValueOnce([{ user: { firebaseUid: 'user-9' } }])
+      .mockResolvedValueOnce([{ user: { id: 'db-9', firebaseUid: 'user-9' } }])
       .mockResolvedValue([]);
 
     await service.findAll({ search: 'huber' });
@@ -300,7 +320,7 @@ describe('AuditService', () => {
       prisma.auditLog.findMany.mock.calls[0] as [{ where: unknown }]
     )[0].where;
     expect(JSON.stringify(where)).toContain(
-      '"actor_user_id":{"in":["user-9"]}',
+      '"actor_user_id":{"in":["db-9","user-9"]}',
     );
     expect(JSON.stringify(where)).not.toContain('actor_email');
   });

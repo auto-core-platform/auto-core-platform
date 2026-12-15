@@ -444,6 +444,10 @@ describe('Audit Tracing and Governance (e2e)', () => {
   describe('AUT-2669: actor data minimisation', () => {
     it('writes actor_user_id and no actor_email on a new row, and lists the actor name resolved at read time', async () => {
       const email = `actor-min-${Date.now()}@example.com`;
+      await systemPrisma.user.update({
+        where: { email: tenantARef.email },
+        data: { firstName: 'Audit', lastName: 'Tester' },
+      });
       const created = await request(app.getHttpServer())
         .post('/customers')
         .set('Authorization', authHeaderA)
@@ -473,6 +477,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
       for (const entry of res.body.data as Record<string, unknown>[]) {
         expect(entry).not.toHaveProperty('actorEmail');
         expect(entry.actorUserId).toBeTruthy();
+        expect(entry.actorName).toBe('Audit Tester');
       }
     });
 
