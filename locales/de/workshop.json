@@ -2670,7 +2670,8 @@
       "review": {
         "nav": "3 · Prüfen",
         "title": "Zusammenfassung",
-        "subtitle": "Auftrag {{orderNumber}} · {{vehicle}}"
+        "subtitle": "Auftrag {{orderNumber}} · {{vehicle}}",
+        "subtitleNoVehicle": "Auftrag {{orderNumber}}"
       }
     },
     "actions": {

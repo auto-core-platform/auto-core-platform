@@ -20,7 +20,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
@@ -146,7 +146,7 @@ export function OrderTopBar({
                 <StatusBadge className='shrink-0' status={order.status} />
               </div>
               <p className='min-w-0 break-words text-sm text-muted-foreground'>
-                {customerName} · {vehicleLabel} · {plate}
+                {joinLabelParts([customerName, vehicleLabel, plate])}
               </p>
               <p className='min-w-0 break-words text-sm text-muted-foreground'>
                 {hasAnyMeta

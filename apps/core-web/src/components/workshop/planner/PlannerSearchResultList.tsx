@@ -33,7 +33,12 @@ function VehicleButton({
       className={rowClass(selected)}
       onClick={() => onSelect(vehicle)}>
       <span className="font-medium">{formatVehicleLabel(vehicle)}</span>
-      {vehicle.plate && <span className="text-muted-foreground"> · {vehicle.plate}</span>}
+      {vehicle.plate && (
+        <span className="text-muted-foreground">
+          {formatVehicleLabel(vehicle) ? ' · ' : ''}
+          {vehicle.plate}
+        </span>
+      )}
       {showOwner && vehicle.customer && (
         <span className="block text-xs text-muted-foreground">
           {vehicle.customer.first_name} {vehicle.customer.last_name}

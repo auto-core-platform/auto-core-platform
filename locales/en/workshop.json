@@ -2670,7 +2670,8 @@
       "review": {
         "nav": "3 · Review",
         "title": "Summary",
-        "subtitle": "Order {{orderNumber}} · {{vehicle}}"
+        "subtitle": "Order {{orderNumber}} · {{vehicle}}",
+        "subtitleNoVehicle": "Order {{orderNumber}}"
       }
     },
     "actions": {
