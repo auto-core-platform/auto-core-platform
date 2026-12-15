@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
-import { Calendar, Wrench } from 'lucide-react'
+import { AlertTriangle, Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -86,6 +86,8 @@ type WorkshopPlannerPageViewProps = {
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   isLoading: boolean
+  hasLoadError: boolean
+  retryLoad: () => void
   bays: PlannerBayLike[]
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
@@ -114,6 +116,20 @@ function WorkshopPlannerPageSkeleton() {
   )
 }
 
+function PlannerLoadError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation('workshop')
+  const { t: tCommon } = useTranslation('common')
+  return (
+    <div role="alert" className="mx-auto mt-8 flex max-w-sm flex-col items-center gap-3 text-center">
+      <AlertTriangle className="h-6 w-6 text-destructive" aria-hidden="true" />
+      <p className="text-base font-semibold">{t('planner.page.loadError')}</p>
+      <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>
+        {tCommon('actions.retry')}
+      </Button>
+    </div>
+  )
+}
+
 function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
   const {
     t,
@@ -129,6 +145,8 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     pendingMoves,
     extendBooking,
     isLoading,
+    hasLoadError,
+    retryLoad,
     bays,
     openings,
     holidays,
@@ -196,6 +214,8 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
 
       {isLoading ? (
         <WorkshopPlannerPageSkeleton />
+      ) : hasLoadError ? (
+        <PlannerLoadError onRetry={retryLoad} />
       ) : bays.length === 0 ? (
         <PlannerEmptyState
           icon={<Wrench aria-hidden />}
