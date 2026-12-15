@@ -2968,6 +2968,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PAYMENT_DATE_INVALID": {
       "public": true,
       "params": []

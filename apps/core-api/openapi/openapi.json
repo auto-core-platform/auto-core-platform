@@ -35442,12 +35442,10 @@
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "description": "Required: blank values are rejected by the service."
           }
-        },
-        "required": [
-          "reason"
-        ]
+        }
       },
       "UnbilledReceiptItemDto": {
         "type": "object",
