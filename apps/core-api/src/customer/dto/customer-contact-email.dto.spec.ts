@@ -99,3 +99,19 @@ describe('blank email on the customer DTOs (AUT-800)', () => {
     expect(update.email).toBeUndefined();
   });
 });
+
+describe('email case on the customer DTOs (AUT-2370)', () => {
+  it.each([
+    ['create', CreateCustomerDto, CREATE_BASE],
+    ['update', UpdateCustomerDto, {}],
+  ])(
+    'trims and lower-cases the email on %s',
+    (_label, dto: ClassConstructor<{ email?: string | null }>, base) => {
+      const instance = plainToInstance(dto, {
+        ...base,
+        email: ' MAX@Example.at ',
+      });
+      expect(instance.email).toBe('max@example.at');
+    },
+  );
+});

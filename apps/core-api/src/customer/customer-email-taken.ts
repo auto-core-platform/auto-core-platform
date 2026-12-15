@@ -42,7 +42,7 @@ async function rethrowAsEmailTaken(
   const existing = await prisma.customer.findFirst({
     where: {
       tenant_id: tenantId,
-      email,
+      email: { equals: email, mode: 'insensitive' },
       ...(excludeCustomerId ? { id: { not: excludeCustomerId } } : {}),
     },
     select: {

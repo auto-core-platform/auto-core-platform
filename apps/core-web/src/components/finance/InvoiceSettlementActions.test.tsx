@@ -216,6 +216,8 @@ describe('full EUR settlement card (AUT-1091)', () => {
         outstanding={0}
         payment={{
           ...fullEurPayment,
+          externalReceiptNumber: null,
+          externalReceiptDate: null,
           fiscalReceipts: [
             {
               id: 'rcpt-1',
@@ -242,3 +244,37 @@ describe('full EUR settlement card (AUT-1091)', () => {
   })
 })
 
+describe('settlement payment details (AUT-2381)', () => {
+  it('WHEN a card payment is settled externally THEN method, receipt number, Austrian date and recorder show and the input hint is gone', () => {
+    render(
+      <InvoiceSettlementPanel
+        outstanding={0}
+        payment={{
+          ...fullEurPayment,
+          method: 'CARD',
+          externalReceiptNumber: 'K-4711',
+          externalReceiptDate: '2026-12-09',
+          recordedByName: 'Anna Berger',
+        }}
+        rksvMode="REQUIRED_EXTERNAL_KASSE"
+      />,
+    )
+
+    expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent(
+      'Karte · Kassenbeleg K-4711 vom 09.12.2026 · erfasst von Anna Berger',
+    )
+    expect(screen.queryByText(deFinance.settlement.externalKasseHint)).not.toBeInTheDocument()
+  })
+
+  it('WHEN the payment has no receipt data or recorder THEN only the method shows', () => {
+    render(
+      <InvoiceSettlementPanel
+        outstanding={0}
+        payment={{ ...fullEurPayment, externalReceiptNumber: null, externalReceiptDate: null }}
+        rksvMode="REQUIRED_EXTERNAL_KASSE"
+      />,
+    )
+
+    expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent(/^Bar$/)
+  })
+})

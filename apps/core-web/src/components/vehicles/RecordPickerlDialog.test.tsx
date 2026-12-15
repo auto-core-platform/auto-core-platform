@@ -139,6 +139,25 @@ describe('RecordPickerlDialog', () => {
     expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
   })
 
+  it('leaves year and month empty and shows the first-registration hint when it is missing', async () => {
+    vehicleDetail = { first_registration_date: null, pickerl_due: { next_suggestion: null } }
+    renderDialog()
+
+    expect(await screen.findByTestId('pickerl-first-registration-missing')).toHaveTextContent('Erstzulassung fehlt')
+    expect(screen.getByRole('link', { name: 'Erstzulassung nachtragen' })).toHaveAttribute('href', '/vehicles/vehicle-1')
+    expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveTextContent('Jahr wählen')
+    expect(screen.getByLabelText('Monat')).toHaveTextContent('Monat wählen')
+    expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
+  })
+
+  it('keeps the legacy default without hint when the vehicle has a first registration', async () => {
+    vehicleDetail = { first_registration_date: '2018-05-04', pickerl_due: { next_suggestion: null } }
+    renderDialog()
+
+    await waitFor(() => expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveTextContent('2028'))
+    expect(screen.queryByTestId('pickerl-first-registration-missing')).not.toBeInTheDocument()
+  })
+
   describe('field validation', () => {
     it('offers years from the inspection year to +4', async () => {
       renderDialog('2026-12-06')

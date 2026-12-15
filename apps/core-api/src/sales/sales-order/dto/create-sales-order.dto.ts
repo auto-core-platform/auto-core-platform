@@ -14,6 +14,15 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DiscountType } from '@prisma/client';
 
+export const SALES_ORDER_ITEM_DESCRIPTION_REQUIRED =
+  'SALES_ORDER_ITEM_DESCRIPTION_REQUIRED';
+export const SALES_ORDER_ITEM_QUANTITY_INVALID =
+  'SALES_ORDER_ITEM_QUANTITY_INVALID';
+export const SALES_ORDER_ITEM_PRICE_NEGATIVE =
+  'SALES_ORDER_ITEM_PRICE_NEGATIVE';
+
+const coded = (code: string) => ({ summary: code, code });
+
 export class CreateSalesOrderItemDto {
   @ApiPropertyOptional({ format: 'uuid' })
   @IsUUID()
@@ -25,17 +34,26 @@ export class CreateSalesOrderItemDto {
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
-  @IsNotEmpty({ message: 'description must not be blank' })
+  @IsNotEmpty({
+    message: 'description must not be blank',
+    context: coded(SALES_ORDER_ITEM_DESCRIPTION_REQUIRED),
+  })
   description!: string;
 
   @ApiProperty({ description: 'Quantity, must be greater than 0.' })
   @IsNumber({ maxDecimalPlaces: 3 })
-  @IsPositive({ message: 'quantity must be greater than 0' })
+  @IsPositive({
+    message: 'quantity must be greater than 0',
+    context: coded(SALES_ORDER_ITEM_QUANTITY_INVALID),
+  })
   quantity!: number;
 
   @ApiProperty({ description: 'Unit price, must not be negative.' })
   @IsNumber()
-  @Min(0, { message: 'unit_price must not be negative' })
+  @Min(0, {
+    message: 'unit_price must not be negative',
+    context: coded(SALES_ORDER_ITEM_PRICE_NEGATIVE),
+  })
   unit_price!: number;
 
   @ApiPropertyOptional()

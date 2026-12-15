@@ -149,7 +149,7 @@ export function toCustomerCreateData(
     last_name: fields.last_name,
   };
   assignOptional(data, 'company_name', fields.company_name);
-  assignOptional(data, 'email', fields.email);
+  assignOptional(data, 'email', fields.email?.toLowerCase());
   assignOptional(data, 'phone', fields.phone);
   assignOptional(data, 'vat_id', normalizeCustomerVatId(fields.vat_id));
   assignOptional(data, 'preferred_language', fields.preferred_language);
@@ -173,7 +173,8 @@ export function toCustomerUpdateData(
   assignOptional(data, 'first_name', changes.first_name);
   assignOptional(data, 'last_name', changes.last_name);
   assignOptional(data, 'company_name', changes.company_name);
-  assignOptional(data, 'email', changes.email);
+  const email = changes.email?.toLowerCase();
+  assignOptional(data, 'email', email);
   assignOptional(data, 'phone', changes.phone);
   assignOptional(data, 'vat_id', normalizeCustomerVatId(changes.vat_id));
   assignOptional(data, 'preferred_language', changes.preferred_language);
@@ -183,10 +184,7 @@ export function toCustomerUpdateData(
   if (changes.address) {
     assignAddress(data, changes.address);
   }
-  if (
-    confirmationAfterEmailWrite(customer.email, { email: changes.email }) ===
-    false
-  ) {
+  if (confirmationAfterEmailWrite(customer.email, { email }) === false) {
     data.contact_email_ok = false;
   }
   return withPhoneDigits(data);

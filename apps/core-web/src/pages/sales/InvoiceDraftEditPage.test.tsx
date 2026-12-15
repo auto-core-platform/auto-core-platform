@@ -22,7 +22,8 @@ import { format } from 'date-fns'
 
 const mockNavigate = vi.fn()
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const accessRef = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRef.role) }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -113,6 +114,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       defaultOptions: { queries: { retry: false } },
     })
     vi.clearAllMocks()
+    accessRef.role = 'ADMIN'
     mockNavigate.mockReset()
     asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
@@ -154,6 +156,30 @@ describe('InvoiceDraftEditPage autosave', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: invoiceEditor.finalizeDialog.confirm }),
     )
   }
+
+  it('WHEN ACCOUNTING (invoice.read only) opens the draft THEN it is read-only with a notice, no issue action and no save request (AUT-2380)', async () => {
+    accessRef.role = 'ACCOUNTING'
+    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+
+    renderPage()
+
+    expect(screen.getByTestId('invoice-draft-read-only')).toHaveTextContent(deSales.invoices.draft.readOnlyNotice)
+    expect(screen.getByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: deSales.invoices.draft.finalize })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: invoiceEditor.lineItemsTable.addLine })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Position 1 entfernen/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Position 1/ })).not.toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 200))
+    expect(updateMutation).not.toHaveBeenCalled()
+  })
+
+  it('WHEN ADMIN opens the draft THEN there is no read-only notice and the issue action stays (AUT-2380)', () => {
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    renderPage()
+    expect(screen.queryByTestId('invoice-draft-read-only')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeInTheDocument()
+  })
 
   it('auto-saves draft updates for a sales-order-sourced invoice', async () => {
     const updateMutation = vi.fn().mockResolvedValue(mockInvoice)

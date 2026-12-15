@@ -47,11 +47,11 @@ export class CreateCustomerDto {
   @MaxLength(120)
   last_name!: string;
 
-  // A form sends an empty field as "". The address is optional, so blank text means no address (null clears it on a
+  // Email is stored lower-case (AUT-2370). A form sends an empty field as "". The address is optional, so blank text means no address (null clears it on a
   // PATCH, and is stored as no address on create); only real text is checked as an address.
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 254 })
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
   )
   @IsEmail()
   @MaxLength(254)
