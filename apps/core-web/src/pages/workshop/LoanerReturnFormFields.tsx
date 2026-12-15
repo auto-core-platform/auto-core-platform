@@ -30,7 +30,13 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
       />
       <LoanerFuelField id='return-fuel' value={form.fuel} error={form.errors.fuel} onChange={form.setFuel} />
       {preview && form.costForm ? (
-        <LoanerReturnCostSection preview={preview} fuelIn={form.fuel} form={form.costForm} onChange={form.setCostForm} />
+        <LoanerReturnCostSection
+          preview={preview}
+          fuelIn={form.fuel}
+          form={form.costForm}
+          amountError={form.serverAmountError ?? undefined}
+          onChange={form.setCostForm}
+        />
       ) : null}
       {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}
       <LoanerDamageSection

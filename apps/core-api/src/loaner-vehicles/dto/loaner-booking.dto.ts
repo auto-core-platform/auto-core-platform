@@ -17,6 +17,12 @@ import {
   LoanerVehicleStatus,
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
+import {
+  MAX_LOANER_FEE_CENTS,
+  MAX_LOANER_ODOMETER_KM,
+  MaxLoanerFee,
+  MaxLoanerOdometer,
+} from '../loaner-limits.js';
 
 export const LOANER_RETURN_COST_BEARERS = [
   CostBearer.CUSTOMER,
@@ -86,9 +92,10 @@ export class UpdateLoanerBookingDto {
 }
 
 export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
-  @ApiProperty()
+  @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
   @Min(0)
+  @MaxLoanerOdometer()
   odometerOut!: number;
 
   @ApiPropertyOptional({
@@ -129,9 +136,10 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
 }
 
 export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
-  @ApiProperty()
+  @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
   @Min(0)
+  @MaxLoanerOdometer()
   odometerIn!: number;
 
   @ApiProperty({ minimum: 0, maximum: 100 })
@@ -155,12 +163,14 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
 
   @ApiPropertyOptional({
     minimum: 0,
+    maximum: MAX_LOANER_FEE_CENTS,
     description:
       'Loaner cost in cents; defaults to the proposal (actual days x daily rate).',
   })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @MaxLoanerFee()
   feeCents?: number;
 
   @ApiPropertyOptional({

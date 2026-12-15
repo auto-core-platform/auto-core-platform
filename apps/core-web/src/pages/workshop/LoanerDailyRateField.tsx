@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { centsToEuroInput, parseEuroToCents } from './loaner-return-cost'
+import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
 
 export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
   const { t } = useTranslation('workshop')
@@ -16,24 +17,32 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
   const canUpdate = can(useAccess(), 'loaner.vehicle.update')
   const current = vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents)
   const [value, setValue] = useState(current)
-  const [invalid, setInvalid] = useState(false)
+  const [error, setError] = useState<string | undefined>()
 
   useEffect(() => {
     setValue(current)
-    setInvalid(false)
+    setError(undefined)
   }, [current, vehicle.id])
 
   async function save(event: FormEvent) {
     event.preventDefault()
     const trimmed = value.trim()
     const cents = trimmed ? parseEuroToCents(trimmed) : null
-    setInvalid(Boolean(trimmed) && cents == null)
-    if (trimmed && cents == null) return
+    if (trimmed && cents == null) {
+      setError(t('loaner.toast.rateInvalid'))
+      return
+    }
+    setError(undefined)
     try {
       await update.mutateAsync({ id: vehicle.id, data: { dailyRateCents: cents } })
       toast.success(t('loaner.toast.rateSaved'))
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+    } catch (failure) {
+      const code = loanerLimitIssues(failure).dailyRateCents
+      if (code) {
+        setError(loanerLimitMessage(code))
+        return
+      }
+      toast.error(getErrorMessage(failure, t('loaner.toast.saveFailed')))
     }
   }
 
@@ -49,16 +58,16 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
           className='h-11 w-32'
           value={value}
           placeholder={t('loaner.cost.noRate')}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? 'loaner-daily-rate-error' : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'loaner-daily-rate-error' : undefined}
           onChange={(event) => {
             setValue(event.target.value)
-            setInvalid(false)
+            setError(undefined)
           }}
         />
-        {invalid ? (
-          <p id='loaner-daily-rate-error' role='alert' className='text-sm text-destructive'>
-            {t('loaner.toast.rateInvalid')}
+        {error ? (
+          <p id='loaner-daily-rate-error' role='alert' className='max-w-48 text-sm text-destructive'>
+            {error}
           </p>
         ) : null}
       </div>

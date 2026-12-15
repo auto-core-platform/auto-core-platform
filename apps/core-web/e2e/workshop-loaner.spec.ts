@@ -2533,6 +2533,40 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
 
+    test('AUT-2513: edit dialog shows the daily-rate limit at the field, keeps the dialog and input, no toast (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      await mockManagedFleet(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            code: 'LOANER_DAILY_RATE_TOO_LARGE',
+            message: ['dailyRateCents is too large'],
+            field_issues: [{ field: 'dailyRateCents', code: 'LOANER_DAILY_RATE_TOO_LARGE' }],
+          }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Bearbeiten' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Ersatzfahrzeug bearbeiten' })
+      await dialog.getByLabel('Tagessatz').fill('999999999')
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect(dialog.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })).toBeVisible()
+      await expect(dialog.getByLabel('Tagessatz')).toHaveValue('999999999')
+      await expect(dialog.getByLabel('Tagessatz')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+      await testInfo.attach('aut2513-edit-dialog-rate-too-large-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
     test('AUT-2018: a vehicle in preparation shows its status and "Wieder verfügbar" sets it ready (de, desktop)', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width: 1280, height: 800 })
@@ -3072,4 +3106,84 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
     })
   })
+  const tooLargeBody = (field: string, code: string) => ({
+    statusCode: 400,
+    code,
+    message: [`${field} is too large`],
+    field_issues: [{ field, code }],
+  })
+
+  test('AUT-2513: daily rate above the limit shows the field error, keeps the input, no toast (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify(tooLargeBody('dailyRateCents', 'LOANER_DAILY_RATE_TOO_LARGE')),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    const rate = page.getByLabel('Tagessatz')
+    await rate.fill('999999999')
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })
+    await expect(alert).toBeVisible()
+    await expect(rate).toHaveValue('999999999')
+    await expect(rate).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await testInfo.attach('aut2513-daily-rate-too-large-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2513: return amount above the limit shows the field error, keeps the input, no toast (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: tooLargeBody('feeCents', 'LOANER_FEE_TOO_LARGE'),
+    }))
+    await page.getByLabel('Betrag (€)').fill('999999999')
+    await page.getByLabel('Grund').fill('Synthetischer Test')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: 'Betrag zu hoch (max. 100.000,00 €)' })
+    await expect(alert).toBeVisible()
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('999999999')
+    await expect(page.getByLabel('Betrag (€)')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByLabel('Kilometerstand')).toHaveValue('15100')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await alert.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut2513-return-fee-too-large-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2513: return amount exactly on the limit is sent and saved (de, 1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    await page.getByLabel('Betrag (€)').fill('100000')
+    await page.getByLabel('Grund').fill('Synthetischer Test')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(10_000_000)
+    await expect(page.getByRole('alert').filter({ hasText: 'zu hoch' })).toHaveCount(0)
+    await testInfo.attach('aut2513-return-fee-at-limit-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
 })

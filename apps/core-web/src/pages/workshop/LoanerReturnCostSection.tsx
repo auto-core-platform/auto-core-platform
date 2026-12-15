@@ -15,17 +15,19 @@ type Props = {
   preview: LoanerReturnCostPreview
   fuelIn: string
   form: LoanerReturnCostForm
+  /** Ready-made server rejection of the amount, shown at the field. */
+  amountError?: string
   onChange: (form: LoanerReturnCostForm) => void
 }
 
 const BEARERS: LoanerCostBearer[] = ['CUSTOMER', 'GOODWILL', 'WARRANTY']
 
-export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Props) {
+export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, onChange }: Props) {
   const { t } = useTranslation('workshop')
   const fuelInValue = Number(fuelIn)
   const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
   const needsReason = loanerCostNeedsReason(form, preview)
-  const amountInvalid = form.amount.trim() !== '' && parseEuroToCents(form.amount) == null
+  const amountInvalid = (form.amount.trim() !== '' && parseEuroToCents(form.amount) == null) || Boolean(amountError)
 
   return (
     <section className='space-y-3 rounded-md border border-border p-3' aria-label={t('loaner.cost.title')}>
@@ -90,7 +92,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
           />
           {amountInvalid ? (
             <p id='return-cost-amount-error' role='alert' className='text-sm text-destructive'>
-              {t('loaner.toast.cost.amountInvalid')}
+              {amountError ?? t('loaner.toast.cost.amountInvalid')}
             </p>
           ) : null}
         </div>

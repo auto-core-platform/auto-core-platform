@@ -16,15 +16,21 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
-  const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
+  const [serverAmountError, setServerAmountError] = useState<string | null>(null)
+  const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
 
   function setOdometer(value: string) {
     setServerOdometerError(null)
     setOdometerValue(value)
   }
 
+  function setCostForm(value: LoanerReturnCostForm | null) {
+    setServerAmountError(null)
+    setCostFormValue(value)
+  }
+
   useEffect(() => {
-    setCostForm(preview ? initialReturnCostForm(preview) : null)
+    setCostFormValue(preview ? initialReturnCostForm(preview) : null)
   }, [preview])
 
   const diff = computeLoanerReturnDiff({
@@ -38,6 +44,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
 
   function validate() {
     setServerOdometerError(null)
+    setServerAmountError(null)
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
@@ -50,5 +57,5 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, costForm, setCostForm, diff, validate }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate }
 }

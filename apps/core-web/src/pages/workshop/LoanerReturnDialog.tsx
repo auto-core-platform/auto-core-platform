@@ -38,6 +38,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
     values: form,
     validate: form.validate,
     onOdometerRejected: form.setServerOdometerError,
+    onAmountRejected: form.setServerAmountError,
     onClose,
     onDamageRecorded: offer,
   })
