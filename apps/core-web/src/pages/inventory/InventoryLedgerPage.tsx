@@ -110,7 +110,7 @@ function InventoryItemInfoColumn({
   const { t } = useTranslation('inventory')
   if (item) {
     return (
-      <motion.div layoutId="item-info-card" transition={{ duration: 0.35, ease: 'easeInOut' }}>
+      <motion.div layoutId="item-info-card" className="min-w-0" transition={{ duration: 0.35, ease: 'easeInOut' }}>
         <InventoryItemInfoCard
           item={item}
           variant="expanded"

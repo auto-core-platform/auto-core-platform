@@ -8,11 +8,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreateWorkshopHolidayDto,
+  CreateWorkshopHolidayResponseDto,
+  HolidayLeaveRecalcDto,
   ImportWorkshopHolidaysDto,
   ImportWorkshopHolidaysResponseDto,
   UpdateWorkshopHolidayDto,
@@ -125,6 +128,7 @@ export class WorkshopHolidayService {
     private readonly settingsService: WorkshopSettingsService,
     @Inject(OPENHOLIDAYS_FETCH)
     private readonly openHolidaysFetch: OpenHolidaysFetch,
+    private readonly changeHooks: WorkshopHolidayChangeHooks,
   ) {}
 
   async listHolidays(
@@ -161,7 +165,7 @@ export class WorkshopHolidayService {
 
   async createHoliday(
     dto: CreateWorkshopHolidayDto,
-  ): Promise<WorkshopHolidayDto> {
+  ): Promise<CreateWorkshopHolidayResponseDto> {
     this.assertTenantAdminAccess();
     const isClosed = dto.isClosed ?? true;
     this.assertHolidayWindow(isClosed, dto.openTime, dto.closeTime);
@@ -188,8 +192,9 @@ export class WorkshopHolidayService {
         source: WorkshopHolidaySource.MANUAL,
       },
     });
+    const leaveRecalc = await this.recalcLeaves(observedOn, repeatsAnnually);
 
-    return this.toDto(created);
+    return { ...this.toDto(created), leaveRecalc };
   }
 
   async updateHoliday(
@@ -243,15 +248,19 @@ export class WorkshopHolidayService {
     return this.toDto(updated);
   }
 
-  async deleteHoliday(id: string): Promise<void> {
+  async deleteHoliday(id: string): Promise<HolidayLeaveRecalcDto> {
     this.assertTenantAdminAccess();
     const [tenantId, siteId] = await this.getActiveScope();
+    const existing = await this.prisma.workshopHoliday.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+    });
     const deleted = await this.prisma.workshopHoliday.deleteMany({
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
-    if (deleted.count === 0) {
+    if (deleted.count === 0 || !existing) {
       throw new NotFoundException(`Holiday ${id} not found`);
     }
+    return this.recalcLeaves(existing.observed_on, existing.repeats_annually);
   }
 
   async importPublicHolidays(
@@ -346,7 +355,28 @@ export class WorkshopHolidayService {
       }
     });
 
-    return { imported, skipped, yearFrom, yearTo };
+    const recalc = await this.changeHooks.notify(
+      `${yearFrom}-01-01`,
+      `${yearTo}-12-31`,
+    );
+
+    return { imported, skipped, yearFrom, yearTo, ...recalc };
+  }
+
+  /**
+   * Re-charges vacation that contains the changed holiday date. A repeating
+   * holiday re-charges from the start of the current year onwards; earlier,
+   * already settled years stay as booked.
+   */
+  private async recalcLeaves(
+    observedOn: Date,
+    repeatsAnnually: boolean,
+  ): Promise<HolidayLeaveRecalcDto> {
+    if (repeatsAnnually) {
+      return this.changeHooks.notify(`${new Date().getUTCFullYear()}-01-01`);
+    }
+    const day = formatUtcDateOnly(observedOn);
+    return this.changeHooks.notify(day, day);
   }
 
   private async assertNoCollision(

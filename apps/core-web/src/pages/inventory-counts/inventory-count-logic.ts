@@ -12,8 +12,10 @@ export function canEnterCounts(status: InventoryCountStatus, access: Access | nu
  * figure yet, so the difference to the quantity at opening stands in; null while not counted or while that is hidden (blind count).
  */
 export function lineDifference(
-  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference'>,
+  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference'> & Partial<Pick<InventoryCountLine, 'alreadyBookedByCountNumber'>>,
 ): number | null {
+  // Another count already booked this bin: nothing would be booked for the line until it is counted again.
+  if (line.alreadyBookedByCountNumber) return null
   if (line.bookingDifference != null) return Number(line.bookingDifference)
   if (line.countedQty == null || line.expectedQtySnapshot == null) return null
   return Number(line.countedQty) - Number(line.expectedQtySnapshot)
@@ -21,7 +23,7 @@ export function lineDifference(
 
 /** Value of the difference at the unit value the server books it at (average or last EK); null without a difference or a valuation basis. */
 export function lineDifferenceValue(
-  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference' | 'unitCost'>,
+  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference' | 'unitCost'> & Partial<Pick<InventoryCountLine, 'alreadyBookedByCountNumber'>>,
 ): number | null {
   const difference = lineDifference(line)
   return difference == null || line.unitCost == null ? null : difference * Number(line.unitCost)

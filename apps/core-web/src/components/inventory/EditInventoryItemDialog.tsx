@@ -102,6 +102,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   name="sku"
                   defaultValue={item.sku}
                   required
+                  maxLength={64}
                   aria-invalid={errors.sku || undefined}
                   aria-describedby={errors.sku ? 'edit-sku-error' : undefined}
                 />
@@ -123,6 +124,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                 name="name"
                 defaultValue={item.name}
                 required
+                maxLength={200}
                 aria-invalid={errors.name || undefined}
                 aria-describedby={errors.name ? 'edit-name-error' : undefined}
               />

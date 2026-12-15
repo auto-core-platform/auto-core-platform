@@ -105,6 +105,32 @@ describe('planner-hours', () => {
     })
   })
 
+  describe('multi-day bookings (AUT-2411)', () => {
+    const tz = 'Europe/Vienna'
+    const now = new Date('2026-12-01T00:00:00Z')
+    const openings = [4, 5, 6].map((weekday) => ({ weekday, isClosed: false, openTime: '07:30', closeTime: weekday === 6 ? '12:00' : '17:00' }))
+    const hoursOf = (date: string) => getEffectiveHours(date, openings, [])
+    const check = (start: string, end: string, date: string) =>
+      isBookingInHoursConflict({ occupancyKind: 'BOOKING', scheduledStartAt: start, scheduledEndAt: end }, hoursOf(date), tz, date, now)
+
+    it('flags no day of Thu 11:00 - Sat 11:00 inside the opening hours', () => {
+      const start = '2026-12-10T10:00:00Z'
+      const end = '2026-12-12T10:00:00Z'
+      expect(['2026-12-10', '2026-12-11', '2026-12-12'].map((date) => check(start, end, date))).toEqual([false, false, false])
+    })
+
+    it('still flags the part that ends after closing on the last day', () => {
+      const start = '2026-12-10T10:00:00Z'
+      const end = '2026-12-12T12:00:00Z'
+      expect(['2026-12-10', '2026-12-11', '2026-12-12'].map((date) => check(start, end, date))).toEqual([false, false, true])
+    })
+
+    it('still flags a first day that starts before opening', () => {
+      expect(check('2026-12-10T06:30:00Z', '2026-12-11T10:00:00Z', '2026-12-10')).toBe(false)
+      expect(check('2026-12-10T06:00:00Z', '2026-12-11T10:00:00Z', '2026-12-10')).toBe(true)
+    })
+  })
+
   describe('outsideOpeningHours (shared by create sheet and drag & drop, AUT-2063)', () => {
     const tuesday = [{ weekday: 2, isClosed: false, openTime: '07:30', closeTime: '17:00' }]
     const tz = 'Europe/Vienna'

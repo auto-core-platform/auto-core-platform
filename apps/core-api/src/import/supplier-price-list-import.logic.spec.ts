@@ -61,6 +61,43 @@ describe('supplier-price-list-import.logic', () => {
       expect(result.issues[0].field).toBe('supplier_article_no');
     });
 
+    it.each([
+      [
+        'supplier_article_no',
+        'Lieferanten-Artikelnummer',
+        64,
+        65,
+        IMPORT_ERROR_CODES.SUPPLIER_ARTICLE_NO_TOO_LONG,
+      ],
+      [
+        'description',
+        'Beschreibung',
+        200,
+        201,
+        IMPORT_ERROR_CODES.DESCRIPTION_TOO_LONG,
+      ],
+    ] as const)(
+      'AUT-2417: %s accepts %i and rejects %i characters',
+      (field, column, ok, tooLong, code) => {
+        const run = (length: number) =>
+          normalizeSupplierPriceListRow(
+            {
+              'Lieferanten-Artikelnummer': 'ART-1',
+              Beschreibung: 'Ölfilter',
+              Einkaufspreis: '5,00',
+              [column]: 'x'.repeat(length),
+            },
+            mapping,
+          );
+        expect(run(ok).issues).toEqual([]);
+        const rejected = run(tooLong);
+        expect(rejected.row).toBeNull();
+        expect(rejected.issues).toEqual([
+          expect.objectContaining({ code, field }),
+        ]);
+      },
+    );
+
     it('returns error when cost price is missing or invalid number', () => {
       const record = {
         'Lieferanten-Artikelnummer': 'ART-123',

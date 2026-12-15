@@ -2,6 +2,8 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
 import { runRescheduleWorkshopOrder } from '@/features/actions/work-order-row-actions'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
@@ -25,7 +27,8 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
   const start = instant(order.scheduledStartAt ?? order.scheduled_start_at)
   const end = instant(order.scheduledEndAt ?? order.scheduled_end_at)
   const bayId = order.bayId ?? order.bay_id ?? null
-  const canEdit = canRescheduleWorkshopOrder({
+  const mayUpdate = canUpdateWorkshopOrder(useAccess())
+  const canEdit = mayUpdate && canRescheduleWorkshopOrder({
     status: order.status,
     bayId,
     scheduledStartAt: start,
@@ -37,6 +40,7 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
 
   const endDate = end ? formatLocalDateInZone(new Date(end), DEFAULT_TIME_ZONE) : null
   const timesEditable =
+    mayUpdate &&
     canEditWorkshopOrderTimes({ status: order.status, bayId, scheduledStartAt: start, scheduledEndAt: end }) &&
     currentDate === endDate
   const endOnly = isEndOnlySchedule(order.status)

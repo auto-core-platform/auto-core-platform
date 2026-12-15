@@ -19,6 +19,17 @@ export interface TenantCalendarData {
   holidays: WorkshopHoliday[];
 }
 
+export type WorkScheduleRow = {
+  effective_from: Date;
+  days: Array<{
+    weekday: number;
+    is_working: boolean;
+    start_time: string | null;
+    end_time: string | null;
+    break_minutes: number;
+  }>;
+};
+
 export function enumerateIsoDates(from: string, to: string): string[] {
   const dates: string[] = [];
   let current = from;
@@ -122,17 +133,43 @@ export class HrWorkdayService {
       },
       include: { days: true },
       orderBy: { effective_from: 'asc' },
-    })) as Array<{
-      effective_from: Date;
-      days: Array<{
-        weekday: number;
-        is_working: boolean;
-        start_time: string | null;
-        end_time: string | null;
-        break_minutes: number;
-      }>;
-    }>;
+    })) as WorkScheduleRow[];
 
+    return this.sumChargeable(dates, schedules, hours, holidays);
+  }
+
+  /** One query for the schedules of several employees (no N+1). */
+  async loadSchedulesByEmployee(
+    tenantId: string,
+    employeeIds: string[],
+    upTo: string,
+  ): Promise<Map<string, WorkScheduleRow[]>> {
+    const rows = (await this.prisma.employeeWorkSchedule.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: { in: employeeIds },
+        effective_from: { lte: this.toDateOnly(upTo) },
+      },
+      include: { days: true },
+      orderBy: { effective_from: 'asc' },
+    })) as Array<WorkScheduleRow & { employee_id: string }>;
+    const byEmployee = new Map<string, WorkScheduleRow[]>();
+    for (const row of rows) {
+      byEmployee.set(row.employee_id, [
+        ...(byEmployee.get(row.employee_id) ?? []),
+        row,
+      ]);
+    }
+    return byEmployee;
+  }
+
+  /** Chargeable minutes for preloaded schedules; throws without a schedule. */
+  sumChargeable(
+    dates: string[],
+    schedules: WorkScheduleRow[],
+    hours: WorkshopOpeningHour[],
+    holidays: WorkshopHoliday[],
+  ): { minutes: number; workdays: number } {
     let minutes = 0;
     let workdays = 0;
     for (const dateStr of dates) {

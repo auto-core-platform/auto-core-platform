@@ -5,6 +5,10 @@ import {
   retailFromCost,
   type MarginRuleItem,
 } from '../margin-rule/retail-from-cost.util.js';
+import {
+  CATALOG_ITEM_NAME_MAX_LENGTH,
+  CATALOG_ITEM_SKU_MAX_LENGTH,
+} from '../inventory/dto/inventory-item-text.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type {
   DryRunRowResult,
@@ -67,6 +71,12 @@ export function normalizeSupplierPriceListRow(
       message: 'Lieferanten-Artikelnummer ist erforderlich',
       field: 'supplier_article_no',
     });
+  } else if (supplierArticleNo.length > CATALOG_ITEM_SKU_MAX_LENGTH) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.SUPPLIER_ARTICLE_NO_TOO_LONG,
+      message: `Lieferanten-Artikelnummer darf höchstens ${CATALOG_ITEM_SKU_MAX_LENGTH} Zeichen haben`,
+      field: 'supplier_article_no',
+    });
   }
 
   const description = cellValue(record, mapping, 'description');
@@ -74,6 +84,12 @@ export function normalizeSupplierPriceListRow(
     issues.push({
       code: IMPORT_ERROR_CODES.DESCRIPTION_REQUIRED,
       message: 'Beschreibung ist erforderlich',
+      field: 'description',
+    });
+  } else if (description.length > CATALOG_ITEM_NAME_MAX_LENGTH) {
+    issues.push({
+      code: IMPORT_ERROR_CODES.DESCRIPTION_TOO_LONG,
+      message: `Beschreibung darf höchstens ${CATALOG_ITEM_NAME_MAX_LENGTH} Zeichen haben`,
       field: 'description',
     });
   }

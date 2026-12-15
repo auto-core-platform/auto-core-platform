@@ -25,7 +25,7 @@ describe('PlannerAwayBar', () => {
   it('marks an affected booking card', () => {
     render(
       <MemoryRouter>
-        <PlannerAwayOrdersContext.Provider value={new Set(['0001'])}>
+        <PlannerAwayOrdersContext.Provider value={new Set(['0001__2026-08-21'])}>
           <PlannerBookingBlock timezone="Europe/Vienna" booking={plannerBooking('0001', '08:00', '09:00')} week={{ date: '2026-08-21', timezone: 'Europe/Vienna' }} />
           <PlannerBookingBlock timezone="Europe/Vienna" booking={plannerBooking('0002', '08:00', '09:00')} week={{ date: '2026-08-21', timezone: 'Europe/Vienna' }} />
         </PlannerAwayOrdersContext.Provider>
@@ -38,8 +38,9 @@ describe('PlannerAwayBar', () => {
     const booking = { ...plannerBooking('0001', '08:00', '09:00'), mechanicName: 'Florian Brandl' }
     render(
       <MemoryRouter>
-        <PlannerAwayOrdersContext.Provider value={new Set(['0001'])}>
+        <PlannerAwayOrdersContext.Provider value={new Set(['0001__2026-08-21'])}>
           <PlannerBookingBlock
+            date="2026-08-21"
             timezone="Europe/Vienna"
             booking={withTyres ? { ...booking, tyreSets: [{ id: 's1', label: 'Winter', season: 'WINTER', locationCode: 'R1', binLabel: 'B1', worstStatus: 'URGENT' }] } : booking}
           />
@@ -47,5 +48,27 @@ describe('PlannerAwayBar', () => {
       </MemoryRouter>,
     )
     expect(screen.getAllByText(/mechanicAway|Abwesend/)).toHaveLength(1)
+  })
+
+  it('marks a multi-day card only on the day the mechanic is away (AUT-2411)', () => {
+    const booking = {
+      ...plannerBooking('0001', '08:00', '09:00'),
+      scheduledStartAt: '2026-12-10T10:00:00Z',
+      scheduledEndAt: '2026-12-12T10:00:00Z',
+    }
+    const renderDay = (date: string) =>
+      render(
+        <MemoryRouter>
+          <PlannerAwayOrdersContext.Provider value={new Set(['0001__2026-12-10', '0001__2026-12-11'])}>
+            <PlannerBookingBlock timezone="Europe/Vienna" booking={booking} week={{ date, timezone: 'Europe/Vienna' }} />
+          </PlannerAwayOrdersContext.Provider>
+        </MemoryRouter>,
+      )
+    const friday = renderDay('2026-12-11')
+    expect(screen.getAllByText(/mechanicAway|Abwesend/)).toHaveLength(1)
+    friday.unmount()
+    renderDay('2026-12-12')
+    expect(screen.queryByText(/mechanicAway|Abwesend/)).toBeNull()
+    expect(screen.getByTestId('planner-booking-day-part')).toBeTruthy()
   })
 })

@@ -8,6 +8,7 @@ import * as workshopApi from '@/api/workshop'
 import { fetchWithAuth } from '@/api/client'
 import { deWorkshop } from '@/test/de-workshop'
 import { toast } from 'sonner'
+import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import errorsDe from '../../../../../locales/de/errors.json' with { type: 'json' }
 
 const planner = deWorkshop.planner
@@ -217,6 +218,30 @@ describe('WorkshopPlannerPage', () => {
     )
 
     expect(screen.getByText(planner.page.noBaysTitle)).toBeVisible()
+  })
+
+  it('shows a load error with retry instead of the no-bays state', () => {
+    const refetch = vi.fn()
+    ;(workshopApi.useWorkshopPlanner as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    })
+
+    const queryClient = createQueryClient()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <WorkshopPlannerPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(planner.page.loadError)
+    expect(screen.queryByText(planner.page.noBaysTitle)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('persists day/week toggle in localStorage', () => {

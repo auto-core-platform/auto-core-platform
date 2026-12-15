@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { resolveSupplyDatesUpdate } from './invoice-supply-dates.helpers.js';
 
 const stored = {
@@ -39,24 +38,30 @@ describe('resolveSupplyDatesUpdate', () => {
     ).toEqual(empty);
   });
 
-  it('rejects an end before the start', () => {
-    expect(() =>
-      resolveSupplyDatesUpdate(
-        { supplyDateFrom: '2026-11-10', supplyDateTo: '2026-11-09' },
-        empty,
-      ),
-    ).toThrow(BadRequestException);
-  });
-
-  it('rejects an end without a start', () => {
-    expect(() =>
-      resolveSupplyDatesUpdate({ supplyDateTo: '2026-11-09' }, empty),
-    ).toThrow(BadRequestException);
-  });
-
-  it('rejects an impossible calendar date', () => {
-    expect(() =>
-      resolveSupplyDatesUpdate({ supplyDateFrom: '2026-02-30' }, empty),
-    ).toThrow(BadRequestException);
+  it.each([
+    [
+      'an end before the start',
+      { supplyDateFrom: '2026-11-10', supplyDateTo: '2026-11-09' },
+      empty,
+      'INVOICE_SUPPLY_PERIOD_INVALID',
+    ],
+    [
+      'an end without a start',
+      { supplyDateTo: '2026-11-09' },
+      empty,
+      'INVOICE_SUPPLY_PERIOD_INVALID',
+    ],
+    [
+      'an impossible calendar date',
+      { supplyDateFrom: '2026-02-30' },
+      empty,
+      'INVOICE_SUPPLY_DATE_INVALID',
+    ],
+  ])('rejects %s with its own code', (_label, input, existing, code) => {
+    expect(() => resolveSupplyDatesUpdate(input, existing)).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ code }),
+      }),
+    );
   });
 });
