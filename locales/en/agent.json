@@ -147,7 +147,8 @@
       "photoAlt": "Finding photo {{index}}",
       "photoTitle": "Finding photo",
       "photosLoading": "Loading photos…",
-      "photosUnavailable": "{{count}} photo(s) unavailable"
+      "photosUnavailable_one": "{{count}} photo unavailable",
+      "photosUnavailable_other": "{{count}} photos unavailable"
     }
   },
   "rejectDialog": {

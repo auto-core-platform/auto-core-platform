@@ -147,7 +147,8 @@
       "photoAlt": "Befund-Foto {{index}}",
       "photoTitle": "Befund-Foto",
       "photosLoading": "Fotos werden geladen …",
-      "photosUnavailable": "{{count}} Foto(s) nicht abrufbar"
+      "photosUnavailable_one": "{{count}} Foto nicht abrufbar",
+      "photosUnavailable_other": "{{count}} Fotos nicht abrufbar"
     }
   },
   "rejectDialog": {

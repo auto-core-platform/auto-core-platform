@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import { ORDER_ID, agentProposal, openSupervision, watchErrors } from './helpers/agent-proposals'
@@ -13,6 +13,10 @@ const PNG = Buffer.from(
   'base64',
 )
 const text = DE_AGENT.approvals.finding
+const attachCard = async (page: Page, testInfo: TestInfo, name: string) => {
+  await page.getByTestId('finding-evidence-finding-prop').scrollIntoViewIfNeeded()
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
 
 const finding = () => ({
   ...agentProposal('finding-prop', {
@@ -48,7 +52,7 @@ async function mockFindings(page: Page, readUrl: string, status = 200) {
               ],
             }),
           }
-        : { status, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) },
+        : { status, contentType: 'application/json', body: JSON.stringify({ message: 'Request failed' }) },
     ),
   )
   await page.route(PHOTO_URL, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }))
@@ -68,7 +72,7 @@ test('WHEN the advisor opens a finding with a photo THEN text and thumbnail show
   await expect(page.getByTestId('proposal-card-finding-prop')).not.toContainText('media_count')
   expect(await controlsShorterThan44(page.getByTestId('proposal-card-finding-prop'))).toEqual([])
   await expectNoPageScroll(page)
-  await testInfo.attach('finding-text-and-photo-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await attachCard(page, testInfo, 'finding-text-and-photo-de-375')
 
   await thumb.click()
   await expect(page.getByTestId('finding-photo-dialog')).toBeVisible()
@@ -79,6 +83,7 @@ test('WHEN the advisor opens a finding with a photo THEN text and thumbnail show
   const panel = page.getByTestId('preview-panel-finding-prop')
   await expect(panel).toBeVisible()
   await expect(panel).not.toContainText(DE_AGENT.approvals.previewDiff)
+  await expect(panel).not.toContainText(DE_AGENT.approvals.payloadJson)
   await expect(panel).not.toContainText('media_count')
   expect(errors, 'console or network errors').toEqual([])
 })
@@ -90,18 +95,20 @@ test('WHEN the photo has no readable URL THEN the card keeps the text and names 
   await openSupervision(page, [finding()])
 
   await expect(page.getByTestId('finding-evidence-finding-prop')).toContainText(FINDING)
-  await expect(page.getByTestId('finding-photos-missing-finding-prop')).toContainText(text.photosUnavailable.replace('{{count}}', '1'))
+  await expect(page.getByTestId('finding-photos-missing-finding-prop')).toContainText(text.photosUnavailable_one.replace('{{count}}', '1'))
   await expect(page.getByTestId('finding-photos-finding-prop')).toHaveCount(0)
-  await testInfo.attach('finding-photo-unavailable-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await attachCard(page, testInfo, 'finding-photo-unavailable-de-375')
   expect(errors, 'console or network errors').toEqual([])
 })
 
-test('WHEN the findings request fails THEN the finding text stays visible and the missing photo is named', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 })
-  await mockFindings(page, PHOTO_URL, 404)
-  await openSupervision(page, [finding()])
+for (const status of [403, 404]) {
+  test(`WHEN the findings request answers ${status} THEN the finding text stays visible and the missing photo is named`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockFindings(page, PHOTO_URL, status)
+    await openSupervision(page, [finding()])
 
-  await expect(page.getByTestId('finding-evidence-finding-prop')).toContainText(FINDING)
-  await expect(page.getByTestId('finding-photos-missing-finding-prop')).toBeVisible()
-  await testInfo.attach('finding-photos-request-failed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-})
+    await expect(page.getByTestId('finding-evidence-finding-prop')).toContainText(FINDING)
+    await expect(page.getByTestId('finding-photos-missing-finding-prop')).toBeVisible()
+    await attachCard(page, testInfo, `finding-photos-request-failed-${status}-de-375`)
+  })
+}

@@ -581,12 +581,14 @@ function ProposalDetailsPanel({
           <pre>{JSON.stringify(proposal.preview_json, null, 2)}</pre>
         </div>
       ) : null}
-      <div>
-        <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
-          {t('approvals.payloadJson')}:
+      {!isMechanicFindingAction(proposal.action_type) && (
+        <div>
+          <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+            {t('approvals.payloadJson')}:
+          </div>
+          <pre>{JSON.stringify(proposal.payload_json, null, 2)}</pre>
         </div>
-        <pre>{JSON.stringify(proposal.payload_json, null, 2)}</pre>
-      </div>
+      )}
     </div>
   )
 }

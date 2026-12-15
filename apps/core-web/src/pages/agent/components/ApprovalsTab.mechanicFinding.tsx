@@ -79,12 +79,12 @@ export function MechanicFindingEvidence({ proposal }: { proposal: AgentProposal 
   return (
     <div className="space-y-2" data-testid={`finding-evidence-${proposal.id}`}>
       {text && <p className="whitespace-pre-wrap text-sm text-foreground">{text}</p>}
-      {mediaCount > 0 && query.isPending && (
+      {mediaCount > 0 && query.isLoading && (
         <p className="text-xs text-muted-foreground">{t('approvals.finding.photosLoading')}</p>
       )}
-      {mediaCount > 0 && !query.isPending && photos.length === 0 && (
+      {mediaCount > 0 && !query.isLoading && photos.length < mediaCount && (
         <p role="note" className="text-xs text-muted-foreground" data-testid={`finding-photos-missing-${proposal.id}`}>
-          {t('approvals.finding.photosUnavailable', { count: mediaCount })}
+          {t('approvals.finding.photosUnavailable', { count: mediaCount - photos.length })}
         </p>
       )}
       {photos.length > 0 && <PhotoThumbnails proposalId={proposal.id} photos={photos} />}
