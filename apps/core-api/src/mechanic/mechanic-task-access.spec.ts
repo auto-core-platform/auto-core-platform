@@ -1,5 +1,4 @@
 import {
-  ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -7,89 +6,109 @@ import { WorkshopTaskStatus } from '@prisma/client';
 import {
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
-  assertTaskAssignedToMechanic,
   assertTaskNotDone,
+  mechanicSiteWhere,
 } from './mechanic-task-access.js';
 
-describe('mechanic-task-access', () => {
+describe('mechanic-task-access (AUT-2705, ADR-0022)', () => {
   const mechanicId = 'tech-1';
-  const otherMechanicId = 'tech-2';
+  const memberSiteIds = ['site-a', 'site-b'];
 
-  describe('assertTaskAssignedToMechanic', () => {
-    it('allows task directly assigned to mechanic', () => {
-      expect(() =>
-        assertTaskAssignedToMechanic(
-          {
-            id: 'task-1',
-            mechanic_id: mechanicId,
-            bay_id: null,
-            workshop_order: { mechanic_id: null, bay_id: null },
-          },
-          mechanicId,
-        ),
-      ).not.toThrow();
-    });
-
-    it('allows task inheriting mechanic from workshop order', () => {
-      expect(() =>
-        assertTaskAssignedToMechanic(
-          {
-            id: 'task-1',
-            mechanic_id: null,
-            bay_id: null,
-            workshop_order: { mechanic_id: mechanicId, bay_id: null },
-          },
-          mechanicId,
-        ),
-      ).not.toThrow();
-    });
-
-    it('throws ForbiddenException when assigned to another mechanic', () => {
-      expect(() =>
-        assertTaskAssignedToMechanic(
-          {
-            id: 'task-1',
-            mechanic_id: otherMechanicId,
-            bay_id: null,
-            workshop_order: { mechanic_id: mechanicId, bay_id: null },
-          },
-          mechanicId,
-        ),
-      ).toThrow(ForbiddenException);
-    });
-
-    it('throws ForbiddenException when unassigned on both task and order', () => {
-      expect(() =>
-        assertTaskAssignedToMechanic(
-          {
-            id: 'task-1',
-            mechanic_id: null,
-            bay_id: null,
-            workshop_order: { mechanic_id: null, bay_id: null },
-          },
-          mechanicId,
-        ),
-      ).toThrow(ForbiddenException);
-    });
+  const taskAt = (
+    siteId: string | null,
+    assignment: { task?: string | null; order?: string | null } = {},
+  ) => ({
+    id: 'task-1',
+    status: WorkshopTaskStatus.IN_PROGRESS,
+    mechanic_id: assignment.task === undefined ? mechanicId : assignment.task,
+    bay_id: null,
+    workshop_order: {
+      mechanic_id: assignment.order === undefined ? null : assignment.order,
+      bay_id: null,
+      site_id: siteId,
+    },
   });
 
   describe('assertTaskAccessible', () => {
-    it('throws NotFoundException when task is null', () => {
-      expect(() => assertTaskAccessible(null, 'task-1', mechanicId)).toThrow(
-        NotFoundException,
-      );
+    it('allows a directly assigned task at any member site, not only the active one', () => {
+      expect(() =>
+        assertTaskAccessible(
+          taskAt('site-b'),
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
+      ).not.toThrow();
     });
 
-    it('asserts assignment when task exists', () => {
-      const task = {
-        id: 'task-1',
-        mechanic_id: mechanicId,
-        bay_id: null,
-        workshop_order: { mechanic_id: null, bay_id: null },
-      };
+    it('allows a task that inherits the mechanic from the order', () => {
       expect(() =>
-        assertTaskAccessible(task, 'task-1', mechanicId),
+        assertTaskAccessible(
+          taskAt('site-a', { task: null, order: mechanicId }),
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
       ).not.toThrow();
+    });
+
+    it('answers 404 for an unknown task', () => {
+      expect(() =>
+        assertTaskAccessible(null, 'task-1', mechanicId, memberSiteIds),
+      ).toThrow(NotFoundException);
+    });
+
+    it('answers 404 (never 403) for an assigned task at a site without membership', () => {
+      expect(() =>
+        assertTaskAccessible(
+          taskAt('site-other'),
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
+      ).toThrow(NotFoundException);
+    });
+
+    it('answers 404 when the membership is revoked or expired (no member sites)', () => {
+      expect(() =>
+        assertTaskAccessible(taskAt('site-a'), 'task-1', mechanicId, []),
+      ).toThrow(NotFoundException);
+    });
+
+    it('answers 404 for a task at a member site that is assigned to another mechanic', () => {
+      expect(() =>
+        assertTaskAccessible(
+          taskAt('site-a', { task: 'tech-2', order: mechanicId }),
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
+      ).toThrow(NotFoundException);
+    });
+
+    it('answers 404 for a task that is unassigned on task and order', () => {
+      expect(() =>
+        assertTaskAccessible(
+          taskAt('site-a', { task: null, order: null }),
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
+      ).toThrow(NotFoundException);
+    });
+
+    it('answers 404 for an order without a site', () => {
+      expect(() =>
+        assertTaskAccessible(taskAt(null), 'task-1', mechanicId, memberSiteIds),
+      ).toThrow(NotFoundException);
+    });
+  });
+
+  describe('mechanicSiteWhere', () => {
+    it('limits the order to the member sites', () => {
+      expect(mechanicSiteWhere(memberSiteIds)).toEqual({
+        site_id: { in: ['site-a', 'site-b'] },
+      });
     });
   });
 
@@ -119,29 +138,36 @@ describe('mechanic-task-access', () => {
 
   describe('assertTaskAccessibleAndNotDone', () => {
     it('validates accessibility and not done status', () => {
-      const task = {
-        id: 'task-1',
-        status: WorkshopTaskStatus.IN_PROGRESS,
-        mechanic_id: mechanicId,
-        bay_id: null,
-        workshop_order: { mechanic_id: null, bay_id: null },
-      };
       expect(() =>
-        assertTaskAccessibleAndNotDone(task, 'task-1', mechanicId),
+        assertTaskAccessibleAndNotDone(
+          taskAt('site-a'),
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
       ).not.toThrow();
     });
 
     it('throws UnprocessableEntityException if completed', () => {
-      const task = {
-        id: 'task-1',
-        status: WorkshopTaskStatus.DONE,
-        mechanic_id: mechanicId,
-        bay_id: null,
-        workshop_order: { mechanic_id: null, bay_id: null },
-      };
       expect(() =>
-        assertTaskAccessibleAndNotDone(task, 'task-1', mechanicId),
+        assertTaskAccessibleAndNotDone(
+          { ...taskAt('site-a'), status: WorkshopTaskStatus.DONE },
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
       ).toThrow(UnprocessableEntityException);
+    });
+
+    it('answers 404 before the done check for a foreign site', () => {
+      expect(() =>
+        assertTaskAccessibleAndNotDone(
+          { ...taskAt('site-other'), status: WorkshopTaskStatus.DONE },
+          'task-1',
+          mechanicId,
+          memberSiteIds,
+        ),
+      ).toThrow(NotFoundException);
     });
   });
 });

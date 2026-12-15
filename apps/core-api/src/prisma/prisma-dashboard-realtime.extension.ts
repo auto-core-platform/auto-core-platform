@@ -159,7 +159,7 @@ function enrichRealtimePayload(
   if (type === 'SAVED_VIEW') {
     return { ...base, listPath: readStringField(result, 'list_path') };
   }
-  if (type === 'TYRE_SET') {
+  if (type === 'TYRE_SET' || type === 'WORKSHOP_ORDER') {
     return { ...base, siteId: readStringField(result, 'site_id') };
   }
   if (type === 'PAYMENT') {

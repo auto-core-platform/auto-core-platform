@@ -46,7 +46,9 @@ import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.no
 import {
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
+  mechanicSiteWhere,
 } from './mechanic-task-access.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
   QUEUE_ORDER_STATUSES,
@@ -85,6 +87,7 @@ export class MechanicExecutionService {
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
     private readonly domainEventStore: DomainEventStoreService,
+    private readonly siteAccess: MechanicSiteAccessService,
   ) {}
 
   /**
@@ -96,6 +99,7 @@ export class MechanicExecutionService {
    */
   async getMechanicQueue(mechanicId: string): Promise<MechanicQueueItemDto[]> {
     const tenantId = await this.tenantContext.getTenantId();
+    const memberSiteIds = await this.siteAccess.memberSiteIds();
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -107,6 +111,7 @@ export class MechanicExecutionService {
         status: { not: WorkshopTaskStatus.DONE },
         workshop_order: {
           status: { in: QUEUE_ORDER_STATUSES },
+          ...mechanicSiteWhere(memberSiteIds),
         },
         // Scheduled-date filter: today's tasks, unscheduled tasks, or
         // carry-forward tasks that are still active/blocked.
@@ -210,7 +215,12 @@ export class MechanicExecutionService {
       },
     });
 
-    assertTaskAccessible(task, taskId, mechanicId);
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({
       where: {
@@ -342,7 +352,12 @@ export class MechanicExecutionService {
       },
     });
 
-    assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
+    assertTaskAccessibleAndNotDone(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     // Reject if this task already has an active labor entry (already being worked on).
     const openEntryForTask = await this.prisma.laborEntry.findFirst({
@@ -397,7 +412,7 @@ export class MechanicExecutionService {
       );
     });
 
-    this.emitTaskUpdated(tenantId, taskId);
+    this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
     return this.getMechanicTaskDetail(mechanicId, taskId);
   }
@@ -458,6 +473,7 @@ export class MechanicExecutionService {
       targetTask,
       taskId,
       mechanicId,
+      await this.siteAccess.memberSiteIds(),
       `Target task ${taskId} is already completed.`,
     );
 
@@ -558,7 +574,7 @@ export class MechanicExecutionService {
 
     // Emit realtime for both the previous task and the target task.
     this.emitTaskUpdated(tenantId, previousTaskId);
-    this.emitTaskUpdated(tenantId, taskId);
+    this.emitTaskUpdated(tenantId, taskId, targetTask.workshop_order.site_id);
 
     return this.getMechanicTaskDetail(mechanicId, taskId);
   }
@@ -588,7 +604,12 @@ export class MechanicExecutionService {
       },
     });
 
-    assertTaskAccessible(task, taskId, mechanicId);
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     const openEntry = await this.prisma.laborEntry.findFirst({
       where: {
@@ -634,7 +655,7 @@ export class MechanicExecutionService {
     });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
 
-    this.emitTaskUpdated(tenantId, taskId);
+    this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
     return this.getMechanicTaskDetail(mechanicId, taskId);
   }
@@ -665,7 +686,12 @@ export class MechanicExecutionService {
       },
     });
 
-    assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
+    assertTaskAccessibleAndNotDone(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     const openEntry = await this.prisma.laborEntry.findFirst({
       where: {
@@ -712,7 +738,7 @@ export class MechanicExecutionService {
       await wakeUpAfterCommit(this.wakeUps, queuedOutboxId, tenantId);
     }
 
-    this.emitTaskUpdated(tenantId, taskId);
+    this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
     return this.getMechanicTaskDetail(mechanicId, taskId);
   }
@@ -742,11 +768,18 @@ export class MechanicExecutionService {
         bay_id: true,
         mechanic_id: true,
         mechanic_notes: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
-    assertTaskAccessible(task, taskId, mechanicId);
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     await this.prisma.$transaction(async (tx) => {
       let acceptedDraftText: string | null = null;
@@ -787,7 +820,7 @@ export class MechanicExecutionService {
       }
     });
 
-    this.emitTaskUpdated(tenantId, taskId);
+    this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 
     // Re-fetch the latest notes for the response.
     const updated = await this.prisma.workshopTask.findFirst({
@@ -898,6 +931,7 @@ export class MechanicExecutionService {
       task,
       taskId,
       mechanicId,
+      await this.siteAccess.memberSiteIds(),
       `Cannot add parts to completed task ${taskId}.`,
     );
 
@@ -981,11 +1015,17 @@ export class MechanicExecutionService {
 
   // ─── Shared Event Emitters ─────────────────────────────────────────────────
 
-  private emitTaskUpdated(tenantId: string, taskId: string): void {
+  /** Site-scoped (ADR-0022): only sockets in the order's site room receive it. */
+  private emitTaskUpdated(
+    tenantId: string,
+    taskId: string,
+    siteId?: string,
+  ): void {
     this.realtimeService.emitEntityUpdated(tenantId, {
       type: 'WORKSHOP_TASK',
       action: 'UPDATED',
       entityId: taskId,
+      ...(siteId ? { siteId } : {}),
     });
   }
 }

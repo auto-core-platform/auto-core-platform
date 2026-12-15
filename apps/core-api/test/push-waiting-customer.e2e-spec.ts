@@ -96,6 +96,15 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
     const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
 
     const mechanicUser = await createUser('mechanic', 'TECH');
+    // AUT-2705: a mechanic only works on sites with an active membership.
+    await db().siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: mechanicUser.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
     mechanicToken = app.get(AuthService).createTestToken({
       sub: mechanicUser.firebaseUid as string,
       email: mechanicUser.email,

@@ -290,7 +290,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
     await request(app.getHttpServer())
       .get(`/api/mechanic/tasks/${unassigned.id}`)
       .set('Authorization', `Bearer ${authToken}`)
-      .expect(403);
+      .expect(404);
   });
 
   it('GET /queue rejects non-TECH token with 403', async () => {
@@ -1386,6 +1386,170 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .get(`/api/mechanic/tasks/${taskId}`)
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(404);
+  });
+
+  describe('site boundary (AUT-2705, ADR-0022)', () => {
+    let otherSiteId: string;
+    let otherSiteTaskId: string;
+    let otherSiteMembershipId: string;
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const mainSite = await basePrisma.site.findFirstOrThrow({
+          where: { id: mainSiteId, tenant_id: tenantId },
+          select: { legal_entity_id: true },
+        });
+        const site = await basePrisma.site.create({
+          data: {
+            tenant_id: tenantId,
+            legal_entity_id: mainSite.legal_entity_id,
+            code: `B-${Date.now()}`,
+            name: 'Second site',
+            timezone: 'Europe/Vienna',
+            holiday_country_iso: 'AT',
+            is_active: true,
+          },
+        });
+        otherSiteId = site.id;
+        const source = await basePrisma.workshopOrder.findFirstOrThrow({
+          where: { id: orderId, tenant_id: tenantId },
+          select: { customer_id: true, vehicle_id: true },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: otherSiteId,
+            order_number: `WO-SITE-B-${Date.now()}`,
+            customer_id: source.customer_id,
+            vehicle_id: source.vehicle_id,
+            mechanic_id: mechanicId,
+            odometer: 1000,
+            fuel_level: 50,
+            status: 'INTAKE',
+          },
+        });
+        const task = await basePrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: order.id,
+            title: 'Other site task',
+            sequence: 1,
+            status: 'NOT_STARTED',
+          },
+        });
+        otherSiteTaskId = task.id;
+      });
+    });
+
+    const get = (id: string) =>
+      request(app.getHttpServer())
+        .get(`/api/mechanic/tasks/${id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    it('answers 404 for a task at a site without membership, the same as for an unknown id, and hides it from the queue', async () => {
+      const unknown = await get('00000000-0000-4000-8000-000000000999').expect(
+        404,
+      );
+      const foreign = await get(otherSiteTaskId).expect(404);
+      expect(foreign.body.message).toBe(
+        String(unknown.body.message).replace(
+          '00000000-0000-4000-8000-000000000999',
+          otherSiteTaskId,
+        ),
+      );
+
+      const queue = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const ids = (queue.body.data as { taskId: string }[]).map(
+        (item) => item.taskId,
+      );
+      expect(ids).not.toContain(otherSiteTaskId);
+    });
+
+    it.each([
+      ['POST', 'start', {}],
+      ['POST', 'pause', { pauseReason: 'BREAK' }],
+      ['POST', 'complete', {}],
+      ['PATCH', 'diagnostics', { mechanicNotes: 'x' }],
+      ['POST', 'parts', { description: 'Pad', qty: 1 }],
+      ['POST', 'parts-receive-all', {}],
+      ['POST', 'findings', {}],
+      ['POST', 'media/uploads', { mimeType: 'image/jpeg', sizeBytes: 100 }],
+    ])(
+      'answers 404 for %s .../%s at a site without membership and changes nothing',
+      async (method, path, body) => {
+        const agent = request(app.getHttpServer());
+        const call =
+          method === 'PATCH'
+            ? agent.patch(`/api/mechanic/tasks/${otherSiteTaskId}/${path}`)
+            : agent.post(`/api/mechanic/tasks/${otherSiteTaskId}/${path}`);
+        await call
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body)
+          .expect(404);
+        const task = await prisma.workshopTask.findFirstOrThrow({
+          where: { id: otherSiteTaskId, tenant_id: tenantId },
+        });
+        expect(task.status).toBe('NOT_STARTED');
+        expect(task.mechanic_notes).toBeNull();
+      },
+    );
+
+    it('works at a member site that is not the active site, and stops with 404 once the membership is revoked', async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const membership = await basePrisma.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: mechanicUserId,
+            site_id: otherSiteId,
+            is_active: true,
+          },
+        });
+        otherSiteMembershipId = membership.id;
+      });
+
+      const detail = await get(otherSiteTaskId).expect(200);
+      expect(detail.body.taskId).toBe(otherSiteTaskId);
+      const queue = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(
+        (queue.body.data as { taskId: string }[]).map((item) => item.taskId),
+      ).toContain(otherSiteTaskId);
+
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.siteMembership.update({
+          where: { id: otherSiteMembershipId },
+          data: { is_active: false },
+        });
+      });
+      await get(otherSiteTaskId).expect(404);
+    });
+
+    it('answers 404 for a task at a member site that is assigned to another technician', async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.siteMembership.update({
+          where: { id: otherSiteMembershipId },
+          data: { is_active: true },
+        });
+        await basePrisma.workshopTask.update({
+          where: { id: otherSiteTaskId },
+          data: { mechanic_id: null },
+        });
+        const order = await basePrisma.workshopTask.findFirstOrThrow({
+          where: { id: otherSiteTaskId },
+          select: { workshop_order_id: true },
+        });
+        await basePrisma.workshopOrder.update({
+          where: { id: order.workshop_order_id },
+          data: { mechanic_id: null },
+        });
+      });
+      await get(otherSiteTaskId).expect(404);
+    });
   });
 
   // Runs last: it leaves the mechanic clocked out.

@@ -147,6 +147,30 @@ describe('createDashboardRealtimeExtension handlers', () => {
     });
   });
 
+  describe('WORKSHOP_ORDER enrichment (AUT-2705)', () => {
+    it('scopes a workshop order write to the site room of the order', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest
+        .fn()
+        .mockResolvedValue({ id: 'order-1', site_id: 'site-A' });
+
+      await runWithTenant(() =>
+        handlers.update.call(undefined, {
+          model: 'WorkshopOrder',
+          args: { where: { id: 'order-1' }, data: { status: 'IN_PROGRESS' } },
+          query,
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_ORDER',
+        action: 'UPDATED',
+        entityId: 'order-1',
+        siteId: 'site-A',
+      });
+    });
+  });
+
   describe('TYRE_SET enrichment', () => {
     it('scopes a tyre set write to its own site room', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
