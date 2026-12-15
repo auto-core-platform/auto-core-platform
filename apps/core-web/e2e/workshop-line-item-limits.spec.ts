@@ -56,7 +56,8 @@ for (const width of [375, 1280]) {
       // Anti-criterion: nothing is sent, so the value cannot jump back to the old 74.
       expect(patches).toEqual([]);
       await expect(page.getByText(deWorkshop.taskLineItems.toast.updateFailed)).toHaveCount(0);
-      await alert.scrollIntoViewIfNeeded();
+      // Centre the edited row so neither the table header nor the sticky total bar hides it.
+      await price.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
       await testInfo.attach(`aut-2495-price-too-high-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       await price.fill(MAX_PRICE);
@@ -64,6 +65,7 @@ for (const width of [375, 1280]) {
       await expect(page.getByRole('alert').filter({ hasText: 'Preis zu hoch' })).toHaveCount(0);
       await expect.poll(() => patches.length).toBe(1);
       expect(patches[0].items).toEqual([expect.objectContaining({ unitPrice: Number(MAX_PRICE) })]);
+      await price.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
       await testInfo.attach(`aut-2495-price-max-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });

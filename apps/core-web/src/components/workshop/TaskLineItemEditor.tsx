@@ -703,7 +703,7 @@ export function TaskLineItemEditor({
                           aria-label={tw('taskLineEditor.unitPriceAria', { itemNo: item.itemNo })}
                           defaultValue={String(item.unitPrice)}
                           inputMode='decimal'
-                          className='h-7 w-24 text-right text-xs'
+                          className='h-7 w-28 text-right text-xs'
                           {...limitProps(item.id, 'price')}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') {
