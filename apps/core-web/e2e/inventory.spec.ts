@@ -1385,6 +1385,9 @@ test.describe('Inventory — Lagerort column (AUT-2292)', () => {
     await testInfo.attach('aut-2292-lagerort-code-name-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     // Ctrl+K shows the same main bin plus "+1" for the same part.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ json: { mechanics: [], bays: [] } }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
       route.fulfill({
         status: 200,
