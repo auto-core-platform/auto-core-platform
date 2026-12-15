@@ -14080,8 +14080,11 @@ export interface components {
             orderNumber: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
-            /** @enum {string} */
-            occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
+            /**
+             * @description ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty).
+             * @enum {string}
+             */
+            occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR" | "ONLINE_HOLD";
             plate?: string | null;
             /** @example VW Golf */
             vehicleLabel: string | null;

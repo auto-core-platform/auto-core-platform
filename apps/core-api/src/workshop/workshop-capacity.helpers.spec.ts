@@ -4,6 +4,7 @@ import {
   buildCapacityDays,
   buildCapacityTotals,
   buildUnassignedCells,
+  holdToCapacitySource,
   openWindowHours,
   toCapacityOrderRows,
   type CapacityOrderRow,
@@ -1006,6 +1007,35 @@ describe('workshop-capacity.helpers', () => {
 
       expect(hoursOf(rows)).toEqual([['2026-10-12', 4]]);
       expect(rows[0].dayCount).toBe(1);
+    });
+
+    it('AUT-2515: an online hold counts as booked hours on its bay and is not carried over', () => {
+      const hold = holdToCapacitySource({
+        id: 'req-1',
+        bayId: 'bay-1',
+        start: new Date('2026-10-12T06:00:00.000Z'),
+        end: new Date('2026-10-12T08:00:00.000Z'),
+        customerName: 'Hold Kunde',
+      });
+      const rows = toCapacityOrderRows(hold, week);
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        occupancyKind: 'ONLINE_HOLD',
+        bayId: 'bay-1',
+        localDate: '2026-10-12',
+        plannedHoursSource: 'APPOINTMENT',
+        carriedOverFrom: null,
+        customerName: 'Hold Kunde',
+      });
+      expect(rows[0].plannedLaborHours.toNumber()).toBe(2);
+      const [cell] = buildCapacityBays({
+        bays: [bays[0]],
+        days: [monday],
+        orders: rows,
+      })[0].days;
+      expect(cell.bookedHours).toBe(2);
+      expect(cell.orders[0].occupancyKind).toBe('ONLINE_HOLD');
     });
   });
 });

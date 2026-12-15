@@ -20,6 +20,7 @@ type CapacityOrderChipProps = {
 export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChipProps) {
   const { t } = useTranslation('workshop')
   const readOnly = React.useContext(CapacityReadOnlyContext)
+  const isHold = order.occupancyKind === 'ONLINE_HOLD'
   const startsAt = formatChipTime(order.scheduledStartAt, timezone)
   const title = startsAt ? t('capacity.chip.starts', { time: startsAt }) : t('capacity.chip.onFloor')
 
@@ -31,10 +32,12 @@ export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChip
 
   const content = (
     <>
-      <span className="break-all font-medium text-foreground">{order.orderNumber}</span>
+      <span className="break-all font-medium text-foreground" data-testid={isHold ? 'capacity-chip-online-hold' : undefined}>
+        {isHold ? t('capacity.chip.onlineHold') : order.orderNumber}
+      </span>
       <ChipWhen startsAt={startsAt} customerName={order.customerName} />
       <span className="flex items-center justify-between gap-2 text-muted-foreground">
-        <span className="break-words">{order.plate ?? t('capacity.chip.noPlate')}</span>
+        <span className="break-words">{isHold ? '' : (order.plate ?? t('capacity.chip.noPlate'))}</span>
         <span className="shrink-0 tabular-nums text-muted-foreground">{formatHours(order.plannedLaborHours)}</span>
       </span>
       {order.plannedHoursSource === 'APPOINTMENT' ? (
@@ -48,7 +51,7 @@ export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChip
       ) : null}
       <ChipWho mechanicName={order.mechanicName} firstTask={order.taskTitles[0] ?? null} />
       <span className="flex flex-wrap items-center gap-1">
-        <StatusBadge status={order.status} className="whitespace-nowrap" />
+        {isHold ? null : <StatusBadge status={order.status} className="whitespace-nowrap" />}
         {order.dayCount > 1 ? (
           <span className="whitespace-nowrap rounded-full border border-border px-1.5 text-xs tabular-nums text-muted-foreground">
             {t('capacity.chip.day', {
@@ -69,9 +72,9 @@ export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChip
 
   return (
     <div
-      className={`rounded-md border border-border bg-card shadow-sm ${readOnly ? '' : 'transition hover:border-muted-foreground/40 hover:shadow'}`}
+      className={`rounded-md border border-border bg-card shadow-sm ${readOnly || isHold ? '' : 'transition hover:border-muted-foreground/40 hover:shadow'}`}
     >
-      {readOnly ? (
+      {readOnly || isHold ? (
         <div title={title} className={bodyClass}>
           {content}
         </div>
@@ -85,7 +88,7 @@ export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChip
         </Link>
       )}
       <div className="flex justify-end">
-        <CapacityChipDetails order={order} startsAt={startsAt} />
+        {isHold ? null : <CapacityChipDetails order={order} startsAt={startsAt} />}
         {action}
       </div>
     </div>

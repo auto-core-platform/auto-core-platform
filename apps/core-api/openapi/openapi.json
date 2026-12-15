@@ -46183,8 +46183,10 @@
             "type": "string",
             "enum": [
               "BOOKING",
-              "UNSCHEDULED_ON_FLOOR"
-            ]
+              "UNSCHEDULED_ON_FLOOR",
+              "ONLINE_HOLD"
+            ],
+            "description": "ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty)."
           },
           "plate": {
             "type": "string",

@@ -664,6 +664,79 @@ describe('Workshop capacity week (e2e)', () => {
     expect(JSON.stringify(week)).not.toContain('Foreign Capacity Mechanic');
   });
 
+  describe('online booking holds (AUT-2515)', () => {
+    async function createHold(input: {
+      bayId: string;
+      start: string;
+      end: string;
+      expiresInMs: number;
+      status?: 'HELD' | 'REJECTED';
+    }) {
+      const type = await prisma.workshopAppointmentType.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Hold type ${Date.now()}-${Math.random()}`,
+          default_duration_minutes: 60,
+        },
+      });
+      return prisma.workshopBookingRequest.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          status: input.status ?? 'HELD',
+          appointment_type_id: type.id,
+          customer_name: 'Hold Kunde',
+          email: 'hold@example.com',
+          email_normalized: 'hold@example.com',
+          plate: 'W-HOLD',
+          plate_normalized: 'WHOLD',
+          bay_id: input.bayId,
+          scheduled_start_at: new Date(input.start),
+          scheduled_end_at: new Date(input.end),
+          hold_expires_at: new Date(Date.now() + input.expiresInMs),
+          pending_expires_at: new Date(Date.now() + input.expiresInMs),
+        },
+      });
+    }
+
+    it('shows a held bay as booked, in the day totals, and drops it once the hold expires, is rejected or accepted', async () => {
+      const held = await createHold({
+        bayId: bayTwoId,
+        start: '2026-10-15T06:00:00.000Z',
+        end: '2026-10-15T08:00:00.000Z',
+        expiresInMs: 60 * 60_000,
+      });
+      const before = await getWeek(`?weekStart=${WEEK_START}`);
+      const heldCell = cell(before, 'Bay 2', '2026-10-15');
+      const day = before.days.find((item) => item.date === '2026-10-15');
+
+      expect(heldCell.bookedHours).toBe(2);
+      expect(heldCell.orders).toMatchObject([
+        { occupancyKind: 'ONLINE_HOLD', plannedLaborHours: 2 },
+      ]);
+      expect(day?.bookedHours).toBe(2);
+
+      for (const status of ['REJECTED', 'ACCEPTED'] as const) {
+        await prisma.workshopBookingRequest.update({
+          where: { id: held.id },
+          data: { status },
+        });
+        const after = await getWeek(`?weekStart=${WEEK_START}`);
+        expect(cell(after, 'Bay 2', '2026-10-15').orders).toEqual([]);
+      }
+
+      await prisma.workshopBookingRequest.update({
+        where: { id: held.id },
+        data: {
+          status: 'HELD',
+          hold_expires_at: new Date(Date.now() - 60_000),
+        },
+      });
+      const expired = await getWeek(`?weekStart=${WEEK_START}`);
+      expect(cell(expired, 'Bay 2', '2026-10-15').bookedHours).toBe(0);
+    });
+  });
+
   it('leaves out other sites, other tenants and finished orders', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
     const serialized = JSON.stringify(week);
