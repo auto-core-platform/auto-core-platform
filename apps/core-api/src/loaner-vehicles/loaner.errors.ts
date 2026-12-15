@@ -56,6 +56,13 @@ export function formatLoanerPeriodBound(value: Date): string {
   return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
 }
 
+function loanerOverlapCustomerLabel(customer: LoanerOverlapCustomer): string {
+  return (
+    customer.company_name ||
+    [customer.first_name, customer.last_name].filter(Boolean).join(' ')
+  );
+}
+
 /** The body carries the booked period so the client copy can name it. */
 export function loanerOverlapException(
   period?: LoanerOverlapPeriod,
@@ -70,12 +77,10 @@ export function loanerOverlapException(
     }),
     ...(period &&
       nextCustomer && {
+        // Only the display name of the follow-up customer; the client-safe filter lets `bookedBy` through.
+        bookedBy: loanerOverlapCustomerLabel(nextCustomer),
         conflict: {
-          customerLabel:
-            nextCustomer.company_name ||
-            [nextCustomer.first_name, nextCustomer.last_name]
-              .filter(Boolean)
-              .join(' '),
+          customerLabel: loanerOverlapCustomerLabel(nextCustomer),
           plannedFrom: period.from.toISOString(),
           plannedTo: period.to.toISOString(),
         },

@@ -1933,7 +1933,8 @@
     "bookingForm": {
       "invalidRange": "End must be after start",
       "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})",
-      "conflictPeriod": "The vehicle is already booked from {{from}} to {{to}}"
+      "conflictPeriod": "The vehicle is already booked from {{from}} to {{to}}",
+      "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}"
     },
     "createBookingAnyway": "Create anyway",
     "period": {

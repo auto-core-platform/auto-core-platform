@@ -38,6 +38,7 @@ describe('LoanerVehiclesService', () => {
     );
     expect(error.getResponse()).toMatchObject({
       code: LOANER_BOOKING_OVERLAP,
+      bookedBy: 'Pilot Customer',
       conflict: {
         customerLabel: 'Pilot Customer',
         plannedFrom: '2026-10-13T08:00:00.000Z',

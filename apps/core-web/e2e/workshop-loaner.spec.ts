@@ -1956,11 +1956,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
             statusCode: 409,
             code: 'LOANER_BOOKING_OVERLAP',
             message: 'overlap',
-            conflict: {
-              customerLabel: 'Next Customer',
-              plannedFrom: '2026-10-13T08:00:00.000Z',
-              plannedTo: '2026-10-15T18:00:00.000Z',
-            },
+            // Shape of the real client-safe 409 (the global filter drops `conflict`).
+            bookedFrom: '13.10.2026 10:00',
+            bookedTo: '15.10.2026 20:00',
+            bookedBy: 'Next Customer',
+            params: { bookedFrom: '13.10.2026 10:00', bookedTo: '15.10.2026 20:00', bookedBy: 'Next Customer' },
           }),
         })
       })
@@ -1970,7 +1970,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByRole('button', { name: '+1 Tag' }).click()
       await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
 
-      await expect(page.getByRole('alert').filter({ hasText: 'Überschneidung mit Next Customer' })).toBeVisible()
+      await expect(page.getByRole('alert').filter({ hasText: 'für Next Customer gebucht' })).toBeVisible()
       await testInfo.attach('extend-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
