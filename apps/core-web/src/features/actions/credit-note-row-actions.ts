@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Plus, Printer, Trash2 } from 'lucide-react'
+import { Download, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -97,8 +97,8 @@ export function createCreditNotePrintAction(
   return {
     id: ENTITY_ACTION_IDS.creditNotePrint,
     kind: 'run',
-    label: t('actions.print'),
-    icon: Printer,
+    label: t('creditNotes.detail.actions.downloadPdf'),
+    icon: Download,
     shortcutKey: 'p',
     isAllowed: canPrintCreditNote,
     isEnabled: (record) =>
@@ -117,7 +117,7 @@ export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
   const finalize: EntityActionDefinition<CreditNoteResponseDto, CreditNoteDraftActionContext> = {
     id: ENTITY_ACTION_IDS.creditNoteFinalize,
     kind: 'dialog',
-    label: t('actions.finalize'),
+    label: t('creditNotes.detail.actions.finalize'),
     isAllowed: (access) => can(access, 'credit_note.finalize'),
     isEnabled: (note) => note.status === 'DRAFT',
     run: (_note, { openFinalize }) => openFinalize(),
@@ -125,7 +125,7 @@ export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
   const voidDraft: EntityActionDefinition<CreditNoteResponseDto, CreditNoteDraftActionContext> = {
     id: ENTITY_ACTION_IDS.creditNoteVoid,
     kind: 'run',
-    label: t('actions.void'),
+    label: t('creditNotes.detail.actions.void'),
     icon: Trash2,
     destructive: true,
     confirm: {

@@ -27,9 +27,6 @@
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
-    "draftForInvoiceCustomer": "Draft for {{invoice}} · {{customer}}",
-    "draftForInvoice": "Draft for {{invoice}}",
-    "draftPlain": "Draft",
     "vendorLabel": "Vendor: {{name}}",
     "itemsCount": "{{count}} items",
     "itemsCount_one": "{{count}} item",
@@ -107,7 +104,9 @@
     "taxCode": "Tax code",
     "deliveryDate": "Delivery date",
     "openAmount": "Open",
-    "overdueAmount": "Overdue"
+    "overdueAmount": "Overdue",
+    "remainingHint": "Quantity still available to credit",
+    "remainingHintLabel": "About Remaining"
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
@@ -265,7 +264,13 @@
         "pdfFailed": "Failed to generate credit note PDF"
       },
       "customer": "Customer",
-      "lineNet": "Net amount"
+      "lineNet": "Net amount",
+      "actions": {
+        "finalize": "Finalize credit note",
+        "void": "Void draft",
+        "downloadPdf": "Download PDF"
+      },
+      "backToInvoice": "Back to {{invoice}}"
     },
     "createDialog": {
       "title": "Credit note",
@@ -319,7 +324,13 @@
       "fullyCredited": "Fully credited",
       "loadFailed": "Invoice could not be loaded"
     },
-    "amountInputAria": "Reduction for {{description}}"
+    "amountInputAria": "Reduction for {{description}}",
+    "title": {
+      "draftForInvoiceCustomer": "Credit note draft for {{invoice}} · {{customer}}",
+      "draftForInvoice": "Credit note draft for {{invoice}}",
+      "draftPlain": "Credit note draft",
+      "voided": "{{title}} (void)"
+    }
   },
   "settlement": {
     "title": "Settlement",

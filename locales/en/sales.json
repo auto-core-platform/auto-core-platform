@@ -104,6 +104,8 @@
         "description": "Description",
         "qty": "Qty",
         "remaining": "Remaining",
+        "remainingHint": "Quantity still available to credit",
+        "remainingHintLabel": "About Remaining",
         "unitPrice": "Unit Price",
         "discount": "Discount",
         "tax": "Tax",
