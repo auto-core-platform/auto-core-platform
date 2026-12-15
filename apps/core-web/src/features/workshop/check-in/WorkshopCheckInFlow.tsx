@@ -286,6 +286,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const sessionQuery = useAuthSession()
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
+  const createStartedRef = useRef(false)
   const [conflictOpen, setConflictOpen] = useState(false)
   const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
@@ -478,7 +479,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     if (!canStartCheckIn(orderQuery.data.status)) {
       return
     }
-    if (checkInIdRef.current || createError) {
+    if (checkInIdRef.current || createStartedRef.current || createError) {
       return
     }
     const session = sessionQuery.data
@@ -486,6 +487,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
 
+    // Set synchronously: the id is only known after an async IndexedDB read, so a second effect run must not start another create.
+    createStartedRef.current = true
     void (async () => {
       const siteId = session.activeSiteId as string
       const orderScopeKey = buildOrderOfflineScopeKey({
@@ -511,13 +514,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         await clearPendingCheckInCreate(orderScopeKey)
       } catch (error: unknown) {
         const message = describeWorkshopCheckInError(error)
-        toast.error(message)
         const refetched = await checkInQuery.refetch()
         if (refetched.data) {
           setCreateError(null)
           await clearPendingCheckInCreate(orderScopeKey)
           return
         }
+        toast.error(message)
         setCreateError(message)
       }
     })()
@@ -596,6 +599,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             onClick={() => {
               setCreateError(null)
               checkInIdRef.current = null
+              createStartedRef.current = false
               void checkInQuery.refetch()
             }}
           >
