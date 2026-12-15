@@ -365,6 +365,8 @@
       "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
+      "preview": "Codes: {{codes}}",
+      "backToPicking": "Zurück zur Kommissionierung",
       "toggle": "Als Serie anlegen",
       "from": "Von",
       "to": "Bis",

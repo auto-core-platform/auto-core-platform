@@ -365,6 +365,8 @@
       "updateFailed": "Failed to save location"
     },
     "series": {
+      "preview": "Codes: {{codes}}",
+      "backToPicking": "Back to picking",
       "toggle": "Create as series",
       "from": "From",
       "to": "To",
