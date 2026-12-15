@@ -54,11 +54,11 @@ function applicableScheduleVersion(data: NonNullable<ScheduleQueryLike['data']>)
   return upcoming[0] ?? null
 }
 
-/** Average workday of a loaded schedule; `whileLoading` (default 0 = unknown) until it is loaded, so no number is based on a guess. */
+/** Average workday of a loaded schedule (0 = unknown without any schedule, leave stays in minutes); `whileLoading` (default 0 = unknown) until it is loaded, so no number is based on a guess. */
 export function scheduleAverageWorkdayMinutes(schedule: ScheduleQueryLike, whileLoading = 0): number {
   if (!schedule.isSuccess) return whileLoading
   const version = schedule.data ? applicableScheduleVersion(schedule.data) : null
-  return version ? averageExpectedMinutesPerWorkday(version.days) : FALLBACK_AVG_WORKDAY_MINUTES
+  return version ? averageExpectedMinutesPerWorkday(version.days) : 0
 }
 
 /** Leave minutes as working days (one decimal), or null when the average workday is unknown. */

@@ -30,9 +30,6 @@ import { ownAverageWorkday } from '@/pages/hr/leave-employees'
 import { RemainingLeaveBadge } from '@/pages/hr/RemainingLeaveBadge'
 import { canCancelOwnLeave, mergeLeaveBookings, sortLeaveNewestFirst } from './mechanic-leave'
 
-/** Mechanics cannot read the work schedule: the workday length comes from /hr/me instead. */
-const NO_SCHEDULE = { isLoading: false, isSuccess: true, data: { current: null } } as const
-
 function BookingCard({
   booking,
   today,
@@ -129,7 +126,6 @@ function YearBalance({
         year={year}
         hrMe={hrMe}
         myLeave={myLeave}
-        schedule={NO_SCHEDULE}
         ownAverageWorkdayMinutes={averageWorkdayMinutes}
       />
     </span>
@@ -223,6 +219,7 @@ function MechanicLeaveContent() {
   const { t } = useTranslation('hr')
   const leave = useMechanicLeave(t)
   const { hrMe, myLeave } = leave
+  const averageWorkdayMinutes = ownAverageWorkday(hrMe.data)
   const [sheetOpen, setSheetOpen] = useState(false)
 
   return (
@@ -238,8 +235,8 @@ function MechanicLeaveContent() {
           <h1 className='text-2xl font-semibold tracking-tight'>{t('leave.mechanic.title')}</h1>
         </div>
         <div className='flex flex-wrap items-center gap-3'>
-          <YearBalance year={leave.year} hrMe={hrMe} myLeave={myLeave} averageWorkdayMinutes={ownAverageWorkday(hrMe.data)} />
-          <YearBalance year={leave.year + 1} hrMe={hrMe} myLeave={leave.nextYearLeave} averageWorkdayMinutes={ownAverageWorkday(hrMe.data)} />
+          <YearBalance year={leave.year} hrMe={hrMe} myLeave={myLeave} averageWorkdayMinutes={averageWorkdayMinutes} />
+          <YearBalance year={leave.year + 1} hrMe={hrMe} myLeave={leave.nextYearLeave} averageWorkdayMinutes={averageWorkdayMinutes} />
           <Button className='min-h-11 gap-2' disabled={!hrMe.data} onClick={() => setSheetOpen(true)}>
             <Plus className='h-4 w-4' aria-hidden='true' />
             {t('leave.mechanic.book')}
@@ -259,7 +256,7 @@ function MechanicLeaveContent() {
         <LeaveBookingSheet
           open={sheetOpen}
           onOpenChange={setSheetOpen}
-          employee={{ ...hrMe.data.employee, averageWorkdayMinutes: ownAverageWorkday(hrMe.data) }}
+          employee={{ ...hrMe.data.employee, averageWorkdayMinutes }}
           employees={[]}
           timezone={leave.timezone}
         />

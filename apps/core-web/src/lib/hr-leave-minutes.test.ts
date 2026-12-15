@@ -40,16 +40,14 @@ describe('hr-leave-minutes', () => {
     ).toBe(FALLBACK_AVG_WORKDAY_MINUTES)
   })
 
-  it('uses the earliest future version when no current schedule exists, 480 only without any', () => {
+  it('uses the earliest future version when no current schedule exists, 0 (unknown) without any', () => {
     const later = standardWeek.map((day) => ({ ...day, endTime: day.isWorking ? '12:00' : null }))
     const history = [
       { days: later, effectiveFrom: '2027-06-01' },
       { days: standardWeek, effectiveFrom: '2027-01-04' },
     ]
     expect(scheduleAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history } })).toBe(570)
-    expect(scheduleAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history: [] } })).toBe(
-      FALLBACK_AVG_WORKDAY_MINUTES,
-    )
+    expect(scheduleAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history: [] } })).toBe(0)
   })
 
   it('converts days to minutes using the average workday', () => {

@@ -10,7 +10,7 @@ const FUTURE = `${YEAR + 1}-03-02`
 
 type Booking = { id: string; employeeId: string; startOn: string; endOn: string; status: string; minutesCharged: number; note: string | null }
 
-async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?: number } = {}) {
+async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?: number; averageWorkdayMinutes?: number } = {}) {
   const requests: string[] = []
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
@@ -22,7 +22,7 @@ async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?
         employee: { id: EMPLOYEE_ID, name: 'Lukas Hofer', role: 'MECHANIC', annualLeaveMinutes: 12000 },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: 12000,
-        averageWorkdayMinutes: 510,
+        averageWorkdayMinutes: options.averageWorkdayMinutes ?? 510,
         timezone: 'Europe/Vienna',
       }),
     ),
@@ -113,6 +113,24 @@ for (const viewport of [
       await testInfo.attach(`mechanic-leave-cancelled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
+  })
+}
+
+/** AUT-2391: without any work schedule `/hr/me` answers 0; the page shows minutes, not estimated days. */
+for (const viewport of [
+  { width: 768, height: 1024 },
+  { width: 375, height: 812 },
+]) {
+  test(`AUT-2391 shows remaining leave in minutes without a work schedule ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    const problems = watchErrors(page)
+    await mockApis(page, [], { averageWorkdayMinutes: 0 })
+    await new AutoCorePage(page, '').navigate('/mechanic/leave')
+
+    await expect(page.getByTestId(`mechanic-leave-balance-${YEAR}`)).toContainText(/Rest \d{4}: 12000 Min/)
+    await expect(page.getByTestId(`mechanic-leave-balance-${YEAR}`)).not.toContainText('Tage')
+    await testInfo.attach(`mechanic-leave-no-schedule-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 }
 
