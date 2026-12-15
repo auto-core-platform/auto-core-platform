@@ -55,6 +55,24 @@ describe('purchase invoice list cursor helpers', () => {
     });
   });
 
+  it.each([
+    ['%', '\\%'],
+    ['_', '\\_'],
+  ])(
+    'WHEN search is %s THEN it matches literally inside the tenant',
+    (search, escaped) => {
+      const literal = { contains: escaped, mode: 'insensitive' };
+      expect(buildPurchaseInvoiceListWhere('t1', { search })).toEqual({
+        tenant_id: 't1',
+        OR: [
+          { vendor_invoice_number: literal },
+          { invoice_number: literal },
+          { vendor: { name: literal } },
+        ],
+      });
+    },
+  );
+
   it('WHEN a search is set THEN the where matches bill number, internal number and vendor name inside the tenant', () => {
     const where = buildPurchaseInvoiceListWhere('t1', {
       search: '  UIA-ER-02 ',

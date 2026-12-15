@@ -72,6 +72,22 @@ describe('supplier list cursor helpers', () => {
     });
   });
 
+  it.each([
+    ['%', '\\%'],
+    ['_', '\\_'],
+  ])(
+    'WHEN search is %s THEN it matches literally inside the tenant',
+    (search, escaped) => {
+      const where = buildVendorCursorWhere('t', { search });
+      expect(where.tenant_id).toBe('t');
+      expect(where.OR).toEqual(
+        ['name', 'email', 'account_number'].map((field) => ({
+          [field]: { contains: escaped, mode: 'insensitive' },
+        })),
+      );
+    },
+  );
+
   it('WHEN brandIds are set THEN suppliers carrying any of the brands match, inside the tenant', () => {
     expect(buildVendorCursorWhere('t', { brandIds: '7,3' })).toEqual({
       tenant_id: 't',

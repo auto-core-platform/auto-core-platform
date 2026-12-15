@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { PurchaseOrderStatus, type Prisma } from '@prisma/client';
 import {
   GLOBAL_LIST_LIMIT_MAX,
@@ -132,8 +133,17 @@ export function buildPurchaseOrderCursorWhere(
   }
   if (query.search) {
     where.OR = [
-      { order_number: { contains: query.search, mode: 'insensitive' } },
-      { vendor: { name: { contains: query.search, mode: 'insensitive' } } },
+      {
+        order_number: {
+          contains: escapeLike(query.search),
+          mode: 'insensitive',
+        },
+      },
+      {
+        vendor: {
+          name: { contains: escapeLike(query.search), mode: 'insensitive' },
+        },
+      },
     ];
   }
   return where;
