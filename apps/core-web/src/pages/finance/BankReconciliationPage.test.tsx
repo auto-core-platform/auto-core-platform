@@ -552,6 +552,17 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       expect(getBankUndoEligibleEntry()?.allocationId).toBeUndefined()
     })
 
+    it('AUT-2305: Enter on a focused invoice checkbox confirms the current selection with one request', async () => {
+      mockSplit()
+      renderPage()
+
+      await screen.findByText(/Ausgewählt.*251,40.*von.*251,40/)
+      const checkbox = screen.getAllByRole('checkbox')[1]
+      checkbox.focus()
+      fireEvent.keyDown(checkbox, { key: 'Enter' })
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+    })
+
     it('offers undo per allocation after a split and sends only that allocationId', async () => {
       mockSplit()
       renderPage()
