@@ -145,7 +145,8 @@ describe('RecordPickerlDialog', () => {
 
     expect(await screen.findByTestId('pickerl-first-registration-missing')).toHaveTextContent('Erstzulassung fehlt')
     expect(screen.getByRole('link', { name: 'Erstzulassung nachtragen' })).toHaveAttribute('href', '/vehicles/vehicle-1')
-    expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).not.toHaveTextContent('2028')
+    expect(screen.getByLabelText('Plakette Fälligkeit Jahr')).toHaveTextContent('Jahr wählen')
+    expect(screen.getByLabelText('Monat')).toHaveTextContent('Monat wählen')
     expect(screen.queryByTestId('pickerl-suggestion-reason')).not.toBeInTheDocument()
   })
 

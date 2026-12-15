@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { collectPickerlBrowserErrors } from './utils/pickerl-browser-errors'
 
 /** AUT-1808: "Neue Plakette eintragen" in the due list names the open §57a order and can complete its task. */
 const OPEN_ORDER = {
@@ -98,7 +99,11 @@ for (const viewport of [
 }
 
 /** The §57a task was completed in the order; the records list decides whether the plaque is asked for again. */
-async function openCompletedPickerlOrder(page: Page, records: Array<Record<string, unknown>>) {
+async function openCompletedPickerlOrder(
+  page: Page,
+  records: Array<Record<string, unknown>>,
+  vehicleDetail?: Record<string, unknown>,
+) {
   const orderId = 'order-done-57a'
   const order = createMockWorkshopOrder({
     id: orderId,
@@ -128,6 +133,9 @@ async function openCompletedPickerlOrder(page: Page, records: Array<Record<strin
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), json({ mechanics: [], bays: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}/inspection-records`), json(records))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}/pickerl-open-order`), json(null))
+  if (vehicleDetail) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}`), json({ id: order.vehicle.id, ...vehicleDetail }))
+  }
   await page.route(/\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, json([]))
   await page.goto(`/workshop/orders/${orderId}`)
   await expect(page.getByText('WO-2026-0011').first()).toBeVisible()
@@ -140,6 +148,24 @@ test('WHEN the §57a task is done without a record for it THEN the order asks fo
   await expect(dialog.getByLabel('Begutachtet am')).toBeVisible()
   expect(browserErrors).toEqual([])
   await testInfo.attach('pickerl-task-done-no-record-prompt-de-desktop', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
+test('WHEN the §57a order opens the dialog for a vehicle without Erstzulassung THEN year and month are empty and the hint shows', async ({ page }, testInfo) => {
+  const browserErrors = collectPickerlBrowserErrors(page)
+  await openCompletedPickerlOrder(page, [], {
+    first_registration_date: null,
+    pickerl_due: { status: 'DUE_SOON', due_month: '2026-12', warnings: [], next_suggestion: null },
+  })
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByTestId('pickerl-first-registration-missing')).toContainText('Erstzulassung fehlt')
+  await expect(dialog.getByRole('link', { name: 'Erstzulassung nachtragen' })).toBeVisible()
+  await expect(dialog.getByLabel('Plakette Fälligkeit Jahr')).toContainText('Jahr wählen')
+  await expect(dialog.getByLabel('Monat')).toContainText('Monat wählen')
+  expect(browserErrors).toEqual([])
+  await testInfo.attach('pickerl-order-first-registration-missing-de-desktop', {
     body: await page.screenshot(),
     contentType: 'image/png',
   })

@@ -10,7 +10,6 @@ type VehicleWithPickerlDue = {
   pickerl_due?: components['schemas']['PickerlDueDto']
 }
 
-/** Suggested plaque month computed by the API (rule set, vehicle age, tolerance). */
 /** Suggestion plus whether it is missing because the vehicle has no first registration (Erstzulassung). */
 export function usePickerlSuggestionState(vehicleId: string, enabled: boolean) {
   const query = useQuery({
