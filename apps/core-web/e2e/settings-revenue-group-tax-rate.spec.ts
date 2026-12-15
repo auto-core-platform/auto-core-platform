@@ -2,13 +2,26 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockRevenueGroup } from './utils/mock-factories'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 
 /** AUT-2166/AUT-2277: the rate list comes from the API (tenant countries); invalid stored rates are flagged. */
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const dlg = deSettings.revenueGroups.addDialog
 
+function collectProblems(page: Page): string[] {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
 async function openDialog(page: Page, rates: number[], posted: unknown[] = [], beforeOpen?: () => Promise<void>) {
-  const groups = [createMockRevenueGroup({ id: 1, name: 'Tippfehler', tax_rate: 205 }), createMockRevenueGroup({ id: 2, name: 'Teile', tax_rate: 20 }), createMockRevenueGroup({ id: 4, name: 'Halb', tax_rate: 20.5 }), createMockRevenueGroup({ id: 5, name: 'Null', tax_rate: 0 })]
+  const groups = [createMockRevenueGroup({ id: 1, name: 'Tippfehler', tax_rate: 205, is_default: false }), createMockRevenueGroup({ id: 2, name: 'Teile', tax_rate: 20, is_default: true }), createMockRevenueGroup({ id: 4, name: 'Halb', tax_rate: 20.5, is_default: false }), createMockRevenueGroup({ id: 5, name: 'Null', tax_rate: 0, is_default: false })]
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups/tax-rates'), (route) =>
     route.fulfill(json({ allowed_tax_rates: rates })),
   )
@@ -30,6 +43,7 @@ for (const width of [375, 1280] as const) {
 
     test('AT tenant: only AT rates, invalid stored rate flagged, create sends the chosen rate', async ({ page }, testInfo) => {
       const posted: unknown[] = []
+      const problems = collectProblems(page)
       await openDialog(page, [0, 10, 13, 20], posted, async () => {
         await expect(page.getByText(deSettings.revenueGroups.table.invalidRate)).toBeVisible()
         await expect(page.getByText('205 %')).toBeVisible()
@@ -50,6 +64,20 @@ for (const width of [375, 1280] as const) {
       await page.getByRole('button', { name: dlg.create, exact: true }).click()
       await expect.poll(() => posted.length).toBe(1)
       expect(posted[0]).toMatchObject({ tax_rate: 13, account_number: '4011' })
+      expect(problems).toEqual([])
+    })
+
+    test('EN UI: list shows rates as "20.5%" and keeps the invalid-rate marker', async ({ page }, testInfo) => {
+      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      const problems = collectProblems(page)
+      await openDialog(page, [0, 10, 13, 20])
+      await expect(page.getByText(enSettings.revenueGroups.table.invalidRate)).toBeVisible()
+      await expect(page.getByText('205%')).toBeVisible()
+      await expect(page.getByText('20.5%')).toBeVisible()
+      await expect(page.getByText(/^(Tax rate: )?20%$/)).toBeVisible()
+      await expect(page.getByText(/^(Tax rate: )?0%$/)).toBeVisible()
+      await testInfo.attach(`revenue-group-rates-en-format-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
     })
 
     test('AT and DE tenant: union of both rate lists', async ({ page }, testInfo) => {

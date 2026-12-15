@@ -27,9 +27,13 @@ describe('RevenueGroupTable tax rate', () => {
     expect(cells.slice(1)).toEqual(['20,5 %', '20 %', '0 %', '13 %'])
   })
 
-  it('keeps the invalid-rate marker', () => {
-    render(<RevenueGroupTable groups={[group(1, 205)]} />)
+  it.each([
+    [205, '205 %'],
+    [12.001, '12,001 %'],
+    [-5, '-5 %'],
+  ])('keeps the invalid-rate marker and the stored value for %s', (rate, text) => {
+    render(<RevenueGroupTable groups={[group(1, rate)]} />)
     const cell = screen.getAllByRole('row')[1].querySelectorAll('td')[1]
-    expect(cell.textContent).toBe(`205 % ${deSettings.revenueGroups.table.invalidRate}`)
+    expect(cell.textContent).toBe(`${text} ${deSettings.revenueGroups.table.invalidRate}`)
   })
 })

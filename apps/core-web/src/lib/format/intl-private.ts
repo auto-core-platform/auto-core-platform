@@ -72,3 +72,7 @@ export function formatWithIntlDateTimeInLocale(
 ): string {
   return new Intl.DateTimeFormat(locale, options).format(date)
 }
+
+export function formatWithIntlNumberInLocale(value: number, locale: string, options: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(locale, options).format(value)
+}

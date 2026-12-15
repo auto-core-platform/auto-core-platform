@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatIsoMonth, formatNumber, formatQuantity, formatQuantityInput, formatSlotRange } from '@/lib/format'
+import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatIsoMonth, formatNumber, formatQuantity, formatQuantityInput, formatSlotRange, formatTaxRatePercent } from '@/lib/format'
 import { zonedWallClockToUtc } from '@/lib/format/timezone'
 
 describe('lib/format (de-AT)', () => {
@@ -76,5 +76,22 @@ describe('formatSlotRange (AUT-1893)', () => {
 
   it('returns the placeholder without a start or end', () => {
     expect(formatSlotRange(null, '2026-12-07T09:00:00Z')).toBe(formatSlotRange('x', undefined))
+  })
+})
+
+describe('formatTaxRatePercent', () => {
+  it.each([
+    [20.5, 'de', '20,5 %'],
+    [20, 'de', '20 %'],
+    [0, 'de', '0 %'],
+    ['13.00', 'de', '13 %'],
+    [12.001, 'de', '12,001 %'],
+    [20.5, 'en', '20.5%'],
+    [20, 'en', '20%'],
+    [0, 'en', '0%'],
+    [12.001, 'en', '12.001%'],
+    ['abc', 'de', 'abc'],
+  ])('%s (%s) -> %s', (rate, language, expected) => {
+    expect(formatTaxRatePercent(rate, language)).toBe(expected)
   })
 })
