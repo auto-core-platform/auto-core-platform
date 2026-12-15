@@ -2562,7 +2562,6 @@
     "damageEmpty": "No damage marked yet.",
     "sketch": {
       "aria": "Vehicle sketch — select an area to mark damage",
-      "hint": "Tap a vehicle area on the sketch or choose from the list.",
       "hasMarker": "damage marked"
     },
     "save": {
@@ -2646,7 +2645,6 @@
       "condition": {
         "nav": "2 · Condition",
         "photosTitle": "Photos",
-        "photosHint": "Capture damage. Photos can be linked to a marker.",
         "damageTitle": "Mark damage"
       },
       "review": {
@@ -2703,13 +2701,14 @@
       "signatureSectionAria": "Customer signature",
       "signatureTitle": "Customer signature",
       "signatureSimpleEsignNotice": "Simple electronic signature for evidence only — not a qualified electronic signature (QES).",
-      "signatureAcknowledgementLabel": "I confirm the vehicle condition and handed-over items documented above were recorded together. This is not approval of repairs or a cost estimate.",
+      "signatureAcknowledgementLabel": "I confirm the vehicle condition was recorded together.",
+      "signatureLegalInfoAria": "Signature notice",
+      "signatureNoApprovalNotice": "Not approval of repairs or a cost estimate.",
       "signatureAcknowledgementAria": "Acknowledgement checkbox",
       "signedByName": "Signer name",
       "signatureDrawLabel": "Draw signature",
       "signatureClear": "Clear signature",
       "signatureCanvasAria": "Signature drawing area",
-      "signatureCanvasHint": "Sign with finger or stylus in the box above.",
       "signatureImageAlt": "Captured signature",
       "completedAt": "Completed on {{date}}"
     },

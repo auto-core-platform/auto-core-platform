@@ -31,8 +31,8 @@
     "inactive": "inactive",
     "unassignedRow": {
       "label": "No mechanic",
-      "assign_one": "{{count}} order without mechanic – assign",
-      "assign_other": "{{count}} orders without mechanic – assign"
+      "assign_one": "{{count}} to assign",
+      "assign_other": "{{count}} to assign"
     },
     "never": "Never",
     "laborPerformance": {
@@ -40,8 +40,8 @@
       "rateHint": "Avg. hourly rate = net labor ÷ invoiced hrs. Revenue/clocked hr = net labor ÷ clocked hrs. — at 0 hrs.",
       "title": "Labor performance",
       "empty": "No data for the selected period.",
-      "unassignedMechanics_one": "{{count}} mechanic has no site in the work schedule: {{- names}}. Their hours are missing from “Available”.",
-      "unassignedMechanics_other": "{{count}} mechanics have no site in the work schedule: {{- names}}. Their hours are missing from “Available”.",
+      "unassignedMechanics_one": "{{count}} mechanic without site: {{- names}}",
+      "unassignedMechanics_other": "{{count}} mechanics without site: {{- names}}",
       "unassignedMechanicsMore": "{{names}} and {{count}} more",
       "unassignedMechanicsLink": "Assign work schedule",
       "columns": {

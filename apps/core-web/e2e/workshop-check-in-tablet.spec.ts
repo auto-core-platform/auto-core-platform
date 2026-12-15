@@ -190,6 +190,15 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
 
     const captureButton = page.getByRole('button', { name: deWorkshop.checkIn.media.capture })
     await expect(captureButton).toHaveCSS('min-height', '44px')
+    // AUT-2437: step 2 has no help sentence, only the actionable controls.
+    const conditionStep = page.getByTestId('check-in-step-condition')
+    await expect(conditionStep).not.toContainText('Schäden fotografieren')
+    await expect(page.getByText('Tippen Sie auf einen Bereich')).toHaveCount(0)
+    await expect(captureButton).toBeVisible()
+    await testInfo.attach(`aut-2437-check-in-step2-compact-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     const fixture = await readFile(
       new URL('../../../apps/core-api/src/common/media/fixtures/gps-oriented.jpg', import.meta.url),
@@ -210,6 +219,19 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     // AUT-2438: step 3 shows the confirmation line, never a developer placeholder.
     await expect(page.getByText(deWorkshop.checkIn.review.signatureAcknowledgementLabel)).toBeVisible()
     await expect(page.getByTestId('check-in-step-review')).not.toContainText(/TODO\(|Platzhalter/)
+    // AUT-2437: no QES paragraph and no canvas help line; the legal note sits behind the info icon.
+    const reviewStep = page.getByTestId('check-in-step-review')
+    await expect(reviewStep).not.toContainText('qualifizierte elektronische Signatur')
+    await expect(reviewStep).not.toContainText('Bitte mit Finger oder Stift')
+    await expect(page.getByTestId('check-in-signature-canvas')).toBeVisible()
+    await expect(page.getByTestId('check-in-signed-by-name')).toBeVisible()
+    await page.getByTestId('check-in-signature-legal-info').click()
+    await expect(page.getByText('qualifizierte elektronische Signatur').first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await testInfo.attach(`aut-2437-check-in-step3-compact-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await testInfo.attach(`aut-2438-check-in-step3-confirmation-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',

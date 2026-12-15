@@ -4,7 +4,7 @@ import { createMockVendor } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
 
-/** AUT-1846: the supplier header shows account number, brands and open counts, never a UUID fragment. */
+/** AUT-1846: the supplier header shows account number and brands, never a UUID fragment; AUT-2437: no open counts. */
 const VENDOR_ID = 'c2447829-1846-4000-8000-000000001846'
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -37,13 +37,14 @@ async function mockVendor(page: Page, opts: { bare?: boolean } = {}) {
 
 test.describe('Vendor detail header (AUT-1846)', () => {
   for (const width of [375, 1280]) {
-    test(`${width}px DE: header shows account number, brand and open counts, no UUID`, async ({ page }, testInfo) => {
+    test(`${width}px DE: header shows account number and brand, no open counts (AUT-2437), no UUID`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       const errors = collectFlowErrors(page)
       await mockVendor(page)
       await page.goto(`/vendors/${VENDOR_ID}`)
       const header = page.getByTestId('vendor-header-summary')
-      await expect(header).toHaveText('Kreditorennr. VEND-BOS · Bosch · 1 offene Bestellung · 1 offene Rechnung')
+      await expect(header).toHaveText('Kreditorennr. VEND-BOS · Bosch')
+      await expect(page.getByText(/offene (Bestellung|Rechnung)/)).toHaveCount(0)
       await expect(page.getByText('c2447829')).toHaveCount(0)
       await testInfo.attach(`vendor-header-summary-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])

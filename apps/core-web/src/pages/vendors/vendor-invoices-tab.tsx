@@ -34,7 +34,6 @@ export function VendorPayablesSummary({ vendorId }: { vendorId: string }) {
       </p>
       {hasOpen && (
         <p className='text-sm text-muted-foreground'>
-          {t('vendors.detail.payables.openCount', { count: data.open_count })}
           {data.overdue_count > 0 && (
             <span className='font-medium text-destructive' data-testid='vendor-payables-overdue'>
               {t('vendors.detail.payables.overdueOf', {

@@ -78,7 +78,6 @@
     "features/workshop/check-in/CheckInConflictDialog.tsx::key:checkIn.offline.conflict.description",
     "features/workshop/check-in/CheckInOfflinePurgeDialog.tsx::key:checkIn.offline.purge.description",
     "features/workshop/check-in/CheckInReviewStep.tsx::key:checkIn.steps.review.subtitle",
-    "features/workshop/check-in/CheckInVehicleSketch.tsx::key:checkIn.sketch.hint",
     "features/workshop/warranty-claims/WarrantyClaimDecisionDialog.tsx::dialog-description",
     "features/workshop/warranty-claims/WarrantyClaimDecisionDialog.tsx::key:warranty.decisionDialog.description",
     "pages/agent/AgentSupervisionPage.tsx::key:banner.description",

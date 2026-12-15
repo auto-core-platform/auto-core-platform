@@ -2562,7 +2562,6 @@
     "damageEmpty": "Noch keine Schäden markiert.",
     "sketch": {
       "aria": "Fahrzeugskizze — Bereich für Schadensmarkierung wählen",
-      "hint": "Tippen Sie auf einen Bereich in der Skizze oder wählen Sie aus der Liste.",
       "hasMarker": "Schaden markiert"
     },
     "save": {
@@ -2646,7 +2645,6 @@
       "condition": {
         "nav": "2 · Zustand",
         "photosTitle": "Fotos",
-        "photosHint": "Schäden fotografieren. Fotos können einer Markierung zugeordnet werden.",
         "damageTitle": "Schäden markieren"
       },
       "review": {
@@ -2703,13 +2701,14 @@
       "signatureSectionAria": "Kundenunterschrift",
       "signatureTitle": "Kundenunterschrift",
       "signatureSimpleEsignNotice": "Einfache elektronische Signatur nur als Nachweis — keine qualifizierte elektronische Signatur (QES).",
-      "signatureAcknowledgementLabel": "Ich bestätige, dass die oben dokumentierten Angaben zum Fahrzeugzustand und zu den übergebenen Gegenständen gemeinsam aufgenommen wurden. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
+      "signatureAcknowledgementLabel": "Ich bestätige die gemeinsame Aufnahme des Fahrzeugzustands.",
+      "signatureLegalInfoAria": "Hinweis zur Unterschrift",
+      "signatureNoApprovalNotice": "Keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
       "signatureAcknowledgementAria": "Bestätigungsfeld",
       "signedByName": "Name der unterzeichnenden Person",
       "signatureDrawLabel": "Unterschrift zeichnen",
       "signatureClear": "Unterschrift löschen",
       "signatureCanvasAria": "Unterschriftsfeld",
-      "signatureCanvasHint": "Bitte mit Finger oder Stift im Feld unterschreiben.",
       "signatureImageAlt": "Erfasste Unterschrift",
       "completedAt": "Abgeschlossen am {{date}}"
     },

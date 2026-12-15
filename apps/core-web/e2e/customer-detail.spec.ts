@@ -139,7 +139,8 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       await expect(invoicesChip).toBeVisible();
       expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-      const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
+      await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
+      const openLink = page.getByRole('link', { name: 'RE-2026-0042' }).first();
       expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
       const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
