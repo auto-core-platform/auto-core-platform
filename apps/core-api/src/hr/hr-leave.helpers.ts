@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { LeaveType } from '@prisma/client';
+import { LeaveDayPart, LeaveType } from '@prisma/client';
 import type {
   EmployeeRole,
   LeaveRequest,
@@ -23,6 +23,7 @@ export interface CreateLeaveBookingInput {
   startOnStr: string;
   endOnStr: string;
   note?: string;
+  dayPart?: LeaveDayPart;
   leaveType: LeaveType;
   createdByUserId?: string | null;
   status?: LeaveRequestStatus;
@@ -64,6 +65,20 @@ export const LEAVE_ERROR_CODES = {
   NO_WORK_SCHEDULE: 'LEAVE_NO_WORK_SCHEDULE',
   CANCELLED_NOT_EDITABLE: 'LEAVE_CANCELLED_NOT_EDITABLE',
 } as const;
+
+/** Half days exist for single-day bookings only; a range is always charged in full. */
+export function resolveDayPart(
+  dayPart: LeaveDayPart | undefined,
+  startOnStr: string,
+  endOnStr: string,
+): LeaveDayPart {
+  return startOnStr === endOnStr && dayPart ? dayPart : LeaveDayPart.FULL;
+}
+
+/** Morning and afternoon charge half of the day's scheduled minutes. */
+export function applyDayPart(minutes: number, dayPart: LeaveDayPart): number {
+  return dayPart === LeaveDayPart.FULL ? minutes : Math.round(minutes / 2);
+}
 
 export function validateDateRange(
   startOnStr: string,
@@ -207,6 +222,7 @@ export function toLeaveRequestDto(
     status: booking.status,
     leaveType: masked ? 'ABSENT' : booking.leave_type,
     minutesCharged: booking.minutes_charged,
+    dayPart: booking.day_part,
     note: masked ? null : booking.note,
     cancelReason: masked ? null : booking.cancel_reason,
     rejectReason: masked ? null : booking.reject_reason,

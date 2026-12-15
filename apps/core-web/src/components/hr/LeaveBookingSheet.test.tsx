@@ -55,6 +55,7 @@ const CANCEL_SUMMARY = {
   endOn: '2026-12-18',
   leaveType: 'VACATION' as const,
   minutesCharged: 2400,
+  dayPart: 'FULL' as const,
   avgMinutesPerWorkday: 480,
 }
 
@@ -75,6 +76,7 @@ const foreignBooking = {
   status: 'BOOKED' as const,
   leaveType: 'VACATION' as const,
   minutesCharged: 5000,
+  dayPart: 'FULL' as const,
   note: 'Reise',
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',
@@ -320,6 +322,45 @@ describe('LeaveBookingSheet', () => {
     })
   })
 
+  describe('half day (AUT-1436)', () => {
+    it('offers the day part only for a single day and books the morning', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      session.role = 'ADMIN'
+      renderSheet({ initialEmployeeId: 'employee-2', initialStartOn: '2026-12-24', initialEndOn: '2026-12-24' })
+
+      fireEvent.change(screen.getByLabelText(deHr.leave.dayPart.label), { target: { value: 'MORNING' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() => {
+        expect(createEmployeeLeave).toHaveBeenCalledWith({
+          employeeId: 'employee-2',
+          leaveType: 'VACATION',
+          startOn: '2026-12-24',
+          endOn: '2026-12-24',
+          dayPart: 'MORNING',
+        })
+      })
+    })
+
+    it('hides the day part for a range and sends no dayPart', async () => {
+      const { createLeave } = setupMutations()
+      session.role = 'SALES'
+      renderSheet({ initialStartOn: '2026-12-21', initialEndOn: '2026-12-22' })
+
+      expect(screen.queryByLabelText(deHr.leave.dayPart.label)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() => expect(createLeave).toHaveBeenCalledWith({ startOn: '2026-12-21', endOn: '2026-12-22' }))
+    })
+
+    it('shows the half day in the booking detail', () => {
+      session.role = 'ADMIN'
+      renderSheet({ booking: { ...foreignBooking, dayPart: 'AFTERNOON', minutesCharged: 255 } })
+
+      expect(screen.getByTestId('leave-booking-day-part').textContent).toBe(deHr.leave.dayPart.AFTERNOON)
+    })
+  })
+
   describe('leave type (AUT-1433)', () => {
     it('books sick leave with the chosen type, hides the balance preview and says it does not reduce leave', async () => {
       session.role = 'ADMIN'
@@ -374,6 +415,7 @@ describe('LeaveBookingSheet', () => {
           status: 'BOOKED',
           leaveType: 'ABSENT',
           minutesCharged: 960,
+          dayPart: 'FULL' as const,
           note: null,
           cancelReason: null,
           createdByUserId: null,

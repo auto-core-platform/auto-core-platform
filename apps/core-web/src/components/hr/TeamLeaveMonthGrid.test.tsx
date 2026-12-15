@@ -22,6 +22,7 @@ const bookedLeave = {
   status: 'BOOKED' as const,
   leaveType: 'VACATION' as const,
   minutesCharged: 1030,
+  dayPart: 'FULL' as const,
   note: null,
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',
@@ -133,6 +134,29 @@ describe('TeamLeaveMonthGrid', () => {
     expect(screen.queryByTestId('leave-bar-label-employee-1-2026-08-10')).toBeNull()
     expect(screen.getByTestId('leave-cell-employee-1-2026-08-10')).toHaveAttribute('data-booking-bar', 'true')
     expect(screen.getByTestId('leave-bar-label-employee-2-2026-08-30')).toHaveStyle({ width: '200%' })
+  })
+
+  it('AUT-1436: draws a half-day booking as the left or right half of the cell', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        today='2026-08-03'
+        employees={employees}
+        leaveRequests={[
+          { ...bookedLeave, startOn: '2026-08-03', endOn: '2026-08-03', dayPart: 'MORNING' as const, minutesCharged: 255 },
+          { ...bookedLeave, id: 'leave-2', startOn: '2026-08-05', endOn: '2026-08-05', dayPart: 'AFTERNOON' as const, minutesCharged: 255 },
+        ]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    const morning = screen.getByTestId('leave-cell-employee-1-2026-08-03')
+    expect(morning).toHaveAttribute('data-day-part', 'MORNING')
+    expect(morning.className).toContain('clip-path:inset(0_50%_0_0)')
+    expect(morning).toHaveAccessibleName(/Vormittag/)
+    expect(screen.getByTestId('leave-cell-employee-1-2026-08-05').className).toContain('clip-path:inset(0_0_0_50%)')
   })
 
   it('keeps empty cells read-only for SALES', () => {

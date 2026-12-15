@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { LeaveRequest } from '@/api/hr'
+import { dayPartLabelKey } from '@/components/hr/leave-day-part'
 import { leaveTypeClass, leaveTypeLabelKey, leaveTypeShortKey } from '@/components/hr/leave-type'
 import { cn } from '@/lib/utils'
 
@@ -47,8 +48,15 @@ function useBookingShortLabel(booking: LeaveRequest): string {
 function useBookingStatusLabel(booking: LeaveRequest): string {
   const { t } = useTranslation('hr')
   const typeLabel = t(leaveTypeLabelKey(booking.leaveType))
-  return booking.status === 'REQUESTED' ? `${typeLabel}, ${t('leave.status.REQUESTED')}` : typeLabel
+  const label = booking.dayPart === 'FULL' ? typeLabel : `${typeLabel}, ${t(dayPartLabelKey(booking.dayPart))}`
+  return booking.status === 'REQUESTED' ? `${label}, ${t('leave.status.REQUESTED')}` : label
 }
+
+/** Half day: the bar fills only the left (morning) or right (afternoon) half of the cell. */
+const HALF_CLIP = {
+  MORNING: '[clip-path:inset(0_50%_0_0)]',
+  AFTERNOON: '[clip-path:inset(0_0_0_50%)]',
+} as const
 
 type TeamLeaveBookingBarProps = Pick<TeamLeaveCellProps, 'employeeId' | 'employeeName' | 'day' | 'onBookedCellClick'> & {
   booking: LeaveRequest
@@ -70,7 +78,9 @@ function TeamLeaveBookingBar({ employeeId, employeeName, day, booking, bar, onBo
         'relative flex min-h-11 cursor-pointer items-center border-b px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         leaveTypeClass(booking.leaveType),
         booking.status === 'REQUESTED' && REQUESTED_HATCH,
+        booking.dayPart !== 'FULL' && HALF_CLIP[booking.dayPart],
       )}
+      data-day-part={booking.dayPart}
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
         date: longDate,
@@ -106,6 +116,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
       type='button'
       data-testid={`leave-cell-${employeeId}-${date}`}
       data-status={booking.status}
+      data-day-part={booking.dayPart}
       className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-0.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       aria-label={t('leave.grid.cellAria', {
         name: employeeName,
@@ -123,6 +134,7 @@ function TeamLeaveBadgeCell({ employeeId, employeeName, day, booking, onBookedCe
         )}
       >
         {shortLabel}
+        {booking.dayPart === 'FULL' ? null : ` ${t(`leave.dayPart.short.${booking.dayPart}`)}`}
       </span>
     </button>
   )

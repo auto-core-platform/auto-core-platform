@@ -3,13 +3,20 @@ import { HrLeaveRecalcService } from './hr-leave-recalc.service.js';
 const TENANT_ID = 'tenant-1';
 const calendar = { timezone: 'Europe/Vienna', openingHours: [], holidays: [] };
 
-function leave(id: string, start: string, end: string, minutes: number) {
+function leave(
+  id: string,
+  start: string,
+  end: string,
+  minutes: number,
+  dayPart = 'FULL',
+) {
   return {
     id,
     employee_id: `emp-${id}`,
     start_on: new Date(`${start}T00:00:00.000Z`),
     end_on: new Date(`${end}T00:00:00.000Z`),
     minutes_charged: minutes,
+    day_part: dayPart,
   };
 }
 
@@ -136,5 +143,20 @@ describe('HrLeaveRecalcService', () => {
     const result = await service.recalculateActiveLeaves();
 
     expect(result.refundedMinutes).toBe(-1020);
+  });
+
+  it('keeps a half day at half the recalculated day minutes', async () => {
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      leave('h', '2026-12-24', '2026-12-24', 255, 'MORNING'),
+    ]);
+    workday.sumChargeable.mockReturnValue({ minutes: 480, workdays: 1 });
+
+    const result = await service.recalculateActiveLeaves();
+
+    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'h', tenant_id: TENANT_ID },
+      data: { minutes_charged: 240 },
+    });
+    expect(result.refundedMinutes).toBe(15);
   });
 });

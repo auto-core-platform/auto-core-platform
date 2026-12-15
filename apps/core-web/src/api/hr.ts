@@ -30,7 +30,7 @@ export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
 export type CreateLeavePayload = components['schemas']['CreateMyLeaveDto']
 export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLeaveDto']
 export type LeavePreview = components['schemas']['LeavePreviewResponseDto']
-export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string }
+export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string; dayPart?: LeaveRequest['dayPart'] }
 export type LeaveRequest = components['schemas']['LeaveRequestResponseDto']
 export type UpdateLeavePayload = components['schemas']['UpdateLeaveRequestDto']
 export type PatchLeaveBalancePayload = components['schemas']['PatchLeaveBalanceDto']
@@ -63,8 +63,8 @@ export const hrKeys = {
     [...hrKeys.all, 'leave', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   pendingLeave: () => [...hrKeys.all, 'leave-pending'] as const,
   leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
-  leavePreview: (employeeId: string | undefined, startOn: string, endOn: string) =>
-    [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
+  leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
+    [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
 }
 
@@ -271,12 +271,13 @@ export function useDecideLeave() {
 
 export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
   return useQuery<LeavePreview, HrApiError>({
-    queryKey: hrKeys.leavePreview(params.employeeId, params.startOn, params.endOn),
+    queryKey: hrKeys.leavePreview(params.employeeId, params.startOn, params.endOn, params.dayPart),
     enabled,
     retry: false,
     queryFn: async () => {
       const search = new URLSearchParams({ startOn: params.startOn, endOn: params.endOn })
       addQueryParameter(search, 'employeeId', normalizeOptionalEmployeeId(params.employeeId))
+      if (params.dayPart && params.dayPart !== 'FULL') search.set('dayPart', params.dayPart)
       const response = await fetchWithAuth(withQuery(`${HR_API}/leave/preview`, search))
       return parseHrResponse<LeavePreview>(response)
     },

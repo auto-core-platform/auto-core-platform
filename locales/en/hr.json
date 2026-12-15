@@ -448,7 +448,18 @@
       "type": "Type",
       "typeNoDeduction": "Does not reduce leave."
     },
+    "dayPart": {
+      "label": "Part of day",
+      "FULL": "Full day",
+      "MORNING": "Morning",
+      "AFTERNOON": "Afternoon",
+      "short": {
+        "MORNING": "AM",
+        "AFTERNOON": "PM"
+      }
+    },
     "preview": {
+      "halfDay": "Half day",
       "unavailable": "Preview unavailable",
       "noWorkdays": "No workdays in range",
       "insufficient": "Not enough leave left",

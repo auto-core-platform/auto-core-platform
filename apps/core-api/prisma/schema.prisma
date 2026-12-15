@@ -5001,6 +5001,13 @@ enum LeaveType {
   OTHER
 }
 
+/// AUT-1436 part of the day a single-day leave covers; FULL for ranges.
+enum LeaveDayPart {
+  FULL
+  MORNING
+  AFTERNOON
+}
+
 model LeaveRequest {
   id                 String             @id @default(uuid())
   tenant_id          String
@@ -5013,6 +5020,7 @@ model LeaveRequest {
   leave_type         LeaveType          @default(VACATION)
   /// Working minutes the absence covers. Only VACATION is deducted from the leave balance.
   minutes_charged    Int
+  day_part           LeaveDayPart       @default(FULL)
   note               String?
   cancel_reason      String?
   /// AUT-1425 reason given when an approval request is rejected.
