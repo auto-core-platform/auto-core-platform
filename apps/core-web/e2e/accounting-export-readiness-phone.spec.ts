@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { DE_COMMON } from './helpers/de-common';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 
 test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
@@ -7,7 +8,7 @@ test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
   test('cards show number, type, date, status and reasons; KPIs use two rows; no overflow or errors', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, [
       { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02', partyName: 'Johanna Huber', grossTotal: '114.00', status: 'BLOCKED', blockerCode: 'LEGACY_DOCUMENT_UNSUPPORTED' },
-      { id: 'inv-2', number: 'RE-2026-0002', date: '2026-12-03' },
+      { id: 'tx-2', number: 'BV-0002', kind: 'STOCK_ADJUSTMENT', date: '2026-12-03' },
     ]);
 
     await page.goto('/finance/accounting-export-readiness');
@@ -21,7 +22,11 @@ test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
     await expect(card).toContainText(/02\. Dez\. 2026/);
     await expect(card).toContainText('Johanna Huber');
     await expect(card).toContainText(/114,00/);
-    await expect(page.locator('[data-table-list] li', { hasText: 'RE-2026-0002' })).not.toContainText('–');
+    // Stock movement without customer and gross: the only placeholder is the reasons line, none for customer or gross.
+    const movement = page.locator('[data-table-list] li', { hasText: 'BV-0002' });
+    await expect(movement).toBeVisible();
+    await expect(movement.getByText(DE_COMMON.placeholders.missing, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(movement.locator('dl')).not.toContainText(DE_COMMON.placeholders.missing);
 
     const tops = await page
       .getByRole('region', { name: 'Zusammenfassung Bereitschaft' })
