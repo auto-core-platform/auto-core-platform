@@ -17,7 +17,9 @@
     "saved": "Consent recorded",
     "failed": "Could not record consent",
     "emptyHistory": "No consent events yet.",
-    "legend": "Check mark: contact allowed. Otherwise the reason is shown.",
+    "legend": "Check: contact allowed. Dash: not allowed, reason below the table.",
+    "legendLabel": "Table hint",
+    "blockedLine": "Dash = not allowed: {{reasons}}",
     "reasons": {
       "MARKETING_PERMISSION_MISSING": "No consent",
       "CONTACT_WITHDRAWN": "Withdrawn",

@@ -1,6 +1,7 @@
 import { Check, Minus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n'
+import { InfoHint } from '@/components/ui/info-hint'
+import { translateEnumWithGenericFallback } from '@/lib/i18n'
 
 export type ConsentPreferenceRow = {
   channel: string
@@ -42,38 +43,38 @@ export function buildConsentMatrix(rows: readonly ConsentPreferenceRow[]) {
   return { purposes, channels, cell: (purpose: string, channel: string) => cells.get(`${purpose}|${channel}`) }
 }
 
-function MatrixCell({ row }: { row: ConsentPreferenceRow | undefined }) {
-  const { t } = useTranslation('customers')
-  const reasons = useReasonLabels()
-  if (!row) return <td className='px-1 py-2.5 text-center text-muted-foreground'>—</td>
-  const reasonKey = asKnownReason(row.reason)
+function cellReason(row: ConsentPreferenceRow, reasons: Record<KnownReason, string>, fallback: string) {
+  const key = asKnownReason(row.reason)
+  return key ? reasons[key] : fallback
+}
+
+function MatrixCell({ label, blocked }: { label: string | null; blocked: boolean }) {
   return (
-    <td className='px-1 py-2.5 align-middle'>
-      <div className='flex flex-col items-center gap-0.5 text-center'>
-      {row.allowed ? (
-        <span role='img' aria-label={t('consent.yes')}>
-          <Check className='size-4 text-success' aria-hidden />
-        </span>
-      ) : reasonKey ? (
-        <span className='text-xs text-muted-foreground'>{reasons[reasonKey]}</span>
+    <td className='px-1 py-2.5 text-center align-middle'>
+      {label === null ? (
+        <span className='text-muted-foreground'>—</span>
       ) : (
-        <span role='img' aria-label={t('consent.no')}>
-          <Minus className='size-4 text-muted-foreground' aria-hidden />
+        <span role='img' aria-label={label} title={label} className='inline-flex min-h-6 items-center'>
+          {blocked ? (
+            <Minus className='size-4 text-muted-foreground' aria-hidden />
+          ) : (
+            <Check className='size-4 text-success' aria-hidden />
+          )}
         </span>
       )}
-      {row.effective_status ? (
-        <span className='text-xs text-muted-foreground'>{formatStatusLabel(row.effective_status)}</span>
-      ) : null}
-      </div>
     </td>
   )
 }
 
-/** Purposes as rows, channels as columns: every label appears once, cells hold only the state. */
+/** Purposes as rows, channels as columns: every label once; cells are icons, the blocked reason is stated once. */
 export function ConsentPreferencesMatrix({ rows }: { rows: readonly ConsentPreferenceRow[] }) {
   const { t } = useTranslation('customers')
   useTranslation('enums')
+  const reasons = useReasonLabels()
   const { purposes, channels, cell } = buildConsentMatrix(rows)
+  const blockedReasons = Array.from(
+    new Set(rows.filter((row) => !row.allowed).map((row) => cellReason(row, reasons, t('consent.no')))),
+  )
 
   return (
     <div data-testid='consent-preferences-matrix' className='space-y-2'>
@@ -81,11 +82,14 @@ export function ConsentPreferencesMatrix({ rows }: { rows: readonly ConsentPrefe
         <caption className='sr-only'>{t('consent.allowed')}</caption>
         <thead>
           <tr className='border-b border-border text-xs text-muted-foreground'>
-            <th scope='col' className='w-1/3 py-2 pr-2 text-left font-medium'>
-              {t('consent.purpose')}
+            <th scope='col' className='w-2/5 py-2 pr-2 text-left font-medium'>
+              <span className='inline-flex items-center gap-1'>
+                {t('consent.purpose')}
+                <InfoHint label={t('consent.legendLabel')}>{t('consent.legend')}</InfoHint>
+              </span>
             </th>
             {channels.map((channel) => (
-              <th key={channel} scope='col' className='px-1 py-2 text-center font-medium'>
+              <th key={channel} scope='col' className='min-w-0 break-words px-1 py-2 text-center font-medium'>
                 {translateEnumWithGenericFallback('consentChannel', channel)}
               </th>
             ))}
@@ -94,17 +98,28 @@ export function ConsentPreferencesMatrix({ rows }: { rows: readonly ConsentPrefe
         <tbody>
           {purposes.map((purpose) => (
             <tr key={purpose} className='border-b border-border last:border-0'>
-              <th scope='row' className='py-2.5 pr-2 text-left text-sm font-medium text-foreground'>
+              <th scope='row' className='min-w-0 break-words py-2.5 pr-2 text-left text-sm font-medium text-foreground'>
                 {translateEnumWithGenericFallback('consentPurpose', purpose)}
               </th>
-              {channels.map((channel) => (
-                <MatrixCell key={channel} row={cell(purpose, channel)} />
-              ))}
+              {channels.map((channel) => {
+                const row = cell(purpose, channel)
+                return (
+                  <MatrixCell
+                    key={channel}
+                    label={row ? (row.allowed ? t('consent.yes') : cellReason(row, reasons, t('consent.no'))) : null}
+                    blocked={row ? !row.allowed : false}
+                  />
+                )
+              })}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className='text-xs text-muted-foreground'>{t('consent.legend')}</p>
+      {blockedReasons.length > 0 ? (
+        <p data-testid='consent-blocked-reasons' className='text-xs text-muted-foreground'>
+          {t('consent.blockedLine', { reasons: blockedReasons.join(', ') })}
+        </p>
+      ) : null}
     </div>
   )
 }

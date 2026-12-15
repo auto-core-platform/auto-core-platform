@@ -17,7 +17,9 @@
     "saved": "Einwilligung gespeichert",
     "failed": "Einwilligung konnte nicht gespeichert werden",
     "emptyHistory": "Noch keine Einwilligungsereignisse.",
-    "legend": "Häkchen: Kontakt erlaubt. Sonst steht der Grund da.",
+    "legend": "Häkchen: Kontakt erlaubt. Strich: nicht erlaubt, Grund unter der Tabelle.",
+    "legendLabel": "Hinweis zur Tabelle",
+    "blockedLine": "Strich = nicht erlaubt: {{reasons}}",
     "reasons": {
       "MARKETING_PERMISSION_MISSING": "Keine Einwilligung",
       "CONTACT_WITHDRAWN": "Widerrufen",

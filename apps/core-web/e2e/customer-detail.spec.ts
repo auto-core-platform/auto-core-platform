@@ -823,8 +823,22 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       await expect(preferences.getByText(copy.consent.purpose, { exact: true })).toHaveCount(1);
       await expect(preferences.getByText(copy.consent.no, { exact: true })).toHaveCount(0);
       await expect(preferences.getByRole('img', { name: copy.consent.yes })).toHaveCount(1);
-      // The API reason replaces a bare "Nein" and is the same readable state in every blocked cell.
-      await expect(preferences.getByText(copy.consent.reasons.MARKETING_PERMISSION_MISSING, { exact: true })).toHaveCount(14);
+      // Blocked cells are icons; the shared API reason is stated once, not in every cell.
+      await expect(preferences.getByRole('img', { name: copy.consent.reasons.MARKETING_PERMISSION_MISSING })).toHaveCount(14);
+      await expect(page.getByTestId('consent-blocked-reasons')).toContainText(copy.consent.reasons.MARKETING_PERMISSION_MISSING);
+      await expect(page.getByText(copy.consent.reasons.MARKETING_PERMISSION_MISSING, { exact: true })).toHaveCount(0);
+      await expect(preferences.getByText(DE_STATUS.GRANTED, { exact: true })).toHaveCount(0);
+      // No cell content spills out of its own cell (table-fixed would hide this from the outer width check).
+      const spill = await preferences.evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>('th, td')]
+          .filter((cell) => [...cell.querySelectorAll<HTMLElement>('*')].some((el) => {
+            const a = el.getBoundingClientRect();
+            const b = cell.getBoundingClientRect();
+            return a.width > 0 && (a.left < b.left - 1 || a.right > b.right + 1);
+          }) || cell.scrollWidth > cell.clientWidth + 1)
+          .map((cell) => cell.textContent),
+      );
+      expect(spill, 'cell content outside its cell').toEqual([]);
       // Anti-criterion: no developer text on the tab.
       const panel = page.getByRole('tabpanel');
       await expect(panel.getByText(/Version/)).toHaveCount(0);

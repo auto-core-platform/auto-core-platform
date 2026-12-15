@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as consentApi from '@/api/customer-consent'
@@ -9,7 +9,8 @@ import { CustomerConsentPanel } from './CustomerConsentPanel'
 
 vi.mock('@/api/customer-consent')
 vi.mock('@/api/auth-session')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(null) }))
+const access = vi.hoisted(() => ({ role: null as 'OWNER' | null }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 vi.mock('@/api/sites')
 
 const LE_1 = { id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Autohaus Nord GmbH' }
@@ -146,7 +147,6 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     expect(await screen.findByRole('status')).toHaveTextContent('Laden')
   })
 
-  // Regression guard (AUT-1111): explanatory paragraph under Kontaktpräferenzen violates Kompakte Texte.
   it('WHEN the tenant has a single legal entity THEN neither Rechtsträger nor Version is shown', async () => {
     mockSiteContext([LE_1])
     mockQueries(
@@ -162,16 +162,19 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     expect(screen.queryByText(/Version/)).not.toBeInTheDocument()
   })
 
-  it('WHEN preferences exist THEN labels appear once, Nein is never repeated and a reason replaces a bare Nein', async () => {
+  it('WHEN preferences exist THEN labels appear once, cells are icons and the reason is stated once', async () => {
     mockSiteContext([LE_1])
     const preferences = ['PICKERL_REMINDER', 'NEWSLETTER'].flatMap((purpose) =>
-      ['EMAIL', 'SMS', 'PHONE'].map((channel) => ({
-        channel,
-        purpose,
-        effective_status: null,
-        allowed: purpose === 'NEWSLETTER' && channel === 'EMAIL',
-        reason: purpose === 'NEWSLETTER' && channel === 'EMAIL' ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
-      })),
+      ['EMAIL', 'SMS', 'PHONE'].map((channel) => {
+        const granted = purpose === 'NEWSLETTER' && channel === 'EMAIL'
+        return {
+          channel,
+          purpose,
+          effective_status: granted ? 'GRANTED' : null,
+          allowed: granted,
+          reason: granted ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
+        }
+      }),
     )
     mockQueries(
       { data: { preferences, controller_legal_entity_id: 'le-1', controller_legal_entity_name: LE_1.legalEntityName, revision: 3 }, isLoading: false },
@@ -184,10 +187,14 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     expect(within(matrix).getAllByText('E-Mail')).toHaveLength(1)
     expect(within(matrix).getAllByText('Newsletter')).toHaveLength(1)
     expect(within(matrix).queryAllByText('Nein')).toHaveLength(0)
-    expect(within(matrix).getAllByText('Keine Einwilligung').length).toBeGreaterThan(0)
-    expect(within(matrix).getByRole('img', { name: 'Ja' })).toBeInTheDocument()
+    expect(within(matrix).queryByText('Erteilt')).not.toBeInTheDocument()
+    expect(within(matrix).getAllByRole('img', { name: 'Ja' })).toHaveLength(1)
+    expect(within(matrix).getAllByRole('img', { name: 'Keine Einwilligung' })).toHaveLength(5)
+    expect(within(matrix).queryAllByText('Keine Einwilligung')).toHaveLength(0)
+    expect(screen.getAllByText(/Keine Einwilligung/)).toHaveLength(1)
   })
 
+  // Regression guard (AUT-1111): explanatory paragraph under Kontaktpräferenzen violates Kompakte Texte.
   it('omits the explanatory description paragraph while keeping the panel title', async () => {
     mockSiteContext([LE_1])
     mockQueries(
@@ -201,5 +208,70 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     expect(
       screen.queryByText('Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).'),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
+  const mutateAsync = vi.fn().mockResolvedValue({})
+  const blocked = {
+    controller_legal_entity_id: 'le-1',
+    controller_legal_entity_name: null,
+    revision: 4,
+    preferences: [{ channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: null, allowed: false, reason: 'MARKETING_PERMISSION_MISSING' }],
+  }
+  const granted = {
+    ...blocked,
+    revision: 5,
+    preferences: [{ channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: 'GRANTED', allowed: true, reason: 'ALLOWED' }],
+  }
+
+  beforeEach(() => {
+    access.role = 'OWNER'
+    mockSiteContext([LE_1])
+    vi.mocked(consentApi.useRecordCommunicationEvent).mockReturnValue(
+      { mutateAsync, isPending: false } as unknown as ReturnType<typeof consentApi.useRecordCommunicationEvent>,
+    )
+  })
+  afterEach(() => {
+    access.role = null
+    mutateAsync.mockClear()
+    cleanup()
+  })
+
+  it.each([
+    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED' },
+    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED' },
+  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status }) => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: open }))
+    if (status === 'GRANTED') {
+      fireEvent.change(await screen.findByLabelText('Dem Kunden gezeigter Einwilligungstext'), { target: { value: 'Ich stimme zu' } })
+    }
+    fireEvent.click(await screen.findByRole('button', { name: confirm }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        controller_legal_entity_id: 'le-1',
+        expected_revision: 4,
+        channel: 'EMAIL',
+        purpose: 'NEWSLETTER',
+        status,
+      }),
+    )
+  })
+
+  it('WHEN the refreshed preferences arrive THEN the matrix shows the updated state', async () => {
+    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+    const view = render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+    const matrix = await screen.findByTestId('consent-preferences-matrix')
+    expect(within(matrix).queryByRole('img', { name: 'Ja' })).not.toBeInTheDocument()
+
+    mockQueries({ data: granted, isLoading: false }, { data: [], isLoading: false })
+    view.rerender(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    expect(within(await screen.findByTestId('consent-preferences-matrix')).getByRole('img', { name: 'Ja' })).toBeInTheDocument()
   })
 })
