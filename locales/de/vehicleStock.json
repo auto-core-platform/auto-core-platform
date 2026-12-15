@@ -37,7 +37,7 @@
       "reservedFor": "Reserviert für",
       "location": "Stellplatz"
     },
-    "openRecallBadge": "Rückruf offen",
+    "openNoticeBadge": "Aktion offen",
     "standingDaysUnit": "{{count}} T.",
     "standingDaysLong": "Langsteher: {{count}} Tage",
     "standingDaysAria": "{{count}} Tage im Bestand",
@@ -331,7 +331,7 @@
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
-      "openRecall": "Warnung: offener Rückruf."
+      "openNotice": "Warnung: {{label}} „{{title}}“ offen."
     }
   },
   "reports": {

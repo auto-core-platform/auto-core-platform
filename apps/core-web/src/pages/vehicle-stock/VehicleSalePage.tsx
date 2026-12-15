@@ -46,9 +46,9 @@ function useVehicleSaleRecord() {
   const { vehicle, stockVehicleId, canUpdateSale, canOpenStock } = useSaleVehicle(existing, id, vehicleId)
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
-  const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
+  const openNotices = selectOpenRecalls(notices?.data ?? [])
   const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
-  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
+  return { id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
 }
 
 function getSaleStatusFlags(
@@ -137,7 +137,7 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
+  const { id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
     useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
   const invoicing = useVehicleSaleInvoicing()
@@ -169,9 +169,9 @@ export default function VehicleSalePage() {
         buyerIsConsumer: form.buyerIsConsumer,
         garantieMonths: form.garantie.value,
         tradeIn: currentTradeIn,
-        hasOpenRecall,
+        openNotices,
       }),
-    [t, vehicle, hasOpenRecall, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
+    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
   )
 
   useVehicleSaleRegistryActions({
