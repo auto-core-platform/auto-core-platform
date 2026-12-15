@@ -36,3 +36,8 @@ export function getDisplayName(member: Pick<TenantMember, 'firstName' | 'lastNam
   const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
   return fullName || member.email
 }
+
+/** True for the team role that can use the mechanic queue (TECH). */
+export function isMechanicAccountRole(role: string): boolean {
+  return role === 'TECH'
+}

@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import type { Employee } from '@/api/employees'
+import { isMechanicAccountRole } from '@/access/team-member-access'
 import { useEmployees } from '@/api/employees'
 import { useTenantMembers, type TenantMember } from '@/api/tenant-members'
 
@@ -69,7 +70,7 @@ export function sortAccountOptions(
 ): TenantMember[] {
   const rank = (member: TenantMember) => {
     if (isLinkedElsewhere(linked, member.userId, employee.id)) return 2
-    return employee.role === 'MECHANIC' && member.role !== 'TECH' ? 1 : 0
+    return employee.role === 'MECHANIC' && !isMechanicAccountRole(member.role) ? 1 : 0
   }
   return [...options].sort((a, b) => rank(a) - rank(b))
 }
