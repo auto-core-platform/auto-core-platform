@@ -29,6 +29,7 @@ import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
+import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 
@@ -184,6 +185,7 @@ export default function InvoiceDraftEditPage() {
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
         isValid={editor.isValid}
+        blockReason={invoiceFinalizeBlockReason(editor, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
       />
