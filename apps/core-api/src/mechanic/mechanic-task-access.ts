@@ -3,9 +3,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { TASK_ALREADY_COMPLETED } from './mechanic-error-codes.js';
 import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
-
-export const TASK_ALREADY_COMPLETED = 'TASK_ALREADY_COMPLETED';
 
 export type MechanicAssignedTask = {
   id: string;

@@ -1,6 +1,5 @@
 import { jest } from '@jest/globals';
 import {
-  ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';

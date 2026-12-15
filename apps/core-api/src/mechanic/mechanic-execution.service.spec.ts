@@ -1,7 +1,6 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
-  ForbiddenException,
   HttpException,
   NotFoundException,
   UnprocessableEntityException,

@@ -141,7 +141,7 @@ export async function executeTaskComplete({
           ),
     )
     // A retry cannot succeed while parts are open or the estimate is not approved: close the dialog so the hint shows.
-    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED) onFailure?.()
+    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED || code === 'TASK_ALREADY_COMPLETED') onFailure?.()
     await refetch?.()
   }
 }
