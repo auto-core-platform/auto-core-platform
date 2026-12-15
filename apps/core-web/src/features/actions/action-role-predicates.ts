@@ -153,6 +153,21 @@ export function canOpenBackOfficeDetail(access: Access | null | undefined): bool
   return can(access, 'invoice.read')
 }
 
+/** Mirrors backend `invoice.draft.create`: reading invoices alone offers no "new invoice" entry (AUT-2380). */
+export function canCreateInvoiceDraft(access: Access | null | undefined): boolean {
+  return can(access, 'invoice.draft.create')
+}
+
+/** Mirrors backend `invoice.draft.edit`: without it the draft opens read-only (AUT-2380). */
+export function canEditInvoiceDraft(access: Access | null | undefined): boolean {
+  return can(access, 'invoice.draft.edit')
+}
+
+/** Mirrors backend `invoice.issue`: only issuers are offered "Rechnung ausstellen" (AUT-2380). */
+export function canIssueInvoice(access: Access | null | undefined): boolean {
+  return can(access, 'invoice.issue')
+}
+
 /** Vehicle stock reports: the report read permission of the catalogue. */
 export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
   return can(access, 'vehicle_stock.report.read')

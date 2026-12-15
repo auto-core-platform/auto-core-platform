@@ -158,6 +158,7 @@
       "total": "Summe",
       "internalNotes": "Interne Notiz",
       "internalNotesEmpty": "Interne Notiz hinzufügen",
+      "readOnlyNotice": "Nur Ansicht – Rechnungen bearbeiten Inhaber, Admin und Verkauf",
       "internalNotesAria": "Interne Notiz zur Rechnung",
       "internalNotesSaved": "Interne Notiz gespeichert",
       "internalNotesFailed": "Interne Notiz nicht gespeichert",

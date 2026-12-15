@@ -38,6 +38,8 @@ interface UseInvoiceDraftAutosaveOptions {
   draftNotesRef: { current: string | undefined }
   /** Holds autosave back (e.g. while a removed line can still be undone); it resumes when this turns false. */
   paused?: boolean
+  /** Without edit permission the draft is only shown: no autosave request (AUT-2380). */
+  readOnly?: boolean
 }
 
 /**
@@ -52,6 +54,7 @@ export function useInvoiceDraftAutosave({
   buildPayload,
   draftNotesRef,
   paused = false,
+  readOnly = false,
 }: UseInvoiceDraftAutosaveOptions) {
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
@@ -130,7 +133,7 @@ export function useInvoiceDraftAutosave({
     [],
   )
 
-  const enabled = Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
+  const enabled = Boolean(!readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
   const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markIdle } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
