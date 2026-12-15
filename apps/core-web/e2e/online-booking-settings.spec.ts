@@ -104,6 +104,14 @@ async function mockOnlineBooking(
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       return
     }
+    if (!state.enabled) {
+      await route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Online booking is not enabled for this tenant.', code: 'ONLINE_BOOKING_DISABLED' }),
+      })
+      return
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.types) })
   })
   return state
@@ -179,6 +187,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
 
       await toggle.click()
       await expect(page.getByTestId('online-booking-link-value')).toContainText(`/book/${SLUG}`)
+      await expect(page.getByText('Online-Buchung eingeschaltet.')).toBeVisible()
       await expect(page.getByText('§57a-Begutachtung')).toBeVisible()
       const openLink = page.getByRole('link', { name: 'Buchungsseite öffnen' })
       await expect(openLink).toHaveAttribute('href', new RegExp(`/book/${SLUG}$`))
@@ -228,6 +237,8 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await confirmButton.click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(toggle).not.toBeChecked()
+      await expect(page.getByText('Online-Buchung ausgeschaltet. 2 Anfragen abgesagt.')).toBeVisible()
+      await page.waitForLoadState('networkidle')
       expect(errors).toEqual([])
       await attach(page, testInfo, `online-booking-disabled-after-confirm-${lang}-${width}`)
     })

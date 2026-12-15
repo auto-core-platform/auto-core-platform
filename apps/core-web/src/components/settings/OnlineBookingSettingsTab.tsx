@@ -301,7 +301,15 @@ export function OnlineBookingSettingsTab() {
 
   const saveEnabled = async (enabled: boolean) => {
     try {
+      const cancelled = enabled ? 0 : (settings?.openRequestCount ?? 0)
       await updateMutation.mutateAsync({ enabled })
+      toast.success(
+        enabled
+          ? t('settings:onlineBooking.turnedOn')
+          : cancelled > 0
+            ? t('settings:onlineBooking.turnedOffCancelled', { count: cancelled })
+            : t('settings:onlineBooking.turnedOff'),
+      )
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
     }
