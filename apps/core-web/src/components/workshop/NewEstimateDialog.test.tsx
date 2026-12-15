@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import enWorkshop from '../../../../../locales/en/workshop.json'
 import { deWorkshop } from '@/test/de-workshop'
 import { NewEstimateDialog } from './NewEstimateDialog'
 
@@ -86,6 +87,16 @@ describe('NewEstimateDialog (AUT-1918)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(text.failed)
     expect(screen.getByTestId('location').textContent).toBe('/')
     expect(api.createTask).not.toHaveBeenCalled()
+  })
+
+  it('says that a workshop order with an estimate draft is created, in at most 60 characters', () => {
+    open({})
+
+    expect(screen.getByText(text.hint)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Auftrag mit KVA anlegen' })).toBeTruthy()
+    expect(text.hint.length).toBeLessThanOrEqual(60)
+    expect(enWorkshop.estimateQuote.hint.length).toBeLessThanOrEqual(60)
+    expect(enWorkshop.estimateQuote.submit).toBe('Create order with estimate')
   })
 
   it('cannot be submitted without a vehicle', async () => {

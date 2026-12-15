@@ -84,7 +84,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     await expect(dialog.getByLabel(/Kilometerstand|Tankfüllung/)).toHaveCount(0)
     await attach(testInfo, 'estimate-new-dialog-prefilled-de-1280', page)
 
-    await dialog.getByRole('button', { name: 'Anlegen' }).click()
+    await dialog.getByRole('button', { name: 'Auftrag mit KVA anlegen' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
     const search = page.getByPlaceholder('Arbeit oder Teilenummer suchen…')
@@ -107,7 +107,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     await new AutoCorePage(page, '').navigate(LINK)
 
     const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
-    await dialog.getByRole('button', { name: 'Anlegen' }).click()
+    await dialog.getByRole('button', { name: 'Auftrag mit KVA anlegen' }).click()
 
     await expect(dialog.getByRole('alert')).toContainText('WO-2026-0007')
     await expect(dialog.getByRole('alert')).not.toContainText('{{')
@@ -127,8 +127,9 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
     await expect(dialog.getByText('Zuerst Kunde wählen')).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Anlegen' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Auftrag mit KVA anlegen' })).toBeDisabled()
     await expectNoPageScroll(page)
+    await expect(dialog.getByText('Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.')).toBeVisible()
     await attach(testInfo, 'estimate-new-dialog-empty-de-375', page)
   })
 
