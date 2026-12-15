@@ -32,16 +32,12 @@ export function VendorPayablesSummary({ vendorId }: { vendorId: string }) {
       <p className='mt-1 text-2xl font-semibold' data-testid='vendor-payables-open'>
         {hasOpen ? formatCurrency(Number(data.open_amount)) : t('vendors.detail.payables.none')}
       </p>
-      {hasOpen && (
-        <p className='text-sm text-muted-foreground'>
-          {data.overdue_count > 0 && (
-            <span className='font-medium text-destructive' data-testid='vendor-payables-overdue'>
-              {t('vendors.detail.payables.overdueOf', {
-                amount: formatCurrency(Number(data.overdue_amount)),
-                count: data.overdue_count,
-              })}
-            </span>
-          )}
+      {hasOpen && data.overdue_count > 0 && (
+        <p className='text-sm font-medium text-destructive' data-testid='vendor-payables-overdue'>
+          {t('vendors.detail.payables.overdueOf', {
+            amount: formatCurrency(Number(data.overdue_amount)),
+            count: data.overdue_count,
+          })}
         </p>
       )}
     </section>

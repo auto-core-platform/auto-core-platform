@@ -107,7 +107,6 @@ function CheckInIntro(props: Pick<Props, 'readOnly' | 'acknowledged' | 'onAcknow
         <h3 className="text-lg font-medium">{t('checkIn.review.signatureTitle')}</h3>
         <InfoHint label={t('checkIn.review.signatureLegalInfoAria')} data-testid="check-in-signature-legal-info">
           <span className="block">{t('checkIn.review.signatureSimpleEsignNotice')}</span>
-          <span className="mt-1 block">{t('checkIn.review.signatureNoApprovalNotice')}</span>
         </InfoHint>
       </div>
       <CheckInAcknowledgement {...props} />

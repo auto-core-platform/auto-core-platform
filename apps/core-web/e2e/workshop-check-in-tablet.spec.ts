@@ -57,6 +57,11 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
 
     let patchCount = 0
 
+    // AUT-2437: an empty tyre report keeps the step 2 evidence free of an error card.
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?$/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
     })
@@ -195,8 +200,9 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(conditionStep).not.toContainText('Schäden fotografieren')
     await expect(page.getByText('Tippen Sie auf einen Bereich')).toHaveCount(0)
     await expect(captureButton).toBeVisible()
+    await conditionStep.scrollIntoViewIfNeeded()
     await testInfo.attach(`aut-2437-check-in-step2-compact-de-${width}`, {
-      body: await page.screenshot(),
+      body: await conditionStep.screenshot(),
       contentType: 'image/png',
     })
 

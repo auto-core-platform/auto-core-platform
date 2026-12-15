@@ -32,11 +32,17 @@ for (const width of [375, 1280]) {
     await expect(row.getByRole('link', { name: 'WO-2026-0006' })).toHaveAttribute('href', '/workshop/orders/order-6')
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
+    const turnover = page.getByTestId('kpi-parts-turnover')
+    await expect(turnover).toBeVisible()
+    await turnover.scrollIntoViewIfNeeded()
     await testInfo.attach(`kpi-compact-texts-zero-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await row.scrollIntoViewIfNeeded()
+    await testInfo.attach(`kpi-compact-texts-unassigned-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
 
 test('WHEN some stock items are unvalued THEN one short cue shows', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
   await openMockedKpiReport(page, report(3))
   await expect(page.getByTestId('kpi-unvalued-stock')).toHaveText('Nicht bewertete Lagerpositionen: 3')
   await page.getByTestId('kpi-unvalued-stock').scrollIntoViewIfNeeded()

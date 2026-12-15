@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockVendor } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 
 /** AUT-1846: the supplier header shows account number and brands, never a UUID fragment; AUT-2437: no open counts. */
 const VENDOR_ID = 'c2447829-1846-4000-8000-000000001846'
@@ -60,4 +61,30 @@ test.describe('Vendor detail header (AUT-1846)', () => {
     await expect(page.getByText('c2447829')).toHaveCount(0)
     await testInfo.attach('vendor-header-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const width of [375, 1280]) {
+    test(`${width}px DE: Marken tab has no explainer block (hint behind info icon), name stays in header and contact field only (AUT-2437)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      await mockVendor(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+        route.fulfill(json({ data: [{ id: 1, name: 'Bosch' }], meta: { page: 1, pageSize: 100, totalCount: 1, pageCount: 1, hasMore: false } })),
+      )
+      await page.goto(`/vendors/${VENDOR_ID}`)
+      await page.getByRole('tab', { name: 'Marken' }).click()
+      const panel = page.locator('[role="tabpanel"][data-state="active"]')
+      const hint = deFinance.vendors.detail.brandsHint
+      await expect(panel.getByText(hint)).toHaveCount(0)
+      await expect(panel.getByText('Bosch Parts Direct')).toHaveCount(0)
+      await expect(panel.getByText('Bosch entfernen')).toBeAttached()
+      await expect(page.getByRole('heading', { name: 'Bosch Parts Direct' })).toHaveCount(1)
+      await panel.scrollIntoViewIfNeeded()
+      await testInfo.attach(`vendor-brands-tab-compact-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByTestId('vendor-brands-hint').click()
+      await expect(page.getByText(hint).first()).toBeVisible()
+      await testInfo.attach(`vendor-brands-tab-hint-open-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
 })
