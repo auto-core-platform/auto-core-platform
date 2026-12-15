@@ -104,7 +104,13 @@ test.describe('Incomplete vehicle from a booking request (AUT-1882)', () => {
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expect(notice.locator('xpath=preceding-sibling::div[1]')).not.toContainText('0')
       // AUT-2333: no empty vehicle label between two separators in the order header.
-      await expect(page.getByText('Max Muster · W-1882QA', { exact: true })).toBeVisible()
+      const headerLine = page.getByText('Max Muster · W-1882QA', { exact: true })
+      await expect(headerLine).toBeVisible()
+      await headerLine.scrollIntoViewIfNeeded()
+      await testInfo.attach(`order-header-no-dangling-separator-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       await expectNoPageScroll(page)
       await page.waitForLoadState('networkidle')
       expect(errors).toEqual([])

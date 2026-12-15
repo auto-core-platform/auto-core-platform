@@ -1,4 +1,4 @@
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { TFunction } from 'i18next'
 
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
@@ -10,6 +10,11 @@ import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalcul
 import { isReadyEmailProblem, noticeText } from '@/components/workshop/ready-email-actions'
 import { EstimateStateBadge } from '@/components/workshop/EstimateStateBadge'
 import type { ReactNode } from 'react'
+
+/** Peek sheet subtitle: customer and vehicle, without a separator for an unknown vehicle label. */
+export function workshopOrderPeekDescription(row: Pick<WorkshopOrderListRow, 'customer' | 'vehicle'>): string {
+  return joinLabelParts([row.customer, row.vehicle])
+}
 
 export function workshopOrderToListRow(order: WorkshopOrder): WorkshopOrderListRow {
   return {
