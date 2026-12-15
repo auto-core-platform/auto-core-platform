@@ -2168,7 +2168,7 @@
     },
     "reportedIssueAria": "Workshop order reported issue",
     "repairTasks": "Repair tasks",
-    "newTaskPlaceholder": "New task title...",
+    "newTaskPlaceholder": "New task title *",
     "addTask": "Task",
     "noTasks": "No tasks yet. Add the first task to begin work.",
     "internalNotes": "Internal notes",
@@ -2195,7 +2195,8 @@
     "mechanicNotesAria": "Mechanic notes",
     "statusAria": "Task status",
     "costBearer": "Cost bearer",
-    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer."
+    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
+    "addTaskNeedsTitle": "Enter a task title"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -2232,7 +2233,16 @@
     "efficiency": "Efficiency {{ratio}}x",
     "quantityAria": "Quantity {{itemNo}}",
     "unitPriceAria": "Unit Price {{itemNo}}",
-    "deleteLineAria": "Delete line {{itemNo}}"
+    "deleteLineAria": "Delete line {{itemNo}}",
+    "notAddedYet": "Not added yet: click “+ Add”",
+    "addNeedsItem": "Pick an item first",
+    "error": {
+      "qtyPositive": "Quantity must be greater than 0",
+      "priceNegative": "Price must not be negative",
+      "hoursNegative": "Hours must not be negative",
+      "notANumber": "Enter a number, e.g. 2.5",
+      "tooManyDecimals": "Too many decimal places"
+    }
   },
   "estimateCard": {
     "title": "Estimate",

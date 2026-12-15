@@ -46,11 +46,6 @@ export function sumLineItems(
     .reduce((acc, item) => acc + item.qty * item.unitPrice, 0);
 }
 
-export function toSafeQuantity(value: string): number {
-  const qty = Number(value);
-  return Number.isFinite(qty) && qty > 0 ? qty : 1;
-}
-
 /** Labor lines keep the operation, the time and the cost rate they were added with. */
 export function buildLaborMetadata(
   staged: {

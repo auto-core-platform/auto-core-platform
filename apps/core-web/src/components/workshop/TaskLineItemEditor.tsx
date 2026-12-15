@@ -11,8 +11,10 @@ import {
   mergeLineItem,
   patchLineItem,
   sumLineItems,
-  toSafeQuantity,
 } from './task-line-item-edits'
+import { LineNumberInput } from './LineNumberInput'
+import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
+import { useQuickEntryQty } from './useQuickEntryQty'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
@@ -34,6 +36,7 @@ import {
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
+import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -152,7 +155,7 @@ export function TaskLineItemEditor({
   }, [])
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
-  const [newQty, setNewQty] = useState('1')
+  const { setNewQty, error: newQtyError, resetQty, validateQty, inputProps: qtyInputProps } = useQuickEntryQty()
   const [stagedLineItem, setStagedLineItem] = useState<StagedLineItemDraft | null>(null)
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null)
   const [poppedQtyRowId, setPoppedQtyRowId] = useState<string | null>(null)
@@ -223,7 +226,7 @@ export function TaskLineItemEditor({
     onLineItemsChange(items)
     if (mergedId) triggerMergeFeedback(mergedId)
 
-    setNewQty('1')
+    resetQty()
     clearQuickEntry()
   }
 
@@ -240,7 +243,7 @@ export function TaskLineItemEditor({
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    setNewQty(String(operation.standardHours))
+    resetQty(String(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -258,7 +261,7 @@ export function TaskLineItemEditor({
     })
     setSearchQuery(`${part.supplierPartNumber} · ${part.brand} · ${part.description}`)
     setDebouncedSearchQuery('')
-    setNewQty('1')
+    resetQty()
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -279,7 +282,8 @@ export function TaskLineItemEditor({
 
   function confirmStagedItem() {
     if (readOnly || !stagedLineItem || isStagedLaborMetadataLoading) return
-    const safeQty = toSafeQuantity(newQty)
+    const safeQty = validateQty()
+    if (safeQty === null) return
 
     addOrMergeLineItem({
       id: `li-${taskId}-${lineItems.length + 1}`,
@@ -353,6 +357,11 @@ export function TaskLineItemEditor({
     stagedLineItem,
     isFetchingStagedLaborOperation,
   )
+  const addDisabledReason = isStagedLaborMetadataLoading
+    ? tw('taskLineEditor.loadingLaborMeta')
+    : stagedLineItem
+      ? null
+      : tw('taskLineEditor.addNeedsItem')
   const partsSubtotal = sumLineItems(lineItems, 'PART')
   const feesSubtotal = sumLineItems(lineItems, 'FEE')
   const laborSubtotal = sumLineItems(lineItems, 'LABOR')
@@ -442,9 +451,10 @@ export function TaskLineItemEditor({
             </div>
             <Input
               ref={qtyInputRef}
-              value={newQty}
-              onChange={(event) => setNewQty(event.target.value)}
+              {...qtyInputProps}
               onKeyDown={handleQtyKeyDown}
+              aria-label={tw('taskLineEditor.qtyPlaceholder')}
+              inputMode='decimal'
               placeholder={tw('taskLineEditor.qtyPlaceholder')}
               className='h-8 text-xs text-right'
               disabled={!stagedLineItem}
@@ -455,18 +465,16 @@ export function TaskLineItemEditor({
               className='h-8 px-3 text-xs'
               onClick={confirmStagedItem}
               disabled={!stagedLineItem || isStagedLaborMetadataLoading}
+              aria-describedby={disabledReasonDescribedBy(ADD_REASON_ID, addDisabledReason)}
             >
               {tw('taskLineEditor.add')}
             </Button>
           </div>
-          {isStagedLaborMetadataLoading && (
-            <p className='mt-1 text-xs text-muted-foreground'>{tw('taskLineEditor.loadingLaborMeta')}</p>
-          )}
-          {stagedLineItem && (
-            <p className='mt-1 truncate text-xs text-muted-foreground'>
-              {stagedLineItem.label}
-            </p>
-          )}
+          <QuickEntryStatus
+            qtyError={newQtyError}
+            addDisabledReason={addDisabledReason}
+            stagedLabel={stagedLineItem?.label ?? null}
+          />
           <StagedLaborHint draft={stagedLineItem} />
         </div>
       )}
@@ -539,37 +547,13 @@ export function TaskLineItemEditor({
                                 <span className='text-xs text-muted-foreground'>
                                   {tw('taskLineEditor.actualHours')}
                                 </span>
-                                <Input
+                                <LineNumberInput
                                   key={`${item.id}-${item.actualHours ?? 'none'}`}
-                                  aria-label={tw('taskLineEditor.actualHoursAria')}
-                                  defaultValue={
-                                    item.actualHours != null ? String(item.actualHours) : ''
-                                  }
-                                  inputMode='decimal'
-                                  enterKeyHint='done'
-                                  className='h-7 w-20 text-right text-xs'
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Enter') {
-                                      event.currentTarget.blur()
-                                    }
-                                  }}
-                                  onBlur={(event) => {
-                                    const rawValue = event.currentTarget.value.trim()
-                                    if (rawValue === '') {
-                                      updateLaborActualHours(item.id, null)
-                                      return
-                                    }
-
-                                    const parsedHours = Number(rawValue)
-                                    if (!Number.isFinite(parsedHours) || parsedHours < 0) {
-                                      event.currentTarget.value =
-                                        item.actualHours != null ? String(item.actualHours) : ''
-                                      return
-                                    }
-
-                                    event.currentTarget.value = String(parsedHours)
-                                    updateLaborActualHours(item.id, parsedHours)
-                                  }}
+                                  kind='hours'
+                                  value={item.actualHours ?? null}
+                                  ariaLabel={tw('taskLineEditor.actualHoursAria')}
+                                  className='w-20'
+                                  onCommit={(hours) => updateLaborActualHours(item.id, hours)}
                                 />
                               </div>
                             )}
@@ -603,26 +587,13 @@ export function TaskLineItemEditor({
                           transition={{ duration: 0.24, ease: 'easeOut' }}
                           className='origin-center'
                         >
-                          <Input
+                          <LineNumberInput
                             key={`${item.id}-${item.qty}`}
-                            aria-label={tw('taskLineEditor.quantityAria', { itemNo: item.itemNo })}
-                            defaultValue={String(item.qty)}
-                            inputMode='decimal'
-                            className='h-7 w-16 text-right text-xs'
-                            onKeyDown={(event) => {
-                              if (event.key === 'Enter') {
-                                event.currentTarget.blur()
-                              }
-                            }}
-                            onBlur={(event) => {
-                              const parsedQty = Number(event.currentTarget.value)
-                              if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-                                event.currentTarget.value = String(item.qty)
-                                return
-                              }
-                              event.currentTarget.value = String(parsedQty)
-                              updateLineItemQuantity(item.id, parsedQty)
-                            }}
+                            kind='qty'
+                            value={item.qty}
+                            ariaLabel={tw('taskLineEditor.quantityAria', { itemNo: item.itemNo })}
+                            className='w-16'
+                            onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
                           />
                         </motion.div>
                       )}
@@ -631,26 +602,13 @@ export function TaskLineItemEditor({
                       {readOnly ? (
                         formatCurrency(item.unitPrice)
                       ) : (
-                        <Input
+                        <LineNumberInput
                           key={`${item.id}-${item.unitPrice}`}
-                          aria-label={tw('taskLineEditor.unitPriceAria', { itemNo: item.itemNo })}
-                          defaultValue={String(item.unitPrice)}
-                          inputMode='decimal'
-                          className='h-7 w-24 text-right text-xs'
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.currentTarget.blur()
-                            }
-                          }}
-                          onBlur={(event) => {
-                            const parsedPrice = Number(event.currentTarget.value)
-                            if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-                              event.currentTarget.value = String(item.unitPrice)
-                              return
-                            }
-                            event.currentTarget.value = String(parsedPrice)
-                            updateLineItemUnitPrice(item.id, parsedPrice)
-                          }}
+                          kind='price'
+                          value={item.unitPrice}
+                          ariaLabel={tw('taskLineEditor.unitPriceAria', { itemNo: item.itemNo })}
+                          className='w-24'
+                          onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
                         />
                       )}
                     </TableCell>
