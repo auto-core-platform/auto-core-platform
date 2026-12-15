@@ -344,6 +344,23 @@ export class HrAttendanceService {
         },
       }),
     ]);
+    // Hire date ahead: the earliest future version applies, like in the office view.
+    const applicableSchedule =
+      schedule ??
+      (await this.prisma.employeeWorkSchedule.findFirst({
+        where: { tenant_id: tenantId, employee_id: me.id },
+        orderBy: { effective_from: 'asc' },
+        select: {
+          days: {
+            select: {
+              is_working: true,
+              start_time: true,
+              end_time: true,
+              break_minutes: true,
+            },
+          },
+        },
+      }));
 
     const clockState = deriveAttendanceState(lastEvent?.type);
     const allowance = entitledAllowanceMinutes(
@@ -365,9 +382,9 @@ export class HrAttendanceService {
       },
       clockState,
       remainingLeaveMinutes,
-      averageWorkdayMinutes: averageExpectedMinutesPerWorkday(
-        schedule?.days ?? [],
-      ),
+      averageWorkdayMinutes: applicableSchedule
+        ? averageExpectedMinutesPerWorkday(applicableSchedule.days)
+        : 0,
       timezone,
     };
   }

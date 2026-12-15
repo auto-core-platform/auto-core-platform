@@ -18778,7 +18778,7 @@ export interface components {
             clockState: components["schemas"]["AttendanceState"];
             remainingLeaveMinutes: number;
             /**
-             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @description Average working minutes per workday of the applicable work schedule, 0 without one (leave is then shown in minutes); basis for showing leave minutes as days.
              * @example 480
              */
             averageWorkdayMinutes: number;
