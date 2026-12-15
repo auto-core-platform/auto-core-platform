@@ -1,81 +1,81 @@
-import { createElement, type ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toast } from 'sonner'
-import * as mechanicApi from '@/api/mechanic'
-import { deWorkshop } from '@/test/de-workshop'
-import { useTaskLifecycle } from './useTaskLifecycle'
+import { createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import * as mechanicApi from "@/api/mechanic";
+import { deWorkshop } from "@/test/de-workshop";
+import { useTaskLifecycle } from "./useTaskLifecycle";
 
-const lifecycleToast = deWorkshop.mechanic.taskDetail.lifecycle.toast
-const http409 = 'Die Anfrage steht im Konflikt mit dem aktuellen Stand.'
+const lifecycleToast = deWorkshop.mechanic.taskDetail.lifecycle.toast;
+const http409 = "Die Anfrage steht im Konflikt mit dem aktuellen Stand.";
 
-const mockNavigate = vi.fn()
-vi.mock('react-router-dom', () => ({
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
-}))
+}));
 
-vi.mock('@/api/mechanic')
-vi.mock('sonner', () => ({
+vi.mock("@/api/mechanic");
+vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),
   },
-}))
+}));
 
-const TASK_ID = 'test-task-123'
+const TASK_ID = "test-task-123";
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient();
 const wrapper = ({ children }: { children: ReactNode }) =>
-  createElement(QueryClientProvider, { client: queryClient }, children)
-const attendanceRequired = Object.assign(new Error('x'), {
-  response: { status: 409, data: { code: 'MECHANIC_ATTENDANCE_REQUIRED' } },
-})
+  createElement(QueryClientProvider, { client: queryClient }, children);
+const attendanceRequired = Object.assign(new Error("x"), {
+  response: { status: 409, data: { code: "MECHANIC_ATTENDANCE_REQUIRED" } },
+});
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
-  fn as unknown as ReturnType<typeof vi.fn>
+  fn as unknown as ReturnType<typeof vi.fn>;
 
-describe('useTaskLifecycle', () => {
-  const mockStartMutateAsync = vi.fn()
-  const mockSwitchMutateAsync = vi.fn()
-  const mockPauseMutateAsync = vi.fn()
-  const mockCompleteMutateAsync = vi.fn()
-  const mockRefetch = vi.fn()
-  const mockCancelPendingSave = vi.fn()
+describe("useTaskLifecycle", () => {
+  const mockStartMutateAsync = vi.fn();
+  const mockSwitchMutateAsync = vi.fn();
+  const mockPauseMutateAsync = vi.fn();
+  const mockCompleteMutateAsync = vi.fn();
+  const mockRefetch = vi.fn();
+  const mockCancelPendingSave = vi.fn();
 
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.clearAllMocks();
 
     asMock(mechanicApi.useStartTask).mockReturnValue({
       mutateAsync: mockStartMutateAsync,
       isPending: false,
-    } as unknown as ReturnType<typeof mechanicApi.useStartTask>)
+    } as unknown as ReturnType<typeof mechanicApi.useStartTask>);
 
     asMock(mechanicApi.useSwitchTask).mockReturnValue({
       mutateAsync: mockSwitchMutateAsync,
       isPending: false,
-    } as unknown as ReturnType<typeof mechanicApi.useSwitchTask>)
+    } as unknown as ReturnType<typeof mechanicApi.useSwitchTask>);
 
     asMock(mechanicApi.usePauseTask).mockReturnValue({
       mutateAsync: mockPauseMutateAsync,
       isPending: false,
-    } as unknown as ReturnType<typeof mechanicApi.usePauseTask>)
+    } as unknown as ReturnType<typeof mechanicApi.usePauseTask>);
 
     asMock(mechanicApi.useCompleteTask).mockReturnValue({
       mutateAsync: mockCompleteMutateAsync,
       isPending: false,
-    } as unknown as ReturnType<typeof mechanicApi.useCompleteTask>)
+    } as unknown as ReturnType<typeof mechanicApi.useCompleteTask>);
 
-    mockRefetch.mockResolvedValue({})
-  })
+    mockRefetch.mockResolvedValue({});
+  });
 
   const runningTask = {
-    taskId: 'task-running',
-    taskTitle: 'Bremsbeläge vorne erneuern',
-    orderNumber: 'WO-2026-0003',
-    plate: 'W-7741UA',
-    startedAt: '2026-03-01T08:12:00.000Z',
-  }
+    taskId: "task-running",
+    taskTitle: "Bremsbeläge vorne erneuern",
+    orderNumber: "WO-2026-0003",
+    plate: "W-7741UA",
+    startedAt: "2026-03-01T08:12:00.000Z",
+  };
 
   const setupHook = (running?: typeof runningTask) =>
     renderHook(
@@ -87,202 +87,219 @@ describe('useTaskLifecycle', () => {
           cancelPendingSave: mockCancelPendingSave,
         }),
       { wrapper },
-    )
+    );
 
-  it('initializes with default dialog states and reasons', () => {
-    const { result } = setupHook()
+  it("initializes with default dialog states and reasons", () => {
+    const { result } = setupHook();
 
-    expect(result.current.pauseDialogOpen).toBe(false)
-    expect(result.current.switchDialogOpen).toBe(false)
-    expect(result.current.selectedSwitchReason).toBe('SWITCHED_TO_HIGHER_PRIORITY')
-    expect(result.current.switchRetrying).toBe(false)
-  })
+    expect(result.current.pauseDialogOpen).toBe(false);
+    expect(result.current.switchDialogOpen).toBe(false);
+    expect(result.current.selectedSwitchReason).toBe(
+      "SWITCHED_TO_HIGHER_PRIORITY",
+    );
+    expect(result.current.switchRetrying).toBe(false);
+  });
 
-  describe('handleStart', () => {
-    it('opens the switch dialog instead of starting while another task runs', async () => {
-      const { result } = setupHook(runningTask)
-
-      await act(async () => {
-        await result.current.handleStart()
-      })
-
-      expect(mockStartMutateAsync).not.toHaveBeenCalled()
-      expect(result.current.switchDialogOpen).toBe(true)
-      expect(toast.error).not.toHaveBeenCalled()
-    })
-
-    it('reloads and opens the switch dialog instead of a conflict toast on a 409 start', async () => {
-      mockStartMutateAsync.mockRejectedValue({ response: { status: 409 }, message: 'Conflict' })
-      const { result } = setupHook()
+  describe("handleStart", () => {
+    it("opens the switch dialog instead of starting while another task runs", async () => {
+      const { result } = setupHook(runningTask);
 
       await act(async () => {
-        await result.current.handleStart()
-      })
+        await result.current.handleStart();
+      });
 
-      expect(mockRefetch).toHaveBeenCalledOnce()
-      expect(result.current.switchDialogOpen).toBe(true)
-      expect(toast.error).not.toHaveBeenCalled()
-    })
+      expect(mockStartMutateAsync).not.toHaveBeenCalled();
+      expect(result.current.switchDialogOpen).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
 
-    it('successfully starts the task and displays success toast', async () => {
-      mockStartMutateAsync.mockResolvedValueOnce({})
-      const { result } = setupHook()
-
-      await act(async () => {
-        await result.current.handleStart()
-      })
-
-      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
-    })
-
-    it('displays error toast when start fails', async () => {
-      mockStartMutateAsync.mockRejectedValueOnce(new Error('Network error'))
-      const { result } = setupHook()
+    it("reloads and opens the switch dialog instead of a conflict toast on a 409 start", async () => {
+      mockStartMutateAsync.mockRejectedValue({
+        response: { status: 409 },
+        message: "Conflict",
+      });
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleStart()
-      })
+        await result.current.handleStart();
+      });
 
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
-    })
+      expect(mockRefetch).toHaveBeenCalledOnce();
+      expect(result.current.switchDialogOpen).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
 
-    it('opens the clock-in sheet instead of an error toast when the mechanic is not clocked in (AUT-1492)', async () => {
-      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
-      const { result } = setupHook()
-
-      await act(async () => {
-        await result.current.handleStart()
-      })
-
-      expect(result.current.clockInStartOpen).toBe(true)
-      expect(toast.error).not.toHaveBeenCalled()
-    })
-
-    it('clocks in and starts with one request, closes the sheet and reloads attendance (AUT-1492)', async () => {
-      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired).mockResolvedValueOnce({})
-      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
-      const { result } = setupHook()
+    it("successfully starts the task and displays success toast", async () => {
+      mockStartMutateAsync.mockResolvedValueOnce({});
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleStart()
-      })
-      await act(async () => {
-        await result.current.handleClockInStart()
-      })
+        await result.current.handleStart();
+      });
 
-      expect(mockStartMutateAsync).toHaveBeenLastCalledWith({ taskId: TASK_ID, clockIn: true })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
-      expect(result.current.clockInStartOpen).toBe(false)
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
-    })
+      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted);
+    });
 
-    it('shows the error toast when clock-in and start fails (AUT-1492)', async () => {
-      mockStartMutateAsync.mockRejectedValueOnce(new Error('Network error'))
-      const { result } = setupHook()
+    it("displays error toast when start fails", async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(new Error("Network error"));
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleClockInStart()
-      })
+        await result.current.handleStart();
+      });
 
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
-    })
-  })
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed);
+    });
 
-  describe('handlePauseConfirm', () => {
-    it('cancels pending saves, pauses task, closes dialog, and displays toast', async () => {
-      mockPauseMutateAsync.mockResolvedValueOnce({})
-      const { result } = setupHook()
+    it("opens the clock-in sheet instead of an error toast when the mechanic is not clocked in (AUT-1492)", async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired);
+      const { result } = setupHook();
+
+      await act(async () => {
+        await result.current.handleStart();
+      });
+
+      expect(result.current.clockInStartOpen).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("clocks in and starts with one request, closes the sheet and reloads attendance (AUT-1492)", async () => {
+      mockStartMutateAsync
+        .mockRejectedValueOnce(attendanceRequired)
+        .mockResolvedValueOnce({});
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const { result } = setupHook();
+
+      await act(async () => {
+        await result.current.handleStart();
+      });
+      await act(async () => {
+        await result.current.handleClockInStart();
+      });
+
+      expect(mockStartMutateAsync).toHaveBeenLastCalledWith({
+        taskId: TASK_ID,
+        clockIn: true,
+      });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted);
+      expect(result.current.clockInStartOpen).toBe(false);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["hr"] });
+    });
+
+    it("shows the error toast when clock-in and start fails (AUT-1492)", async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(new Error("Network error"));
+      const { result } = setupHook();
+
+      await act(async () => {
+        await result.current.handleClockInStart();
+      });
+
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed);
+    });
+  });
+
+  describe("handlePauseConfirm", () => {
+    it("cancels pending saves, pauses task, closes dialog, and displays toast", async () => {
+      mockPauseMutateAsync.mockResolvedValueOnce({});
+      const { result } = setupHook();
 
       act(() => {
-        result.current.setPauseDialogOpen(true)
-      })
+        result.current.setPauseDialogOpen(true);
+      });
 
       await act(async () => {
-        await result.current.handlePauseConfirm('OTHER', 'Bühne belegt')
-      })
+        await result.current.handlePauseConfirm("OTHER", "Bühne belegt");
+      });
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockCancelPendingSave).toHaveBeenCalled();
       expect(mockPauseMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
-        payload: { pauseReason: 'OTHER', pauseNote: 'Bühne belegt' },
-      })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskPaused)
-      expect(result.current.pauseDialogOpen).toBe(false)
-    })
+        payload: { pauseReason: "OTHER", pauseNote: "Bühne belegt" },
+      });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskPaused);
+      expect(result.current.pauseDialogOpen).toBe(false);
+    });
 
-    it('displays error toast and closes dialog when pause fails', async () => {
-      mockPauseMutateAsync.mockRejectedValueOnce(new Error('Pause failed'))
-      const { result } = setupHook()
-
-      act(() => {
-        result.current.setPauseDialogOpen(true)
-      })
-
-      await act(async () => {
-        await result.current.handlePauseConfirm('WAITING_PARTS')
-      })
-
-      expect(mockCancelPendingSave).toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskPauseFailed)
-      expect(result.current.pauseDialogOpen).toBe(false)
-    })
-
-    it('closes dialog when pause returns 409 conflict', async () => {
-      const conflictError = Object.assign(new Error('No open labor entry found'), {
-        status: 409,
-      })
-      mockPauseMutateAsync.mockRejectedValueOnce(conflictError)
-      const { result } = setupHook()
+    it("displays error toast and closes dialog when pause fails", async () => {
+      mockPauseMutateAsync.mockRejectedValueOnce(new Error("Pause failed"));
+      const { result } = setupHook();
 
       act(() => {
-        result.current.setPauseDialogOpen(true)
-      })
+        result.current.setPauseDialogOpen(true);
+      });
 
       await act(async () => {
-        await result.current.handlePauseConfirm('WAITING_PARTS')
-      })
+        await result.current.handlePauseConfirm("WAITING_PARTS");
+      });
 
-      expect(toast.error).toHaveBeenCalledWith(http409)
-      expect(result.current.pauseDialogOpen).toBe(false)
-    })
-  })
+      expect(mockCancelPendingSave).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskPauseFailed);
+      expect(result.current.pauseDialogOpen).toBe(false);
+    });
 
-  describe('handleComplete', () => {
-    it('cancels pending saves, completes task, stays on the task for the handoff, and shows toast', async () => {
-      mockCompleteMutateAsync.mockResolvedValueOnce({})
-      const { result } = setupHook()
+    it("closes dialog when pause returns 409 conflict", async () => {
+      const conflictError = Object.assign(
+        new Error("No open labor entry found"),
+        {
+          status: 409,
+        },
+      );
+      mockPauseMutateAsync.mockRejectedValueOnce(conflictError);
+      const { result } = setupHook();
 
-      await act(async () => {
-        await result.current.handleComplete()
-      })
-
-      expect(mockCancelPendingSave).toHaveBeenCalled()
-      expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
-      expect(mockNavigate).not.toHaveBeenCalled()
-      expect(result.current.justCompleted).toBe(true)
-    })
-
-    it('closes the confirmation dialog on success and keeps it open on failure', async () => {
-      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
-      const { result } = setupHook()
-
-      act(() => result.current.setCompleteDialogOpen(true))
-      await act(async () => {
-        await result.current.handleComplete()
-      })
-      expect(result.current.completeDialogOpen).toBe(true)
+      act(() => {
+        result.current.setPauseDialogOpen(true);
+      });
 
       await act(async () => {
-        await result.current.handleComplete()
-      })
-      expect(result.current.completeDialogOpen).toBe(false)
-    })
+        await result.current.handlePauseConfirm("WAITING_PARTS");
+      });
 
-    it('drops the unsynced notes draft only once the server confirmed the completion', async () => {
-      const onCompleted = vi.fn()
-      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
+      expect(toast.error).toHaveBeenCalledWith(http409);
+      expect(result.current.pauseDialogOpen).toBe(false);
+    });
+  });
+
+  describe("handleComplete", () => {
+    it("cancels pending saves, completes task, stays on the task for the handoff, and shows toast", async () => {
+      mockCompleteMutateAsync.mockResolvedValueOnce({});
+      const { result } = setupHook();
+
+      await act(async () => {
+        await result.current.handleComplete();
+      });
+
+      expect(mockCancelPendingSave).toHaveBeenCalled();
+      expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted);
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(result.current.justCompleted).toBe(true);
+    });
+
+    it("closes the confirmation dialog on success and keeps it open on failure", async () => {
+      mockCompleteMutateAsync
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce({});
+      const { result } = setupHook();
+
+      act(() => result.current.setCompleteDialogOpen(true));
+      await act(async () => {
+        await result.current.handleComplete();
+      });
+      expect(result.current.completeDialogOpen).toBe(true);
+
+      await act(async () => {
+        await result.current.handleComplete();
+      });
+      expect(result.current.completeDialogOpen).toBe(false);
+    });
+
+    it("drops the unsynced notes draft only once the server confirmed the completion", async () => {
+      const onCompleted = vi.fn();
+      mockCompleteMutateAsync
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce({});
       const { result } = renderHook(
         () =>
           useTaskLifecycle({
@@ -292,223 +309,264 @@ describe('useTaskLifecycle', () => {
             onCompleted,
           }),
         { wrapper },
-      )
+      );
 
       await act(async () => {
-        await result.current.handleComplete()
-      })
-      expect(onCompleted).not.toHaveBeenCalled()
+        await result.current.handleComplete();
+      });
+      expect(onCompleted).not.toHaveBeenCalled();
 
       await act(async () => {
-        await result.current.handleComplete()
-      })
-      expect(onCompleted).toHaveBeenCalledTimes(1)
-    })
+        await result.current.handleComplete();
+      });
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+    });
 
-    it('displays error toast when completion fails', async () => {
-      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('Completion failed'))
-      const { result } = setupHook()
-
-      await act(async () => {
-        await result.current.handleComplete()
-      })
-
-      expect(mockCancelPendingSave).toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskCompleteFailed)
-      expect(mockNavigate).not.toHaveBeenCalled()
-    })
-
-    it('reloads the task after a refused completion so open parts show up', async () => {
-      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('Completion failed'))
-      mockRefetch.mockClear()
-      const { result } = setupHook()
+    it("displays error toast when completion fails", async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce(
+        new Error("Completion failed"),
+      );
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleComplete()
-      })
+        await result.current.handleComplete();
+      });
 
-      expect(mockRefetch).toHaveBeenCalledTimes(1)
-    })
+      expect(mockCancelPendingSave).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        lifecycleToast.taskCompleteFailed,
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
 
-    it('closes the confirm dialog when the server refuses because parts are open', async () => {
+    it("shows the mechanic copy when the estimate of the order is not approved (AUT-2405)", async () => {
       mockCompleteMutateAsync.mockRejectedValueOnce({
-        response: { status: 409, data: { code: 'MECHANIC_TASK_PARTS_OPEN', parts: 'Oil Filter ×2' } },
-      })
-      const { result } = setupHook()
+        response: {
+          status: 409,
+          data: {
+            code: "WORKSHOP_ESTIMATE_NOT_APPROVED",
+            message: "Record the approval or continue with a reason.",
+          },
+        },
+      });
+      const { result } = setupHook();
 
       await act(async () => {
-        result.current.setCompleteDialogOpen(true)
-      })
-      expect(result.current.completeDialogOpen).toBe(true)
+        await result.current.handleComplete();
+      });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        lifecycleToast.estimateNotApproved,
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("reloads the task after a refused completion so open parts show up", async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce(
+        new Error("Completion failed"),
+      );
+      mockRefetch.mockClear();
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleComplete()
-      })
+        await result.current.handleComplete();
+      });
 
-      expect(result.current.completeDialogOpen).toBe(false)
-    })
-  })
+      expect(mockRefetch).toHaveBeenCalledTimes(1);
+    });
 
-  describe('handleSwitchConfirm', () => {
-    it('cancels pending save, switches task, closes dialog, and shows toast', async () => {
-      mockSwitchMutateAsync.mockResolvedValueOnce({})
-      const { result } = setupHook()
+    it("closes the confirm dialog when the server refuses because parts are open", async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { code: "MECHANIC_TASK_PARTS_OPEN", parts: "Oil Filter ×2" },
+        },
+      });
+      const { result } = setupHook();
+
+      await act(async () => {
+        result.current.setCompleteDialogOpen(true);
+      });
+      expect(result.current.completeDialogOpen).toBe(true);
+
+      await act(async () => {
+        await result.current.handleComplete();
+      });
+
+      expect(result.current.completeDialogOpen).toBe(false);
+    });
+  });
+
+  describe("handleSwitchConfirm", () => {
+    it("cancels pending save, switches task, closes dialog, and shows toast", async () => {
+      mockSwitchMutateAsync.mockResolvedValueOnce({});
+      const { result } = setupHook();
 
       act(() => {
-        result.current.setSwitchDialogOpen(true)
-        result.current.setSelectedSwitchReason('WAITING_PARTS')
-      })
+        result.current.setSwitchDialogOpen(true);
+        result.current.setSelectedSwitchReason("WAITING_PARTS");
+      });
 
       await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
+        await result.current.handleSwitchConfirm();
+      });
 
-      expect(mockCancelPendingSave).toHaveBeenCalled()
+      expect(mockCancelPendingSave).toHaveBeenCalled();
       expect(mockSwitchMutateAsync).toHaveBeenCalledWith({
         taskId: TASK_ID,
-        payload: { previousPauseReason: 'WAITING_PARTS' },
-      })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
-      expect(result.current.switchDialogOpen).toBe(false)
-    })
+        payload: { previousPauseReason: "WAITING_PARTS" },
+      });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched);
+      expect(result.current.switchDialogOpen).toBe(false);
+    });
 
-    it('opens the clock-in sheet instead of the retry-as-start toast when the switch is refused for attendance (AUT-1492)', async () => {
-      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired)
-      const { result } = setupHook(runningTask)
-
-      act(() => {
-        result.current.setSwitchDialogOpen(true)
-      })
-      await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
-
-      expect(result.current.clockInStartOpen).toBe(true)
-      expect(result.current.switchDialogOpen).toBe(false)
-      expect(mockStartMutateAsync).not.toHaveBeenCalled()
-      expect(toast.error).not.toHaveBeenCalled()
-    })
-
-    it('re-sends the switch with clockIn from the sheet and reloads attendance (AUT-1492)', async () => {
-      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockResolvedValueOnce({})
-      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
-      const { result } = setupHook(runningTask)
+    it("opens the clock-in sheet instead of the retry-as-start toast when the switch is refused for attendance (AUT-1492)", async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired);
+      const { result } = setupHook(runningTask);
 
       act(() => {
-        result.current.setSelectedSwitchReason('WAITING_PARTS')
-      })
+        result.current.setSwitchDialogOpen(true);
+      });
       await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
+        await result.current.handleSwitchConfirm();
+      });
+
+      expect(result.current.clockInStartOpen).toBe(true);
+      expect(result.current.switchDialogOpen).toBe(false);
+      expect(mockStartMutateAsync).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("re-sends the switch with clockIn from the sheet and reloads attendance (AUT-1492)", async () => {
+      mockSwitchMutateAsync
+        .mockRejectedValueOnce(attendanceRequired)
+        .mockResolvedValueOnce({});
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const { result } = setupHook(runningTask);
+
+      act(() => {
+        result.current.setSelectedSwitchReason("WAITING_PARTS");
+      });
       await act(async () => {
-        await result.current.handleClockInStart()
-      })
+        await result.current.handleSwitchConfirm();
+      });
+      await act(async () => {
+        await result.current.handleClockInStart();
+      });
 
       expect(mockSwitchMutateAsync).toHaveBeenLastCalledWith({
         taskId: TASK_ID,
-        payload: { previousPauseReason: 'WAITING_PARTS', clockIn: true },
-      })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
-      expect(result.current.clockInStartOpen).toBe(false)
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
-    })
+        payload: { previousPauseReason: "WAITING_PARTS", clockIn: true },
+      });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched);
+      expect(result.current.clockInStartOpen).toBe(false);
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["hr"] });
+    });
 
-    it('opens the clock-in sheet when the retry-as-start is refused for attendance (AUT-1492)', async () => {
+    it("opens the clock-in sheet when the retry-as-start is refused for attendance (AUT-1492)", async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(
-        Object.assign(new Error('x'), { response: { status: 409, data: {} } }),
-      )
-      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
-      const { result } = setupHook()
+        Object.assign(new Error("x"), { response: { status: 409, data: {} } }),
+      );
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired);
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
+        await result.current.handleSwitchConfirm();
+      });
 
-      expect(result.current.clockInStartOpen).toBe(true)
-      expect(toast.error).not.toHaveBeenCalled()
-    })
+      expect(result.current.clockInStartOpen).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
 
-    it('keeps the clock-in sheet open when clock-in and start fails (AUT-1492)', async () => {
-      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(new Error('Network error'))
-      const { result } = setupHook()
-
-      await act(async () => {
-        await result.current.handleStart()
-      })
-      await act(async () => {
-        await result.current.handleClockInStart()
-      })
-
-      expect(result.current.clockInStartOpen).toBe(true)
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
-    })
-
-    it('displays error toast when switch fails with non-409 error', async () => {
-      mockSwitchMutateAsync.mockRejectedValueOnce(new Error('Server unavailable'))
-      const { result } = setupHook()
+    it("keeps the clock-in sheet open when clock-in and start fails (AUT-1492)", async () => {
+      mockStartMutateAsync
+        .mockRejectedValueOnce(attendanceRequired)
+        .mockRejectedValueOnce(new Error("Network error"));
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
+        await result.current.handleStart();
+      });
+      await act(async () => {
+        await result.current.handleClockInStart();
+      });
 
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskSwitchFailed)
-      expect(mockStartMutateAsync).not.toHaveBeenCalled()
-    })
+      expect(result.current.clockInStartOpen).toBe(true);
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed);
+    });
 
-    it('retries as start task upon 409 conflict and succeeds', async () => {
-      const conflictError = { response: { status: 409 }, message: 'Conflict' }
-      mockSwitchMutateAsync.mockRejectedValueOnce(conflictError)
-      mockStartMutateAsync.mockResolvedValueOnce({})
+    it("displays error toast when switch fails with non-409 error", async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(
+        new Error("Server unavailable"),
+      );
+      const { result } = setupHook();
 
-      const { result } = setupHook()
+      await act(async () => {
+        await result.current.handleSwitchConfirm();
+      });
+
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskSwitchFailed);
+      expect(mockStartMutateAsync).not.toHaveBeenCalled();
+    });
+
+    it("retries as start task upon 409 conflict and succeeds", async () => {
+      const conflictError = { response: { status: 409 }, message: "Conflict" };
+      mockSwitchMutateAsync.mockRejectedValueOnce(conflictError);
+      mockStartMutateAsync.mockResolvedValueOnce({});
+
+      const { result } = setupHook();
 
       act(() => {
-        result.current.setSwitchDialogOpen(true)
-      })
+        result.current.setSwitchDialogOpen(true);
+      });
 
       await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
+        await result.current.handleSwitchConfirm();
+      });
 
-      expect(mockRefetch).toHaveBeenCalled()
-      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
-      expect(result.current.switchDialogOpen).toBe(false)
-      expect(result.current.switchRetrying).toBe(false)
-    })
+      expect(mockRefetch).toHaveBeenCalled();
+      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID });
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted);
+      expect(result.current.switchDialogOpen).toBe(false);
+      expect(result.current.switchRetrying).toBe(false);
+    });
 
-    it('shows specific error toast if retry start also encounters 409 conflict', async () => {
-      const conflictError = { response: { status: 409 }, message: 'Conflict' }
-      mockSwitchMutateAsync.mockRejectedValueOnce(conflictError)
-      mockStartMutateAsync.mockRejectedValueOnce(conflictError)
+    it("shows specific error toast if retry start also encounters 409 conflict", async () => {
+      const conflictError = { response: { status: 409 }, message: "Conflict" };
+      mockSwitchMutateAsync.mockRejectedValueOnce(conflictError);
+      mockStartMutateAsync.mockRejectedValueOnce(conflictError);
 
-      const { result } = setupHook()
-
-      await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
-
-      expect(mockRefetch).toHaveBeenCalled()
-      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskAlreadyInProgress)
-      expect(result.current.switchRetrying).toBe(false)
-    })
-
-    it('shows generic error toast if retry start encounters non-409 error', async () => {
-      const conflictError = { response: { status: 409 }, message: 'Conflict' }
-      mockSwitchMutateAsync.mockRejectedValueOnce(conflictError)
-      mockStartMutateAsync.mockRejectedValueOnce(new Error('Start failed after retry'))
-
-      const { result } = setupHook()
+      const { result } = setupHook();
 
       await act(async () => {
-        await result.current.handleSwitchConfirm()
-      })
+        await result.current.handleSwitchConfirm();
+      });
 
-      expect(mockRefetch).toHaveBeenCalled()
-      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
-      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
-      expect(result.current.switchRetrying).toBe(false)
-    })
-  })
-})
+      expect(mockRefetch).toHaveBeenCalled();
+      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID });
+      expect(toast.error).toHaveBeenCalledWith(
+        lifecycleToast.taskAlreadyInProgress,
+      );
+      expect(result.current.switchRetrying).toBe(false);
+    });
+
+    it("shows generic error toast if retry start encounters non-409 error", async () => {
+      const conflictError = { response: { status: 409 }, message: "Conflict" };
+      mockSwitchMutateAsync.mockRejectedValueOnce(conflictError);
+      mockStartMutateAsync.mockRejectedValueOnce(
+        new Error("Start failed after retry"),
+      );
+
+      const { result } = setupHook();
+
+      await act(async () => {
+        await result.current.handleSwitchConfirm();
+      });
+
+      expect(mockRefetch).toHaveBeenCalled();
+      expect(mockStartMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID });
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed);
+      expect(result.current.switchRetrying).toBe(false);
+    });
+  });
+});

@@ -520,8 +520,13 @@ describe('mechanic-task-transitions', () => {
 });
 
 describe('completeLaborAndTask estimate gate (AUT-2405)', () => {
-  const buildTx = (versions: Array<{ status: string }> | null) => {
+  const buildTx = (
+    versions: Array<{ status: string }>,
+    acknowledged = false,
+  ) => {
     const taskUpdate = jest.fn().mockResolvedValue({ count: 1 });
+    const orderUpdate = jest.fn().mockResolvedValue({ count: 0 });
+    const laborUpdate = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
@@ -529,22 +534,25 @@ describe('completeLaborAndTask estimate gate (AUT-2405)', () => {
       workshopEstimate: {
         findFirst: jest
           .fn()
-          .mockResolvedValue(
-            versions ? { estimate_number: 'KV-2026-0004', versions } : null,
-          ),
+          .mockResolvedValue({ estimate_number: 'KV-2026-0004', versions }),
       },
-      auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      auditLog: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue(acknowledged ? { id: 'a1' } : null),
+      },
+      laborEntry: { updateMany: laborUpdate },
       workshopTask: { updateMany: taskUpdate },
-      workshopOrder: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      workshopOrder: { updateMany: orderUpdate },
     } as unknown as Prisma.TransactionClient;
-    return { tx, taskUpdate };
+    return { tx, taskUpdate, orderUpdate, laborUpdate };
   };
   const params = {
     tenantId: 'tenant-1',
     siteId: 'site-1',
     taskId: 'task-1',
     orderId: 'order-1',
-    openEntryId: null,
+    openEntryId: 'entry-1',
     allOtherTasksDone: true,
   };
   const ledger = {
@@ -552,8 +560,10 @@ describe('completeLaborAndTask estimate gate (AUT-2405)', () => {
   } as unknown as VehicleLedgerService;
   const store = { appendInTx: jest.fn().mockResolvedValue(null) };
 
-  it('rejects the last task while the estimate is only a draft', async () => {
-    const { tx, taskUpdate } = buildTx([{ status: 'DRAFT' }]);
+  it('rejects the last task while the estimate is only a draft and touches nothing', async () => {
+    const { tx, taskUpdate, orderUpdate, laborUpdate } = buildTx([
+      { status: 'DRAFT' },
+    ]);
     await expect(
       completeLaborAndTask(tx, ledger, store, params),
     ).rejects.toMatchObject({
@@ -561,28 +571,27 @@ describe('completeLaborAndTask estimate gate (AUT-2405)', () => {
       response: { code: 'WORKSHOP_ESTIMATE_NOT_APPROVED' },
     });
     expect(taskUpdate).not.toHaveBeenCalled();
+    expect(orderUpdate).not.toHaveBeenCalled();
+    expect(laborUpdate).not.toHaveBeenCalled();
   });
 
-  it('completes the last task when the estimate is approved', async () => {
-    const { tx, taskUpdate } = buildTx([{ status: 'APPROVED' }]);
-    await completeLaborAndTask(tx, ledger, store, params);
-    expect(taskUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { status: WorkshopTaskStatus.DONE },
-      }),
-    );
-  });
-
-  it('does not check the estimate while other tasks are open', async () => {
-    const { tx, taskUpdate } = buildTx([{ status: 'DRAFT' }]);
-    await completeLaborAndTask(tx, ledger, store, {
-      ...params,
-      allOtherTasksDone: false,
-    });
-    expect(taskUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { status: WorkshopTaskStatus.DONE },
-      }),
-    );
-  });
+  it.each([
+    ['the estimate is approved', [{ status: 'APPROVED' }], false, true],
+    ['an advisor recorded a reason before', [{ status: 'DRAFT' }], true, true],
+    ['other tasks are still open', [{ status: 'DRAFT' }], false, false],
+  ])(
+    'completes the task when %s',
+    async (_name, versions, acknowledged, allOtherTasksDone) => {
+      const { tx, taskUpdate } = buildTx(versions, acknowledged);
+      await completeLaborAndTask(tx, ledger, store, {
+        ...params,
+        allOtherTasksDone,
+      });
+      expect(taskUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: WorkshopTaskStatus.DONE },
+        }),
+      );
+    },
+  );
 });
