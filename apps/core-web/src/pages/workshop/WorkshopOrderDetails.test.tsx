@@ -960,6 +960,23 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
 
       it.each([
+        ["SALES", false],
+        ["ADMIN", true],
+      ] as const)("AUT-2335: WHEN %s opens an order THEN catalog provider settings requested: %s", async (role, requested) => {
+        accessRole.role = role;
+        setupDefaultMocks(scheduledCompleted);
+        renderComponent();
+
+        await act(async () => {
+          await Promise.resolve();
+        });
+        const catalogCalls = asMock(fetchWithAuth).mock.calls.filter(([url]) =>
+          String(url).includes("/api/settings/catalog-providers"),
+        );
+        expect(catalogCalls.length > 0).toBe(requested);
+      });
+
+      it.each([
         ["ACCOUNTING", false],
         ["SALES", true],
       ] as const)("WHEN %s opens a scheduled order THEN the date picker shows: %s", (role, shown) => {
