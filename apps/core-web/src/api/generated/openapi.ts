@@ -15276,6 +15276,13 @@ export interface components {
             orderNumber: string;
             /** Format: uuid */
             estimateId: string;
+            /** @example KV-2026-0011 */
+            estimateNumber: string;
+            /**
+             * @description Number of the newest estimate version (anchor target).
+             * @example 1
+             */
+            version: number;
             /** @description True when the vehicle already had an open order (and estimate) that was reused. */
             reused: boolean;
         };

@@ -3195,8 +3195,8 @@
     "submitting": "Creating…",
     "cancel": "Cancel",
     "defaultTaskTitle": "Estimate",
-    "created": "Estimate created",
-    "reused": "Opened existing order",
+    "created": "Estimate {{number}} created",
+    "reused": "Estimate {{number}} created in order {{order}}",
     "failed": "Could not create the estimate."
   },
   "orderLoaner": {

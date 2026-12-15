@@ -68,6 +68,8 @@ export class WorkshopEstimateQuoteService {
       orderId: order.id,
       orderNumber: order.order_number,
       estimateId: estimate.id,
+      estimateNumber: estimate.estimate_number,
+      version: Math.max(1, ...estimate.versions.map((v) => v.version)),
       reused: false,
     };
   }
@@ -82,7 +84,18 @@ export class WorkshopEstimateQuoteService {
       select: {
         status: true,
         customer_id: true,
-        estimates: { select: { id: true }, take: 1 },
+        estimates: {
+          select: {
+            id: true,
+            estimate_number: true,
+            versions: {
+              select: { version: true },
+              orderBy: { version: 'desc' },
+              take: 1,
+            },
+          },
+          take: 1,
+        },
       },
     });
     if (
@@ -92,12 +105,18 @@ export class WorkshopEstimateQuoteService {
       throw vehicleHasActiveOrderConflict(live);
     }
     const existing = order.estimates[0];
-    const estimateId =
-      existing?.id ?? (await this.estimates.createForOrder(live.id, dto)).id;
+    const created = existing
+      ? undefined
+      : await this.estimates.createForOrder(live.id, dto);
     return {
       orderId: live.id,
       orderNumber: live.order_number,
-      estimateId,
+      estimateId: existing?.id ?? created!.id,
+      estimateNumber: existing?.estimate_number ?? created!.estimate_number,
+      version: Math.max(
+        1,
+        ...(existing?.versions ?? created!.versions).map((v) => v.version),
+      ),
       reused: true,
     };
   }

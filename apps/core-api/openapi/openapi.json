@@ -50274,6 +50274,15 @@
             "type": "string",
             "format": "uuid"
           },
+          "estimateNumber": {
+            "type": "string",
+            "example": "KV-2026-0011"
+          },
+          "version": {
+            "type": "number",
+            "description": "Number of the newest estimate version (anchor target).",
+            "example": 1
+          },
           "reused": {
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
@@ -50283,6 +50292,8 @@
           "orderId",
           "orderNumber",
           "estimateId",
+          "estimateNumber",
+          "version",
           "reused"
         ]
       },

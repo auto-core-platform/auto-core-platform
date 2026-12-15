@@ -20,7 +20,11 @@ function build(role: string | null = 'ADMIN') {
       .mockResolvedValue({ id: 'o1', order_number: 'WO-1' }),
   };
   const estimates = {
-    createForOrder: jest.fn().mockResolvedValue({ id: 'e1' }),
+    createForOrder: jest.fn().mockResolvedValue({
+      id: 'e1',
+      estimate_number: 'KV-2026-0001',
+      versions: [{ version: 1 }],
+    }),
   };
   const service = new WorkshopEstimateQuoteService(
     prisma as never,
@@ -43,6 +47,8 @@ describe('WorkshopEstimateQuoteService', () => {
       orderId: 'o1',
       orderNumber: 'WO-1',
       estimateId: 'e1',
+      estimateNumber: 'KV-2026-0001',
+      version: 1,
       reused: false,
     });
     expect(intake.createForEstimate).toHaveBeenCalledWith(
@@ -86,11 +92,19 @@ describe('WorkshopEstimateQuoteService', () => {
     prisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
       status: WorkshopOrderStatus.INTAKE,
       customer_id: CUSTOMER,
-      estimates: [{ id: 'e7' }],
+      estimates: [
+        {
+          id: 'e7',
+          estimate_number: 'KV-2026-0007',
+          versions: [{ version: 3 }],
+        },
+      ],
     });
 
     await expect(service.create(dto)).resolves.toMatchObject({
       estimateId: 'e7',
+      estimateNumber: 'KV-2026-0007',
+      version: 3,
       reused: true,
     });
     expect(estimates.createForOrder).not.toHaveBeenCalled();

@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import enWorkshop from '../../../../../locales/en/workshop.json'
+import { toast } from 'sonner'
 import { deWorkshop } from '@/test/de-workshop'
 import { NewEstimateDialog } from './NewEstimateDialog'
 
@@ -37,7 +38,7 @@ vi.mock('@/api/workshop', () => ({
 
 function Probe() {
   const location = useLocation()
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+  return <div data-testid="location">{`${location.pathname}${location.search}${location.hash}`}</div>
 }
 
 function open(prefill: { customerId?: string; vehicleId?: string }) {
@@ -52,7 +53,9 @@ function open(prefill: { customerId?: string; vehicleId?: string }) {
 describe('NewEstimateDialog (AUT-1918)', () => {
   beforeEach(() => {
     api.vehicles = [{ id: VEHICLE, make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345AB' }]
-    api.createQuote.mockReset().mockResolvedValue({ orderId: 'o1', orderNumber: 'WO-1', estimateId: 'e1', reused: false })
+    api.createQuote
+      .mockReset()
+      .mockResolvedValue({ orderId: 'o1', orderNumber: 'WO-1', estimateId: 'e1', estimateNumber: 'KV-1', version: 1, reused: false })
     api.createTask.mockReset().mockResolvedValue({ id: 't1' })
   })
   afterEach(cleanup)
@@ -63,19 +66,21 @@ describe('NewEstimateDialog (AUT-1918)', () => {
     expect(await screen.findByText('Max Mustermann')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: text.submit }))
 
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/o1?focusTask=t1'))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/o1?focusTask=t1#estimate-version-1'))
+    expect(toast.success).toHaveBeenCalledWith('Kostenvoranschlag KV-1 angelegt')
     expect(api.createQuote).toHaveBeenCalledWith({ customerId: CUSTOMER, vehicleId: VEHICLE })
     expect(api.createTask).toHaveBeenCalledWith({ orderId: 'o1', title: text.defaultTaskTitle })
   })
 
   it('opens an already open order without adding a second task', async () => {
-    api.createQuote.mockResolvedValue({ orderId: 'o9', orderNumber: 'WO-9', estimateId: 'e9', reused: true })
+    api.createQuote.mockResolvedValue({ orderId: 'o9', orderNumber: 'WO-9', estimateId: 'e9', estimateNumber: 'KV-9', version: 2, reused: true })
     open({ customerId: CUSTOMER, vehicleId: VEHICLE })
 
     fireEvent.click(await screen.findByRole('button', { name: text.submit }))
 
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/o9'))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/o9#estimate-version-2'))
     expect(api.createTask).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('Kostenvoranschlag KV-9 in Auftrag WO-9 angelegt')
   })
 
   it('shows the server error and stays open', async () => {

@@ -3195,8 +3195,8 @@
     "submitting": "Wird angelegt…",
     "cancel": "Abbrechen",
     "defaultTaskTitle": "Kostenvoranschlag",
-    "created": "Kostenvoranschlag angelegt",
-    "reused": "Offener Auftrag geöffnet",
+    "created": "Kostenvoranschlag {{number}} angelegt",
+    "reused": "Kostenvoranschlag {{number}} in Auftrag {{order}} angelegt",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden."
   },
   "orderLoaner": {

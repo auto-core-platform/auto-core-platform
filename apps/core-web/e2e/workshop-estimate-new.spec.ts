@@ -69,29 +69,60 @@ async function mockQuoteApis(page: Page, quoteResponse: { status: number; body: 
 }
 
 test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
-  test('context link prefills customer and vehicle, sends no intake values and lands in the position search', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const posted = await mockQuoteApis(page, {
-      status: 201,
-      body: { orderId: ORDER_ID, orderNumber: 'WO-2026-0900', estimateId: 'est-1', reused: false },
+  const LOCALES = [
+    {
+      lang: 'de',
+      dialog: 'Neuer Kostenvoranschlag',
+      hint: 'Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.',
+      submit: 'Auftrag mit KVA anlegen',
+      toast: 'Kostenvoranschlag KV-2026-0011 angelegt',
+      vehicle: 'Fahrzeug',
+      search: 'Arbeit oder Teilenummer suchen…',
+    },
+    {
+      lang: 'en',
+      dialog: 'New estimate',
+      hint: 'Creates a workshop order (intake) with an estimate draft.',
+      submit: 'Create order with estimate',
+      toast: 'Estimate KV-2026-0011 created',
+      vehicle: 'Vehicle',
+      search: 'Search labor or part number...',
+    },
+  ]
+
+  for (const locale of LOCALES) {
+    test(`context link shows the hint, creates the order and names the KV number in the toast (${locale.lang})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      if (locale.lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      const posted = await mockQuoteApis(page, {
+        status: 201,
+        body: {
+          orderId: ORDER_ID,
+          orderNumber: 'WO-2026-0900',
+          estimateId: 'est-1',
+          estimateNumber: 'KV-2026-0011',
+          version: 1,
+          reused: false,
+        },
+      })
+      await new AutoCorePage(page, '').navigate(LINK)
+
+      const dialog = page.getByRole('dialog', { name: locale.dialog })
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByText(locale.hint)).toBeVisible()
+      await expect(dialog.getByRole('combobox', { name: locale.vehicle })).toContainText('W-12345AB')
+      await expect(dialog.getByLabel(/Kilometerstand|Tankfüllung|Titel|Notiz|Title|Note|Mileage/)).toHaveCount(0)
+      await attach(testInfo, `estimate-new-dialog-prefilled-${locale.lang}-1280`, page)
+
+      await dialog.getByRole('button', { name: locale.submit }).click()
+
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}(\\?focusTask=${TASK_ID})?#estimate-version-1$`))
+      await expect(page.getByText(locale.toast)).toBeVisible()
+      await expect(page.getByPlaceholder(locale.search)).toBeFocused()
+      expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
+      await attach(testInfo, `estimate-new-toast-kv-number-${locale.lang}-1280`, page)
     })
-    await new AutoCorePage(page, '').navigate(LINK)
-
-    const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Max Mustermann')).toBeVisible()
-    await expect(dialog.getByRole('combobox', { name: 'Fahrzeug' })).toContainText('W-12345AB')
-    await expect(dialog.getByLabel(/Kilometerstand|Tankfüllung/)).toHaveCount(0)
-    await attach(testInfo, 'estimate-new-dialog-prefilled-de-1280', page)
-
-    await dialog.getByRole('button', { name: 'Auftrag mit KVA anlegen' }).click()
-
-    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
-    const search = page.getByPlaceholder('Arbeit oder Teilenummer suchen…')
-    await expect(search).toBeFocused()
-    expect(posted).toEqual([{ customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID }])
-    await attach(testInfo, 'estimate-new-position-search-focused-de-1280', page)
-  })
+  }
 
   test('shows the server error in the dialog and stays on the list', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
