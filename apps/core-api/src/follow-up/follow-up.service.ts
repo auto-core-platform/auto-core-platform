@@ -1,3 +1,4 @@
+import { EstimateRealtimeService } from '../dashboard-realtime/estimate-realtime.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -102,6 +103,7 @@ export class FollowUpService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly audit: AuditService,
+    private readonly estimateRealtime: EstimateRealtimeService,
   ) {}
 
   /** Generic route (vehicle permissions): only the Gewährleistung subject; estimate versions have their own route. */
@@ -115,11 +117,16 @@ export class FollowUpService {
     return this.historyFor(subjectOf(query.subject_type, query.subject_id));
   }
 
-  recordForEstimateVersion(
+  async recordForEstimateVersion(
     versionId: string,
     input: FollowUpInput,
   ): Promise<FollowUpEntryResponseDto> {
-    return this.recordFor(estimateSubject(versionId), input);
+    const entry = await this.recordFor(estimateSubject(versionId), input);
+    await this.estimateRealtime.emitVersion(
+      await this.tenantContext.getTenantId(),
+      versionId,
+    );
+    return entry;
   }
 
   historyForEstimateVersion(

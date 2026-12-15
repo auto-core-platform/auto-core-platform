@@ -13,6 +13,9 @@ import { vehicleKeys } from "@/api/vehicles";
 import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendor-keys";
 import { workshopKeys } from "@/api/workshop";
+import { workshopEstimateKeys } from "@/api/workshop-estimates";
+import { workshopCommunicationKeys } from "@/api/workshop-communications";
+import { followUpKeys } from "@/api/follow-up";
 import {
   getDashboardSourceKeysForEntityType,
   getDomainQueryKeysForEntityType,
@@ -100,6 +103,23 @@ describe("dashboard realtime entity mapping", () => {
       bookingRequestKeys.all,
       workshopKeys.all,
     ]);
+  });
+
+  it("maps ESTIMATE events to the estimate, communication and follow-up queries only (AUT-2530)", () => {
+    expect(getDashboardSourceKeysForEntityType("ESTIMATE")).toEqual([]);
+    expect(getDomainQueryKeysForEntityType("ESTIMATE")).toEqual([
+      workshopEstimateKeys.all,
+      workshopCommunicationKeys.all,
+      followUpKeys.all,
+    ]);
+    expect(
+      isEntityUpdatedPayload({
+        type: "ESTIMATE",
+        action: "UPDATED",
+        entityId: "version-1",
+        timestamp: "2026-12-15T10:00:00.000Z",
+      }),
+    ).toBe(true);
   });
 
   it("maps stock transfer events to transfer and inventory query keys", () => {

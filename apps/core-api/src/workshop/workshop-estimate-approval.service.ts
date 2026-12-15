@@ -10,6 +10,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import { EstimateRealtimeService } from '../dashboard-realtime/estimate-realtime.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { DomainEventConsumerCloudTasksService } from '../domain-event-consumer/domain-event-consumer-cloud-tasks.service.js';
@@ -79,6 +80,8 @@ export class WorkshopEstimateApprovalService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkshopEstimateService)
     private readonly estimates: WorkshopEstimateService,
+    @Inject(EstimateRealtimeService)
+    private readonly estimateRealtime: EstimateRealtimeService,
   ) {}
 
   async recordAdvisorDecision(
@@ -105,6 +108,7 @@ export class WorkshopEstimateApprovalService {
       scope.tenantId,
     );
 
+    await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
     return this.estimates.getVersion(versionId);
   }
 

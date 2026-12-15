@@ -6,7 +6,8 @@ export type WorkshopOrderCommunication = components['schemas']['WorkshopOrderCom
 
 /** The timeline of one order. Estimate sends and approvals refresh it through the estimate invalidation. */
 export const workshopCommunicationKeys = {
-  order: (orderId: string) => ['workshop', 'communications', orderId] as const,
+  all: ['workshop', 'communications'] as const,
+  order: (orderId: string) => [...workshopCommunicationKeys.all, orderId] as const,
 }
 
 /** Customer-facing communication of an order, newest first (runbook §2d). Carries no address or typed name. */

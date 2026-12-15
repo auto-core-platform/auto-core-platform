@@ -21,6 +21,7 @@ import { resolveCorsOrigins } from '../common/http/cors-origins.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
+import type { PermissionId } from '../permissions/permission-catalogue.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
   AUTH_CLAIMS_UPDATED_EVENT,
@@ -28,6 +29,7 @@ import {
   DASHBOARD_ENTITY_UPDATED_EVENT,
   DashboardEntityUpdatedPayload,
   EmitStockTransferUpdatedInput,
+  PERMISSION_GATED_ENTITY_TYPES,
   SITE_ACCESS_SCOPE_UPDATED_EVENT,
   SITE_CONTEXT_UPDATED_EVENT,
   SiteAccessScopeUpdatedPayload,
@@ -459,6 +461,11 @@ export class DashboardGateway
     ) {
       return;
     }
+    const gatedPermission = PERMISSION_GATED_ENTITY_TYPES[payload.type];
+    if (gatedPermission) {
+      void this.emitPermissionGated(tenantId, payload, gatedPermission);
+      return;
+    }
     const room = payload.siteId
       ? `${SITE_ROOM_PREFIX}${payload.siteId}`
       : `${TENANT_ROOM_PREFIX}${tenantId}`;
@@ -474,6 +481,72 @@ export class DashboardGateway
         ...(payload.siteId ? { siteId: payload.siteId } : {}),
       }),
     );
+  }
+
+  /**
+   * AUT-2530: delivers to the sockets of the site room only, one by one, and only to members who hold the
+   * permission now (TECH does not). Without `entityId` and `siteId` nothing is sent: such an event would have to go
+   * to the tenant room.
+   */
+  private async emitPermissionGated(
+    tenantId: string,
+    payload: DashboardEntityUpdatedPayload,
+    permission: PermissionId,
+  ): Promise<void> {
+    const { entityId, siteId } = payload;
+    if (!entityId || !siteId) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_emit_dropped',
+          reason: 'missing_entity_or_site',
+          entityType: payload.type,
+        }),
+      );
+      return;
+    }
+    try {
+      const sockets = await this.server
+        .in(`${SITE_ROOM_PREFIX}${siteId}`)
+        .fetchSockets();
+      const recipients = sockets.flatMap((socket) => {
+        const data = socket.data as { tenantId?: string; userId?: string };
+        return data.tenantId === tenantId && data.userId
+          ? [{ socket, userId: data.userId }]
+          : [];
+      });
+      if (recipients.length === 0) {
+        return;
+      }
+      const eligible = await this.permissions.resolveRecipients(
+        tenantId,
+        [...new Set(recipients.map(({ userId }) => userId))],
+        permission,
+      );
+      for (const { socket, userId } of recipients) {
+        if (eligible.has(userId)) {
+          socket.emit(DASHBOARD_ENTITY_UPDATED_EVENT, payload);
+        }
+      }
+      this.logger.debug(
+        JSON.stringify({
+          type: 'ws_emit',
+          event: DASHBOARD_ENTITY_UPDATED_EVENT,
+          room: `${SITE_ROOM_PREFIX}${siteId}`,
+          entityType: payload.type,
+          action: payload.action,
+          entityId,
+          siteId,
+        }),
+      );
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_emit_failed',
+          entityType: payload.type,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
   }
 
   emitClaimsUpdated(

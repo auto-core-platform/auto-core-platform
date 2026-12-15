@@ -14,6 +14,9 @@ import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stoc
 import { vendorKeys } from "@/api/vendor-keys";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
+import { workshopEstimateKeys } from "@/api/workshop-estimates";
+import { workshopCommunicationKeys } from "@/api/workshop-communications";
+import { followUpKeys } from "@/api/follow-up";
 import { authSessionKeys } from "@/api/auth-session";
 import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { siteKeys } from "@/api/sites";
@@ -133,6 +136,14 @@ const entityInvalidationMap: Record<
   WORKSHOP_BOOKING_REQUEST: {
     dashboardSourceKeys: [],
     domainQueryKeys: [bookingRequestKeys.all, workshopKeys.all],
+  },
+  ESTIMATE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [
+      workshopEstimateKeys.all,
+      workshopCommunicationKeys.all,
+      followUpKeys.all,
+    ],
   },
   FISCAL_RECEIPT: {
     dashboardSourceKeys: ["invoices"],

@@ -80,6 +80,7 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   SAVED_VIEW: true,
   TYRE_SET: true,
   WORKSHOP_BOOKING_REQUEST: true,
+  ESTIMATE: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {

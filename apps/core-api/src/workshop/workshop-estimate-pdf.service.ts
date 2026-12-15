@@ -1,3 +1,4 @@
+import { EstimateRealtimeService } from '../dashboard-realtime/estimate-realtime.service.js';
 import {
   ConflictException,
   Injectable,
@@ -205,6 +206,7 @@ export class WorkshopEstimatePdfService {
     private readonly cloudTasks: CloudTasksService,
     private readonly tenantContext: TenantContextService,
     private readonly brandingStorage: DocumentBrandingAssetStorage,
+    private readonly estimateRealtime: EstimateRealtimeService,
   ) {}
 
   /**
@@ -309,12 +311,14 @@ export class WorkshopEstimatePdfService {
             snapshotSha256,
             logoPng,
           );
-          return await this.persistArchive(
+          const generated = await this.persistArchive(
             versionId,
             resolvedTenantId,
             archive,
             new Date(),
           );
+          await this.estimateRealtime.emitVersion(resolvedTenantId, versionId);
+          return generated;
         } catch (error) {
           this.logger.error(
             `Workshop estimate PDF generation failed for ${versionId}: ${toErrorMessage(error)}`,

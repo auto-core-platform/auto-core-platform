@@ -121,6 +121,20 @@ describe('WorkshopEstimateService characterization', () => {
       );
     });
 
+    it('emits no ESTIMATE realtime event when the send is rejected (AUT-2530)', async () => {
+      const { service, tx, estimateRealtime } =
+        buildWorkshopEstimateServiceHarness();
+      tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());
+      tx.workshopOrder.findFirst.mockResolvedValue({
+        ...laborLineOrder(),
+        tasks: [{ id: 'task-1', line_items: [] }],
+      });
+
+      await service.sendVersion(HARNESS_VERSION_ID).catch(() => undefined);
+
+      expect(estimateRealtime.emitVersion).not.toHaveBeenCalled();
+    });
+
     it('rejects send when the order has no customer', async () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());
@@ -193,6 +207,19 @@ describe('WorkshopEstimateService characterization', () => {
       );
       expect(harness.pdf.requestGeneration).toHaveBeenCalledTimes(1);
       expect(harness.wakeUps.enqueueWakeUp).not.toHaveBeenCalled();
+    });
+
+    it('emits one ESTIMATE realtime event for the sent version after the commit (AUT-2530)', async () => {
+      const harness = buildWorkshopEstimateServiceHarness();
+      wireSendSuccess(harness);
+
+      await harness.service.sendVersion(HARNESS_VERSION_ID);
+
+      expect(harness.estimateRealtime.emitVersion).toHaveBeenCalledTimes(1);
+      expect(harness.estimateRealtime.emitVersion).toHaveBeenCalledWith(
+        expect.any(String),
+        HARNESS_VERSION_ID,
+      );
     });
 
     it('wakes the outbox worker after commit when emailing the customer', async () => {

@@ -1,3 +1,4 @@
+import { EstimateRealtimeService } from '../../dashboard-realtime/estimate-realtime.service.js';
 import {
   ConflictException,
   GoneException,
@@ -104,6 +105,7 @@ export class PublicEstimateApprovalService {
     private readonly estimateDecidedConsumer: WorkshopEstimateDecidedConsumerService,
     private readonly estimateDecidedConsumerWakeUps: DomainEventConsumerCloudTasksService,
     private readonly mediaStorage: MechanicMediaStorage,
+    private readonly estimateRealtime: EstimateRealtimeService,
   ) {}
 
   async read(
@@ -223,6 +225,10 @@ export class PublicEstimateApprovalService {
       this.estimateDecidedConsumerWakeUps,
       approval.tenantId,
       now,
+    );
+    await this.estimateRealtime.emitVersion(
+      approval.tenantId,
+      approval.versionId,
     );
     return {
       decision: input.approve ? 'APPROVED' : 'DECLINED',

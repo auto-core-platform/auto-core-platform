@@ -31,7 +31,8 @@ export type RealtimeEntityType =
   | "FISCAL_RECEIPT"
   | "SAVED_VIEW"
   | "TYRE_SET"
-  | "WORKSHOP_BOOKING_REQUEST";
+  | "WORKSHOP_BOOKING_REQUEST"
+  | "ESTIMATE";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 

@@ -143,6 +143,7 @@ function build() {
       .fn()
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
+  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -154,9 +155,11 @@ function build() {
     estimateDecidedConsumer as never,
     estimateDecidedConsumerWakeUps as never,
     mediaStorage as never,
+    estimateRealtime as never,
   );
   return {
     service,
+    estimateRealtime,
     tx,
     prisma,
     lookup,
@@ -458,6 +461,18 @@ describe('PublicEstimateApprovalService.decide', () => {
       },
       select: { id: true },
     });
+  });
+
+  it('emits one ESTIMATE realtime event for the decided version after the commit (AUT-2530)', async () => {
+    const { service, estimateRealtime } = build();
+
+    await service.decide(TOKEN, approval(), REQUEST, NOW);
+
+    expect(estimateRealtime.emitVersion).toHaveBeenCalledTimes(1);
+    expect(estimateRealtime.emitVersion).toHaveBeenCalledWith(
+      'tenant-1',
+      'version-1',
+    );
   });
 
   it('declines without the confirmations and records no typed name', async () => {
