@@ -620,26 +620,24 @@ describe('InventoryItemMutationsService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('answers both quantity fields with STOCK_ADJUST_BOTH_GIVEN, not HTTP_400', async () => {
+    it.each([
+      [
+        'both quantities',
+        { quantity: -1, countedQuantity: 3, expectedQuantity: 8 },
+        'STOCK_ADJUST_BOTH_GIVEN',
+      ],
+      ['no quantity', {}, 'STOCK_ADJUST_QUANTITY_REQUIRED'],
+      [
+        'count without expectedQuantity',
+        { countedQuantity: 3 },
+        'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
+      ],
+    ])('answers %s with a code, not HTTP_400', async (_name, input, code) => {
       const error = await service
-        .adjustStock('item-1', {
-          ...base,
-          quantity: -1,
-          countedQuantity: 3,
-          expectedQuantity: 8,
-        })
+        .adjustStock('item-1', { ...base, ...input })
         .catch((e: unknown) => e);
       expect((error as BadRequestException).getResponse()).toMatchObject({
-        code: 'STOCK_ADJUST_BOTH_GIVEN',
-      });
-    });
-
-    it('answers no quantity field with STOCK_ADJUST_QUANTITY_REQUIRED, not HTTP_400', async () => {
-      const error = await service
-        .adjustStock('item-1', { ...base })
-        .catch((e: unknown) => e);
-      expect((error as BadRequestException).getResponse()).toMatchObject({
-        code: 'STOCK_ADJUST_QUANTITY_REQUIRED',
+        code,
       });
     });
   });

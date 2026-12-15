@@ -721,9 +721,10 @@ export class InventoryItemMutationsService {
       });
     }
     if (isCount && dto.expectedQuantity === undefined) {
-      throw new BadRequestException(
-        'expectedQuantity is required with countedQuantity.',
-      );
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
+        message: 'expectedQuantity is required with countedQuantity.',
+      });
     }
     return isCount;
   }

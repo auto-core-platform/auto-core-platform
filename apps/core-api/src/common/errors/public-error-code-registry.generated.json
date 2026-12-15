@@ -3400,6 +3400,10 @@
         "available"
       ]
     },
+    "STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [

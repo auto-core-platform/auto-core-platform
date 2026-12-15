@@ -627,6 +627,7 @@ export const CANONICAL_EN_MESSAGES = {
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_BOTH_GIVEN: 'Send either quantity or counted quantity, not both.',
   STOCK_ADJUST_QUANTITY_REQUIRED: 'Send quantity or counted quantity.',
+  STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED: 'Send the expected stock with the counted quantity.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
