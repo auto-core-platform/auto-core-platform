@@ -305,6 +305,7 @@ export function IntakeOrderFields({
   t,
   odometerField,
   fuelLevel,
+  fuelError,
   notes,
   internalNote,
   onInternalNoteChange,
@@ -315,6 +316,8 @@ export function IntakeOrderFields({
   t: TFunction<'workshop'>
   odometerField: ReactNode
   fuelLevel: string
+  /** The server refused the fuel level: shown at the field. */
+  fuelError?: string
   notes: string
   internalNote: string
   onInternalNoteChange: (value: string) => void
@@ -331,7 +334,8 @@ export function IntakeOrderFields({
         {odometerField}
         <div className="space-y-1.5">
           <Label htmlFor="order-intake-fuel" className={showRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
-          <Input id="order-intake-fuel" aria-required={showRequired} placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
+          <Input id="order-intake-fuel" aria-required={showRequired} aria-invalid={fuelError ? true : undefined} aria-describedby={fuelError ? 'order-intake-fuel-error' : undefined} placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
+          {fuelError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{fuelError}</span> : null}
         </div>
       </div> : null}
       <Textarea
