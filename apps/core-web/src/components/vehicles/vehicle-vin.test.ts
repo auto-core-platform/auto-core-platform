@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAcceptableVin, normalizeVin, vinProblem } from './vehicle-vin'
+import { isAcceptableVin, normalizeVin, validateVin, vinProblem } from './vehicle-vin'
 
 describe('vehicle VIN helpers', () => {
     it('normalizes spacing, hyphens and case', () => {
@@ -32,5 +32,19 @@ describe('vinProblem', () => {
 
     it('never reports length for a VIN of the right length', () => {
         expect(vinProblem('IIIIIIIIIIIIIIIII')).not.toBe('length')
+    })
+})
+
+describe('validateVin', () => {
+    const t = (key: string) => key
+    it('passes valid, empty and unchanged stored VINs', () => {
+        expect(validateVin('WVWZZZ1KZ8W123456', null, t)).toBe(true)
+        expect(validateVin('', null, t)).toBe(true)
+        expect(validateVin('legacy', 'LEGACY', t)).toBe(true)
+    })
+
+    it('names the problem', () => {
+        expect(validateVin('123', null, t)).toBe('vehicles:dialog.vinLength')
+        expect(validateVin('WVWZZZ1KZAWOIQ001', null, t)).toBe('vehicles:dialog.vinCharset')
     })
 })

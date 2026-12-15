@@ -202,6 +202,16 @@ function useInlineEditSession({
     [inputRef, mode, textareaRef],
   )
 
+  // The refused value stays in the field; a later blur must not send it again.
+  const keepRefusedDraft = React.useCallback(
+    (error: unknown) => {
+      failedDraftRef.current = draftValue
+      setValidationError(describeSaveError?.(error) ?? null)
+      focusActiveEditor(mode, inputRef, textareaRef)
+    },
+    [describeSaveError, draftValue, mode],
+  )
+
   const commitEdit = React.useCallback(async () => {
     // Disabling the input while saving blurs it; that blur must not send the same value a second time.
     if (savingRef.current) return false
@@ -226,16 +236,13 @@ function useInlineEditSession({
       closeEditor()
       return true
     } catch (error) {
-      // The refused value stays in the field; a later blur must not send it again.
-      failedDraftRef.current = draftValue
-      setValidationError(describeSaveError?.(error) ?? null)
-      focusActiveEditor(mode, inputRef, textareaRef)
+      keepRefusedDraft(error)
       throw error
     } finally {
       savingRef.current = false
       setIsSaving(false)
     }
-  }, [closeEditor, describeSaveError, draftValue, mode, normalizedValue, onSave, rejectDraft, schema, t])
+  }, [closeEditor, draftValue, keepRefusedDraft, normalizedValue, onSave, rejectDraft, schema, t])
 
   const handleBlur = () => {
     if (skipBlurCommitRef.current) {
@@ -296,7 +303,7 @@ interface InlineEditorBaseProps {
   ariaLabel?: string
   inputClassName?: string
   maxLength?: number
-  draftHint?: React.ReactNode
+  describeDraft?: (draft: string) => React.ReactNode
 }
 
 function InlineEditError({ errorId, message }: { errorId: string; message: React.ReactNode }) {
@@ -322,7 +329,7 @@ function InlineTextInput({
   ariaLabel,
   inputClassName,
   maxLength,
-  draftHint,
+  describeDraft,
 }: InlineTextInputProps) {
   const errorId = React.useId()
 
@@ -348,7 +355,7 @@ function InlineTextInput({
         aria-describedby={validationError ? errorId : undefined}
         disabled={isSaving}
       />
-      {draftHint && <p className='mt-1 text-xs text-muted-foreground'>{draftHint}</p>}
+      {describeDraft && <p className='mt-1 text-xs text-muted-foreground'>{describeDraft(draftValue)}</p>}
       {validationError && <InlineEditError errorId={errorId} message={validationError} />}
     </div>
   )
@@ -514,34 +521,45 @@ function InlineEditActiveEditor({
   editorProps: InlineEditorBaseProps & { onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void }
   textareaRef: TextareaRef
   inputRef: InputRef
-  rows: number
+  rows?: number
   phone?: boolean
 }) {
   if (mode === 'textarea') {
-    return <InlineTextareaInput {...editorProps} textareaRef={textareaRef} rows={rows} />
+    return <InlineTextareaInput {...editorProps} textareaRef={textareaRef} rows={rows ?? 4} />
   }
   return <InlineTextInput {...editorProps} inputRef={inputRef} phone={phone} />
+}
+
+type EditorSession = ReturnType<typeof useInlineEditSession>
+type EditorExtras = Pick<InlineEditorBaseProps, 'placeholder' | 'ariaLabel' | 'inputClassName' | 'maxLength' | 'describeDraft'>
+
+function buildEditorProps(session: EditorSession, extras: EditorExtras) {
+  return {
+    draftValue: session.draftValue,
+    onChange: session.setDraftValue,
+    onBlur: session.handleBlur,
+    onKeyDown: session.handleKeyDown,
+    validationError: session.validationError,
+    isSaving: session.isSaving,
+    ...extras,
+  }
 }
 
 export function InlineEdit({
   value,
   onSave,
   schema,
-  maxLength,
   mode = 'text',
-  placeholder = '',
   emptyText,
-  rows = 4,
+  rows,
   readOnly = false,
   className,
   displayClassName,
-  inputClassName,
-  ariaLabel,
   title,
   phone,
   formatDisplay,
   describeSaveError,
-  describeDraft,
+  ...extras
 }: InlineEditProps) {
   const session = useInlineEditSession({
     mode,
@@ -552,19 +570,7 @@ export function InlineEdit({
     schema,
     describeSaveError,
   })
-  const editorProps = {
-    draftValue: session.draftValue,
-    onChange: session.setDraftValue,
-    onBlur: session.handleBlur,
-    onKeyDown: session.handleKeyDown,
-    validationError: session.validationError,
-    isSaving: session.isSaving,
-    placeholder,
-    ariaLabel,
-    inputClassName,
-    maxLength,
-    draftHint: describeDraft?.(session.draftValue),
-  }
+  const editorProps = buildEditorProps(session, extras)
 
   if (!session.isEditing) {
     return (
