@@ -4,12 +4,14 @@ import { toast } from 'sonner'
 
 import { useWorkshopOrders } from '@/api/workshop'
 import { useUpdateLoanerBooking } from '@/api/loaner-booking-update'
-import { useCreateLoanerBooking, type LoanerBooking } from '@/api/loaner-vehicles'
+import { useCreateLoanerBooking, type LoanerBooking, type LoanerVehicle } from '@/api/loaner-vehicles'
 import type { Customer } from '@/api/types'
 import { getErrorMessage } from '@/lib/error-utils'
 import { bookingFormError, changedBookingFields, normalizeBookingNotes } from './loaner-booking-form'
 import { toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
 import { useLoanerBookingPeriod } from './use-loaner-booking-period'
+import { useLoanerBookingVehicle } from './use-loaner-booking-vehicle'
+import { isBookingVehicleBlocked } from './loaner-booking-vehicle'
 import { readBookedPeriod, readOverlapConflict, type BookedPeriod, type OverlapConflict } from './loaner-overlap-conflict'
 
 /** What the dialog works on: a new booking for a vehicle (with a prefilled range), or an existing reservation. */
@@ -22,6 +24,10 @@ function initialPeriodOf(target: LoanerBookingFormTarget): LoanerPeriod | undefi
     return { from: toLocalDateTimeInput(target.booking.plannedFrom), to: toLocalDateTimeInput(target.booking.plannedTo) }
   }
   return target.range
+}
+
+function initialVehicleIdOf(target: LoanerBookingFormTarget) {
+  return target.kind === 'create' ? target.vehicleId : target.booking.loanerVehicleId
 }
 
 type BookingMutations = {
@@ -38,7 +44,7 @@ async function submitBooking({
 }: {
   target: LoanerBookingFormTarget
   mutations: BookingMutations
-  fields: { range: LoanerPeriod; workshopOrderId: string; notes: string; customerId: string | undefined }
+  fields: { range: LoanerPeriod; workshopOrderId: string; notes: string; customerId: string | undefined; vehicleId: string | null }
   texts: { updated: string; created: string }
 }) {
   const period = {
@@ -52,7 +58,7 @@ async function submitBooking({
     return texts.updated
   }
   await mutations.create({
-    loanerVehicleId: target.vehicleId ?? '',
+    loanerVehicleId: fields.vehicleId ?? '',
     customerId: fields.customerId ?? '',
     workshopOrderId: fields.workshopOrderId || undefined,
     ...period,
@@ -68,6 +74,7 @@ function useBookingFormFields(target: LoanerBookingFormTarget) {
   const [workshopOrderId, setOrderId] = useState(editing?.workshopOrderId ?? '')
   const [notes, setNotes] = useState(editing?.notes ?? '')
   const [conflict, setConflict] = useState<OverlapConflict | BookedPeriod | null>(null)
+  const [vehicleId, setVehicleId] = useState(initialVehicleIdOf(target))
   const customerId = editing?.customerId ?? customer?.id
   const { data: ordersData, isLoading: ordersLoading } = useWorkshopOrders(
     customerId ? { page: 1, pageSize: 50, filters: [{ field: 'customer_id', value: customerId }] } : undefined,
@@ -84,6 +91,7 @@ function useBookingFormFields(target: LoanerBookingFormTarget) {
 
   return {
     editing,
+    vehicleId,
     customer,
     customerId,
     workshopOrderId,
@@ -96,6 +104,7 @@ function useBookingFormFields(target: LoanerBookingFormTarget) {
     range,
     setCustomer: edit(setCustomer),
     setNotes: edit(setNotes),
+    setVehicleId: edit(setVehicleId),
     setFrom: (from: string) => edit(periodState.setPeriod)({ ...range, from }),
     setTo: (to: string) => edit(periodState.setPeriod)({ ...range, to }),
     setWorkshopOrderId: (orderId: string) => {
@@ -107,12 +116,13 @@ function useBookingFormFields(target: LoanerBookingFormTarget) {
 }
 
 /** Field state and save of the booking dialog, for creating and for changing a reserved booking. */
-export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: () => void) {
+export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: () => void, fleet: LoanerVehicle[]) {
   const { t } = useTranslation('workshop')
   const createBooking = useCreateLoanerBooking()
   const updateBooking = useUpdateLoanerBooking()
   const form = useBookingFormFields(target)
   const { range, customerId, setConflict } = form
+  const vehicle = useLoanerBookingVehicle(form.vehicleId, range, fleet, !form.editing)
 
   const problemTexts = {
     noVehicle: t('loaner.toast.selectVehicleFirst'),
@@ -123,7 +133,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
 
   async function save() {
     const problem = bookingFormError({
-      creatingWithoutVehicle: target.kind === 'create' && !target.vehicleId,
+      creatingWithoutVehicle: target.kind === 'create' && !form.vehicleId,
       customerId,
       plannedFrom: range.from,
       plannedTo: range.to,
@@ -137,7 +147,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
         await submitBooking({
           target,
           mutations: { create: createBooking.mutateAsync, update: updateBooking.mutateAsync },
-          fields: { range, workshopOrderId: form.workshopOrderId, notes: form.notes, customerId },
+          fields: { range, workshopOrderId: form.workshopOrderId, notes: form.notes, customerId, vehicleId: form.vehicleId },
           texts: { updated: t('loaner.toast.bookingUpdated'), created: t('loaner.toast.bookingCreated') },
         }),
       )
@@ -151,8 +161,9 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
 
   return {
     ...form,
+    vehicle,
     pending: createBooking.isPending || updateBooking.isPending,
-    blocked: !form.editing && form.periodState.issue === 'endInPast',
+    blocked: !form.editing && (form.periodState.issue === 'endInPast' || isBookingVehicleBlocked(vehicle.kind)),
     save,
   }
 }

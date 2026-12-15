@@ -783,6 +783,7 @@ describe('LoanerVehiclesPage', () => {
     expect(within(row).getByText('Frei')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+    expect(await screen.findByTestId('booking-vehicle')).toHaveTextContent('2021 VW Golf · W-LOAN 1')
     fireEvent.click(screen.getByTestId('customer-search'))
     fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
 
@@ -796,6 +797,69 @@ describe('LoanerVehiclesPage', () => {
     expect(from.getHours()).toBe(8)
     expect(to.getHours()).toBe(17)
     expect(to.getDate()).toBe(from.getDate())
+  })
+
+  it('WHEN the booking opens THEN the dialog names vehicle and plate and shows the vehicle is free', async () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
+    expect(await screen.findByTestId('booking-vehicle')).toHaveTextContent('2021 VW Golf · W-LOAN 1')
+    expect(screen.getByTestId('booking-vehicle-status')).toHaveTextContent('Frei')
+    expect(screen.getByRole('button', { name: 'Buchung anlegen' })).toBeEnabled()
+  })
+
+  it('WHEN the vehicle is booked in the period THEN the dialog says so before sending and switches to a free one', async () => {
+    const other = { ...mockFleetVehicle, id: 'loaner-2', displayName: 'Polo Ersatz', vehicle: { ...mockFleetVehicle.vehicle, id: 'veh-2', model: 'Polo', plate: 'W-LOAN 2' } }
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [mockFleetVehicle, other] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
+      data: {
+        from: '2026-10-11T07:00:00.000Z',
+        to: '2026-10-11T16:00:00.000Z',
+        asOf: '2026-10-05T10:00:00.000Z',
+        data: [
+          { vehicle: mockFleetVehicle, available: false },
+          { vehicle: other, available: true },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, plannedFrom: '2026-10-11T06:00:00.000Z', plannedTo: '2026-10-11T17:00:00.000Z' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Buchung' })[0])
+    fireEvent.click(await screen.findByTestId('customer-search'))
+
+    expect(screen.getByTestId('booking-vehicle-status')).toHaveTextContent(/Belegt: Kunde/)
+    expect(screen.getByRole('button', { name: 'Buchung anlegen' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('radio', { name: /Auf 2021 VW Polo/ }))
+    expect(screen.getByTestId('booking-vehicle')).toHaveTextContent('W-LOAN 2')
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
+    await waitFor(() => {
+      expect(createBookingMutate).toHaveBeenCalledWith(expect.objectContaining({ loanerVehicleId: 'loaner-2', customerId: 'cust-1' }))
+    })
+  })
+
+  it('WHEN no other vehicle is free THEN the dialog says so and keeps saving disabled', async () => {
+    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
+      data: {
+        from: '2026-10-11T07:00:00.000Z',
+        to: '2026-10-11T16:00:00.000Z',
+        asOf: '2026-10-05T10:00:00.000Z',
+        data: [{ vehicle: mockFleetVehicle, available: false }],
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
+    renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Buchung' })[0])
+    expect(await screen.findByText('Kein Wagen frei in diesem Zeitraum')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Buchung anlegen' })).toBeDisabled()
   })
 
   it('WHEN a vehicle is booked in the range THEN the row names who and until when and has no Buchen button', () => {

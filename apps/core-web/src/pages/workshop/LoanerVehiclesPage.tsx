@@ -229,7 +229,7 @@ export default function LoanerVehiclesPage() {
 
       <LoanerAddVehicleDialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen} />
 
-      <LoanerBookingFormDialog target={bookingTarget} onClose={() => setBookingTarget(null)} />
+      <LoanerBookingFormDialog target={bookingTarget} fleet={fleetData?.data} onClose={() => setBookingTarget(null)} />
 
       <LoanerHandOverDialog booking={handOverBooking} onClose={() => setHandOverBooking(null)} />
 

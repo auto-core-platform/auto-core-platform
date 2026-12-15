@@ -1945,6 +1945,11 @@
       "invalidRange": "End must be after start",
       "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})",
       "conflictPeriod": "The vehicle is already booked from {{from}} to {{to}}",
+      "checking": "Checking availability…",
+      "busyRange": "Booked: {{customer}} {{from}} – {{to}}",
+      "freeVehicles": "Free vehicles in this period",
+      "noneFree": "No vehicle free in this period",
+      "switchTo": "Switch to {{name}}",
       "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}"
     },
     "createBookingAnyway": "Create anyway",
