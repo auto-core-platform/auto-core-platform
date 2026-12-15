@@ -12,6 +12,11 @@ import {
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
+  actorLabel,
+  findAuditActorIdsByName,
+  resolveAuditActors,
+} from './audit-actor.resolver.js';
+import {
   applyAuditFieldPolicy,
   applyAuditFieldPolicyToDiff,
 } from './audit-field-policy.js';
@@ -57,10 +62,15 @@ export class AuditService {
       tenantId,
       query.search,
     );
+    const matchedActorUserIds = await this.findActorUserIdsByName(
+      tenantId,
+      query.search,
+    );
     const where = AuditQueryBuilder.buildWhere(
       tenantId,
       query,
       matchedEntityIds,
+      matchedActorUserIds,
     );
     const orderBy = AuditQueryBuilder.buildOrderBy(query);
 
@@ -75,12 +85,42 @@ export class AuditService {
     ]);
 
     const deleted = await this.findDeletedEntityKeys(tenantId, records);
+    const actorNames = await this.resolveActorNames(tenantId, records);
     return AuditQueryBuilder.buildPaginatedResponse(
       records,
       total,
       pagination,
       deleted,
+      actorNames,
     );
+  }
+
+  /** Members of this tenant whose name or email matches the term; the log stores only actor_user_id. */
+  private async findActorUserIdsByName(
+    tenantId: string,
+    search?: string,
+  ): Promise<string[]> {
+    const term = search?.trim();
+    if (!term) return [];
+    return findAuditActorIdsByName(this.prisma, tenantId, term);
+  }
+
+  /** Actor display names for this page, read from the tenant's members at read time (one batched query). */
+  private async resolveActorNames(
+    tenantId: string,
+    records: { actor_user_id: string | null }[],
+  ): Promise<Map<string, string>> {
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      records.map((record) => record.actor_user_id),
+    );
+    const names = new Map<string, string>();
+    for (const [id, actor] of actors) {
+      const label = actorLabel(actor);
+      if (label) names.set(id, label);
+    }
+    return names;
   }
 
   /**
@@ -229,7 +269,6 @@ export class AuditService {
         entity_id: params.entityId,
         action: params.action,
         actor_user_id: resolveActorUserId(params, actorType, authUser?.userId),
-        actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
         actor_type: actorType,
         ...requestFields(requestMeta, params.source),

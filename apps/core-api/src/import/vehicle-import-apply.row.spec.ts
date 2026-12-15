@@ -5,7 +5,6 @@ import {
 } from '@prisma/client';
 import {
   ACTOR_DB_ID,
-  ACTOR_EMAIL,
   JOB_ID,
   TENANT_ID,
   arrangeApply,
@@ -136,7 +135,6 @@ describe('vehicle-import-apply.row (Erstzulassung)', () => {
         entity_type: 'Vehicle',
         tenant_id: TENANT_ID,
         actor_user_id: ACTOR_DB_ID,
-        actor_email: ACTOR_EMAIL,
       }),
     });
   });

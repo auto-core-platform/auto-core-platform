@@ -365,6 +365,8 @@
       "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
+      "preview": "Codes: {{codes}}",
+      "backToPicking": "Zurück zur Kommissionierung",
       "toggle": "Als Serie anlegen",
       "from": "Von",
       "to": "Bis",
@@ -827,7 +829,7 @@
       "targetId": "Ziel-ID: {{id}}",
       "occurredAt": "Zeitpunkt",
       "actorType": "Akteurtyp",
-      "actorEmail": "E-Mail des Akteurs",
+      "actorName": "Akteur",
       "actorRole": "Rolle des Akteurs",
       "requestId": "Request-ID",
       "sourceIp": "Quelle / IP",

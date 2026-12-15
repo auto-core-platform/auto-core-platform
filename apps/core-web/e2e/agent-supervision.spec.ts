@@ -122,7 +122,7 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
         entityType: 'SalesOrder',
         entityId: 'so-123',
         action: 'UPDATE',
-        actorEmail: 'supervisor@example.com',
+        actorName: 'Supervisor',
         actorType: 'USER',
         occurredAt: '2026-10-04T12:05:01.000Z',
       },

@@ -11,9 +11,10 @@ interface LocationSeriesFieldsProps {
     range: SeriesRange
     onEnabledChange: (enabled: boolean) => void
     onRangeChange: (range: SeriesRange) => void
+    preview: string | null
 }
 
-export function LocationSeriesFields({ enabled, range, onEnabledChange, onRangeChange }: LocationSeriesFieldsProps) {
+export function LocationSeriesFields({ enabled, range, onEnabledChange, onRangeChange, preview }: LocationSeriesFieldsProps) {
     const { t } = useTranslation('settings')
     return (
         <div className="space-y-2">
@@ -42,6 +43,11 @@ export function LocationSeriesFields({ enabled, range, onEnabledChange, onRangeC
                         </div>
                     ))}
                 </div>
+            )}
+            {enabled && preview && (
+                <p className="text-sm text-muted-foreground" data-testid="location-series-preview">
+                    {t('storageLocations.series.preview', { codes: preview })}
+                </p>
             )}
         </div>
     )

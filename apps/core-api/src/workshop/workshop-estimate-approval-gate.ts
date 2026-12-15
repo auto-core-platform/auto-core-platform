@@ -95,7 +95,6 @@ export async function assertEstimateApprovedOrAcknowledged(
       entity_id: orderId,
       action: AuditLogAction.UPDATE,
       actor_user_id: actor?.userId ?? null,
-      actor_email: actor?.email ?? null,
       actor_role: actor?.role ?? null,
       actor_type: AuditActorType.USER,
       source: ESTIMATE_OVERRIDE_AUDIT_SOURCE,

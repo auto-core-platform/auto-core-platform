@@ -47,7 +47,6 @@ export async function writeNoticeAudit(
       entity_id: params.noticeId,
       action: params.action,
       actor_user_id: user?.userId ?? null,
-      actor_email: user?.email ?? null,
       actor_role: user?.role ?? null,
       actor_type: user ? AuditActorType.USER : AuditActorType.SYSTEM,
       request_id: meta?.auditCorrelationId ?? meta?.requestId ?? null,

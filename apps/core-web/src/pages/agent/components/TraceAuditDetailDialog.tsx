@@ -141,7 +141,7 @@ export function TraceAuditDetailDialog({
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
                         <span className="min-w-0 break-all">
                           {t('traceDialog.user')}:{' '}
-                          {entry.actorEmail ?? entry.actorUserId ?? t('traceDialog.systemActor')}
+                          {entry.actorName ?? entry.actorUserId ?? t('traceDialog.systemActor')}
                         </span>
                         <span>{formatDateTime(entry.occurredAt)}</span>
                       </div>

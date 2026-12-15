@@ -236,7 +236,7 @@ function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDeta
             {formatReservationDay(entry.occurred_at)} ·{' '}
             {entry.event ? eventLabels(entry)[entry.event] : ''}
             {entry.reserved_until ? ` ${t('reservation.untilShort', { date: formatReservationDay(entry.reserved_until) })}` : ''}
-            {entry.actor_email ? ` ${t('reservation.by', { name: entry.actor_email })}` : ''}
+            {entry.actor_name ? ` ${t('reservation.by', { name: entry.actor_name })}` : ''}
           </li>
         ))}
       </ul>

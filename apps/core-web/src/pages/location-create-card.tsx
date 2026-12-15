@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useCreateLocation, type LocationType, type StorageLocation } from '@/api/locations'
 import { Button } from '@/components/ui/button'
@@ -54,13 +55,15 @@ function ParentSelect({ type, value, locations, onChange }: ParentSelectProps) {
 interface LocationCreateCardProps {
     tree: StorageLocation[] | undefined
     refetch: () => unknown
+    initialType?: LocationType
+    returnTo?: string
 }
 
 /** "Lagerort anlegen" card: single location, or a numbered series for staging totes. */
-export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
+export function LocationCreateCard({ tree, refetch, initialType, returnTo }: LocationCreateCardProps) {
     const { t } = useTranslation('settings')
     const createMutation = useCreateLocation()
-    const form = useLocationCreateForm({ tree, createMutation, refetch })
+    const form = useLocationCreateForm({ tree, createMutation, refetch, initialType })
     const { newItem, isTote, seriesEnabled, fieldErrors, clearFieldError } = form
 
     return (
@@ -115,6 +118,7 @@ export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
                                 range={form.seriesRange}
                                 onEnabledChange={form.setSeriesEnabled}
                                 onRangeChange={form.setSeriesRange}
+                                preview={form.seriesPreview}
                             />
                         )}
 
@@ -123,6 +127,11 @@ export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
                             {isTote && seriesEnabled ? t('storageLocations.series.submit') : t('storageLocations.form.submit')}
                         </Button>
                     </form>
+                    {returnTo && (
+                        <Link to={returnTo} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">
+                            {t('storageLocations.series.backToPicking')}
+                        </Link>
+                    )}
                 </CardContent>
             </Card>
         </div>

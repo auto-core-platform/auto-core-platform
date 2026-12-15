@@ -13,7 +13,7 @@ const mockAuditLogs: AuditLog[] = [
     entityId: 'cust-uuid-1',
     action: 'UPDATE',
     actorUserId: 'user-uuid-1',
-    actorEmail: 'admin@autocore.test',
+    actorName: 'Admin User',
     actorRole: 'ADMIN',
     actorType: 'USER',
     requestId: 'req-abc-123',
@@ -217,7 +217,7 @@ describe('AuditLogsTab', () => {
 
     expect(screen.getByText(deSettings.auditLogs.sheet.targetId.replace('{{id}}', 'cust-uuid-1'))).toBeInTheDocument()
     expect(screen.getByText('14.08.2026, 12:00')).toBeInTheDocument()
-    expect(screen.getByText('admin@autocore.test')).toBeInTheDocument()
+    expect(screen.getByText('Admin User')).toBeInTheDocument()
     expect(screen.getByText('req-abc-123')).toBeInTheDocument()
     expect(screen.getByText('Passwort')).toBeInTheDocument()
     expect(screen.getByText('Benutzer')).toBeInTheDocument()

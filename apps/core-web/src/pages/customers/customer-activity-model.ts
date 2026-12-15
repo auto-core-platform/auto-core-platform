@@ -50,7 +50,7 @@ export function buildActivitySummaryParts(
   formatTemplateId?: (templateId: string) => string,
 ): string[] {
   const parts: string[] = []
-  const textKeys = ['vehicle', 'template_id', 'reason', 'actor_email'] as const
+  const textKeys = ['vehicle', 'template_id', 'reason'] as const
   for (const key of textKeys) {
     const val = summary[key]
     if (typeof val === 'string' && val.length > 0) {

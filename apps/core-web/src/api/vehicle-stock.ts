@@ -281,7 +281,7 @@ export type VehicleReservationEntry = {
   id: string
   occurred_at: string
   event: VehicleReservationEvent | null
-  actor_email: string | null
+  actor_name: string | null
   customer_name: string | null
   previous_customer_name: string | null
   reserved_until: string | null

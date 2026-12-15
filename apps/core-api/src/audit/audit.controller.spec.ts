@@ -27,7 +27,7 @@ describe('AuditController', () => {
         entityId: 'cust-1',
         action: AuditLogAction.UPDATE,
         actorUserId: 'user-1',
-        actorEmail: 'admin@example.com',
+        actorName: 'Admin User',
         actorRole: 'ADMIN',
         actorType: AuditActorType.USER,
         requestId: 'req-123',

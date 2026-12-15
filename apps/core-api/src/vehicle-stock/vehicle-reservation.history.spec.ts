@@ -10,7 +10,7 @@ const NOTE = 'Kunde zahlt bar, Finanzierung läuft';
 const row = (before: Prisma.JsonValue, after: Prisma.JsonValue) => ({
   id: 'a-1',
   occurred_at: new Date('2026-12-01T10:00:00Z'),
-  actor_email: 'seller@example.com',
+  actor_user_id: 'u-seller',
   before,
   after,
   diff: { event: 'RESERVATION_CHANGED' },
