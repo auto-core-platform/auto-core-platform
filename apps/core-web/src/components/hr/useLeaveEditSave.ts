@@ -20,7 +20,7 @@ export function useLeaveEditSave(booking: LeaveRequest) {
   const restore = async (createdIds: string[]): Promise<boolean> => {
     try {
       for (const id of createdIds) await cancelLeave.mutateAsync({ id })
-      await updateLeave.mutateAsync({ id: booking.id, data: { startOn: booking.startOn, endOn: booking.endOn } })
+      await updateLeave.mutateAsync({ id: booking.id, data: { startOn: booking.startOn, endOn: booking.endOn, note: booking.note ?? '' } })
       return true
     } catch {
       return false

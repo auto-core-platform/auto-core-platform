@@ -140,10 +140,12 @@ describe('LeaveBookingEditForm', () => {
     )
     const onSaved = renderForm()
     setField(sheet.end, '2027-01-05')
+    fireEvent.change(screen.getByLabelText(sheet.note), { target: { value: 'Neue Notiz' } })
     fireEvent.click(screen.getByRole('button', { name: sheet.saveAndSplit }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Zu wenig Resturlaub: 9,5 Std. nötig, 0 Std. frei. Nichts wurde geändert.')
-    expect(mocks.update).toHaveBeenLastCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-28' } })
+    expect(mocks.update).toHaveBeenNthCalledWith(1, { id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Neue Notiz' } })
+    expect(mocks.update).toHaveBeenLastCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-28', note: 'Reise' } })
     expect(onSaved).not.toHaveBeenCalled()
   })
 

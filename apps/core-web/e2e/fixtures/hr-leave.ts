@@ -25,6 +25,8 @@ export type HrLeaveMockState = {
   edited?: { endOn: string; note: string }
   /** AUT-2390: bodies of the bookings created by an edit that is split over New Year. */
   created?: unknown[]
+  /** Own booking start (default today+14); the end is two days later. */
+  ownStart?: string
   patched?: unknown[]
   /** AUT-1430: reason sent with the last successful cancel (the mock stores and returns it). */
   cancelReason?: string
@@ -33,6 +35,10 @@ export type HrLeaveMockState = {
 }
 
 export type HrLeaveMockKind = 'own' | 'team'
+
+export function addIsoDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
 
 export function isoDaysFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
@@ -62,7 +68,7 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
     id: BOOKING_ID,
     employeeId: ownerId,
     startOn,
-    endOn: edited?.endOn ?? (own ? isoDaysFromNow(16) : `${startOn.slice(0, 8)}02`),
+    endOn: edited?.endOn ?? (own ? addIsoDays(startOn, 2) : `${startOn.slice(0, 8)}02`),
     status,
     leaveType,
     minutesCharged: 1030,
@@ -83,7 +89,7 @@ export async function mockLeaveApprovalDefaults(page: Page): Promise<void> {
 }
 
 export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrLeaveMockKind) {
-  const ownStart = isoDaysFromNow(14)
+  const ownStart = state.ownStart ?? isoDaysFromNow(14)
   const remaining = () => (state.cancelled ? REMAINING_AFTER : state.edited ? REMAINING_AFTER_EDIT : REMAINING_BEFORE)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
     route.fulfill(

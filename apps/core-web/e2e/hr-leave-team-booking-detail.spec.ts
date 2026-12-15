@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { ME_ID, OTHER_ID, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, json, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { ME_ID, OTHER_ID, addIsoDays, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, json, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /**
  * AUT-1416: a booked cell of another employee in the team calendar opens the booking detail;
@@ -111,20 +111,24 @@ test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K off
 
 // AUT-1417: edit an own booking in "Mein Urlaub" (start and end are relative to today, so no calendar date is hardcoded).
 const deDate = (iso: string) => iso.split('-').reverse().join('.')
-const ownRange = (end: string) => `${deDate(isoDaysFromNow(14))} – ${deDate(end)}`
+const ownRange = (end: string, start = isoDaysFromNow(14)) => `${deDate(start)} – ${deDate(end)}`
 /** The date range text exists in the desktop table and in the phone list. */
-const ownRow = (page: Page, end = isoDaysFromNow(16)) => page.getByText(ownRange(end)).first()
+const ownRow = (page: Page, end = isoDaysFromNow(16), start?: string) => page.getByText(ownRange(end, start)).first()
 
 for (const [width, height] of [[1280, 800], [375, 812]] as const) {
   test(`AUT-1417: WHEN an admin extends an own booking by one day THEN the row and the Rest update (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
-    const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }
+    // Start with room before 31.12. (a range over New Year is split, see hr-leave-edit-helpers.spec.ts), so the extension stays in the year.
+    const today14 = isoDaysFromNow(14)
+    const ownStart = today14 >= `${today14.slice(0, 4)}-12-25` ? isoDaysFromNow(24) : today14
+    const oldEnd = addIsoDays(ownStart, 2)
+    const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '', ownStart }
     await mockHrLeave(page, state, 'own')
     const errors = trackErrors(page)
     await new AutoCorePage(page, '').navigate('/hr/leave')
     await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
-    await ownRow(page).click()
+    await ownRow(page, oldEnd, ownStart).click()
     const edit = page.getByRole('button', { name: 'Bearbeiten' })
     await expect(edit).toBeVisible()
     expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(width < 640 ? 44 : 30)
@@ -134,15 +138,15 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByText('Urlaubsbuchung ändern.')).toBeVisible()
     await testInfo.attach(`hr-leave-edit-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-    // Stays within the booking's calendar year: a range over New Year is split (AUT-2390, hr-leave-edit-helpers.spec.ts).
-    const newEnd = [isoDaysFromNow(17), `${isoDaysFromNow(14).slice(0, 4)}-12-31`].sort()[0]
+    const newEnd = addIsoDays(oldEnd, 1)
+    expect(newEnd > oldEnd && newEnd.slice(0, 4) === ownStart.slice(0, 4)).toBe(true)
     await page.locator('#leave-edit-end').fill(newEnd)
     await page.locator('#leave-edit-note').fill('Verlängert')
     await page.getByRole('button', { name: 'Speichern' }).click()
 
     await expect(page.getByTestId('leave-booking-edit-form')).toBeHidden()
     await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_AFTER_EDIT} Min\\.$`))).toBeVisible()
-    await expect(ownRow(page, newEnd)).toBeVisible()
+    await expect(ownRow(page, newEnd, ownStart)).toBeVisible()
     if (width >= 640) await expect(page.getByText('Verlängert').first()).toBeVisible()
     // The team calendar shows the extended day as booked (the month is navigated when the new end falls into the next one).
     const endCell = page.getByTestId(`leave-cell-${ME_ID}-${newEnd}`)
