@@ -394,6 +394,7 @@ describe('Inventory count (e2e)', () => {
       surplusValue: '0',
       shortageCount: 0,
       shortageValue: '0',
+      alreadyBooked: [],
       topDeviations: [],
     });
 
@@ -426,6 +427,7 @@ describe('Inventory count (e2e)', () => {
       surplusValue: '0',
       shortageCount: 1,
       shortageValue: '-18',
+      alreadyBooked: [],
       topDeviations: [
         { lineId: opened.lines[0].id, difference: '-4', value: '-18' },
       ],
