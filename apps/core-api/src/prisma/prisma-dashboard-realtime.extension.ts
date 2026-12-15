@@ -169,13 +169,15 @@ function canEmitNow(): boolean {
 
 /**
  * The site of the order a task, line-item, media or labor-entry row belongs to (ADR-0022), so its event goes to that
- * site's room and not to every socket of the tenant. Undefined when the row has no order link or the lookup fails
- * ; the event then keeps the request scope, and without any site it is dropped (never sent tenant-wide).
+ * site's room and not to every socket of the tenant. Bulk writes (`updateMany`/`deleteMany`) return only a count, so
+ * their reference comes from `args.where`. Undefined when no reference exists or the lookup fails; the event then
+ * keeps the request scope, and without any site it is dropped (never sent tenant-wide).
  */
 async function resolveOrderSiteId(
   ctx: unknown,
   model: string,
   result: unknown,
+  args?: unknown,
 ): Promise<string | undefined> {
   const type = modelNameToEntityType(model);
   if (!type || !REQUEST_SITE_SCOPED_TYPES.has(type)) return undefined;
@@ -186,8 +188,16 @@ async function resolveOrderSiteId(
     (DryRunStorage.getTransactionClient() as SiteLookupClient | undefined) ??
     (ctx as { $parent?: SiteLookupClient } | undefined)?.$parent;
   if (!parent) return undefined;
-  const orderId = readStringField(result, 'workshop_order_id');
-  const taskId = readStringField(result, 'workshop_task_id');
+  const where = (args as { where?: unknown } | undefined)?.where;
+  const orderId =
+    readStringField(result, 'workshop_order_id') ??
+    readStringField(where, 'workshop_order_id');
+  const taskId =
+    readStringField(result, 'workshop_task_id') ??
+    readStringField(where, 'workshop_task_id') ??
+    (type === 'WORKSHOP_TASK' && !orderId
+      ? (readStringField(result, 'id') ?? readStringField(where, 'id'))
+      : undefined);
   try {
     if (orderId) {
       const order = await parent.workshopOrder?.findFirst({
@@ -276,6 +286,7 @@ function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
       Prisma.getExtensionContext(this),
       model,
       result,
+      args,
     );
     emitRealtimeForOperation(
       dashboardRealtime,
@@ -322,7 +333,7 @@ export function createDashboardRealtimeExtension(
             'upsert',
             result,
             existed ? 'UPDATED' : 'CREATED',
-            await resolveOrderSiteId(ctx, model, result),
+            await resolveOrderSiteId(ctx, model, result, args),
           );
           return result;
         },

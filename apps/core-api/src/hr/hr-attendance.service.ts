@@ -192,11 +192,13 @@ export class HrAttendanceService {
     pausedTasks: readonly PausedTaskWithSite[],
   ): void {
     for (const { id, siteId } of pausedTasks) {
+      // An order without a site has no room to go to; never fall back to the tenant room.
+      if (!siteId) continue;
       this.realtime.emitEntityUpdated(tenantId, {
         type: 'WORKSHOP_TASK',
         action: 'UPDATED',
         entityId: id,
-        ...(siteId ? { siteId } : {}),
+        siteId,
       });
     }
   }

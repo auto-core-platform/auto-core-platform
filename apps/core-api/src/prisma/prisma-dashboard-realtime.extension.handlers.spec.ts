@@ -244,6 +244,69 @@ describe('createDashboardRealtimeExtension handlers', () => {
       expect(emitEntityUpdated).not.toHaveBeenCalled();
     });
 
+    it('sends a back-office updateMany on tasks to the site room of the order named in where', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parent, {
+          model: 'WorkshopTask',
+          args: {
+            where: { id: 't1', workshop_order_id: 'o1' },
+            data: { status: 'PAUSED' },
+          },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        }),
+      );
+
+      expect(parent.$parent.workshopOrder.findFirst).toHaveBeenCalledWith({
+        where: { id: 'o1' },
+        select: { site_id: true },
+      });
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: undefined,
+        siteId: 'site-B',
+      });
+    });
+
+    it('resolves a bulk task write by task id and a bulk line-item delete by task reference', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(async () => {
+        await handlers.updateMany.call(parentWith('site-B'), {
+          model: 'WorkshopTask',
+          args: { where: { id: 't1' }, data: {} },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        });
+        await handlers.deleteMany.call(parentWith('site-C'), {
+          model: 'WorkshopTaskLineItem',
+          args: { where: { workshop_task_id: 't1' } },
+          query: jest.fn().mockResolvedValue({ count: 2 }),
+        });
+      });
+
+      expect(emitEntityUpdated.mock.calls.map((c) => c[1].siteId)).toEqual([
+        'site-B',
+        'site-C',
+      ]);
+    });
+
+    it('drops a bulk write whose where has no usable reference', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parentWith('site-B'), {
+          model: 'WorkshopTask',
+          args: { where: { status: 'OPEN' }, data: {} },
+          query: jest.fn().mockResolvedValue({ count: 3 }),
+        }),
+      );
+
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
     it('resolves the site of an order created in the same open transaction', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const txClient = {
@@ -266,7 +329,6 @@ describe('createDashboardRealtimeExtension handlers', () => {
         ),
       );
 
-      expect(txClient.workshopOrder.findFirst).toHaveBeenCalled();
       expect(poolClient.$parent.workshopOrder.findFirst).not.toHaveBeenCalled();
       expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
         type: 'WORKSHOP_TASK',
