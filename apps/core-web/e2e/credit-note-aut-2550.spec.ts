@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCreditNote, createMockInvoiceCreditContext, createMockListResponse } from './utils/mock-factories'
+import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
@@ -27,6 +28,7 @@ const invoice = {
   total_gross: '120.00',
   tax_mode: 'STANDARD',
   customer_id: 'cust-2550',
+  customer_credit_amount: '25.00',
   workshop_order_id: null,
   sales_order_id: null,
   customer: { id: 'cust-2550', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', company_name: null, email: null, phone: null },
@@ -49,7 +51,7 @@ async function setup(page: Page, lang: 'de' | 'en', width: number) {
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: invoice }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
-    route.fulfill({ json: createMockInvoiceCreditContext() }),
+    route.fulfill({ json: createMockInvoiceCreditContext({ remainingLines: REMAINING_LINES }) }),
   )
 }
 
@@ -63,6 +65,7 @@ async function openNote(page: Page, status: 'DRAFT' | 'FINALIZED') {
     customerName: 'Jane Doe',
     pdfGeneratedAt: status === 'FINALIZED' ? '2026-09-22T10:00:00.000Z' : null,
     items: [{ id: 'ci-1', originalInvoiceItemId: ITEM_ID, quantity: '1.000', snapshot: null }],
+    remainingLines: REMAINING_LINES,
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${NOTE_ID}`), (route) => route.fulfill({ json: note }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${NOTE_ID}/pdf`), (route) =>
@@ -95,6 +98,13 @@ for (const lang of ['de', 'en'] as const) {
       await page.getByRole('button', { name: l.fin.columns.remainingHintLabel }).click()
       await expect(page.getByText(l.fin.columns.remainingHint).first()).toBeVisible()
       await testInfo.attach(`credit-note-rest-explained-${lang}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      // "Guthaben Kunde" is explained by its own hint on the same page.
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('customer-credit-notice')).toContainText(l.fin.customerCredit.label)
+      await page.getByRole('button', { name: l.fin.customerCredit.noteLabel }).click()
+      await expect(page.getByText(l.fin.customerCredit.note).first()).toBeVisible()
+      await testInfo.attach(`credit-note-guthaben-explained-${lang}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 }
@@ -102,30 +112,44 @@ for (const lang of ['de', 'en'] as const) {
 test('WHEN the finalized credit note is downloaded THEN the action is named PDF download and a toast confirms it (not silent)', async ({ page }, testInfo) => {
   await setup(page, 'de', 1280)
   await openNote(page, 'FINALIZED')
-  await expect(page.getByRole('button', { name: deFinance.actions.print })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Drucken' })).toHaveCount(0)
   await page.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }).click()
   await expect(page.getByText(deFinance.creditNotes.detail.toast.pdfSuccess)).toBeVisible()
   await testInfo.attach('credit-note-pdf-download-toast-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 for (const width of [1280, 375]) {
-  test(`WHEN a voided draft is listed (${width}px) THEN it carries Gutschrift-Entwurf (ungültig), a dash as number and appears once`, async ({ page }, testInfo) => {
+  test(`WHEN a draft is voided (${width}px) THEN it is listed only under Ungültig, titled Gutschrift-Entwurf (ungültig), and the draft count is 0`, async ({ page }, testInfo) => {
     await setup(page, 'de', width)
     const voided = createMockCreditNote({
       id: 'cn-void', status: 'VOID', creditNumber: null, originalInvoiceId: INVOICE_ID,
       originalInvoiceNumber: 'RE-2026-0075', customerName: 'Jane Doe', reason: 'Verworfen',
     })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/capped-count'), (route) => route.fulfill({ json: { count: 1, isCapped: false } }))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) =>
-      route.fulfill({ json: { ...createMockListResponse([voided]), meta: { nextCursor: null, hasNextPage: false } } }),
-    )
-    await page.goto('/finance/credit-notes')
+    const rows = [voided]
+    await mockCursorList(page, {
+      path: '/api/credit-notes',
+      rows,
+      filterRows: (all, params) => {
+        const status = params.get('status')
+        return status ? all.filter((row) => row.status === status) : all
+      },
+    })
     const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Verworfen' })
+    const draftChip = page.getByTestId('status-quick-filter-DRAFT')
+
+    await page.goto('/finance/credit-notes?filter_status=VOID')
     await expect(row).toHaveCount(1)
     await expect(row).toContainText('Gutschrift-Entwurf zu RE-2026-0075 · Jane Doe (ungültig)')
     await expect(row.getByText('—', { exact: true }).first()).toBeVisible()
+    await expect(draftChip).toContainText('(0)')
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-    await testInfo.attach(`credit-notes-list-voided-draft-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`credit-notes-list-void-tab-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    await draftChip.click()
+    await expect(draftChip).toHaveAttribute('aria-pressed', 'true')
+    await expect(row).toHaveCount(0)
+    await expect(draftChip).toContainText('(0)')
+    await testInfo.attach(`credit-notes-list-draft-tab-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
 
@@ -159,6 +183,5 @@ test('WHEN an invoice draft is issued THEN "Rest" shows the creditable quantity 
   await expect(row).toBeVisible()
   // Menge 2, Rest 2: the creditable quantity appears in the second numeric cell.
   await expect(row.getByRole('cell').nth(2)).toHaveText('2')
-  await expect(row.getByRole('cell').nth(2)).not.toHaveText('—')
   await testInfo.attach('invoice-issued-rest-shown-without-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
