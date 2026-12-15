@@ -43,6 +43,25 @@ export function filterAtpStocks(
   );
 }
 
+/** Bin with the most available stock (same rule as Ctrl+K); first eligible bin when nothing is available. */
+export function pickBestStockLocationName(
+  stocks: CatalogItemWithStocksAndBrand['stocks'],
+): string | null {
+  let best = stocks[0];
+  let bestAvailable: Prisma.Decimal | null = null;
+  for (const stock of stocks) {
+    const available = stock.quantity_on_hand.sub(stock.quantity_reserved);
+    if (
+      available.gt(0) &&
+      (bestAvailable === null || available.gt(bestAvailable))
+    ) {
+      best = stock;
+      bestAvailable = available;
+    }
+  }
+  return best?.location?.name || null;
+}
+
 /** List column "Standardplatz": the site-wide default, else the first warehouse default (rows are ordered). */
 function pickListDefaultLocationName(
   defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
@@ -130,7 +149,7 @@ export function transformInventoryListItem(
     status,
     quantity_available: available,
     unit: item.unit,
-    warehouse_location: eligibleStocks[0]?.location?.name || null,
+    warehouse_location: pickBestStockLocationName(eligibleStocks),
     default_location: pickListDefaultLocationName(item.defaultLocations),
     default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
