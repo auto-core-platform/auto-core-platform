@@ -3,7 +3,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { FiscalReceiptSummary, SettlementPaymentSummary } from '@/api/useInvoiceSettlement'
 import { SettlementReceiptQr } from '@/components/finance/SettlementReceiptQr'
-import { formatCurrency, formatIsoDateTimeInZone } from '@/lib/format'
+import { formatCurrency, formatIsoDateOnlyLocalized, formatIsoDateTimeInZone } from '@/lib/format'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 
@@ -44,6 +44,34 @@ function SignedReceiptDetails({
       ) : null}
       {receipt.qrCodeData ? <SettlementReceiptQr data={receipt.qrCodeData} /> : null}
     </div>
+  )
+}
+
+function PaymentDetails({ payment }: { payment: SettlementPaymentSummary }) {
+  const { t, i18n } = useTranslation('finance')
+  const method =
+    payment.method === 'CASH'
+      ? t('settlement.methodCash')
+      : payment.method === 'CARD'
+        ? t('settlement.methodCard')
+        : payment.method === 'BANK_TRANSFER'
+          ? t('settlement.methodBank')
+          : payment.method
+  const head =
+    payment.externalReceiptNumber && payment.externalReceiptDate
+      ? t('settlement.paymentDetails', {
+          method,
+          number: payment.externalReceiptNumber,
+          date: formatIsoDateOnlyLocalized(payment.externalReceiptDate, i18n.language),
+        })
+      : t('settlement.paymentDetailsNoReceipt', { method })
+  const by = payment.recordedByName
+    ? t('settlement.recordedBy', { name: payment.recordedByName })
+    : null
+  return (
+    <p className="text-sm text-foreground" data-testid="settlement-payment-details">
+      {[head, by].filter(Boolean).join(' · ')}
+    </p>
   )
 }
 
@@ -117,7 +145,8 @@ function InvoiceSettlementPanelLoaded({
         {openReceipt ? (
           <p className="text-sm text-muted-foreground">{t('settlement.openReceiptHint')}</p>
         ) : null}
-        {rksvMode === 'REQUIRED_EXTERNAL_KASSE' ? (
+        {payment ? <PaymentDetails payment={payment} /> : null}
+        {rksvMode === 'REQUIRED_EXTERNAL_KASSE' && !payment?.externalReceiptNumber ? (
           <p className="text-sm text-muted-foreground">{t('settlement.externalKasseHint')}</p>
         ) : null}
         {signedReceipt ? (

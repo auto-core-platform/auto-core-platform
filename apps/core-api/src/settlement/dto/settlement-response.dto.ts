@@ -60,6 +60,13 @@ export class SettlementPaymentSummaryDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   externalReceiptDate!: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Display name of the user who recorded the payment (GET only).',
+  })
+  recordedByName?: string | null;
+
   @ApiProperty({ type: [FiscalReceiptSummaryDto] })
   fiscalReceipts!: FiscalReceiptSummaryDto[];
 }
