@@ -30,7 +30,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
 
   const timezone = settings?.timezone ?? 'Europe/Vienna'
   const { from, to, weekStart } = computePlannerQueryRange(viewMode, anchorDate, timezone)
-  const { data: plannerData, isLoading } = useWorkshopPlanner(from, to)
+  const { data: plannerData, isLoading, isError, refetch } = useWorkshopPlanner(from, to)
 
   const plannerTimezone = plannerData?.timezone ?? timezone
   const slotMinutes = plannerData?.slotMinutes ?? 30
@@ -44,6 +44,8 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
     setAnchorDate,
     shiftAnchor,
     isLoading,
+    hasLoadError: isError && !plannerData,
+    retryLoad: () => void refetch(),
     bays,
     openings,
     holidays,

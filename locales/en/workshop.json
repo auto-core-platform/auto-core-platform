@@ -675,6 +675,7 @@
       "today": "Today",
       "jumpToDate": "Jump to date",
       "createOrder": "+ Workshop Order",
+      "loadError": "Planner could not be loaded",
       "noBaysTitle": "No bays configured",
       "noBaysDescription": "Add bays in Settings to start scheduling workshop orders.",
       "goToSettings": "Go to Settings",
