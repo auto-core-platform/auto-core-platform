@@ -38,15 +38,15 @@ describe('NovaCalculateRequestDto', () => {
   it.each(['', '  ', null, false])(
     'rejects a %s CO2 override instead of coercing it to zero',
     (co2GramsPerKm) => {
-    const dto = plainToInstance(NovaCalculateRequestDto, {
-      co2GramsPerKm,
-      netPriceEuro: 10000,
-      vehicleId: '450bda65-fc7c-4a91-b25f-3ae953083377',
-    });
+      const dto = plainToInstance(NovaCalculateRequestDto, {
+        co2GramsPerKm,
+        netPriceEuro: 10000,
+        vehicleId: '450bda65-fc7c-4a91-b25f-3ae953083377',
+      });
 
-    expect(validateSync(dto).map((error) => error.property)).toContain(
-      'co2GramsPerKm',
-    );
+      expect(validateSync(dto).map((error) => error.property)).toContain(
+        'co2GramsPerKm',
+      );
     },
   );
 
@@ -55,11 +55,11 @@ describe('NovaCalculateRequestDto', () => {
       netPriceEuro: 10000,
     });
 
-    expect(validateSync(dto).map((error) => error.property).sort()).toEqual([
-      'driveType',
-      'emissionCycle',
-      'taxableEventDate',
-    ]);
+    expect(
+      validateSync(dto)
+        .map((error) => error.property)
+        .sort(),
+    ).toEqual(['driveType', 'emissionCycle', 'taxableEventDate']);
   });
 
   it('allows vehicle mode to omit fields resolved from the vehicle', () => {
@@ -81,7 +81,9 @@ describe('NovaCalculateRequestDto', () => {
       ...override,
     });
 
-    expect(validateSync(dto).map((error) => error.property)).toContain(property);
+    expect(validateSync(dto).map((error) => error.property)).toContain(
+      property,
+    );
   });
 
   it('rejects a non-string taxableEventDate on eu_used_m1 with HTTP 400 semantics', async () => {

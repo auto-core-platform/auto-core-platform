@@ -24,8 +24,12 @@ describe('RecordPickerlContactDto note and follow-up (AUT-1813)', () => {
   });
 
   it('accepts YYYY-MM-DD and rejects other date formats', async () => {
-    expect((await check({ follow_up_on: '2026-12-15' })).errors).toHaveLength(0);
-    expect((await check({ follow_up_on: '15.12.2026' })).errors).toHaveLength(1);
+    expect((await check({ follow_up_on: '2026-12-15' })).errors).toHaveLength(
+      0,
+    );
+    expect((await check({ follow_up_on: '15.12.2026' })).errors).toHaveLength(
+      1,
+    );
     expect(
       (await check({ follow_up_on: '2026-12-15T10:00:00Z' })).errors,
     ).toHaveLength(1);
