@@ -144,4 +144,31 @@ describe('CustomerList create waits for the server (AUT-2469)', () => {
     expect(server.posts).toHaveLength(0)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
+
+  it.each(buttons)('"%s" sends one create when clicked twice while the server has not answered', async (button) => {
+    renderList()
+    await screen.findByText(deCustomers.list.empty)
+    server.postGate = deferred<Response>()
+    await fillAndSubmit(button)
+    fireEvent.click(screen.getByRole('button', { name: button }))
+    await new Promise((done) => setTimeout(done, 50))
+    expect(server.posts).toHaveLength(1)
+  })
+
+  it('shows no old failure message when the dialog is cancelled and opened again', async () => {
+    renderList()
+    await screen.findByText(deCustomers.list.empty)
+    server.postGate = deferred<Response>()
+    await fillAndSubmit(deCustomers.dialog.createCustomer)
+    await waitFor(() => expect(server.posts).toHaveLength(1))
+    server.postGate.resolve(httpResponse(500, { message: 'boom' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.cancel }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('button', { name: deCustomers.list.addCustomer }))
+
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

@@ -93,7 +93,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, onSubmitDefault, isPending, existingCustomer, failure } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, isPending, existingCustomer, failure, reset } = useCustomerDialogSubmit({
         customer,
         withOpen,
         fieldNames: Object.keys(DEFAULT_CUSTOMER),
@@ -110,6 +110,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
+        if (!newOpen) reset()
         onOpenChange?.(newOpen)
         if (!newOpen && !isEdit) {
             form.reset()
@@ -294,13 +295,13 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         />
                     </form>
                 </Form>
+                <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
+                <DialogFooter className="flex-col max-sm:gap-2 sm:flex-col sm:space-x-0">
                 {failure ? (
                     <p role="alert" className="text-sm text-destructive">
                         {failure}
                     </p>
                 ) : null}
-                <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
-                <DialogFooter className="flex-col max-sm:gap-2 sm:flex-col sm:space-x-0">
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <CustomerDialogActions
                             isEdit={isEdit}

@@ -76,7 +76,14 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
         }
     }
 
+    /** Forgets the last refusal, so a reopened dialog starts clean. */
+    const reset = () => {
+        setFailure(null)
+        setExistingCustomer(null)
+    }
+
     return {
+        reset,
         onSubmit: submitWith('create'),
         onSubmitDefault: withOpen && !customer ? submitWith('open') : submitWith('create'),
         existingCustomer,

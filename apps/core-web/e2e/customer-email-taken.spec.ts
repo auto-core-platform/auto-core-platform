@@ -82,6 +82,7 @@ async function submitPetra(page: Page) {
 
 for (const viewport of [
   { width: 375, height: 812 },
+  { width: 1280, height: 800 },
 ]) {
   test.describe(`Customer email taken at ${viewport.width}px (AUT-1238)`, () => {
     test.use({ viewport });
@@ -113,7 +114,7 @@ for (const viewport of [
     test('WHEN the email is invalid or the phone too short THEN both buttons show inline errors, keep the inputs and send nothing (AUT-2469)', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       let posts = 0;
-      await mockCustomers(page, EMAIL_TAKEN);
+      await mockCustomers(page, { status: 201, body: { id: 'cust-new', type: 'PRIVATE', first_name: 'Max', last_name: 'Muster' } });
       await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
         if (route.request().method() === 'POST') posts += 1;
         await route.fallback();
@@ -140,6 +141,17 @@ for (const viewport of [
       expect(posts).toBe(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-invalid-email-phone-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      // Fixing both fields and submitting again creates the customer once and closes the dialog.
+      await email.fill('max.muster@example.at');
+      await page.getByLabel(DE_CUSTOMERS.dialog.phone).fill('+43 660 1234567');
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(posts).toBe(1);
+      await testInfo.attach(`customer-fixed-and-created-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
@@ -172,7 +184,7 @@ for (const viewport of [
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
 
       const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('alert')).toBeVisible();
+      await expect(dialog.getByRole('alert')).toBeInViewport();
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
       await expect(page.getByText('Petra Pendler')).toHaveCount(0);
       await testInfo.attach(`customer-create-500-de-${viewport.width}`, {
