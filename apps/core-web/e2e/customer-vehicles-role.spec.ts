@@ -16,9 +16,13 @@ async function openVehiclesTabAs(page: Page, role: 'ACCOUNTING' | 'SALES') {
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
   }
-  for (const path of [`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, '/api/finance/receivables/summary']) {
+  const emptySummaries: Array<[string, object]> = [
+    [`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, { count: 0 }],
+    ['/api/finance/receivables/summary', { invoiceCount: 0 }],
+  ];
+  for (const [path, body] of emptySummaries) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
     );
   }
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
@@ -60,6 +64,10 @@ test.describe('Customer vehicle rows by role (AUT-2363)', () => {
       await expect(page.getByRole('button', { name: OPEN_VEHICLE })).toHaveCount(0);
       await expect(page.getByRole('link', { name: OPEN_VEHICLE })).toHaveCount(0);
       expect(errors).toEqual([]);
+      const list = size.width === 375 ? page.getByTestId('customer-vehicles-mobile-list') : page.getByRole('table');
+      await expect(list).toBeVisible();
+      await expect(list).toContainText('Audi A3');
+      await list.scrollIntoViewIfNeeded();
       await testInfo.attach(`customer-vehicles-accounting-plain-de-${label}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
