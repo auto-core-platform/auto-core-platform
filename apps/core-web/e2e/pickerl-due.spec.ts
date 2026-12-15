@@ -244,8 +244,10 @@ test.describe('Pickerl due list and dashboard widgets', () => {
       const link = reason.getByRole('link', { name: DE_VEHICLES.recordPickerlDialog.firstRegistrationLink })
       await expect(link).toHaveAttribute('href', '/vehicles/v-pknone')
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await reason.scrollIntoViewIfNeeded()
+      // Centre the card so the fixed bottom nav on phones does not cover it; the trial click fails if anything still does.
+      await reason.evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await expect(reason).toBeVisible()
+      await link.click({ trial: true })
       const reasonBox = (await reason.boundingBox())!
       expect(reasonBox.x).toBeGreaterThanOrEqual(0)
       expect(reasonBox.x + reasonBox.width).toBeLessThanOrEqual(viewport.width)
