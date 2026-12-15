@@ -276,6 +276,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
     await expect(page.getByLabel('Betrag (€)')).toHaveValue('117,00')
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
+    await page.getByLabel('Betrag (€)').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -289,6 +290,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
     let returnBody: Record<string, unknown> | undefined
     await setupReturnRoutes(page, costPreview, (body) => {
       returnBody = body
@@ -297,7 +299,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     const amount = page.getByLabel('Betrag (€)')
     await amount.fill('1.2.50')
     await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toBeVisible()
-    await amount.scrollIntoViewIfNeeded()
+    await page.locator('#return-cost-amount-error').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-amount-invalid-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -307,10 +309,12 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect.poll(() => returnBody?.feeCents).toBe(125000)
+    expect(problems).toEqual([])
   })
 
   test('AUT-2352: a return km below the hand-over reading shows 15.000 at the km field (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
     await setupReturnRoutes(page, costPreview, () => ({
       status: 400,
       body: { statusCode: 400, code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } },
@@ -324,6 +328,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(problems).toEqual([])
   })
 
   test('AUT-2018: return names the next reservation and the preparation step (de, 375px)', async ({ page }, testInfo) => {
@@ -766,7 +771,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
-    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveValue('39,00')
+    await page.getByRole('textbox', { name: 'Tagessatz' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-sales-write-actions-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',

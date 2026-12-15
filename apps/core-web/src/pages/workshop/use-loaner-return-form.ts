@@ -10,13 +10,18 @@ import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-retur
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
   const { t } = useTranslation('workshop')
-  const [odometer, setOdometer] = useState('')
+  const [odometer, setOdometerValue] = useState('')
   const [fuel, setFuel] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
   const [damageNotes, setDamageNotes] = useState('')
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
+
+  function setOdometer(value: string) {
+    setServerOdometerError(null)
+    setOdometerValue(value)
+  }
 
   useEffect(() => {
     setCostForm(preview ? initialReturnCostForm(preview) : null)
@@ -38,7 +43,8 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     if (hasLoanerProtocolErrors(fieldErrors)) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
     if (check !== 'ok') {
-      toast.error(t(`loaner.toast.cost.${check}`))
+      // The malformed amount is already flagged inline at the field.
+      if (check !== 'amountInvalid') toast.error(t(`loaner.toast.cost.${check}`))
       return false
     }
     return true
