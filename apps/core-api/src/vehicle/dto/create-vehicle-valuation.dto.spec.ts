@@ -43,10 +43,7 @@ describe('CreateVehicleValuationDto validation', () => {
       },
       { type: 'body', metatype: CreateVehicleValuationDto },
     );
-    expect(dto).toMatchObject({
-      valuationType: 'MARKET_VALUE',
-      currency: 'EUR',
-    });
+    expect(dto).toMatchObject({ valuationType: 'MARKET_VALUE', currency: 'EUR' });
   });
 
   it('rejects a non-ISO requestedAsOf shape at the pipe', async () => {
