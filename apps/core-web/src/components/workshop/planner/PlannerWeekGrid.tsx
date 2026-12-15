@@ -6,7 +6,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import {
   getEffectiveHours,
   buildDayWindow,
-  isBookingInHoursConflict,
+  bookingHoursConflict,
   type EffectiveHours,
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
@@ -146,7 +146,7 @@ function WeekDayCell({
         <PlannerBookingBlock
           key={booking.orderId}
           booking={booking}
-          isConflict={isBookingInHoursConflict(booking, hours, timezone, date, now)}
+          conflict={bookingHoursConflict(booking, hours, timezone, date, now)}
           timezone={timezone}
           week={{ date, timezone }}
         />

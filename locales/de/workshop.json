@@ -660,6 +660,8 @@
       "awayRegion": "Abwesenheiten",
       "dayOf": "Tag {{index}}/{{count}}",
       "conflict": "Außerhalb der Zeiten",
+      "conflictClosed": "Geschlossen",
+      "conflictHoliday": "Feiertag: {{name}}",
       "overdueSince": "Überfällig seit {{date}}",
       "customerNotInformed": "Nicht informiert",
       "customerNotInformedTitle": "Kunde noch nicht informiert",
