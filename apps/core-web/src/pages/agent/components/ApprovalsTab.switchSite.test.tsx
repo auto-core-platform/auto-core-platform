@@ -28,11 +28,11 @@ describe('SwitchSiteButton (AUT-2324)', () => {
     expect(mutate).toHaveBeenCalledWith('site-graz', expect.any(Object))
   })
 
-  it('WHEN the site is not authorized or sites are still loading THEN no button shows', () => {
-    setup([{ id: 'site-wien' }])
-    expect(screen.queryByTestId('switch-site-btn-p1')).not.toBeInTheDocument()
-    cleanup()
-    setup(undefined)
+  it.each([
+    ['the site is not authorized', [{ id: 'site-wien' }]],
+    ['sites are still loading', undefined],
+  ])('WHEN %s THEN no button shows', (_label, sites) => {
+    setup(sites)
     expect(screen.queryByTestId('switch-site-btn-p1')).not.toBeInTheDocument()
   })
 
