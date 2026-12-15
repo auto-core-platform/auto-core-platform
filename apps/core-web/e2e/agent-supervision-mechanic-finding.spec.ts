@@ -13,9 +13,9 @@ const PNG = Buffer.from(
   'base64',
 )
 const text = DE_AGENT.approvals.finding
+/** Element screenshot of the whole card: independent of scroll position and the fixed bottom navigation. */
 const attachCard = async (page: Page, testInfo: TestInfo, name: string) => {
-  await page.getByTestId('finding-evidence-finding-prop').scrollIntoViewIfNeeded()
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach(name, { body: await page.getByTestId('proposal-card-finding-prop').screenshot(), contentType: 'image/png' })
 }
 
 const finding = () => ({
