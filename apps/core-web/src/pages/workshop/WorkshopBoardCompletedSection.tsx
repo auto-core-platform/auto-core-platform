@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { BoardCompletedOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
 import { formatBoardCompletedAt } from './workshop-board-schedule'
 
@@ -52,9 +52,7 @@ export function WorkshopBoardCompletedSection({
                 {order.vehicle.plate ?? formatVehicleLabel(order.vehicle)}
               </p>
               <p className="text-xs text-muted-foreground break-words">
-                {order.vehicle.plate ? `${formatVehicleLabel(order.vehicle)} · ` : ''}
-                {order.orderNumber}
-                {name ? ` · ${name}` : ''}
+                {joinLabelParts([order.vehicle.plate ? formatVehicleLabel(order.vehicle) : '', order.orderNumber, name])}
               </p>
               {readyLabel && <p className="text-xs text-foreground mt-1">{readyLabel}</p>}
               <Link

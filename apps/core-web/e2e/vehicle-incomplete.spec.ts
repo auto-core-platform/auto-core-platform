@@ -103,6 +103,8 @@ test.describe('Incomplete vehicle from a booking request (AUT-1882)', () => {
       await expect(link).toHaveAttribute('href', '/vehicles/veh-incomplete')
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expect(notice.locator('xpath=preceding-sibling::div[1]')).not.toContainText('0')
+      // AUT-2333: no empty vehicle label between two separators in the order header.
+      await expect(page.getByText('Max Muster · W-1882QA', { exact: true })).toBeVisible()
       await expectNoPageScroll(page)
       await page.waitForLoadState('networkidle')
       expect(errors).toEqual([])
