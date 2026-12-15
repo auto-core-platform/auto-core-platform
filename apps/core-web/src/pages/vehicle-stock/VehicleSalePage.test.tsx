@@ -1193,10 +1193,10 @@ describe('VehicleSalePage missing first registration', () => {
     )
   }
 
-  it('shows no red error and no registration field while the shortening is unchecked', () => {
+  it('shows no help line and no registration field while the shortening is unchecked', () => {
     renderSalePage()
 
-    expect(screen.getByText(hint)).not.toHaveClass('text-destructive')
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(deVehicleStock.sale.warranty.firstRegistrationLabel)).not.toBeInTheDocument()
   })
 

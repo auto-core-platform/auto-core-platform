@@ -125,3 +125,22 @@ test.describe('Stock detail value formats (AUT-1698)', () => {
     expect(errors).toEqual([])
   })
 })
+
+for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 }]) {
+  test.describe(`Stock detail compact texts (AUT-2448) ${viewport.width}`, () => {
+    test.use({ viewport })
+
+    test('WHEN the detail has empty fields and a price THEN no repeated edit hint shows and Verkaufspreis shows the full price', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockApi(page, { listing: 'price' })
+      await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+      await expect(page.getByTestId('stock-figure-price')).toContainText(/24\.990/)
+      await expect(page.getByTestId('stock-figure-price')).not.toContainText('…')
+      await expect(page.getByText('Zum Bearbeiten klicken')).toHaveCount(0)
+      if (viewport.width === 375) await expectNoPageScroll(page)
+      await shot(page, testInfo, `stock-detail-no-edit-hint-price-de-${viewport.width}`)
+      expect(errors).toEqual([])
+    })
+  })
+}
