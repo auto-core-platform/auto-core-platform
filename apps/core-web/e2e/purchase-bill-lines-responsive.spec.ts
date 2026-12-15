@@ -45,32 +45,36 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
 const hiddenWidth = (page: Page) =>
   page.getByRole('region', { name: 'Scrollbare Tabelle' }).evaluate((node) => node.scrollWidth - node.clientWidth)
 
-for (const viewport of [
-  { width: 390, height: 844 },
-  { width: 768, height: 1024 },
-]) {
-  test.describe(`Eingangsrechnung Positionen (AUT-2343) at ${viewport.width}px`, () => {
-    test.use({ viewport })
+/** Every value of the line is visible inside the screen and nothing hides in the table's scroll region. */
+async function expectCardWithoutSideScroll(page: Page, testInfo: TestInfo, width: number) {
+  const errors = trackErrors(page)
+  await openBill(page)
 
-    test('WHEN the posted bill opens THEN all values of a line are visible without sideways scrolling', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await openBill(page)
-
-      const line = page.getByRole('row').filter({ hasText: 'Bremsbeläge vorne' })
-      for (const text of ['12', '53,00', '20', '636,00', '763,20', 'PO-2026-0004']) {
-        await expect(line).toContainText(text)
-      }
-      for (const label of ['Stückpreis', 'USt', 'Netto', 'Brutto']) {
-        await expect(line.locator(`[data-label^="${label}"]`)).toBeVisible()
-      }
-      expect(await hiddenWidth(page)).toBeLessThanOrEqual(0)
-      const box = (await line.locator('td').last().boundingBox())!
-      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bill-lines-cards-de-${viewport.width}`, page)
-    })
-  })
+  const line = page.getByRole('row').filter({ hasText: 'Bremsbeläge vorne' })
+  for (const text of ['12', '53,00', '20', '636,00', '763,20', 'PO-2026-0004']) {
+    await expect(line).toContainText(text)
+  }
+  for (const label of ['Stückpreis', 'USt', 'Netto', 'Brutto']) {
+    await expect(line.locator(`[data-label^="${label}"]`)).toBeVisible()
+  }
+  expect(await hiddenWidth(page)).toBeLessThanOrEqual(0)
+  const box = (await line.locator('td').last().boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(width)
+  expect(errors).toEqual([])
+  await attach(testInfo, `purchase-bill-lines-cards-de-${width}`, page)
 }
+
+test.describe('Eingangsrechnung Positionen (AUT-2343) on phone and tablet', () => {
+  test('WHEN the posted bill opens at 390px THEN all values of a line are visible without sideways scrolling', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expectCardWithoutSideScroll(page, testInfo, 390)
+  })
+
+  test('WHEN the posted bill opens at 768px THEN no column is cut off', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await expectCardWithoutSideScroll(page, testInfo, 768)
+  })
+})
 
 test.describe('Eingangsrechnung Positionen (AUT-2343) at 1280px', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
