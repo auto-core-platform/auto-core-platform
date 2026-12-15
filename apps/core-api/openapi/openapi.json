@@ -29147,6 +29147,37 @@
         ]
       }
     },
+    "/api/dashboard-widgets/defaults": {
+      "post": {
+        "operationId": "DashboardWidgetsController_offerDefaults",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferDashboardWidgetDefaultsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDashboardWidgetDefaultsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/dashboard-widgets/swap": {
       "post": {
         "operationId": "DashboardWidgetsController_swap",
@@ -70477,10 +70508,15 @@
             "items": {
               "$ref": "#/components/schemas/DashboardWidgetDto"
             }
+          },
+          "defaultsOffered": {
+            "type": "boolean",
+            "description": "True once the role templates were offered to this user in this tenant (on any device)."
           }
         },
         "required": [
-          "data"
+          "data",
+          "defaultsOffered"
         ]
       },
       "ImportDashboardWidgetItemDto": {
@@ -70564,6 +70600,34 @@
         "required": [
           "imported",
           "skipped"
+        ]
+      },
+      "OfferDashboardWidgetDefaultsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "description": "Role templates in display order; an empty list only records the offer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDashboardWidgetItemDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
+        ]
+      },
+      "OfferDashboardWidgetDefaultsResponseDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "number",
+            "description": "Templates created now; 0 when they were offered before."
+          }
+        },
+        "required": [
+          "created"
         ]
       },
       "CreateDashboardWidgetDto": {
