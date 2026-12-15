@@ -46,7 +46,6 @@ const apiMocks = vi.hoisted(() => ({
   useTeamLeave: vi.fn(),
   useCancelLeave: vi.fn(),
   useEmployees: vi.fn(),
-  useEmployeeWorkSchedule: vi.fn(),
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
@@ -55,7 +54,6 @@ vi.mock('@/api/hr', () => ({
   useMyLeave: apiMocks.useMyLeave,
   useTeamLeave: apiMocks.useTeamLeave,
   useCancelLeave: apiMocks.useCancelLeave,
-  useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
 }))
 vi.mock('@/components/hr/LeavePendingRequests', () => ({
   LeavePendingSection: () => <div data-testid='leave-pending-section' />,
@@ -136,7 +134,7 @@ const booking = {
 }
 
 function setupPage(
-  role: 'OWNER' | 'ADMIN' | 'SALES' = 'OWNER',
+  role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'OWNER',
   bookings: typeof booking[] = [booking],
 ) {
   const cancelLeave = vi.fn()
@@ -145,6 +143,7 @@ function setupPage(
     data: {
       employee: { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' },
       remainingLeaveMinutes: HR_TEST_REMAINING_AFTER_WEEK_MINUTES,
+      averageWorkdayMinutes: 515,
       timezone: 'Europe/Vienna',
     },
     isLoading: false,
@@ -163,28 +162,6 @@ function setupPage(
     data: {
       data: [{ id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR', remainingLeaveMinutes: 2160, leaveBalanceYear: 2026 }],
     },
-  })
-  apiMocks.useEmployeeWorkSchedule.mockReturnValue({
-    isSuccess: true,
-    data: {
-      current: {
-        id: 'schedule-1',
-        effectiveFrom: '2024-03-01',
-        createdAt: '2024-03-01T00:00:00.000Z',
-        updatedAt: '2024-03-01T00:00:00.000Z',
-        days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
-          id: `day-${weekday}`,
-          weekday,
-          isWorking: weekday <= 5,
-          startTime: weekday <= 5 ? '08:00' : null,
-          endTime: weekday <= 5 ? '16:35' : null,
-          breakMinutes: 0,
-        })),
-      },
-      history: [],
-    },
-    isLoading: false,
-    error: null,
   })
   apiMocks.useCancelLeave.mockReturnValue({ mutate: cancelLeave, isPending: false })
 
@@ -243,9 +220,9 @@ describe('HrLeavePage', () => {
     }))
   })
 
-  it('shows no remaining chip until the work schedule is known, so the days do not change afterwards', () => {
+  it('shows no remaining chip until the profile is known, so the days do not change afterwards', () => {
     setupPage('SALES')
-    apiMocks.useEmployeeWorkSchedule.mockReturnValue({ data: undefined, isLoading: true })
+    apiMocks.useHrMe.mockReturnValue({ data: undefined, isLoading: true, error: null })
 
     render(
       <MemoryRouter>
@@ -257,7 +234,7 @@ describe('HrLeavePage', () => {
     expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
   })
 
-  it('says "Tag" for exactly one day and shows minutes when the schedule could not be loaded', () => {
+  it('says "Tag" for exactly one day and shows minutes when /hr/me reports no workday length', () => {
     setupPage('SALES')
     apiMocks.useMyLeave.mockReturnValue({ data: { year: 2026, allowanceMinutes: 515, carryoverMinutes: 0, remainingMinutes: 515, bookings: [] } })
     const { unmount } = render(
@@ -268,7 +245,11 @@ describe('HrLeavePage', () => {
     expect(screen.getByText(deHr.leave.remaining_one.replace('{{year}}', '2026').replace('{{days}}', '1'))).toBeInTheDocument()
     unmount()
 
-    apiMocks.useEmployeeWorkSchedule.mockReturnValue({ data: undefined, isLoading: false, isSuccess: false, isError: true })
+    apiMocks.useHrMe.mockReturnValue({
+      data: { employee: { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' }, remainingLeaveMinutes: 515, averageWorkdayMinutes: 0, timezone: 'Europe/Vienna' },
+      isLoading: false,
+      error: null,
+    })
     render(
       <MemoryRouter>
         <HrLeavePage />
@@ -407,5 +388,27 @@ describe('HrLeavePage', () => {
       'data-remaining',
       '[["employee-1",{"minutes":2160,"year":2026}]]',
     )
+  })
+
+  it('AUT-2388: ACCOUNTING loads neither the employee list nor a work schedule, yet still sees own rest', () => {
+    setupPage('ACCOUNTING')
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
+    expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
+    expect(screen.getByText(/^Rest 2026:/)).toBeInTheDocument()
+  })
+
+  it('AUT-2388: OWNER (employee.read) still loads the employee list', () => {
+    setupPage('OWNER')
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
   })
 })

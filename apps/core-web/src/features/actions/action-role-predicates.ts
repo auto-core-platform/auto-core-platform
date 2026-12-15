@@ -249,6 +249,11 @@ export function canViewTeamLeave(access: Access | null | undefined): boolean {
   return can(access, 'hr.schedule.read')
 }
 
+/** The employee list endpoint (GET /employees) needs `employee.read`; other roles must not call it. */
+export function canReadEmployees(access: Access | null | undefined): boolean {
+  return can(access, 'employee.read')
+}
+
 /** Any signed-in member with an employee record can book leave. */
 export function canBookLeave(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
