@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
+import { escapeLike } from '../common/utils/like-escape.util.js';
+import { foldSearchText } from '../search/phonetic.js';
 import { normalizePhone } from './customer-phone.util.js';
 
 const MIN_PHONE_DIGITS = 4;
@@ -14,18 +16,26 @@ function textContains(value: string): Prisma.StringFilter {
   return { contains: value, mode: 'insensitive' };
 }
 
-/** Every word must appear in first name, last name, company or email ("Max Mustermann" in either order). */
+/**
+ * Every word must appear in the name as typed (case-insensitive), in the folded name (`search_key`: ß→ss, umlauts and
+ * accents removed on both sides, trigram indexed) or in the email ("Max Mustermann" in either order;
+ * "Groessmann" finds "Größmann"; a spelling typed exactly as stored always matches).
+ */
 export function nameWhere(search: string): Prisma.CustomerWhereInput {
   const terms = splitSearchTerms(search);
   return {
-    AND: terms.map((term) => ({
-      OR: [
-        { first_name: textContains(term) },
-        { last_name: textContains(term) },
-        { company_name: textContains(term) },
-        { email: textContains(term) },
-      ],
-    })),
+    AND: terms.map((term) => {
+      const folded = foldSearchText(term);
+      return {
+        OR: [
+          { first_name: textContains(term) },
+          { last_name: textContains(term) },
+          { company_name: textContains(term) },
+          ...(folded ? [{ search_key: { contains: escapeLike(folded) } }] : []),
+          { email: textContains(term) },
+        ],
+      };
+    }),
   };
 }
 

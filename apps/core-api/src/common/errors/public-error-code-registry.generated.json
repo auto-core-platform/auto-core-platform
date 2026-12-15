@@ -1832,6 +1832,10 @@
         "itemId"
       ]
     },
+    "INVENTORY_MUTATION_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -2823,6 +2827,22 @@
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
       "public": true,
       "params": []
     },

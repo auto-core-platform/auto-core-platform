@@ -1608,7 +1608,7 @@ describe('Global search (e2e)', () => {
       }
     });
 
-    it('matches ä/ö case-insensitively and documents that ß does not fold to ss', async () => {
+    it('matches ä/ö case-insensitively and folds ß to ss (AUT-1250)', async () => {
       const oeGroups = await groupsFor(adminToken, 'ÖSTERREICH', {
         types: 'customer',
       });
@@ -1631,7 +1631,9 @@ describe('Global search (e2e)', () => {
       const foldedSharpS = await groupsFor(adminToken, `strasse${SUFFIX}`, {
         types: 'customer',
       });
-      expect(foldedSharpS[0].results).toEqual([]);
+      expect(foldedSharpS[0].results.map((r) => r.id)).toContain(
+        umlautIds.customer,
+      );
     });
   });
 

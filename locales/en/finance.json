@@ -736,7 +736,7 @@
       "toast": {
         "uploaded": "Document attached",
         "uploadFailed": "Document could not be uploaded",
-        "invalidType": "PDF, JPG or PNG only",
+        "invalidType": "PDF, JPG or PNG only, up to 10 MB",
         "tooLarge": "File is larger than 10 MB"
       }
     },

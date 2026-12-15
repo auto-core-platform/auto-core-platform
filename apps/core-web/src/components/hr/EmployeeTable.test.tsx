@@ -53,6 +53,7 @@ const employeeFixture: Employee = {
   carryoverMinutes: HR_TEST_CARRYOVER_3_MINUTES,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: HR_TEST_REMAINING_22_MINUTES,
+  entitledLeaveMinutes: HR_TEST_ANNUAL_LEAVE_MINUTES,
   averageWorkdayMinutes: HR_TEST_AVG_WORKDAY_MINUTES,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',

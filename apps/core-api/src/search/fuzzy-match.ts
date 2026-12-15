@@ -1,3 +1,4 @@
+import { phoneticSearchCodes } from './phonetic.js';
 import type { ParsedSearchQuery } from './search.types.js';
 import type { ScoredRow } from './search-ranking.js';
 
@@ -21,6 +22,8 @@ const MAX_FRAGMENTS = 6;
 export const FUZZY_CANDIDATE_LIMIT = 100;
 /** Fuzzy scores stay below the contains tier (0.5), so exact and prefix hits always rank first. */
 const FUZZY_SCORE_CEILING = 0.4;
+/** Phonetic hits rank behind every trigram hit (their lowest score is threshold 0.4 × ceiling 0.4 = 0.16). */
+const PHONETIC_SCORE = 0.1;
 
 export function fuzzyThreshold(
   env: string | undefined = process.env.SEARCH_FUZZY_THRESHOLD,
@@ -174,6 +177,10 @@ export interface FuzzyOptions<T extends { id: string }> {
   /** 0..1; rows below the threshold are dropped. */
   similarity: (row: T) => number;
   threshold?: number;
+  /** Kölner Phonetik codes of the search words (AUT-1250); empty means no phonetic lookup. */
+  phoneticCodes?: string[];
+  /** Tenant-scoped query: rows whose stored `phonetic_codes` contain every code (at most `take`). */
+  fetchPhonetic?: (codes: string[], take: number) => Promise<T[]>;
 }
 
 /**
@@ -187,32 +194,53 @@ export async function appendFuzzyMatches<T extends { id: string }>({
   fetchCandidates,
   similarity,
   threshold = fuzzyThreshold(),
+  phoneticCodes = [],
+  fetchPhonetic,
 }: FuzzyOptions<T>): Promise<ScoredRow<T>[]> {
-  if (exact.length >= FUZZY_FEW_EXACT || anchors.length === 0) return exact;
+  if (exact.length >= FUZZY_FEW_EXACT) return exact;
   const seen = new Set(exact.map(({ row }) => row.id));
-  const candidates = await fetchCandidates(anchors, FUZZY_CANDIDATE_LIMIT);
-  const similar = candidates
-    .filter((row) => !seen.has(row.id))
-    .map((row) => ({ row, value: similarity(row) }))
-    .filter(({ value }) => value >= threshold)
-    .sort((a, b) => b.value - a.value)
-    .slice(0, limit)
-    .map(({ row, value }) => ({
-      row,
-      score: value * FUZZY_SCORE_CEILING,
-      fuzzy: true,
-    }));
-  return [...exact, ...similar];
+  const similar =
+    anchors.length === 0
+      ? []
+      : (await fetchCandidates(anchors, FUZZY_CANDIDATE_LIMIT))
+          .filter((row) => !seen.has(row.id))
+          .map((row) => ({ row, value: similarity(row) }))
+          .filter(({ value }) => value >= threshold)
+          .sort((a, b) => b.value - a.value)
+          .slice(0, limit)
+          .map(({ row, value }) => ({
+            row,
+            score: value * FUZZY_SCORE_CEILING,
+            fuzzy: true,
+          }));
+  const phonetic =
+    fetchPhonetic && phoneticCodes.length > 0
+      ? (await fetchPhonetic(phoneticCodes, limit + similar.length))
+          .filter((row) => !seen.has(row.id))
+          .map((row) => ({ row, score: PHONETIC_SCORE, fuzzy: true }))
+      : [];
+  const known = new Set(similar.map(({ row }) => row.id));
+  return [
+    ...exact,
+    ...similar,
+    ...phonetic.filter(({ row }) => !known.has(row.id)).slice(0, limit),
+  ];
 }
 
 /** Name-like input: anchors of the longest term, and the similarity of all terms against the row's text fields. */
 export function nameFuzzy<T>(
   query: ParsedSearchQuery,
   fields: (row: T) => (string | null | undefined)[],
-): { anchors: string[][]; similarity: (row: T) => number } {
+): {
+  anchors: string[][];
+  similarity: (row: T) => number;
+  phoneticCodes: string[];
+} {
   const longest = [...query.terms].sort((a, b) => b.length - a.length)[0];
   return {
     anchors: isFuzzyEligible(query) ? candidateAnchors(longest) : [],
+    phoneticCodes:
+      query.kind === 'name' ? phoneticSearchCodes(query.terms) : [],
     similarity: (row) => fuzzySimilarity(query.terms, fields(row)),
   };
 }

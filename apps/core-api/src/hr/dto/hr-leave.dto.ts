@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EmployeeRole, LeaveRequestStatus, LeaveType } from '@prisma/client';
+import {
+  EmployeeRole,
+  LeaveDayPart,
+  LeaveRequestStatus,
+  LeaveType,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -33,6 +38,15 @@ export class CreateMyLeaveDto {
   })
   @IsDateString({ strict: true })
   endOn!: string;
+
+  @ApiPropertyOptional({
+    enum: LeaveDayPart,
+    description:
+      'Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.',
+  })
+  @IsOptional()
+  @IsEnum(LeaveDayPart)
+  dayPart?: LeaveDayPart;
 
   @ApiPropertyOptional({
     type: String,
@@ -180,6 +194,15 @@ export class QueryLeavePreviewDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-12-31' })
   @IsDateString({ strict: true })
   endOn!: string;
+
+  @ApiPropertyOptional({
+    enum: LeaveDayPart,
+    description:
+      'Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.',
+  })
+  @IsOptional()
+  @IsEnum(LeaveDayPart)
+  dayPart?: LeaveDayPart;
 }
 
 export class LeavePreviewPartDto {
@@ -299,6 +322,12 @@ export class LeaveRequestResponseDto {
       'Working minutes covered by the absence; deducted from the balance only for VACATION',
   })
   minutesCharged!: number;
+
+  @ApiProperty({
+    enum: LeaveDayPart,
+    description: 'FULL, or MORNING/AFTERNOON for a half-day booking',
+  })
+  dayPart!: LeaveDayPart;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   note!: string | null;

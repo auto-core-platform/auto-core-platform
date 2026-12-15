@@ -884,7 +884,6 @@
     "stock.count",
     "stock.count.read",
     "stock.history.read",
-    "stock.item.create",
     "stock.location.manage",
     "stock.location.read",
     "stock.move",

@@ -43,9 +43,9 @@ describe('purchase invoice document helpers (AUT-1538)', () => {
   });
 
   it('keeps only a safe base name', () => {
-    expect(sanitizePurchaseDocumentFilename('..\\x/Rechnung "1".pdf', 'pdf')).toBe(
-      'Rechnung 1.pdf',
-    );
+    expect(
+      sanitizePurchaseDocumentFilename('..\\x/Rechnung "1".pdf', 'pdf'),
+    ).toBe('Rechnung 1.pdf');
     expect(sanitizePurchaseDocumentFilename(undefined, 'png')).toBe(
       'document.png',
     );

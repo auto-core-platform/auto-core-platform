@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, FileUp, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { useUploadPurchaseInvoiceDocument, usePurchaseInvoiceDocumentBlob } from '@/api/purchase-invoice-document'
 import type { PurchaseInvoice } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -46,17 +47,27 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
     const { t } = useTranslation('finance')
     const upload = useUploadPurchaseInvoiceDocument(invoiceId)
     const [dragging, setDragging] = useState(false)
+    // The reason stays on the card; a toast alone disappears before it is read.
+    const [reason, setReason] = useState<string | null>(null)
 
     const send = (file: File | undefined) => {
         if (!file) return
         const problem = validatePurchaseDocumentFile({ type: file.type, size: file.size, name: file.name })
         if (problem) {
-            toast.error(problem === 'tooLarge' ? t('purchaseBills.document.toast.tooLarge') : t('purchaseBills.document.toast.invalidType'))
+            const text = problem === 'tooLarge' ? t('purchaseBills.document.toast.tooLarge') : t('purchaseBills.document.toast.invalidType')
+            setReason(text)
+            toast.error(text)
             return
         }
+        setReason(null)
         upload.mutate(file, {
             onSuccess: () => toast.success(t('purchaseBills.document.toast.uploaded')),
-            onError: () => toast.error(t('purchaseBills.document.toast.uploadFailed')),
+            onError: (error) => {
+                const generic = t('purchaseBills.document.toast.uploadFailed')
+                const text = getErrorCode(error)?.startsWith('PURCHASE_DOCUMENT_') ? getErrorMessage(error, generic) : generic
+                setReason(text)
+                toast.error(text)
+            },
         })
     }
     const onDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -98,6 +109,11 @@ function DocumentDropzone({ hasDocument, invoiceId }: { hasDocument: boolean; in
                     />
                 </label>
             </Button>
+            {reason && (
+                <p role="alert" className="text-sm text-destructive">
+                    {reason}
+                </p>
+            )}
         </div>
     )
 }

@@ -660,6 +660,8 @@
       "awayRegion": "Absences",
       "dayOf": "Day {{index}}/{{count}}",
       "conflict": "Outside hours",
+      "conflictClosed": "Closed",
+      "conflictHoliday": "Holiday: {{name}}",
       "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",

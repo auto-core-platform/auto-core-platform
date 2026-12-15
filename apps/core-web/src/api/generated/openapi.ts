@@ -18711,6 +18711,11 @@ export interface components {
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
             /**
+             * @description Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.
+             * @example 3850
+             */
+            entitledLeaveMinutes: number;
+            /**
              * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
              * @example 480
              */
@@ -18951,6 +18956,11 @@ export interface components {
              * @example 2850
              */
             minutesCharged: number;
+            /**
+             * @description FULL, or MORNING/AFTERNOON for a half-day booking
+             * @enum {string}
+             */
+            dayPart: "FULL" | "MORNING" | "AFTERNOON";
             note?: string | null;
             cancelReason?: string | null;
             rejectReason?: string | null;
@@ -18992,6 +19002,11 @@ export interface components {
              * @example 2026-09-05
              */
             endOn: string;
+            /**
+             * @description Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.
+             * @enum {string}
+             */
+            dayPart?: "FULL" | "MORNING" | "AFTERNOON";
             /** @example Summer vacation */
             note?: string;
         };
@@ -19008,6 +19023,11 @@ export interface components {
              * @example 2026-09-05
              */
             endOn: string;
+            /**
+             * @description Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.
+             * @enum {string}
+             */
+            dayPart?: "FULL" | "MORNING" | "AFTERNOON";
             /** @example Summer vacation */
             note?: string;
             /**
@@ -36032,6 +36052,8 @@ export interface operations {
     HrController_previewLeave: {
         parameters: {
             query: {
+                /** @description Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL. */
+                dayPart?: "FULL" | "MORNING" | "AFTERNOON";
                 /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
                 employeeId?: string;
                 endOn: string;

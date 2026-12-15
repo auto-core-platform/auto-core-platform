@@ -3,6 +3,7 @@ import financeDe from '../../../locales/de/finance.json' with { type: 'json' }
 import customersDe from '../../../locales/de/customers.json' with { type: 'json' }
 import vehicleStockDe from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+import navDe from '../../../locales/de/nav.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 
 export const DE_FULLSTACK_SALES = {
@@ -38,6 +39,13 @@ export const DE_FULLSTACK_FINANCE = {
 export const DE_FULLSTACK_CUSTOMERS = {
   selectCustomer: customersDe.search.selectPlaceholder,
   searchPlaceholder: customersDe.search.searchPlaceholder,
+  listTitle: customersDe.list.title,
+  listSearchPlaceholder: customersDe.list.searchPlaceholder,
+} as const
+
+export const DE_FULLSTACK_GLOBAL_SEARCH = {
+  placeholder: navDe.globalSearch.placeholder,
+  didYouMean: navDe.globalSearch.didYouMean,
 } as const
 
 export const DE_FULLSTACK_VEHICLE_STOCK = {
