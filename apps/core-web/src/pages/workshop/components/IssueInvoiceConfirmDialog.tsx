@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/utils'
 import type { Invoice } from '@/api/types'
@@ -81,11 +82,7 @@ export function IssueInvoiceConfirmDialog({
           <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
         {missingFields.length > 0 && (
-          <div
-            role='alert'
-            data-testid='issue-confirm-customer-incomplete'
-            className='space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm'
-          >
+          <Alert variant='destructive' data-testid='issue-confirm-customer-incomplete' className='space-y-2'>
             <p>
               {t('workshop:issueConfirm.customerIncomplete', {
                 fields: missingCustomerFieldLabels(missingFields, (key) => t(key)),
@@ -101,7 +98,7 @@ export function IssueInvoiceConfirmDialog({
                   : t('workshop:issueConfirm.openCustomer')}
               </Link>
             )}
-          </div>
+          </Alert>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>

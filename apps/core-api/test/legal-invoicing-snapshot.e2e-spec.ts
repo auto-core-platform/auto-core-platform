@@ -852,9 +852,11 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     expect(response.body.code).toBe('CUSTOMER_IDENTITY_INCOMPLETE');
     expect(response.body.missingFields).toContain('address_street');
     // AUT-2461: only stable field keys are exposed, no customer id or internals.
-    expect(Object.keys(response.body).sort()).toEqual(
-      ['code', 'error', 'message', 'missingFields', 'statusCode'].sort(),
-    );
+    expect(Object.keys(response.body).sort()).toEqual([
+      'code',
+      'message',
+      'missingFields',
+    ]);
     expect(JSON.stringify(response.body)).not.toContain(customerId);
 
     const sequenceAfter = await tenantPrisma.invoiceSequence.findMany();
