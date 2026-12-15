@@ -26,6 +26,11 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+// The assign dialog needs access and query providers; its own flow is covered in the intake dashboard tests.
+vi.mock('@/pages/workshop/IntakeAssignOwner', () => ({
+  useCanAssignIntakeOwner: () => true,
+  useIntakeAssignOwner: () => ({ openAssign: vi.fn(), assignDialog: null }),
+}))
 vi.mock('@/features/workshop/intake-loaner', () => ({
   useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
 }))
@@ -338,6 +343,23 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
     expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('names the missing customer under the button and offers "Kunde zuordnen" for a vehicle without owner (AUT-2480)', async () => {
+    const search = vi.mocked(workshopApi.useWorkshopSearch) as unknown as ReturnType<typeof vi.fn>
+    const data = (search as unknown as () => { data: { data: { vehicles: Array<Record<string, unknown>> } } })().data
+    search.mockReturnValue({
+      data: { ...data, data: { ...data.data, vehicles: [{ ...data.data.vehicles[0], customer: null }] } },
+      isLoading: false,
+    })
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Golf VII/ }))
+    const create = screen.getByRole('button', { name: 'Auftrag anlegen' })
+    expect(create).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.noCustomer)
+    expect(screen.queryByText(oi.reason.vehicle)).toBeNull()
+    expect(screen.getByTestId('intake-assign-owner')).toHaveTextContent(deWorkshop.intakeDashboard.assignOwner)
+    expect(screen.getAllByText(oi.noCustomer).length).toBeGreaterThan(0)
   })
 
   it('prefills the existing vehicle and requests a §57a task', async () => {

@@ -23,6 +23,8 @@ type IntakeExistingVehiclePanelProps = {
   vehicles: Vehicle[]
   selectedVehicle: ExistingVehicle | null
   onSelectVehicle: (vehicle: ExistingVehicle) => void
+  /** A selected vehicle without customer: the action to assign one (needs vehicle write). */
+  onAssignOwner?: () => void
 }
 
 export function IntakeExistingVehiclePanel({
@@ -33,6 +35,7 @@ export function IntakeExistingVehiclePanel({
   vehicles,
   selectedVehicle,
   onSelectVehicle,
+  onAssignOwner,
 }: IntakeExistingVehiclePanelProps) {
   return (
     <>
@@ -49,7 +52,7 @@ export function IntakeExistingVehiclePanel({
           selectedVehicleId={selectedVehicle?.id}
           onSelectVehicle={onSelectVehicle}
         />
-        <IntakeSelectedVehicle t={t} selectedVehicle={selectedVehicle} />
+        <IntakeSelectedVehicle t={t} selectedVehicle={selectedVehicle} onAssignOwner={onAssignOwner} />
       </div>
     </>
   )
@@ -95,11 +98,9 @@ function IntakeVehicleList({
               })}
             </div>
             <div className="text-xs text-muted-foreground">
-              {t('orderIntake.customerLabel', {
-                name: vehicle.customer
-                  ? `${vehicle.customer.first_name} ${vehicle.customer.last_name}`
-                  : t('orderIntake.unassigned'),
-              })}
+              {vehicle.customer
+                ? t('orderIntake.customerLabel', { name: `${vehicle.customer.first_name} ${vehicle.customer.last_name}` })
+                : t('orderIntake.noCustomer')}
             </div>
           </button>
         ))}
@@ -108,12 +109,23 @@ function IntakeVehicleList({
   )
 }
 
+function AssignOwnerButton({ show, onClick, label }: { show: boolean; onClick?: () => void; label: string }) {
+  if (!show || !onClick) return null
+  return (
+    <Button type="button" size="sm" variant="outline" className="min-h-11" data-testid="intake-assign-owner" onClick={onClick}>
+      {label}
+    </Button>
+  )
+}
+
 function IntakeSelectedVehicle({
   t,
   selectedVehicle,
+  onAssignOwner,
 }: {
   t: TFunction<'workshop'>
   selectedVehicle: ExistingVehicle | null
+  onAssignOwner?: () => void
 }) {
   if (!selectedVehicle) {
     return (
@@ -137,12 +149,11 @@ function IntakeSelectedVehicle({
       </div>
       <div className="text-sm space-y-1">
         <div>
-          {t('orderIntake.customerLabel', {
-            name: selectedVehicle.customer
-              ? `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}`
-              : t('orderIntake.noLinkedCustomer'),
-          })}
+          {selectedVehicle.customer
+            ? t('orderIntake.customerLabel', { name: `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}` })
+            : t('orderIntake.noCustomer')}
         </div>
+        <AssignOwnerButton show={!selectedVehicle.customer} onClick={onAssignOwner} label={t('intakeDashboard.assignOwner')} />
         {selectedVehicle.customer ? (
           <CustomerBlockBadge
             blockLevel={selectedVehicle.customer.block_level}

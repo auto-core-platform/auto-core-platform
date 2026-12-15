@@ -83,6 +83,9 @@ describe('intake form helpers', () => {
     expect(intakeSubmitReason({ ...named, pickerlMode: true })).toBeNull()
     expect(intakeSubmitReason({ ...base, customerMode: 'existing' })).toBe('customer')
     expect(intakeSubmitReason({ ...base, tab: 'existing' })).toBe('vehicle')
+    // A picked vehicle without a customer is a different fix than "pick a vehicle": the customer is missing.
+    expect(intakeSubmitReason({ ...base, tab: 'existing', selectedVehicleId: 'veh-1' })).toBe('noCustomer')
+    expect(intakeSubmitReason({ ...base, tab: 'existing', selectedVehicleId: 'veh-1', selectedVehicleCustomerId: 'c-1', odometer: '1', fuelLevel: '50' })).toBeNull()
   })
 
   it('needs a customer and a valid vehicle before a new-vehicle order can be submitted', () => {
@@ -133,6 +136,7 @@ describe('intake form helpers', () => {
       customerMode: 'existing' as const,
       odometer: '12000',
       fuelLevel: '50',
+      selectedVehicleId: 'veh-1',
       selectedVehicleCustomerId: 'c-1',
     }
     expect(canSubmitOrder({ ...base, customerIncomplete: true })).toBe(false)
@@ -187,6 +191,7 @@ describe('intake form helpers', () => {
   it('lets a §57a create submit without km and fuel', () => {
     const input = {
       tab: 'existing' as const,
+      selectedVehicleId: 'veh-1',
       selectedVehicleCustomerId: 'c-1',
       newVehicle: emptyVehicleForm(),
       newCustomer: emptyCustomerForm(),

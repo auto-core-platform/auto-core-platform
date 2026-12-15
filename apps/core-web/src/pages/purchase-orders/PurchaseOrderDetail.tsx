@@ -63,9 +63,10 @@ import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQu
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
-function receiveBlockedReason(t: TFunction<"finance">, state: { needsWarehouse: boolean; warehouseId: string; hasQuantity: boolean }) {
+function receiveBlockedReason(t: TFunction<"finance">, state: { needsWarehouse: boolean; warehouseId: string; hasQuantity: boolean; undecided: boolean }) {
   if (state.needsWarehouse && !state.warehouseId) return t("purchaseOrders.detail.receiveDialog.warehouseRequired");
-  return state.hasQuantity ? null : t("purchaseOrders.detail.receiveDialog.quantityRequired");
+  if (!state.hasQuantity) return t("purchaseOrders.detail.receiveDialog.quantityRequired");
+  return state.undecided ? t("purchaseOrders.detail.receiveDialog.overDelivery.pickDecision") : null;
 }
 
 function usePurchaseOrderActionParams(
@@ -282,8 +283,8 @@ function ReceiveGoodsDialog({
   };
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
-  const blockedReason = receiveBlockedReason(t, { needsWarehouse, warehouseId, hasQuantity });
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
+  const blockedReason = receiveBlockedReason(t, { needsWarehouse, warehouseId, hasQuantity, undecided });
   const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
 
   const handleSubmit = () => {

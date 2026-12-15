@@ -101,6 +101,31 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
     await testInfo.attach(`intake-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2480: a vehicle without customer says "Kunde fehlt" under the button and offers "Kunde zuordnen"', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const ownerless = { ...SEARCH_RESULT.data.vehicles[0], customer: null }
+    await openIntake(page, { data: { vehicles: [ownerless], customers: [] } })
+    await page.getByRole('button', { name: deWorkshop.intakeDashboard.quickRegister }).click()
+    const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
+    const oi = deWorkshop.orderIntake
+    await dialog.getByRole('tab', { name: oi.tabExisting }).click()
+    await dialog.getByPlaceholder(oi.searchPlaceholder).fill('Skoda')
+    await dialog.getByRole('button', { name: /Octavia/ }).click()
+
+    const create = dialog.getByRole('button', { name: oi.createOrder })
+    await expect(create).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.noCustomer)
+    await expect(dialog.getByTestId('disabled-reason')).not.toHaveText(oi.reason.vehicle)
+    // One term for a vehicle without customer: "Kein Kunde", with the action next to it.
+    await expect(dialog.getByText(oi.noCustomer, { exact: true }).first()).toBeVisible()
+    const assign = dialog.getByTestId('intake-assign-owner')
+    await expect(assign).toHaveText(deWorkshop.intakeDashboard.assignOwner)
+    expect((await assign.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
+    expect(problems.filter((problem) => !/vehicles\/veh-1|wo-block/.test(problem)), 'console, page and network errors').toEqual([])
+    await testInfo.attach(`aut-2480-intake-no-customer-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('a blocked customer needs the owner override with a reason before the order is created', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'OWNER'))

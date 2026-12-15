@@ -2281,6 +2281,8 @@ test.describe('Blueprint: Workshop Planner', () => {
       const problems = watchForErrors(page)
       const { submit, reason } = await openCreateSheet(page, null)
       await expectReasonUnderButton(submit, reason, P.createSheet.reason.noCustomer)
+      // One term for a vehicle without customer, the same word as in the intake dialog.
+      await expect(page.getByTestId('planner-selected-vehicle')).toContainText(deWorkshop.orderIntake.noCustomer)
       await submit.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-2480-planner-no-customer-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])

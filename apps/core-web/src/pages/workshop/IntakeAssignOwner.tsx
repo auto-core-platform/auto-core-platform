@@ -42,7 +42,7 @@ interface IntakeAssignOwnerDialogProps {
   vehicle: IntakeOwnerlessVehicle | null
   onClose: () => void
   /** The owner is saved: the service dialog opens for this vehicle right away. */
-  onAssigned: (vehicle: IntakeOwnerlessVehicle, customerId: string) => void
+  onAssigned: (vehicle: IntakeOwnerlessVehicle, customerId: string, customer: Customer) => void
 }
 
 /** Customer search for a vehicle without holder; saving assigns the holder (valid from today). */
@@ -62,7 +62,7 @@ function IntakeAssignOwnerDialog({ vehicle, onClose, onAssigned }: IntakeAssignO
       await updateVehicle.mutateAsync({ id: vehicle.id, data: { customer_id: selected.id } })
       void queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'search'] })
       toast.success(t('intakeDashboard.ownerAssigned'))
-      onAssigned(vehicle, selected.id)
+      onAssigned(vehicle, selected.id, selected)
       setSelected(null)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('intakeDashboard.ownerAssignFailed')))
@@ -105,16 +105,16 @@ export function IntakePrefillNoOwner({ vehicle, canAssign, onAssign }: { vehicle
 
 /** Dialog state of "Kunde zuordnen": after saving, the service dialog opens for the vehicle. */
 export function useIntakeAssignOwner(
-  startService: (vehicle: { id: string, description: string, customerId: string }) => void,
+  startService: (vehicle: { id: string, description: string, customerId: string, customer: Customer }) => void,
 ): { openAssign: (vehicle: IntakeOwnerlessVehicle) => void, assignDialog: ReactElement } {
   const [vehicle, setVehicle] = useState<IntakeOwnerlessVehicle | null>(null)
   const assignDialog = (
     <IntakeAssignOwnerDialog
       vehicle={vehicle}
       onClose={() => setVehicle(null)}
-      onAssigned={(assigned, customerId) => {
+      onAssigned={(assigned, customerId, customer) => {
         setVehicle(null)
-        startService({ ...assigned, customerId })
+        startService({ ...assigned, customerId, customer })
       }}
     />
   )

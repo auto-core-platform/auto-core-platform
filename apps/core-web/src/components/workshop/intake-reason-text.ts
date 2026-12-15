@@ -9,6 +9,7 @@ export function intakeReasonText(t: TFunction<'workshop'>, reason: IntakeSubmitR
       return customerBlocked ?? t('orderIntake.reason.names')
     case 'registration': return t('orderIntake.reason.registration')
     case 'vehicle': return t('orderIntake.reason.vehicle')
+    case 'noCustomer': return t('orderIntake.reason.noCustomer')
     case 'vehicleData': return t('orderIntake.reason.vehicleData')
     case 'customer': return t('orderIntake.reason.customer')
     case 'names': return customerBlocked ?? t('orderIntake.reason.names')

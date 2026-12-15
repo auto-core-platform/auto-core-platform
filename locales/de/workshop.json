@@ -730,10 +730,10 @@
       "mechanicDoubleBookedDescription": "Dieser Mechaniker ist in diesem Zeitraum bereits für {{orderNumber}} eingeplant. Sie können trotzdem planen.",
       "bayOccupiedTitle": "Arbeitsplatz belegt",
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
-      "vehicleNoCustomer": "Kein Kunde verknüpft.",
+      "vehicleNoCustomer": "Kein Kunde.",
       "reason": {
         "vehicle": "Fahrzeug wählen",
-        "noCustomer": "Fahrzeug braucht einen verknüpften Kunden",
+        "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
         "window": "Ende muss nach dem Beginn liegen",
         "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen"
@@ -751,7 +751,7 @@
           "consentBlocked": "Terminbestätigung nicht gesendet: Kunde nicht kontaktierbar."
         },
         "unavailable": {
-          "noCustomer": "Kein Kunde gewählt.",
+          "noCustomer": "Kein Kunde.",
           "noEmail": "Keine E-Mail-Adresse hinterlegt.",
           "emailNotConfirmed": "E-Mail-Adresse nicht bestätigt."
         }
@@ -2332,9 +2332,8 @@
     "noVehicles": "Keine Fahrzeuge gefunden.",
     "vehicleMeta": "FIN: {{vin}} · Kennzeichen: {{plate}}",
     "customerLabel": "Kunde: {{name}}",
-    "unassigned": "Nicht zugewiesen",
     "selectedVehicle": "Gewähltes Fahrzeug",
-    "noLinkedCustomer": "Kein verknüpfter Kunde",
+    "noCustomer": "Kein Kunde",
     "pickVehicle": "Fahrzeug aus der Liste wählen.",
     "vinPlaceholder": "FIN",
     "platePlaceholder": "Kennzeichen",
@@ -2369,6 +2368,7 @@
       "vehicle": "Fahrzeug wählen",
       "vehicleData": "Fahrzeugdaten ergänzen",
       "customer": "Kunde wählen",
+      "noCustomer": "Kunde fehlt",
       "names": "Vor- und Nachname ergänzen",
       "odometer": "Kilometerstand eingeben",
       "fuel": "Tankfüllung (%) eingeben",
@@ -2660,10 +2660,6 @@
       "pending": "Wird verarbeitet…"
     },
     "complete": {
-      "reason": {
-        "vehicle": "Kilometer und Tankfüllung erfassen",
-        "signature": "Hinweis bestätigen, Name und Unterschrift"
-      },
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {

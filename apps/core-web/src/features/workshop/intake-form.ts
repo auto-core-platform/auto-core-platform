@@ -98,6 +98,7 @@ export function missingNewCustomerFields(customer: NewCustomerForm): (keyof NewC
 
 export type CanSubmitInput = {
   tab: IntakeTab
+  selectedVehicleId?: string
   selectedVehicleCustomerId?: string
   newVehicle: NewVehicleForm
   newCustomer: NewCustomerForm
@@ -112,7 +113,7 @@ export type CanSubmitInput = {
 }
 
 /** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
-export type IntakeSubmitReason = 'registration' | 'vehicle' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'fuel'
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'fuel'
 
 function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
   const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
@@ -134,7 +135,8 @@ function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
 }
 
 function existingVehicleReason(input: CanSubmitInput): IntakeSubmitReason | null {
-  if (!input.selectedVehicleCustomerId) return 'vehicle'
+  if (!input.selectedVehicleId) return 'vehicle'
+  if (!input.selectedVehicleCustomerId) return 'noCustomer'
   return input.customerIncomplete ? 'incomplete' : null
 }
 

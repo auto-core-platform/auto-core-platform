@@ -69,6 +69,7 @@ async function expectInView(page: Page, locator: ReturnType<Page['getByLabel']>)
 
 for (const viewport of [
   { width: 375, height: 812 },
+  { width: 1280, height: 900 },
 ]) {
   test.describe(`Customer create core fields at ${viewport.width}px (AUT-1240)`, () => {
     test.use({ viewport });

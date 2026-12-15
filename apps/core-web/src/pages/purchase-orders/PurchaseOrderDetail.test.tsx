@@ -1274,6 +1274,20 @@ describe('PurchaseOrderDetail behavior', () => {
       )
     })
 
+    it('names the open over-delivery decision under the disabled confirm button until one is picked', () => {
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      const reason = dialog.getByTestId('disabled-reason')
+      expect(confirm).toBeDisabled()
+      expect(reason).toHaveTextContent(detail.receiveDialog.overDelivery.pickDecision)
+      expect(confirm).toHaveAttribute('aria-describedby', reason.id)
+      expect(confirm).not.toHaveAttribute('title')
+      fireEvent.click(dialog.getByRole('radio', { name: detail.receiveDialog.overDelivery.accept }))
+      expect(confirm).toBeEnabled()
+      expect(dialog.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+    })
+
     it('sends no decision and asks for none when the quantity fits the rest', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()

@@ -730,10 +730,10 @@
       "mechanicDoubleBookedDescription": "This mechanic already has {{orderNumber}} in this window. You can still schedule.",
       "bayOccupiedTitle": "Bay occupied",
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
-      "vehicleNoCustomer": "No customer linked.",
+      "vehicleNoCustomer": "No customer.",
       "reason": {
         "vehicle": "Choose a vehicle",
-        "noCustomer": "Vehicle needs a linked customer",
+        "noCustomer": "Customer missing",
         "bay": "Choose a bay",
         "window": "End must be after the start",
         "collision": "Bay is taken: choose another time"
@@ -751,7 +751,7 @@
           "consentBlocked": "Appointment confirmation not sent: customer cannot be contacted."
         },
         "unavailable": {
-          "noCustomer": "No customer selected.",
+          "noCustomer": "No customer.",
           "noEmail": "No email address on file.",
           "emailNotConfirmed": "Email address not confirmed."
         }
@@ -2332,9 +2332,8 @@
     "noVehicles": "No vehicles found.",
     "vehicleMeta": "VIN: {{vin}} · Plate: {{plate}}",
     "customerLabel": "Customer: {{name}}",
-    "unassigned": "Unassigned",
     "selectedVehicle": "Selected Vehicle",
-    "noLinkedCustomer": "No linked customer",
+    "noCustomer": "No customer",
     "pickVehicle": "Pick a vehicle from the list.",
     "vinPlaceholder": "VIN",
     "platePlaceholder": "Plate",
@@ -2369,6 +2368,7 @@
       "vehicle": "Select a vehicle",
       "vehicleData": "Complete the vehicle data",
       "customer": "Select a customer",
+      "noCustomer": "Customer missing",
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
       "fuel": "Enter the fuel level (%)",
@@ -2660,10 +2660,6 @@
       "pending": "Processing…"
     },
     "complete": {
-      "reason": {
-        "vehicle": "Enter odometer and fuel level",
-        "signature": "Accept notice, name and signature"
-      },
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
