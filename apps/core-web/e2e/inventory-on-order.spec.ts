@@ -24,7 +24,7 @@ async function mockList(page: Page, rows: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
 }
 
-for (const width of [1280, 375]) {
+for (const width of [1280, 768, 375]) {
   test(`WHEN the parts list shows an article with open orders THEN "bestellt" links to order and transfer (${width})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockList(page, [item, noOrderItem]);
@@ -33,13 +33,14 @@ for (const width of [1280, 375]) {
 
     const row = page.locator(width === 375 ? 'li[data-table-row="true"]' : 'tr').filter({ hasText: SKU });
     await expect(row.getByText('6 Stk.')).toBeVisible();
+    await expect(row.getByText('14 Stk.')).toBeVisible();
     const orderLink = row.getByRole('link', { name: /Bestellung PO-2026-0002/ });
     await expect(orderLink).toHaveAttribute('href', '/purchase-orders/po-2026-0002');
     await expect(row.getByRole('link', { name: /Umlagerung TR-2026-0003/ })).toHaveAttribute('href', '/stock-transfers/tr-2026-0003');
-    if (width === 375) {
+    if (width < 1024) {
       expect((await orderLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-      await expectNoPageScroll(page);
     }
+    if (width < 1024) await expectNoPageScroll(page);
     expect(errors).toEqual([]);
     await testInfo.attach(`inventory-on-order-links-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
@@ -128,4 +129,21 @@ test('WHEN a part with an open order is staged in the purchase-order quick add T
   await expect(hint.getByRole('link')).toHaveAttribute('href', '/purchase-orders/po-2026-0002');
   expect(errors).toEqual([]);
   await testInfo.attach('purchase-order-already-ordered-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('WHEN the article detail is opened on a tablet THEN the order links are at least 44 px high', async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await mockList(page, [item]);
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await new AutoCorePage(page, 'Artikel').navigate(`/inventory/${ITEM_ID}/ledger?sku=${SKU}`);
+
+  const link = page.getByRole('link', { name: /Bestellung PO-2026-0002/ });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(errors).toEqual([]);
+  await testInfo.attach('inventory-detail-on-order-de-768', { body: await page.screenshot(), contentType: 'image/png' });
 });

@@ -27,7 +27,7 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
             // Derived stock sum: not a cursor/server sort field, so sorting is deliberately off.
             accessorKey: 'quantity_available',
             enableSorting: false,
-            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true, hideOnTablet: true },
+            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
             cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
         },
@@ -37,7 +37,7 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
             id: 'quantity_on_order',
             accessorFn: (item) => item.quantity_on_order || '',
             enableSorting: false,
-            meta: { label: t('partsList.columns.onOrder'), mobile: 'additional', hideOnTablet: true },
+            meta: { label: t('partsList.columns.onOrder'), mobile: 'additional' },
             header: t('partsList.columns.onOrder'),
             cell: ({ row }) => <OnOrderLinks item={row.original} />,
         },
@@ -56,7 +56,7 @@ export function useInventoryColumns(actions: { dismiss: (localId: string) => voi
         {
             accessorKey: 'warehouse_location',
             enableSorting: false,
-            meta: { label: t('partsList.columns.storageLocation') },
+            meta: { label: t('partsList.columns.storageLocation'), hideOnTablet: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.storageLocation')} />,
             cell: ({ row }) => <InventoryLocationCell item={row.original} />,
         },
