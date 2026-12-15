@@ -34,7 +34,7 @@ import { isFirebaseEmailLinkSignInUrl } from '@/auth/landing-demo-email-link'
 import { AdminPhoneNav } from '@/components/navigation/AdminPhoneNav'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
-import { useSidebarOpen } from '@/components/navigation/sidebar-state'
+import { useRouteSidebarOpen } from '@/components/navigation/sidebar-state'
 import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
@@ -182,7 +182,7 @@ function AppShell({
   const effectiveUserKey = userId ?? userEmail ?? `anon-${deviceId}`
   const activeTenantId = activeTenant?.id ?? null
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
-  const [sidebarOpen, setSidebarOpen] = useSidebarOpen(useLocation().pathname)
+  const [sidebarOpen, setSidebarOpen] = useRouteSidebarOpen()
 
   return (
     <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>

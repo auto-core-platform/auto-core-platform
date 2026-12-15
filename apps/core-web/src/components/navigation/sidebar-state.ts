@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 
 /**
  * The key and value of the first sidebar release stay as they are, so a saved preference still
@@ -83,6 +84,11 @@ export function useSidebarOpen(pathname = '') {
   }, [])
 
   return [choice ?? autoOpen(pathname), setOpen] as const
+}
+
+/** The sidebar state for the current route. */
+export function useRouteSidebarOpen() {
+  return useSidebarOpen(useLocation().pathname)
 }
 
 /** Open state of one navigation group. Groups start open, and the choice is kept per browser. */
