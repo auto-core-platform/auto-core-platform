@@ -4,6 +4,7 @@ import type {
   Invoice,
   Payment,
   PaymentStatus,
+  User,
 } from '@prisma/client';
 
 export type FiscalReceiptSummaryDto = {
@@ -29,6 +30,8 @@ export type SettlementPaymentSummaryDto = {
   currency: string;
   externalReceiptNumber: string | null;
   externalReceiptDate: string | null;
+  /** Display name of the user who recorded the payment (GET only). */
+  recordedByName?: string | null;
   fiscalReceipts: FiscalReceiptSummaryDto[];
 };
 
@@ -90,9 +93,25 @@ export function mapFiscalReceiptSummary(
   };
 }
 
+function userDisplayName(
+  user: Pick<User, 'firstName' | 'lastName' | 'email'> | null,
+): string | null {
+  if (!user) return null;
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+  return name || user.email;
+}
+
 export function mapSettlementResponse(
   invoice: Invoice,
-  payment: (Payment & { fiscal_receipts: FiscalReceipt[] }) | null,
+  payment:
+    | (Payment & {
+        fiscal_receipts: FiscalReceipt[];
+        recorded_by_user?: Pick<
+          User,
+          'firstName' | 'lastName' | 'email'
+        > | null;
+      })
+    | null,
   options?: { rksvMode?: string; siteTimezone?: string },
 ): SettlementResponseDto {
   return {
@@ -112,6 +131,9 @@ export function mapSettlementResponse(
           externalReceiptDate: payment.external_receipt_date
             ? payment.external_receipt_date.toISOString().slice(0, 10)
             : null,
+          ...(payment.recorded_by_user !== undefined && {
+            recordedByName: userDisplayName(payment.recorded_by_user),
+          }),
           fiscalReceipts: payment.fiscal_receipts.map(mapFiscalReceiptSummary),
         }
       : null,
