@@ -224,6 +224,31 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await testInfo.attach('mechanic-parts-requested-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
+  test('request a part: server PART_REQUEST_DESCRIPTION_TOO_LONG shows at the description field (AUT-2318)', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/part-suggestions`), (route) => route.fulfill(json({ data: [] })));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'PART_REQUEST_VALIDATION_FAILED',
+          message: ['description must be at most 500 characters'],
+          field_issues: [{ field: 'description', code: 'PART_REQUEST_DESCRIPTION_TOO_LONG' }],
+        }),
+      }),
+    );
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    const copy = deWorkshop.mechanic.taskDetail.requestPart;
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await page.getByRole('combobox', { name: new RegExp(copy.search) }).fill('x'.repeat(501));
+    await page.getByRole('button', { name: copy.submit }).click();
+
+    await expect(page.getByText(deWorkshop.mechanic.taskDetail.partRequest.validation.descriptionTooLong)).toBeVisible();
+    await testInfo.attach('mechanic-part-request-description-too-long-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('request a part by free text only, no part number (AUT-1483, AUT-1484)', async ({ page }, testInfo) => {
     const problems: string[] = [];
     page.on('console', (message) => {

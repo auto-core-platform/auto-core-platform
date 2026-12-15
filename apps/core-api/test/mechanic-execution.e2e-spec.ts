@@ -17,6 +17,7 @@ import {
   seedTestTenantMember,
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
+import { REQUEST_PART_DESCRIPTION_MAX_LENGTH } from '../src/mechanic/dto/request-part.dto.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /**
@@ -686,6 +687,43 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body.code).toBe('PART_REQUEST_QTY_TOO_LARGE');
     expect(res.body.max).toBe(999);
   });
+
+  it.each([
+    [
+      { itemNo: '   ', description: '   ', qty: 1 },
+      'PART_REQUEST_DESCRIPTION_REQUIRED',
+    ],
+    [
+      { itemNo: '', description: '', qty: 1 },
+      'PART_REQUEST_DESCRIPTION_REQUIRED',
+    ],
+    [
+      { itemNo: 'X-1', description: '   ', qty: 1 },
+      'PART_REQUEST_DESCRIPTION_REQUIRED',
+    ],
+    [
+      {
+        itemNo: 'X-1',
+        description: 'a'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH + 1),
+        qty: 1,
+      },
+      'PART_REQUEST_DESCRIPTION_TOO_LONG',
+    ],
+  ])(
+    'POST /tasks/:taskId/parts rejects %j with a coded 400 (AUT-2318)',
+    async (body, issueCode) => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/parts`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body)
+        .expect(400);
+
+      expect(res.body.code).toBe('PART_REQUEST_VALIDATION_FAILED');
+      expect(res.body.field_issues).toEqual([
+        { field: 'description', code: issueCode },
+      ]);
+    },
+  );
 
   it('POST /tasks/:taskId/parts rejects more than 3 decimal places with 400', async () => {
     await request(app.getHttpServer())
