@@ -1596,20 +1596,23 @@ describe('invoice and part providers', () => {
           catalog_item_id: 'p1',
           quantity_on_hand: dec(10),
           quantity_reserved: dec(2),
-          location: { name: 'Regal A, Fach 01' },
+          location_id: 'l1',
+          location: { code: 'WH-A01', name: 'Regal A, Fach 01' },
         },
         {
           catalog_item_id: 'p1',
           quantity_on_hand: dec(6),
           quantity_reserved: dec(0),
-          location: { name: 'Regal B, Fach 02' },
+          location_id: 'l2',
+          location: { code: 'WH-A02', name: 'Regal B, Fach 02' },
         },
       ]);
       const results = await part.search(ctx('oil filter'));
 
       expect(results.find((r) => r.id === 'p1')).toMatchObject({
         availableQuantity: 14,
-        binLocation: 'Regal A, Fach 01',
+        binLocation: 'WH-A01 — Regal A, Fach 01',
+        binLocationMore: 1,
       });
       expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-a',

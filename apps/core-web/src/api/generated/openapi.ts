@@ -10263,6 +10263,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -10355,6 +10359,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -21320,6 +21328,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: number of further bins with available stock. */
+            binLocationMore?: number;
             /** @description Parts only: open quantity on order or in transit to the active site. */
             onOrderQuantity?: number;
         };

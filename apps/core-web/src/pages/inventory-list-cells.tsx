@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { primaryLocationLabel } from '@/lib/primary-location-label'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
@@ -61,8 +62,16 @@ export function InventoryDescriptionCell({
 
 export function InventoryLocationCell({ item }: { item: InventoryItem }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item)) return null
-  return <span className="text-muted-foreground">{item.warehouse_location ?? t('partsList.notAvailable')}</span>
+  if (!item.warehouse_location) return <span className="text-muted-foreground">{t('partsList.notAvailable')}</span>
+  const quantity = item.warehouse_location_quantity
+  return (
+    <span className="text-muted-foreground">
+      {primaryLocationLabel(item.warehouse_location, item.warehouse_location_more)}
+      {quantity != null && ` · ${formatQuantity(quantity, item.unit)}`}
+    </span>
+  )
 }
 
 export function InventoryDefaultLocationCell({ item }: { item: InventoryItem }) {
