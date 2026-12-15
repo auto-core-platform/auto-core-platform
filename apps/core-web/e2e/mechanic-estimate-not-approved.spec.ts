@@ -64,12 +64,15 @@ test.describe('Mechanic completes last task without approved estimate (AUT-2405)
 
     // The dialog closes: a retry cannot succeed, and the hint must not sit behind its overlay.
     await expect(page.getByRole('alertdialog')).toBeHidden()
-    await expect(page.getByText(detail.lifecycle.toast.estimateNotApproved)).toBeVisible()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: detail.lifecycle.toast.estimateNotApproved })
+    await expect(toast).toBeVisible()
+    // The toast fades in: capture it only once it is fully opaque so the text is readable.
+    await expect(toast).toHaveCSS('opacity', '1')
     await expect(page.getByText('Freigabe erfassen oder mit Begründung fortfahren')).toHaveCount(0)
     expect(completeCalls).toBe(1)
     await expect(page.getByRole('button', { name: detail.header.pause })).toBeVisible()
     await testInfo.attach('aut-2405-mechanic-estimate-not-approved-de-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
   })

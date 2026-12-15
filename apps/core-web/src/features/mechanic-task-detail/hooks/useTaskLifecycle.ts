@@ -110,7 +110,7 @@ export interface ExecuteTaskCompleteParams {
   onSuccess: () => void
   /** Reloads the task after a refused completion so the open parts show up. */
   refetch?: () => Promise<unknown>
-  /** Runs when the server refused because parts are open. */
+  /** Runs when a retry cannot succeed: parts are open or the order's estimate is not approved. */
   onFailure?: () => void
 }
 
