@@ -6,7 +6,15 @@ import type { TenantMember } from '@/api/tenant-members'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { employeeAccountLabel, memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from '@/components/hr/employee-account'
+import {
+  employeeAccountLabel,
+  isLinkedElsewhere,
+  memberLabel,
+  NO_ACCOUNT_VALUE,
+  selectableMembers,
+  sortAccountOptions,
+} from '@/components/hr/employee-account'
+import { formatTenantMemberRole } from '@/lib/i18n/enum-labels'
 
 type EmployeeAccountFieldProps = {
   employee: Employee
@@ -14,6 +22,8 @@ type EmployeeAccountFieldProps = {
   membersLoading: boolean
   membersFailed: boolean
   accountLabels: Map<string, string>
+  /** userId -> employee that already holds the account. */
+  linked?: Map<string, { employeeId: string; name: string }>
   canEdit: boolean
   disabled: boolean
   error?: string | null
@@ -34,7 +44,11 @@ function accountText(
   return employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')
 }
 
+type LinkedMap = Map<string, { employeeId: string; name: string }>
+
 type AccountPickerProps = {
+  employee: Pick<Employee, 'id' | 'role'>
+  linked: LinkedMap
   userId: string | null | undefined
   options: TenantMember[]
   currentText: string
@@ -42,7 +56,7 @@ type AccountPickerProps = {
   onChange: (userId: string | null) => void
 }
 
-function AccountPicker({ userId, options, currentText, disabled, onChange }: AccountPickerProps) {
+function AccountPicker({ employee, linked, userId, options, currentText, disabled, onChange }: AccountPickerProps) {
   const { t } = useTranslation('hr')
   return (
     <Select
@@ -53,15 +67,27 @@ function AccountPicker({ userId, options, currentText, disabled, onChange }: Acc
       <SelectTrigger id='employee-account-select' className='h-11 w-full' aria-label={t('employees.account.label')}>
         <SelectValue placeholder={t('employees.account.placeholder')}>{currentText}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className='max-w-[min(var(--radix-select-content-available-width),calc(100vw-2rem))]'>
         <SelectItem value={NO_ACCOUNT_VALUE} className='min-h-11'>
           {t('employees.account.none')}
         </SelectItem>
-        {options.map((member) => (
-          <SelectItem key={member.userId} value={member.userId} className='min-h-11'>
-            {memberLabel(member)}
-          </SelectItem>
-        ))}
+        {sortAccountOptions(options, linked, employee).map((member) => {
+          const holder = isLinkedElsewhere(linked, member.userId, employee.id) ? linked.get(member.userId) : undefined
+          return (
+            <SelectItem
+              key={member.userId}
+              value={member.userId}
+              className='min-h-11 whitespace-normal break-words'
+              disabled={Boolean(holder)}
+            >
+              <span className='block'>{memberLabel(member)}</span>
+              <span className='block text-xs text-muted-foreground'>
+                {formatTenantMemberRole(member.role)}
+                {holder ? ` · ${t('employees.account.linkedTo', { name: holder.name })}` : ''}
+              </span>
+            </SelectItem>
+          )
+        })}
       </SelectContent>
     </Select>
   )
@@ -104,6 +130,7 @@ export function EmployeeAccountField({
   membersLoading,
   membersFailed,
   accountLabels,
+  linked,
   canEdit,
   disabled,
   error,
@@ -119,6 +146,8 @@ export function EmployeeAccountField({
       <Label htmlFor='employee-account-select'>{t('employees.account.label')}</Label>
       {showPicker ? (
         <AccountPicker
+          employee={employee}
+          linked={linked ?? new Map()}
           userId={employee.userId}
           options={options}
           currentText={currentText}
