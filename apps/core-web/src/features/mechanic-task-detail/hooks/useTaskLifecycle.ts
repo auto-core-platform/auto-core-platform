@@ -18,6 +18,7 @@ export type UseTaskLifecycleOptions = {
 
 const ESTIMATE_NOT_APPROVED = 'WORKSHOP_ESTIMATE_NOT_APPROVED'
 export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
+const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN'
 
 export interface ExecuteTaskStartParams {
   taskId: string
@@ -52,8 +53,9 @@ export async function executeTaskStart({
       onAttendanceRequired()
       return
     }
-    if (getErrorStatus(error) === 409 && onOtherTaskRunning) {
-      // The page did not know yet that another task runs: reload, then ask how it continues there.
+    if (getErrorStatus(error) === 409 && getErrorCode(error) === LABOR_ENTRY_ALREADY_OPEN && onOtherTaskRunning) {
+      // The page did not know yet that another task runs: say so, reload, then ask how it continues there.
+      toast.info(getErrorMessage(error, i18n.t('mechanic.taskDetail.lifecycle.toast.taskStartFailed', { ns: 'workshop' })))
       await refetch?.()
       onOtherTaskRunning()
       return

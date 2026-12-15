@@ -1,6 +1,7 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
+  HttpException,
   ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
@@ -34,6 +35,22 @@ import {
   mockTenantContext,
   mockVehicleLedger,
 } from './mechanic.spec.support.js';
+
+/** The error body a client would see: code plus text, which must never carry ids or a generic HTTP_* code. */
+async function conflictBody(
+  run: Promise<unknown>,
+): Promise<{ code: string; message: string }> {
+  const error = await run.catch((e: unknown) => e);
+  const body = (error as HttpException).getResponse() as {
+    code: string;
+    message: string;
+  };
+  expect(body.code).not.toMatch(/^HTTP_/);
+  expect(body.message).not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}|mechanic-1|task-1/i,
+  );
+  return body;
+}
 
 describe('MechanicExecutionService', () => {
   const mockAtp = { reserveOnHand: jest.fn() };
@@ -663,9 +680,37 @@ describe('MechanicExecutionService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ id: 'existing-entry' });
 
-      await expect(service.startTask(MECHANIC_ID, TASK_ID)).rejects.toThrow(
-        ConflictException,
+      const body = await conflictBody(service.startTask(MECHANIC_ID, TASK_ID));
+      expect(body).toMatchObject({ code: 'LABOR_ENTRY_ALREADY_OPEN' });
+    });
+
+    it('names the running task in runningTaskId, not in the text', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeStartableTask(),
       );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'existing-entry',
+          workshop_task_id: 'other-task',
+        });
+
+      const error = await service
+        .startTask(MECHANIC_ID, TASK_ID)
+        .catch((e: unknown) => e);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'LABOR_ENTRY_ALREADY_OPEN',
+        runningTaskId: 'other-task',
+      });
+    });
+
+    it('refuses to start a completed task with TASK_ALREADY_COMPLETED', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeStartableTask({ status: WorkshopTaskStatus.DONE }),
+      );
+
+      const body = await conflictBody(service.startTask(MECHANIC_ID, TASK_ID));
+      expect(body.code).toBe('TASK_ALREADY_COMPLETED');
     });
 
     it('creates labor entry and transitions task when no open entry exists', async () => {
@@ -910,11 +955,12 @@ describe('MechanicExecutionService', () => {
       // First findFirst (target-scoped): null; second (mechanic-scoped): null → 409
       (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
 
-      await expect(
+      const body = await conflictBody(
         service.switchTask(MECHANIC_ID, TASK_ID, {
           previousPauseReason: LaborPauseReason.SWITCHED_TO_HIGHER_PRIORITY,
         }),
-      ).rejects.toThrow(ConflictException);
+      );
+      expect(body.code).toBe('LABOR_ENTRY_NOT_FOUND');
     });
 
     it('executes the full atomic transaction on valid switch', async () => {
@@ -1245,11 +1291,12 @@ describe('MechanicExecutionService', () => {
       );
       (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
 
-      await expect(
+      const body = await conflictBody(
         service.pauseTask(MECHANIC_ID, TASK_ID, {
           pauseReason: LaborPauseReason.OTHER,
         }),
-      ).rejects.toThrow(ConflictException);
+      );
+      expect(body.code).toBe('LABOR_ENTRY_NOT_FOUND');
     });
 
     it('closes labor entry and transitions task status on valid pause', async () => {

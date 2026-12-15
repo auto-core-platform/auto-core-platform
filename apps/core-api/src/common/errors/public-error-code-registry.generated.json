@@ -1941,6 +1941,16 @@
       "public": false,
       "params": []
     },
+    "LABOR_ENTRY_ALREADY_OPEN": {
+      "public": true,
+      "params": [
+        "runningTaskId"
+      ]
+    },
+    "LABOR_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "LABOR_FITMENT_KEY_CONFLICT": {
       "public": false,
       "params": []
@@ -2696,6 +2706,10 @@
     },
     "PART_NOT_AVAILABLE": {
       "public": false,
+      "params": []
+    },
+    "PART_NOT_STAGED": {
+      "public": true,
       "params": []
     },
     "PART_REQUEST_DESCRIPTION_REQUIRED": {
@@ -3604,11 +3618,19 @@
       "public": true,
       "params": []
     },
+    "TASK_ALREADY_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "TASK_HAS_OPEN_PART_REQUEST": {
       "public": true,
       "params": [
         "parts"
       ]
+    },
+    "TASK_LINE_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "TENANT_INACTIVE": {
       "public": true,

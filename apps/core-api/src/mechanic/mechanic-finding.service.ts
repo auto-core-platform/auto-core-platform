@@ -323,12 +323,7 @@ export class MechanicFindingService {
       },
     });
 
-    assertTaskAccessibleAndNotDone(
-      task,
-      taskId,
-      mechanicId,
-      `Cannot submit findings for completed task ${taskId}.`,
-    );
+    assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
 
     if (!task || task.workshop_order.site_id !== siteId) {
       throw new NotFoundException(`Task ${taskId} not found`);

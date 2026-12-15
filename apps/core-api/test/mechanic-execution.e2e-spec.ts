@@ -1193,7 +1193,9 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(409);
 
-    expect(String(res.body.message)).toMatch(/open labor entry|switch/i);
+    expect(res.body.code).toBe('LABOR_ENTRY_ALREADY_OPEN');
+    expect(res.body.runningTaskId).toBe(taskId);
+    expect(String(res.body.message)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
   });
 
   // ─── Switch flow ──────────────────────────────────────────────────────────
@@ -1231,7 +1233,8 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .send({ previousPauseReason: 'SWITCHED_TO_HIGHER_PRIORITY' })
       .expect(409);
 
-    expect(String(res.body.message)).toMatch(/no open labor entry|start/i);
+    expect(res.body.code).toBe('LABOR_ENTRY_NOT_FOUND');
+    expect(String(res.body.message)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
   });
 
   // ─── Execution: Complete ──────────────────────────────────────────────────
@@ -1254,11 +1257,24 @@ describe('Mechanic Execution Engine (e2e)', () => {
   // ─── Post-completion guards ───────────────────────────────────────────────
 
   it('POST /tasks/:taskId/parts rejects adding parts to a completed task with 422', async () => {
-    await request(app.getHttpServer())
+    const res = await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskId}/parts`)
       .set('Authorization', `Bearer ${authToken}`)
       .send({ itemNo: 'PART-X', description: 'Should fail', qty: 1 })
       .expect(422);
+
+    expect(res.body.code).toBe('TASK_ALREADY_COMPLETED');
+    expect(String(res.body.message)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+  });
+
+  it('POST /tasks/:taskId/start refuses a completed task with TASK_ALREADY_COMPLETED', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskId}/start`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(422);
+
+    expect(res.body.code).toBe('TASK_ALREADY_COMPLETED');
+    expect(res.body.code).not.toMatch(/^HTTP_/);
   });
 
   it('POST /tasks/:taskId/media/uploads rejects upload policy for completed task with 422', async () => {

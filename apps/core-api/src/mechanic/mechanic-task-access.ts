@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
 
+export const TASK_ALREADY_COMPLETED = 'TASK_ALREADY_COMPLETED';
+
 export type MechanicAssignedTask = {
   id: string;
   mechanic_id: string | null;
@@ -61,15 +63,12 @@ export function assertTaskAccessible<T extends MechanicAssignedTask>(
  * Asserts that a task is not in DONE status. Throws UnprocessableEntityException
  * when already completed.
  */
-export function assertTaskNotDone(
-  taskId: string,
-  status: WorkshopTaskStatus,
-  customMessage?: string,
-): void {
+export function assertTaskNotDone(status: WorkshopTaskStatus): void {
   if (status === WorkshopTaskStatus.DONE) {
-    throw new UnprocessableEntityException(
-      customMessage ?? `Task ${taskId} is already completed.`,
-    );
+    throw new UnprocessableEntityException({
+      code: TASK_ALREADY_COMPLETED,
+      message: 'The task is already completed.',
+    });
   }
 }
 
@@ -78,12 +77,7 @@ export function assertTaskNotDone(
  */
 export function assertTaskAccessibleAndNotDone<
   T extends MechanicAssignedTask & { status: WorkshopTaskStatus },
->(
-  task: T | null,
-  taskId: string,
-  mechanicId: string,
-  customNotDoneMessage?: string,
-): asserts task is T {
+>(task: T | null, taskId: string, mechanicId: string): asserts task is T {
   assertTaskAccessible(task, taskId, mechanicId);
-  assertTaskNotDone(taskId, task.status, customNotDoneMessage);
+  assertTaskNotDone(task.status);
 }

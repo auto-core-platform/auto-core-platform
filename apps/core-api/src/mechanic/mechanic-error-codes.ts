@@ -1,0 +1,5 @@
+/** Wire codes of the mechanic conflicts (AUT-2505). Texts live in the errors locale files, never with ids. */
+export const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN';
+export const LABOR_ENTRY_NOT_FOUND = 'LABOR_ENTRY_NOT_FOUND';
+export const TASK_LINE_NOT_FOUND = 'TASK_LINE_NOT_FOUND';
+export const PART_NOT_STAGED = 'PART_NOT_STAGED';

@@ -73,12 +73,7 @@ export class MechanicMediaService {
       },
     });
 
-    assertTaskAccessibleAndNotDone(
-      task,
-      taskId,
-      mechanicId,
-      `Cannot upload media for completed task ${taskId}.`,
-    );
+    assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
 
     const policy = await this.mediaStorage.generateUploadPolicy({
       tenantId,
@@ -126,12 +121,7 @@ export class MechanicMediaService {
       },
     });
 
-    assertTaskAccessibleAndNotDone(
-      task,
-      taskId,
-      mechanicId,
-      `Cannot persist media for completed task ${taskId}.`,
-    );
+    assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
 
     // Validate that the client-supplied bucket and key refer to the expected
     // tenant/order/task-scoped location.  This prevents callers from pointing
