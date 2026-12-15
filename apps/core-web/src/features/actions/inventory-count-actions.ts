@@ -169,7 +169,7 @@ export function createInventoryCountLineRecountPaletteActions(
   }))
 }
 
-export type InventoryCountRecountSelectionRecord = { selectedCount: number; differenceCount: number }
+export type InventoryCountRecountSelectionRecord = { id: string; selectedCount: number; differenceCount: number }
 export type InventoryCountRecountSelectionContext = {
   selectDifferences: () => void
   clearSelection: () => void
@@ -205,7 +205,10 @@ export function createInventoryCountRecountSelectionActions(
       id: ENTITY_ACTION_IDS.inventoryCountRecountSelected,
       kind: 'run',
       label: t('inventoryCounts.detail.recountSelectedNone'),
-      labelFor: (record) => t('inventoryCounts.detail.recountSelected', { count: record.selectedCount }),
+      labelFor: (record) =>
+        record.selectedCount === 0
+          ? t('inventoryCounts.detail.recountSelectedNone')
+          : t('inventoryCounts.detail.recountSelected', { count: record.selectedCount }),
       icon: RotateCcw,
       isAllowed,
       isEnabled: (record) => record.selectedCount > 0,

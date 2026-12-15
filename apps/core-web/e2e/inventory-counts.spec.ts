@@ -1044,7 +1044,13 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
   // AUT-2367: several conspicuous lines go back for a recount in one step.
   const BULK = T.detail
-  const bulkLines = () => linesFor('COMPLETED').map((l, index) => (index === 1 ? { ...l, countedQty: '7' } : l))
+  // Two lines with a difference (FILTER-01, BRAKE-02) and one that matches its expected quantity (OIL-03): selections must leave OIL-03 alone.
+  const bulkLines = () => [
+    ...linesFor('COMPLETED').map((l, index) => (index === 1 ? { ...l, countedQty: '7' } : l)),
+    createMockInventoryCountLine({ id: 'count-line-3', sku: 'OIL-03', itemName: 'Engine Oil', locationCode: 'BIN-C3', expectedQtySnapshot: '5', countedQty: '5', entries: [], unitCost: null }),
+  ]
+  const oilLine = (page: Page) => page.getByTestId('inventory-count-line').filter({ hasText: 'OIL-03' })
+  const oilBox = (page: Page) => page.getByRole('checkbox', { name: BULK.selectLine.replace('{{sku}}', 'OIL-03').replace('{{location}}', 'BIN-C3') })
   const bulkButton = (page: Page) => page.getByTestId('inventory-count-recount-selected')
 
   test('AUT-2367 happy path: two lines are selected and sent back with one request, counters see exactly those', async ({ page }, testInfo) => {
@@ -1052,7 +1058,9 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     const flow = collectFlowErrors(page)
     const mock = await mockCounts(page, countIn('COMPLETED', { lines: bulkLines() }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(3)
     await expect(bulkButton(page)).toBeDisabled()
+    await expect(bulkButton(page)).toHaveText(BULK.recountSelectedNone)
     await expect(page.getByTestId('disabled-reason')).toHaveText(BULK.recountSelectHint)
     await attach(page, testInfo, 'inventory-count-bulk-recount-nothing-selected-de-1280')
 
@@ -1067,6 +1075,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(mock.recounts).toEqual([['count-line-1', 'count-line-2']])
     await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
     await expect(page.getByTestId('inventory-count-recount-badge')).toHaveCount(2)
+    await expect(oilLine(page)).toHaveCount(0)
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-bulk-recount-requested-de-1280')
   })
@@ -1077,11 +1086,13 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await page.getByRole('button', { name: BULK.selectDifferences }).click()
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2)
+    await expect(oilBox(page)).not.toBeChecked()
     await page.getByRole('button', { name: BULK.clearSelection }).click()
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
     await page.getByRole('button', { name: BULK.selectDifferences }).click()
     await bulkButton(page).click()
     await expect.poll(() => mock.recounts).toEqual([['count-line-1', 'count-line-2']])
+    await expect(oilLine(page)).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-bulk-recount-all-differences-de-1280')
   })
 
@@ -1094,23 +1105,57 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText(T.errors.recountFailed).first()).toBeVisible()
     expect(mock.count.status).toBe('COMPLETED')
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2)
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
     await attach(page, testInfo, 'inventory-count-bulk-recount-failed-de-1280')
   })
 
-  test('AUT-2367 phone: selection and bulk button are 44 px targets at 375 px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await mockCounts(page, countIn('COMPLETED', { lines: bulkLines() }))
+  test.describe('AUT-2367 touch', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } })
+
+    test('AUT-2367 phone: a tap 20 px beside a line checkbox still ticks it, bulk button is 44 px at 375 px', async ({ page }, testInfo) => {
+      await mockCounts(page, countIn('COMPLETED', { lines: bulkLines() }))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true)
+      const checkbox = oilBox(page)
+      await checkbox.scrollIntoViewIfNeeded()
+      const box = await checkbox.boundingBox()
+      if (!box) throw new Error('checkbox not rendered')
+      // Inside the 44 px hit area but well outside the 16 px box.
+      await page.touchscreen.tap(box.x + box.width / 2 + 20, box.y + box.height / 2)
+      await expect(checkbox).toBeChecked()
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2 - 20)
+      await expect(checkbox).not.toBeChecked()
+      await checkbox.click()
+      await expect(bulkButton(page)).toHaveText(BULK.recountSelected_one.replace('{{count}}', '1'))
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      const short = (await controlsShorterThan44(page.locator('#main-content'))).filter((entry) => !entry.startsWith('button[inventory-count-recount-select]'))
+      expect(short).toEqual([])
+      await checkbox.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'inventory-count-bulk-recount-checkbox-de-375')
+      await bulkButton(page).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'inventory-count-bulk-recount-de-375')
+    })
+  })
+
+  test('AUT-2367 Cmd+K: select all differences and send them back from the palette', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COMPLETED', { lines: bulkLines() }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    )
     await page.goto(`/inventory-counts/${COUNT_ID}`)
-    await page.getByRole('button', { name: BULK.selectDifferences }).click()
-    await expect(bulkButton(page)).toBeEnabled()
-    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-    const short = (await controlsShorterThan44(page.locator('#main-content'))).filter((entry) => !entry.startsWith('button[inventory-count-recount-select]'))
-    expect(short).toEqual([])
-    // The checkbox box itself is small; its wrapper (plus the coarse-pointer hit area) is the 44 px target.
-    const label = await page.getByTestId('inventory-count-recount-select-target').first().boundingBox()
-    expect(label?.height ?? 0).toBeGreaterThanOrEqual(43.5)
-    expect(label?.width ?? 0).toBeGreaterThanOrEqual(43.5)
-    await attach(page, testInfo, 'inventory-count-bulk-recount-de-375')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(3)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('option', { name: new RegExp(BULK.selectDifferences) }).click()
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2)
+    await expect(oilBox(page)).not.toBeChecked()
+    await page.keyboard.press('ControlOrMeta+k')
+    const send = page.getByRole('option', { name: new RegExp(BULK.recountSelected_other.replace('{{count}}', '2')) })
+    await expect(send).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-bulk-recount-palette-de-1280')
+    await send.click()
+    await expect.poll(() => mock.recounts).toEqual([['count-line-1', 'count-line-2']])
+    await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
   })
 
   test('AUT-2367 role matrix: a user without stock.adjust sees no selection or bulk button', async ({ page }, testInfo) => {
@@ -1118,7 +1163,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockCounts(page, countIn('COMPLETED', { lines: bulkLines() }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
-    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(3)
     await expect(page.getByTestId('inventory-count-recount-bar')).toHaveCount(0)
     await expect(page.getByTestId('inventory-count-recount-select')).toHaveCount(0)
     await attach(page, testInfo, 'inventory-count-bulk-recount-hidden-without-adjust-de-1280')

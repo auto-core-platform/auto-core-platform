@@ -358,7 +358,7 @@ export function InventoryCountLines({
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const scan = useScanSearch(view.rows, listRef)
-  const selection = useRecountSelection(lines)
+  const selection = useRecountSelection(lines, status)
   const backToSearch = (lineId: string) => {
     if (!scan.consumeScan(lineId)) return
     setSearch('')
@@ -369,7 +369,7 @@ export function InventoryCountLines({
   return (
     <div className="space-y-3">
       {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
-      <RecountSelectionBar lines={lines} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
+      <RecountSelectionBar lines={lines} count={actions.count} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <div className="flex flex-wrap gap-2">
         <Input
           ref={searchRef}
