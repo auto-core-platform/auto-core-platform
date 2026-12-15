@@ -17,6 +17,7 @@ import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+import { RoleLandingRedirect } from '@/lib/post-login-path'
 
 /** Old `/purchase-invoices/new` (PO "create bill" links): the bill form now lives at `/purchase-bills/new`. */
 function PurchaseInvoiceNewRedirect() {
@@ -58,7 +59,7 @@ export function AppRoutes() {
 
   return (
     <AnimatedRouteTreeShell layoutGroupId="app-routes">
-              <Route path={APP_ROUTE_PATHS.home} element={<Navigate to={APP_ROUTE_PATHS.inventory} replace />} />
+              <Route path={APP_ROUTE_PATHS.home} element={<RoleLandingRedirect />} />
               <Route
                 path={APP_ROUTE_PATHS.vehicleStockAlias}
                 element={<Navigate to={APP_ROUTE_PATHS.vehicleStock} replace />}
