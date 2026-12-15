@@ -2720,7 +2720,11 @@
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
     "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
     "disableConfirm": "Turn off and cancel",
-    "disableConfirmPlain": "Turn off"
+    "disableConfirmPlain": "Turn off",
+    "turnedOn": "Online booking turned on.",
+    "turnedOff": "Online booking turned off.",
+    "turnedOffCancelled_one": "Online booking turned off. {{count}} request cancelled.",
+    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled."
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
