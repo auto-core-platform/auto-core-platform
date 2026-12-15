@@ -72,6 +72,48 @@ describe('InlineEdit', () => {
     expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('B')
   })
 
+  it('does not send a refused value again on blur, but sends an edited one', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('conflict'))
+    render(<InlineEdit value="A" ariaLabel="VIN" onSave={onSave} describeSaveError={() => <span>Taken</span>} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    const input = screen.getByRole('textbox', { name: 'VIN' })
+    fireEvent.change(input, { target: { value: 'B' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await screen.findByRole('alert')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'VIN' }))
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('B')
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'VIN' }), { target: { value: 'C' } })
+    fireEvent.blur(screen.getByRole('textbox', { name: 'VIN' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows the draft hint and keeps a schema-refused draft open without a save', async () => {
+    const onSave = vi.fn()
+    render(
+      <InlineEdit
+        value="WVWZZZ1KZ8W000001"
+        ariaLabel="VIN"
+        onSave={onSave}
+        schema={z.string().min(17, 'Too short')}
+        describeDraft={(draft) => `${draft.length}/17`}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'WVWZZZ1KZ8W000001' }))
+    const input = screen.getByRole('textbox', { name: 'VIN' })
+    fireEvent.change(input, { target: { value: '123' } })
+    expect(screen.getByText('3/17')).toBeInTheDocument()
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too short')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'VIN' })).toHaveValue('123')
+  })
+
   it('links the validation error of a textarea to the textarea', async () => {
     render(
       <InlineEdit

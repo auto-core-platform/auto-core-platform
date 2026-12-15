@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -86,6 +86,19 @@ function watchForErrors(page: Page) {
   return problems
 }
 
+/** Attaches the page once the field error sits fully above the fixed phone navigation (it covers the page end at 375px). */
+async function attachFieldState(page: Page, testInfo: TestInfo, name: string, alertText: string | RegExp) {
+  const alert = page.getByRole('alert').filter({ hasText: alertText })
+  await expect(alert).toBeInViewport({ ratio: 1 })
+  const nav = page.locator('nav[data-phone-nav]')
+  if (await nav.isVisible()) {
+    const alertBox = await alert.boundingBox()
+    const navBox = await nav.boundingBox()
+    expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(navBox!.y)
+  }
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 async function submitGolf(page: Page, counter: { n: number }) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
@@ -162,25 +175,60 @@ for (const viewport of [
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       expect(patches.n).toBe(1)
       expect(problems).toEqual([])
-      await testInfo.attach(`vehicle-vin-taken-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await attachFieldState(page, testInfo, `vehicle-vin-taken-inline-de-${viewport.width}`, TAKEN_TEXT)
     })
 
-    test('WHEN the VIN is changed inline to 123 THEN the VEHICLE_VIN_INVALID text is shown', async ({ page }, testInfo) => {
+    test('WHEN the VIN is changed inline to 123 THEN the field names the length, keeps the input and sends nothing', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
       const patches = { n: 0 }
       await openAudiDetail(page, patches, VIN_INVALID)
 
       await page.getByRole('button', { name: detail.vin }).click()
       const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
       await input.fill('123')
+      await expect(page.getByText('3/17 Zeichen')).toBeVisible()
       await input.press('Enter')
 
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrors.codes.VEHICLE_VIN_INVALID })
-      await expect(toast).toBeVisible()
+      await expect(page.getByRole('alert').filter({ hasText: deVehicles.dialog.vinLength })).toBeVisible()
+      await expect(input).toHaveValue('123')
+      expect(patches.n).toBe(0)
+      expect(problems).toEqual([])
+      await attachFieldState(page, testInfo, `vehicle-vin-short-inline-de-${viewport.width}`, deVehicles.dialog.vinLength)
+    })
+
+    test('WHEN the inline VIN has 17 characters with I, O or Q THEN the field names the letters, not the length', async ({ page }, testInfo) => {
+      const patches = { n: 0 }
+      await openAudiDetail(page, patches, VIN_INVALID)
+
+      await page.getByRole('button', { name: detail.vin }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
+      await input.fill('WVWZZZ1KZAWOIQ001')
+      await input.press('Enter')
+
+      await expect(page.getByRole('alert').filter({ hasText: deVehicles.dialog.vinCharset })).toBeVisible()
+      await expect(page.getByText(deVehicles.dialog.vinLength)).toHaveCount(0)
+      await expect(input).toHaveValue('WVWZZZ1KZAWOIQ001')
+      expect(patches.n).toBe(0)
+      await attachFieldState(page, testInfo, `vehicle-vin-ioq-inline-de-${viewport.width}`, deVehicles.dialog.vinCharset)
+    })
+
+    test('WHEN the server refuses the inline VIN as invalid THEN one PATCH is sent, the field stays open with the text', async ({ page }, testInfo) => {
+      const patches = { n: 0 }
+      await openAudiDetail(page, patches, VIN_INVALID)
+
+      await page.getByRole('button', { name: detail.vin }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
+      await input.fill('WVWZZZ1KZ8W123457')
+      await input.press('Enter')
+
+      const field = page.getByRole('alert').filter({ hasText: deErrors.codes.VEHICLE_VIN_INVALID })
+      await expect(field).toBeVisible()
+      await input.blur()
+      await expect(input).toHaveValue('WVWZZZ1KZ8W123457')
       await expect(page.getByText(deErrors.codes.HTTP_400)).toHaveCount(0)
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       expect(patches.n).toBe(1)
-      // Let the toast finish its entrance animation before the picture is taken.
-      await expect(toast).toHaveCSS('opacity', '1')
-      await testInfo.attach(`vehicle-vin-invalid-inline-de-${viewport.width}`, { body: await toast.screenshot(), contentType: 'image/png' })
+      await attachFieldState(page, testInfo, `vehicle-vin-invalid-inline-de-${viewport.width}`, deErrors.codes.VEHICLE_VIN_INVALID)
     })
   })
 }
