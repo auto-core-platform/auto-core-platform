@@ -46,5 +46,6 @@ export function descriptionErrorFromApi(error: unknown): PartRequestFieldError |
   const normalized = normalizeApiError(error)
   if (normalized?.code !== 'PART_REQUEST_VALIDATION_FAILED') return undefined
   const issue = normalized.violations.find((violation) => violation.field === 'description')
-  return issue?.code === 'PART_REQUEST_DESCRIPTION_TOO_LONG' ? 'descriptionTooLong' : 'descriptionRequired'
+  if (!issue) return undefined
+  return issue.code === 'PART_REQUEST_DESCRIPTION_TOO_LONG' ? 'descriptionTooLong' : 'descriptionRequired'
 }

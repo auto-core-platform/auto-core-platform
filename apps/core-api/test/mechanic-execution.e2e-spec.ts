@@ -17,6 +17,7 @@ import {
   seedTestTenantMember,
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
+import { REQUEST_PART_DESCRIPTION_MAX_LENGTH } from '../src/mechanic/dto/request-part.dto.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /**
@@ -701,7 +702,11 @@ describe('Mechanic Execution Engine (e2e)', () => {
       'PART_REQUEST_DESCRIPTION_REQUIRED',
     ],
     [
-      { itemNo: 'X-1', description: 'a'.repeat(501), qty: 1 },
+      {
+        itemNo: 'X-1',
+        description: 'a'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH + 1),
+        qty: 1,
+      },
       'PART_REQUEST_DESCRIPTION_TOO_LONG',
     ],
   ])(
