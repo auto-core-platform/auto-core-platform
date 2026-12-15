@@ -177,6 +177,51 @@ test.describe('Korrigieren at 375px', () => {
   });
 });
 
+test.describe('Korrigieren count conflict at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN the bin stock changes during a count THEN current stock and summary show the same new value', async ({ page }, testInfo) => {
+    let onHand = 5;
+    let conflicted = false;
+    await mockInventoryPageChrome(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) =>
+      route.fulfill({ json: stockRows.map((row) => (row.location_id === 'bin-b' ? { ...row, quantity_on_hand: onHand } : row)) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation'), (route) =>
+      route.fulfill({ json: { quantityOnHand: String(onHand), unitCost: '5', valueSource: 'AVG', canOverrideValue: false } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjust'), (route) => {
+      conflicted = true;
+      onHand = 6;
+      return route.fulfill({
+        status: 409,
+        json: { statusCode: 409, code: 'STOCK_ADJUST_COUNT_CONFLICT', message: 'conflict', locationName: 'Fach B2', available: '6' },
+      });
+    });
+    await new AutoCorePage(page, '').navigate('/inventory/item-0001/ledger');
+    await page.getByRole('button', { name: DE_INVENTORY.actions.adjust, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: DE_INVENTORY.dialogs.adjustStock.title });
+
+    await dialog.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'B2 — Fach B2' }).click();
+    await dialog.getByRole('combobox').nth(1).click();
+    await page.getByRole('option', { name: 'Inventurdifferenz' }).click();
+    await dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.countedQuantity).fill('3');
+    await expect(dialog.getByTestId('adjust-current-stock')).toHaveText('Aktueller Bestand: 5');
+    await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click();
+
+    await expect.poll(() => conflicted).toBe(true);
+    await expect(dialog.getByTestId('adjust-current-stock')).toHaveText('Aktueller Bestand: 6');
+    await expect(dialog.getByTestId('adjust-count-summary')).toContainText('Aktuell: 6 Stk.');
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('korrigieren-count-conflict-same-stock-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+});
+
 test.describe('Umlagern default bin at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 

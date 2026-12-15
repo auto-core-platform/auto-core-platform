@@ -261,6 +261,46 @@ describe('AdjustInventoryStockDialog', () => {
       expect(postBodies).toHaveLength(1)
     })
 
+    it('shows the same refreshed stock at the bin and in the summary after a count conflict (AUT-2290)', async () => {
+      let stock = 4
+      let valuation = 4
+      vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
+        const url = String(input)
+        if (url.includes('/locations')) {
+          return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
+        }
+        if (url.includes('/stock-by-location')) {
+          return Promise.resolve(
+            jsonResponse([
+              { location_id: 'bin-1', location_code: 'F1', location_name: 'Fach 1', quantity_on_hand: stock, quantity_reserved: 0, last_movement_at: null },
+            ]),
+          )
+        }
+        if (url.includes('/adjustment-valuation')) {
+          return Promise.resolve(
+            jsonResponse({ quantityOnHand: String(valuation), unitCost: '2.0000', valueSource: 'AVG', canOverrideValue: false }),
+          )
+        }
+        if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/adjust')) {
+          stock = 5
+          valuation = 5
+          return Promise.resolve(jsonResponse({ ...conflictBody, available: '5' }, 409))
+        }
+        return Promise.resolve(jsonResponse({}))
+      })
+      renderDialog()
+      await pickCountedSix()
+      expect(await screen.findByTestId('adjust-current-stock')).toHaveTextContent('Aktueller Bestand: 4')
+      fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
+
+      await waitFor(() =>
+        expect(screen.getByTestId('adjust-current-stock')).toHaveTextContent('Aktueller Bestand: 5'),
+      )
+      await waitFor(() =>
+        expect(screen.getByTestId('adjust-count-summary')).toHaveTextContent('Aktuell: 5 Stk.'),
+      )
+    })
+
     it('does not post when nothing was counted yet', async () => {
       const postBodies: unknown[] = []
       mockCountApi(postBodies)
