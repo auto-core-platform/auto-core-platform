@@ -23,6 +23,11 @@ export type HrLeaveMockState = {
   /** AUT-1417: PATCH answer status (default 200) and the values the last successful PATCH stored. */
   patchStatus?: number
   edited?: { endOn: string; note: string }
+  /** AUT-2390: bodies of the bookings created by an edit that is split over New Year. */
+  created?: unknown[]
+  /** Own booking start (default today+14); the end is two days later. */
+  ownStart?: string
+  patched?: unknown[]
   /** AUT-1430: reason sent with the last successful cancel (the mock stores and returns it). */
   cancelReason?: string
   /** AUT-1433: type of the foreign (team) booking, default VACATION. */
@@ -30,6 +35,10 @@ export type HrLeaveMockState = {
 }
 
 export type HrLeaveMockKind = 'own' | 'team'
+
+export function addIsoDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
 
 export function isoDaysFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
@@ -59,7 +68,7 @@ export function leaveBooking(kind: HrLeaveMockKind, startOn: string, status = 'B
     id: BOOKING_ID,
     employeeId: ownerId,
     startOn,
-    endOn: edited?.endOn ?? (own ? isoDaysFromNow(16) : `${startOn.slice(0, 8)}02`),
+    endOn: edited?.endOn ?? (own ? addIsoDays(startOn, 2) : `${startOn.slice(0, 8)}02`),
     status,
     leaveType,
     minutesCharged: 1030,
@@ -80,7 +89,7 @@ export async function mockLeaveApprovalDefaults(page: Page): Promise<void> {
 }
 
 export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrLeaveMockKind) {
-  const ownStart = isoDaysFromNow(14)
+  const ownStart = state.ownStart ?? isoDaysFromNow(14)
   const remaining = () => (state.cancelled ? REMAINING_AFTER : state.edited ? REMAINING_AFTER_EDIT : REMAINING_BEFORE)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
     route.fulfill(
@@ -103,6 +112,11 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
   )
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON() as { startOn: string; endOn: string }
+      state.created = [...(state.created ?? []), body]
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...leaveBooking(kind, body.startOn), id: 'split-part', endOn: body.endOn }) })
+    }
     state.from = new URL(route.request().url()).searchParams.get('from') ?? state.from
     const own = kind === 'own' && !state.empty ? [leaveBooking('own', ownStart, state.cancelled ? 'CANCELLED' : (state.status ?? 'BOOKED'), state.edited, state.cancelReason)] : []
     return route.fulfill(json(kind === 'team' && !state.cancelled ? [leaveBooking('team', state.from, 'BOOKED', undefined, undefined, state.leaveType)] : own))
@@ -116,6 +130,7 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
       })
     }
     state.edited = route.request().postDataJSON() as { endOn: string; note: string }
+    state.patched = [...(state.patched ?? []), state.edited]
     return route.fulfill(json(leaveBooking(kind, kind === 'own' ? ownStart : state.from, 'BOOKED', state.edited)))
   })
   await page.route(new RegExp(`/api/hr/leave/${BOOKING_ID}/cancel`), (route) => {
