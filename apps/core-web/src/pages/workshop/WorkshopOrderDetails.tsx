@@ -122,7 +122,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="order-details">
       <motion.div className="w-full min-w-0 space-y-6">
         <OrderTopBar
           order={order}

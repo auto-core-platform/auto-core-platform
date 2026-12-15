@@ -72,6 +72,7 @@ import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-el
 import LoginPage from '@/pages/LoginPage'
 import { PlatformOnlyShell } from '@/components/shell/PlatformOnlyShell'
 import { getHttpErrorStatus } from '@/lib/error-utils'
+import { isDemoAgentEnabled } from '@/features/demo-agent/demo-agent-flag'
 
 const GlobalSearch = React.lazy(() =>
   import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
@@ -94,6 +95,10 @@ const ShellPurgePrompt = React.lazy(() =>
     default: m.ShellPurgePrompt,
   })),
 )
+// Loaded only when VITE_ENABLE_DEMO_AGENT is on, so the ElevenLabs SDK stays out of the main bundle.
+const DemoAgentWidget = isDemoAgentEnabled()
+  ? React.lazy(() => import('@/features/demo-agent/DemoAgentWidget'))
+  : null
 
 function AppMain() {
   return (
@@ -225,6 +230,11 @@ function AppShell({
               <GlobalShortcutLayer userKey={effectiveUserKey} />
               <AppMain />
               <AdminPhoneNav platformRole={platformRole} onOpenSearch={() => setSearchOpen(true)} />
+              {DemoAgentWidget ? (
+                <React.Suspense fallback={null}>
+                  <DemoAgentWidget />
+                </React.Suspense>
+              ) : null}
             </SidebarProvider>
           </>
         </RealtimeDashboardSyncProvider>

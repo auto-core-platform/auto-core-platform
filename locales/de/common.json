@@ -718,5 +718,23 @@
     "overdueOne": "seit 1 Tag",
     "overdue": "seit {{count}} Tagen",
     "expired": "abgelaufen"
+  },
+  "demoAgent": {
+    "label": "Demo-Agent",
+    "startGuided": "Geführte Demo (5 Min.)",
+    "startQa": "Nur Q&A",
+    "connecting": "Verbinde…",
+    "speaking": "Spricht…",
+    "listening": "Hört zu…",
+    "mute": "Mikrofon stummschalten",
+    "unmute": "Mikrofon einschalten",
+    "end": "Beenden",
+    "dismissError": "Meldung schließen",
+    "errors": {
+      "microphone": "Kein Zugriff auf das Mikrofon. Bitte im Browser erlauben und die Demo erneut starten.",
+      "notConfigured": "Der Demo-Agent ist auf dem Server nicht eingerichtet.",
+      "session": "Die Demo konnte nicht gestartet werden.",
+      "connection": "Die Verbindung zum Demo-Agenten wurde unterbrochen."
+    }
   }
 }

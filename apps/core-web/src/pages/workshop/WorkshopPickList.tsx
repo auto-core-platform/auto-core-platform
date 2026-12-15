@@ -84,7 +84,11 @@ export default function WorkshopPickList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.orderNo')} />
       ),
-      cell: ({ row }) => <span className='font-medium'>{row.original.orderNo}</span>,
+      cell: ({ row }) => (
+        <span className='font-medium' data-tour={row.index === 0 ? 'picklist-first-order' : undefined}>
+          {row.original.orderNo}
+        </span>
+      ),
     },
     {
       id: PICK_PROGRESS_FILTER_FIELD,
@@ -182,7 +186,7 @@ export default function WorkshopPickList() {
   ]
 
   return (
-    <div className='space-y-6'>
+    <div className='space-y-6' data-tour="picklist-orders">
       <div className={PAGE_HEADER_ROW}>
         <div className='min-w-0 max-sm:w-full'>
           <h1 className='text-2xl font-semibold tracking-tight'>{t('pick.queue.title')}</h1>

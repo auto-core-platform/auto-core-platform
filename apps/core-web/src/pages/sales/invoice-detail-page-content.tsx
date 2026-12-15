@@ -160,7 +160,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
   const showSettlement = isSettleableStatus(invoice.status) || invoice.status === 'PAID'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="invoice-detail">
       <InvoiceDetailHeader
         invoice={invoice}
         creditContext={creditNotes.context}

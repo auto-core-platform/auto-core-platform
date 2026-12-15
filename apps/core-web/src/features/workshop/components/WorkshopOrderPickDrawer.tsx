@@ -635,6 +635,7 @@ function WorkshopOrderPickDrawerBody({
     <form
       noValidate
       className='flex h-full flex-col'
+      data-tour='picklist-drawer'
       onSubmit={(event) => {
         event.preventDefault()
         void handleConfirmPick()
@@ -671,6 +672,7 @@ function WorkshopOrderPickDrawerBody({
               type='button'
               variant='outline'
               className='max-md:min-h-11'
+              data-tour='picklist-drawer-close'
               onClick={() => onOpenChange(false)}
               disabled={pickPartsMutation.isPending}
             >

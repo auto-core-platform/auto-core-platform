@@ -192,7 +192,7 @@ function RepairTasksCard({
   }
 
   return (
-    <Card>
+    <Card data-tour="order-tasks">
       <CardHeader className='pb-3'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <CardTitle className='text-base font-semibold'>{t('taskList.repairTasks')}</CardTitle>

@@ -25563,6 +25563,33 @@
         ]
       }
     },
+    "/api/demo-agent/session": {
+      "post": {
+        "operationId": "DemoAgentController_createSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoAgentSessionResponseDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ElevenLabs did not issue a conversation token."
+          },
+          "503": {
+            "description": "ELEVENLABS_API_KEY or ELEVENLABS_DEMO_AGENT_ID is not set."
+          }
+        },
+        "tags": [
+          "demo-agent"
+        ]
+      }
+    },
     "/api/settings/catalog-providers": {
       "get": {
         "operationId": "CatalogProviderSettingsController_getSettings",
@@ -66000,6 +66027,65 @@
         },
         "required": [
           "default_locale"
+        ]
+      },
+      "DemoAgentDemoIdsDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vehicleStockId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "demoLicensePlate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the demo workshop order vehicle (or another tenant customer vehicle) for the intake search."
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "invoiceId",
+          "purchaseOrderId",
+          "vehicleStockId",
+          "demoLicensePlate"
+        ]
+      },
+      "DemoAgentSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "conversationToken": {
+            "type": "string",
+            "description": "Short-lived ElevenLabs WebRTC conversation token."
+          },
+          "conversationId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Conversation id when ElevenLabs returns one with the token, otherwise null."
+          },
+          "demoIds": {
+            "$ref": "#/components/schemas/DemoAgentDemoIdsDto"
+          }
+        },
+        "required": [
+          "conversationToken",
+          "conversationId",
+          "demoIds"
         ]
       },
       "CatalogProviderDefaultLaborCategoryDto": {

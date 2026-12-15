@@ -25,7 +25,7 @@ export default function PartsShortageQueue() {
   const groups = groupShortagesByMake((shortages.data ?? []).filter((shortage) => !pendingLines.has(shortage.workshopTaskLineItemId)))
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="shortages-queue">
       <PageHeader
         title={t('shortages.title')}
       />

@@ -7764,6 +7764,22 @@ export interface paths {
         patch: operations["TenantLocaleController_patchCurrent"];
         trace?: never;
     };
+    "/api/demo-agent/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DemoAgentController_createSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/catalog-providers": {
         parameters: {
             query?: never;
@@ -19965,6 +19981,25 @@ export interface components {
         };
         PatchTenantLocaleSettingsDto: {
             default_locale: components["schemas"]["DisplayLanguage"];
+        };
+        DemoAgentDemoIdsDto: {
+            /** Format: uuid */
+            workshopOrderId: string | null;
+            /** Format: uuid */
+            invoiceId: string | null;
+            /** Format: uuid */
+            purchaseOrderId: string | null;
+            /** Format: uuid */
+            vehicleStockId: string | null;
+            /** @description Plate of the demo workshop order vehicle (or another tenant customer vehicle) for the intake search. */
+            demoLicensePlate: string | null;
+        };
+        DemoAgentSessionResponseDto: {
+            /** @description Short-lived ElevenLabs WebRTC conversation token. */
+            conversationToken: string;
+            /** @description Conversation id when ElevenLabs returns one with the token, otherwise null. */
+            conversationId: string | null;
+            demoIds: components["schemas"]["DemoAgentDemoIdsDto"];
         };
         CatalogProviderDefaultLaborCategoryDto: {
             /** Format: uuid */
@@ -37641,6 +37676,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TenantLocaleSettingsResponseDto"];
                 };
+            };
+        };
+    };
+    DemoAgentController_createSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoAgentSessionResponseDto"];
+                };
+            };
+            /** @description ElevenLabs did not issue a conversation token. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ELEVENLABS_API_KEY or ELEVENLABS_DEMO_AGENT_ID is not set. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

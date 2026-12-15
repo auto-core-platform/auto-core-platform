@@ -173,6 +173,7 @@ export default function WorkshopBoard() {
           >
             <HorizontalScrollArea
               layout="workshop-board"
+              dataTour="board-columns"
               contentClassName="gap-4"
               ariaLabel={t('board.columnsAriaLabel')}
             >

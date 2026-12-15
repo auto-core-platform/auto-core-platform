@@ -196,7 +196,7 @@ export default function VehicleSalePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="vehicle-sale-form">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <VehicleSaleTitle vehicleId={stockVehicleId} canOpenStock={canOpenStock} vehicle={vehicle} sale={existing} />
         <VehicleSaleActions

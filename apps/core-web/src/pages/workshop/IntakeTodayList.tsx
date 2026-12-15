@@ -145,7 +145,7 @@ function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept:
   const expected = rows.filter((row) => row.state !== 'accepted')
   const accepted = rows.filter((row) => row.state === 'accepted')
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="intake-today-list">
       <IntakeTodaySection title={t('intakeDashboard.today.expectedTitle')} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={canAccept ? setAccepting : undefined} />
       <IntakeTodaySection title={t('intakeDashboard.today.acceptedTitle')} rows={accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
       {accepting && accepting.customerId && (

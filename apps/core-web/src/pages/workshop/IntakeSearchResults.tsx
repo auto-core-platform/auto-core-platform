@@ -23,8 +23,17 @@ export function IntakeSearchResults({ results, canRegister, canCreateOrder, canA
       {results.vehicles.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
-          {results.vehicles.map(vehicle => (
-            <IntakeVehicleCard key={vehicle.id} vehicle={vehicle} canCreateOrder={canCreateOrder} canAssignOwner={canAssignOwner} onAssignOwner={onAssignOwner} onService={onService} active={vehicle.id === activeVehicleId} />
+          {results.vehicles.map((vehicle, index) => (
+            <IntakeVehicleCard
+              key={vehicle.id}
+              vehicle={vehicle}
+              canCreateOrder={canCreateOrder}
+              canAssignOwner={canAssignOwner}
+              onAssignOwner={onAssignOwner}
+              onService={onService}
+              active={vehicle.id === activeVehicleId}
+              dataTour={index === 0 ? 'intake-first-result-action' : undefined}
+            />
           ))}
         </div>
       )}

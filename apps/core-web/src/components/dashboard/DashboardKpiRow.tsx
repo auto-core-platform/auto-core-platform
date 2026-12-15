@@ -16,7 +16,7 @@ export function DashboardKpiRow() {
   const canReadGewaehrleistung = can(access, 'vehicle_stock.gewaehrleistung.read')
   const canReadStockReport = can(access, 'vehicle_stock.report.read')
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8" data-tour="dashboard-kpis">
       {canReadPickerl && (
         <CapabilityGate capability="pickerl57a">
           {DUE_WINDOWS.map((windowDays) => (

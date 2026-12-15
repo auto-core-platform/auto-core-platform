@@ -15,13 +15,14 @@ interface IntakeSearchCardProps {
 export function IntakeSearchCard({ search, onChange, isLoading, inputRef, onKeyDown }: IntakeSearchCardProps) {
   const { t } = useTranslation('workshop')
   return (
-    <Card>
+    <Card data-tour="intake-search-results">
       <CardHeader>
         <CardTitle>{t('intakeDashboard.searchTitle')}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex gap-4">
           <Input
+            data-tour="intake-search-input"
             placeholder={t('intakeDashboard.searchPlaceholder')}
             value={search}
             onChange={(e) => onChange(e.target.value)}

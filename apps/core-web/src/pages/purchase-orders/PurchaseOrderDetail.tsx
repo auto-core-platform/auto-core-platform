@@ -178,7 +178,7 @@ export default function PurchaseOrderDetail() {
   const handleMarkAsSent = () => markPurchaseOrderSent(po.id, lineEditing, markAsSent, t);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-tour="po-detail">
       <PurchaseOrderHeader
         po={po}
         saveStatus={lineEditing.saveStatus}
