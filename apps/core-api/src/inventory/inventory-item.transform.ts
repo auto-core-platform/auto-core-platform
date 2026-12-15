@@ -50,7 +50,9 @@ export function pickBestStockLocationName(
   let best = stocks[0];
   let bestAvailable: Prisma.Decimal | null = null;
   for (const stock of stocks) {
-    const available = stock.quantity_on_hand.sub(stock.quantity_reserved);
+    const available = new Prisma.Decimal(stock.quantity_on_hand).sub(
+      stock.quantity_reserved,
+    );
     if (
       available.gt(0) &&
       (bestAvailable === null || available.gt(bestAvailable))
