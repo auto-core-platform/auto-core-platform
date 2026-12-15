@@ -1051,6 +1051,7 @@
       "saved": "Workshop hours saved",
       "saveFailed": "Failed to save workshop hours",
       "importSuccess": "Imported {{imported}} public holidays ({{skipped}} skipped)",
+      "importLeavesRecalculated": "{{count}} leave bookings recalculated, {{hours}} h given back",
       "importFailed": "Failed to import public holidays",
       "holidayDeleted": "Holiday deleted",
       "holidayDeleteFailed": "Failed to delete holiday",

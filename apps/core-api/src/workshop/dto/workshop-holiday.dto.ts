@@ -149,4 +149,12 @@ export class ImportWorkshopHolidaysResponseDto {
 
   @ApiProperty()
   yearTo!: number;
+
+  @ApiProperty({
+    description: 'Active vacation bookings re-charged after the import',
+  })
+  recalculatedLeaves!: number;
+
+  @ApiProperty({ description: 'Minutes given back to leave balances' })
+  refundedMinutes!: number;
 }

@@ -16237,6 +16237,949 @@
         ]
       }
     },
+    "/api/hr/me": {
+      "get": {
+        "operationId": "HrController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrMeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get current linked employee profile and attendance state",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/clock": {
+      "get": {
+        "operationId": "HrController_clock",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get current attendance clock state and today events",
+        "tags": [
+          "HR"
+        ]
+      },
+      "post": {
+        "operationId": "HrController_punch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchClockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Punch attendance clock (Come to work, Pause, Doctor, Go home)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance": {
+      "get": {
+        "operationId": "HrController_getAttendance",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEventResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get team attendance event log for date range (OWNER/ADMIN only, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      },
+      "post": {
+        "operationId": "HrController_punchEmployee",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Punch attendance or create correction for employee (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/summary": {
+      "get": {
+        "operationId": "HrController_attendanceSummary",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get work, break and doctor totals of one employee day (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{employeeId}/clock": {
+      "get": {
+        "operationId": "HrController_employeeClock",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the current clock state for an employee (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/shift": {
+      "post": {
+        "operationId": "HrController_createShift",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHrAttendanceShiftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/cancel": {
+      "post": {
+        "operationId": "HrController_cancelAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/correct": {
+      "post": {
+        "operationId": "HrController_correctAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/leave": {
+      "get": {
+        "operationId": "HrController_getMyLeave",
+        "parameters": [
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Target year (defaults to current year in shop timezone)",
+            "schema": {
+              "minimum": 2000,
+              "maximum": 2100,
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLeaveResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get my leave bookings, allowance, and remaining days for a year",
+        "tags": [
+          "HR"
+        ]
+      },
+      "post": {
+        "operationId": "HrController_createMyLeave",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMyLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book leave for current linked employee",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave": {
+      "post": {
+        "operationId": "HrController_createEmployeeLeave",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book leave for an employee (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      },
+      "get": {
+        "operationId": "HrController_listTeamLeave",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "description": "Filter leave for a specific employee",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Filter leave overlapping on/after date",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Filter leave overlapping on/before date",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get team leave bookings for date range (OWNER/ADMIN/SALES)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/settings": {
+      "get": {
+        "operationId": "HrController_getLeaveSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Leave approval setting of the tenant",
+        "tags": [
+          "HR"
+        ]
+      },
+      "patch": {
+        "operationId": "HrController_updateLeaveSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set whether self-booked leave needs approval (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/pending": {
+      "get": {
+        "operationId": "HrController_listPendingLeave",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open leave requests (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/approve": {
+      "post": {
+        "operationId": "HrController_approveLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve an open leave request (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/reject": {
+      "post": {
+        "operationId": "HrController_rejectLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject an open leave request with a reason (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}/cancel": {
+      "post": {
+        "operationId": "HrController_cancelLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelLeaveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a leave booking (own future leave or OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/preview": {
+      "get": {
+        "operationId": "HrController_previewLeave",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "description": "Employee to preview for (OWNER/ADMIN only); defaults to the linked employee",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "startOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-21",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/{id}": {
+      "patch": {
+        "operationId": "HrController_updateLeave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeaveRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update leave booking dates or note (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/employees/{id}/leave-balance": {
+      "patch": {
+        "operationId": "HrController_patchLeaveBalance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchLeaveBalanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveBalanceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update employee annual leave allowance or carryover days (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/employees/{id}/work-schedule": {
+      "get": {
+        "operationId": "HrController_getWorkSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeWorkScheduleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get an employee work schedule and its version history",
+        "tags": [
+          "HR"
+        ]
+      },
+      "post": {
+        "operationId": "HrController_createWorkSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeWorkScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a new version of an employee work schedule",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/employees/{id}/work-schedule/{scheduleId}": {
+      "patch": {
+        "operationId": "HrController_updateWorkSchedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEmployeeWorkScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct times on an existing employee work schedule version",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/workshop/registration-intakes": {
       "post": {
         "operationId": "RegistrationIntakeController_create",
@@ -22319,949 +23262,6 @@
         },
         "tags": [
           "employees"
-        ]
-      }
-    },
-    "/api/hr/me": {
-      "get": {
-        "operationId": "HrController_me",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HrMeResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get current linked employee profile and attendance state",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/me/clock": {
-      "get": {
-        "operationId": "HrController_clock",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClockResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get current attendance clock state and today events",
-        "tags": [
-          "HR"
-        ]
-      },
-      "post": {
-        "operationId": "HrController_punch",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PunchClockDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PunchResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Punch attendance clock (Come to work, Pause, Doctor, Go home)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/attendance": {
-      "get": {
-        "operationId": "HrController_getAttendance",
-        "parameters": [
-          {
-            "name": "employeeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-08-01",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-08-22",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AttendanceEventResponseDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get team attendance event log for date range (OWNER/ADMIN only, max 31 days)",
-        "tags": [
-          "HR"
-        ]
-      },
-      "post": {
-        "operationId": "HrController_punchEmployee",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateHrAttendanceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PunchResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Punch attendance or create correction for employee (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/attendance/summary": {
-      "get": {
-        "operationId": "HrController_attendanceSummary",
-        "parameters": [
-          {
-            "name": "day",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-08-01",
-              "type": "string"
-            }
-          },
-          {
-            "name": "employeeId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttendanceDaySummaryDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get work, break and doctor totals of one employee day (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/attendance/{employeeId}/clock": {
-      "get": {
-        "operationId": "HrController_employeeClock",
-        "parameters": [
-          {
-            "name": "employeeId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClockResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get the current clock state for an employee (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/attendance/shift": {
-      "post": {
-        "operationId": "HrController_createShift",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateHrAttendanceShiftDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PunchResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/attendance/{eventId}/cancel": {
-      "post": {
-        "operationId": "HrController_cancelAttendance",
-        "parameters": [
-          {
-            "name": "eventId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelHrAttendanceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PunchResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/attendance/{eventId}/correct": {
-      "post": {
-        "operationId": "HrController_correctAttendance",
-        "parameters": [
-          {
-            "name": "eventId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CorrectHrAttendanceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PunchResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/me/leave": {
-      "get": {
-        "operationId": "HrController_getMyLeave",
-        "parameters": [
-          {
-            "name": "year",
-            "required": false,
-            "in": "query",
-            "description": "Target year (defaults to current year in shop timezone)",
-            "schema": {
-              "minimum": 2000,
-              "maximum": 2100,
-              "example": 2026,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyLeaveResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get my leave bookings, allowance, and remaining days for a year",
-        "tags": [
-          "HR"
-        ]
-      },
-      "post": {
-        "operationId": "HrController_createMyLeave",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateMyLeaveDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Book leave for current linked employee",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave": {
-      "post": {
-        "operationId": "HrController_createEmployeeLeave",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateEmployeeLeaveDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Book leave for an employee (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      },
-      "get": {
-        "operationId": "HrController_listTeamLeave",
-        "parameters": [
-          {
-            "name": "employeeId",
-            "required": false,
-            "in": "query",
-            "description": "Filter leave for a specific employee",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "required": false,
-            "in": "query",
-            "description": "Filter leave overlapping on/after date",
-            "schema": {
-              "format": "date",
-              "example": "2026-08-01",
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "required": false,
-            "in": "query",
-            "description": "Filter leave overlapping on/before date",
-            "schema": {
-              "format": "date",
-              "example": "2026-08-31",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get team leave bookings for date range (OWNER/ADMIN/SALES)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/settings": {
-      "get": {
-        "operationId": "HrController_getLeaveSettings",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveSettingsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Leave approval setting of the tenant",
-        "tags": [
-          "HR"
-        ]
-      },
-      "patch": {
-        "operationId": "HrController_updateLeaveSettings",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LeaveSettingsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveSettingsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Set whether self-booked leave needs approval (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/pending": {
-      "get": {
-        "operationId": "HrController_listPendingLeave",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "Open leave requests (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/{id}/approve": {
-      "post": {
-        "operationId": "HrController_approveLeave",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Approve an open leave request (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/{id}/reject": {
-      "post": {
-        "operationId": "HrController_rejectLeave",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RejectLeaveDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Reject an open leave request with a reason (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/{id}/cancel": {
-      "post": {
-        "operationId": "HrController_cancelLeave",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelLeaveDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Cancel a leave booking (own future leave or OWNER/ADMIN)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/preview": {
-      "get": {
-        "operationId": "HrController_previewLeave",
-        "parameters": [
-          {
-            "name": "employeeId",
-            "required": false,
-            "in": "query",
-            "description": "Employee to preview for (OWNER/ADMIN only); defaults to the linked employee",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "endOn",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-12-31",
-              "type": "string"
-            }
-          },
-          {
-            "name": "startOn",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-12-21",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeavePreviewResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/leave/{id}": {
-      "patch": {
-        "operationId": "HrController_updateLeave",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateLeaveRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveRequestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Update leave booking dates or note (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/employees/{id}/leave-balance": {
-      "patch": {
-        "operationId": "HrController_patchLeaveBalance",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PatchLeaveBalanceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaveBalanceResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Update employee annual leave allowance or carryover days (OWNER/ADMIN only)",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/employees/{id}/work-schedule": {
-      "get": {
-        "operationId": "HrController_getWorkSchedule",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmployeeWorkScheduleResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get an employee work schedule and its version history",
-        "tags": [
-          "HR"
-        ]
-      },
-      "post": {
-        "operationId": "HrController_createWorkSchedule",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateEmployeeWorkScheduleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Create a new version of an employee work schedule",
-        "tags": [
-          "HR"
-        ]
-      }
-    },
-    "/api/hr/employees/{id}/work-schedule/{scheduleId}": {
-      "patch": {
-        "operationId": "HrController_updateWorkSchedule",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "scheduleId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateEmployeeWorkScheduleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Correct times on an existing employee work schedule version",
-        "tags": [
-          "HR"
         ]
       }
     },
@@ -45098,13 +45098,23 @@
           },
           "yearTo": {
             "type": "number"
+          },
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the import"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Minutes given back to leave balances"
           }
         },
         "required": [
           "imported",
           "skipped",
           "yearFrom",
-          "yearTo"
+          "yearTo",
+          "recalculatedLeaves",
+          "refundedMinutes"
         ]
       },
       "CopyFromSiteDto": {
@@ -54912,6 +54922,1016 @@
           "idempotent_replay"
         ]
       },
+      "HrMeEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeRole"
+              }
+            ]
+          },
+          "hiredOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "annualLeaveMinutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "annualLeaveMinutes"
+        ]
+      },
+      "AttendanceState": {
+        "type": "string",
+        "enum": [
+          "CLOCKED_OUT",
+          "CLOCKED_IN",
+          "PAUSED",
+          "AT_DOCTOR"
+        ]
+      },
+      "HrMeResponseDto": {
+        "type": "object",
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/HrMeEmployeeDto"
+          },
+          "clockState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceState"
+              }
+            ]
+          },
+          "remainingLeaveMinutes": {
+            "type": "number"
+          },
+          "averageWorkdayMinutes": {
+            "type": "number",
+            "description": "Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.",
+            "example": 480
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee",
+          "clockState",
+          "remainingLeaveMinutes",
+          "averageWorkdayMinutes",
+          "timezone"
+        ]
+      },
+      "AttendanceEventType": {
+        "type": "string",
+        "enum": [
+          "CLOCK_IN",
+          "PAUSE",
+          "DOCTOR",
+          "CLOCK_OUT"
+        ]
+      },
+      "AttendanceEventSource": {
+        "type": "string",
+        "enum": [
+          "SELF",
+          "MANAGER",
+          "AUTO_SHIFT_CLOSE",
+          "CORRECTION"
+        ]
+      },
+      "AttendanceEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventSource"
+              }
+            ]
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "correctsEventId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "voided": {
+            "type": "boolean"
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needsReview": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "type",
+          "source",
+          "occurredAt",
+          "createdAt",
+          "voided",
+          "needsReview"
+        ]
+      },
+      "AttendanceDaySummaryDto": {
+        "type": "object",
+        "properties": {
+          "workMinutes": {
+            "type": "number",
+            "description": "Minutes worked (CLOCK_IN intervals)"
+          },
+          "pauseMinutes": {
+            "type": "number",
+            "description": "Minutes on break (PAUSE intervals)"
+          },
+          "doctorMinutes": {
+            "type": "number",
+            "description": "Minutes at the doctor (DOCTOR intervals), shown separately"
+          },
+          "runningSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Start of the running work interval when clocked in today"
+          },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked and no break recorded"
+          }
+        },
+        "required": [
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "breakMissing"
+        ]
+      },
+      "ClockResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceState"
+              }
+            ]
+          },
+          "lastEvent": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventResponseDto"
+              }
+            ]
+          },
+          "todayEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEventResponseDto"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+          }
+        },
+        "required": [
+          "timezone",
+          "state",
+          "todayEvents",
+          "summary"
+        ]
+      },
+      "PunchClockDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "PunchResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceState"
+              }
+            ]
+          },
+          "event": {
+            "$ref": "#/components/schemas/AttendanceEventResponseDto"
+          }
+        },
+        "required": [
+          "state",
+          "event"
+        ]
+      },
+      "CreateHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "employeeId",
+          "type"
+        ]
+      },
+      "HrAttendanceShiftBreakDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "CreateHrAttendanceShiftDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clockInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clockOutAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HrAttendanceShiftBreakDto"
+            }
+          }
+        },
+        "required": [
+          "employeeId",
+          "clockInAt",
+          "clockOutAt",
+          "note"
+        ]
+      },
+      "CancelHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "withPartner": {
+            "type": "boolean",
+            "description": "Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason"
+          },
+          "partnerEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CorrectHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LeaveRequestEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "MECHANIC",
+              "SERVICE_ADVISOR",
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "LeaveRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-01"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-05"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "BOOKED",
+              "CANCELLED",
+              "REQUESTED",
+              "REJECTED"
+            ]
+          },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER",
+              "ABSENT"
+            ],
+            "description": "Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy)."
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 2850,
+            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdByUserId": {
+            "type": "string",
+            "nullable": true
+          },
+          "employee": {
+            "$ref": "#/components/schemas/LeaveRequestEmployeeDto"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "startOn",
+          "endOn",
+          "status",
+          "leaveType",
+          "minutesCharged",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "MyLeaveResponseDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "allowanceMinutes": {
+            "type": "number",
+            "example": 12875
+          },
+          "carryoverMinutes": {
+            "type": "number",
+            "example": 0
+          },
+          "remainingMinutes": {
+            "type": "number",
+            "example": 10025
+          },
+          "pendingMinutes": {
+            "type": "number",
+            "example": 0,
+            "description": "Minutes of open requests (already deducted from remaining)"
+          },
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Tenant setting: self-booked leave needs approval"
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveRequestResponseDto"
+            }
+          }
+        },
+        "required": [
+          "year",
+          "allowanceMinutes",
+          "carryoverMinutes",
+          "remainingMinutes",
+          "pendingMinutes",
+          "requiresApproval",
+          "bookings"
+        ]
+      },
+      "CreateMyLeaveDto": {
+        "type": "object",
+        "properties": {
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-01",
+            "description": "Start date of leave (inclusive, YYYY-MM-DD)"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-05",
+            "description": "End date of leave (inclusive, YYYY-MM-DD)"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "example": "Summer vacation"
+          }
+        },
+        "required": [
+          "startOn",
+          "endOn"
+        ]
+      },
+      "CreateEmployeeLeaveDto": {
+        "type": "object",
+        "properties": {
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-01",
+            "description": "Start date of leave (inclusive, YYYY-MM-DD)"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-05",
+            "description": "End date of leave (inclusive, YYYY-MM-DD)"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "example": "Summer vacation"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "d3b07384-d113-4a0b-8d02-861036f32e92",
+            "description": "Employee ID to book leave for (OWNER/ADMIN only)"
+          },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER"
+            ],
+            "description": "Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance."
+          }
+        },
+        "required": [
+          "startOn",
+          "endOn",
+          "employeeId"
+        ]
+      },
+      "LeaveSettingsDto": {
+        "type": "object",
+        "properties": {
+          "requiresApproval": {
+            "type": "boolean",
+            "description": "Self-booked leave needs OWNER/ADMIN approval"
+          }
+        },
+        "required": [
+          "requiresApproval"
+        ]
+      },
+      "RejectLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CancelLeaveDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional reason for the cancellation"
+          }
+        }
+      },
+      "LeavePreviewPartDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days of this year part that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "remainingBeforeMinutes": {
+            "type": "number",
+            "example": 12000,
+            "description": "Remaining leave of the year incl. hire-year proration"
+          },
+          "remainingAfterMinutes": {
+            "type": "number",
+            "example": 8160
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "year",
+          "workdays",
+          "minutesCharged",
+          "remainingBeforeMinutes",
+          "remainingAfterMinutes",
+          "bookable"
+        ]
+      },
+      "LeavePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "workdays": {
+            "type": "number",
+            "example": 8,
+            "description": "Days in range that are charged"
+          },
+          "minutesCharged": {
+            "type": "number",
+            "example": 3840
+          },
+          "bookable": {
+            "type": "boolean",
+            "example": true,
+            "description": "False when the range has no chargeable day or a year part exceeds its remaining leave"
+          },
+          "parts": {
+            "description": "One entry per calendar year with chargeable days (ranges over New Year are split like the booking)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeavePreviewPartDto"
+            }
+          }
+        },
+        "required": [
+          "workdays",
+          "minutesCharged",
+          "bookable",
+          "parts"
+        ]
+      },
+      "UpdateLeaveRequestDto": {
+        "type": "object",
+        "properties": {
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-02",
+            "description": "New start date (inclusive, YYYY-MM-DD)"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-06",
+            "description": "New end date (inclusive, YYYY-MM-DD)"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "example": "Rescheduled holiday"
+          }
+        }
+      },
+      "PatchLeaveBalanceDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026,
+            "description": "Calendar year for the balance"
+          },
+          "allowanceMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "example": 12875,
+            "description": "Annual leave allowance minutes for this year"
+          },
+          "carryoverMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "example": 2575,
+            "description": "Carryover minutes from previous years"
+          }
+        },
+        "required": [
+          "year"
+        ]
+      },
+      "LeaveBalanceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "allowanceMinutes": {
+            "type": "number",
+            "example": 12875
+          },
+          "carryoverMinutes": {
+            "type": "number",
+            "example": 0
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "year",
+          "allowanceMinutes",
+          "carryoverMinutes",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "EmployeeWorkScheduleDayResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "isWorking": {
+            "type": "boolean"
+          },
+          "startTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "endTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "breakMinutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "weekday",
+          "isWorking",
+          "startTime",
+          "endTime",
+          "breakMinutes"
+        ]
+      },
+      "EmployeeWorkScheduleVersionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeWorkScheduleDayResponseDto"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "effectiveFrom",
+          "siteId",
+          "days",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "EmployeeWorkScheduleResponseDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "current",
+          "history"
+        ]
+      },
+      "EmployeeWorkScheduleDayDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7,
+            "example": 1
+          },
+          "isWorking": {
+            "type": "boolean",
+            "example": true
+          },
+          "startTime": {
+            "type": "string",
+            "nullable": true,
+            "example": "07:30"
+          },
+          "endTime": {
+            "type": "string",
+            "nullable": true,
+            "example": "17:00"
+          },
+          "breakMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "example": 0
+          }
+        },
+        "required": [
+          "weekday",
+          "isWorking",
+          "startTime",
+          "endTime",
+          "breakMinutes"
+        ]
+      },
+      "CreateEmployeeWorkScheduleDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "minItems": 7,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeWorkScheduleDayDto"
+            }
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Site this schedule version applies to."
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-09-01",
+            "description": "First date this schedule version applies."
+          }
+        },
+        "required": [
+          "days",
+          "siteId",
+          "effectiveFrom"
+        ]
+      },
+      "UpdateEmployeeWorkScheduleDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "minItems": 7,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeWorkScheduleDayDto"
+            }
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Assign this schedule version to a site."
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Accepted for compatibility but ignored; effectiveFrom is immutable."
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
       "HolderDto": {
         "type": "object",
         "properties": {
@@ -62319,1016 +63339,6 @@
         },
         "required": [
           "id"
-        ]
-      },
-      "HrMeEmployeeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EmployeeRole"
-              }
-            ]
-          },
-          "hiredOn": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "annualLeaveMinutes": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "role",
-          "annualLeaveMinutes"
-        ]
-      },
-      "AttendanceState": {
-        "type": "string",
-        "enum": [
-          "CLOCKED_OUT",
-          "CLOCKED_IN",
-          "PAUSED",
-          "AT_DOCTOR"
-        ]
-      },
-      "HrMeResponseDto": {
-        "type": "object",
-        "properties": {
-          "employee": {
-            "$ref": "#/components/schemas/HrMeEmployeeDto"
-          },
-          "clockState": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceState"
-              }
-            ]
-          },
-          "remainingLeaveMinutes": {
-            "type": "number"
-          },
-          "averageWorkdayMinutes": {
-            "type": "number",
-            "description": "Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.",
-            "example": 480
-          },
-          "timezone": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "employee",
-          "clockState",
-          "remainingLeaveMinutes",
-          "averageWorkdayMinutes",
-          "timezone"
-        ]
-      },
-      "AttendanceEventType": {
-        "type": "string",
-        "enum": [
-          "CLOCK_IN",
-          "PAUSE",
-          "DOCTOR",
-          "CLOCK_OUT"
-        ]
-      },
-      "AttendanceEventSource": {
-        "type": "string",
-        "enum": [
-          "SELF",
-          "MANAGER",
-          "AUTO_SHIFT_CLOSE",
-          "CORRECTION"
-        ]
-      },
-      "AttendanceEventResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "employeeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceEventType"
-              }
-            ]
-          },
-          "source": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceEventSource"
-              }
-            ]
-          },
-          "occurredAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "correctsEventId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "voided": {
-            "type": "boolean"
-          },
-          "voidReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "voidedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "needsReview": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "employeeId",
-          "type",
-          "source",
-          "occurredAt",
-          "createdAt",
-          "voided",
-          "needsReview"
-        ]
-      },
-      "AttendanceDaySummaryDto": {
-        "type": "object",
-        "properties": {
-          "workMinutes": {
-            "type": "number",
-            "description": "Minutes worked (CLOCK_IN intervals)"
-          },
-          "pauseMinutes": {
-            "type": "number",
-            "description": "Minutes on break (PAUSE intervals)"
-          },
-          "doctorMinutes": {
-            "type": "number",
-            "description": "Minutes at the doctor (DOCTOR intervals), shown separately"
-          },
-          "runningSince": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "Start of the running work interval when clocked in today"
-          },
-          "breakMissing": {
-            "type": "boolean",
-            "description": "More than 6 h worked and no break recorded"
-          }
-        },
-        "required": [
-          "workMinutes",
-          "pauseMinutes",
-          "doctorMinutes",
-          "breakMissing"
-        ]
-      },
-      "ClockResponseDto": {
-        "type": "object",
-        "properties": {
-          "timezone": {
-            "type": "string"
-          },
-          "state": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceState"
-              }
-            ]
-          },
-          "lastEvent": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceEventResponseDto"
-              }
-            ]
-          },
-          "todayEvents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AttendanceEventResponseDto"
-            }
-          },
-          "summary": {
-            "$ref": "#/components/schemas/AttendanceDaySummaryDto"
-          }
-        },
-        "required": [
-          "timezone",
-          "state",
-          "todayEvents",
-          "summary"
-        ]
-      },
-      "PunchClockDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceEventType"
-              }
-            ]
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "type"
-        ]
-      },
-      "PunchResponseDto": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceState"
-              }
-            ]
-          },
-          "event": {
-            "$ref": "#/components/schemas/AttendanceEventResponseDto"
-          }
-        },
-        "required": [
-          "state",
-          "event"
-        ]
-      },
-      "CreateHrAttendanceDto": {
-        "type": "object",
-        "properties": {
-          "employeeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceEventType"
-              }
-            ]
-          },
-          "occurredAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "employeeId",
-          "type"
-        ]
-      },
-      "HrAttendanceShiftBreakDto": {
-        "type": "object",
-        "properties": {
-          "startAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "startAt",
-          "endAt"
-        ]
-      },
-      "CreateHrAttendanceShiftDto": {
-        "type": "object",
-        "properties": {
-          "employeeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "clockInAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "clockOutAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "note": {
-            "type": "string"
-          },
-          "breaks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HrAttendanceShiftBreakDto"
-            }
-          }
-        },
-        "required": [
-          "employeeId",
-          "clockInAt",
-          "clockOutAt",
-          "note"
-        ]
-      },
-      "CancelHrAttendanceDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          },
-          "withPartner": {
-            "type": "boolean",
-            "description": "Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason"
-          },
-          "partnerEventId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner"
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "CorrectHrAttendanceDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AttendanceEventType"
-              }
-            ]
-          },
-          "occurredAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "LeaveRequestEmployeeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "MECHANIC",
-              "SERVICE_ADVISOR",
-              "PARTS_CLERK",
-              "WORKSHOP_MANAGER",
-              "SALES",
-              "ACCOUNTING",
-              "APPRENTICE",
-              "DETAILER",
-              "OTHER"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "role"
-        ]
-      },
-      "LeaveRequestResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "employeeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "startOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-01"
-          },
-          "endOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-05"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "BOOKED",
-              "CANCELLED",
-              "REQUESTED",
-              "REJECTED"
-            ]
-          },
-          "leaveType": {
-            "type": "string",
-            "enum": [
-              "VACATION",
-              "TIME_OFF_IN_LIEU",
-              "SICK",
-              "SPECIAL",
-              "VOCATIONAL_SCHOOL",
-              "OTHER",
-              "ABSENT"
-            ],
-            "description": "Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy)."
-          },
-          "minutesCharged": {
-            "type": "number",
-            "example": 2850,
-            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "cancelReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "rejectReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdByUserId": {
-            "type": "string",
-            "nullable": true
-          },
-          "employee": {
-            "$ref": "#/components/schemas/LeaveRequestEmployeeDto"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "employeeId",
-          "startOn",
-          "endOn",
-          "status",
-          "leaveType",
-          "minutesCharged",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "MyLeaveResponseDto": {
-        "type": "object",
-        "properties": {
-          "year": {
-            "type": "number",
-            "example": 2026
-          },
-          "allowanceMinutes": {
-            "type": "number",
-            "example": 12875
-          },
-          "carryoverMinutes": {
-            "type": "number",
-            "example": 0
-          },
-          "remainingMinutes": {
-            "type": "number",
-            "example": 10025
-          },
-          "pendingMinutes": {
-            "type": "number",
-            "example": 0,
-            "description": "Minutes of open requests (already deducted from remaining)"
-          },
-          "requiresApproval": {
-            "type": "boolean",
-            "description": "Tenant setting: self-booked leave needs approval"
-          },
-          "bookings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaveRequestResponseDto"
-            }
-          }
-        },
-        "required": [
-          "year",
-          "allowanceMinutes",
-          "carryoverMinutes",
-          "remainingMinutes",
-          "pendingMinutes",
-          "requiresApproval",
-          "bookings"
-        ]
-      },
-      "CreateMyLeaveDto": {
-        "type": "object",
-        "properties": {
-          "startOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-01",
-            "description": "Start date of leave (inclusive, YYYY-MM-DD)"
-          },
-          "endOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-05",
-            "description": "End date of leave (inclusive, YYYY-MM-DD)"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 500,
-            "example": "Summer vacation"
-          }
-        },
-        "required": [
-          "startOn",
-          "endOn"
-        ]
-      },
-      "CreateEmployeeLeaveDto": {
-        "type": "object",
-        "properties": {
-          "startOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-01",
-            "description": "Start date of leave (inclusive, YYYY-MM-DD)"
-          },
-          "endOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-05",
-            "description": "End date of leave (inclusive, YYYY-MM-DD)"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 500,
-            "example": "Summer vacation"
-          },
-          "employeeId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "d3b07384-d113-4a0b-8d02-861036f32e92",
-            "description": "Employee ID to book leave for (OWNER/ADMIN only)"
-          },
-          "leaveType": {
-            "type": "string",
-            "enum": [
-              "VACATION",
-              "TIME_OFF_IN_LIEU",
-              "SICK",
-              "SPECIAL",
-              "VOCATIONAL_SCHOOL",
-              "OTHER"
-            ],
-            "description": "Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance."
-          }
-        },
-        "required": [
-          "startOn",
-          "endOn",
-          "employeeId"
-        ]
-      },
-      "LeaveSettingsDto": {
-        "type": "object",
-        "properties": {
-          "requiresApproval": {
-            "type": "boolean",
-            "description": "Self-booked leave needs OWNER/ADMIN approval"
-          }
-        },
-        "required": [
-          "requiresApproval"
-        ]
-      },
-      "RejectLeaveDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "CancelLeaveDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "description": "Optional reason for the cancellation"
-          }
-        }
-      },
-      "LeavePreviewPartDto": {
-        "type": "object",
-        "properties": {
-          "year": {
-            "type": "number",
-            "example": 2026
-          },
-          "workdays": {
-            "type": "number",
-            "example": 8,
-            "description": "Days of this year part that are charged"
-          },
-          "minutesCharged": {
-            "type": "number",
-            "example": 3840
-          },
-          "remainingBeforeMinutes": {
-            "type": "number",
-            "example": 12000,
-            "description": "Remaining leave of the year incl. hire-year proration"
-          },
-          "remainingAfterMinutes": {
-            "type": "number",
-            "example": 8160
-          },
-          "bookable": {
-            "type": "boolean",
-            "example": true
-          }
-        },
-        "required": [
-          "year",
-          "workdays",
-          "minutesCharged",
-          "remainingBeforeMinutes",
-          "remainingAfterMinutes",
-          "bookable"
-        ]
-      },
-      "LeavePreviewResponseDto": {
-        "type": "object",
-        "properties": {
-          "workdays": {
-            "type": "number",
-            "example": 8,
-            "description": "Days in range that are charged"
-          },
-          "minutesCharged": {
-            "type": "number",
-            "example": 3840
-          },
-          "bookable": {
-            "type": "boolean",
-            "example": true,
-            "description": "False when the range has no chargeable day or a year part exceeds its remaining leave"
-          },
-          "parts": {
-            "description": "One entry per calendar year with chargeable days (ranges over New Year are split like the booking)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeavePreviewPartDto"
-            }
-          }
-        },
-        "required": [
-          "workdays",
-          "minutesCharged",
-          "bookable",
-          "parts"
-        ]
-      },
-      "UpdateLeaveRequestDto": {
-        "type": "object",
-        "properties": {
-          "startOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-02",
-            "description": "New start date (inclusive, YYYY-MM-DD)"
-          },
-          "endOn": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-06",
-            "description": "New end date (inclusive, YYYY-MM-DD)"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 500,
-            "example": "Rescheduled holiday"
-          }
-        }
-      },
-      "PatchLeaveBalanceDto": {
-        "type": "object",
-        "properties": {
-          "year": {
-            "type": "number",
-            "example": 2026,
-            "description": "Calendar year for the balance"
-          },
-          "allowanceMinutes": {
-            "type": "number",
-            "minimum": 0,
-            "example": 12875,
-            "description": "Annual leave allowance minutes for this year"
-          },
-          "carryoverMinutes": {
-            "type": "number",
-            "minimum": 0,
-            "example": 2575,
-            "description": "Carryover minutes from previous years"
-          }
-        },
-        "required": [
-          "year"
-        ]
-      },
-      "LeaveBalanceResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "employeeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "year": {
-            "type": "number",
-            "example": 2026
-          },
-          "allowanceMinutes": {
-            "type": "number",
-            "example": 12875
-          },
-          "carryoverMinutes": {
-            "type": "number",
-            "example": 0
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "employeeId",
-          "year",
-          "allowanceMinutes",
-          "carryoverMinutes",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "EmployeeWorkScheduleDayResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "weekday": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 7
-          },
-          "isWorking": {
-            "type": "boolean"
-          },
-          "startTime": {
-            "type": "string",
-            "nullable": true
-          },
-          "endTime": {
-            "type": "string",
-            "nullable": true
-          },
-          "breakMinutes": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "weekday",
-          "isWorking",
-          "startTime",
-          "endTime",
-          "breakMinutes"
-        ]
-      },
-      "EmployeeWorkScheduleVersionResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "effectiveFrom": {
-            "type": "string",
-            "format": "date"
-          },
-          "siteId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "days": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EmployeeWorkScheduleDayResponseDto"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "effectiveFrom",
-          "siteId",
-          "days",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "EmployeeWorkScheduleResponseDto": {
-        "type": "object",
-        "properties": {
-          "current": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
-              }
-            ]
-          },
-          "history": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EmployeeWorkScheduleVersionResponseDto"
-            }
-          }
-        },
-        "required": [
-          "current",
-          "history"
-        ]
-      },
-      "EmployeeWorkScheduleDayDto": {
-        "type": "object",
-        "properties": {
-          "weekday": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 7,
-            "example": 1
-          },
-          "isWorking": {
-            "type": "boolean",
-            "example": true
-          },
-          "startTime": {
-            "type": "string",
-            "nullable": true,
-            "example": "07:30"
-          },
-          "endTime": {
-            "type": "string",
-            "nullable": true,
-            "example": "17:00"
-          },
-          "breakMinutes": {
-            "type": "number",
-            "minimum": 0,
-            "example": 0
-          }
-        },
-        "required": [
-          "weekday",
-          "isWorking",
-          "startTime",
-          "endTime",
-          "breakMinutes"
-        ]
-      },
-      "CreateEmployeeWorkScheduleDto": {
-        "type": "object",
-        "properties": {
-          "days": {
-            "minItems": 7,
-            "maxItems": 7,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EmployeeWorkScheduleDayDto"
-            }
-          },
-          "siteId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Site this schedule version applies to."
-          },
-          "effectiveFrom": {
-            "type": "string",
-            "format": "date",
-            "example": "2026-09-01",
-            "description": "First date this schedule version applies."
-          }
-        },
-        "required": [
-          "days",
-          "siteId",
-          "effectiveFrom"
-        ]
-      },
-      "UpdateEmployeeWorkScheduleDto": {
-        "type": "object",
-        "properties": {
-          "days": {
-            "minItems": 7,
-            "maxItems": 7,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EmployeeWorkScheduleDayDto"
-            }
-          },
-          "siteId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Assign this schedule version to a site."
-          },
-          "effectiveFrom": {
-            "type": "string",
-            "format": "date",
-            "nullable": true,
-            "description": "Accepted for compatibility but ignored; effectiveFrom is immutable."
-          }
-        },
-        "required": [
-          "days"
         ]
       },
       "InspectorEvidenceRevisionResponseDto": {

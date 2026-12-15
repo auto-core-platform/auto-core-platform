@@ -1051,6 +1051,7 @@
       "saved": "Werkstattzeiten gespeichert",
       "saveFailed": "Werkstattzeiten konnten nicht gespeichert werden",
       "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
+      "importLeavesRecalculated": "{{count}} Urlaubsbuchungen neu berechnet, {{hours}} Std. zurückgebucht",
       "importFailed": "Gesetzliche Feiertage konnten nicht importiert werden",
       "holidayDeleted": "Feiertag gelöscht",
       "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden",

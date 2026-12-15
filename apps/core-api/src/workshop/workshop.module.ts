@@ -55,6 +55,7 @@ import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { WorkshopOrderRescheduleNoticeController } from './workshop-order-reschedule-notice.controller.js';
 import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
+import { HrModule } from '../hr/hr.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
@@ -112,6 +113,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     VehicleStockModule,
     PartsRequisitionModule,
     AuditModule,
+    forwardRef(() => HrModule),
     forwardRef(() => RegistrationIntakeModule),
     MechanicMcpModule,
     FollowUpModule,

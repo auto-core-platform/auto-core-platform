@@ -4,10 +4,12 @@ import {
   ConflictException,
   ForbiddenException,
   Inject,
+  forwardRef,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
+import { HrLeaveRecalcService } from '../hr/hr-leave-recalc.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -125,6 +127,8 @@ export class WorkshopHolidayService {
     private readonly settingsService: WorkshopSettingsService,
     @Inject(OPENHOLIDAYS_FETCH)
     private readonly openHolidaysFetch: OpenHolidaysFetch,
+    @Inject(forwardRef(() => HrLeaveRecalcService))
+    private readonly leaveRecalc: HrLeaveRecalcService,
   ) {}
 
   async listHolidays(
@@ -188,6 +192,7 @@ export class WorkshopHolidayService {
         source: WorkshopHolidaySource.MANUAL,
       },
     });
+    await this.recalcLeaves(observedOn, repeatsAnnually);
 
     return this.toDto(created);
   }
@@ -246,12 +251,16 @@ export class WorkshopHolidayService {
   async deleteHoliday(id: string): Promise<void> {
     this.assertTenantAdminAccess();
     const [tenantId, siteId] = await this.getActiveScope();
+    const existing = await this.prisma.workshopHoliday.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+    });
     const deleted = await this.prisma.workshopHoliday.deleteMany({
       where: { id, tenant_id: tenantId, site_id: siteId },
     });
-    if (deleted.count === 0) {
+    if (deleted.count === 0 || !existing) {
       throw new NotFoundException(`Holiday ${id} not found`);
     }
+    await this.recalcLeaves(existing.observed_on, existing.repeats_annually);
   }
 
   async importPublicHolidays(
@@ -346,7 +355,21 @@ export class WorkshopHolidayService {
       }
     });
 
-    return { imported, skipped, yearFrom, yearTo };
+    const recalc = await this.leaveRecalc.recalculateActiveLeaves(
+      `${yearFrom}-01-01`,
+      `${yearTo}-12-31`,
+    );
+
+    return { imported, skipped, yearFrom, yearTo, ...recalc };
+  }
+
+  /** Re-charges vacation that contains the changed holiday date. */
+  private async recalcLeaves(
+    observedOn: Date,
+    repeatsAnnually: boolean,
+  ): Promise<void> {
+    const day = repeatsAnnually ? undefined : formatUtcDateOnly(observedOn);
+    await this.leaveRecalc.recalculateActiveLeaves(day, day);
   }
 
   private async assertNoCollision(

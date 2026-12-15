@@ -383,6 +383,14 @@ function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
     try {
       const result = await importHolidaysMutation.mutateAsync({})
       toast.success(t('workshopHours.toast.importSuccess', { imported: result.imported, skipped: result.skipped }))
+      if (result.recalculatedLeaves > 0) {
+        toast.success(
+          t('workshopHours.toast.importLeavesRecalculated', {
+            count: result.recalculatedLeaves,
+            hours: Math.round((result.refundedMinutes / 60) * 10) / 10,
+          }),
+        )
+      }
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('workshopHours.toast.importFailed')))
     }

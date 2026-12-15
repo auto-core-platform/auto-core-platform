@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { HrLeaveRecalcService } from '../hr/hr-leave-recalc.service.js';
 import { OPENHOLIDAYS_FETCH } from './openholidays.client.js';
 import {
   mockPrisma,
@@ -43,6 +44,7 @@ describe('WorkshopHolidayService', () => {
     getSettingsForSite: jest.fn(),
   };
   const fetchMock = jest.fn();
+  const leaveRecalc = { recalculateActiveLeaves: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -53,6 +55,7 @@ describe('WorkshopHolidayService', () => {
         workshopSiteProvider,
         { provide: WorkshopSettingsService, useValue: settingsService },
         { provide: OPENHOLIDAYS_FETCH, useValue: fetchMock },
+        { provide: HrLeaveRecalcService, useValue: leaveRecalc },
       ],
     }).compile();
 
@@ -63,6 +66,11 @@ describe('WorkshopHolidayService', () => {
     settingsService.getSettingsForSite.mockResolvedValue(settings);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     fetchMock.mockReset();
+    leaveRecalc.recalculateActiveLeaves.mockReset();
+    leaveRecalc.recalculateActiveLeaves.mockResolvedValue({
+      recalculatedLeaves: 0,
+      refundedMinutes: 0,
+    });
   });
 
   it('creates a closed manual holiday', async () => {
@@ -201,9 +209,19 @@ describe('WorkshopHolidayService', () => {
   });
 
   it('deletes a holiday for this tenant', async () => {
+    mockPrisma.workshopHoliday.findFirst.mockResolvedValue({
+      id: 'h-1',
+      observed_on: new Date('2026-12-25T00:00:00.000Z'),
+      repeats_annually: false,
+    });
     mockPrisma.workshopHoliday.deleteMany.mockResolvedValue({ count: 1 });
 
     await service.deleteHoliday('h-1');
+
+    expect(leaveRecalc.recalculateActiveLeaves).toHaveBeenCalledWith(
+      '2026-12-25',
+      '2026-12-25',
+    );
 
     expect(mockPrisma.workshopHoliday.deleteMany).toHaveBeenCalledWith({
       where: { id: 'h-1', tenant_id: TENANT_ID, site_id: 'site-1' },
@@ -389,5 +407,25 @@ describe('WorkshopHolidayService', () => {
     await assertion;
     jest.useRealTimers();
     expect(mockPrisma.workshopHoliday.create).not.toHaveBeenCalled();
+  });
+
+  it('reports re-charged vacation after the import', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    });
+    leaveRecalc.recalculateActiveLeaves.mockResolvedValue({
+      recalculatedLeaves: 3,
+      refundedMinutes: 1020,
+    });
+
+    const result = await service.importPublicHolidays({});
+
+    expect(leaveRecalc.recalculateActiveLeaves).toHaveBeenCalledWith(
+      `${result.yearFrom}-01-01`,
+      `${result.yearTo}-12-31`,
+    );
+    expect(result.recalculatedLeaves).toBe(3);
+    expect(result.refundedMinutes).toBe(1020);
   });
 });

@@ -4904,6 +4904,352 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current linked employee profile and attendance state */
+        get: operations["HrController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current attendance clock state and today events */
+        get: operations["HrController_clock"];
+        put?: never;
+        /** Punch attendance clock (Come to work, Pause, Doctor, Go home) */
+        post: operations["HrController_punch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get team attendance event log for date range (OWNER/ADMIN only, max 31 days) */
+        get: operations["HrController_getAttendance"];
+        put?: never;
+        /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
+        post: operations["HrController_punchEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get work, break and doctor totals of one employee day (OWNER/ADMIN only) */
+        get: operations["HrController_attendanceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/{employeeId}/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the current clock state for an employee (OWNER/ADMIN only) */
+        get: operations["HrController_employeeClock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only) */
+        post: operations["HrController_createShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/{eventId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only) */
+        post: operations["HrController_cancelAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/{eventId}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only) */
+        post: operations["HrController_correctAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/me/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my leave bookings, allowance, and remaining days for a year */
+        get: operations["HrController_getMyLeave"];
+        put?: never;
+        /** Book leave for current linked employee */
+        post: operations["HrController_createMyLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get team leave bookings for date range (OWNER/ADMIN/SALES) */
+        get: operations["HrController_listTeamLeave"];
+        put?: never;
+        /** Book leave for an employee (OWNER/ADMIN only) */
+        post: operations["HrController_createEmployeeLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leave approval setting of the tenant */
+        get: operations["HrController_getLeaveSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set whether self-booked leave needs approval (OWNER/ADMIN only) */
+        patch: operations["HrController_updateLeaveSettings"];
+        trace?: never;
+    };
+    "/api/hr/leave/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open leave requests (OWNER/ADMIN only) */
+        get: operations["HrController_listPendingLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve an open leave request (OWNER/ADMIN only) */
+        post: operations["HrController_approveLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open leave request with a reason (OWNER/ADMIN only) */
+        post: operations["HrController_rejectLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a leave booking (own future leave or OWNER/ADMIN) */
+        post: operations["HrController_cancelLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only) */
+        get: operations["HrController_previewLeave"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update leave booking dates or note (OWNER/ADMIN only) */
+        patch: operations["HrController_updateLeave"];
+        trace?: never;
+    };
+    "/api/hr/employees/{id}/leave-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update employee annual leave allowance or carryover days (OWNER/ADMIN only) */
+        patch: operations["HrController_patchLeaveBalance"];
+        trace?: never;
+    };
+    "/api/hr/employees/{id}/work-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an employee work schedule and its version history */
+        get: operations["HrController_getWorkSchedule"];
+        put?: never;
+        /** Create a new version of an employee work schedule */
+        post: operations["HrController_createWorkSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/employees/{id}/work-schedule/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct times on an existing employee work schedule version */
+        patch: operations["HrController_updateWorkSchedule"];
+        trace?: never;
+    };
     "/api/workshop/registration-intakes": {
         parameters: {
             query?: never;
@@ -6679,352 +7025,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/hr/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get current linked employee profile and attendance state */
-        get: operations["HrController_me"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/me/clock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get current attendance clock state and today events */
-        get: operations["HrController_clock"];
-        put?: never;
-        /** Punch attendance clock (Come to work, Pause, Doctor, Go home) */
-        post: operations["HrController_punch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/attendance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get team attendance event log for date range (OWNER/ADMIN only, max 31 days) */
-        get: operations["HrController_getAttendance"];
-        put?: never;
-        /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
-        post: operations["HrController_punchEmployee"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/attendance/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get work, break and doctor totals of one employee day (OWNER/ADMIN only) */
-        get: operations["HrController_attendanceSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/attendance/{employeeId}/clock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get the current clock state for an employee (OWNER/ADMIN only) */
-        get: operations["HrController_employeeClock"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/attendance/shift": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add a whole shift (Kommen, optional breaks, Gehen) in one transaction, also into a gap of the history (OWNER/ADMIN only) */
-        post: operations["HrController_createShift"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/attendance/{eventId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only) */
-        post: operations["HrController_cancelAttendance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/attendance/{eventId}/correct": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only) */
-        post: operations["HrController_correctAttendance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/me/leave": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get my leave bookings, allowance, and remaining days for a year */
-        get: operations["HrController_getMyLeave"];
-        put?: never;
-        /** Book leave for current linked employee */
-        post: operations["HrController_createMyLeave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get team leave bookings for date range (OWNER/ADMIN/SALES) */
-        get: operations["HrController_listTeamLeave"];
-        put?: never;
-        /** Book leave for an employee (OWNER/ADMIN only) */
-        post: operations["HrController_createEmployeeLeave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Leave approval setting of the tenant */
-        get: operations["HrController_getLeaveSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Set whether self-booked leave needs approval (OWNER/ADMIN only) */
-        patch: operations["HrController_updateLeaveSettings"];
-        trace?: never;
-    };
-    "/api/hr/leave/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open leave requests (OWNER/ADMIN only) */
-        get: operations["HrController_listPendingLeave"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Approve an open leave request (OWNER/ADMIN only) */
-        post: operations["HrController_approveLeave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reject an open leave request with a reason (OWNER/ADMIN only) */
-        post: operations["HrController_rejectLeave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel a leave booking (own future leave or OWNER/ADMIN) */
-        post: operations["HrController_cancelLeave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only) */
-        get: operations["HrController_previewLeave"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/leave/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update leave booking dates or note (OWNER/ADMIN only) */
-        patch: operations["HrController_updateLeave"];
-        trace?: never;
-    };
-    "/api/hr/employees/{id}/leave-balance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update employee annual leave allowance or carryover days (OWNER/ADMIN only) */
-        patch: operations["HrController_patchLeaveBalance"];
-        trace?: never;
-    };
-    "/api/hr/employees/{id}/work-schedule": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get an employee work schedule and its version history */
-        get: operations["HrController_getWorkSchedule"];
-        put?: never;
-        /** Create a new version of an employee work schedule */
-        post: operations["HrController_createWorkSchedule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/hr/employees/{id}/work-schedule/{scheduleId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Correct times on an existing employee work schedule version */
-        patch: operations["HrController_updateWorkSchedule"];
         trace?: never;
     };
     "/api/employees/{employeeId}/inspection-evidence": {
@@ -13731,6 +13731,10 @@ export interface components {
             skipped: number;
             yearFrom: number;
             yearTo: number;
+            /** @description Active vacation bookings re-charged after the import */
+            recalculatedLeaves: number;
+            /** @description Minutes given back to leave balances */
+            refundedMinutes: number;
         };
         CopyFromSiteDto: {
             /** Format: uuid */
@@ -16542,6 +16546,386 @@ export interface components {
             last_sync_error_code: Record<string, never> | null;
             idempotent_replay: boolean;
         };
+        HrMeEmployeeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            role: components["schemas"]["EmployeeRole"];
+            /** Format: date */
+            hiredOn?: string | null;
+            annualLeaveMinutes: number;
+        };
+        /** @enum {string} */
+        AttendanceState: "CLOCKED_OUT" | "CLOCKED_IN" | "PAUSED" | "AT_DOCTOR";
+        HrMeResponseDto: {
+            employee: components["schemas"]["HrMeEmployeeDto"];
+            clockState: components["schemas"]["AttendanceState"];
+            remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
+            timezone: string;
+        };
+        /** @enum {string} */
+        AttendanceEventType: "CLOCK_IN" | "PAUSE" | "DOCTOR" | "CLOCK_OUT";
+        /** @enum {string} */
+        AttendanceEventSource: "SELF" | "MANAGER" | "AUTO_SHIFT_CLOSE" | "CORRECTION";
+        AttendanceEventResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            type: components["schemas"]["AttendanceEventType"];
+            source: components["schemas"]["AttendanceEventSource"];
+            /** Format: date-time */
+            occurredAt: string;
+            note?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            correctsEventId?: string | null;
+            voided: boolean;
+            voidReason?: string | null;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            needsReview: boolean;
+        };
+        AttendanceDaySummaryDto: {
+            /** @description Minutes worked (CLOCK_IN intervals) */
+            workMinutes: number;
+            /** @description Minutes on break (PAUSE intervals) */
+            pauseMinutes: number;
+            /** @description Minutes at the doctor (DOCTOR intervals), shown separately */
+            doctorMinutes: number;
+            /**
+             * Format: date-time
+             * @description Start of the running work interval when clocked in today
+             */
+            runningSince?: string | null;
+            /** @description More than 6 h worked and no break recorded */
+            breakMissing: boolean;
+        };
+        ClockResponseDto: {
+            timezone: string;
+            state: components["schemas"]["AttendanceState"];
+            lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
+            todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
+            summary: components["schemas"]["AttendanceDaySummaryDto"];
+        };
+        PunchClockDto: {
+            type: components["schemas"]["AttendanceEventType"];
+            note?: string;
+        };
+        PunchResponseDto: {
+            state: components["schemas"]["AttendanceState"];
+            event: components["schemas"]["AttendanceEventResponseDto"];
+        };
+        CreateHrAttendanceDto: {
+            /** Format: uuid */
+            employeeId: string;
+            type: components["schemas"]["AttendanceEventType"];
+            /** Format: date-time */
+            occurredAt?: string;
+            note?: string;
+        };
+        HrAttendanceShiftBreakDto: {
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        CreateHrAttendanceShiftDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: date-time */
+            clockInAt: string;
+            /** Format: date-time */
+            clockOutAt: string;
+            note: string;
+            breaks?: components["schemas"]["HrAttendanceShiftBreakDto"][];
+        };
+        CancelHrAttendanceDto: {
+            reason: string;
+            /** @description Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason */
+            withPartner?: boolean;
+            /**
+             * Format: uuid
+             * @description The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner
+             */
+            partnerEventId?: string;
+        };
+        CorrectHrAttendanceDto: {
+            type?: components["schemas"]["AttendanceEventType"];
+            /** Format: date-time */
+            occurredAt?: string;
+            reason: string;
+        };
+        LeaveRequestEmployeeDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
+        };
+        LeaveRequestResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-09-01
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @example 2026-09-05
+             */
+            endOn: string;
+            /** @enum {string} */
+            status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
+            /**
+             * @description Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).
+             * @enum {string}
+             */
+            leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
+            /**
+             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
+             * @example 2850
+             */
+            minutesCharged: number;
+            note?: string | null;
+            cancelReason?: string | null;
+            rejectReason?: string | null;
+            createdByUserId?: string | null;
+            employee?: components["schemas"]["LeaveRequestEmployeeDto"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MyLeaveResponseDto: {
+            /** @example 2026 */
+            year: number;
+            /** @example 12875 */
+            allowanceMinutes: number;
+            /** @example 0 */
+            carryoverMinutes: number;
+            /** @example 10025 */
+            remainingMinutes: number;
+            /**
+             * @description Minutes of open requests (already deducted from remaining)
+             * @example 0
+             */
+            pendingMinutes: number;
+            /** @description Tenant setting: self-booked leave needs approval */
+            requiresApproval: boolean;
+            bookings: components["schemas"]["LeaveRequestResponseDto"][];
+        };
+        CreateMyLeaveDto: {
+            /**
+             * Format: date
+             * @description Start date of leave (inclusive, YYYY-MM-DD)
+             * @example 2026-09-01
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @description End date of leave (inclusive, YYYY-MM-DD)
+             * @example 2026-09-05
+             */
+            endOn: string;
+            /** @example Summer vacation */
+            note?: string;
+        };
+        CreateEmployeeLeaveDto: {
+            /**
+             * Format: date
+             * @description Start date of leave (inclusive, YYYY-MM-DD)
+             * @example 2026-09-01
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @description End date of leave (inclusive, YYYY-MM-DD)
+             * @example 2026-09-05
+             */
+            endOn: string;
+            /** @example Summer vacation */
+            note?: string;
+            /**
+             * Format: uuid
+             * @description Employee ID to book leave for (OWNER/ADMIN only)
+             * @example d3b07384-d113-4a0b-8d02-861036f32e92
+             */
+            employeeId: string;
+            /**
+             * @description Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance.
+             * @enum {string}
+             */
+            leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+        };
+        LeaveSettingsDto: {
+            /** @description Self-booked leave needs OWNER/ADMIN approval */
+            requiresApproval: boolean;
+        };
+        RejectLeaveDto: {
+            reason: string;
+        };
+        CancelLeaveDto: {
+            /** @description Optional reason for the cancellation */
+            reason?: string;
+        };
+        LeavePreviewPartDto: {
+            /** @example 2026 */
+            year: number;
+            /**
+             * @description Days of this year part that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description Remaining leave of the year incl. hire-year proration
+             * @example 12000
+             */
+            remainingBeforeMinutes: number;
+            /** @example 8160 */
+            remainingAfterMinutes: number;
+            /** @example true */
+            bookable: boolean;
+        };
+        LeavePreviewResponseDto: {
+            /**
+             * @description Days in range that are charged
+             * @example 8
+             */
+            workdays: number;
+            /** @example 3840 */
+            minutesCharged: number;
+            /**
+             * @description False when the range has no chargeable day or a year part exceeds its remaining leave
+             * @example true
+             */
+            bookable: boolean;
+            /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
+            parts: components["schemas"]["LeavePreviewPartDto"][];
+        };
+        UpdateLeaveRequestDto: {
+            /**
+             * Format: date
+             * @description New start date (inclusive, YYYY-MM-DD)
+             * @example 2026-09-02
+             */
+            startOn?: string;
+            /**
+             * Format: date
+             * @description New end date (inclusive, YYYY-MM-DD)
+             * @example 2026-09-06
+             */
+            endOn?: string;
+            /** @example Rescheduled holiday */
+            note?: string;
+        };
+        PatchLeaveBalanceDto: {
+            /**
+             * @description Calendar year for the balance
+             * @example 2026
+             */
+            year: number;
+            /**
+             * @description Annual leave allowance minutes for this year
+             * @example 12875
+             */
+            allowanceMinutes?: number;
+            /**
+             * @description Carryover minutes from previous years
+             * @example 2575
+             */
+            carryoverMinutes?: number;
+        };
+        LeaveBalanceResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            /** @example 2026 */
+            year: number;
+            /** @example 12875 */
+            allowanceMinutes: number;
+            /** @example 0 */
+            carryoverMinutes: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EmployeeWorkScheduleDayResponseDto: {
+            id: string;
+            weekday: number;
+            isWorking: boolean;
+            startTime: string | null;
+            endTime: string | null;
+            breakMinutes: number;
+        };
+        EmployeeWorkScheduleVersionResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: uuid */
+            siteId: string | null;
+            days: components["schemas"]["EmployeeWorkScheduleDayResponseDto"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EmployeeWorkScheduleResponseDto: {
+            current: components["schemas"]["EmployeeWorkScheduleVersionResponseDto"] | null;
+            history: components["schemas"]["EmployeeWorkScheduleVersionResponseDto"][];
+        };
+        EmployeeWorkScheduleDayDto: {
+            /** @example 1 */
+            weekday: number;
+            /** @example true */
+            isWorking: boolean;
+            /** @example 07:30 */
+            startTime: string | null;
+            /** @example 17:00 */
+            endTime: string | null;
+            /** @example 0 */
+            breakMinutes: number;
+        };
+        CreateEmployeeWorkScheduleDto: {
+            days: components["schemas"]["EmployeeWorkScheduleDayDto"][];
+            /**
+             * Format: uuid
+             * @description Site this schedule version applies to.
+             */
+            siteId: string;
+            /**
+             * Format: date
+             * @description First date this schedule version applies.
+             * @example 2026-09-01
+             */
+            effectiveFrom: string;
+        };
+        UpdateEmployeeWorkScheduleDto: {
+            days: components["schemas"]["EmployeeWorkScheduleDayDto"][];
+            /**
+             * Format: uuid
+             * @description Assign this schedule version to a site.
+             */
+            siteId?: string;
+            /**
+             * Format: date
+             * @description Accepted for compatibility but ignored; effectiveFrom is immutable.
+             */
+            effectiveFrom?: string | null;
+        };
         HolderDto: {
             firstName: string;
             lastName: string;
@@ -18761,386 +19145,6 @@ export interface components {
             id: string;
             isActive?: boolean;
             deleted?: boolean;
-        };
-        HrMeEmployeeDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            role: components["schemas"]["EmployeeRole"];
-            /** Format: date */
-            hiredOn?: string | null;
-            annualLeaveMinutes: number;
-        };
-        /** @enum {string} */
-        AttendanceState: "CLOCKED_OUT" | "CLOCKED_IN" | "PAUSED" | "AT_DOCTOR";
-        HrMeResponseDto: {
-            employee: components["schemas"]["HrMeEmployeeDto"];
-            clockState: components["schemas"]["AttendanceState"];
-            remainingLeaveMinutes: number;
-            /**
-             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
-             * @example 480
-             */
-            averageWorkdayMinutes: number;
-            timezone: string;
-        };
-        /** @enum {string} */
-        AttendanceEventType: "CLOCK_IN" | "PAUSE" | "DOCTOR" | "CLOCK_OUT";
-        /** @enum {string} */
-        AttendanceEventSource: "SELF" | "MANAGER" | "AUTO_SHIFT_CLOSE" | "CORRECTION";
-        AttendanceEventResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            employeeId: string;
-            type: components["schemas"]["AttendanceEventType"];
-            source: components["schemas"]["AttendanceEventSource"];
-            /** Format: date-time */
-            occurredAt: string;
-            note?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: uuid */
-            correctsEventId?: string | null;
-            voided: boolean;
-            voidReason?: string | null;
-            /** Format: date-time */
-            voidedAt?: string | null;
-            needsReview: boolean;
-        };
-        AttendanceDaySummaryDto: {
-            /** @description Minutes worked (CLOCK_IN intervals) */
-            workMinutes: number;
-            /** @description Minutes on break (PAUSE intervals) */
-            pauseMinutes: number;
-            /** @description Minutes at the doctor (DOCTOR intervals), shown separately */
-            doctorMinutes: number;
-            /**
-             * Format: date-time
-             * @description Start of the running work interval when clocked in today
-             */
-            runningSince?: string | null;
-            /** @description More than 6 h worked and no break recorded */
-            breakMissing: boolean;
-        };
-        ClockResponseDto: {
-            timezone: string;
-            state: components["schemas"]["AttendanceState"];
-            lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
-            todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
-            summary: components["schemas"]["AttendanceDaySummaryDto"];
-        };
-        PunchClockDto: {
-            type: components["schemas"]["AttendanceEventType"];
-            note?: string;
-        };
-        PunchResponseDto: {
-            state: components["schemas"]["AttendanceState"];
-            event: components["schemas"]["AttendanceEventResponseDto"];
-        };
-        CreateHrAttendanceDto: {
-            /** Format: uuid */
-            employeeId: string;
-            type: components["schemas"]["AttendanceEventType"];
-            /** Format: date-time */
-            occurredAt?: string;
-            note?: string;
-        };
-        HrAttendanceShiftBreakDto: {
-            /** Format: date-time */
-            startAt: string;
-            /** Format: date-time */
-            endAt: string;
-        };
-        CreateHrAttendanceShiftDto: {
-            /** Format: uuid */
-            employeeId: string;
-            /** Format: date-time */
-            clockInAt: string;
-            /** Format: date-time */
-            clockOutAt: string;
-            note: string;
-            breaks?: components["schemas"]["HrAttendanceShiftBreakDto"][];
-        };
-        CancelHrAttendanceDto: {
-            reason: string;
-            /** @description Also cancel the partner entry (Kommen+Gehen, or Pause/Arzt+Kommen) in the same transaction with one reason */
-            withPartner?: boolean;
-            /**
-             * Format: uuid
-             * @description The partner entry the client shows; the cancel is refused with 409 if the server finds a different partner
-             */
-            partnerEventId?: string;
-        };
-        CorrectHrAttendanceDto: {
-            type?: components["schemas"]["AttendanceEventType"];
-            /** Format: date-time */
-            occurredAt?: string;
-            reason: string;
-        };
-        LeaveRequestEmployeeDto: {
-            id: string;
-            name: string;
-            /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
-        };
-        LeaveRequestResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            employeeId: string;
-            /**
-             * Format: date
-             * @example 2026-09-01
-             */
-            startOn: string;
-            /**
-             * Format: date
-             * @example 2026-09-05
-             */
-            endOn: string;
-            /** @enum {string} */
-            status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
-            /**
-             * @description Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).
-             * @enum {string}
-             */
-            leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
-            /**
-             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
-             * @example 2850
-             */
-            minutesCharged: number;
-            note?: string | null;
-            cancelReason?: string | null;
-            rejectReason?: string | null;
-            createdByUserId?: string | null;
-            employee?: components["schemas"]["LeaveRequestEmployeeDto"];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        MyLeaveResponseDto: {
-            /** @example 2026 */
-            year: number;
-            /** @example 12875 */
-            allowanceMinutes: number;
-            /** @example 0 */
-            carryoverMinutes: number;
-            /** @example 10025 */
-            remainingMinutes: number;
-            /**
-             * @description Minutes of open requests (already deducted from remaining)
-             * @example 0
-             */
-            pendingMinutes: number;
-            /** @description Tenant setting: self-booked leave needs approval */
-            requiresApproval: boolean;
-            bookings: components["schemas"]["LeaveRequestResponseDto"][];
-        };
-        CreateMyLeaveDto: {
-            /**
-             * Format: date
-             * @description Start date of leave (inclusive, YYYY-MM-DD)
-             * @example 2026-09-01
-             */
-            startOn: string;
-            /**
-             * Format: date
-             * @description End date of leave (inclusive, YYYY-MM-DD)
-             * @example 2026-09-05
-             */
-            endOn: string;
-            /** @example Summer vacation */
-            note?: string;
-        };
-        CreateEmployeeLeaveDto: {
-            /**
-             * Format: date
-             * @description Start date of leave (inclusive, YYYY-MM-DD)
-             * @example 2026-09-01
-             */
-            startOn: string;
-            /**
-             * Format: date
-             * @description End date of leave (inclusive, YYYY-MM-DD)
-             * @example 2026-09-05
-             */
-            endOn: string;
-            /** @example Summer vacation */
-            note?: string;
-            /**
-             * Format: uuid
-             * @description Employee ID to book leave for (OWNER/ADMIN only)
-             * @example d3b07384-d113-4a0b-8d02-861036f32e92
-             */
-            employeeId: string;
-            /**
-             * @description Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance.
-             * @enum {string}
-             */
-            leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
-        };
-        LeaveSettingsDto: {
-            /** @description Self-booked leave needs OWNER/ADMIN approval */
-            requiresApproval: boolean;
-        };
-        RejectLeaveDto: {
-            reason: string;
-        };
-        CancelLeaveDto: {
-            /** @description Optional reason for the cancellation */
-            reason?: string;
-        };
-        LeavePreviewPartDto: {
-            /** @example 2026 */
-            year: number;
-            /**
-             * @description Days of this year part that are charged
-             * @example 8
-             */
-            workdays: number;
-            /** @example 3840 */
-            minutesCharged: number;
-            /**
-             * @description Remaining leave of the year incl. hire-year proration
-             * @example 12000
-             */
-            remainingBeforeMinutes: number;
-            /** @example 8160 */
-            remainingAfterMinutes: number;
-            /** @example true */
-            bookable: boolean;
-        };
-        LeavePreviewResponseDto: {
-            /**
-             * @description Days in range that are charged
-             * @example 8
-             */
-            workdays: number;
-            /** @example 3840 */
-            minutesCharged: number;
-            /**
-             * @description False when the range has no chargeable day or a year part exceeds its remaining leave
-             * @example true
-             */
-            bookable: boolean;
-            /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
-            parts: components["schemas"]["LeavePreviewPartDto"][];
-        };
-        UpdateLeaveRequestDto: {
-            /**
-             * Format: date
-             * @description New start date (inclusive, YYYY-MM-DD)
-             * @example 2026-09-02
-             */
-            startOn?: string;
-            /**
-             * Format: date
-             * @description New end date (inclusive, YYYY-MM-DD)
-             * @example 2026-09-06
-             */
-            endOn?: string;
-            /** @example Rescheduled holiday */
-            note?: string;
-        };
-        PatchLeaveBalanceDto: {
-            /**
-             * @description Calendar year for the balance
-             * @example 2026
-             */
-            year: number;
-            /**
-             * @description Annual leave allowance minutes for this year
-             * @example 12875
-             */
-            allowanceMinutes?: number;
-            /**
-             * @description Carryover minutes from previous years
-             * @example 2575
-             */
-            carryoverMinutes?: number;
-        };
-        LeaveBalanceResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            employeeId: string;
-            /** @example 2026 */
-            year: number;
-            /** @example 12875 */
-            allowanceMinutes: number;
-            /** @example 0 */
-            carryoverMinutes: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        EmployeeWorkScheduleDayResponseDto: {
-            id: string;
-            weekday: number;
-            isWorking: boolean;
-            startTime: string | null;
-            endTime: string | null;
-            breakMinutes: number;
-        };
-        EmployeeWorkScheduleVersionResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date */
-            effectiveFrom: string;
-            /** Format: uuid */
-            siteId: string | null;
-            days: components["schemas"]["EmployeeWorkScheduleDayResponseDto"][];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        EmployeeWorkScheduleResponseDto: {
-            current: components["schemas"]["EmployeeWorkScheduleVersionResponseDto"] | null;
-            history: components["schemas"]["EmployeeWorkScheduleVersionResponseDto"][];
-        };
-        EmployeeWorkScheduleDayDto: {
-            /** @example 1 */
-            weekday: number;
-            /** @example true */
-            isWorking: boolean;
-            /** @example 07:30 */
-            startTime: string | null;
-            /** @example 17:00 */
-            endTime: string | null;
-            /** @example 0 */
-            breakMinutes: number;
-        };
-        CreateEmployeeWorkScheduleDto: {
-            days: components["schemas"]["EmployeeWorkScheduleDayDto"][];
-            /**
-             * Format: uuid
-             * @description Site this schedule version applies to.
-             */
-            siteId: string;
-            /**
-             * Format: date
-             * @description First date this schedule version applies.
-             * @example 2026-09-01
-             */
-            effectiveFrom: string;
-        };
-        UpdateEmployeeWorkScheduleDto: {
-            days: components["schemas"]["EmployeeWorkScheduleDayDto"][];
-            /**
-             * Format: uuid
-             * @description Assign this schedule version to a site.
-             */
-            siteId?: string;
-            /**
-             * Format: date
-             * @description Accepted for compatibility but ignored; effectiveFrom is immutable.
-             */
-            effectiveFrom?: string | null;
         };
         InspectorEvidenceRevisionResponseDto: {
             id: string;
@@ -31938,6 +31942,601 @@ export interface operations {
             };
         };
     };
+    HrController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrMeResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_clock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_punch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PunchClockDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_getAttendance: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEventResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_punchEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_attendanceSummary: {
+        parameters: {
+            query: {
+                day: string;
+                employeeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDaySummaryDto"];
+                };
+            };
+        };
+    };
+    HrController_employeeClock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHrAttendanceShiftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_cancelAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelHrAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_correctAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectHrAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_getMyLeave: {
+        parameters: {
+            query?: {
+                /** @description Target year (defaults to current year in shop timezone) */
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLeaveResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createMyLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMyLeaveDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_listTeamLeave: {
+        parameters: {
+            query?: {
+                /** @description Filter leave for a specific employee */
+                employeeId?: string;
+                /** @description Filter leave overlapping on/after date */
+                from?: string;
+                /** @description Filter leave overlapping on/before date */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_createEmployeeLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeLeaveDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_getLeaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveSettingsDto"];
+                };
+            };
+        };
+    };
+    HrController_updateLeaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveSettingsDto"];
+                };
+            };
+        };
+    };
+    HrController_listPendingLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"][];
+                };
+            };
+        };
+    };
+    HrController_approveLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_rejectLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLeaveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_cancelLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelLeaveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_previewLeave: {
+        parameters: {
+            query: {
+                /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
+                employeeId?: string;
+                endOn: string;
+                startOn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePreviewResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_updateLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLeaveRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_patchLeaveBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchLeaveBalanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveBalanceResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_getWorkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeWorkScheduleResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_createWorkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeWorkScheduleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_updateWorkSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEmployeeWorkScheduleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
+                };
+            };
+        };
+    };
     RegistrationIntakeController_create: {
         parameters: {
             query?: never;
@@ -35523,601 +36122,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeOpenOrdersResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_me: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HrMeResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_clock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClockResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_punch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PunchClockDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PunchResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_getAttendance: {
-        parameters: {
-            query: {
-                employeeId?: string;
-                from: string;
-                to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttendanceEventResponseDto"][];
-                };
-            };
-        };
-    };
-    HrController_punchEmployee: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateHrAttendanceDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PunchResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_attendanceSummary: {
-        parameters: {
-            query: {
-                day: string;
-                employeeId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttendanceDaySummaryDto"];
-                };
-            };
-        };
-    };
-    HrController_employeeClock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                employeeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClockResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_createShift: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateHrAttendanceShiftDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PunchResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_cancelAttendance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CancelHrAttendanceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PunchResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_correctAttendance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectHrAttendanceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PunchResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_getMyLeave: {
-        parameters: {
-            query?: {
-                /** @description Target year (defaults to current year in shop timezone) */
-                year?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MyLeaveResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_createMyLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateMyLeaveDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_listTeamLeave: {
-        parameters: {
-            query?: {
-                /** @description Filter leave for a specific employee */
-                employeeId?: string;
-                /** @description Filter leave overlapping on/after date */
-                from?: string;
-                /** @description Filter leave overlapping on/before date */
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"][];
-                };
-            };
-        };
-    };
-    HrController_createEmployeeLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEmployeeLeaveDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_getLeaveSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveSettingsDto"];
-                };
-            };
-        };
-    };
-    HrController_updateLeaveSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LeaveSettingsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveSettingsDto"];
-                };
-            };
-        };
-    };
-    HrController_listPendingLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"][];
-                };
-            };
-        };
-    };
-    HrController_approveLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_rejectLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RejectLeaveDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_cancelLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CancelLeaveDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_previewLeave: {
-        parameters: {
-            query: {
-                /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
-                employeeId?: string;
-                endOn: string;
-                startOn: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeavePreviewResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_updateLeave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateLeaveRequestDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveRequestResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_patchLeaveBalance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PatchLeaveBalanceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeaveBalanceResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_getWorkSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EmployeeWorkScheduleResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_createWorkSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEmployeeWorkScheduleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
-                };
-            };
-        };
-    };
-    HrController_updateWorkSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                scheduleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateEmployeeWorkScheduleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EmployeeWorkScheduleVersionResponseDto"];
                 };
             };
         };

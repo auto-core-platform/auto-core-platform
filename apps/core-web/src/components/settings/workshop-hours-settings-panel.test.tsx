@@ -145,6 +145,8 @@ describe('WorkshopHoursSettingsPanel', () => {
       skipped: 0,
       yearFrom: 2026,
       yearTo: 2027,
+      recalculatedLeaves: 0,
+      refundedMinutes: 0,
     })
     mocks.createHolidayMutateAsync.mockResolvedValue(sampleHoliday)
     mocks.deleteHolidayMutateAsync.mockResolvedValue(undefined)
@@ -160,6 +162,24 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toHaveValue('Europe/Vienna')
     expect(screen.getByRole('button', { name: 'copy-from-site-hours' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'copy-from-site-holidays' })).toBeInTheDocument()
+  })
+
+  it('announces re-charged leave bookings after the holiday import', async () => {
+    mocks.importHolidaysMutateAsync.mockResolvedValue({
+      imported: 26,
+      skipped: 0,
+      yearFrom: 2026,
+      yearTo: 2027,
+      recalculatedLeaves: 3,
+      refundedMinutes: 1020,
+    })
+    renderTab()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import }))
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith('3 Urlaubsbuchungen neu berechnet, 17 Std. zurückgebucht')
+    })
   })
 
   it('saves timezone and weekday hours for admins', async () => {
