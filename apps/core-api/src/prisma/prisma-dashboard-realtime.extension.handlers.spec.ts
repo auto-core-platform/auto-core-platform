@@ -350,6 +350,27 @@ describe('createDashboardRealtimeExtension handlers', () => {
       ]);
     });
 
+    it('sends a task deleteMany to the site room of the order named in where, although the task row is already gone', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+      parent.$parent.workshopTask.findMany.mockResolvedValue([]);
+
+      await runWithTenant(() =>
+        handlers.deleteMany.call(parent, {
+          model: 'WorkshopTask',
+          args: { where: { id: 't1', workshop_order_id: 'o1' } },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'DELETED',
+        entityId: undefined,
+        siteId: 'site-B',
+      });
+    });
+
     it('drops a bulk write whose where has no usable reference', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
 
