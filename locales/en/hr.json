@@ -75,6 +75,8 @@
       "title": "Employee Details",
       "hireDate": "Hire date",
       "leaveAllowance": "Leave allowance",
+      "entitlementStarts": "Entitlement starts on {{date}}",
+      "entitlementProrated": "Pro rata {{year}}: {{months}} of 12 months (from {{date}}) = {{amount}}",
       "remaining": "Remaining",
       "login": "Login",
       "allowanceDays": "Leave allowance (days)",

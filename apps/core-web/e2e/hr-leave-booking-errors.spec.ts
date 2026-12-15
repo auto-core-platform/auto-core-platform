@@ -153,6 +153,24 @@ test.describe('Leave booking errors (AUT-1415)', () => {
     await testInfo.attach('hr-leave-error-no-work-schedule-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
+
+  test('WHEN the start lies before the hire date (AUT-2285) THEN the dialog shows the date as 04.01.2027 at 1280px', async ({ page }, testInfo) => {
+    const refused: RefusedCase = {
+      name: 'before-hire-date',
+      status: 400,
+      code: 'LEAVE_BEFORE_HIRE_DATE',
+      params: { hiredOn: '2027-01-04' },
+      startOn: '2026-12-21',
+      endOn: '2026-12-22',
+      text: 'Urlaub kann nicht vor dem Eintrittsdatum (04.01.2027) beginnen.',
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const problems = watchForErrors(page)
+    await mockLeavePage(page, refused)
+    await bookRefused(page, refused)
+    await testInfo.attach('hr-leave-error-before-hire-date-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 })
 
 /**

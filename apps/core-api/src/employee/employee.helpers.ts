@@ -4,6 +4,7 @@ import { employeeUserAlreadyLinked } from './employee-user-link.js';
 
 export type EmployeeLeaveSummary = {
   remainingLeaveMinutes: number;
+  entitledLeaveMinutes: number;
   carryoverMinutes: number;
   leaveBalanceYear: number;
   averageWorkdayMinutes: number;
@@ -101,6 +102,7 @@ export function mapEmployee(
     carryoverMinutes: leaveSummary.carryoverMinutes,
     leaveBalanceYear: leaveSummary.leaveBalanceYear,
     remainingLeaveMinutes: leaveSummary.remainingLeaveMinutes,
+    entitledLeaveMinutes: leaveSummary.entitledLeaveMinutes,
     averageWorkdayMinutes: leaveSummary.averageWorkdayMinutes,
     createdAt: employee.createdAt,
     updatedAt: employee.updatedAt,

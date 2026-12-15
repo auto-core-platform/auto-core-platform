@@ -75,6 +75,8 @@
       "title": "Mitarbeiterdetails",
       "hireDate": "Eintrittsdatum",
       "leaveAllowance": "Urlaubsanspruch",
+      "entitlementStarts": "Anspruch beginnt am {{date}}",
+      "entitlementProrated": "Anteilig {{year}}: {{months}} von 12 Monaten (ab {{date}}) = {{amount}}",
       "remaining": "Resturlaub",
       "login": "Anmeldung",
       "allowanceDays": "Urlaubsanspruch (Tage)",
