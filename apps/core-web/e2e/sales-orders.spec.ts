@@ -392,6 +392,9 @@ test.describe('Sales order editor save (AUT-1202)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
       route.fulfill({ json: createMockListResponse([part]) }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/capped-count'), (route) =>
+      route.fulfill({ json: { count: 0, isCapped: false } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
       route.fulfill({ json: createMockListResponse([]) }),
     )

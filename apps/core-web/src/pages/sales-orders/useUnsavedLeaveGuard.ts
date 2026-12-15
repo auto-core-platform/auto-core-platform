@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { registerNavigationInterceptor } from '@/lib/navigation-guard'
+import { registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
 import { internalLinkTarget } from '@/pages/vehicle-stock/use-purchase-leave-guard'
 
 type Ask = (proceed: () => void) => void
@@ -54,8 +54,7 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
     }
   }, [navigate])
 
-  // Layout effect + capture: must run before the router's own popstate listener.
-  useLayoutEffect(() => {
+  useEffect(() => {
     let currentIdx = historyIndex(window.history.state)
     const onPop = (event: PopStateEvent) => {
       if (restoring.current) {
@@ -78,7 +77,6 @@ export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
         window.history.go(delta)
       })
     }
-    window.addEventListener('popstate', onPop, true)
-    return () => window.removeEventListener('popstate', onPop, true)
+    return registerPopStateInterceptor(onPop)
   }, [])
 }

@@ -15,3 +15,22 @@ export function guardedNavigation(proceed: () => void) {
   if (interceptor) interceptor(proceed)
   else proceed()
 }
+
+type PopStateInterceptor = (event: PopStateEvent) => void
+
+let popStateInterceptor: PopStateInterceptor | null = null
+
+/**
+ * Registers the active browser back/forward guard; returns the cleanup that releases it. The listener below is added at
+ * import time, so it runs before the router's own popstate listener and can stop the event with `stopImmediatePropagation`.
+ */
+export function registerPopStateInterceptor(next: PopStateInterceptor): () => void {
+  popStateInterceptor = next
+  return () => {
+    if (popStateInterceptor === next) popStateInterceptor = null
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', (event) => popStateInterceptor?.(event))
+}
