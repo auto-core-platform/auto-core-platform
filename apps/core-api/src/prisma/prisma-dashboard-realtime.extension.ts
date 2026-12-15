@@ -17,6 +17,8 @@ import {
   recordDryRunChange,
   recordDryRunCreates,
 } from './prisma-dashboard-realtime.dry-run.js';
+import { PrismaTransactionContext } from './prisma-transaction-context.js';
+import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 
 const pendingDashboardRealtimeEmits = new AsyncLocalStorage<
@@ -128,6 +130,10 @@ export function emitRealtimeForOperation(
     { type, action, entityId },
     siteHint,
   );
+  if (!enriched) {
+    // Site-scoped workshop event without a resolvable site: TECH sockets must not get it via the tenant room.
+    return;
+  }
   const pending = pendingDashboardRealtimeEmits.getStore();
   if (pending) {
     const dedupeKey = `${tenantId}:${type}:${action}:${entityId ?? ''}`;
@@ -152,10 +158,19 @@ type SiteLookupClient = {
   workshopTask?: { findFirst: (args: unknown) => Promise<unknown> };
 };
 
+/** False when the emit is deferred, a dry run or without tenant: no event is sent, so no lookup is needed. */
+function canEmitNow(): boolean {
+  return (
+    !DashboardRealtimeDeferStorage.isDeferred() &&
+    !SideEffectGuard.isDryRun() &&
+    getTenantIdFromContext() !== undefined
+  );
+}
+
 /**
  * The site of the order a task, line-item, media or labor-entry row belongs to (ADR-0022), so its event goes to that
  * site's room and not to every socket of the tenant. Undefined when the row has no order link or the lookup fails
- * (for example an order that is not committed yet); the event then keeps the request scope or the tenant room.
+ * ; the event then keeps the request scope, and without any site it is dropped (never sent tenant-wide).
  */
 async function resolveOrderSiteId(
   ctx: unknown,
@@ -164,7 +179,12 @@ async function resolveOrderSiteId(
 ): Promise<string | undefined> {
   const type = modelNameToEntityType(model);
   if (!type || !REQUEST_SITE_SCOPED_TYPES.has(type)) return undefined;
-  const parent = (ctx as { $parent?: SiteLookupClient } | undefined)?.$parent;
+  if (!canEmitNow()) return undefined;
+  // Prefer the open transaction: an order created in the same uncommitted transaction is invisible to the pool.
+  const parent =
+    (PrismaTransactionContext.getClient() as SiteLookupClient | undefined) ??
+    (DryRunStorage.getTransactionClient() as SiteLookupClient | undefined) ??
+    (ctx as { $parent?: SiteLookupClient } | undefined)?.$parent;
   if (!parent) return undefined;
   const orderId = readStringField(result, 'workshop_order_id');
   const taskId = readStringField(result, 'workshop_task_id');
@@ -210,7 +230,7 @@ function enrichRealtimePayload(
   if (REQUEST_SITE_SCOPED_TYPES.has(type)) {
     // The site of the row's order wins; the request scope of the mechanic guard is the fallback (AUT-2705).
     const siteId = siteHint ?? DashboardRealtimeSiteStorage.current();
-    return siteId ? { ...base, siteId } : base;
+    return siteId ? { ...base, siteId } : undefined;
   }
   if (!result || typeof result !== 'object') {
     return base;

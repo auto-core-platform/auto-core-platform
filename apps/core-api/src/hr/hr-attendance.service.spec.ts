@@ -141,7 +141,10 @@ describe('HrAttendanceService', () => {
           {
             id: 'le-1',
             workshop_task_id: 'task-1',
-            workshop_task: { title: 'Bremsbeläge vorne' },
+            workshop_task: {
+              title: 'Bremsbeläge vorne',
+              workshop_order: { site_id: 'site-B' },
+            },
           },
         ]);
 
@@ -189,6 +192,7 @@ describe('HrAttendanceService', () => {
           type: 'WORKSHOP_TASK',
           action: 'UPDATED',
           entityId: 'task-1',
+          siteId: 'site-B',
         });
       },
     );
@@ -432,7 +436,10 @@ describe('HrAttendanceService', () => {
             {
               id: 'le-1',
               workshop_task_id: 'task-1',
-              workshop_task: { title: 'Bremsbeläge vorne' },
+              workshop_task: {
+                title: 'Bremsbeläge vorne',
+                workshop_order: { site_id: 'site-B' },
+              },
             },
           ]);
 
@@ -475,6 +482,7 @@ describe('HrAttendanceService', () => {
             type: 'WORKSHOP_TASK',
             action: 'UPDATED',
             entityId: 'task-1',
+            siteId: 'site-B',
           });
         },
       );
@@ -861,14 +869,20 @@ describe('HrAttendanceService', () => {
           {
             id: 'le-a',
             workshop_task_id: 'task-a',
-            workshop_task: { title: 'A' },
+            workshop_task: {
+              title: 'A',
+              workshop_order: { site_id: 'site-B' },
+            },
           },
         ])
         .mockResolvedValueOnce([
           {
             id: 'le-b',
             workshop_task_id: 'task-b',
-            workshop_task: { title: 'B' },
+            workshop_task: {
+              title: 'B',
+              workshop_order: { site_id: 'site-B' },
+            },
           },
         ]);
       failTransaction(1);
@@ -880,6 +894,7 @@ describe('HrAttendanceService', () => {
         type: 'WORKSHOP_TASK',
         action: 'UPDATED',
         entityId: 'task-b',
+        siteId: 'site-B',
       });
     });
 

@@ -1,3 +1,4 @@
+import { PrismaTransactionContext } from './prisma-transaction-context.js';
 import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
@@ -227,7 +228,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
       },
     );
 
-    it('keeps the tenant room when the order site cannot be read', async () => {
+    it('drops the event instead of sending it tenant-wide when the order site cannot be read', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
 
       await runWithTenant(() =>
@@ -240,10 +241,38 @@ describe('createDashboardRealtimeExtension handlers', () => {
         }),
       );
 
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('resolves the site of an order created in the same open transaction', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const txClient = {
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({ site_id: 'site-TX' }),
+        },
+      };
+      // The pool client cannot see the uncommitted order.
+      const poolClient = parentWith(null, true);
+
+      await runWithTenant(() =>
+        PrismaTransactionContext.run(txClient as never, () =>
+          handlers.create.call(poolClient, {
+            model: 'WorkshopTask',
+            args: { data: {} },
+            query: jest
+              .fn()
+              .mockResolvedValue({ id: 'r1', workshop_order_id: 'o-new' }),
+          }),
+        ),
+      );
+
+      expect(txClient.workshopOrder.findFirst).toHaveBeenCalled();
+      expect(poolClient.$parent.workshopOrder.findFirst).not.toHaveBeenCalled();
       expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
         type: 'WORKSHOP_TASK',
-        action: 'UPDATED',
+        action: 'CREATED',
         entityId: 'r1',
+        siteId: 'site-TX',
       });
     });
   });
