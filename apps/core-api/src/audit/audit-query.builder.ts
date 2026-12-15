@@ -116,6 +116,7 @@ export class AuditQueryBuilder {
     tenantId: string,
     query: QueryAuditLogsDto,
     matchedEntityIds: readonly string[] = [],
+    erasedCustomerIds: readonly string[] = [],
   ): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {
       tenant_id: tenantId,
@@ -150,6 +151,14 @@ export class AuditQueryBuilder {
         matchedEntityIds.length > 0
           ? [...searchFilter, { entity_id: { in: [...matchedEntityIds] } }]
           : searchFilter;
+    }
+
+    // AUT-2665: an erased customer cannot be found by search, whatever old rows still carry.
+    if (searchFilter && erasedCustomerIds.length > 0) {
+      where.NOT = {
+        entity_type: 'Customer',
+        entity_id: { in: [...erasedCustomerIds] },
+      };
     }
 
     return where;

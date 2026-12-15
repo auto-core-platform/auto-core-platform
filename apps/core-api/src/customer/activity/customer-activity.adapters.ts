@@ -1,6 +1,10 @@
 import { NotificationChannel, NotificationRecipientKind } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { buildRedactedAuditSummary } from './customer-activity.audit-redaction.js';
+import { findErasedCustomerIds } from '../../audit/audit-erased-customers.js';
+import {
+  buildErasedAuditSummary,
+  buildRedactedAuditSummary,
+} from './customer-activity.audit-redaction.js';
 import { buildActivityKeysetClause } from './customer-activity.cursor.js';
 import type {
   CustomerActivityCursor,
@@ -505,6 +509,10 @@ function createAuditLogAdapter(
           occurred_at: true,
         },
       });
+      // AUT-2665: after an erasure no old value is shown, whatever older rows still hold.
+      const erased =
+        (await findErasedCustomerIds(prisma, ctx.tenantId, [ctx.customerId]))
+          .size > 0;
       return rows.map((row) => ({
         id: row.id,
         type: 'audit',
@@ -512,7 +520,9 @@ function createAuditLogAdapter(
         title: row.action,
         ref_id: row.id,
         ref_link: null,
-        summary: buildRedactedAuditSummary(row),
+        summary: erased
+          ? buildErasedAuditSummary(row)
+          : buildRedactedAuditSummary(row),
       }));
     },
   };

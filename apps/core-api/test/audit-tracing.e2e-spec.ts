@@ -146,9 +146,11 @@ describe('Audit Tracing and Governance (e2e)', () => {
     const log = auditLogs[0];
     expect(log.tenant_id).toBe(tenantA);
     expect(log.action).toBe(AuditLogAction.UPDATE);
-    expect((log.before as Record<string, unknown>)?.first_name).toBe('InitialFirst');
-    expect((log.after as Record<string, unknown>)?.first_name).toBe('UpdatedFirst');
+    expect((log.before as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
+    expect((log.after as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
     expect(log.changed_fields).toContain('first_name');
+    // AUT-2665: customer personal fields are stored as a marker, never a value.
+    expect(JSON.stringify(log)).not.toContain('InitialFirst');
   });
 
   it('2. Deleting a policy-allowed entity creates an AuditLog row with before snapshot and after = null', async () => {
@@ -181,7 +183,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     const deleteLog = deleteAuditLogs[0];
     expect(deleteLog.tenant_id).toBe(tenantA);
     expect(deleteLog.action).toBe(AuditLogAction.DELETE);
-    expect((deleteLog.before as Record<string, unknown>)?.first_name).toBe('DeleteMe');
+    expect((deleteLog.before as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
     expect(deleteLog.after).toBeNull();
   });
 
@@ -356,7 +358,7 @@ describe('Audit Tracing and Governance (e2e)', () => {
     });
 
     expect(logs).toHaveLength(1);
-    expect((logs[0].after as Record<string, unknown>)?.first_name).toBe('LogLevelCustomerModified');
+    expect((logs[0].after as Record<string, unknown>)?.first_name).toBe('[REDACTED]');
 
     // Revert log level
     logLevelService.resetLogLevel();

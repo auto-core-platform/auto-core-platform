@@ -4,7 +4,6 @@ const MAX_LABEL_LENGTH = 200;
 
 /** Model -> columns whose values (space-joined) name a record for people: customer name, document number, plate. */
 const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-  Customer: [['company_name'], ['first_name', 'last_name']],
   Vendor: [['name']],
   Vehicle: [['plate'], ['make', 'model']],
   CatalogItem: [['sku', 'name']],

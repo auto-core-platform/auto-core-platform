@@ -4,6 +4,7 @@ import {
   buildAuditChangeSet,
   normalizeAuditValue,
 } from '../audit/audit-diff.util.js';
+import type { AuditJsonValue } from '../audit/audit.types.js';
 import { redactAuditSecrets } from '../audit/audit-redaction.util.js';
 import {
   PUBLIC_ESTIMATE_APPROVAL_ROLE,
@@ -16,6 +17,10 @@ import { resolvePrismaModelDelegate } from './prisma-delegate.js';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { deriveAuditEntityLabel } from '../audit/audit-entity-label.util.js';
+import {
+  hasAuditFieldPolicy,
+  maskAuditSnapshot,
+} from '../audit/audit-field-policy.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { runWithDeferredVehicleMediaPurges } from '../vehicle-stock/vehicle-media/vehicle-media-purge.extension.js';
 import { runWithDeferredDashboardRealtimeEmits } from './prisma-dashboard-realtime.extension.js';
@@ -617,17 +622,37 @@ async function writeAuditLogBatch(
   }
 }
 
+/** AUT-2665: models with a field policy store no name-based label; it is resolved when the log is read. */
+function auditEntityLabel(model: string, ...records: unknown[]): string | null {
+  return hasAuditFieldPolicy(model)
+    ? null
+    : deriveAuditEntityLabel(model, ...records);
+}
+
+function maskedSnapshot(
+  model: string,
+  redacted: { value: AuditJsonValue; redactedPaths: string[] },
+): { value: AuditJsonValue; redactedPaths: string[] } {
+  const masked = maskAuditSnapshot(model, redacted.value);
+  return {
+    value: masked.value,
+    redactedPaths: [
+      ...new Set([...redacted.redactedPaths, ...masked.maskedFields]),
+    ].sort(),
+  };
+}
+
 function createUpdateRecord(
   model: string,
   entityId: string,
   beforeRaw: unknown,
   afterRaw: unknown,
 ): AuditRecordPayload {
-  const changeSet = buildAuditChangeSet(beforeRaw, afterRaw);
+  const changeSet = buildAuditChangeSet(beforeRaw, afterRaw, model);
   return {
     model,
     entityId,
-    entityLabel: deriveAuditEntityLabel(model, afterRaw, beforeRaw),
+    entityLabel: auditEntityLabel(model, afterRaw, beforeRaw),
     action: 'UPDATE',
     before: changeSet.before,
     after: changeSet.after,
@@ -643,11 +668,14 @@ function createDeleteRecord(
   beforeRaw: unknown,
 ): AuditRecordPayload {
   const normalizedBefore = normalizeAuditValue(beforeRaw);
-  const redactedBefore = redactAuditSecrets(normalizedBefore);
+  const redactedBefore = maskedSnapshot(
+    model,
+    redactAuditSecrets(normalizedBefore),
+  );
   return {
     model,
     entityId,
-    entityLabel: deriveAuditEntityLabel(model, beforeRaw),
+    entityLabel: auditEntityLabel(model, beforeRaw),
     action: 'DELETE',
     before: redactedBefore.value,
     after: null,
@@ -735,11 +763,14 @@ function createCreateRecord(
   afterRaw: unknown,
 ): AuditRecordPayload {
   const normalizedAfter = normalizeAuditValue(afterRaw);
-  const redactedAfter = redactAuditSecrets(normalizedAfter);
+  const redactedAfter = maskedSnapshot(
+    model,
+    redactAuditSecrets(normalizedAfter),
+  );
   return {
     model,
     entityId,
-    entityLabel: deriveAuditEntityLabel(model, afterRaw),
+    entityLabel: auditEntityLabel(model, afterRaw),
     action: 'CREATE',
     before: null,
     after: redactedAfter.value,

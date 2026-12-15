@@ -146,7 +146,7 @@ describe('Prisma Audit Extension', () => {
           tenant_id: TENANT_ID,
           entity_type: 'Customer',
           entity_id: 'cust-1',
-          entity_label: 'Hans Huber',
+          entity_label: null,
           action: 'UPDATE',
           actor_user_id: 'user-1',
           actor_email: 'user@example.com',
@@ -156,14 +156,45 @@ describe('Prisma Audit Extension', () => {
           source: 'API',
           ip_address: '192.168.1.1',
           user_agent: 'Chrome/120',
-          before: beforeRow,
-          after: afterRow,
+          // AUT-2665: personal customer fields keep their name and a marker, never a value.
+          before: {
+            id: 'cust-1',
+            name: '[REDACTED]',
+            first_name: '[REDACTED]',
+            last_name: '[REDACTED]',
+            email: '[REDACTED]',
+            phone: '[REDACTED]',
+          },
+          after: {
+            id: 'cust-1',
+            name: '[REDACTED]',
+            first_name: '[REDACTED]',
+            last_name: '[REDACTED]',
+            email: '[REDACTED]',
+            phone: '[REDACTED]',
+          },
           diff: {
-            email: { before: 'old@example.com', after: 'new@example.com' },
-            name: { before: 'Old Customer Name', after: 'New Customer Name' },
+            email: {
+              before: '[REDACTED]',
+              after: '[REDACTED]',
+              changed: true,
+              redacted: true,
+            },
+            name: {
+              before: '[REDACTED]',
+              after: '[REDACTED]',
+              changed: true,
+              redacted: true,
+            },
           },
           changed_fields: ['email', 'name'],
-          redacted_fields: [],
+          redacted_fields: [
+            'email',
+            'first_name',
+            'last_name',
+            'name',
+            'phone',
+          ],
         },
       });
     });
@@ -470,11 +501,11 @@ describe('Prisma Audit Extension', () => {
           source: 'API',
           ip_address: '127.0.0.1',
           user_agent: 'Mozilla/5.0 TestBrowser',
-          before: beforeRow,
+          before: { id: 'cust-1', name: '[REDACTED]', phone: '[REDACTED]' },
           after: null,
           diff: null,
           changed_fields: [],
-          redacted_fields: [],
+          redacted_fields: ['name', 'phone'],
         },
       });
     });

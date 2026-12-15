@@ -47,6 +47,22 @@ function createService(
   );
 }
 
+/** Audit rows for the activity query; the erased-customer lookup (by source) returns `erasedIds`. */
+function mockAuditRows(
+  prisma: ReturnType<typeof createMockPrisma>,
+  rows: unknown[],
+  erasedIds: string[] = [],
+) {
+  prisma.auditLog.findMany.mockImplementation(
+    ({ where }: { where: { source?: string } }) =>
+      Promise.resolve(
+        where.source === 'GDPR_ERASURE'
+          ? erasedIds.map((entity_id) => ({ entity_id }))
+          : rows,
+      ),
+  );
+}
+
 describe('CustomerActivityService', () => {
   it('throws NotFoundException when customer does not belong to tenant', async () => {
     const prisma = createMockPrisma();
@@ -171,7 +187,7 @@ describe('CustomerActivityService', () => {
       id: 'cust-1',
       email: 'max@example.com',
     });
-    prisma.auditLog.findMany.mockResolvedValue([
+    mockAuditRows(prisma, [
       {
         id: 'aud-1',
         action: 'UPDATE',
@@ -181,7 +197,10 @@ describe('CustomerActivityService', () => {
         redacted_fields: ['vat_id'],
         before: { vat_id: 'ATU12345678', city: 'Wien' },
         after: { vat_id: 'ATU99999999', city: 'Graz' },
-        diff: { vat_id: { from: 'ATU12345678', to: 'ATU99999999' }, city: { from: 'Wien', to: 'Graz' } },
+        diff: {
+          vat_id: { from: 'ATU12345678', to: 'ATU99999999' },
+          city: { from: 'Wien', to: 'Graz' },
+        },
         occurred_at: new Date('2026-11-05T10:00:00.000Z'),
       },
     ]);
@@ -197,6 +216,43 @@ describe('CustomerActivityService', () => {
     expect(result.data[0].summary).toMatchObject({
       action: 'UPDATE',
       redacted_fields: ['vat_id'],
+    });
+  });
+
+  it('shows no old values for an erased customer, even from rows written before the field policy (AUT-2665)', async () => {
+    const prisma = createMockPrisma();
+    prisma.customer.findFirst.mockResolvedValue({ id: 'cust-1', email: null });
+    mockAuditRows(
+      prisma,
+      [
+        {
+          id: 'aud-old',
+          action: 'UPDATE',
+          actor_email: 'admin@example.com',
+          actor_role: 'ADMIN',
+          changed_fields: ['email', 'last_name'],
+          redacted_fields: [],
+          diff: {
+            email: { before: 'old@example.com', after: 'new@example.com' },
+            last_name: { before: 'Mustermann', after: 'Neu' },
+          },
+          occurred_at: new Date('2026-11-05T10:00:00.000Z'),
+        },
+      ],
+      ['cust-1'],
+    );
+
+    const result = await createService(prisma, 'SALES').getActivity('cust-1', {
+      types: 'audit',
+    });
+
+    const serialized = JSON.stringify(result.data);
+    expect(serialized).not.toContain('old@example.com');
+    expect(serialized).not.toContain('Mustermann');
+    expect(result.data[0].summary).toMatchObject({
+      diff: null,
+      changed_fields: [],
+      data_erased: true,
     });
   });
 

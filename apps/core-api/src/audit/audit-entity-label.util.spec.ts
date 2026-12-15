@@ -1,21 +1,14 @@
 import { deriveAuditEntityLabel } from './audit-entity-label.util.js';
 
 describe('deriveAuditEntityLabel', () => {
-  it('names a customer by company, else by first and last name', () => {
+  it('never names a customer: the label is read from the live customer (AUT-2665)', () => {
     expect(
       deriveAuditEntityLabel('Customer', {
         company_name: 'Huber GmbH',
         first_name: 'Hans',
         last_name: 'Huber',
       }),
-    ).toBe('Huber GmbH');
-    expect(
-      deriveAuditEntityLabel('Customer', {
-        company_name: ' ',
-        first_name: 'Hans',
-        last_name: 'Huber',
-      }),
-    ).toBe('Hans Huber');
+    ).toBeNull();
   });
 
   it('names documents by their number and vehicles by plate, else make and model', () => {
