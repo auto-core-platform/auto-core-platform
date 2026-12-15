@@ -10130,7 +10130,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopHolidayDto"
+                  "$ref": "#/components/schemas/CreateWorkshopHolidayResponseDto"
                 }
               }
             }
@@ -10291,8 +10291,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+                }
+              }
+            }
           }
         },
         "summary": "",
@@ -44926,6 +44933,77 @@
           "observedOn"
         ]
       },
+      "HolidayLeaveRecalcDto": {
+        "type": "object",
+        "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          }
+        },
+        "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves"
+        ]
+      },
+      "CreateWorkshopHolidayResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "observedOn": {
+            "type": "string",
+            "example": "2026-12-24"
+          },
+          "repeatsAnnually": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "closeTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopHolidaySource"
+              }
+            ]
+          },
+          "leaveRecalc": {
+            "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "observedOn",
+          "repeatsAnnually",
+          "isClosed",
+          "source",
+          "leaveRecalc"
+        ]
+      },
       "CalendarImpactHolidayDto": {
         "type": "object",
         "properties": {
@@ -45089,6 +45167,18 @@
       "ImportWorkshopHolidaysResponseDto": {
         "type": "object",
         "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          },
           "imported": {
             "type": "number"
           },
@@ -45103,6 +45193,9 @@
           }
         },
         "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves",
           "imported",
           "skipped",
           "yearFrom",

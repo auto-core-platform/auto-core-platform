@@ -12,7 +12,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
-  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -23,6 +22,8 @@ import {
 } from './dto/workshop-copy-from-site.dto.js';
 import {
   CreateWorkshopHolidayDto,
+  CreateWorkshopHolidayResponseDto,
+  HolidayLeaveRecalcDto,
   ImportWorkshopHolidaysDto,
   ImportWorkshopHolidaysResponseDto,
   ListWorkshopHolidaysQueryDto,
@@ -56,7 +57,7 @@ export class WorkshopHolidayController {
 
   @Post()
   @ApiOperation({ operationId: 'WorkshopController_createHoliday' })
-  @ApiCreatedResponse({ type: WorkshopHolidayDto })
+  @ApiCreatedResponse({ type: CreateWorkshopHolidayResponseDto })
   createHoliday(@Body() dto: CreateWorkshopHolidayDto) {
     return this.holidayService.createHoliday(dto);
   }
@@ -95,9 +96,9 @@ export class WorkshopHolidayController {
   }
 
   @Delete(':id')
-  @HttpCode(204)
+  @HttpCode(200)
   @ApiOperation({ operationId: 'WorkshopController_deleteHoliday' })
-  @ApiNoContentResponse()
+  @ApiOkResponse({ type: HolidayLeaveRecalcDto })
   deleteHoliday(@Param('id', ParseUUIDPipe) id: string) {
     return this.holidayService.deleteHoliday(id);
   }

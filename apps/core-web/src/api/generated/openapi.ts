@@ -13672,6 +13672,27 @@ export interface components {
             openTime?: string;
             closeTime?: string;
         };
+        HolidayLeaveRecalcDto: {
+            /** @description Active vacation bookings re-charged after the change */
+            recalculatedLeaves: number;
+            /** @description Net minutes given back to leave balances (negative: charged) */
+            refundedMinutes: number;
+            /** @description Bookings that could not be re-charged */
+            skippedLeaves: number;
+        };
+        CreateWorkshopHolidayResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @example 2026-12-24 */
+            observedOn: string;
+            repeatsAnnually: boolean;
+            isClosed: boolean;
+            openTime?: string | null;
+            closeTime?: string | null;
+            source: components["schemas"]["WorkshopHolidaySource"];
+            leaveRecalc: components["schemas"]["HolidayLeaveRecalcDto"];
+        };
         CalendarImpactHolidayDto: {
             /**
              * Format: uuid
@@ -13728,6 +13749,12 @@ export interface components {
             subdivisionCode?: string | null;
         };
         ImportWorkshopHolidaysResponseDto: {
+            /** @description Active vacation bookings re-charged after the change */
+            recalculatedLeaves: number;
+            /** @description Net minutes given back to leave balances (negative: charged) */
+            refundedMinutes: number;
+            /** @description Bookings that could not be re-charged */
+            skippedLeaves: number;
             imported: number;
             skipped: number;
             yearFrom: number;
@@ -28494,7 +28521,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkshopHolidayDto"];
+                    "application/json": components["schemas"]["CreateWorkshopHolidayResponseDto"];
                 };
             };
         };
@@ -28579,11 +28606,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HolidayLeaveRecalcDto"];
+                };
             };
         };
     };
