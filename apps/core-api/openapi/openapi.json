@@ -33395,6 +33395,15 @@
             "type": "string",
             "nullable": true
           },
+          "warehouse_location_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Available quantity on the shown bin (warehouse filter aware)."
+          },
+          "warehouse_location_more": {
+            "type": "number",
+            "description": "Further bins with available stock."
+          },
           "default_location": {
             "type": "string",
             "nullable": true
@@ -33744,6 +33753,15 @@
           "warehouse_location": {
             "type": "string",
             "nullable": true
+          },
+          "warehouse_location_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Available quantity on the shown bin (warehouse filter aware)."
+          },
+          "warehouse_location_more": {
+            "type": "number",
+            "description": "Further bins with available stock."
           },
           "default_location": {
             "type": "string",
@@ -69932,6 +69950,10 @@
             "type": "string",
             "nullable": true,
             "description": "Parts only: bin with the most available stock at the active site."
+          },
+          "binLocationMore": {
+            "type": "number",
+            "description": "Parts only: number of further bins with available stock."
           },
           "onOrderQuantity": {
             "type": "number",

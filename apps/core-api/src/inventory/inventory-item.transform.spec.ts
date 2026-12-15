@@ -131,36 +131,64 @@ describe('transformInventoryListItem warehouse location (AUT-1470)', () => {
   });
 });
 
-describe('transformInventoryListItem best stock bin (AUT-2426)', () => {
-  const stock = (name: string, onHand: string, reserved: string) => ({
-    id: name,
-    location_id: name,
+describe('transformInventoryListItem primary bin (AUT-2292)', () => {
+  const stock = (id: string, onHand: string, reserved: string) => ({
+    id,
+    location_id: id,
     quantity_on_hand: new Prisma.Decimal(onHand),
     quantity_reserved: new Prisma.Decimal(reserved),
-    location: { name, site_id: 's1', type: 'bin' },
+    location: {
+      code: `C-${id}`,
+      name: 'Standardplatz',
+      site_id: 's1',
+      type: 'bin',
+    },
   });
 
-  it('names the bin with the most available stock, like Ctrl+K', () => {
+  it('shows "Code — Name" of the fullest bin plus the count of further bins', () => {
     const out = transformInventoryListItem(
       row({
         stocks: [
-          stock('Standardplatz', '1', '0'),
-          stock('Regal A, Fach 01', '15', '2'),
-          stock('Regal B', '9', '9'),
+          stock('a', '1', '0'),
+          stock('b', '15', '2'),
+          stock('c', '9', '9'),
         ],
       }),
       atp,
       's1',
     );
-    expect(out.warehouse_location).toBe('Regal A, Fach 01');
+    expect(out.warehouse_location).toBe('C-b — Standardplatz');
+    expect(out.warehouse_location_quantity).toBe(13);
+    expect(out.warehouse_location_more).toBe(1);
   });
 
-  it('falls back to the first bin when nothing is available', () => {
+  it('shows no "+N" with a single bin', () => {
     const out = transformInventoryListItem(
-      row({ stocks: [stock('Regal B', '2', '2'), stock('Regal C', '0', '0')] }),
+      row({ stocks: [stock('a', '4', '0')] }),
       atp,
       's1',
     );
-    expect(out.warehouse_location).toBe('Regal B');
+    expect(out.warehouse_location_more).toBe(0);
+  });
+
+  it('uses only bins of the filtered warehouse and its quantity', () => {
+    const out = transformInventoryListItem(
+      row({ stocks: [stock('tire', '26', '0'), stock('vie', '6', '0')] }),
+      atp,
+      's1',
+      new Set(['vie']),
+    );
+    expect(out.warehouse_location).toBe('C-vie — Standardplatz');
+    expect(out.warehouse_location_quantity).toBe(6);
+    expect(out.warehouse_location_more).toBe(0);
+  });
+
+  it('falls back to the lowest bin id when nothing is available', () => {
+    const out = transformInventoryListItem(
+      row({ stocks: [stock('b', '2', '2'), stock('a', '0', '0')] }),
+      atp,
+      's1',
+    );
+    expect(out.warehouse_location).toBe('C-a — Standardplatz');
   });
 });

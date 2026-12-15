@@ -18,6 +18,7 @@ import { buildActionDialogHref } from '@/features/actions/use-action-dialog-para
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
+import { primaryLocationLabel } from '@/lib/primary-location-label'
 import { formatStatusLabel, formatTyreSetStatusLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
 import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
@@ -28,13 +29,13 @@ const MONEY_PART = /^(-?\d+\.\d{2}) ([A-Z]{3})$/
 
 /** "SKU · 14 Stk. · Regal A, Fach 01": available quantity and bin of the active site, when the API sent them. */
 /** A result row: search hits carry the part stock, recent items do not. */
-type ResultItem = RecentSearchItem & Partial<Pick<SearchResult, 'availableQuantity' | 'binLocation' | 'onOrderQuantity'>>
+type ResultItem = RecentSearchItem & Partial<Pick<SearchResult, 'availableQuantity' | 'binLocation' | 'binLocationMore' | 'onOrderQuantity'>>
 
 function formatPartSubtitle(item: ResultItem): string | null {
   const parts = [item.subtitle]
   if (item.availableQuantity !== undefined) {
     parts.push(i18n.t('nav:globalSearch.part.quantity', { quantity: formatNumber(item.availableQuantity) }))
-    parts.push(item.binLocation ?? i18n.t('nav:globalSearch.part.noBin'))
+    parts.push(item.binLocation ? primaryLocationLabel(item.binLocation, item.binLocationMore) : i18n.t('nav:globalSearch.part.noBin'))
     if (item.onOrderQuantity) {
       parts.push(i18n.t('nav:globalSearch.part.onOrder', { quantity: formatNumber(item.onOrderQuantity) }))
     }
