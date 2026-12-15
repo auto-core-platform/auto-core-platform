@@ -2971,6 +2971,13 @@
     "noSlots": "Keine freien Termine in diesem Zeitraum.",
     "earlier": "Früher",
     "later": "Später",
+    "dayGroup": "Tag wählen",
+    "dayChipAria_one": "{{day}}, {{count}} freie Zeit",
+    "dayChipAria_other": "{{day}}, {{count}} freie Zeiten",
+    "freeCount_one": "{{count}} frei",
+    "freeCount_other": "{{count}} frei",
+    "morning": "Vormittag",
+    "afternoon": "Nachmittag",
     "slotsAria": "Freie Zeiten am {{day}}",
     "chosen": "Gewählt: {{slot}}",
     "fields": {

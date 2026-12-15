@@ -44,4 +44,20 @@ describe('groupSlotsByDay', () => {
     expect(days[0].slots.map((slot) => slot.label)).toEqual(['09:00'])
     expect(days[1].slots.map((slot) => slot.label)).toEqual(['00:30', '09:00'])
   })
+
+  it('labels the day chip with weekday and date and splits times into morning and afternoon', () => {
+    const [day] = groupSlotsByDay(
+      [
+        { startAt: '2026-12-16T10:30:00.000Z', endAt: '2026-12-16T11:00:00.000Z' },
+        { startAt: '2026-12-16T11:00:00.000Z', endAt: '2026-12-16T11:30:00.000Z' },
+      ],
+      'Europe/Vienna',
+    )
+    expect(day.weekday).toMatch(/^Mi/)
+    expect(day.date).toBe('16.12.')
+    expect(day.slots.map((slot) => [slot.label, slot.period])).toEqual([
+      ['11:30', 'morning'],
+      ['12:00', 'afternoon'],
+    ])
+  })
 })
