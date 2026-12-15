@@ -37,6 +37,7 @@ import {
 } from './receivables-keyset.js';
 import {
   aggregateByCustomer,
+  listableBalances,
   summarizeBuckets,
   type CustomerAggregate,
 } from './receivables-queries.js';
@@ -242,7 +243,10 @@ export class ReceivablesService {
     );
     const kind = sortKind(sort);
     const after = decodeKeyset(query.cursor, binding, kind);
-    const balances = await loadOpenBalances(this.prisma, context);
+    const balances = listableBalances(
+      await loadOpenBalances(this.prisma, context),
+      context.filter.creditOnly,
+    );
     const rows = keysetPage(
       balances,
       (item) => ({ value: itemSortValue(sort, item), id: item.id }),
@@ -363,7 +367,10 @@ export class ReceivablesService {
   ): Promise<string> {
     const { scope, context } = await this.resolveContext(toFilter(query), now);
     const sort = resolveReceivablesSort(undefined, undefined);
-    const balances = await loadOpenBalances(this.prisma, context);
+    const balances = listableBalances(
+      await loadOpenBalances(this.prisma, context),
+      context.filter.creditOnly,
+    );
     if (balances.length > CSV_MAX_ROWS) {
       throw new UnprocessableEntityException({
         code: 'RECEIVABLES_EXPORT_TOO_LARGE',

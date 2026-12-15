@@ -77,6 +77,10 @@ function filtered(params: URLSearchParams, withCredit = false) {
   )
 }
 
+/** The list and the CSV show credit rows only under the credit filter, like the API. */
+const listable = (rows: Row[], params: URLSearchParams) =>
+  params.get('creditOnly') === 'true' ? rows : rows.filter((item) => Number(item.customerCredit) === 0)
+
 function summaryOf(all: Row[]) {
   // Credit rows are not open items: they leave the counts and sums and are summed apart.
   const rows = all.filter((item) => Number(item.customerCredit) === 0)
@@ -139,7 +143,7 @@ async function mockReceivables(
     const url = new URL(route.request().url())
     requests.list.push(url)
     if (options.failList) return route.fulfill(json({}, 500))
-    const rows = pick(url.searchParams)
+    const rows = listable(pick(url.searchParams), url.searchParams)
     const direction = url.searchParams.get('sortDirection') === 'desc' ? -1 : 1
     const sorted = [...rows].sort((a, b) => (Number(a.outstanding) - Number(b.outstanding)) * direction)
     return route.fulfill(json(page_(url.searchParams.get('sortField') ? sorted : rows, url, rows.length)))
@@ -156,7 +160,7 @@ async function mockReceivables(
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/export.csv'), (route) => {
     const url = new URL(route.request().url())
     requests.csv.push(url)
-    const lines = pick(url.searchParams).map((item) => `${item.invoiceNumber};${item.outstanding}`)
+    const lines = listable(pick(url.searchParams), url.searchParams).map((item) => `${item.invoiceNumber};${item.outstanding}`)
     return route.fulfill({
       status: 200,
       contentType: 'text/csv; charset=utf-8',
@@ -318,21 +322,26 @@ test.describe('Receivables page (AUT-1076)', () => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
       const requests = await mockReceivables(page, { withCredit: true })
       await page.goto('/finance/receivables')
-      await expect(page.getByText('RE-1005').first()).toBeVisible()
 
-      // THEN the row reads "Guthaben 82,00 €", not an open 0,00 ...
-      const credit = page.getByTestId('receivable-credit-amount')
-      await expect(credit).toHaveCount(1)
-      await expect(credit).toContainText(/Guthaben\s+€\s*82,00/)
-      // ... and the open figure is the four open rows only (700 + 250,50 + 1000 + 49,50), the credit sums apart.
+      // THEN the open list has the four open invoices only: no credit row, and the hit count says 4.
+      await expect(page.getByText('RE-1001').first()).toBeVisible()
+      await expect(page.getByText('RE-1005')).toHaveCount(0)
+      await expect(page.getByTestId('data-table-count')).toContainText('4 Treffer')
+      // The open figure is those four rows (700 + 250,50 + 1000 + 49,50); the credit sums apart.
       await expect(page.getByTestId('receivables-total-outstanding')).toContainText('2.000,00')
       await expect(page.getByTestId('receivables-total-credit')).toContainText('82,00')
+      // A bucket card (1 invoice) lists exactly that many hits.
+      await page.getByTestId('receivables-bucket-NOT_DUE').click()
+      await expect(page.getByTestId('data-table-count')).toContainText('1 Treffer')
+      await expect(page.getByText('RE-1005')).toHaveCount(0)
+      await page.getByTestId('receivables-bucket-NOT_DUE').click()
+      await expect(page.getByTestId('data-table-count')).toContainText('4 Treffer')
       const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
       expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
-      await credit.scrollIntoViewIfNeeded()
-      await attach(page, testInfo, `receivables-credit-row-de-${width}`)
+      await page.mouse.move(0, 0)
+      await attach(page, testInfo, `receivables-credit-summary-de-${width}`)
 
-      // The own filter "Guthaben" lists the credit row only.
+      // The own filter "Guthaben" lists the credit row only, as "Guthaben € 82,00" instead of an open 0,00.
       const filter = page.getByRole('button', { name: t.filters.creditOnly })
       expect((await filter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await filter.click()
@@ -341,8 +350,15 @@ test.describe('Receivables page (AUT-1076)', () => {
       await expect(page.getByText('RE-1005').first()).toBeVisible()
       await expect(filter).toHaveAttribute('aria-pressed', 'true')
       expect(requests.list.at(-1)?.searchParams.get('creditOnly')).toBe('true')
+      const credit = page.getByTestId('receivable-credit-amount')
+      await expect(credit).toHaveCount(1)
+      await expect(credit).toContainText(/Guthaben\s+€\s*82,00/)
+      await expect(page.getByTestId('data-table-count')).toContainText('1 Treffer')
+      await credit.scrollIntoViewIfNeeded()
       await page.mouse.move(0, 0)
-      await attach(page, testInfo, `receivables-credit-filter-de-${width}`)
+      // Capture only once no transition runs, so the pressed button label is final.
+      await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+      await attach(page, testInfo, `receivables-credit-row-de-${width}`)
     })
   }
 

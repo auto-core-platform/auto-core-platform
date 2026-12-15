@@ -23,6 +23,19 @@ export type BucketSummary = {
 
 const isEur = (item: OpenBalance): boolean => item.currency === 'EUR';
 
+/**
+ * Rows of the list and the CSV: credit rows only appear under the credit filter, so the hit count is the
+ * number of open items and never includes a credit row.
+ */
+export function listableBalances(
+  balances: readonly OpenBalance[],
+  creditOnly: boolean | undefined,
+): OpenBalance[] {
+  return creditOnly
+    ? [...balances]
+    : balances.filter((item) => !isCreditItem(item));
+}
+
 /** Customer credit rows (paid beyond gross minus credit notes) are never open items. */
 export const isCreditItem = (
   item: Pick<OpenBalance, 'signedBalance'>,
@@ -109,6 +122,8 @@ export function summarizeBuckets(items: readonly OpenBalance[]): {
       if (isEur(item)) {
         creditTotal = creditTotal.plus(item.signedBalance.negated());
         creditInvoiceCount += 1;
+      } else {
+        nonEurInvoiceCount += 1;
       }
       continue;
     }

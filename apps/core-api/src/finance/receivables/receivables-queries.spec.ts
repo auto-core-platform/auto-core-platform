@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
   aggregateByCustomer,
+  listableBalances,
   summarizeBuckets,
 } from './receivables-queries.js';
 import type { OpenBalance } from './receivables-items.js';
@@ -52,7 +53,8 @@ describe('credit rows are never open items (AUT-2660)', () => {
     expect(outstanding.toFixed(2)).toBe('70.00');
     expect(summary.creditTotal.toFixed(2)).toBe('82.00');
     expect(summary.creditInvoiceCount).toBe(1);
-    expect(summary.nonEurInvoiceCount).toBe(0);
+    // A non-EUR credit row is not summed but still counted apart.
+    expect(summary.nonEurInvoiceCount).toBe(1);
   });
 
   it('leaves a customer with credit rows only out of the open aggregate', () => {
@@ -62,5 +64,22 @@ describe('credit rows are never open items (AUT-2660)', () => {
     const [aggregate] = aggregateByCustomer(items, '2026-12-06');
     expect(aggregate?.invoiceCount).toBe(1);
     expect(aggregate?.openTotal.toFixed(2)).toBe('70.00');
+  });
+});
+
+describe('listableBalances (AUT-2660)', () => {
+  const items = [item('open', '70.00'), item('credit', '-82.00')];
+
+  it('keeps credit rows out of the default list and the hit count', () => {
+    expect(listableBalances(items, undefined).map((i) => i.id)).toEqual([
+      'open',
+    ]);
+  });
+
+  it('lists them under the credit filter', () => {
+    expect(listableBalances(items, true).map((i) => i.id)).toEqual([
+      'open',
+      'credit',
+    ]);
   });
 });

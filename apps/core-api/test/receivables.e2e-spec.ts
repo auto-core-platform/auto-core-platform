@@ -286,10 +286,13 @@ describe('Receivables API (e2e)', () => {
       list.find((r) => r.invoiceNumber === 'RE-RCV-PENDING')
         ?.paymentUnderReview,
     ).toBe(true);
-    expect(list.find((r) => r.invoiceNumber === 'RE-RCV-OVER')).toMatchObject({
-      overpayment: true,
-      outstanding: '0.00',
-    });
+    // An overpaid row is a credit row: not in the open list, only under the credit filter.
+    expect(numbers(list)).not.toContain('RE-RCV-OVER');
+    expect(
+      (await rows({ creditOnly: true })).find(
+        (r) => r.invoiceNumber === 'RE-RCV-OVER',
+      ),
+    ).toMatchObject({ overpayment: true, outstanding: '0.00' });
   });
 
   it('AUT-2660 shows the customer credit after payment and credit note as an amount, not as an open item, and leaves the status alone', async () => {
@@ -309,7 +312,21 @@ describe('Receivables API (e2e)', () => {
     await pay(invoice.id, 250);
     await creditNote(invoice.id, 120, CreditNoteStatus.FINALIZED);
 
-    const row = (await rows({ customerId: creditCustomer.id })).find(
+    // Not an open item: absent from the default list and its hit count.
+    const defaultList = await get('', {
+      limit: 100,
+      customerId: creditCustomer.id,
+    }).expect(200);
+    expect(defaultList.body.data).toEqual([]);
+    expect(defaultList.body.meta.totalCount).toBe(0);
+
+    const creditList = await get('', {
+      limit: 100,
+      customerId: creditCustomer.id,
+      creditOnly: true,
+    }).expect(200);
+    expect(creditList.body.meta.totalCount).toBe(1);
+    const row = (creditList.body.data as Row[]).find(
       (r) => r.invoiceNumber === 'RE-RCV-GUTHABEN',
     );
     expect(row).toMatchObject({
@@ -339,7 +356,10 @@ describe('Receivables API (e2e)', () => {
     expect(numbers(creditRows)).not.toContain('RE-RCV-PART');
 
     const csv = (
-      await get('/export.csv', { customerId: creditCustomer.id }).expect(200)
+      await get('/export.csv', {
+        customerId: creditCustomer.id,
+        creditOnly: true,
+      }).expect(200)
     ).text;
     expect(csv).toContain(';nein;ja;82,00');
 

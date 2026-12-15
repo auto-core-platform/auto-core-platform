@@ -232,7 +232,7 @@
       "tax": "Tax",
       "gross": "Gross",
       "creditedLines": "Credited lines",
-      "remainingHintLabel": "Note on the Rest column",
+      "remainingHintLabel": "Note on the Remaining column",
       "remainingHint": "Quantity of this line that can still be credited: invoice minus earlier credit notes.",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
