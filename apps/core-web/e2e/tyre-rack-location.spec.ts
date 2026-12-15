@@ -85,6 +85,34 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     expect(flowErrors.failedResponses).toEqual([])
   })
 
+  test('AUT-2315: WHEN only a tyre hotel warehouse exists THEN the rack is created inline, preselected as Kundenlager under it, and chosen in the open dialog (de, 375)', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { created } = await mockLocations(page, [
+      { id: 'loc-wh', name: 'Hauptlager', code: 'WH-1', type: 'warehouse', parent_id: null, children: [] },
+      { id: 'loc-hotel', name: 'Tire Hotel (Basement)', code: 'WH-TIRE-01', type: 'warehouse', parent_id: null, children: [] },
+    ])
+    await mockTyreStorageList(page)
+    const dialog = await openEinlagernStorageStep(page)
+
+    await dialog.getByTestId('rack-create-open').click()
+    await expect(dialog.getByRole('button', { name: ACTION.rackCreateSubmit })).toBeDisabled()
+    await expect(dialog.getByText(ACTION.rackNeedsFields)).toBeVisible()
+    await testInfo.attach('aut-2315-einlagern-rack-create-form-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByLabel(ACTION.rackName).fill('Reifenregal A')
+    await dialog.getByLabel(ACTION.rackCode).fill('RL-A')
+    await dialog.getByRole('button', { name: ACTION.rackCreateSubmit }).click()
+
+    await expect.poll(() => created.length).toBe(1)
+    expect(created[0]).toMatchObject({ name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage', parentId: 'loc-hotel' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: EINLAGERN.rack })).toContainText('Reifenregal A')
+    await expect(dialog.getByTestId('no-rack-hint')).toHaveCount(0)
+    await testInfo.attach('aut-2315-einlagern-rack-created-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
   test('WHEN a Kundenlager is created in Einstellungen → Lagerorte THEN POST sends type customer_storage and the Einlagern rack select offers it (de, 1280)', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
