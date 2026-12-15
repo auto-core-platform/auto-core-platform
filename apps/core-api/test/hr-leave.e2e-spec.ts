@@ -705,7 +705,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
             name: 'No Schedule Mechanic',
             role: 'MECHANIC',
             userId: user.id,
-            hiredOn: new Date('2026-01-01T00:00:00.000Z'),
+            hiredOn: new Date(`${dayBeforeHire(0)}T00:00:00.000Z`),
           });
           noScheduleEmployeeId = employee.id;
         });
@@ -724,7 +724,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
           .expect(400);
 
         expect(res.body.code).toBe('LEAVE_NO_WORK_SCHEDULE');
-        expect(res.body.params.date).toBe(noScheduleDate);
+        expect(res.body.date).toBe(noScheduleDate);
       });
 
       it('POST /api/hr/me/leave returns LEAVE_NO_WORK_SCHEDULE with the date', async () => {
@@ -738,7 +738,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
           .expect(400);
 
         expect(res.body.code).toBe('LEAVE_NO_WORK_SCHEDULE');
-        expect(res.body.params.date).toBe(noScheduleDate);
+        expect(res.body.date).toBe(noScheduleDate);
       });
 
       it('PATCH /api/hr/leave/:id returns LEAVE_NO_WORK_SCHEDULE with the date', async () => {
@@ -747,7 +747,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
             tenantId,
             name: 'Patch No Schedule Mechanic',
             role: 'MECHANIC',
-            hiredOn: new Date('2026-01-01T00:00:00.000Z'),
+            hiredOn: new Date(`${dayBeforeHire(0)}T00:00:00.000Z`),
           }),
         );
         const booked = await request(app.getHttpServer())
@@ -768,7 +768,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
           .expect(400);
 
         expect(res.body.code).toBe('LEAVE_NO_WORK_SCHEDULE');
-        expect(res.body.params.date).toBe(bookingStart);
+        expect(res.body.date).toBe(bookingStart);
       });
 
       it('PATCH /api/hr/leave/:id on a cancelled booking returns LEAVE_CANCELLED_NOT_EDITABLE', async () => {
