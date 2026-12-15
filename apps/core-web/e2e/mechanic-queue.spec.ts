@@ -425,4 +425,70 @@ test.describe('Mechanic queue card navigation', () => {
     })
     expect(problems).toEqual([])
   })
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`WHEN searching several words THEN the queue finds the matching task at ${viewport.width}px (AUT-2320)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockShellCalls(page)
+      const problems = watchForErrors(page)
+      const task = (id: string, title: string, make: string, model: string, plate: string, order: string) => ({
+        taskId: id,
+        taskTitle: title,
+        taskStatus: 'NOT_STARTED',
+        orderId: `o-${id}`,
+        orderNumber: order,
+        reportedComplaint: null,
+        vehicle: { id: `v-${id}`, make, model, year: 2019, plate },
+        bay: null,
+        sequence: 1,
+        scheduledDate: null,
+        hasOpenLaborEntry: false,
+        laborStartedAt: null,
+        partLines: [],
+        updatedAt: '2026-08-27T10:00:00.000Z',
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              task('t1', 'Bremsbeläge vorne erneuern', 'Audi', 'A4', 'W-7741UA', 'WO-2026-0042'),
+              task('t2', 'Klimaservice', 'Renault', 'Clio', 'W-57A', 'WO-2026-0051'),
+            ],
+          }),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+        }),
+      )
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+      const search = page.getByRole('searchbox')
+      const brake = page.getByText('Bremsbeläge vorne erneuern')
+      const climate = page.getByText('Klimaservice')
+      const cases: [string, string, boolean, boolean][] = [
+        ['Audi Bremse', 'audi-bremse', true, false],
+        ['Clio Klima', 'clio-klima', false, true],
+        ['0051 57a', '0051-57a', false, true],
+        ['W 7741 UA', 'plate-spaced', true, false],
+        ['Audi Klima', 'no-results', false, false],
+      ]
+      for (const [query, name, showsBrake, showsClimate] of cases) {
+        await search.fill(query)
+        await expect(brake).toHaveCount(showsBrake ? 1 : 0)
+        await expect(climate).toHaveCount(showsClimate ? 1 : 0)
+        await testInfo.attach(`mechanic-queue-search-${name}-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+      expect(problems).toEqual([])
+    })
+  }
 })
