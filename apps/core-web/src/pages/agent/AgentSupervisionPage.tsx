@@ -13,7 +13,7 @@ import { DecisionShadowTab } from './components/DecisionShadowTab'
 import { TraceAuditDetailDialog } from './components/TraceAuditDetailDialog'
 
 // Each label stays whole. On a phone the row wraps instead of squeezing a tab until the text hits the border.
-const TAB_TRIGGER_CLASS = 'max-sm:min-h-11 max-sm:shrink-0 pointer-coarse:min-h-11'
+const TAB_TRIGGER_CLASS = 'max-sm:min-h-11 max-sm:shrink-0'
 
 export default function AgentSupervisionPage() {
   const { t } = useTranslation('agent')
