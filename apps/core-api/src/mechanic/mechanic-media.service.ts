@@ -16,6 +16,7 @@ import {
   IMAGE_MIME_TYPES,
   MechanicMediaStorage,
 } from './mechanic-media.storage.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { assertTaskAccessibleAndNotDone } from './mechanic-task-access.js';
 
 @Injectable()
@@ -32,6 +33,7 @@ export class MechanicMediaService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly mediaStorage: MechanicMediaStorage,
+    private readonly siteAccess: MechanicSiteAccessService,
   ) {
     this.workshopMediaBucket = process.env.WORKSHOP_MEDIA_BUCKET;
   }
@@ -69,7 +71,9 @@ export class MechanicMediaService {
         status: true,
         mechanic_id: true,
         workshop_order_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
@@ -77,6 +81,7 @@ export class MechanicMediaService {
       task,
       taskId,
       mechanicId,
+      await this.siteAccess.memberSiteIds(),
       `Cannot upload media for completed task ${taskId}.`,
     );
 
@@ -122,7 +127,9 @@ export class MechanicMediaService {
         status: true,
         mechanic_id: true,
         workshop_order_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
@@ -130,6 +137,7 @@ export class MechanicMediaService {
       task,
       taskId,
       mechanicId,
+      await this.siteAccess.memberSiteIds(),
       `Cannot persist media for completed task ${taskId}.`,
     );
 

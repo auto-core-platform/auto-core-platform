@@ -1,7 +1,6 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
-  ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -33,6 +32,7 @@ import {
   mockRealtimeService,
   mockTenantContext,
   mockVehicleLedger,
+  mockSiteAccess,
 } from './mechanic.spec.support.js';
 
 describe('MechanicExecutionService', () => {
@@ -79,6 +79,7 @@ describe('MechanicExecutionService', () => {
       asFake<DomainEventStoreService>({
         appendInTx: jest.fn().mockResolvedValue(null),
       }),
+      mockSiteAccess,
     );
     (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
       userId: 'user-1',
@@ -107,6 +108,7 @@ describe('MechanicExecutionService', () => {
       createdAt: new Date('2026-01-01T08:00:00Z'),
       updatedAt: new Date('2026-01-01T09:00:00Z'),
       workshop_order: {
+        site_id: 'site-1',
         id: ORDER_ID,
         order_number: 'WO-2026-0001',
         status: WorkshopOrderStatus.INTAKE,
@@ -265,6 +267,7 @@ describe('MechanicExecutionService', () => {
       createdAt: new Date('2026-01-01T08:00:00Z'),
       updatedAt: new Date('2026-01-01T10:00:00Z'),
       workshop_order: {
+        site_id: 'site-1',
         id: ORDER_ID,
         order_number: 'WO-2026-0002',
         status: WorkshopOrderStatus.IN_PROGRESS,
@@ -347,11 +350,12 @@ describe('MechanicExecutionService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws ForbiddenException when task is not assigned to mechanic', async () => {
+    it('throws NotFoundException (404) when task is not assigned to mechanic', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
         makeFullTask({
           mechanic_id: 'other-mechanic',
           workshop_order: {
+            site_id: 'site-1',
             id: ORDER_ID,
             order_number: 'WO-2026-0002',
             status: WorkshopOrderStatus.IN_PROGRESS,
@@ -373,7 +377,7 @@ describe('MechanicExecutionService', () => {
 
       await expect(
         service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('returns task detail for task directly assigned to mechanic', async () => {
@@ -476,6 +480,7 @@ describe('MechanicExecutionService', () => {
             id: 'task-running',
             title: 'Brake pads front',
             workshop_order: {
+              site_id: 'site-1',
               order_number: 'WO-2026-0003',
               vehicle: { plate: 'W-7741UA' },
             },
@@ -520,6 +525,7 @@ describe('MechanicExecutionService', () => {
         makeFullTask({
           mechanic_id: null,
           workshop_order: {
+            site_id: 'site-1',
             id: ORDER_ID,
             order_number: 'WO-2026-0002',
             status: WorkshopOrderStatus.IN_PROGRESS,
@@ -601,6 +607,7 @@ describe('MechanicExecutionService', () => {
       createdAt: new Date('2026-01-01T08:00:00Z'),
       updatedAt: new Date('2026-01-01T09:00:00Z'),
       workshop_order: {
+        site_id: 'site-1',
         id: ORDER_ID,
         order_number: 'WO-2026-0001',
         status: WorkshopOrderStatus.INTAKE,
@@ -846,6 +853,7 @@ describe('MechanicExecutionService', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
       workshop_order: {
+        site_id: 'site-1',
         id: ORDER_ID,
         order_number: 'WO-2026-0001',
         status: WorkshopOrderStatus.IN_PROGRESS,
@@ -1330,35 +1338,22 @@ describe('MechanicExecutionService', () => {
       ]);
     });
 
-    it('writes no push row when the order has no site, but still writes the advisor notice', async () => {
-      (mockPrisma.workshopTask.findFirst as jest.Mock)
-        .mockResolvedValueOnce(
-          makePausableTask({
-            workshop_order: {
-              ...makePausableTask().workshop_order,
-              site_id: null,
-            },
-          }),
-        )
-        .mockResolvedValueOnce(
-          makePausableTask({ status: WorkshopTaskStatus.WAITING_CUSTOMER }),
-        );
-      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue({
-        id: 'open-entry-1',
-      });
-      (mockPrisma.laborEntry.updateMany as jest.Mock).mockResolvedValue({
-        count: 1,
-      });
-      (
-        mockPrisma.workshopTask as unknown as { updateMany: jest.Mock }
-      ).updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    it('answers 404 and writes nothing when the order has no site (AUT-2705)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValueOnce(
+        makePausableTask({
+          workshop_order: {
+            ...makePausableTask().workshop_order,
+            site_id: null,
+          },
+        }),
+      );
 
-      await service.pauseTask(MECHANIC_ID, TASK_ID, {
-        pauseReason: LaborPauseReason.WAITING_CUSTOMER,
-      });
-
-      expect(mockNotificationOutbox.enqueueInTx).toHaveBeenCalledTimes(1);
-      expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
+      await expect(
+        service.pauseTask(MECHANIC_ID, TASK_ID, {
+          pauseReason: LaborPauseReason.WAITING_CUSTOMER,
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockNotificationOutbox.enqueueInTx).not.toHaveBeenCalled();
     });
 
     it('pauses the task and stores the trimmed note for the OTHER pause reason', async () => {
@@ -1437,6 +1432,7 @@ describe('MechanicExecutionService', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
       workshop_order: {
+        site_id: 'site-1',
         id: ORDER_ID,
         order_number: 'WO-2026-0001',
         status: WorkshopOrderStatus.IN_PROGRESS,
@@ -1550,7 +1546,11 @@ describe('MechanicExecutionService', () => {
       id: TASK_ID,
       mechanic_id: MECHANIC_ID,
       mechanic_notes: null,
-      workshop_order: { mechanic_id: MECHANIC_ID, bay_id: null },
+      workshop_order: {
+        site_id: 'site-1',
+        mechanic_id: MECHANIC_ID,
+        bay_id: null,
+      },
       ...overrides,
     });
 
@@ -1726,7 +1726,11 @@ describe('MechanicExecutionService', () => {
       id: TASK_ID,
       status: WorkshopTaskStatus.IN_PROGRESS,
       mechanic_id: MECHANIC_ID,
-      workshop_order: { mechanic_id: MECHANIC_ID, bay_id: null },
+      workshop_order: {
+        site_id: 'site-1',
+        mechanic_id: MECHANIC_ID,
+        bay_id: null,
+      },
       ...overrides,
     });
 

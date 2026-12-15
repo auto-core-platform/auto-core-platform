@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import {
-  ForbiddenException,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, WorkshopTaskStatus } from '@prisma/client';
@@ -46,9 +46,7 @@ describe('MechanicPartHandoverService', () => {
         .fn<() => Promise<string>>()
         .mockResolvedValue(TENANT_ID),
     } as never,
-    {
-      getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE_ID),
-    } as never,
+    { memberSiteIds: () => Promise.resolve([SITE_ID, 'site-2']) } as never,
     ledger as never,
   );
 
@@ -57,7 +55,7 @@ describe('MechanicPartHandoverService', () => {
     status: WorkshopTaskStatus.IN_PROGRESS,
     mechanic_id: MECHANIC_ID,
     bay_id: null,
-    workshop_order: { mechanic_id: null, bay_id: null },
+    workshop_order: { site_id: 'site-1', mechanic_id: null, bay_id: null },
     ...overrides,
   });
 
@@ -92,6 +90,41 @@ describe('MechanicPartHandoverService', () => {
     );
   });
 
+  it('books against the site of the order when it is a member site other than the first (AUT-2705)', async () => {
+    tx.workshopTask.findFirst.mockResolvedValue(
+      assignedTask({
+        workshop_order: { site_id: 'site-2', mechanic_id: null, bay_id: null },
+      }),
+    );
+    tx.partsReservation.findMany.mockResolvedValue([
+      { id: 'res-1', quantity_staged: new Prisma.Decimal(1) },
+    ]);
+
+    await service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID);
+
+    expect(executeConsumeReservation).toHaveBeenCalledWith(
+      tx,
+      TENANT_ID,
+      'site-2',
+      'res-1',
+      { quantity: 1 },
+      ledger,
+    );
+  });
+
+  it('answers 404 and consumes nothing for an order at a site without membership (AUT-2705)', async () => {
+    tx.workshopTask.findFirst.mockResolvedValue(
+      assignedTask({
+        workshop_order: { site_id: 'site-9', mechanic_id: null, bay_id: null },
+      }),
+    );
+
+    await expect(
+      service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(executeConsumeReservation).not.toHaveBeenCalled();
+  });
+
   it('rejects with 422 when nothing is staged for the line', async () => {
     tx.partsReservation.findMany.mockResolvedValue([]);
 
@@ -108,7 +141,7 @@ describe('MechanicPartHandoverService', () => {
 
     await expect(
       service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(executeConsumeReservation).not.toHaveBeenCalled();
   });
 
@@ -166,14 +199,14 @@ describe('MechanicPartHandoverService', () => {
       expect(executeConsumeReservation).not.toHaveBeenCalled();
     });
 
-    it('refuses a mechanic the task is not assigned to (403)', async () => {
+    it('refuses a mechanic the task is not assigned to (404)', async () => {
       tx.workshopTask.findFirst.mockResolvedValue(
         assignedTask({ mechanic_id: 'someone-else' }),
       );
 
       await expect(
         service.receiveAllStagedParts(MECHANIC_ID, TASK_ID),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect(tx.partsReservation.findMany).not.toHaveBeenCalled();
     });
   });
@@ -201,14 +234,14 @@ describe('MechanicPartHandoverService', () => {
       expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
     });
 
-    it('refuses a mechanic the task is not assigned to (403) and cancels nothing', async () => {
+    it('refuses a mechanic the task is not assigned to (404) and cancels nothing', async () => {
       tx.workshopTask.findFirst.mockResolvedValue(
         assignedTask({ mechanic_id: 'someone-else' }),
       );
 
       await expect(
         service.cancelPartRequest(MECHANIC_ID, TASK_ID, LINE_ID),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect(tx.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
       expect(tx.auditLog.create).not.toHaveBeenCalled();
     });

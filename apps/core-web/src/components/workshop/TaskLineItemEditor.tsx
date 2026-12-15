@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { isStagedLaborLoading, laborStandardHours, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
 import {
+  buildFreeTextDraft,
   buildLaborMetadata,
   mergeLineItem,
   patchLineItem,
@@ -15,6 +16,7 @@ import {
 import { LineNumberInput } from './LineNumberInput'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
+import { FreeTextLineOptions } from './FreeTextLineOptions'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
@@ -29,7 +31,6 @@ import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandList,
@@ -131,7 +132,10 @@ function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineIt
 }
 
 function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string }) {
-  if (item.type !== 'PART' || item.catalogItemId) return null
+  const isFreeText =
+    (item.type === 'PART' && !item.catalogItemId) ||
+    (item.type === 'LABOR' && !item.laborOperationId)
+  if (!isFreeText) return null
   return (
     <Badge variant='outline' className='text-xs'>
       {label}
@@ -268,6 +272,19 @@ export function TaskLineItemEditor({
     })
   }
 
+  function stageFreeText(type: WorkshopLineItemType) {
+    const text = searchQuery.trim()
+    if (!text) return
+    setStagedLineItem(buildFreeTextDraft(type, text, laborSuggestions[0]?.hourlyRate))
+    setSearchQuery(text)
+    setDebouncedSearchQuery('')
+    resetQty()
+    requestAnimationFrame(() => {
+      qtyInputRef.current?.focus()
+      qtyInputRef.current?.select()
+    })
+  }
+
   function stageFromKeyboard() {
     const firstLabor = laborSuggestions[0]
     if (firstLabor) {
@@ -391,7 +408,12 @@ export function TaskLineItemEditor({
                   <Command shouldFilter={false}>
                     <CommandList className='max-h-64' aria-label={tw('taskLineEditor.suggestionsAria')}>
                       {!isSearchingCatalog && !hasResults && (
-                        <CommandEmpty>{tw('taskLineEditor.noResults')}</CommandEmpty>
+                        <div className='px-2 py-3 text-center text-xs text-muted-foreground'>
+                          {tw('taskLineEditor.noResults')}
+                        </div>
+                      )}
+                      {!isSearchingCatalog && !hasResults && (
+                        <FreeTextLineOptions text={normalizedSearchQuery} onSelect={stageFreeText} />
                       )}
                       {laborSuggestions.length > 0 && (
                         <CommandGroup heading={tw('taskLineEditor.laborGroup')}>
@@ -440,6 +462,9 @@ export function TaskLineItemEditor({
                             </CommandItem>
                           ))}
                         </CommandGroup>
+                      )}
+                      {!isSearchingCatalog && hasResults && (
+                        <FreeTextLineOptions text={normalizedSearchQuery} onSelect={stageFreeText} />
                       )}
                       {isSearchingCatalog && (
                         <div className='px-2 py-2 text-xs text-muted-foreground'>{tw('taskLineEditor.searching')}</div>
