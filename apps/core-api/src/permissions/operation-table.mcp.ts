@@ -37,8 +37,8 @@ export const MCP_TOOL_TABLE: McpToolTable = {
     'site',
   ),
   get_vehicle_stock_margin_report: mcpTool(
-    'vehicle_stock.report.margin',
-    BACK_OFFICE,
+    'vehicle_stock.cost.read',
+    ADMINS,
     'site',
   ),
   list_invoices: mcpTool('invoice.read', BACK_OFFICE_ACCOUNTING, 'site'),

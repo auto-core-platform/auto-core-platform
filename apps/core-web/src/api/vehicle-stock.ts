@@ -164,7 +164,7 @@ export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters =
   })
 }
 
-export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFilters) {
+export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFilters, enabled = true) {
   return useQuery<VehicleStockMarginReportResponse>({
     queryKey: vehicleStockKeys.marginReport(filters),
     queryFn: async () => {
@@ -172,7 +172,7 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
       if (!response.ok) await parseError(response, 'Failed to fetch vehicle margin report')
       return response.json()
     },
-    enabled: Boolean(filters.from && filters.to && filters.from <= filters.to),
+    enabled: enabled && Boolean(filters.from && filters.to && filters.from <= filters.to),
   })
 }
 
@@ -292,7 +292,8 @@ export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto'][
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
 
 export type VehicleStockDetail = VehicleStockRow & {
-  cost_basis: string | number
+  /** Absent without `vehicle_stock.cost.read`. */
+  cost_basis?: string | number
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date?: string | null
@@ -306,7 +307,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   reserved_at?: string | null
   reservation_history?: VehicleReservationEntry[]
   location_id: string | null
-  ledger_entries: VehicleLedgerEntry[]
+  /** Absent without `vehicle_stock.cost.read`. */
+  ledger_entries?: VehicleLedgerEntry[]
   stock_received_at?: string | null
   purchases: Array<{
     id: string

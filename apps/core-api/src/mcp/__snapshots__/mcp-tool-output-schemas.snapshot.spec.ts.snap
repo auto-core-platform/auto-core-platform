@@ -5706,7 +5706,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "missing_stock_in_date",
             "stock_in_date",
             "age_bucket",
-            "cost_basis",
             "asking_price",
             "location"
           ],
@@ -5739,7 +5738,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         },
         "required": [
           "over_90_count",
-          "over_90_cost_basis",
           "bucket_counts"
         ],
         "additionalProperties": false
@@ -16035,7 +16033,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "missing_stock_in_date",
             "stock_in_date",
             "age_bucket",
-            "cost_basis",
             "asking_price",
             "location"
           ],
@@ -16068,7 +16065,6 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         },
         "required": [
           "over_90_count",
-          "over_90_cost_basis",
           "bucket_counts"
         ],
         "additionalProperties": false

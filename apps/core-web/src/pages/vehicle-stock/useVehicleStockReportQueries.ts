@@ -13,6 +13,8 @@ type ReportQueryState = {
   page: number
   sortQuery: { sort?: string }
   searchQuery: { q?: string }
+  /** The margin report needs `vehicle_stock.cost.read`; without it the request is never sent. */
+  canViewMargin: boolean
 }
 
 /** Active age-report filters; "ALL" means no filter. */
@@ -29,11 +31,11 @@ function buildAgeFilters(
 }
 
 /** Site scope plus both paged report queries; the filters double as the CSV export filters. */
-export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery }: ReportQueryState) {
+export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin }: ReportQueryState) {
   const scope = useReportSiteScope()
   const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus }, { siteId: scope.siteId, ...sortQuery, ...searchQuery })
   const marginExportFilters = { from, to, siteId: scope.siteId, ...(seller !== 'ALL' ? { sellerEmployeeId: seller } : {}), ...sortQuery }
   const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
-  const marginReport = useVehicleStockMarginReport({ page, limit: 25, ...marginExportFilters })
+  const marginReport = useVehicleStockMarginReport({ page, limit: 25, ...marginExportFilters }, canViewMargin)
   return { scope, ageExportFilters, marginExportFilters, ageReport, marginReport }
 }

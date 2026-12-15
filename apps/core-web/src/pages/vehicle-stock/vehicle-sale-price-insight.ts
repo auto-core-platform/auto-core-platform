@@ -5,8 +5,8 @@ export type SalePriceInsight = {
   /** Sale price minus listing price: negative is a discount, positive a markup. */
   deviation: number
   deviationPercent: number
-  /** Sale price minus cost basis. */
-  margin: number
+  /** Sale price minus cost basis; null when the member may not see the cost. */
+  margin: number | null
 }
 
 /** Gross price of the active listing, or null when there is none or it is not a positive number. */
@@ -23,13 +23,13 @@ export function computeSalePriceInsight(
   listingPrice: number | null,
   costBasis: number | string | null | undefined,
 ): SalePriceInsight | null {
-  const cost = Number(costBasis)
-  if (listingPrice == null || !salePrice || costBasis == null || !Number.isFinite(cost)) return null
+  if (listingPrice == null || !salePrice) return null
+  const cost = costBasis == null ? null : Number(costBasis)
   const deviation = salePrice - listingPrice
   return {
     listingPrice,
     deviation,
     deviationPercent: (deviation / listingPrice) * 100,
-    margin: salePrice - cost,
+    margin: cost !== null && Number.isFinite(cost) ? salePrice - cost : null,
   }
 }

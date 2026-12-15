@@ -211,6 +211,11 @@ export function canViewVehicleStockReports(access: Access | null | undefined): b
   return can(access, 'vehicle_stock.report.read')
 }
 
+/** Purchase cost and margin of vehicle stock (margin report): the cost permission, held by owner and admin by default. */
+export function canViewVehicleStockMargin(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle_stock.cost.read')
+}
+
 /** Vehicle stock list, detail and their actions: `vehicle_stock.read` (the server still decides per request). */
 export function canOpenVehicleStock(access: Access | null | undefined): boolean {
   return can(access, 'vehicle_stock.read')

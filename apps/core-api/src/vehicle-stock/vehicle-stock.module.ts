@@ -16,6 +16,7 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { VehicleSaleController } from './vehicle-sale.controller.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
@@ -58,6 +59,7 @@ import {
     VehicleMediaController,
   ],
   providers: [
+    VehicleCostVisibility,
     VehicleLedgerService,
     VehicleCostService,
     VehiclePurchaseService,

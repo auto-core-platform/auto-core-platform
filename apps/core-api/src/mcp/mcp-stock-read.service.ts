@@ -1,10 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import type { z } from 'zod';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import {
+  canReadVehicleCost,
+  omitVehicleCost,
+} from '../vehicle-stock/vehicle-cost-visibility.js';
 import { VehicleStockReportsService } from '../vehicle-stock/vehicle-stock-reports.service.js';
 import { clampMcpPage, clampMcpPageSize } from './mcp-output.util.js';
 import {
@@ -38,6 +48,7 @@ export class McpStockReadService {
   private readonly siteContext: SiteContextService;
   private readonly tenantContext: TenantContextService;
   private readonly vehicleStockReports: VehicleStockReportsService;
+  private readonly permissionResolver: PermissionResolver | undefined;
 
   // Fields are assigned in the body rather than declared as parameter properties: cohesion analysis
   // otherwise counts the constructor as a separate component and flags the whole class as low-cohesion.
@@ -48,6 +59,9 @@ export class McpStockReadService {
     siteContext: SiteContextService,
     tenantContext: TenantContextService,
     vehicleStockReports: VehicleStockReportsService,
+    @Optional()
+    @Inject(PermissionResolver)
+    permissionResolver?: PermissionResolver,
   ) {
     this.catalogService = catalogService;
     this.inventoryService = inventoryService;
@@ -55,6 +69,7 @@ export class McpStockReadService {
     this.siteContext = siteContext;
     this.tenantContext = tenantContext;
     this.vehicleStockReports = vehicleStockReports;
+    this.permissionResolver = permissionResolver;
   }
 
   async searchParts(input: {
@@ -261,7 +276,14 @@ export class McpStockReadService {
       offset: scope.offset,
       limit: scope.pageSize,
     });
-    return toMcpStockAgeReport(report, scope);
+    const mapped = toMcpStockAgeReport(report, scope);
+    // Purchase cost needs vehicle_stock.cost.read (AUT-1714); the age report itself does not.
+    return (await canReadVehicleCost(
+      this.tenantContext,
+      this.permissionResolver,
+    ))
+      ? mapped
+      : omitVehicleCost(mapped);
   }
 
   /** AUT-461: the period, site, and offset page of the invoiced vehicle margin report. */

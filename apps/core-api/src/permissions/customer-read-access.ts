@@ -1,4 +1,5 @@
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { PermissionId } from './permission-catalogue.js';
 import {
   legacyAccessOfRole,
   type PermissionResolver,
@@ -9,9 +10,22 @@ import {
  * because custom roles exist). Responses that embed customer data project through this flag. No resolver or no
  * resolvable membership means no access.
  */
-export async function canReadCustomerData(
+export function canReadCustomerData(
   tenantContext: TenantContextService,
   permissionResolver: PermissionResolver | undefined,
+): Promise<boolean> {
+  return callerHoldsPermission(
+    tenantContext,
+    permissionResolver,
+    'customer.read',
+  );
+}
+
+/** Whether the caller's effective, tenant-scoped access holds `permission` (custom roles included). */
+export async function callerHoldsPermission(
+  tenantContext: TenantContextService,
+  permissionResolver: PermissionResolver | undefined,
+  permission: PermissionId,
 ): Promise<boolean> {
   const authUser = tenantContext.getAuthenticatedUser();
   if (!authUser) return false;
@@ -22,5 +36,5 @@ export async function canReadCustomerData(
           tenantId: await tenantContext.getTenantId(),
         })
       : legacyAccessOfRole(authUser.role);
-  return access?.permissions.has('customer.read') ?? false;
+  return access?.permissions.has(permission) ?? false;
 }

@@ -26,6 +26,7 @@ import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
+import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 /** Client errors (4xx) will not succeed on retry, so the task is dropped. Server errors are retried. */
@@ -62,26 +63,27 @@ export class VehicleSaleController {
     private readonly finalizer: VehicleSaleFinalizeService,
     private readonly tradeIn: VehicleSaleTradeInService,
     private readonly kaufvertragPdf: VehicleSaleKaufvertragPdfService,
+    private readonly costVisibility: VehicleCostVisibility,
   ) {}
 
   @Post()
   create(@Body() dto: CreateVehicleSaleDto) {
-    return this.sales.create(dto);
+    return this.costVisibility.project(this.sales.create(dto));
   }
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.sales.findOne(id);
+    return this.costVisibility.project(this.sales.findOne(id));
   }
 
   @Patch(':id')
   updateDraft(@Param('id') id: string, @Body() dto: PatchVehicleSaleDto) {
-    return this.transitions.updateDraft(id, dto);
+    return this.costVisibility.project(this.transitions.updateDraft(id, dto));
   }
 
   @Post(':id/finalize')
   finalize(@Param('id') id: string) {
-    return this.finalizer.finalize(id);
+    return this.costVisibility.project(this.finalizer.finalize(id));
   }
 
   @Put(':id/trade-in')
@@ -89,12 +91,12 @@ export class VehicleSaleController {
     @Param('id') id: string,
     @Body() dto: UpsertVehicleSaleTradeInDto,
   ) {
-    return this.tradeIn.upsert(id, dto);
+    return this.costVisibility.project(this.tradeIn.upsert(id, dto));
   }
 
   @Delete(':id/trade-in')
   removeTradeIn(@Param('id') id: string) {
-    return this.tradeIn.remove(id);
+    return this.costVisibility.project(this.tradeIn.remove(id));
   }
 
   @Post(':id/gewaehrleistung-correction')
@@ -102,7 +104,9 @@ export class VehicleSaleController {
     @Param('id') id: string,
     @Body() dto: CorrectGewaehrleistungSnapshotDto,
   ) {
-    return this.transitions.correctGewaehrleistungSnapshot(id, dto);
+    return this.costVisibility.project(
+      this.transitions.correctGewaehrleistungSnapshot(id, dto),
+    );
   }
 
   @Post(':id/kaufvertrag/pdf')

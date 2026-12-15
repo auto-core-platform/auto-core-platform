@@ -113,7 +113,6 @@
     "pages/vehicle-stock/VehicleListingEditorPage.tsx::key:listing.revisionConflict.description",
     "pages/vehicle-stock/VehiclePurchasePage.tsx::key:purchase.description",
     "pages/vehicle-stock/VehicleSaleHeader.tsx::page-header-subtitle",
-    "pages/vehicle-stock/VehicleStockReportsPage.tsx::key:reports.description",
     "pages/vehicle-stock/VehicleStockReportsPage.tsx::page-header-subtitle",
     "pages/vehicles/GewaehrleistungDueList.tsx::key:gewaehrleistungDue.description",
     "pages/workshop/LoanerBookingPrintPage.tsx::page-header-subtitle",
