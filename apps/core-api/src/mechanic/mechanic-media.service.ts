@@ -82,7 +82,6 @@ export class MechanicMediaService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Cannot upload media for completed task ${taskId}.`,
     );
 
     const policy = await this.mediaStorage.generateUploadPolicy({
@@ -138,7 +137,6 @@ export class MechanicMediaService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Cannot persist media for completed task ${taskId}.`,
     );
 
     // Validate that the client-supplied bucket and key refer to the expected

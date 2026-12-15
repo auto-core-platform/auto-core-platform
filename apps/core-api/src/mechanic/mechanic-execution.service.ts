@@ -61,6 +61,10 @@ import {
 } from './mechanic-queue.mapper.js';
 import { ensureMechanicClockedIn } from './mechanic-attendance.js';
 import {
+  LABOR_ENTRY_ALREADY_OPEN,
+  LABOR_ENTRY_NOT_FOUND,
+} from './mechanic-error-codes.js';
+import {
   closeLaborEntryAndTransitionTask,
   completeLaborAndTask,
   ensureOrderInProgress,
@@ -370,21 +374,26 @@ export class MechanicExecutionService {
     });
 
     if (openEntryForTask) {
-      throw new UnprocessableEntityException(
-        `Task ${taskId} already has an active labor entry.`,
-      );
+      throw new UnprocessableEntityException({
+        code: LABOR_ENTRY_ALREADY_OPEN,
+        message: 'This task already has an active labor entry.',
+        runningTaskId: taskId,
+      });
     }
 
     // Reject if the mechanic has an open entry on a *different* task; they must switch.
     const openEntryElsewhere = await this.prisma.laborEntry.findFirst({
       where: { tenant_id: tenantId, employee_id: mechanicId, ended_at: null },
-      select: { id: true },
+      select: { id: true, workshop_task_id: true },
     });
 
     if (openEntryElsewhere) {
-      throw new ConflictException(
-        `Mechanic ${mechanicId} already has an open labor entry. Use the switch endpoint to change tasks.`,
-      );
+      throw new ConflictException({
+        code: LABOR_ENTRY_ALREADY_OPEN,
+        message:
+          'The mechanic already has an open labor entry. Use the switch endpoint to change tasks.',
+        runningTaskId: openEntryElsewhere.workshop_task_id,
+      });
     }
 
     const taskWasAlreadyInProgress =
@@ -474,7 +483,6 @@ export class MechanicExecutionService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Target task ${taskId} is already completed.`,
     );
 
     // Reject if the target task already has an active labor entry
@@ -489,9 +497,11 @@ export class MechanicExecutionService {
     });
 
     if (openEntryForTarget) {
-      throw new UnprocessableEntityException(
-        `Target task ${taskId} already has an active labor entry.`,
-      );
+      throw new UnprocessableEntityException({
+        code: LABOR_ENTRY_ALREADY_OPEN,
+        message: 'The target task already has an active labor entry.',
+        runningTaskId: taskId,
+      });
     }
 
     const openEntry = await this.prisma.laborEntry.findFirst({
@@ -509,9 +519,11 @@ export class MechanicExecutionService {
     });
 
     if (!openEntry) {
-      throw new ConflictException(
-        `Mechanic ${mechanicId} has no open labor entry to switch from. Use the start endpoint instead.`,
-      );
+      throw new ConflictException({
+        code: LABOR_ENTRY_NOT_FOUND,
+        message:
+          'No open labor entry to switch from. Use the start endpoint instead.',
+      });
     }
 
     const previousTaskId = openEntry.workshop_task_id;
@@ -626,9 +638,10 @@ export class MechanicExecutionService {
     });
 
     if (!openEntry) {
-      throw new ConflictException(
-        `No open labor entry found for mechanic ${mechanicId} on task ${taskId}.`,
-      );
+      throw new ConflictException({
+        code: LABOR_ENTRY_NOT_FOUND,
+        message: 'No open labor entry found for this task.',
+      });
     }
 
     const nextTaskStatus = pauseReasonToTaskStatus(dto.pauseReason);
@@ -936,7 +949,6 @@ export class MechanicExecutionService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Cannot add parts to completed task ${taskId}.`,
     );
 
     const itemNo = (dto.itemNo ?? '').trim();

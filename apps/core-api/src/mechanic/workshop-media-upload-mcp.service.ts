@@ -161,7 +161,6 @@ export class WorkshopMediaUploadMcpService {
       },
     });
     const memberSiteIds = await this.siteAccess.memberSiteIds();
-    const doneMessage = `Cannot upload media for completed task ${input.workshop_task_id}.`;
     if (employee.role === EmployeeRole.MECHANIC) {
       // A mechanic (employee profile) needs the assignment as well (AUT-2705); back-office callers only the site membership.
       assertTaskAccessibleAndNotDone(
@@ -169,11 +168,10 @@ export class WorkshopMediaUploadMcpService {
         input.workshop_task_id,
         employee.id,
         memberSiteIds,
-        doneMessage,
       );
     } else {
       assertTaskAtMemberSite(task, input.workshop_task_id, memberSiteIds);
-      assertTaskNotDone(input.workshop_task_id, task.status, doneMessage);
+      assertTaskNotDone(task.status);
     }
     assertOrderEditable(task.workshop_order);
     return { tenantId, employee, task };

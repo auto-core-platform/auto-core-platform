@@ -143,25 +143,25 @@ describe('mechanic-task-access (AUT-2705, ADR-0022)', () => {
   });
 
   describe('assertTaskNotDone', () => {
-    it('throws UnprocessableEntityException when status is DONE', () => {
-      expect(() =>
-        assertTaskNotDone('task-1', WorkshopTaskStatus.DONE),
-      ).toThrow(UnprocessableEntityException);
-    });
-
-    it('uses custom message when provided', () => {
-      expect(() =>
-        assertTaskNotDone(
-          'task-1',
-          WorkshopTaskStatus.DONE,
-          'Custom error message',
-        ),
-      ).toThrow('Custom error message');
+    it('throws TASK_ALREADY_COMPLETED without an id in the text when status is DONE', () => {
+      let thrown: unknown;
+      try {
+        assertTaskNotDone(WorkshopTaskStatus.DONE);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(UnprocessableEntityException);
+      const body = (thrown as UnprocessableEntityException).getResponse() as {
+        code: string;
+        message: string;
+      };
+      expect(body.code).toBe('TASK_ALREADY_COMPLETED');
+      expect(body.message).not.toMatch(/[0-9a-f]{8}-|task-1/i);
     });
 
     it('does not throw when status is not DONE', () => {
       expect(() =>
-        assertTaskNotDone('task-1', WorkshopTaskStatus.IN_PROGRESS),
+        assertTaskNotDone(WorkshopTaskStatus.IN_PROGRESS),
       ).not.toThrow();
     });
   });
