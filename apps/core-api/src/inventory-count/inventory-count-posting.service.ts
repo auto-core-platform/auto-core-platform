@@ -533,6 +533,7 @@ export class InventoryCountPostingService {
               location_id: { in: lines.map((line) => line.location_id) },
               seq: { gt: minSeq },
             },
+            orderBy: { seq: 'asc' },
             select: {
               item_id: true,
               location_id: true,

@@ -472,6 +472,8 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     const line = page.getByTestId('inventory-count-line').first()
     await expect(line.getByTestId('inventory-count-already-booked')).toContainText('IV-2026-0018')
     await expect(line.getByTestId('inventory-count-difference')).not.toHaveText('+1')
+    await expect(page.getByTestId('inventory-count-summary-differences')).toHaveText('0')
+    await expect(page.getByTestId('inventory-count-summary-balance')).toContainText('0,00')
     await line.getByTestId('inventory-count-already-booked').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await attach(page, testInfo, 'inventory-count-already-booked-line-de-375')
 

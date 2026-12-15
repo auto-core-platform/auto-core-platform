@@ -73,7 +73,7 @@ function AlreadyBookedBlock({ lines, onRecount, pending }: { lines: InventoryCou
         ))}
       </ul>
       <Button variant="secondary" className="min-h-11" disabled={pending} onClick={onRecount} data-action-id={ENTITY_ACTION_IDS.inventoryCountLineRecount} data-testid="inventory-count-recount-blocked">
-        {t('inventoryCounts.post.recountBlocked')}
+        {t('inventoryCounts.detail.requestRecount')}
       </Button>
     </div>
   )

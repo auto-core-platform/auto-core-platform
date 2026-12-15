@@ -162,8 +162,8 @@ function ImplausibleNotice({ implausible, canEnter }: { implausible: boolean; ca
 /** Value of the difference with its source; "unvalued" only where the server values differences (completed, posted). */
 function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
-  const value = line.alreadyBookedByCountNumber ? null : lineDifferenceValue(line)
-  const unvalued = valued && !line.alreadyBookedByCountNumber && (lineDifference(line) ?? 0) !== 0 && line.unitCost == null
+  const value = lineDifferenceValue(line)
+  const unvalued = valued && (lineDifference(line) ?? 0) !== 0 && line.unitCost == null
   const source = line.unitCostSource ? ` · ${t(`inventoryCounts.detail.valueSource.${line.unitCostSource}`)}` : ''
   const text = value != null ? `${formatCurrency(value)}${source}` : unvalued ? t('inventoryCounts.detail.unvalued') : t('shared.emDash')
   return <Stat label={t('inventoryCounts.detail.value')} value={text} testId="inventory-count-value" />
@@ -185,7 +185,7 @@ function AlreadyBookedMark({ line }: { line: InventoryCountLine }) {
   const { t } = useTranslation('inventory')
   if (!line.alreadyBookedByCountNumber) return null
   return (
-    <p role="alert" className="text-sm font-medium text-destructive" data-testid="inventory-count-already-booked">
+    <p className="text-sm font-medium text-destructive" data-testid="inventory-count-already-booked">
       {t('inventoryCounts.detail.alreadyBooked', { number: line.alreadyBookedByCountNumber })}
     </p>
   )
@@ -209,7 +209,7 @@ function LedgerLink({ line, status }: { line: InventoryCountLine; status: Invent
 function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
-  const difference = line.alreadyBookedByCountNumber ? null : lineDifference(line)
+  const difference = lineDifference(line)
   return (
     <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
