@@ -119,10 +119,11 @@ test.describe('AUT-2411: multi-day appointments in the week planner', () => {
     await testInfo.attach('aut-2411-multiday-week-last-day-outside-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN no mechanic is away THEN no day shows the away marker', async ({ page }) => {
+  test('WHEN no mechanic is away THEN no day shows the away marker', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await openWeek(page, [multiDay('2026-12-12T10:00:00.000Z')], [])
     await expect(cardOn(page, '2026-12-11')).toBeVisible()
     await expect(page.getByText('Abwesend')).toHaveCount(0)
+    await testInfo.attach('aut-2411-multiday-week-no-away-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
