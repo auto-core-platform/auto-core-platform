@@ -37940,6 +37940,12 @@
             "example": "2026-11-30",
             "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
           },
+          "dueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31",
+            "description": "Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default."
+          },
           "items": {
             "type": "array",
             "items": {

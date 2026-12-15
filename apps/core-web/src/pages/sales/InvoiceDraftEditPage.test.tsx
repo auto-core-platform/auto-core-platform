@@ -1106,7 +1106,7 @@ describe('InvoiceDraftEditPage autosave', () => {
     })
 
     it('does not save a changed invoice date on its own', async () => {
-      // Current behavior, kept as-is in this refactor; persisting dates is a separate ticket.
+      // The invoice date is not sent; the due date is, once the user set it (AUT-2427).
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
 
@@ -1119,7 +1119,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(updateMutation).not.toHaveBeenCalled()
     })
 
-    it('keeps changed invoice and due dates out of the finalize payload', async () => {
+    it('sends only a due date set by hand with the finalize payload', async () => {
       // Current behavior, kept as-is in this refactor; persisting dates is a separate ticket.
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
@@ -1142,11 +1142,13 @@ describe('InvoiceDraftEditPage autosave', () => {
       })
       expect(Object.keys(updateMutation.mock.calls[0][0].payload).sort()).toEqual([
         'customerId',
+        'dueDate',
         'items',
         'notes',
         'supplyDateFrom',
         'supplyDateTo',
       ])
+      expect(updateMutation.mock.calls[0][0].payload.dueDate).toBe('2026-10-20')
     })
 
     it('shows the stored supply period and keeps it unchanged in the payload', async () => {

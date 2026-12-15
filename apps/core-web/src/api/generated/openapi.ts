@@ -11650,6 +11650,11 @@ export interface components {
              * @example 2026-11-30
              */
             supplyDateTo?: string | null;
+            /**
+             * @description Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default.
+             * @example 2026-12-31
+             */
+            dueDate?: string | null;
             items: components["schemas"]["CreateInvoiceItemDto"][];
         };
         WouldChangeItemDto: {
