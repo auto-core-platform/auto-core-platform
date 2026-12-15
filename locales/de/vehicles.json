@@ -434,6 +434,8 @@
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
     },
     "dueMonthPlaceholder": "Monat wählen",
+    "firstRegistrationMissing": "Erstzulassung fehlt – Intervall bitte prüfen.",
+    "firstRegistrationLink": "Erstzulassung nachtragen",
     "dueYearPlaceholder": "Jahr wählen",
     "errors": {
       "inspectedOnRequired": "Bitte das Begutachtungsdatum angeben.",
