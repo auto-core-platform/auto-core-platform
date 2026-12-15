@@ -136,6 +136,7 @@ async function openCompletedPickerlOrder(
   if (vehicleDetail) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}`), json({ id: order.vehicle.id, ...vehicleDetail }))
   }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}/notices`), json([]))
   await page.route(/\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, json([]))
   await page.goto(`/workshop/orders/${orderId}`)
   await expect(page.getByText('WO-2026-0011').first()).toBeVisible()
