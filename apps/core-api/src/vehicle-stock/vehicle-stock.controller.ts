@@ -248,7 +248,7 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Body() dto: PatchVehicleStockDto,
   ) {
-    return this.stock.patch(vehicleId, dto);
+    return this.costVisibility.project(this.stock.patch(vehicleId, dto));
   }
 
   @Post(':vehicleId/move-site')
@@ -256,7 +256,9 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Body() dto: MoveVehicleSiteDto,
   ) {
-    return this.moves.moveAcrossSites(vehicleId, dto);
+    return this.costVisibility.project(
+      this.moves.moveAcrossSites(vehicleId, dto),
+    );
   }
 
   @Post(':vehicleId/costs')
@@ -265,7 +267,7 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Body() dto: CreateVehicleCostDto,
   ) {
-    return this.costs.create(vehicleId, dto);
+    return this.costVisibility.project(this.costs.create(vehicleId, dto));
   }
 
   @Post(':vehicleId/costs/:entryId/reverse')
@@ -274,6 +276,6 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Param('entryId') entryId: string,
   ) {
-    return this.costs.reverse(vehicleId, entryId);
+    return this.costVisibility.project(this.costs.reverse(vehicleId, entryId));
   }
 }

@@ -337,6 +337,7 @@
   "reports": {
     "title": "Vehicle reports",
     "description": "Stock age and gross margin for dealer inventory.",
+    "descriptionNoMargin": "Stock age of dealer inventory.",
     "stock": "Stock",
     "exportCsv": "Export CSV",
     "tabsAria": "Vehicle reports",
@@ -401,6 +402,7 @@
       "avgDays": "Avg. days in stock",
       "over90": "Over 90 days",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "over90DetailNoCost": "{{count}} · {{share}}",
       "aria": "Stock age totals"
     },
     "marginTotals": {

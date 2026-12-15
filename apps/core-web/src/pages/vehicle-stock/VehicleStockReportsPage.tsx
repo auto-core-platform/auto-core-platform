@@ -1,5 +1,5 @@
 import type { Access } from '@/access/access'
-import { useReportMarginAccess, withoutCostSort } from './use-report-margin-access'
+import { useReportMarginAccess } from './use-report-margin-access'
 import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -170,41 +170,40 @@ function askingPriceCell(row: VehicleStockAgeReportRow, t: ReportsTranslate, for
   return row.asking_price_source ? { text, title: t(`reports.askingSource.${row.asking_price_source}`) } : text
 }
 
-function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
+function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], showCost: boolean): ReportCard {
   return {
     title: `${row.make} ${row.model} (${row.year})`,
     subtitle: [row.plate ?? row.vin, row.location, ...siteParts].filter(Boolean).join(' · ') || emDash,
     trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-    trailingSub: formatMoney(row.cost_basis),
-    detail: `${t('reports.ageTable.askingPrice')} ${formatMoney(row.asking_price)} · ${t('reports.ageTable.calcProfit')} ${formatMoney(row.calculated_profit)}`,
+    trailingSub: showCost ? formatMoney(row.cost_basis) : '',
+    detail: `${t('reports.ageTable.askingPrice')} ${formatMoney(row.asking_price)}${showCost ? ` · ${t('reports.ageTable.calcProfit')} ${formatMoney(row.calculated_profit)}` : ''}`,
     detailTitle: row.asking_price_source ? t(`reports.askingSource.${row.asking_price_source}`) : undefined,
   }
 }
 
 type AgeTotals = VehicleStockAgeReportResponse['summary']['totals']
 
-function over90Detail(totals: AgeTotals | undefined, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string): string {
+function over90Detail(totals: AgeTotals | undefined, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, showCost: boolean): string {
   if (!totals) return emDash
   const share = totals.over_90_share_percent
-  return t('reports.ageTotals.over90Detail', {
-    count: totals.over_90_count,
-    cost: formatMoney(totals.over_90_cost_basis),
-    share: share === null || share === undefined ? emDash : formatPercent(share, { maximumFractionDigits: 1 }),
-  })
+  const shareText = share === null || share === undefined ? emDash : formatPercent(share, { maximumFractionDigits: 1 })
+  if (!showCost) return t('reports.ageTotals.over90DetailNoCost', { count: totals.over_90_count, share: shareText })
+  return t('reports.ageTotals.over90Detail', { count: totals.over_90_count, cost: formatMoney(totals.over_90_cost_basis), share: shareText })
 }
 
-function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
+function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost }: {
+  showCost: boolean
   totals: AgeTotals | undefined
   t: ReportsTranslate
   formatMoney: (value: string | null) => string
   emDash: string
 }) {
-  const over90 = over90Detail(totals, t, formatMoney, emDash)
+  const over90 = over90Detail(totals, t, formatMoney, emDash, showCost)
   const avg = totals?.average_days_in_stock
   return (
     <Card><CardContent role="group" aria-label={t('reports.ageTotals.aria')} className="flex flex-wrap gap-x-8 gap-y-2 py-4 text-sm">
       <span>{t('reports.ageTotals.vehicles')}: <strong>{totals ? totals.count : emDash}</strong></span>
-      <span>{t('reports.ageTotals.stockValue')}: <strong>{formatMoney(totals?.cost_basis ?? null)}</strong></span>
+      {showCost && <span>{t('reports.ageTotals.stockValue')}: <strong>{formatMoney(totals?.cost_basis ?? null)}</strong></span>}
       <span>{t('reports.ageTotals.avgDays')}: <strong>{avg === null || avg === undefined ? emDash : t('reports.daysUnit', { count: Math.round(avg) })}</strong></span>
       <span>{t('reports.ageTotals.over90')}: <strong>{over90}</strong></span>
     </CardContent></Card>
@@ -216,15 +215,15 @@ function roleLabel(role: string | null, t: ReportsTranslate) {
   return t(`reports.roles.${role}` as 'reports.roles.USED', { defaultValue: role })
 }
 
-function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
+function ageRowCells(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[], showCost: boolean): ReportCell[] {
   return [
     <ReportLink key="vehicle" to={`/vehicle-stock/${row.id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
     ...siteParts, row.vin ?? emDash, row.plate ?? emDash,
     roleLabel(row.inventory_role, t), stockStatusLabel(row.stock_status, t) || emDash,
     row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
-    formatMoney(row.cost_basis),
+    ...(showCost ? [formatMoney(row.cost_basis)] : []),
     askingPriceCell(row, t, formatMoney),
-    formatMoney(row.calculated_profit), row.location ?? emDash,
+    ...(showCost ? [formatMoney(row.calculated_profit)] : []), row.location ?? emDash,
   ]
 }
 
@@ -258,7 +257,7 @@ function marginCard(row: VehicleStockMarginReportRow, t: ReportsTranslate, forma
   }
 }
 
-function buildAgeHeaders(t: ReportsTranslate, siteHeader: ReportHeader[]): ReportHeader[] {
+function buildAgeHeaders(t: ReportsTranslate, siteHeader: ReportHeader[], showCost: boolean): ReportHeader[] {
   return [
   { label: t('reports.ageTable.vehicle') },
   ...siteHeader,
@@ -267,9 +266,9 @@ function buildAgeHeaders(t: ReportsTranslate, siteHeader: ReportHeader[]): Repor
   { label: t('reports.ageTable.role') },
   { label: t('reports.ageTable.status') },
   { label: t('reports.ageTable.age'), sortField: 'days_in_stock' },
-  { label: t('reports.ageTable.costBasis'), sortField: 'cost_basis' },
+  ...(showCost ? [{ label: t('reports.ageTable.costBasis'), sortField: 'cost_basis' }] : []),
   { label: t('reports.ageTable.askingPrice'), sortField: 'asking_price' },
-  { label: t('reports.ageTable.calcProfit') },
+  ...(showCost ? [{ label: t('reports.ageTable.calcProfit') }] : []),
   { label: t('reports.ageTable.location') },
   ]
 }
@@ -364,19 +363,18 @@ export default function VehicleStockReportsPage() {
 
   const siteHeader: ReportHeader[] = scope.columnHeader(t('reports.site')).map((label) => ({ label }))
   const siteCell = (siteId: string | null) => scope.columnCell(siteId, emDash)
-  const headerFor = tab === 'age' ? buildAgeHeaders : buildMarginHeaders
-  const headers = withoutCostSort(headerFor(t, siteHeader), canViewMargin)
+  const headers = tab === 'age' ? buildAgeHeaders(t, siteHeader, canViewMargin) : buildMarginHeaders(t, siteHeader)
 
   const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
 
-  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access }
+  const section: SectionBase = { emptyState, headers, t, formatMoney, emDash, siteCell, loading: isLoading, sort, onSort, onSetSort: setSort, navigate, actionRecord, actionContext, access, showCost: canViewMargin }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-4 max-sm:[&_a]:min-h-11 max-sm:[&_button]:min-h-11">
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
-          <p className="text-muted-foreground">{t('reports.description')}</p>
+          <p className="text-muted-foreground">{t(canViewMargin ? 'reports.description' : 'reports.descriptionNoMargin')}</p>
           <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
@@ -450,14 +448,16 @@ type SectionBase = {
   actionRecord: VehicleStockReportsActionRecord
   actionContext: VehicleStockReportsActionContext
   access: Access
+  /** Cost and calculated profit columns and totals; only with `vehicle_stock.cost.read`. */
+  showCost: boolean
 }
 
 type ReportUpdate = ReturnType<typeof useVehicleStockReportsUrlState>['update']
 
-function ageTable(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteCell: (siteId: string | null) => string[]) {
+function ageTable(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteCell: (siteId: string | null) => string[], showCost: boolean) {
   return {
-    rows: rows.map((row) => ageRowCells(row, t, formatMoney, emDash, siteCell(row.site_id))),
-    cards: rows.map((row) => ageCard(row, t, formatMoney, emDash, siteCell(row.site_id))),
+    rows: rows.map((row) => ageRowCells(row, t, formatMoney, emDash, siteCell(row.site_id), showCost)),
+    cards: rows.map((row) => ageCard(row, t, formatMoney, emDash, siteCell(row.site_id), showCost)),
   }
 }
 
@@ -492,13 +492,13 @@ function AgeSection({ base, ageReport, filters }: {
   ageReport: ReturnType<typeof useVehicleStockReportQueries>['ageReport']
   filters: AgeFilterState
 }) {
-  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate } = base
+  const { t, emptyState, headers, formatMoney, emDash, siteCell, loading, sort, onSort, onSetSort, navigate, showCost } = base
   const ageRows = ageReport.data?.data ?? []
-  const table = ageTable(ageRows, t, formatMoney, emDash, siteCell)
+  const table = ageTable(ageRows, t, formatMoney, emDash, siteCell, showCost)
   return (
     <>
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
-      <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} />
+      <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} />
       <GuardedReportTable
         query={ageReport}
         emptyState={emptyState}
@@ -511,7 +511,7 @@ function AgeSection({ base, ageReport, filters }: {
         cards={table.cards}
         onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
       />
-      <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />
+      {showCost && <CalcProfitLine report={ageReport} t={t} formatMoney={formatMoney} />}
     </>
   )
 }

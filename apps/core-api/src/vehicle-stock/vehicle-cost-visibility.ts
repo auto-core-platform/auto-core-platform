@@ -3,6 +3,18 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 
+/** Whether the caller holds `vehicle_stock.cost.read` (tenant-scoped, custom roles included). */
+export function canReadVehicleCost(
+  tenantContext: TenantContextService,
+  permissionResolver: PermissionResolver | undefined,
+): Promise<boolean> {
+  return callerHoldsPermission(
+    tenantContext,
+    permissionResolver,
+    'vehicle_stock.cost.read',
+  );
+}
+
 /** Response projection of vehicle-stock endpoints: purchase cost and margin only for `vehicle_stock.cost.read`. */
 @Injectable()
 export class VehicleCostVisibility {
@@ -15,11 +27,7 @@ export class VehicleCostVisibility {
 
   /** Whether the caller may see purchase cost (Einkaufspreis, Kostenbasis) and margin. */
   canRead(): Promise<boolean> {
-    return callerHoldsPermission(
-      this.tenantContext,
-      this.permissionResolver,
-      'vehicle_stock.cost.read',
-    );
+    return canReadVehicleCost(this.tenantContext, this.permissionResolver);
   }
 
   /** Awaits `result` and removes cost/margin keys unless the caller holds the permission. */

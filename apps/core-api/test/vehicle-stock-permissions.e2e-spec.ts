@@ -218,6 +218,72 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       }
     });
 
+    it('omits cost in the PATCH response for SALES and keeps it for ADMIN', async () => {
+      const sales = await call(
+        'patch',
+        `${STOCK}/${vehicleId}`,
+        bearers.SALES,
+        { mileage: 4322 },
+      ).expect(200);
+      expect(sales.body.mileage).toBe(4322);
+      for (const key of ['cost_basis', 'ledger_entries', 'stock_cost_basis']) {
+        expect(sales.body).not.toHaveProperty(key);
+      }
+      const admin = await call(
+        'patch',
+        `${STOCK}/${vehicleId}`,
+        bearers.ADMIN,
+        { mileage: 4323 },
+      ).expect(200);
+      expect(admin.body).toHaveProperty('cost_basis');
+    });
+
+    it('omits cost snapshots and previews of a vehicle sale for SALES, keeps them for ADMIN', async () => {
+      const owner = await suite.basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-user-${suite.tenantId}` },
+      });
+      const buyer = await suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          type: 'PRIVATE',
+          first_name: 'Synthetic',
+          last_name: 'Buyer',
+          address_street: 'Beispielgasse 2',
+          address_zip: '4020',
+          address_city: 'Linz',
+          address_country: 'AT',
+        },
+      });
+      const sale = await suite.prisma.vehicleSale.create({
+        data: {
+          tenant_id: suite.tenantId,
+          site_id: owner.active_site_id as string,
+          sale_number: `VS-COST-${Date.now()}`,
+          status: 'DRAFT',
+          vehicle_id: vehicleId,
+          customer_id: buyer.id,
+          sale_price: 27900,
+          cost_basis_snapshot: 23500,
+          margin_vat_snapshot: 10,
+        },
+      });
+      const url = `/api/vehicle-sales/${sale.id}`;
+      const sales = await call('get', url, bearers.SALES).expect(200);
+      const text = JSON.stringify(sales.body);
+      for (const key of [
+        'cost_basis_preview',
+        'margin_vat_preview',
+        'cost_basis_snapshot',
+        'margin_vat_snapshot',
+        'stock_cost_basis',
+      ]) {
+        expect(text).not.toContain(key);
+      }
+      const admin = await call('get', url, bearers.ADMIN).expect(200);
+      expect(admin.body).toHaveProperty('cost_basis_preview');
+      expect(admin.body).toHaveProperty('cost_basis_snapshot');
+    });
+
     it('keeps cost fields in the detail for ADMIN', async () => {
       const res = await call(
         'get',

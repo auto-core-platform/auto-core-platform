@@ -3,6 +3,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { mockNoEmployees } from './utils/mock-employees'
+import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 
 /**
  * AUT-1714: a SALES member (no vehicle_stock.cost.read) sees no purchase cost or margin: the API omits the fields
@@ -100,11 +102,45 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('tab', { name: 'Standzeit' })).toBeVisible()
       await expect(page.getByRole('tab', { name: 'Rohertrag' })).toHaveCount(0)
       await expect(page.getByText('Volvo V60 (2021)').first()).toBeVisible()
+      // No cost or margin column, total or footer: neither dashes nor made-up zeros.
+      for (const text of ['Kostenbasis', 'Rohertrag', 'Bestandswert', '€ 0,00']) {
+        await expect(page.getByText(text)).toHaveCount(0)
+      }
       expect(marginRequests).toEqual([])
       await testInfo.attach(`stock-reports-margin-hidden-sales-de-${width}`, {
         body: await page.screenshot(), contentType: 'image/png',
       })
       expect(tracked.filter((error) => !error.startsWith('requestfailed:'))).toEqual([])
+    })
+
+    test('WHEN SALES opens the sale page THEN price insight and tax preview show no cost basis, margin or margin VAT', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await asSales(page)
+      await mockNoEmployees(page)
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
+        json(route, { ...salesVehicle, first_registration_date: '2020-01-02' }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
+        json(route, { data: [], open_count: 0 }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
+        json(route, { price_display: { price_gross_eur: 24990 } }),
+      )
+      await page.goto(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`)
+
+      const priceField = page.getByLabel(deVehicleStock.sale.salePriceGross)
+      await expect(priceField).toHaveValue('24990')
+      await priceField.fill('23990')
+      await page.getByTestId('sale-price-insight').scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('sale-price-insight')).toContainText(deVehicleStock.sale.priceInsight.discount)
+      await expect(page.getByTestId('sale-price-insight')).not.toContainText(deVehicleStock.sale.priceInsight.margin)
+      await expect(page.getByText(deVehicleStock.sale.preview.costBasis)).toHaveCount(0)
+      await expect(page.getByText(deVehicleStock.sale.preview.marginVat)).toHaveCount(0)
+      if (width === 375) await expectNoPageScroll(page)
+      await testInfo.attach(`sale-page-cost-hidden-sales-de-${width}`, {
+        body: await page.screenshot(), contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
     })
   })
 }

@@ -7,7 +7,7 @@ import { StockKeyFigures, stockMargin } from './stock-key-figures'
 import { computeSalePriceInsight } from './vehicle-sale-price-insight'
 import { vehicleFromSale } from './sale-vehicle'
 import { VehicleSaleTaxPreview } from './VehicleSalePreviews'
-import { useReportMarginAccess, withoutCostSort } from './use-report-margin-access'
+import { useReportMarginAccess } from './use-report-margin-access'
 import { renderHook } from '@testing-library/react'
 
 const role = vi.hoisted(() => ({ current: 'SALES' as 'SALES' | 'ADMIN' }))
@@ -88,11 +88,5 @@ describe('cost basis hidden without vehicle_stock.cost.read (AUT-1714)', () => {
     expect(renderHook(() => useReportMarginAccess('margin')).result.current).toEqual({ canViewMargin: false, tab: 'age' })
     role.current = 'ADMIN'
     expect(renderHook(() => useReportMarginAccess('margin')).result.current).toEqual({ canViewMargin: true, tab: 'margin' })
-  })
-
-  it('removes the cost sort without the right and keeps every other sortable header', () => {
-    const headers = [{ label: 'Alter', sortField: 'days_in_stock' }, { label: 'Kostenbasis', sortField: 'cost_basis' }]
-    expect(withoutCostSort(headers, false)).toEqual([headers[0], { label: 'Kostenbasis', sortField: undefined }])
-    expect(withoutCostSort(headers, true)).toBe(headers)
   })
 })
