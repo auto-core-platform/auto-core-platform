@@ -64500,6 +64500,11 @@
             "nullable": true,
             "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
           },
+          "alreadyBookedByCountNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
           "entries": {
             "type": "array",
             "items": {
@@ -64800,6 +64805,30 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "bookedByCountNumber": {
+            "type": "string",
+            "description": "Other stocktake that already booked this bin."
+          }
+        },
+        "required": [
+          "lineId",
+          "sku",
+          "locationCode",
+          "bookedByCountNumber"
+        ]
+      },
       "InventoryCountPostingDeviationDto": {
         "type": "object",
         "properties": {
@@ -64857,6 +64886,13 @@
             "type": "string",
             "description": "Value of all shortages (negative)."
           },
+          "alreadyBooked": {
+            "description": "Lines another stocktake already booked after they were counted; posting is refused until they are counted again.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingBlockedLineDto"
+            }
+          },
           "topDeviations": {
             "description": "Up to five lines with the largest absolute value.",
             "type": "array",
@@ -64874,6 +64910,7 @@
           "surplusValue",
           "shortageCount",
           "shortageValue",
+          "alreadyBooked",
           "topDeviations"
         ]
       },

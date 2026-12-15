@@ -112,6 +112,14 @@ function serializeEntry(
   };
 }
 
+function serializeLineState(state: CountLineState | undefined) {
+  return {
+    onHandAtCount: state?.onHandAtCount.toString() ?? null,
+    bookingDifference: state?.difference.toString() ?? null,
+    alreadyBookedByCountNumber: state?.alreadyBookedBy ?? null,
+  };
+}
+
 function serializeLine(
   line: LineRow,
   hideExpected: boolean,
@@ -137,8 +145,7 @@ function serializeLine(
     recountRequested: line.recount_requested,
     implausible: isCountImplausible(line.expected_qty_snapshot, line.entries),
     countedQty: line.counted_qty?.toString() ?? null,
-    onHandAtCount: state?.onHandAtCount.toString() ?? null,
-    bookingDifference: state?.difference.toString() ?? null,
+    ...serializeLineState(state),
     entries: line.entries.map((entry) => serializeEntry(entry, tenantId)),
   };
 }
