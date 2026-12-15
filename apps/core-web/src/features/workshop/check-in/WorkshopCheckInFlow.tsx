@@ -521,6 +521,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           return
         }
         toast.error(message)
+        // Failed for real: release the guard; `createError` blocks a retry loop until the user clicks retry.
+        createStartedRef.current = false
         setCreateError(message)
       }
     })()
@@ -599,7 +601,6 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             onClick={() => {
               setCreateError(null)
               checkInIdRef.current = null
-              createStartedRef.current = false
               void checkInQuery.refetch()
             }}
           >
