@@ -40,6 +40,7 @@ test.describe('Feiertagsimport: Urlaub neu berechnet (AUT-2393)', () => {
     test(`shows the count of re-charged bookings at ${width}px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
       await mockHours(page, { recalculatedLeaves: 1, refundedMinutes: 1020, skippedLeaves: 0 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/settings/hours')
 
@@ -47,8 +48,9 @@ test.describe('Feiertagsimport: Urlaub neu berechnet (AUT-2393)', () => {
 
       const toast = page.getByText('1 Urlaubsbuchung neu berechnet, 17 Std. zurückgebucht')
       await expect(toast).toBeVisible()
+      await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toHaveCSS('opacity', '1')
       await testInfo.attach(`holiday-import-leave-recalculated-de-${width}`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
       expect(errors).toEqual([])
