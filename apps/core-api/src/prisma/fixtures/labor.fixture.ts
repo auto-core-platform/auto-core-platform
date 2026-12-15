@@ -3,197 +3,207 @@ import type { LaborContext, SeedPrismaClient } from './types.js';
 
 export const LABOR_CATEGORIES_TO_SEED = [
   {
-    name: 'Engine',
-    description: 'Engine and internal combustion system operations',
+    name: 'Motor',
+    description: 'Motor- und Verbrennungssystem-Arbeiten',
     sort_order: 1,
     default_hourly_rate: 95.0,
   },
   {
-    name: 'Brakes',
-    description: 'Brake system inspection and replacement operations',
+    name: 'Bremsen',
+    description: 'Prüfung und Austausch am Bremssystem',
     sort_order: 2,
     default_hourly_rate: 95.0,
   },
   {
-    name: 'Electrical',
-    description: 'Electrical system diagnostics and repairs',
+    name: 'Elektrik',
+    description: 'Diagnose und Reparatur der Elektrik',
     sort_order: 3,
     default_hourly_rate: 95.0,
   },
   {
-    name: 'Suspension',
-    description: 'Suspension, steering, and chassis operations',
+    name: 'Fahrwerk',
+    description: 'Fahrwerk, Lenkung und Karosserie-Arbeiten',
     sort_order: 4,
     default_hourly_rate: 95.0,
   },
   {
-    name: 'Transmission',
-    description: 'Gearbox, clutch, and drivetrain operations',
+    name: 'Getriebe',
+    description: 'Getriebe, Kupplung und Antriebsstrang',
     sort_order: 5,
     default_hourly_rate: 95.0,
   },
   {
-    name: 'General Service',
-    description: 'Routine vehicle servicing and inspection operations',
+    name: 'Service',
+    description: 'Routinewartung und Inspektion',
     sort_order: 6,
     default_hourly_rate: 95.0,
   },
 ];
 
+/** Former English seed names; renamed in place so seeded tenants keep their category ids. */
+const LEGACY_CATEGORY_NAMES: Record<string, string> = {
+  Motor: 'Engine',
+  Bremsen: 'Brakes',
+  Elektrik: 'Electrical',
+  Fahrwerk: 'Suspension',
+  Getriebe: 'Transmission',
+  Service: 'General Service',
+};
+
 export const LABOR_OPERATION_DEFS = [
   // Engine
   {
     code: 'ENG-001',
-    description: 'Engine Oil & Filter Change',
+    description: 'Ölwechsel inkl. Ölfilter',
     standard_aw: 0.5,
     hourly_rate: 95.0,
   },
   {
     code: 'ENG-002',
-    description: 'Timing Belt Replacement',
+    description: 'Zahnriemen wechseln',
     standard_aw: 4.0,
     hourly_rate: 95.0,
   },
   {
     code: 'ENG-003',
-    description: 'Engine Diagnostic Scan',
+    description: 'Motordiagnose (Fehlerspeicher auslesen)',
     standard_aw: 0.5,
     hourly_rate: 95.0,
   },
   {
     code: 'ENG-004',
-    description: 'Valve Cover Gasket Replacement',
+    description: 'Ventildeckeldichtung wechseln',
     standard_aw: 2.0,
     hourly_rate: 95.0,
   },
   // Brakes
   {
     code: 'BRK-001',
-    description: 'Front Brake Pad Replacement',
+    description: 'Bremsbeläge vorne wechseln',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   {
     code: 'BRK-002',
-    description: 'Rear Brake Pad Replacement',
+    description: 'Bremsbeläge hinten wechseln',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   {
     code: 'BRK-003',
-    description: 'Brake Disc Replacement (Front Axle)',
+    description: 'Bremsscheiben wechseln (Vorderachse)',
     standard_aw: 1.5,
     hourly_rate: 95.0,
   },
   {
     code: 'BRK-004',
-    description: 'Brake Fluid Flush',
+    description: 'Bremsflüssigkeit wechseln',
     standard_aw: 0.5,
     hourly_rate: 95.0,
   },
   // Electrical
   {
     code: 'ELEC-001',
-    description: 'Battery Replacement & Registration',
+    description: 'Batterie wechseln und anlernen',
     standard_aw: 0.5,
     hourly_rate: 95.0,
   },
   {
     code: 'ELEC-002',
-    description: 'Alternator Replacement',
+    description: 'Lichtmaschine wechseln',
     standard_aw: 2.5,
     hourly_rate: 95.0,
   },
   {
     code: 'ELEC-003',
-    description: 'Starter Motor Replacement',
+    description: 'Anlasser wechseln',
     standard_aw: 2.0,
     hourly_rate: 95.0,
   },
   {
     code: 'ELEC-004',
-    description: 'Electrical System Diagnostics',
+    description: 'Elektrik-Diagnose',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   // Suspension
   {
     code: 'SUS-001',
-    description: 'Front Shock Absorber Replacement (per side)',
+    description: 'Stoßdämpfer vorne wechseln (pro Seite)',
     standard_aw: 1.5,
     hourly_rate: 95.0,
   },
   {
     code: 'SUS-002',
-    description: 'Rear Shock Absorber Replacement (per side)',
+    description: 'Stoßdämpfer hinten wechseln (pro Seite)',
     standard_aw: 1.5,
     hourly_rate: 95.0,
   },
   {
     code: 'SUS-003',
-    description: 'Four-Wheel Alignment',
+    description: 'Achsvermessung',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   {
     code: 'SUS-004',
-    description: 'Front Control Arm Replacement',
+    description: 'Querlenker vorne wechseln',
     standard_aw: 2.0,
     hourly_rate: 95.0,
   },
   // Transmission
   {
     code: 'TRANS-001',
-    description: 'Manual Gearbox Oil Change',
+    description: 'Getriebeölwechsel (Schaltgetriebe)',
     standard_aw: 0.5,
     hourly_rate: 95.0,
   },
   {
     code: 'TRANS-002',
-    description: 'Clutch Kit Replacement',
+    description: 'Kupplungssatz wechseln',
     standard_aw: 5.0,
     hourly_rate: 95.0,
   },
   {
     code: 'TRANS-003',
-    description: 'Transmission Fault Diagnosis',
+    description: 'Getriebe-Fehlerdiagnose',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   {
     code: 'TRANS-004',
-    description: 'Automatic Transmission Fluid Service',
+    description: 'Automatikgetriebe-Ölservice',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   // General Service
   {
     code: 'GEN-001',
-    description: 'Annual Service – Minor (Oil, Filter, Check)',
+    description: 'Jahresservice klein (Öl, Filter, Kontrolle)',
     standard_aw: 1.0,
     hourly_rate: 95.0,
   },
   {
     code: 'GEN-002',
-    description: 'Annual Service – Major (Full Inspection)',
+    description: 'Jahresservice groß (Inspektion)',
     standard_aw: 2.5,
     hourly_rate: 95.0,
   },
   {
     code: 'GEN-003',
-    description: 'Pre-MOT / TÜV Inspection',
+    description: 'Vorbereitung §57a / Pickerl',
     standard_aw: 1.5,
     hourly_rate: 95.0,
   },
   {
     code: 'GEN-004',
-    description: 'Cabin & Engine Air Filter Replacement',
+    description: 'Innenraum- und Luftfilter wechseln',
     standard_aw: 0.5,
     hourly_rate: 95.0,
   },
   {
     code: 'GEN-005',
-    description: 'Wheel Change (Summer/Winter)',
+    description: 'Radwechsel (Sommer/Winter)',
     standard_aw: 0.8,
     hourly_rate: 95.0,
   },
@@ -217,6 +227,20 @@ export async function seedLabor(
   tenantId: string,
 ): Promise<LaborContext> {
   console.log('Seeding Labor Categories and Operations...');
+
+  for (const cat of LABOR_CATEGORIES_TO_SEED) {
+    const legacyName = LEGACY_CATEGORY_NAMES[cat.name];
+    const hasGerman = await prisma.laborCategory.findFirst({
+      where: { tenant_id: tenantId, name: cat.name },
+      select: { id: true },
+    });
+    if (legacyName && !hasGerman) {
+      await prisma.laborCategory.updateMany({
+        where: { tenant_id: tenantId, name: legacyName },
+        data: { name: cat.name },
+      });
+    }
+  }
 
   const categoryRecords: LaborCategory[] = await Promise.all(
     LABOR_CATEGORIES_TO_SEED.map((cat) =>

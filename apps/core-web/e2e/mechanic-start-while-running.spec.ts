@@ -83,7 +83,7 @@ test.describe('Mechanic start while another task runs (AUT-1482)', () => {
     await mockApis(page, () => (switched ? detail({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }) : detail({ runningTask })))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/start`), (route) => {
       startCalls += 1
-      return route.fulfill(json({}, 409))
+      return route.fulfill(json({ code: 'LABOR_ENTRY_ALREADY_OPEN', message: 'x', runningTaskId: runningTask.taskId }, 409))
     })
     let switchBody: unknown = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/switch`), (route) => {

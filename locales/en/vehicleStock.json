@@ -204,7 +204,8 @@
         "lpg": "LPG"
       }
     },
-    "vinInvalid": "VIN: 17 characters, no I, O, Q",
+    "vinLength": "VIN: 17 characters",
+    "vinCharset": "VIN: no I, O, Q",
     "makeRequired": "Enter the make",
     "modelRequired": "Enter the model",
     "yearTooLate": "Year at most {{max}}",

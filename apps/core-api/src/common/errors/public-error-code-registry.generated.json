@@ -1949,6 +1949,16 @@
       "public": false,
       "params": []
     },
+    "LABOR_ENTRY_ALREADY_OPEN": {
+      "public": true,
+      "params": [
+        "runningTaskId"
+      ]
+    },
+    "LABOR_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "LABOR_FITMENT_KEY_CONFLICT": {
       "public": false,
       "params": []
@@ -2285,6 +2295,10 @@
         "bookedBy"
       ]
     },
+    "LOANER_DAILY_RATE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
       "public": true,
       "params": [
@@ -2292,6 +2306,10 @@
       ]
     },
     "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FEE_TOO_LARGE": {
       "public": true,
       "params": []
     },
@@ -2336,6 +2354,10 @@
       "params": [
         "minOdometer"
       ]
+    },
+    "LOANER_ODOMETER_TOO_LARGE": {
+      "public": true,
+      "params": []
     },
     "LOANER_ORDER_CUSTOMER_MISMATCH": {
       "public": true,
@@ -2571,6 +2593,10 @@
       "public": false,
       "params": []
     },
+    "NUMERIC_VALUE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": {
       "public": true,
       "params": []
@@ -2708,6 +2734,10 @@
     },
     "PART_NOT_AVAILABLE": {
       "public": false,
+      "params": []
+    },
+    "PART_NOT_STAGED": {
+      "public": true,
       "params": []
     },
     "PART_REQUEST_DESCRIPTION_REQUIRED": {
@@ -3616,11 +3646,19 @@
       "public": true,
       "params": []
     },
+    "TASK_ALREADY_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "TASK_HAS_OPEN_PART_REQUEST": {
       "public": true,
       "params": [
         "parts"
       ]
+    },
+    "TASK_LINE_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "TENANT_INACTIVE": {
       "public": true,

@@ -1,9 +1,10 @@
+import { vinProblem } from '@/components/vehicles/vehicle-vin'
+
 /** Same rules as the API (AUT-1692): trimmed text, 17-character VIN without I/O/Q, year <= next year. */
-const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/
 
 export type PurchaseIdentityForm = { vin: string; make: string; model: string; year: string }
 export type PurchaseIdentityErrors = Partial<
-  Record<'vin' | 'make' | 'model' | 'year', 'vinInvalid' | 'makeRequired' | 'modelRequired' | 'yearTooLate'>
+  Record<'vin' | 'make' | 'model' | 'year', 'vinLength' | 'vinCharset' | 'makeRequired' | 'modelRequired' | 'yearTooLate'>
 >
 
 export function normalizePurchaseVin(value: string): string {
@@ -20,7 +21,8 @@ export function validatePurchaseIdentity(
   now: Date = new Date(),
 ): PurchaseIdentityErrors {
   const errors: PurchaseIdentityErrors = {}
-  if (form.vin !== '' && !VIN_PATTERN.test(normalizePurchaseVin(form.vin))) errors.vin = 'vinInvalid'
+  const vinReason = form.vin === '' ? null : normalizePurchaseVin(form.vin) === '' ? 'length' : vinProblem(form.vin)
+  if (vinReason) errors.vin = vinReason === 'charset' ? 'vinCharset' : 'vinLength'
   if (form.make !== '' && form.make.trim() === '') errors.make = 'makeRequired'
   if (form.model !== '' && form.model.trim() === '') errors.model = 'modelRequired'
   const year = Number(form.year)

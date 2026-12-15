@@ -939,7 +939,7 @@ describe('LoanerVehiclesPage', () => {
     const breakdown = screen.getByTestId('loaner-cost-breakdown')
     expect(breakdown).toHaveTextContent('3 / 2')
     expect(breakdown).toHaveTextContent('80 % → 25 %')
-    expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117.00')
+    expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117,00')
     expect(screen.queryByLabelText('Grund')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
@@ -951,6 +951,57 @@ describe('LoanerVehiclesPage', () => {
       })
     })
     expect(returnMutate.mock.calls[0][0].data.feeCents).toBeUndefined()
+  })
+
+  it('WHEN the server rejects the return km THEN the German error with thousand dot shows at the field', async () => {
+    returnMutate.mockRejectedValue({ status: 400, data: { code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } } })
+    openReturnDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    const alert = await screen.findByText(/mindestens 15\.000 sein/)
+    expect(alert).toHaveAttribute('id', 'return-odometer-error')
+    expect(screen.getByLabelText('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('WHEN the return amount is 1.250 THEN 1.250,00 EUR is sent, and a malformed amount is flagged at the field', async () => {
+    openReturnDialog()
+    const amount = screen.getByLabelText('Betrag (€)')
+    fireEvent.change(amount, { target: { value: '1.2.50' } })
+    expect(screen.getByRole('alert', { name: '' })).toHaveTextContent('Ungültiger Kostenbetrag')
+    expect(amount).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.change(amount, { target: { value: '1.250' } })
+    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: 'Pauschale' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    await waitFor(() => expect(returnMutate).toHaveBeenCalled())
+    expect(returnMutate.mock.calls[0][0].data.feeCents).toBe(125000)
+  })
+
+  it('WHEN the return amount is cleared and saved THEN an error is shown and nothing is sent', () => {
+    openReturnDialog()
+    fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    expect(toast.error).toHaveBeenCalledWith('Ungültiger Kostenbetrag')
+    expect(returnMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the daily rate is 1.250 THEN 125000 cents are saved, and a malformed rate is flagged at the field', async () => {
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents: 3900 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+    const input = screen.getByLabelText('Tagessatz')
+    fireEvent.change(input, { target: { value: '12,3,4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(await screen.findByText('Ungültiger Tagessatz')).toHaveAttribute('id', 'loaner-daily-rate-error')
+    expect(updateVehicleMutate).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: '1.250' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => {
+      expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 125000 } })
+    })
   })
 
   it('WHEN the return dialog opens THEN hand-over values and live differences show before saving', () => {
@@ -1035,7 +1086,7 @@ describe('LoanerVehiclesPage', () => {
 
     expect(screen.getAllByText(/39,00/).length).toBeGreaterThan(0)
     const input = screen.getByLabelText('Tagessatz')
-    expect(input).toHaveValue('39.00')
+    expect(input).toHaveValue('39,00')
     fireEvent.change(input, { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => {

@@ -6,6 +6,7 @@ import type { Customer } from '@/api/types'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
+import { isValidCustomerVatId } from './customer-field-rules'
 
 type TextName = 'address_street' | 'address_zip' | 'address_city' | 'address_country' | 'vat_id'
 
@@ -28,6 +29,7 @@ function TextField({
   label,
   className,
   requiredMessage,
+  formatRule,
 }: {
   control: Control<Partial<Customer>>
   name: TextName
@@ -35,12 +37,20 @@ function TextField({
   className?: string
   /** Set for a required field: marker, aria-required and the message shown while it is blank. */
   requiredMessage?: string
+  /** Optional format rule: a non-blank value that fails it shows `message`. */
+  formatRule?: { isValid: (value: string) => boolean; message: string }
 }) {
   return (
     <FormField
       control={control}
       name={name}
-      rules={requiredMessage ? { validate: (value) => (value ?? '').toString().trim().length > 0 || requiredMessage } : undefined}
+      rules={{
+        validate: (value) => {
+          const text = (value ?? '').toString()
+          if (requiredMessage && text.trim().length === 0) return requiredMessage
+          return !formatRule || formatRule.isValid(text) || formatRule.message
+        },
+      }}
       render={({ field }) => (
         <FormItem className={className}>
           <FormLabel className={requiredMessage ? REQUIRED_LABEL_CLASS : undefined}>{label}</FormLabel>
@@ -76,7 +86,7 @@ export function CustomerAddressFields({ control }: { control: Control<Partial<Cu
   const type = useWatch({ control, name: 'type' })
   return (
     <>
-      {type === 'COMPANY' ? <TextField control={control} name="vat_id" label={t('dialog.vatId')} /> : null}
+      {type === 'COMPANY' ? <TextField control={control} name="vat_id" label={t('dialog.vatId')} formatRule={{ isValid: isValidCustomerVatId, message: t('dialog.errors.vatId') }} /> : null}
       <TextField control={control} name="address_country" label={t('dialog.country')} />
     </>
   )

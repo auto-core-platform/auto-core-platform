@@ -405,7 +405,8 @@
         },
         "receiveToast": {
           "success": "Parts booked as issued.",
-          "failed": "Could not issue the parts."
+          "failed": "Could not issue the parts.",
+          "notFound": "No reservation for this part. Ask the parts desk."
         },
         "status": {
           "REQUESTED": "Requested",
@@ -2203,6 +2204,12 @@
     "noResults": "No compatible catalog items found.",
     "laborGroup": "Labor",
     "partsGroup": "Parts",
+    "freeTextGroup": "Add as free text",
+    "addFreeText": {
+      "LABOR": "Add “{{text}}” as labor",
+      "PART": "Add “{{text}}” as part",
+      "FEE": "Add “{{text}}” as fee"
+    },
     "freeText": "Free text, not in stock",
     "stock": "Stock: {{qty}}",
     "searching": "Searching...",
