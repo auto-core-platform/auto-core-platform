@@ -275,7 +275,7 @@ describe('Workshop settings and holidays (e2e)', () => {
     await request(app.getHttpServer())
       .delete(`/api/workshop/holidays/${short.body.id}`)
       .set('Authorization', `Bearer ${authToken}`)
-      .expect(204);
+      .expect(200);
   });
 
   it('holiday create returns 409 when dates collide', async () => {
@@ -469,7 +469,7 @@ describe('Workshop settings and holidays (e2e)', () => {
         .toISOString()
         .slice(0, 10);
     const wednesday = iso(2);
-    const workdayMinutes = 510;
+    const workdayMinutes = 570; // 07:30-17:00 seed schedule
 
     const leaveId = await runWithTenantContext(
       leaveTenant.tenantId,

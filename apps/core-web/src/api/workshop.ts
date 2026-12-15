@@ -86,6 +86,8 @@ export const workshopKeys = {
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
     [...workshopKeys.all, 'holidays', from ?? 'year', to ?? 'year'] as const,
+  /** HR leave data re-charged by holiday changes (hrKeys.all lives in hr.ts, which imports this file). */
+  hrLeaveAll: () => ['hr'] as const,
   holidaysAll: () => [...workshopKeys.all, 'holidays'] as const,
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
@@ -226,7 +228,7 @@ function invalidateHolidayData(queryClient: QueryClient) {
   return () => {
     queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
     queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    queryClient.invalidateQueries({ queryKey: ['hr'] })
+    queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
   }
 }
 
