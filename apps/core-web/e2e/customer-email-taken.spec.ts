@@ -86,45 +86,103 @@ for (const viewport of [
   test.describe(`Customer email taken at ${viewport.width}px (AUT-1238)`, () => {
     test.use({ viewport });
 
-    test('WHEN the email is taken THEN the row says whose it is and links the existing customer', async ({ page }, testInfo) => {
+    test('WHEN "Kunde anlegen" hits a taken email THEN the dialog stays with all inputs and the email field links the customer (AUT-2469)', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       await mockCustomers(page, EMAIL_TAKEN);
       await submitPetra(page);
 
-      await test.step('the refused row names the existing customer and links to it', async () => {
-        const alert = page.getByRole('alert');
-        await expect(alert).toContainText('Diese E-Mail gehört bereits zu Max Mustermann.');
-        await expect(alert).not.toContainText('PRISMA');
-        const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
-        await expect(link).toHaveAttribute('href', '/customers/cust-existing');
-        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-        await expectNoPageScroll(page);
-        expect(problems).toEqual([]);
-        await testInfo.attach(`customer-email-taken-row-de-${viewport.width}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        });
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('Diese E-Mail gehört bereits zu Max Mustermann.')).toBeVisible();
+      const link = dialog.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
+      await expect(link).toHaveAttribute('href', '/customers/cust-existing');
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
+      await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
+      // No placeholder or error row appears in the list behind the dialog.
+      await expect(page.getByRole('alert').filter({ hasText: DE_CUSTOMERS.dialog.saveFailed })).toHaveCount(0);
+      await expect(page.getByText('Petra Pendler')).toHaveCount(0);
+      await expectNoPageScroll(page);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`customer-email-taken-create-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN the email is invalid or the phone too short THEN both buttons show inline errors, keep the inputs and send nothing (AUT-2469)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      let posts = 0;
+      await mockCustomers(page, EMAIL_TAKEN);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        if (route.request().method() === 'POST') posts += 1;
+        await route.fallback();
+      });
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Max');
+      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Muster');
+      await fillRequiredAddress(page);
+      const email = page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true });
+      await email.fill('kein-email');
+      await page.getByLabel(DE_CUSTOMERS.dialog.phone).fill('abc');
+      for (const name of [DE_CUSTOMERS.dialog.createCustomer, DE_CUSTOMERS.dialog.createAndOpen]) {
+        await page.getByRole('button', { name }).click();
+        await expect(page.getByText(DE_CUSTOMERS.dialog.errors.email)).toBeVisible();
+        await expect(page.getByText(DE_CUSTOMERS.dialog.errors.phone)).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Muster');
+      }
+      await page.getByLabel(DE_CUSTOMERS.dialog.phone).fill('123');
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
+      await expect(page.getByText(DE_CUSTOMERS.dialog.errors.phone)).toBeVisible();
+      expect(posts).toBe(0);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`customer-invalid-email-phone-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN the server answers 500 THEN the dialog stays with one message, then a fixed retry creates the customer (AUT-2469)', async ({ page }, testInfo) => {
+      let attempt = 0;
+      await mockJson(page, '/api/me/sites', []);
+      await mockJson(page, '/api/saved-views', []);
+      await mockJson(page, '/api/labor/price-groups', { data: [] });
+      await mockJson(page, '/api/customers/capped-count', { count: 0, isCapped: false });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+          return;
+        }
+        attempt += 1;
+        await route.fulfill(
+          attempt === 1
+            ? { status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }
+            : { status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'cust-new', type: 'PRIVATE', first_name: 'Petra', last_name: 'Pendler' }) },
+        );
+      });
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
+      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
+      await fillRequiredAddress(page);
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('alert')).toBeVisible();
+      await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
+      await expect(page.getByText('Petra Pendler')).toHaveCount(0);
+      await testInfo.attach(`customer-create-500-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
       });
 
-      await test.step('Edit reopens the dialog with every entry', async () => {
-        await page.getByRole('alert').getByRole('button', { name: DE_CUSTOMERS.dialog.editEntries }).click();
-
-        await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
-        await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
-        await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-        const street = page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true });
-        if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-        await expect(street).toHaveValue('Hauptstraße 1');
-        // The screenshot has to show the street value that survived Edit, so bring it into view first.
-        await street.scrollIntoViewIfNeeded();
-        await expect(street).toBeInViewport();
-        await expect(page.getByRole('alert')).toHaveCount(0);
-        expect(problems).toEqual([]);
-        await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        });
-      });
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(attempt).toBe(2);
     });
 
     test('WHEN Enter (Anlegen und öffnen) hits a taken email THEN the email field names the customer and links it (AUT-2369)', async ({ page }, testInfo) => {
@@ -168,12 +226,12 @@ for (const viewport of [
       await page.getByLabel(DE_CUSTOMERS.dialog.companyName).fill('Firma');
       await fillRequiredAddress(page);
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-      await page.getByLabel(DE_CUSTOMERS.dialog.vatId).fill('123');
+      await page.getByLabel(DE_CUSTOMERS.dialog.vatId).fill('ATU123');
       await page.getByLabel(DE_CUSTOMERS.dialog.companyName).press('Enter');
 
       const message = page.getByText(/Die UID ist ungültig/);
       await expect(message).toBeVisible();
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.vatId)).toHaveValue('123');
+      await expect(page.getByLabel(DE_CUSTOMERS.dialog.vatId)).toHaveValue('ATU123');
       await expect(page.getByText(DE_CUSTOMERS.dialog.saveFailed)).toHaveCount(0);
       await message.scrollIntoViewIfNeeded();
       expect(problems.filter((p) => !p.includes('400'))).toEqual([]);

@@ -24,7 +24,6 @@ import { CustomerPeekSheet } from '@/features/peek/CustomerPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
-import { useCustomerPendingCreate } from './useCustomerPendingCreate'
 import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestrictedFilter'
 
 export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = [ENTITY_ACTION_IDS.customerCreate, 'create'] as const
@@ -99,7 +98,6 @@ export default function CustomerList() {
   const list = useCustomerListState(queryParams, customFields.params)
 
   const customers = list.customers
-  const pending = useCustomerPendingCreate(customers, list.dataUpdatedAt)
 
   const access = useActionAccess()
   const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(
@@ -113,13 +111,7 @@ export default function CustomerList() {
   // function on every render remounted every cell whenever the list re-rendered for an unrelated
   // reason (for example a site or saved-view query settling). A hovered tooltip closed, a focused
   // phone link lost focus, and the e2e tests measured detached nodes.
-  const { dismiss: dismissPending, editFailed: editFailedPending } = pending
-  const renderNameCell = useCallback(
-    ({ row }: CustomerCellProps) => (
-      <CustomerNameCell customer={row.original} onDismiss={dismissPending} onEdit={editFailedPending} />
-    ),
-    [dismissPending, editFailedPending],
-  )
+  const renderNameCell = useCallback(({ row }: CustomerCellProps) => <CustomerNameCell customer={row.original} />, [])
 
   const columns: ColumnDef<Customer>[] = [
     {
@@ -172,7 +164,7 @@ export default function CustomerList() {
 
       <DataTable
         columns={columns}
-        data={pending.rows}
+        data={customers}
         saveViewTitle={t('list.saveViewTitle')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_CUSTOMERS}
         enableMobileCsvExport={customFields.definitions.length > 0}
@@ -202,13 +194,7 @@ export default function CustomerList() {
       <CustomerDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        onCreate={pending.submit}
-      />
-      <CustomerDialog
-        open={pending.draft !== null}
-        onOpenChange={(next) => !next && pending.closeDraft()}
-        initialValues={pending.draft ?? undefined}
-        onCreate={pending.submit}
+        withOpen
       />
       <CustomerPeekSheet
         peekId={peek.peekId}

@@ -136,7 +136,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createAndOpen }).click();
 
-      await expect(page.getByText(DE_CUSTOMERS.dialog.saveFailed)).toBeVisible();
+      await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');

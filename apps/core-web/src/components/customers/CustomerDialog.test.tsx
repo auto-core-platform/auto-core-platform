@@ -456,7 +456,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
     expect(await screen.findByText(deCustomers.dialog.errors.email)).toBeInTheDocument()
-    expect(toast.error).toHaveBeenCalledWith(deCustomers.dialog.checkFields)
+    expect(toast.error).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
   })
 
@@ -469,7 +469,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
 
     render(
       <MemoryRouter>
-        <CustomerDialog open={true} onOpenChange={vi.fn()} onCreate={vi.fn()} />
+        <CustomerDialog open={true} onOpenChange={vi.fn()} withOpen />
       </MemoryRouter>,
     )
     fillNames()
@@ -521,18 +521,18 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
 
     render(
       <MemoryRouter>
-        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: '123', ...ADDRESS }} />
+        <CustomerDialog open={true} onOpenChange={vi.fn()} initialValues={{ type: 'COMPANY', company_name: 'Firma', vat_id: 'ATU123', ...ADDRESS }} />
       </MemoryRouter>,
     )
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
     expect(await screen.findByText(/Die UID ist ungültig/)).toBeInTheDocument()
-    expect(screen.getByLabelText(deCustomers.dialog.vatId)).toHaveValue('123')
-    expect(toast.error).toHaveBeenCalledWith(deCustomers.dialog.checkFields)
+    expect(screen.getByLabelText(deCustomers.dialog.vatId)).toHaveValue('ATU123')
+    expect(toast.error).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalledWith(deCustomers.dialog.saveFailed)
   })
 
-  it('keeps the generic toast for an error that names no field', async () => {
+  it('shows one short message in the dialog for an error that names no field', async () => {
     mockMutations({ create: vi.fn().mockRejectedValue(new Error('offline')) })
 
     render(
@@ -543,7 +543,8 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     fillNames()
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.dialog.saveFailed))
+    expect(await screen.findByRole('alert')).toHaveTextContent(deCustomers.dialog.saveFailed)
+    expect(screen.getByLabelText(deCustomers.dialog.lastName)).toHaveValue('Lovelace')
   })
 })
 
@@ -760,7 +761,7 @@ describe('CustomerDialog create and open (AUT-1241)', () => {
     cleanup()
   })
 
-  function setup(create: ReturnType<typeof vi.fn>, onCreate = vi.fn(), onOpenChange = vi.fn()) {
+  function setup(create: ReturnType<typeof vi.fn>, onOpenChange = vi.fn()) {
     vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
       mutateAsync: create,
       isPending: false,
@@ -771,12 +772,12 @@ describe('CustomerDialog create and open (AUT-1241)', () => {
     } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
     render(
       <MemoryRouter>
-        <CustomerDialog open={true} onOpenChange={onOpenChange} onCreate={onCreate} />
+        <CustomerDialog open={true} onOpenChange={onOpenChange} withOpen />
       </MemoryRouter>,
     )
     fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Pendler' } })
     fillRequiredCustomerFields()
-    return { onCreate, onOpenChange }
+    return { onOpenChange }
   }
 
   it('offers both buttons and makes "create and open" the default submit', () => {
@@ -785,11 +786,31 @@ describe('CustomerDialog create and open (AUT-1241)', () => {
     expect(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen })).toHaveAttribute('type', 'submit')
   })
 
-  it('does not hand the open path to the pending-row create', async () => {
-    const create = vi.fn().mockResolvedValue({ id: 'cust-9' })
-    const { onCreate } = setup(create)
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
-    expect(onCreate).not.toHaveBeenCalled()
+  it('both buttons wait for the server and keep the dialog and all input open on a refusal (AUT-2469)', async () => {
+    const create = vi.fn().mockRejectedValue(Object.assign(new Error('boom'), { status: 500, data: { statusCode: 500, message: 'boom' } }))
+    const { onOpenChange } = setup(create)
+    for (const name of [deCustomers.dialog.createCustomer, deCustomers.dialog.createAndOpen]) {
+      fireEvent.click(screen.getByRole('button', { name }))
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+    }
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(screen.getByLabelText(deCustomers.dialog.lastName)).toHaveValue('Pendler')
+  })
+
+  it('blocks an invalid e-mail and phone before any request, for both buttons (AUT-2469)', async () => {
+    const create = vi.fn()
+    setup(create)
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.email), { target: { value: 'kein-email' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.phone), { target: { value: 'abc' } })
+    for (const name of [deCustomers.dialog.createCustomer, deCustomers.dialog.createAndOpen]) {
+      fireEvent.click(screen.getByRole('button', { name }))
+      expect(await screen.findByText(deCustomers.dialog.errors.email)).toBeInTheDocument()
+      expect(screen.getByText(deCustomers.dialog.errors.phone)).toBeInTheDocument()
+    }
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.phone), { target: { value: '123' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+    expect(await screen.findByText(deCustomers.dialog.errors.phone)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
   })
 })
