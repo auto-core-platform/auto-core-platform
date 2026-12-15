@@ -177,7 +177,15 @@ export function EmployeeAccountCell({ employee, accountLabels }: { employee: Emp
   return (
     <div className='max-w-[22rem] space-y-0.5 text-xs'>
       <span className='block truncate' title={text}>
-        {text}
+        {employee.userEmail ? (
+          <>
+            {employee.userDisplayName ? `${employee.userDisplayName} (` : null}
+            <span data-csv-part='email'>{employee.userEmail}</span>
+            {employee.userDisplayName ? ')' : null}
+          </>
+        ) : (
+          text
+        )}
       </span>
       {isMechanicWithoutAccount(employee) ? (
         <div data-testid='employee-account-row-warning'>

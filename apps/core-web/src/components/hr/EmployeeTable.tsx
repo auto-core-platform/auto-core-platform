@@ -462,27 +462,33 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'annualLeaveMinutes',
-        meta: { defaultHidden: true },
+        meta: { defaultHidden: true, csv: { parts: [{ id: 'days', header: t('employees.columns.leaveDays') }] } },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveDays')} />,
         cell: ({ row }) => (
           <LeaveMinutesSummary
             minutes={row.original.annualLeaveMinutes}
             avgMinutesPerWorkday={row.original.averageWorkdayMinutes}
+            csvPart='days'
           />
         ),
       },
       {
         accessorKey: 'remainingLeaveMinutes',
+        // CSV: plain number of days (no unit), so Excel reads a number.
+        meta: { csv: { parts: [{ id: 'days', header: t('employees.columns.remainingDays') }] } },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingDays')} compact />,
         cell: ({ row }) => (
           <LeaveMinutesSummary
             minutes={row.original.remainingLeaveMinutes}
             avgMinutesPerWorkday={row.original.averageWorkdayMinutes}
+            csvPart='days'
           />
         ),
       },
       {
         accessorKey: 'userId',
+        // CSV: only the account e-mail (or empty), not the display text with hint and badge.
+        meta: { csv: { parts: [{ id: 'email', header: t('employees.columns.login') }] } },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.login')} />,
         cell: ({ row }) => (
           <EmployeeAccountCell
