@@ -7,6 +7,7 @@ import {
   useCreateCreditNote,
   useInvoiceCreditContext,
 } from '@/api/useCreditNotes'
+import { CreditBalanceHint } from '@/components/finance/credit-note-balance-hint'
 import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
 import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
@@ -67,12 +68,14 @@ type PartialLineState = {
 
 /** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
 function CreditPreview({
+  invoice,
   mode,
   remainingLines,
   partialLines,
   partialLineErrors,
   amountGross,
 }: {
+  invoice: Invoice
   mode: DialogMode
   remainingLines: Array<{ remainingGross: string }> | undefined
   partialLines: PartialLineState[]
@@ -89,9 +92,12 @@ function CreditPreview({
         : sumPartialPreview(partialLines, partialLineErrors)
 
   return (
-    <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
-      {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
-    </p>
+    <div className="space-y-1">
+      <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
+        {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
+      </p>
+      <CreditBalanceHint invoice={invoice} previewGross={gross} />
+    </div>
   )
 }
 
@@ -435,6 +441,7 @@ export function CreateCreditNoteDialog({
           ) : null}
           <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
           <CreditPreview
+            invoice={invoice}
             mode={mode}
             remainingLines={creditContext?.remainingLines}
             partialLines={partialLines}

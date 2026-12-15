@@ -43,7 +43,18 @@ function row(id: string, number: string, customerId: string, customerName: strin
     lastPaymentDate: null,
     paymentUnderReview: false,
     overpayment: false,
+    customerCredit: '0.00',
   }
+}
+
+/** Paid 250 and credited 120 of 288: 82,00 paid too much. Not an open item. */
+const CREDIT_ROW: Row = {
+  ...row('inv-5', 'RE-1005', CUSTOMER_B, 'Beta GmbH', 'NOT_DUE', '0.00', 0),
+  gross: '288.00',
+  credited: '120.00',
+  paid: '250.00',
+  overpayment: true,
+  customerCredit: '82.00',
 }
 
 const ROWS: Row[] = [
@@ -56,22 +67,28 @@ const ROWS: Row[] = [
 const sum = (rows: Row[]) => rows.reduce((total, item) => total + Number(item.outstanding), 0).toFixed(2)
 
 /** The server's filter: the same rows feed list, summary, customers and CSV. */
-function filtered(params: URLSearchParams) {
-  return ROWS.filter(
+function filtered(params: URLSearchParams, withCredit = false) {
+  return (withCredit ? [...ROWS, CREDIT_ROW] : ROWS).filter(
     (item) =>
+      (params.get('creditOnly') !== 'true' || Number(item.customerCredit) > 0) &&
       (!params.get('bucket') || item.bucket === params.get('bucket')) &&
       (params.get('overdueOnly') !== 'true' || item.daysOverdue > 0) &&
       (!params.get('customerId') || item.customerId === params.get('customerId')),
   )
 }
 
-function summaryOf(rows: Row[]) {
+function summaryOf(all: Row[]) {
+  // Credit rows are not open items: they leave the counts and sums and are summed apart.
+  const rows = all.filter((item) => Number(item.customerCredit) === 0)
+  const credit = all.filter((item) => Number(item.customerCredit) > 0)
   return {
     referenceDate: '2026-12-05',
     totalOutstanding: sum(rows),
     totalOverdue: sum(rows.filter((item) => item.daysOverdue > 0)),
     invoiceCount: rows.length,
     nonEurInvoiceCount: 0,
+    totalCustomerCredit: credit.reduce((total, item) => total + Number(item.customerCredit), 0).toFixed(2),
+    creditInvoiceCount: credit.length,
     buckets: BUCKETS.map((bucket) => {
       const inBucket = rows.filter((item) => item.bucket === bucket)
       return { bucket, invoiceCount: inBucket.length, outstanding: sum(inBucket) }
@@ -100,14 +117,14 @@ type Requests = { list: URL[]; summary: URL[]; csv: URL[] }
 
 async function mockReceivables(
   page: Page,
-  options: { rows?: Row[]; failList?: boolean; handshakePost?: () => typeof E2E_SCOPE_CONTEXT } = {},
+  options: { rows?: Row[]; withCredit?: boolean; failList?: boolean; handshakePost?: () => typeof E2E_SCOPE_CONTEXT } = {},
 ): Promise<Requests> {
   const requests: Requests = { list: [], summary: [], csv: [] }
   if (options.handshakePost) await mockScopeContextHandshake(page, { onPost: options.handshakePost })
   else await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const source = options.rows ?? ROWS
-  const pick = (params: URLSearchParams) => (options.rows ? source : filtered(params))
+  const pick = (params: URLSearchParams) => (options.rows ? source : filtered(params, options.withCredit))
   const page_ = (data: unknown[], url: URL, total?: number) => ({
     data,
     meta: {
@@ -295,6 +312,39 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page.getByText(/mahn/i)).toHaveCount(0)
     await attach(page, testInfo, 'receivables-no-dunning-de-1280')
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2660 shows the customer credit as an amount and keeps it out of the open sums at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      const requests = await mockReceivables(page, { withCredit: true })
+      await page.goto('/finance/receivables')
+      await expect(page.getByText('RE-1005').first()).toBeVisible()
+
+      // THEN the row reads "Guthaben 82,00 €", not an open 0,00 ...
+      const credit = page.getByTestId('receivable-credit-amount')
+      await expect(credit).toHaveCount(1)
+      await expect(credit).toContainText(/Guthaben\s+€\s*82,00/)
+      // ... and the open figure is the four open rows only (700 + 250,50 + 1000 + 49,50), the credit sums apart.
+      await expect(page.getByTestId('receivables-total-outstanding')).toContainText('2.000,00')
+      await expect(page.getByTestId('receivables-total-credit')).toContainText('82,00')
+      const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+      expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+      await credit.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `receivables-credit-row-de-${width}`)
+
+      // The own filter "Guthaben" lists the credit row only.
+      const filter = page.getByRole('button', { name: t.filters.creditOnly })
+      expect((await filter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await filter.click()
+      await expect(page).toHaveURL(/creditOnly=true/)
+      await expect(page.getByText('RE-1001')).toHaveCount(0)
+      await expect(page.getByText('RE-1005').first()).toBeVisible()
+      await expect(filter).toHaveAttribute('aria-pressed', 'true')
+      expect(requests.list.at(-1)?.searchParams.get('creditOnly')).toBe('true')
+      await page.mouse.move(0, 0)
+      await attach(page, testInfo, `receivables-credit-filter-de-${width}`)
+    })
+  }
 
   test('is usable at 390px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })

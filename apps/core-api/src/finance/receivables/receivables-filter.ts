@@ -6,6 +6,8 @@ export type ReceivablesFilter = {
   customerId?: string;
   bucket?: ReceivableBucket;
   overdueOnly?: boolean;
+  /** Only invoices with customer credit (paid beyond gross minus credit notes). */
+  creditOnly?: boolean;
   minOutstanding?: string;
   dueFrom?: string;
   dueTo?: string;

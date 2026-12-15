@@ -34,6 +34,7 @@ type Row = {
   lastPaymentDate: string | null;
   paymentUnderReview: boolean;
   overpayment: boolean;
+  customerCredit: string;
 };
 
 const BASE = '/api/finance/receivables';
@@ -291,6 +292,64 @@ describe('Receivables API (e2e)', () => {
     });
   });
 
+  it('AUT-2660 shows the customer credit after payment and credit note as an amount, not as an open item, and leaves the status alone', async () => {
+    const creditCustomer = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Guthaben',
+        last_name: 'Zeile',
+      },
+    });
+    const invoice = await createInvoice({
+      gross: 288,
+      number: 'RE-RCV-GUTHABEN',
+      customerId: creditCustomer.id,
+    });
+    await pay(invoice.id, 250);
+    await creditNote(invoice.id, 120, CreditNoteStatus.FINALIZED);
+
+    const row = (await rows({ customerId: creditCustomer.id })).find(
+      (r) => r.invoiceNumber === 'RE-RCV-GUTHABEN',
+    );
+    expect(row).toMatchObject({
+      outstanding: '0.00',
+      overpayment: true,
+      customerCredit: '82.00',
+    });
+
+    const summary = (
+      await get('/summary', { customerId: creditCustomer.id }).expect(200)
+    ).body;
+    expect(summary).toMatchObject({
+      invoiceCount: 0,
+      totalOutstanding: '0.00',
+      totalCustomerCredit: '82.00',
+      creditInvoiceCount: 1,
+    });
+    const customers = (
+      await get('/customers', { customerId: creditCustomer.id }).expect(200)
+    ).body.data;
+    expect(customers).toEqual([]);
+
+    const creditRows = await rows({ creditOnly: true });
+    expect(creditRows.length).toBeGreaterThan(0);
+    expect(creditRows.every((r) => Number(r.customerCredit) > 0)).toBe(true);
+    expect(numbers(creditRows)).toContain('RE-RCV-GUTHABEN');
+    expect(numbers(creditRows)).not.toContain('RE-RCV-PART');
+
+    const csv = (
+      await get('/export.csv', { customerId: creditCustomer.id }).expect(200)
+    ).text;
+    expect(csv).toContain(';nein;ja;82,00');
+
+    const stored = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id, tenant_id: tenant.tenantId },
+      select: { status: true },
+    });
+    expect(stored.status).toBe('ISSUED');
+  });
+
   it('assigns buckets at the boundaries 0/1/30/31/60/61/90/91 days overdue', async () => {
     const expected: Record<number, string> = {
       0: 'NOT_DUE',
@@ -424,7 +483,10 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('customer aggregate equals the sum of its invoice rows', async () => {
-    const list = (await rows()).filter((r) => r.invoiceNumber !== 'RE-RCV-CHF');
+    // Credit rows (overpayment) are never open items, so the aggregate leaves them out.
+    const list = (await rows()).filter(
+      (r) => r.invoiceNumber !== 'RE-RCV-CHF' && !r.overpayment,
+    );
     const response = await get('/customers', { limit: 100 }).expect(200);
     const byCustomer = new Map<string, { total: number; count: number }>();
     for (const row of list) {
@@ -507,10 +569,10 @@ describe('Receivables API (e2e)', () => {
     expect(response.text.startsWith('\ufeff')).toBe(true);
     const [header, first] = response.text.slice(1).split('\r\n');
     expect(header).toBe(
-      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Bucket;Letzte Zahlung;Zahlung in Prüfung;Überzahlung',
+      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Bucket;Letzte Zahlung;Zahlung in Prüfung;Überzahlung;Guthaben',
     );
     expect(first).toMatch(
-      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;[A-Z_0-9]+;;nein;nein$/,
+      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;[A-Z_0-9]+;;nein;nein;0,00$/,
     );
   });
 
