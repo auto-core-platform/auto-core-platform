@@ -448,7 +448,18 @@
       "type": "Art",
       "typeNoDeduction": "Zieht keinen Urlaub ab."
     },
+    "dayPart": {
+      "label": "Tagesanteil",
+      "FULL": "Ganzer Tag",
+      "MORNING": "Vormittag",
+      "AFTERNOON": "Nachmittag",
+      "short": {
+        "MORNING": "Vm.",
+        "AFTERNOON": "Nm."
+      }
+    },
     "preview": {
+      "halfDay": "Halber Tag",
       "unavailable": "Vorschau nicht verfügbar",
       "noWorkdays": "Keine Arbeitstage im Zeitraum",
       "insufficient": "Nicht genug Resturlaub",

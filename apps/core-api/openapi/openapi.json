@@ -23023,6 +23023,20 @@
         "operationId": "HrController_previewLeave",
         "parameters": [
           {
+            "name": "dayPart",
+            "required": false,
+            "in": "query",
+            "description": "Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FULL",
+                "MORNING",
+                "AFTERNOON"
+              ]
+            }
+          },
+          {
             "name": "employeeId",
             "required": false,
             "in": "query",
@@ -62900,6 +62914,15 @@
             "example": 2850,
             "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
           },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "FULL, or MORNING/AFTERNOON for a half-day booking"
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -62936,6 +62959,7 @@
           "status",
           "leaveType",
           "minutesCharged",
+          "dayPart",
           "createdAt",
           "updatedAt"
         ]
@@ -63000,6 +63024,15 @@
             "example": "2026-09-05",
             "description": "End date of leave (inclusive, YYYY-MM-DD)"
           },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL."
+          },
           "note": {
             "type": "string",
             "maxLength": 500,
@@ -63025,6 +63058,15 @@
             "format": "date",
             "example": "2026-09-05",
             "description": "End date of leave (inclusive, YYYY-MM-DD)"
+          },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL."
           },
           "note": {
             "type": "string",
