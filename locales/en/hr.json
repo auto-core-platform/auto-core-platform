@@ -140,6 +140,7 @@
       "placeholder": "Select account",
       "none": "No account",
       "linked": "Linked",
+      "linkedTo": "linked to {{name}}",
       "loadFailed": "Could not load accounts.",
       "empty": "No active team members. Invite someone first.",
       "mechanicWithoutAccount": "No account: no queue, no clocking in.",

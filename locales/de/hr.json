@@ -140,6 +140,7 @@
       "placeholder": "Konto wählen",
       "none": "Kein Konto",
       "linked": "Verknüpft",
+      "linkedTo": "verknüpft mit {{name}}",
       "loadFailed": "Konten konnten nicht geladen werden.",
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
       "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",

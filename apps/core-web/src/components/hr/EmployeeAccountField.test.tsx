@@ -7,7 +7,7 @@ import type { TenantMember } from '@/api/tenant-members'
 import deHr from '../../../../../locales/de/hr.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { EmployeeAccountField, isMechanicWithoutAccount } from './EmployeeAccountField'
-import { buildMemberLabelMap, memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from './employee-account'
+import { buildLinkedAccountMap, buildMemberLabelMap, memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from './employee-account'
 
 registerGermanUiForTests()
 
@@ -36,8 +36,10 @@ vi.mock('@/components/ui/select', () => ({
   SelectTrigger: () => null,
   SelectValue: () => null,
   SelectContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  SelectItem: ({ value, children }: { value: string; children: React.ReactNode }) => (
-    <option value={value}>{children}</option>
+  SelectItem: ({ value, disabled, children }: { value: string; disabled?: boolean; children: React.ReactNode }) => (
+    <option value={value} disabled={disabled}>
+      {children}
+    </option>
   ),
 }))
 
@@ -83,10 +85,36 @@ describe('EmployeeAccountField', () => {
   it('links the chosen member by user id and offers name + email, no UUID', () => {
     const onChange = renderField()
 
-    expect(screen.getByText('Markus Huber (markus@example.com)')).toBeInTheDocument()
+    expect(screen.getByText('Markus Huber (markus@example.com) · Mechaniker')).toBeInTheDocument()
     expect(screen.queryByText('gone@example.com')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('account-native'), { target: { value: 'user-1' } })
     expect(onChange).toHaveBeenCalledWith('user-1')
+  })
+
+  it('marks accounts linked to another employee as disabled and lists them last', () => {
+    const members = [
+      member({ userId: 'taken', email: 'taken@example.com', firstName: 'Eva', lastName: 'Berger', role: 'TECH' }),
+      member({ userId: 'admin', email: 'admin@example.com', firstName: null, lastName: null, role: 'ADMIN' }),
+      member({}),
+    ]
+    renderField({ members, linked: buildLinkedAccountMap([{ id: 'e-2', name: 'Lukas Hofer', userId: 'taken' }]) })
+
+    const options = screen.getAllByRole('option').map((option) => option.textContent)
+    expect(options.slice(1)).toEqual([
+      'Markus Huber (markus@example.com) · Mechaniker',
+      'admin@example.com · Administrator',
+      'Eva Berger (taken@example.com) · Mechaniker · verknüpft mit Lukas Hofer',
+    ])
+    expect(screen.getByRole('option', { name: /taken@example.com/ })).toBeDisabled()
+    expect(screen.getByRole('option', { name: /^admin@/ })).toBeEnabled()
+  })
+
+  it('keeps the own account selectable', () => {
+    renderField({
+      employee: employee({ userId: 'user-1' }),
+      linked: buildLinkedAccountMap([{ id: 'e-1', name: 'Markus Huber', userId: 'user-1' }]),
+    })
+    expect(screen.getByRole('option', { name: /markus@example.com/ })).toBeEnabled()
   })
 
   it('removes the account via the "no account" option', () => {
