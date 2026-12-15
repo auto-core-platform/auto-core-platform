@@ -1,5 +1,5 @@
 import type { MechanicTaskDetail } from '@/api/mechanic'
-import { formatNumber, formatTimeInZone } from '@/lib/format'
+import { formatQuantityLocalized, formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 
 const MS_PER_MINUTE = 60_000
@@ -27,8 +27,8 @@ export function isLaborOverrun(actualMinutes: number, plannedHours: number): boo
   return plannedHours > 0 && actualMinutes >= Math.round(plannedHours * 60)
 }
 
-export function formatLaborHours(hours: number): string {
-  return formatNumber(hours, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+export function formatLaborHours(hours: number, language: string = 'de'): string {
+  return formatQuantityLocalized(hours, language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
 export function formatClockTime(iso: string): string {

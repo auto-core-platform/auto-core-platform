@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { MechanicTaskDetail } from '@/api/mechanic'
-import { formatQuantity } from '@/lib/format'
+import { formatQuantityLocalized } from '@/lib/format'
 
 type LaborLine = MechanicTaskDetail['lineItems'][number]
 
@@ -15,7 +15,7 @@ function manufacturerCode(lineItem: LaborLine): string | null {
 }
 
 export function LaborItemsCard({ laborItems }: { laborItems: LaborLine[] }) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   if (laborItems.length === 0) return null
 
   return (
@@ -36,7 +36,7 @@ export function LaborItemsCard({ laborItems }: { laborItems: LaborLine[] }) {
                 <span className="text-sm text-muted-foreground ml-4 shrink-0">
                   {t('mechanic.taskDetail.labor.hours', {
                     count: lineItem.qty,
-                    hours: formatQuantity(lineItem.qty),
+                    hours: formatQuantityLocalized(lineItem.qty, i18n.language),
                   })}
                 </span>
               </li>

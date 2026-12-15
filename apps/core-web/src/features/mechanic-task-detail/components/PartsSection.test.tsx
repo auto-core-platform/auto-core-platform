@@ -184,3 +184,29 @@ describe('PartsSection every part status has a label and tone (AUT-1480)', () =>
     expect(onCancelRequest).toHaveBeenCalledWith('l2')
   })
 })
+
+describe('PartsSection quantity format (AUT-2321)', () => {
+  const qtyLines = [
+    { id: 'q1', type: 'PART', description: 'Oil', qty: 4.5, partExecutionStatus: 'REQUESTED' },
+    { id: 'q2', type: 'PART', description: 'Filter', qty: 2, partExecutionStatus: 'REQUESTED' },
+    { id: 'q3', type: 'PART', description: 'Bulk', qty: 1000, partExecutionStatus: 'REQUESTED' },
+  ] as React.ComponentProps<typeof PartsSection>['partItems']
+  const renderQty = () =>
+    render(<PartsSection partItems={qtyLines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} />)
+
+  it('DE: decimal comma, no trailing zeros, thousands grouped', async () => {
+    await changeUiLanguage('de')
+    renderQty()
+    expect(screen.getByText('Menge 4,5')).toBeInTheDocument()
+    expect(screen.getByText('Menge 2')).toBeInTheDocument()
+    expect(screen.getByText('Menge 1.000')).toBeInTheDocument()
+  })
+
+  it('EN: decimal point', async () => {
+    await changeUiLanguage('en')
+    renderQty()
+    expect(screen.getByText('qty 4.5')).toBeInTheDocument()
+    expect(screen.getByText('qty 2')).toBeInTheDocument()
+    expect(screen.getByText('qty 1,000')).toBeInTheDocument()
+  })
+})

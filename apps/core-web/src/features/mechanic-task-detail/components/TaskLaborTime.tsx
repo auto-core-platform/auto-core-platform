@@ -21,7 +21,7 @@ function goToFinding() {
 }
 
 export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDone: boolean }) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   const running = task.hasOpenLaborEntry && Boolean(task.laborStartedAt)
   const [fetchedAt, setFetchedAt] = useState(() => Date.now())
   const [now, setNow] = useState(fetchedAt)
@@ -42,7 +42,7 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
   const minutes = liveLaborMinutes(task.laborMinutesTotal, running, fetchedAt, now)
   if (!running && minutes === 0) return null
 
-  const actual = formatLaborHours(minutes / 60)
+  const actual = formatLaborHours(minutes / 60, i18n.language)
   const parts = [
     running && task.laborStartedAt
       ? t('mechanic.taskDetail.header.labor.runningSince', {
@@ -52,7 +52,7 @@ export function TaskLaborTime({ task, isDone }: { task: MechanicTaskDetail; isDo
     plannedHours > 0
       ? t('mechanic.taskDetail.header.labor.totalOf', {
           actual,
-          planned: formatLaborHours(plannedHours),
+          planned: formatLaborHours(plannedHours, i18n.language),
         })
       : t('mechanic.taskDetail.header.labor.total', { actual }),
   ].filter(Boolean)
