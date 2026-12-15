@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   loanerCostNeedsReason,
+  parseEuroToCents,
   type LoanerCostBearer,
   type LoanerReturnCostForm,
 } from './loaner-return-cost'
@@ -24,6 +25,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
   const fuelInValue = Number(fuelIn)
   const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
   const needsReason = loanerCostNeedsReason(form, preview)
+  const amountInvalid = form.amount.trim() !== '' && parseEuroToCents(form.amount) == null
 
   return (
     <section className='space-y-3 rounded-md border border-border p-3' aria-label={t('loaner.cost.title')}>
@@ -82,8 +84,15 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
             inputMode='decimal'
             className='h-11'
             value={form.amount}
+            aria-invalid={amountInvalid}
+            aria-describedby={amountInvalid ? 'return-cost-amount-error' : undefined}
             onChange={(event) => onChange({ ...form, amount: event.target.value })}
           />
+          {amountInvalid ? (
+            <p id='return-cost-amount-error' role='alert' className='text-sm text-destructive'>
+              {t('loaner.toast.cost.amountInvalid')}
+            </p>
+          ) : null}
         </div>
       </div>
       {needsReason ? (

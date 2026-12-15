@@ -16,17 +16,19 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
   const canUpdate = can(useAccess(), 'loaner.vehicle.update')
   const current = vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents)
   const [value, setValue] = useState(current)
+  const [invalid, setInvalid] = useState(false)
 
-  useEffect(() => setValue(current), [current, vehicle.id])
+  useEffect(() => {
+    setValue(current)
+    setInvalid(false)
+  }, [current, vehicle.id])
 
   async function save(event: FormEvent) {
     event.preventDefault()
     const trimmed = value.trim()
     const cents = trimmed ? parseEuroToCents(trimmed) : null
-    if (trimmed && cents == null) {
-      toast.error(t('loaner.toast.rateInvalid'))
-      return
-    }
+    setInvalid(Boolean(trimmed) && cents == null)
+    if (trimmed && cents == null) return
     try {
       await update.mutateAsync({ id: vehicle.id, data: { dailyRateCents: cents } })
       toast.success(t('loaner.toast.rateSaved'))
@@ -47,8 +49,18 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
           className='h-11 w-32'
           value={value}
           placeholder={t('loaner.cost.noRate')}
-          onChange={(event) => setValue(event.target.value)}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? 'loaner-daily-rate-error' : undefined}
+          onChange={(event) => {
+            setValue(event.target.value)
+            setInvalid(false)
+          }}
         />
+        {invalid ? (
+          <p id='loaner-daily-rate-error' role='alert' className='text-sm text-destructive'>
+            {t('loaner.toast.rateInvalid')}
+          </p>
+        ) : null}
       </div>
       <Button type='submit' variant='outline' className='h-11' disabled={update.isPending || value === current}>
         {t('actions.save')}

@@ -274,8 +274,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       returnBody = body
       return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
     })
-    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117.00')
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117,00')
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
+    await page.getByLabel('Betrag (€)').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -285,6 +286,49 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const amount = page.getByLabel('Betrag (€)')
+    await amount.fill('1.2.50')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toBeVisible()
+    await page.locator('#return-cost-amount-error').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-amount-invalid-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await amount.fill('1.250')
+    await page.getByLabel('Grund').fill('Pauschale')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(125000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2352: a return km below the hand-over reading shows 15.000 at the km field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: { statusCode: 400, code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } },
+    }))
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 15.000')
+    await expect(page.getByLabel('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-km-server-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
   })
 
   test('AUT-2018: return names the next reservation and the preparation step (de, 375px)', async ({ page }, testInfo) => {
@@ -724,10 +768,22 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: mockFleet.map((vehicle) => ({ ...vehicle, dailyRateCents: 3900 })) }),
+      })
+    })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
-    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveValue('39,00')
+    await page.getByRole('textbox', { name: 'Tagessatz' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-sales-write-actions-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1652,7 +1708,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-    const toast = await expectMountedToast(page, 'mindestens 18712 sein')
+    const toast = await expectMountedToast(page, 'mindestens 18.712 sein')
     await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
     expect(problems).toEqual([])
   })
@@ -1701,8 +1757,13 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
 
-    const toast = await expectMountedToast(page, 'mindestens 18450 sein')
-    await attachToastShots(page, testInfo, toast, 'loaner-return-odometer-minimum-de')
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 18.450 sein')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-odometer-minimum-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     expect(problems).toEqual([])
   })
 

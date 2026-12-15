@@ -28,7 +28,7 @@ describe('buildLoanerVehicleEdit', () => {
 describe('loanerVehicleEditFields', () => {
   it('fills the form from the vehicle', () => {
     const vehicle = { displayName: 'Golf', dailyRateCents: 4500, insuranceNote: null, prepareAfterReturn: true } as LoanerVehicle
-    expect(loanerVehicleEditFields(vehicle)).toEqual({ name: 'Golf', rate: '45.00', insurance: '', prepare: true })
+    expect(loanerVehicleEditFields(vehicle)).toEqual({ name: 'Golf', rate: '45,00', insurance: '', prepare: true })
   })
 
   it('leaves the rate empty without a daily rate', () => {
