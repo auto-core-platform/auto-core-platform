@@ -48,6 +48,10 @@ describe.each([
     expect(response?.code).toBe('PRICE_TOO_PRECISE');
   });
 
+  it.each([1e-9, 12.000000001, 1.005])('rejects the hidden extra decimals of %s', async (value) => {
+    expect((await run(cls, { retail_price: value }))?.code).toBe('PRICE_TOO_PRECISE');
+  });
+
   it('keeps rejecting a negative price', async () => {
     expect(await run(cls, { cost_price: -1 })).not.toBeNull();
   });

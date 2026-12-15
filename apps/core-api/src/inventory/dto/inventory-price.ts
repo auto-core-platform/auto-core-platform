@@ -22,7 +22,7 @@ export function InventoryPrice(): PropertyDecorator {
           validate: (value: unknown) =>
             typeof value !== 'number' ||
             !Number.isFinite(value) ||
-            Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+            Number(value.toFixed(2)) === value,
           defaultMessage: () => '$property has too many decimal places',
         },
       },
