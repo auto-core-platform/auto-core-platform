@@ -350,6 +350,16 @@ describe('part hits', () => {
     mocks.role = 'OWNER'
   })
 
+  it('AUT-2292: appends +N for further bins after the primary bin', () => {
+    renderResults({
+      groups: [
+        { type: 'part', results: [part({ availableQuantity: 32, binLocation: 'WH-VIE-01-A01 — Regal A', binLocationMore: 1 })] },
+      ],
+    })
+
+    expect(screen.getByText('OF-1007-MAH · 32 Stk. · WH-VIE-01-A01 — Regal A +1')).toBeInTheDocument()
+  })
+
   it('shows available quantity and bin of the active site under the SKU', () => {
     renderResults({
       groups: [{ type: 'part', results: [part({ availableQuantity: 14, binLocation: 'Regal A, Fach 01' })] }],

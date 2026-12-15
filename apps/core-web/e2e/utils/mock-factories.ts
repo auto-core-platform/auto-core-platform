@@ -294,6 +294,7 @@ type MockInventoryItem = {
   price: number;
   stock_quantity: number;
   quantity_available: number;
+  unit?: string;
   warehouse_location?: string | null;
   warehouse_location_quantity?: number | null;
   warehouse_location_more?: number;
