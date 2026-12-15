@@ -198,6 +198,22 @@ describe('DataTable list mode', () => {
     expect(within(row).getByRole('button', { name: 'Quittieren' }).parentElement).toHaveClass('[&_button]:min-h-11')
   })
 
+  it('shows only the card "..." menu when the table has its own actions column', () => {
+    render(
+      <Harness
+        columns={[...baseColumns, actionsColumn]}
+        rowBehaviour={{
+          getRowContextActions: () => [{ id: 'cancel', label: 'Stornieren', onClick: vi.fn() }],
+          hasOwnActionsColumn: true,
+        }}
+      />,
+    )
+
+    const row = screen.getAllByRole('listitem')[0]
+    expect(within(row).getAllByRole('button')).toHaveLength(1)
+    expect(within(row).queryByRole('button', { name: 'Quittieren' })).not.toBeInTheDocument()
+  })
+
   it('renders a details column below the row, out of the tap target and its truncating slots', () => {
     const onRowClick = vi.fn()
     render(<Harness columns={[...baseColumns, detailsColumn]} rowBehaviour={{ onRowClick }} />)

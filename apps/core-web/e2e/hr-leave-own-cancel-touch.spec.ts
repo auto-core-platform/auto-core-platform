@@ -112,3 +112,30 @@ test('AUT-1430: WHEN the reason is left empty THEN the booking is cancelled with
   expect(errors).toEqual([])
   await testInfo.attach('hr-leave-cancel-no-reason-detail-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+test.describe('AUT-2394: phone cards', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('AUT-2394: WHEN own leave is shown on a phone THEN each card has one 44px "…" menu, status and note', async ({ page }, testInfo) => {
+    const state = { cancelled: false, cancelStatus: 200, from: '' }
+    await mockHrLeave(page, state, 'own')
+    const errors = trackErrors(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+
+    const card = myLeaveSection(page).locator('li[data-table-row]').first()
+    await expect(card).toContainText('Gebucht')
+    await expect(card).toContainText('Reise')
+    const menus = card.locator('button[aria-haspopup=menu]')
+    await expect(menus).toHaveCount(1)
+    expect((await menus.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('hr-leave-own-card-one-menu-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await menus.tap()
+    await page.getByRole('menuitem', { name: 'Stornieren' }).tap()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).tap()
+    await expect(card).toContainText('Storniert')
+    await expect(card.locator('button[aria-haspopup=menu]')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('hr-leave-own-card-cancelled-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
