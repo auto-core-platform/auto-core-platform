@@ -17,7 +17,16 @@
     "saved": "Einwilligung gespeichert",
     "failed": "Einwilligung konnte nicht gespeichert werden",
     "emptyHistory": "Noch keine Einwilligungsereignisse.",
-    "revision": "Version",
+    "legend": "Häkchen: Kontakt erlaubt. Strich: nicht erlaubt, Grund unter der Tabelle.",
+    "legendLabel": "Hinweis zur Tabelle",
+    "blockedLine": "Strich = nicht erlaubt: {{reasons}}",
+    "reasons": {
+      "MARKETING_PERMISSION_MISSING": "Keine Einwilligung",
+      "CONTACT_WITHDRAWN": "Widerrufen",
+      "PROCESSING_RESTRICTED": "Eingeschränkt",
+      "NO_CONTACT_POINT": "Kein Kontaktweg",
+      "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
+    },
     "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
     "textVersion": "Textversion",
     "textShown": "Dem Kunden gezeigter Einwilligungstext",
