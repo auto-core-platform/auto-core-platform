@@ -5,11 +5,12 @@ import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 
 const MAX_SEARCH_LENGTH = 100;
 
-/** Parts search terms are capped (AUT-2386); longer input is a 400. */
-export function assertInventorySearchLength(search: string | undefined): void {
-  if ((search ?? '').length > MAX_SEARCH_LENGTH) {
+/** Parts search terms are capped (AUT-2386); longer or repeated (array) input is a 400. */
+export function assertInventorySearchLength(search: unknown): void {
+  if (search === undefined) return;
+  if (typeof search !== 'string' || search.length > MAX_SEARCH_LENGTH) {
     throw new BadRequestException(
-      `search must be at most ${MAX_SEARCH_LENGTH} characters`,
+      `search must be a string of at most ${MAX_SEARCH_LENGTH} characters`,
     );
   }
 }

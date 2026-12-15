@@ -29,6 +29,9 @@ describe('assertInventorySearchLength', () => {
   it('accepts 100 characters and rejects 101 with a 400', () => {
     expect(() => assertInventorySearchLength('a'.repeat(100))).not.toThrow();
     expect(() => assertInventorySearchLength(undefined)).not.toThrow();
+    expect(() => assertInventorySearchLength(['a', 'b'])).toThrow(
+      BadRequestException,
+    );
     expect(() => assertInventorySearchLength('a'.repeat(101))).toThrow(
       BadRequestException,
     );
