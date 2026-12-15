@@ -66,10 +66,10 @@ for (const width of [375, 1280] as const) {
       await page.goto(`/inventory/${ITEM_ID}/ledger?sku=OF-1007-MAH`);
       await expect(page.getByText("OF-1007-MAH").first()).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Umlagern" }),
+        page.getByRole("button", { name: "Umlagern", exact: true }),
       ).toBeVisible();
       for (const name of ["Bearbeiten", "Einbuchen", "Korrigieren"]) {
-        await expect(page.getByRole("button", { name })).toHaveCount(0);
+        await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
       }
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`sales-detail-only-umlagern-de-${width}`, {
