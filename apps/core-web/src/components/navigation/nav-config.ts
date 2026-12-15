@@ -215,7 +215,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.tyreStorage',
         to: APP_ROUTE_PATHS.tyreStorage,
         icon: CircleDot,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'tyre.set.read'),
         isActive: prefixMatch('/workshop/tyre-storage'),
       },
       {
