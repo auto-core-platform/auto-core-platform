@@ -354,8 +354,31 @@ describe('EmployeeTable', () => {
     const calls = vi.mocked(triggerBlobDownload).mock.calls
     const csv = await calls[calls.length - 1][0].text()
     expect(csv).toContain(deHr.employees.columns.login)
-    expect(csv).toContain('Lukas Hofer (tablet-mechanic@auto.core.at)')
+    expect(csv).toMatch(/;tablet-mechanic@auto\.core\.at$/)
+    expect(csv).not.toContain('Lukas Hofer')
     expect(csv).not.toContain('user-uuid-1')
+  })
+
+  it('exports an empty account cell without hint text and the remaining leave as a plain number of days', async () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, userId: null, userEmail: null, userDisplayName: null, remainingLeaveMinutes: 12000, averageWorkdayMinutes: 480 }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+    renderEmployeeTable('SALES')
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+
+    const calls = vi.mocked(triggerBlobDownload).mock.calls
+    const csv = await calls[calls.length - 1][0].text()
+    const row = csv.trim().split(/\r?\n/)[1]
+    expect(row).not.toContain(deHr.employees.notLinked)
+    expect(row).not.toContain('Min.')
+    expect(row).not.toContain('Tage')
+    expect(row.split(';')).toContain('25')
+    expect(row.endsWith(';')).toBe(true)
   })
 
   it('finds an employee by account e-mail but not by the UUID', () => {
