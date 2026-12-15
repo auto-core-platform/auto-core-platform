@@ -6,7 +6,10 @@ import type { IntakeCreateError } from './intake-create-error'
 export function useIntakeCreateError() {
   const [createError, setCreateError] = useState<IntakeCreateError | null>(null)
   useEffect(() => {
-    if (createError?.fuelLevel) document.getElementById('order-intake-fuel')?.focus()
+    if (!createError?.fuelLevel) return
+    document.getElementById('order-intake-fuel')?.focus({ preventScroll: true })
+    // The reason sits under the field: centre it, so it is not hidden behind the sticky footer on a phone.
+    document.getElementById('order-intake-fuel-error')?.scrollIntoView?.({ block: 'center' })
   }, [createError])
   return {
     createError,

@@ -22,11 +22,13 @@ type Answer = (route: Route) => Promise<void>
 async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = []) {
   const posts: string[] = []
   await mockJson(page, '/api/me/sites', [])
-  await mockJson(page, '/api/workshop/orders/capped-count', { count: 0, isCapped: false })
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [VEHICLE], customers: [] } })
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
   await mockEmptyLastOdometer(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
+    route.fulfill({ json: { count: posts.length > 0 ? listed.length : 0, isCapped: false } }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     if (route.request().method() !== 'POST') {
       return route.fulfill({ json: createMockListResponse(posts.length > 0 && listed.length > 0 ? listed : []) })
@@ -55,7 +57,7 @@ for (const viewport of VIEWPORTS) {
       const { dialog, posts } = await openCreateDialog(page, reject(400, { message: ['fuelLevel must not be greater than 100'], error: 'Bad Request' }))
       await dialog.getByRole('button', { name: oi.createOrder }).click()
 
-      await expect(dialog.getByText(oi.errors.fuelLevel)).toBeVisible()
+      await expect(dialog.getByText(oi.errors.fuelLevel)).toBeInViewport()
       await expect(dialog.getByLabel(oi.fuelPlaceholder)).toBeFocused()
       await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
       await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('12000')
