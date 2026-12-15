@@ -117,6 +117,35 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     })
   })
 
+  test('WHEN the end is typed before the start THEN no request and no toast appear, and the corrected period is saved', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { patches, errors } = await mockDraftApi(page, 'de')
+    await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+
+    const from = page.getByLabel(deSales.invoices.draft.supplyDate, { exact: true })
+    const to = page.getByLabel(deSales.invoices.draft.supplyDateTo, { exact: true })
+    await from.click()
+    await from.press('ControlOrMeta+a')
+    await from.pressSequentially('03.11.2026')
+    await to.click()
+    await to.pressSequentially('01.11.2026')
+
+    await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.supplyRangeInvalid })).toBeVisible()
+    await page.waitForTimeout(2000)
+    expect(patches.filter((patch) => patch.supplyDateTo === '2026-11-01')).toEqual([])
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-draft-supply-range-typed-no-toast-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await to.press('ControlOrMeta+a')
+    await to.pressSequentially('07.11.2026')
+    await expect.poll(() => patches.at(-1)).toMatchObject({ supplyDateFrom: '2026-11-03', supplyDateTo: '2026-11-07' })
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  })
+
   for (const [locale, width] of [['de', 375]] as const) {
     test(`WHEN a finalized invoice has a supply period THEN the detail shows it (${locale}, ${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })

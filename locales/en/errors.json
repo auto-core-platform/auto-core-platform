@@ -448,6 +448,8 @@
     "INVOICE_PREFIX_INVALID": "The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.",
     "INVOICE_PREFIX_IN_USE": "Another legal entity already uses this prefix. Choose a different one.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "The source changed while posting. Reload and try again.",
+    "INVOICE_SUPPLY_DATE_INVALID": "Supply date is not a valid date.",
+    "INVOICE_SUPPLY_PERIOD_INVALID": "Supply period end must not be before its start.",
     "INVOICE_TOTAL_NEGATIVE": "An invoice total cannot be negative. Use a credit note for corrections.",
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Workshop invoice drafts are changed in the workshop invoice flow.",
     "LABOR_CATEGORY_UNKNOWN": "The labor category was not found. Check the category; the row is imported without it.",

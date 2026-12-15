@@ -1873,6 +1873,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_SUPPLY_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_SUPPLY_PERIOD_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_TOTAL_NEGATIVE": {
       "public": true,
       "params": []

@@ -10,13 +10,21 @@ type SupplyDateStored = {
   supply_date_to: Date | null;
 };
 
+export const INVOICE_SUPPLY_ERROR_CODES = {
+  DATE_INVALID: 'INVOICE_SUPPLY_DATE_INVALID',
+  PERIOD_INVALID: 'INVOICE_SUPPLY_PERIOD_INVALID',
+} as const;
+
 function parseSupplyDate(value: string): Date {
   const parsed = new Date(`${value}T00:00:00.000Z`);
   if (
     Number.isNaN(parsed.getTime()) ||
     parsed.toISOString().slice(0, 10) !== value
   ) {
-    throw new BadRequestException('Supply date is not a valid calendar date');
+    throw new BadRequestException({
+      code: INVOICE_SUPPLY_ERROR_CODES.DATE_INVALID,
+      message: 'Supply date is not a valid calendar date',
+    });
   }
   return parsed;
 }
@@ -43,12 +51,16 @@ export function resolveSupplyDatesUpdate(
   const from = pick(input.supplyDateFrom, existing.supply_date_from);
   const to = pick(input.supplyDateTo, existing.supply_date_to);
   if (to && !from) {
-    throw new BadRequestException('Supply period end requires a supply date');
+    throw new BadRequestException({
+      code: INVOICE_SUPPLY_ERROR_CODES.PERIOD_INVALID,
+      message: 'Supply period end requires a supply date',
+    });
   }
   if (from && to && to.getTime() < from.getTime()) {
-    throw new BadRequestException(
-      'Supply period end must not be before its start',
-    );
+    throw new BadRequestException({
+      code: INVOICE_SUPPLY_ERROR_CODES.PERIOD_INVALID,
+      message: 'Supply period end must not be before its start',
+    });
   }
   return { supply_date_from: from, supply_date_to: to };
 }

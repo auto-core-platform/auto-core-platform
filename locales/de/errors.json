@@ -448,6 +448,8 @@
     "INVOICE_PREFIX_INVALID": "Das Präfix darf nicht leer sein, höchstens 20 Zeichen haben und nur Buchstaben, Ziffern, - _ / . und {YYYY} enthalten.",
     "INVOICE_PREFIX_IN_USE": "Dieses Präfix nutzt bereits ein anderer Rechtsträger. Bitte ein anderes wählen.",
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Die Eigentümerschaft der Rechnungsquelle hat sich während der Buchung geändert.",
+    "INVOICE_SUPPLY_DATE_INVALID": "Leistungsdatum ist kein gültiges Datum.",
+    "INVOICE_SUPPLY_PERIOD_INVALID": "Leistungsende liegt vor dem Beginn.",
     "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
     "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",

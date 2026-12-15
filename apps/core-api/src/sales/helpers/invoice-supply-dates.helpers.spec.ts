@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { resolveSupplyDatesUpdate } from './invoice-supply-dates.helpers.js';
 
 const stored = {
@@ -45,18 +44,36 @@ describe('resolveSupplyDatesUpdate', () => {
         { supplyDateFrom: '2026-11-10', supplyDateTo: '2026-11-09' },
         empty,
       ),
-    ).toThrow(BadRequestException);
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'INVOICE_SUPPLY_PERIOD_INVALID',
+        }),
+      }),
+    );
   });
 
   it('rejects an end without a start', () => {
     expect(() =>
       resolveSupplyDatesUpdate({ supplyDateTo: '2026-11-09' }, empty),
-    ).toThrow(BadRequestException);
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'INVOICE_SUPPLY_PERIOD_INVALID',
+        }),
+      }),
+    );
   });
 
   it('rejects an impossible calendar date', () => {
     expect(() =>
       resolveSupplyDatesUpdate({ supplyDateFrom: '2026-02-30' }, empty),
-    ).toThrow(BadRequestException);
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'INVOICE_SUPPLY_DATE_INVALID',
+        }),
+      }),
+    );
   });
 });

@@ -801,6 +801,8 @@
   "LEAVE_BEFORE_HIRE_DATE": "Urlaub kann nicht vor dem Eintrittsdatum ({{hiredOn}}) beginnen.",
   "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
   "LEAVE_NO_WORK_SCHEDULE": "Kein Arbeitszeitmodell am {{date}} – Modell oder Eintrittsdatum ergänzen.",
+  "INVOICE_SUPPLY_DATE_INVALID": "Leistungsdatum ist kein gültiges Datum.",
+  "INVOICE_SUPPLY_PERIOD_INVALID": "Leistungsende liegt vor dem Beginn.",
   "LEAVE_CANCELLED_NOT_EDITABLE": "Stornierter Urlaub kann nicht bearbeitet werden.",
   "LEAVE_START_IN_PAST": "Beginn frühestens heute.",
   "SITE_CODE_TAKEN": "Dieser Standortcode ist bereits vergeben.",
