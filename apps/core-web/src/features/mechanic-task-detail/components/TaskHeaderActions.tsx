@@ -20,9 +20,12 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
     pausePending,
     completePending,
     completeBlocked,
+    completeBlockedStaged,
   } = state
   const { onStart, onOpenPause, onComplete } = handlers
-  const completeReason = completeBlocked ? t('mechanic.taskDetail.header.completeBlocked') : null
+  const completeReason = completeBlocked
+    ? t(completeBlockedStaged ? 'mechanic.taskDetail.header.completeBlockedStaged' : 'mechanic.taskDetail.header.completeBlocked')
+    : null
 
   return (
     <div className="flex shrink-0 items-center gap-4 flex-wrap justify-start sm:justify-end sm:flex-nowrap">

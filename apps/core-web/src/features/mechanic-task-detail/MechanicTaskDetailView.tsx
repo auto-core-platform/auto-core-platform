@@ -27,7 +27,7 @@ import { ClockInStartDialog } from "./components/ClockInStartDialog";
 import { useTaskLifecycle } from "./hooks/useTaskLifecycle";
 import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
-import { buildTaskHeaderActionState, getTaskCapabilities } from "./task-capabilities";
+import { buildTaskHeaderActionState, hasStagedBlocker, getTaskCapabilities } from "./task-capabilities";
 import { MechanicTaskInspectionChecklist } from "./components/MechanicTaskInspectionChecklist";
 
 type MechanicTaskDetailViewProps = {
@@ -100,7 +100,7 @@ export function MechanicTaskDetailView({
         task={task}
         isDone={capabilities.isDone}
         onBack={() => navigate("/mechanic/queue")}
-        actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts)}
+        actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts, hasStagedBlocker(task.lineItems))}
         actionHandlers={{
           onStart: () => void lifecycle.handleStart(),
           onOpenPause: () => lifecycle.setPauseDialogOpen(true),

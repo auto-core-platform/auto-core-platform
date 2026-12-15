@@ -90,7 +90,7 @@ export class MechanicPartHandoverService {
       });
       const lineItemIds = [
         ...new Set(staged.map((row) => row.workshop_task_line_item_id)),
-      ].filter((id): id is string => id !== null);
+      ];
       if (lineItemIds.length === 0) {
         throw new UnprocessableEntityException(
           'No staged parts to receive for this task.',

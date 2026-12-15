@@ -74,7 +74,7 @@ describe('PartsSection status', () => {
     it('two or more staged lines: one 44px button books all in one tap', () => {
       const onReceiveAll = vi.fn()
       renderStaged(['a', 'b', 'c'], onReceiveAll)
-      const button = screen.getByRole('button', { name: 'Receive all staged parts' })
+      const button = screen.getByRole('button', { name: /^Receive all parts/ })
       expect(button).toHaveTextContent('Receive all parts (3)')
       expect(button.className).toContain('min-h-11')
       fireEvent.click(button)
@@ -83,12 +83,12 @@ describe('PartsSection status', () => {
 
     it('a single staged line keeps only the per-line button', () => {
       renderStaged(['a'])
-      expect(screen.queryByRole('button', { name: 'Receive all staged parts' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Receive all parts/ })).not.toBeInTheDocument()
     })
 
     it('is disabled while the request runs', () => {
       renderStaged(['a', 'b'], vi.fn(), true)
-      expect(screen.getByRole('button', { name: 'Receive all staged parts' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Receive all parts/ })).toBeDisabled()
       expect(screen.getByRole('button', { name: 'Parts received: Part a' })).toBeDisabled()
     })
   })

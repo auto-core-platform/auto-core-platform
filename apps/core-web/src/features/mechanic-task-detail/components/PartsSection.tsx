@@ -175,7 +175,6 @@ function ReceiveAllButton({
       <Button
         className="min-h-11 w-full sm:w-auto"
         disabled={disabled}
-        aria-label={t("mechanic.taskDetail.parts.receiveAllAria")}
         onClick={onReceiveAll}
       >
         {t("mechanic.taskDetail.parts.receiveAll", { count })}

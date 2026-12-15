@@ -76,7 +76,7 @@ const issued = (line: ReturnType<typeof stagedLine>) => ({ ...line, partExecutio
 const lines = [stagedLine('line-1', 'OF-1007-MAH'), stagedLine('line-2', 'WB-1016-AUD'), stagedLine('line-3', 'WB-1022-MAN')]
 
 const completeButton = (page: Page) => page.getByRole('button', { name: taskDetailText.header.complete, exact: true })
-const receiveAllButton = (page: Page) => page.getByRole('button', { name: taskDetailText.parts.receiveAllAria })
+const receiveAllButton = (page: Page) => page.getByRole('button', { name: /^Alle Teile erhalten/ })
 
 for (const viewport of [
   { name: '375', width: 375, height: 812 },
@@ -99,7 +99,7 @@ for (const viewport of [
 
       // Blocked: the reason is visible without hover and names the mechanic's own action.
       await expect(completeButton(page)).toBeDisabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveText(taskDetailText.header.completeBlocked)
+      await expect(page.getByTestId('disabled-reason')).toHaveText(taskDetailText.header.completeBlockedStaged)
       await expect(page.getByTestId('disabled-reason')).toContainText('Teile erhalten')
       await expect(completeButton(page)).not.toHaveAttribute('title')
       const button = receiveAllButton(page)

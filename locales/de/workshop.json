@@ -373,7 +373,8 @@
         "resume": "Fortsetzen",
         "pause": "Pausieren",
         "complete": "Abschließen",
-        "completeBlocked": "Erst „Teile erhalten“ tippen"
+        "completeBlocked": "Erst Teile ausgeben lassen",
+        "completeBlockedStaged": "Erst „Teile erhalten“ tippen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -397,7 +398,6 @@
         "receive": "Teile erhalten",
         "receiveAria": "Teile erhalten: {{description}}",
         "receiveAll": "Alle Teile erhalten ({{count}})",
-        "receiveAllAria": "Alle bereitgelegten Teile erhalten",
         "receiveAllToast": {
           "success": "Alle Teile als ausgegeben gebucht."
         },
