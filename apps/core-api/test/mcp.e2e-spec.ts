@@ -2929,7 +2929,7 @@ describe('MCP server (e2e)', () => {
           );
           expect(result).toMatchObject({
             isError: true,
-            content: [{ text: 'Missing permission for this MCP tool.' }],
+            content: [{ text: 'Access denied.' }],
           });
         }
       });

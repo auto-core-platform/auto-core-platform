@@ -31,6 +31,19 @@ describe('api-error decoder', () => {
   })
 
   it.each([
+    ['MECHANIC_ROUTE_FORBIDDEN', 403, 'Dieser Bereich ist im Werkstattmodus nicht verfügbar.', 'This area is not available in workshop mode.'],
+    ['DEMO_ACTION_FORBIDDEN', 403, 'Diese Aktion ist im Demo-Zugang nicht verfügbar.', 'This action is not available in the demo account.'],
+    ['FORBIDDEN_PERMISSION', 403, 'Dafür fehlt Ihnen die Berechtigung.', 'You do not have permission for this.'],
+    ['CUSTOMER_NOT_FOUND', 404, 'Kunde nicht gefunden.', 'Customer not found.'],
+    ['BAY_NOT_FOUND', 404, 'Bühne nicht gefunden.', 'Bay not found.'],
+  ])('shows DE and EN text for %s instead of the backend message', async (code, status, de, en) => {
+    const error = { response: { status, data: { code, message: 'Access denied.' } } }
+    expect(translateApiError(error)).toBe(de)
+    await changeUiLanguage('en')
+    expect(translateApiError(error)).toBe(en)
+  })
+
+  it.each([
     [409, 'LOANER_BOOKING_OVERLAP', { bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' }, 'Der Wagen ist von 07.12.2026 08:30 bis 07.12.2026 19:00 bereits gebucht.'],
     [400, 'LOANER_ODOMETER_IN_INVALID', { minOdometer: '18450' }, 'Der Kilometerstand muss mindestens 18.450 sein (Stand bei Übergabe).'],
     [409, 'LOANER_VEHICLE_ON_LOAN', {}, 'Der Wagen ist noch auf einer anderen Buchung verliehen.'],

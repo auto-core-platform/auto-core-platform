@@ -188,6 +188,10 @@
       "public": true,
       "params": []
     },
+    "BAY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -1138,6 +1142,10 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FORBIDDEN_PERMISSION": {
       "public": true,
       "params": []
     },

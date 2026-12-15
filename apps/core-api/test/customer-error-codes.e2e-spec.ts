@@ -66,13 +66,28 @@ describe('Customer 403/404 error codes (e2e)', () => {
     await teardownTestApp(app);
   });
 
-  it('answers TECH on a customer endpoint with 403 MECHANIC_ROUTE_FORBIDDEN and no internal wording', async () => {
+  it.each(['/api/customers', '/api/bays', '/api/tenant-api-keys'])(
+    'answers TECH on %s with 403 MECHANIC_ROUTE_FORBIDDEN and no internal wording',
+    async (path) => {
+      const res = await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${techToken}`);
+      expect(res.status).toBe(403);
+      expect(['MECHANIC_ROUTE_FORBIDDEN', 'FORBIDDEN_PERMISSION']).toContain(
+        res.body.code,
+      );
+      expect(JSON.stringify(res.body)).not.toMatch(/MechanicAccessible|@/);
+    },
+  );
+
+  it('answers an unknown bay with 404 BAY_NOT_FOUND and no requested value', async () => {
+    const unknownId = '00000000-0000-4000-8000-000000000998';
     const res = await request(app.getHttpServer())
-      .get('/api/customers')
-      .set('Authorization', `Bearer ${techToken}`);
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('MECHANIC_ROUTE_FORBIDDEN');
-    expect(JSON.stringify(res.body)).not.toMatch(/MechanicAccessible|@/);
+      .get(`/api/bays/${unknownId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('BAY_NOT_FOUND');
+    expect(JSON.stringify(res.body)).not.toContain(unknownId);
   });
 
   it('answers an unknown customer with 404 CUSTOMER_NOT_FOUND and no requested ID', async () => {

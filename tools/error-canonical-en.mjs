@@ -1,5 +1,10 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  MECHANIC_ROUTE_FORBIDDEN: "This area is not available in workshop mode.",
+  DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
+  FORBIDDEN_PERMISSION: "You do not have permission for this.",
+  CUSTOMER_NOT_FOUND: "Customer not found.",
+  BAY_NOT_FOUND: "Bay not found.",
   ONLINE_BOOKING_REQUEST_ACCEPTED: "Already accepted by a colleague ({{orderNumber}}).",
   ONLINE_BOOKING_REQUEST_EXPIRED: "The reservation for this request has expired.",
   PURCHASE_INVOICE_CANCEL_REASON_REQUIRED: "Please enter a reason for the cancellation.",
