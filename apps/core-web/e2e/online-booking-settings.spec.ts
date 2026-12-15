@@ -205,15 +205,19 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await page.getByRole('button', { name: 'Ausschalten', exact: true }).click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
+      await expect(page.getByText('Online-Buchung ausgeschaltet.', { exact: true })).toBeVisible()
+      await expect(page.getByText('Online-Buchung eingeschaltet.')).toHaveCount(0)
       await attach(page, testInfo, `online-booking-toggled-off-de-${width}`)
     }
   })
 
-  for (const [lang, width, title, confirm, cancel] of [
-    ['de', 375, 'Online-Buchung ausschalten?', 'Ausschalten und absagen', 'Abbrechen'],
+  for (const [lang, width, title, confirm, cancel, toastText] of [
+    ['de', 375, 'Online-Buchung ausschalten?', 'Ausschalten und absagen', 'Abbrechen', 'Online-Buchung ausgeschaltet. 2 Anfragen abgesagt.'],
+    ['en', 375, 'Turn off online booking?', 'Turn off and cancel', 'Cancel', 'Online booking turned off. 2 requests cancelled.'],
   ] as const) {
     test(`AUT-1877: WHEN online booking is switched off with open requests THEN the count is asked first (${lang})`, async ({ page }, testInfo) => {
       await setFlags(page, { enabled: true })
+      if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
       await mockSettingsBootstrap(page)
       await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount: 2 })
       const errors = watchBrowserErrors(page)
@@ -234,11 +238,16 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await toggle.click()
       const confirmButton = dialog.getByRole('button', { name: confirm })
       if (width === 375) await expectTapTarget(confirmButton)
+      const typeRequestsAfterConfirm: string[] = []
+      page.on('request', (request) => {
+        if (request.url().includes('/api/online-booking/appointment-types')) typeRequestsAfterConfirm.push(request.url())
+      })
       await confirmButton.click()
       await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
       await expect(toggle).not.toBeChecked()
-      await expect(page.getByText('Online-Buchung ausgeschaltet. 2 Anfragen abgesagt.')).toBeVisible()
+      await expect(page.getByText(toastText)).toBeVisible()
       await page.waitForLoadState('networkidle')
+      expect(typeRequestsAfterConfirm).toEqual([])
       expect(errors).toEqual([])
       await attach(page, testInfo, `online-booking-disabled-after-confirm-${lang}-${width}`)
     })

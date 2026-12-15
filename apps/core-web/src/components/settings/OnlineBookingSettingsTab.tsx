@@ -303,13 +303,13 @@ export function OnlineBookingSettingsTab() {
     try {
       const cancelled = enabled ? 0 : (settings?.openRequestCount ?? 0)
       await updateMutation.mutateAsync({ enabled })
-      toast.success(
-        enabled
-          ? t('settings:onlineBooking.turnedOn')
-          : cancelled > 0
-            ? t('settings:onlineBooking.turnedOffCancelled', { count: cancelled })
-            : t('settings:onlineBooking.turnedOff'),
-      )
+      const message = enabled
+        ? t('settings:onlineBooking.turnedOn')
+        : cancelled > 0
+          ? t('settings:onlineBooking.turnedOffCancelled', { count: cancelled })
+          : t('settings:onlineBooking.turnedOff')
+      // One id: the latest result replaces the previous toast instead of stacking behind it.
+      toast.success(message, { id: 'online-booking-enabled' })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
     }
