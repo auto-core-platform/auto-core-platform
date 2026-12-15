@@ -39,10 +39,19 @@ describe('summarizePriceDeviations', () => {
   it('counts only more expensive lines and sums quantity x delta', () => {
     expect(
       summarizePriceDeviations([line(18.5, 17, 4), line(11, 10, 3), line(9, 10), line(5, 5)]),
-    ).toEqual({ count: 2, total: 9 })
+    ).toEqual({ count: 2, total: 9, cheaperCount: 1, cheaperTotal: -1 })
+  })
+
+  it('sums cheaper lines separately as a negative total', () => {
+    expect(summarizePriceDeviations([line(16, 17, 4), line(9, 10, 2)])).toEqual({
+      count: 0,
+      total: 0,
+      cheaperCount: 2,
+      cheaperTotal: -6,
+    })
   })
 
   it('is empty without deviations', () => {
-    expect(summarizePriceDeviations([line(5, 5)])).toEqual({ count: 0, total: 0 })
+    expect(summarizePriceDeviations([line(5, 5)])).toEqual({ count: 0, total: 0, cheaperCount: 0, cheaperTotal: 0 })
   })
 })

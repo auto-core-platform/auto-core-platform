@@ -669,6 +669,8 @@
       "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
       "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
       "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
+      "postPriceCheaperSummary_one": "{{count}} Position günstiger, {{total}}",
+      "postPriceCheaperSummary_other": "{{count}} Positionen günstiger, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
