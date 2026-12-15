@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import type { LocationType, StorageLocation, useCreateLocation } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parentRequired, selectableParents } from '@/lib/location-parent-rules'
-import { buildLocationSeries, MAX_LOCATION_SERIES } from '@/lib/location-series'
+import { buildLocationSeries, locationSeriesPreview, MAX_LOCATION_SERIES } from '@/lib/location-series'
 import type { SeriesRange } from './location-series-fields'
 import { locationFieldErrorsFromApi, type LocationFieldErrors, type LocationTextField } from './location-text-field'
 
@@ -25,12 +25,13 @@ interface Options {
     tree: StorageLocation[] | undefined
     createMutation: ReturnType<typeof useCreateLocation>
     refetch: () => unknown
+    initialType?: LocationType
 }
 
 /** Form state and submit handlers for creating one storage location or a numbered series of staging totes. */
-export function useLocationCreateForm({ tree, createMutation, refetch }: Options) {
+export function useLocationCreateForm({ tree, createMutation, refetch, initialType }: Options) {
     const { t } = useTranslation('settings')
-    const [newItem, setNewItem] = React.useState(EMPTY_ITEM)
+    const [newItem, setNewItem] = React.useState({ ...EMPTY_ITEM, type: initialType ?? EMPTY_ITEM.type })
     const [seriesEnabled, setSeriesEnabled] = React.useState(false)
     const [seriesRange, setSeriesRange] = React.useState(DEFAULT_RANGE)
     const [fieldErrors, setFieldErrors] = React.useState<LocationFieldErrors>({})
@@ -57,12 +58,19 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
         }))
 
     const resetForm = () => {
-        setNewItem(EMPTY_ITEM)
+        setNewItem(prev => ({ ...EMPTY_ITEM, type: prev.type, parentId: prev.type === 'staging_tote' ? prev.parentId : '' }))
         setFieldErrors({})
         setSeriesEnabled(false)
         setSeriesRange(DEFAULT_RANGE)
         refetch()
     }
+
+    const seriesPreview = locationSeriesPreview({
+        name: newItem.name,
+        code: newItem.code,
+        from: toNumber(seriesRange.from),
+        to: toNumber(seriesRange.to),
+    })
 
     const createSeries = async () => {
         const series = buildLocationSeries({
@@ -119,6 +127,7 @@ export function useLocationCreateForm({ tree, createMutation, refetch }: Options
         seriesEnabled,
         setSeriesEnabled,
         seriesRange,
+        seriesPreview,
         setSeriesRange,
         flatLocations,
         changeType,

@@ -8,7 +8,7 @@ import { toteSlipHref, toteSlipToastOptions } from '@/features/workshop/tote-sli
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
@@ -252,6 +252,8 @@ function PickScanField({
 function ToteEmptyState() {
   const { t } = useTranslation('workshop')
   const canCreateTote = can(useAccess(), 'stock.location.manage')
+  const here = useLocation()
+  const returnTo = encodeURIComponent(`${here.pathname}${here.search}`)
   return (
     <div className='space-y-1 px-3 py-2 text-left text-sm'>
       <p>{t('pick.drawer.noTote')}</p>
@@ -259,7 +261,7 @@ function ToteEmptyState() {
         <>
           <p className='text-muted-foreground'>{t('pick.drawer.noToteHint')}</p>
           <Link
-            to='/settings/locations'
+            to={`/settings/locations?type=staging_tote&returnTo=${returnTo}`}
             className='inline-flex min-h-11 items-center font-medium underline underline-offset-4'
           >
             {t('pick.drawer.createTote')}

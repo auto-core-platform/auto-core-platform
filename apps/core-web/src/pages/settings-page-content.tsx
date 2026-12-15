@@ -127,6 +127,11 @@ function LocationRowActions({ location, onDelete, onEdit }: { location: StorageL
     )
 }
 
+/** Only same-app paths are accepted as return target (no protocol-relative or absolute URLs). */
+function safeReturnPath(value: string | null): string | undefined {
+    return value && value.startsWith('/') && !value.startsWith('//') ? value : undefined
+}
+
 // ─── Storage Locations Tab Content ─────────────────────────────────────────
 function StorageLocationsTab() {
     const { t } = useTranslation(['settings', 'common'])
@@ -135,6 +140,9 @@ function StorageLocationsTab() {
     const [editing, setEditing] = React.useState<StorageLocation | null>(null)
     const deleteMutation = useDeleteLocation()
     const canManage = can(useAccess(), 'stock.location.manage')
+    const [searchParams] = useSearchParams()
+    const initialType = searchParams.get('type') === 'staging_tote' ? 'staging_tote' : undefined
+    const returnTo = safeReturnPath(searchParams.get('returnTo'))
 
     const handleDelete = async (id: string) => {
         try {
@@ -172,7 +180,7 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} /> : null}
+            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} initialType={initialType} returnTo={returnTo} /> : null}
             {canManage ? <LocationEditDialog location={editing} tree={tree ?? []} onClose={() => setEditing(null)} /> : null}
         </div>
     )
