@@ -15,6 +15,7 @@ function Harness({ onExpand }: { onExpand: (id: string) => void }) {
   return (
     <div>
       <div data-testid="search">{location.search}</div>
+      <div data-testid="hash">{location.hash}</div>
       {expanded ? (
         <div data-workshop-task-editor={expanded}>
           <input aria-label="Position suchen" />
@@ -42,6 +43,21 @@ describe('useFocusTaskPositionSearch (AUT-1918)', () => {
     expect(onExpand).toHaveBeenCalledWith('t1')
     expect(document.activeElement).toBe(screen.getByLabelText('Position suchen'))
     expect(screen.getByTestId('search').textContent).toBe('')
+  })
+
+  it('keeps the estimate anchor when it drops the param', async () => {
+    render(
+      <MemoryRouter initialEntries={['/workshop/orders/o1?focusTask=t1#estimate-version-1']}>
+        <Harness onExpand={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120))
+    })
+
+    expect(screen.getByTestId('search').textContent).toBe('')
+    expect(screen.getByTestId('hash').textContent).toBe('#estimate-version-1')
   })
 
   it('does nothing without the param', () => {
