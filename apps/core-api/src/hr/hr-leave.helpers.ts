@@ -61,6 +61,8 @@ export const LEAVE_ERROR_CODES = {
   BEFORE_HIRE_DATE: 'LEAVE_BEFORE_HIRE_DATE',
   NOT_PENDING: 'LEAVE_NOT_PENDING',
   REJECT_REASON_REQUIRED: 'LEAVE_REJECT_REASON_REQUIRED',
+  NO_WORK_SCHEDULE: 'LEAVE_NO_WORK_SCHEDULE',
+  CANCELLED_NOT_EDITABLE: 'LEAVE_CANCELLED_NOT_EDITABLE',
 } as const;
 
 export function validateDateRange(
@@ -124,10 +126,13 @@ export function validateLeaveTransition(
   currentStatus: LeaveRequestStatus,
   action: 'update' | 'cancel' = 'update',
 ): void {
-  if (
-    (currentStatus === 'CANCELLED' || currentStatus === 'REJECTED') &&
-    action === 'update'
-  ) {
+  if (currentStatus === 'CANCELLED' && action === 'update') {
+    throw new BadRequestException({
+      code: LEAVE_ERROR_CODES.CANCELLED_NOT_EDITABLE,
+      message: 'Cannot edit a cancelled leave request',
+    });
+  }
+  if (currentStatus === 'REJECTED' && action === 'update') {
     throw new BadRequestException('Cannot edit a closed leave request');
   }
 }

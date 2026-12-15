@@ -20,6 +20,10 @@ export const CANONICAL_EN_MESSAGES = {
     "Leave cannot start before the hire date ({{hiredOn}}).",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  LEAVE_NO_WORK_SCHEDULE:
+    "No work schedule for {{date}}. Add one or set the hire date.",
+  LEAVE_CANCELLED_NOT_EDITABLE:
+    "Cancelled leave cannot be edited.",
   LEAVE_START_IN_PAST:
     "Start today or later.",
   SCHEDULE_START_IN_PAST:
