@@ -4,7 +4,6 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
-import { expectNoPageScroll } from './utils/phone-layout'
 
 /**
  * AUT-1747: a VIN that already exists names the vehicle and links it, on create and on the inline edit.
