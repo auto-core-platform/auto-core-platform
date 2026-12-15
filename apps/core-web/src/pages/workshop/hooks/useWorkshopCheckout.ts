@@ -98,6 +98,7 @@ export function useWorkshopCheckout({
     setIsCheckoutOpen,
     setIsIssueConfirmOpen: issueConfirm.setIsOpen,
     setIsIssueConfirming: issueConfirm.setIsConfirming,
+    setIssueMissingFields: issueConfirm.setMissingFields,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     orderId: order?.id,
@@ -186,6 +187,7 @@ export function useWorkshopCheckout({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,
       issuePending: issueInvoice.isPending,
+      missingFields: issueConfirm.missingFields,
       invoice: fetchedInvoice,
       totals: resolveIssueDialogTotals(fetchedInvoice, {
         discount: checkoutDiscountTotal,

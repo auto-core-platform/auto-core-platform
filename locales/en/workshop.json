@@ -3180,7 +3180,10 @@
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
-    "recipient": "Recipient"
+    "recipient": "Recipient",
+    "customerIncomplete": "Customer data incomplete: {{fields}}",
+    "addAddress": "Add address",
+    "openCustomer": "Open customer"
   },
   "dashboard": {
     "addWidget": "Add widget",

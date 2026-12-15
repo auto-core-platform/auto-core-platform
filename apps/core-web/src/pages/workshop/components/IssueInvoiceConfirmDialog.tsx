@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,6 +13,11 @@ import {
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/utils'
 import type { Invoice } from '@/api/types'
+import {
+  isAddressField,
+  missingCustomerFieldLabels,
+  type MissingCustomerField,
+} from '@/lib/customer-identity-error'
 
 export interface IssueInvoiceTotals {
   discount: number
@@ -25,6 +31,8 @@ interface IssueInvoiceConfirmDialogProps {
   invoice: Invoice | null | undefined
   totals: IssueInvoiceTotals
   isIssuing: boolean
+  /** Customer fields the server named as missing after a failed issue (422 CUSTOMER_IDENTITY_INCOMPLETE). */
+  missingFields?: MissingCustomerField[]
   onCancel: () => void
   onConfirm: () => void
 }
@@ -50,10 +58,12 @@ export function IssueInvoiceConfirmDialog({
   invoice,
   totals,
   isIssuing,
+  missingFields = [],
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
-  const { t } = useTranslation(['workshop', 'common'])
+  const { t } = useTranslation(['workshop', 'common', 'customers'])
+  const customerId = invoice?.customer?.id
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isIssuing && onCancel()}>
       <AlertDialogContent>
@@ -70,6 +80,29 @@ export function IssueInvoiceConfirmDialog({
           <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
           <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
+        {missingFields.length > 0 && (
+          <div
+            role='alert'
+            data-testid='issue-confirm-customer-incomplete'
+            className='space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm'
+          >
+            <p>
+              {t('workshop:issueConfirm.customerIncomplete', {
+                fields: missingCustomerFieldLabels(missingFields, (key) => t(key)),
+              })}
+            </p>
+            {customerId && (
+              <Link
+                to={`/customers/${encodeURIComponent(customerId)}`}
+                className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
+              >
+                {missingFields.some(isAddressField)
+                  ? t('workshop:issueConfirm.addAddress')
+                  : t('workshop:issueConfirm.openCustomer')}
+              </Link>
+            )}
+          </div>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
             {t('common:actions.cancel')}

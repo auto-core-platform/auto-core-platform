@@ -1053,6 +1053,20 @@ function sanitizeClientSafeFieldIssues(
   return issues.length > 0 ? issues : undefined;
 }
 
+const STABLE_FIELD_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+/** Stable snake_case field keys only (e.g. `address_street`); anything else is dropped. */
+function sanitizeClientSafeFieldKeys(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const keys = value.filter(
+    (key): key is string =>
+      typeof key === 'string' && STABLE_FIELD_KEY.test(key),
+  );
+  return keys.length > 0 ? keys : undefined;
+}
+
 const CANDIDATE_STRING_KEYS = [
   'id',
   'firstName',
@@ -1121,6 +1135,9 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
+  // AUT-2461: the client names the missing customer fields and links to the customer.
+  CUSTOMER_IDENTITY_INCOMPLETE: ['missingFields'],
+  ESTIMATE_CUSTOMER_INCOMPLETE: ['missingFields'],
 };
 
 /**
@@ -1429,6 +1446,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   ((value: unknown) => unknown) | undefined
 > = {
   field_issues: sanitizeClientSafeFieldIssues,
+  missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
 };
