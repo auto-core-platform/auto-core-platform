@@ -163,6 +163,7 @@ export class InventoryCountService {
     const access = await this.access();
     const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
+      await this.lockSiteCounts(tx, access);
       await transitionInventoryCount(tx, access, id, [DRAFT], OPEN, {
         opened_at: new Date(),
         opened_by_user_id: userId,
@@ -193,6 +194,23 @@ export class InventoryCountService {
       });
     });
     return this.load(this.prisma, access, id);
+  }
+
+  /**
+   * AUT-2365: serializes open/addLines per tenant and site. Under READ COMMITTED a parallel transaction's
+   * uncommitted lines are invisible to the overlap check; the transaction-scoped advisory lock makes the
+   * second one wait until the first has committed, so it then sees the lines.
+   */
+  private async lockSiteCounts(
+    tx: Prisma.TransactionClient,
+    access: CountAccess,
+  ): Promise<void> {
+    const executeRaw = tx['$executeRaw'].bind(tx) as (
+      query: TemplateStringsArray,
+      ...values: unknown[]
+    ) => Promise<unknown>;
+    const material = `inventory_count_overlap:${access.tenantId}:${access.siteId}`;
+    await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${material}::text, 0))`;
   }
 
   /** Another live count (OPEN/COUNTING/COMPLETED) of this site must not cover the same item/bin pairs. */
@@ -243,8 +261,10 @@ export class InventoryCountService {
   ): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     await this.prisma.$transaction(async (tx) => {
+      await this.lockSiteCounts(tx, access);
       const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
       await this.assertLineTargets(tx, access, dto);
+      await this.assertNoOverlappingCount(tx, access, id, dto.lines);
       const stocks = await tx.inventoryStock.findMany({
         where: {
           tenant_id: access.tenantId,
