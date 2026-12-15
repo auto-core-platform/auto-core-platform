@@ -1,52 +1,57 @@
 import type { DashboardEntityType } from '../dashboard-realtime/dashboard-events.types.js';
+import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { toPrismaDelegateKey } from './prisma-delegate.js';
+import { PrismaTransactionContext } from './prisma-transaction-context.js';
 
 /**
- * Relation path from a realtime model to its `site_id` (ADR-0022 §5: operational events go to
- * `site:{siteId}`). Types without an entry are tenant-level and keep the tenant room.
+ * Relation path from a realtime model to its `site_id` (ADR-0022 §5: operational events go to `site:{siteId}`).
+ * Types without an entry stay tenant-level. A socket joins only its active site room, so a type may only be added
+ * here once the gateway also joins every authorized site room; otherwise multi-site and no-active-site users
+ * stop receiving its events (follow-up to AUT-2508).
  */
 export const REALTIME_SITE_PATHS: Partial<
   Record<DashboardEntityType, readonly string[]>
 > = {
-  WORKSHOP_ORDER: ['site_id'],
-  WORKSHOP_TASK: ['workshop_order', 'site_id'],
-  WORKSHOP_TASK_LINE_ITEM: ['workshop_task', 'workshop_order', 'site_id'],
-  WORKSHOP_MEDIA: ['workshop_order', 'site_id'],
-  LABOR_ENTRY: ['workshop_task', 'workshop_order', 'site_id'],
-  PARTS_RESERVATION: [
-    'workshop_task_line_item',
-    'workshop_task',
-    'workshop_order',
-    'site_id',
-  ],
-  WORKSHOP_BOOKING_REQUEST: ['site_id'],
-  VEHICLE: ['site_id'],
-  VEHICLE_PURCHASE: ['site_id'],
-  VEHICLE_SALE: ['site_id'],
-  SALES_ORDER: ['site_id'],
-  PURCHASE_ORDER: ['site_id'],
-  INVOICE: ['site_id'],
-  CREDIT_NOTE: ['site_id'],
   PAYMENT: ['site_id'],
   FISCAL_RECEIPT: ['payment', 'site_id'],
   TYRE_SET: ['site_id'],
-  EMPLOYEE_WORK_SCHEDULE: ['site_id'],
 };
 
-export type RealtimeTarget = { id: string; siteId?: string };
+/** Status column reported by bulk events; read after the write because the pre-read shows the old value. */
+const STATUS_FIELD: Partial<Record<DashboardEntityType, string>> = {
+  PAYMENT: 'status',
+  FISCAL_RECEIPT: 'state',
+};
+
+export type RealtimeTarget = { id: string; siteId?: string; status?: string };
+
+/** Bulk writes above this many rows emit one summary event per site instead of one event per row. */
+export const BULK_EVENT_CAP = 200;
 
 type Delegate = {
   findMany?: (args: unknown) => Promise<unknown[]>;
   findFirst?: (args: unknown) => Promise<unknown>;
 };
 
-function getDelegate(ctx: unknown, model: string): Delegate | undefined {
-  if (!ctx || typeof ctx !== 'object') {
+function delegateOf(client: unknown, model: string): Delegate | undefined {
+  if (!client || typeof client !== 'object') {
     return undefined;
   }
-  const record = ctx as Record<string, unknown>;
+  const record = client as Record<string, unknown>;
   return (record[toPrismaDelegateKey(model)] ?? record[model]) as
     Delegate | undefined;
+}
+
+/**
+ * Reads belong to the transaction that performs the write: the extension client runs outside it, so it would miss rows
+ * written earlier in the same transaction and take a second pooled connection (see prisma-audit.extension.ts).
+ */
+function getDelegate(ctx: unknown, model: string): Delegate | undefined {
+  return (
+    delegateOf(PrismaTransactionContext.getClient(), model) ??
+    delegateOf(DryRunStorage.getTransactionClient(), model) ??
+    delegateOf(ctx, model)
+  );
 }
 
 function buildSelect(path: readonly string[]): Record<string, unknown> {
@@ -93,24 +98,95 @@ function rowToTarget(
   return siteId ? { id, siteId } : { id };
 }
 
+export type PreReadResult = {
+  /** Matched rows, at most BULK_EVENT_CAP + 1. */
+  targets: RealtimeTarget[];
+  /** Sites of ALL matched rows, only set when the cap was exceeded (undefined key = tenant level). */
+  overflowSites?: (string | undefined)[];
+};
+
+async function readOverflowSites(
+  delegate: Delegate & { groupBy?: (args: unknown) => Promise<unknown[]> },
+  type: DashboardEntityType,
+  where: unknown,
+): Promise<(string | undefined)[]> {
+  const path = REALTIME_SITE_PATHS[type];
+  if (!path) {
+    return [undefined];
+  }
+  if (path.length === 1 && typeof delegate.groupBy === 'function') {
+    const groups = await delegate.groupBy({ by: [path[0]], where });
+    return groups.map((group) => readSiteId(type, group));
+  }
+  const rows = (await delegate.findMany?.({
+    where,
+    select: buildSelect(path),
+  })) as unknown[];
+  return [...new Set(rows.map((row) => readSiteId(type, row)))];
+}
+
 /**
- * Reads the ids (and sites) a `where` matches. Must run BEFORE the write: after `deleteMany` the rows are
- * gone and after `updateMany` the `where` may no longer match. Returns undefined when the delegate cannot read.
+ * Reads the ids (and sites) a `where` matches. Must run BEFORE the write: after `deleteMany` the rows are gone and
+ * after `updateMany` the `where` may no longer match. The read is capped; above the cap only the distinct sites are
+ * read. Returns undefined when the delegate cannot read.
  */
 export async function preReadTargets(
   ctx: unknown,
   model: string,
   type: DashboardEntityType,
   where: unknown,
-): Promise<RealtimeTarget[] | undefined> {
+): Promise<PreReadResult | undefined> {
   const delegate = getDelegate(ctx, model);
   if (typeof delegate?.findMany !== 'function') {
     return undefined;
   }
-  const rows = await delegate.findMany({ where, select: selectFor(type) });
-  return rows
+  const rows = await delegate.findMany({
+    where,
+    select: selectFor(type),
+    take: BULK_EVENT_CAP + 1,
+  });
+  const targets = rows
     .map((row) => rowToTarget(type, row))
     .filter((target): target is RealtimeTarget => target !== null);
+  if (targets.length <= BULK_EVENT_CAP) {
+    return { targets };
+  }
+  return {
+    targets,
+    overflowSites: await readOverflowSites(delegate, type, where),
+  };
+}
+
+/** Adds the post-write status to the targets of types that report one (PAYMENT, FISCAL_RECEIPT). */
+export async function attachStatuses(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  targets: RealtimeTarget[],
+): Promise<RealtimeTarget[]> {
+  const field = STATUS_FIELD[type];
+  const delegate = getDelegate(ctx, model);
+  if (
+    !field ||
+    targets.length === 0 ||
+    typeof delegate?.findMany !== 'function'
+  ) {
+    return targets;
+  }
+  const rows = (await delegate.findMany({
+    where: { id: { in: targets.map((target) => target.id) } },
+    select: { id: true, [field]: true },
+  })) as Record<string, unknown>[];
+  const byId = new Map(rows.map((row) => [row.id, row[field]]));
+  return targets.map((target) => {
+    const status = byId.get(target.id);
+    return typeof status === 'string' ? { ...target, status } : target;
+  });
+}
+
+/** True when a single-row write must look its site up: the result cannot carry a nested relation path. */
+export function needsSiteLookup(type: DashboardEntityType): boolean {
+  return (REALTIME_SITE_PATHS[type]?.length ?? 0) > 1;
 }
 
 /** Looks up the site of one row, for results that did not load the relation path. */

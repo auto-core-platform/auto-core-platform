@@ -19,14 +19,14 @@ import {
 } from './prisma-dashboard-realtime.dry-run.js';
 import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 import {
+  attachStatuses,
   lookupSiteId,
+  needsSiteLookup,
+  type PreReadResult,
   preReadTargets,
   readSiteId,
   type RealtimeTarget,
 } from './prisma-dashboard-realtime.targets.js';
-
-/** Above this many rows a bulk write emits one summary event per site instead of one event per row. */
-export const BULK_EVENT_CAP = 200;
 
 const pendingDashboardRealtimeEmits = new AsyncLocalStorage<
   Map<string, () => void>
@@ -104,7 +104,12 @@ function getTenantIdFromContext(): string | undefined {
 type RealtimeEmitter = Pick<DashboardRealtimeService, 'emitEntityUpdated'>;
 
 /** Ids and sites resolved by the extension for the write, when the write result alone cannot name them. */
-type ResolvedRealtime = { targets?: RealtimeTarget[]; siteId?: string };
+type ResolvedRealtime = {
+  targets?: RealtimeTarget[];
+  /** Sites of every matched row when a bulk write exceeded the cap. */
+  overflowSites?: (string | undefined)[];
+  siteId?: string;
+};
 
 type EmitFn = (payload: EmitDashboardEntityUpdatedInput) => void;
 
@@ -112,22 +117,22 @@ function emitTargets(
   emit: EmitFn,
   type: DashboardEntityType,
   action: DashboardEntityAction,
-  targets: RealtimeTarget[],
+  resolved: ResolvedRealtime,
 ) {
-  if (targets.length <= BULK_EVENT_CAP) {
-    for (const target of targets) {
-      emit({
-        type,
-        action,
-        entityId: target.id,
-        ...(target.siteId ? { siteId: target.siteId } : {}),
-      });
+  if (resolved.overflowSites) {
+    for (const siteId of resolved.overflowSites) {
+      emit({ type, action, bulk: true, ...(siteId ? { siteId } : {}) });
     }
     return;
   }
-  const sites = new Set(targets.map((target) => target.siteId));
-  for (const siteId of sites) {
-    emit({ type, action, bulk: true, ...(siteId ? { siteId } : {}) });
+  for (const target of resolved.targets ?? []) {
+    emit({
+      type,
+      action,
+      entityId: target.id,
+      ...(target.siteId ? { siteId: target.siteId } : {}),
+      ...(target.status ? { status: target.status } : {}),
+    });
   }
 }
 
@@ -167,7 +172,7 @@ export function emitRealtimeForOperation(
   };
 
   if (resolved?.targets) {
-    emitTargets(emit, type, action, resolved.targets);
+    emitTargets(emit, type, action, resolved);
     return;
   }
 
@@ -263,11 +268,71 @@ async function resolveSingleWrite(
     return preSiteId ? { siteId: preSiteId } : undefined;
   }
   const id = extractEntityId(result);
-  if (!id || readSiteId(type, result) || operation === 'delete') {
+  if (
+    !id ||
+    !needsSiteLookup(type) ||
+    readSiteId(type, result) ||
+    operation === 'delete'
+  ) {
     return undefined;
   }
   const siteId = await lookupSiteId(ctx, model, type, id);
   return siteId ? { siteId } : undefined;
+}
+
+type PreWrite = { preRead?: PreReadResult; preSiteId?: string };
+
+/** Reads what the write will destroy or change: bulk ids and sites, or the site behind a relation before a delete. */
+async function preReadForWrite(
+  ctx: unknown,
+  model: string,
+  operation: string,
+  args: WriteArgs,
+): Promise<PreWrite> {
+  const type = realtimeTypeFor(model);
+  if (!type) {
+    return {};
+  }
+  if (operation === 'updateMany' || operation === 'deleteMany') {
+    return { preRead: await preReadTargets(ctx, model, type, args.where) };
+  }
+  if (operation === 'delete' && needsSiteLookup(type)) {
+    const read = await preReadTargets(ctx, model, type, args.where);
+    return { preSiteId: read?.targets[0]?.siteId };
+  }
+  return {};
+}
+
+async function resolveAfterWrite(
+  ctx: unknown,
+  model: string,
+  operation: string,
+  args: WriteArgs,
+  result: unknown,
+  pre: PreWrite,
+): Promise<ResolvedRealtime | undefined> {
+  const type = realtimeTypeFor(model);
+  if (operation !== 'updateMany' && operation !== 'deleteMany') {
+    return resolveSingleWrite(
+      ctx,
+      model,
+      operation,
+      args,
+      result,
+      pre.preSiteId,
+    );
+  }
+  if (!type || !pre.preRead) {
+    return undefined;
+  }
+  const { targets, overflowSites } = pre.preRead;
+  return {
+    overflowSites,
+    targets:
+      operation === 'updateMany' && !overflowSites
+        ? await attachStatuses(ctx, model, type, targets)
+        : targets,
+  };
 }
 
 /**
@@ -276,39 +341,21 @@ async function resolveSingleWrite(
  * row whose site lives behind a relation reads that site beforehand too.
  */
 function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
-  const isBulk = operation === 'updateMany' || operation === 'deleteMany';
   return async function (
     this: unknown,
     { model, args, query }: QueryParams<unknown>,
   ) {
     const ctx = Prisma.getExtensionContext(this);
-    const type = realtimeTypeFor(model);
-    let targets: RealtimeTarget[] | undefined;
-    let preSiteId: string | undefined;
-    if (type && isBulk) {
-      targets = await preReadTargets(
-        ctx,
-        model,
-        type,
-        (args as WriteArgs).where,
-      );
-    } else if (type && operation === 'delete') {
-      const [target] =
-        (await preReadTargets(ctx, model, type, (args as WriteArgs).where)) ??
-        [];
-      preSiteId = target?.siteId;
-    }
+    const pre = await preReadForWrite(ctx, model, operation, args as WriteArgs);
     const result = await query(args);
-    const resolved = isBulk
-      ? targets && { targets }
-      : await resolveSingleWrite(
-          ctx,
-          model,
-          operation,
-          args as WriteArgs,
-          result,
-          preSiteId,
-        );
+    const resolved = await resolveAfterWrite(
+      ctx,
+      model,
+      operation,
+      args as WriteArgs,
+      result,
+      pre,
+    );
     emitRealtimeForOperation(
       dashboardRealtime,
       model,

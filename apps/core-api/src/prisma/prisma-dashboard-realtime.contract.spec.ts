@@ -1,14 +1,15 @@
 import type { DashboardEntityType } from '../dashboard-realtime/dashboard-events.types.js';
-import {
-  BULK_EVENT_CAP,
-  emitRealtimeForOperation,
-} from './prisma-dashboard-realtime.extension.js';
+import { emitRealtimeForOperation } from './prisma-dashboard-realtime.extension.js';
+import { PrismaTransactionContext } from './prisma-transaction-context.js';
 import {
   buildAllModelsHandlers,
   runWithTenant,
   TENANT_ID,
 } from './prisma-dashboard-realtime.spec.support.js';
-import { REALTIME_SITE_PATHS } from './prisma-dashboard-realtime.targets.js';
+import {
+  BULK_EVENT_CAP,
+  REALTIME_SITE_PATHS,
+} from './prisma-dashboard-realtime.targets.js';
 
 /** Exhaustive on purpose: a new DashboardEntityType without a model here fails the typecheck (AUT-2508). */
 const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
@@ -82,12 +83,15 @@ describe('entity_updated contract (AUT-2508)', () => {
         }
       },
     );
+  });
 
-    it('emits siteId whenever the type has a site path', async () => {
-      const path = REALTIME_SITE_PATHS[type as DashboardEntityType];
-      if (!path) {
-        return;
-      }
+  describe.each(
+    Object.entries(MODEL_BY_TYPE).filter(
+      ([type]) => REALTIME_SITE_PATHS[type as DashboardEntityType],
+    ),
+  )('%s site routing', (type, model) => {
+    it('emits siteId on bulk events', async () => {
+      const path = REALTIME_SITE_PATHS[type as DashboardEntityType] ?? [];
       const row = path.reduceRight<unknown>(
         (inner, key) => ({ [key]: inner }),
         'site-a',
@@ -97,7 +101,7 @@ describe('entity_updated contract (AUT-2508)', () => {
       const delegate = delegateWith([{ id: 'row-1', ...(row as object) }]);
 
       await runWithTenant(() =>
-        handlers.updateMany.call(
+        handlers.deleteMany.call(
           { [key]: delegate },
           {
             model,
@@ -119,7 +123,7 @@ describe('entity_updated contract (AUT-2508)', () => {
     const order: string[] = [];
     const findMany = jest.fn().mockImplementation(() => {
       order.push('read');
-      return Promise.resolve([{ id: 'wo-1', site_id: 'site-a' }]);
+      return Promise.resolve([{ id: 'ts-1', site_id: 'site-a' }]);
     });
     const query = jest.fn().mockImplementation(() => {
       order.push('write');
@@ -128,21 +132,50 @@ describe('entity_updated contract (AUT-2508)', () => {
 
     await runWithTenant(() =>
       handlers.deleteMany.call(
-        { workshopOrder: { findMany } },
-        { model: 'WorkshopOrder', args: { where: { id: 'wo-1' } }, query },
+        { tyreSet: { findMany } },
+        { model: 'TyreSet', args: { where: { id: 'ts-1' } }, query },
       ),
     );
 
     expect(order).toEqual(['read', 'write']);
     expect(findMany).toHaveBeenCalledWith({
-      where: { id: 'wo-1' },
+      where: { id: 'ts-1' },
       select: { id: true, site_id: true },
+      take: BULK_EVENT_CAP + 1,
     });
     expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
-      type: 'WORKSHOP_ORDER',
+      type: 'TYRE_SET',
       action: 'DELETED',
-      entityId: 'wo-1',
+      entityId: 'ts-1',
       siteId: 'site-a',
+    });
+  });
+
+  it('reads through the transaction client when the write runs in a transaction', async () => {
+    const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+    const outsideFindMany = jest.fn().mockResolvedValue([]);
+    const txFindMany = jest.fn().mockResolvedValue([{ id: 'wo-1' }]);
+
+    await runWithTenant(() =>
+      PrismaTransactionContext.run(
+        { workshopOrder: { findMany: txFindMany } } as never,
+        () =>
+          handlers.updateMany.call(
+            { workshopOrder: { findMany: outsideFindMany } },
+            {
+              model: 'WorkshopOrder',
+              args: { where: { status: 'OPEN' } },
+              query: jest.fn().mockResolvedValue({ count: 1 }),
+            },
+          ),
+      ),
+    );
+
+    expect(outsideFindMany).not.toHaveBeenCalled();
+    expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+      type: 'WORKSHOP_ORDER',
+      action: 'UPDATED',
+      entityId: 'wo-1',
     });
   });
 
@@ -163,101 +196,120 @@ describe('entity_updated contract (AUT-2508)', () => {
     expect(emitEntityUpdated).not.toHaveBeenCalled();
   });
 
-  it('collapses a bulk write above the cap into one summary event per site', async () => {
+  it('bounds the read and collapses a bulk write above the cap into one summary event per site', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
     const rows = Array.from({ length: BULK_EVENT_CAP + 1 }, (_, index) => ({
-      id: `wo-${index}`,
-      site_id: index % 2 === 0 ? 'site-a' : 'site-b',
+      id: `ts-${index}`,
+      site_id: 'site-a',
     }));
+    const delegate = {
+      ...delegateWith(rows),
+      groupBy: jest
+        .fn()
+        .mockResolvedValue([{ site_id: 'site-a' }, { site_id: 'site-b' }]),
+    };
 
     await runWithTenant(() =>
       handlers.updateMany.call(
-        { workshopOrder: delegateWith(rows) },
+        { tyreSet: delegate },
         {
-          model: 'WorkshopOrder',
+          model: 'TyreSet',
           args: { where: {} },
-          query: jest.fn().mockResolvedValue({ count: rows.length }),
+          query: jest.fn().mockResolvedValue({ count: 500 }),
         },
       ),
     );
 
+    expect(delegate.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: BULK_EVENT_CAP + 1 }),
+    );
     expect(emitEntityUpdated.mock.calls).toEqual([
       [
         TENANT_ID,
-        {
-          type: 'WORKSHOP_ORDER',
-          action: 'UPDATED',
-          bulk: true,
-          siteId: 'site-a',
-        },
+        { type: 'TYRE_SET', action: 'UPDATED', bulk: true, siteId: 'site-a' },
       ],
       [
         TENANT_ID,
-        {
-          type: 'WORKSHOP_ORDER',
-          action: 'UPDATED',
-          bulk: true,
-          siteId: 'site-b',
-        },
+        { type: 'TYRE_SET', action: 'UPDATED', bulk: true, siteId: 'site-b' },
       ],
     ]);
   });
 
-  it('looks up the site of a created task through its order', async () => {
+  it('reports the status read after the write on bulk PAYMENT events (payment reversal)', async () => {
+    const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([{ id: 'pay-1', site_id: 'site-a' }])
+      .mockResolvedValueOnce([{ id: 'pay-1', status: 'REVERSED' }]);
+
+    await runWithTenant(() =>
+      handlers.updateMany.call(
+        { payment: { findMany } },
+        {
+          model: 'Payment',
+          args: { where: { id: 'pay-1' }, data: { status: 'REVERSED' } },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      ),
+    );
+
+    expect(findMany).toHaveBeenLastCalledWith({
+      where: { id: { in: ['pay-1'] } },
+      select: { id: true, status: true },
+    });
+    expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+      type: 'PAYMENT',
+      action: 'UPDATED',
+      entityId: 'pay-1',
+      siteId: 'site-a',
+      status: 'REVERSED',
+    });
+  });
+
+  it('looks up the site of a created fiscal receipt through its payment', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
     const findFirst = jest
       .fn()
-      .mockResolvedValue({
-        id: 'task-1',
-        workshop_order: { site_id: 'site-a' },
-      });
+      .mockResolvedValue({ id: 'fr-1', payment: { site_id: 'site-a' } });
 
     await runWithTenant(() =>
-      handlers.create.call(
-        { workshopTask: { findFirst } },
+      handlers.update.call(
+        { fiscalReceipt: { findFirst } },
         {
-          model: 'WorkshopTask',
-          args: { data: {} },
-          query: jest.fn().mockResolvedValue({ id: 'task-1' }),
+          model: 'FiscalReceipt',
+          args: { where: { id: 'fr-1' }, data: {} },
+          query: jest.fn().mockResolvedValue({ id: 'fr-1' }),
         },
       ),
     );
 
     expect(findFirst).toHaveBeenCalledWith({
-      where: { id: 'task-1' },
-      select: { id: true, workshop_order: { select: { site_id: true } } },
+      where: { id: 'fr-1' },
+      select: { id: true, payment: { select: { site_id: true } } },
     });
-    expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
-      type: 'WORKSHOP_TASK',
-      action: 'CREATED',
-      entityId: 'task-1',
-      siteId: 'site-a',
-    });
+    expect(emitEntityUpdated).toHaveBeenCalledWith(
+      TENANT_ID,
+      expect.objectContaining({ entityId: 'fr-1', siteId: 'site-a' }),
+    );
   });
 
-  it('reads the site of a task before deleting it', async () => {
-    const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([
-        { id: 'task-1', workshop_order: { site_id: 'site-a' } },
-      ]);
+  it('does not read before a delete or after a create of a type with a direct or no site column', async () => {
+    const { handlers } = buildAllModelsHandlers();
+    const customer = delegateWith([]);
 
     await runWithTenant(() =>
       handlers.delete.call(
-        { workshopTask: { findMany } },
+        { customer },
         {
-          model: 'WorkshopTask',
-          args: { where: { id: 'task-1' } },
-          query: jest.fn().mockResolvedValue({ id: 'task-1' }),
+          model: 'Customer',
+          args: { where: { id: 'c-1' } },
+          query: jest.fn().mockResolvedValue({ id: 'c-1' }),
         },
       ),
     );
 
-    expect(emitEntityUpdated).toHaveBeenCalledWith(
-      TENANT_ID,
-      expect.objectContaining({ entityId: 'task-1', siteId: 'site-a' }),
-    );
+    expect(customer.findMany).not.toHaveBeenCalled();
+    expect(customer.findFirst).not.toHaveBeenCalled();
   });
 
   it('never emits an id-less event for a single write result', () => {

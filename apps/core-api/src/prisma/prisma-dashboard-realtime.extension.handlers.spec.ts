@@ -352,7 +352,7 @@ describe('createDashboardRealtimeExtension handlers', () => {
         ),
       );
 
-      expect(findFirst).toHaveBeenCalledTimes(2);
+      expect(findFirst).toHaveBeenCalledTimes(1);
       expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
         type: 'WORKSHOP_ORDER',
         action: 'CREATED',
