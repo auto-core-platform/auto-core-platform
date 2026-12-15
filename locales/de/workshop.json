@@ -785,7 +785,8 @@
       "trigger": "Ende von {{order}} ändern",
       "plus30": "+30 Min",
       "plus60": "+1 Std",
-      "untilClose": "Bis Betriebsschluss"
+      "untilClose": "Bis Betriebsschluss",
+      "plusDay": "+1 Tag"
     },
     "rescheduleNotice": {
       "title": "Kunde informieren",
@@ -1159,7 +1160,8 @@
       "invalid": "Ende muss nach dem Start liegen",
       "reasonFormat": "Zeit als HH:mm eingeben",
       "reasonLater": "Ende muss später als bisher liegen",
-      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
+      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden",
+      "endDate": "Enddatum"
     },
     "loanerBook": "Ersatzwagen buchen",
     "loanerHandOver": "Übergeben",

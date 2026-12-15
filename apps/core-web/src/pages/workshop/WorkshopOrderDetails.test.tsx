@@ -968,6 +968,9 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it("AUT-2073: a running order keeps its start, only the end can be extended", async () => {
+      // Not overdue: the end editor opens on the planned end day.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-08-21T06:30:00.000Z"));
       const mutateAsync = vi.fn().mockResolvedValue({});
       setupDefaultMocks({
         ...baseOrder,
@@ -1002,6 +1005,7 @@ describe("WorkshopOrderDetails Characterization", () => {
           scheduledEndAt: "2026-08-21T09:00:00.000Z",
         });
       });
+      vi.useRealTimers();
     });
 
     it("AUT-2073: offers no time editing for a completed order", () => {

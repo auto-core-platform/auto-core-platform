@@ -16,6 +16,9 @@ const STEPS = [
   { key: 'plus60', minutes: 60 },
 ] as const
 
+/** A running order that needs another day (AUT-2410): its end moves 24 h on; the server checks following bookings. */
+const DAY_MINUTES = 24 * 60
+
 /** Lengthens a booking's end in place (SCHEDULED, INTAKE and running orders); the server checks following bookings. */
 export function PlannerExtendMenu({
   booking,
@@ -58,6 +61,14 @@ export function PlannerExtendMenu({
             {t(`planner.extend.${key}`)}
           </DropdownMenuItem>
         ))}
+        {booking.status === 'IN_PROGRESS' && (
+          <DropdownMenuItem
+            className="min-h-11"
+            onSelect={() => extend(booking, extendEndByMinutes(extendBaseIso(booking), DAY_MINUTES))}
+          >
+            {t('planner.extend.plusDay')}
+          </DropdownMenuItem>
+        )}
         {canReachClose && dayEnd && (
           <DropdownMenuItem
             className="min-h-11"

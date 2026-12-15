@@ -44,14 +44,26 @@ test.describe('AUT-2073: order detail times', () => {
     return errors
   }
 
-  async function openOrder(page: Page, patchStatus: number) {
+  async function openOrder(page: Page, patchStatus: number, now = '2026-08-21T06:30:00.000Z') {
+    // The fixed clock keeps the order running and not overdue unless a test moves it on.
+    await page.clock.setFixedTime(now)
     let patchBody: Record<string, unknown> | null = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       if (route.request().method() === 'PATCH') {
         patchBody = route.request().postDataJSON() as Record<string, unknown>
         await route.fulfill({
           status: patchStatus,
-          json: patchStatus === 200 ? runningOrder() : { statusCode: patchStatus, message: 'Bay is already occupied by WO-2026-0012' },
+          json:
+            patchStatus === 200
+              ? runningOrder()
+              : {
+                  statusCode: patchStatus,
+                  message: 'Bay is already occupied by WO-2026-0012',
+                  code: 'WORKSHOP_BAY_OCCUPIED',
+                  orderNumber: 'WO-2026-0012',
+                  startAt: '2026-08-21T07:00:00.000Z',
+                  endAt: '2026-08-21T09:00:00.000Z',
+                },
         })
         return
       }
@@ -102,7 +114,7 @@ test.describe('AUT-2073: order detail times', () => {
     await page.locator('#order-times-end').fill('11:00')
     await page.getByTestId('order-times-save').click()
 
-    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /konnte nicht verschoben/i })
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /durch WO-2026-0012 belegt/i })
     await expect(toast).toBeVisible()
     await expect(toast).toBeInViewport({ ratio: 1 })
     // Sonner fades and slides the toast in: wait until it is fully opaque and nothing covers it.
@@ -119,6 +131,29 @@ test.describe('AUT-2073: order detail times', () => {
     expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2073-order-times-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('WHEN a running order is overdue THEN the end date offers today and a later day is sent', async ({ page }, testInfo) => {
+    const consoleErrors = collectBrowserErrors(page)
+    const body = await openOrder(page, 200, '2026-08-22T08:00:00.000Z')
+    await page.getByTestId('order-times-trigger').click()
+    const endDate = page.getByTestId('order-times-end-date')
+    await expect(endDate).toContainText(/22/)
+    await page.locator('#order-times-end').fill('11:00')
+    await endDate.click()
+    await page.getByRole('option', { name: /23/ }).click()
+    await expect(page.getByTestId('order-times-save')).toBeEnabled()
+    await testInfo.attach('aut-2410-order-times-end-date-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByTestId('order-times-save').click()
+
+    await expect.poll(body).toMatchObject({
+      bayId: 'bay-1',
+      scheduledStartAt: '2026-08-21T06:00:00.000Z',
+      scheduledEndAt: '2026-08-23T09:00:00.000Z',
+    })
+    expect(consoleErrors).toEqual([])
+  })
+
   // AUT-2480: a disabled "Speichern" says why directly under the button, at 375 and 1280 px.
   for (const width of [375, 1280]) {
     test(`WHEN the end is not after the start THEN Speichern is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {

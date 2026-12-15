@@ -785,7 +785,8 @@
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
-      "untilClose": "Until closing"
+      "untilClose": "Until closing",
+      "plusDay": "+1 day"
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1159,7 +1160,8 @@
       "invalid": "End must be after start",
       "reasonFormat": "Enter the time as HH:mm",
       "reasonLater": "End must be later than before",
-      "endOnly": "Running order: only the end can be extended"
+      "endOnly": "Running order: only the end can be extended",
+      "endDate": "End date"
     },
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
