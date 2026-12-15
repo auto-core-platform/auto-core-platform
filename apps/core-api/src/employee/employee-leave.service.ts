@@ -161,6 +161,7 @@ export class EmployeeLeaveService {
         employee,
         {
           remainingLeaveMinutes: allowanceMinutes + carryoverMinutes - booked,
+          entitledLeaveMinutes: allowanceMinutes,
           carryoverMinutes,
           leaveBalanceYear: balance?.year ?? year,
           averageWorkdayMinutes:

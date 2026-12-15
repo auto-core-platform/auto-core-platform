@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
+import { EmployeeLeaveProrationNote } from '@/components/hr/EmployeeLeaveProrationNote'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,6 +50,12 @@ export function EmployeeLeaveSection({
             <LeaveMinutesSummary minutes={employee.remainingLeaveMinutes} avgMinutesPerWorkday={avgMinutes} />
           </p>
         </div>
+        <EmployeeLeaveProrationNote
+          hiredOn={employee.hiredOn}
+          leaveBalanceYear={employee.leaveBalanceYear}
+          entitledLeaveMinutes={employee.entitledLeaveMinutes}
+          avgMinutes={avgMinutes}
+        />
       </div>
 
       {canEdit ? (

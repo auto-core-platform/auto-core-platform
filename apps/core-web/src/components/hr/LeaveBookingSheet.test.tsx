@@ -720,7 +720,7 @@ describe('LeaveBookingSheet', () => {
     [400, 'LEAVE_START_IN_PAST', {}, 'Beginn frühestens heute.'],
     [400, 'LEAVE_NO_WORK_SCHEDULE', { date: '2026-12-01' }, 'Kein Arbeitszeitmodell am 01.12.2026 – Modell oder Eintrittsdatum ergänzen.'],
     [400, 'LEAVE_CANCELLED_NOT_EDITABLE', {}, 'Stornierter Urlaub kann nicht bearbeitet werden.'],
-    [400, 'LEAVE_BEFORE_HIRE_DATE', { hiredOn: '2027-01-04' }, 'Urlaub kann nicht vor dem Eintrittsdatum (2027-01-04) beginnen.'],
+    [400, 'LEAVE_BEFORE_HIRE_DATE', { hiredOn: '2027-01-04' }, 'Urlaub kann nicht vor dem Eintrittsdatum (04.01.2027) beginnen.'],
   ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
     const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })
     apiMocks.useCreateLeave.mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(failure), isPending: false })

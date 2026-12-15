@@ -183,6 +183,7 @@ describe('EmployeeLeaveService', () => {
     ]);
 
     expect(result[0].remainingLeaveMinutes).toBe(0);
+    expect(result[0].entitledLeaveMinutes).toBe(0);
   });
 
   it('prorates the allowance in the hire year', async () => {
@@ -196,6 +197,7 @@ describe('EmployeeLeaveService', () => {
     ]);
 
     expect(result[0].remainingLeaveMinutes).toBe(4000);
+    expect(result[0].entitledLeaveMinutes).toBe(4000);
   });
 
   it('seeds schedule and computes default annual leave minutes', async () => {
