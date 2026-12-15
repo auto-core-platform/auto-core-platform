@@ -42,6 +42,10 @@ describe('foldSearchText', () => {
     expect(foldSearchText('Oeztuerk')).toBe(foldSearchText('Öztürk'));
     expect(foldSearchText('Müller')).toBe(foldSearchText('Mueller'));
     expect(foldSearchText('José')).toBe('jose');
+    // Letters PostgreSQL unaccent maps but NFD does not decompose.
+    expect(foldSearchText('Đorđević')).toBe('dordevic');
+    expect(foldSearchText('Łukasz')).toBe('lukasz');
+    expect(foldSearchText('Michał')).toBe('michal');
   });
 });
 

@@ -322,6 +322,9 @@ describe('VehicleNoticeService', () => {
           customer: {
             AND: words.map((word) => ({
               OR: [
+                { first_name: wordFilter(word) },
+                { last_name: wordFilter(word) },
+                { company_name: wordFilter(word) },
                 { search_key: { contains: word.toLowerCase() } },
                 { email: wordFilter(word) },
               ],

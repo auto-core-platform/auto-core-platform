@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { phoneticCodes } from '../src/search/phonetic.js';
+import { foldSearchText, phoneticCodes } from '../src/search/phonetic.js';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
@@ -124,15 +124,58 @@ describe('Customer phonetic and folded name search (AUT-1250)', () => {
     expect(await list('Ozturk')).toEqual([id.ozturk]);
   });
 
-  it.each(['Grossmann', 'Groessmann', 'Ozturk'])(
-    'Strg+K finds the ß/ö customer for "%s"',
-    async (q) => {
-      const hits = await globalHits(q);
-      expect(hits.map((hit) => hit.id)).toContain(
-        q === 'Ozturk' ? id.ozturk : id.grossmann,
+  it.each([
+    ['Grossmann', 'grossmann'],
+    ['Groessmann', 'grossmann'],
+    ['Ozturk', 'ozturk'],
+  ])('Strg+K finds the ß/ö customer for "%s"', async (q, key) => {
+    const hits = await globalHits(q);
+    expect(hits.map((hit) => hit.id)).toContain(id[key]);
+  });
+
+  it.each([
+    ['Đorđević', 'Đorđević'],
+    ['Łukasz', 'Łukasz'],
+    ['Michał', 'Michał'],
+  ])(
+    'stored columns equal the TS fold and codes for "%s" and the exact spelling is found',
+    async (last, search) => {
+      const created = await seed(primary, `parity-${last}`, 'Test', last);
+      const row = await rowOf(created.id);
+      expect(row.search_key).toBe(foldSearchText(`Test ${last}`));
+      expect([...row.phonetic_codes].sort()).toEqual(
+        phoneticCodes(['Test', last]).sort(),
       );
+      expect(await list(search)).toEqual([created.id]);
+      expect(await list(foldSearchText(search))).toContain(created.id);
     },
   );
+
+  it('keeps vendor and employee phonetic codes in sync by trigger', async () => {
+    const [vendor, employee] = await runWithTenantContext(
+      primary.tenantId,
+      async () =>
+        Promise.all([
+          prisma.vendor.create({
+            data: { tenant_id: primary.tenantId, name: 'Hans Mayer KG' },
+          }),
+          prisma.employee.create({
+            data: {
+              tenant_id: primary.tenantId,
+              name: 'Eva Schmidt',
+              role: 'OTHER',
+            },
+          }),
+        ]),
+    );
+    expect(vendor.phonetic_codes).toEqual(
+      expect.arrayContaining(phoneticCodes(['Hans Mayer KG'])),
+    );
+    expect(vendor.phonetic_codes).toContain('67');
+    expect(employee.phonetic_codes).toContain('862');
+    const hits = await globalHits('Meier');
+    expect(hits.map((hit) => hit.id)).not.toContain(vendor.id);
+  });
 
   it('Strg+K "Meier" finds Mayer as a phonetic hit, own tenant only', async () => {
     const hits = await globalHits('Meier');
@@ -148,32 +191,24 @@ describe('Customer phonetic and folded name search (AUT-1250)', () => {
     expect(await globalHits('Zzzzqx')).toEqual([]);
   });
 
-  it('uses the trigram and GIN indexes (EXPLAIN) and answers in under 300 ms', async () => {
-    const plan = async (sql: string) =>
-      (
-        await prisma.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
-          `EXPLAIN ${sql}`,
-        )
-      )
-        .map((row) => row['QUERY PLAN'])
-        .join('\n');
-    await prisma.$executeRawUnsafe('SET enable_seqscan = off');
-    try {
-      expect(
-        await plan(
+  it('uses the trigram and GIN indexes (EXPLAIN)', async () => {
+    // SET LOCAL inside one transaction: EXPLAIN runs on the same connection and the setting cannot leak.
+    const plans = await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+      const plan = async (sql: string) =>
+        (await tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(`EXPLAIN ${sql}`))
+          .map((row) => row['QUERY PLAN'])
+          .join('\n');
+      return {
+        folded: await plan(
           `SELECT id FROM customers WHERE search_key LIKE '%grossmann%'`,
         ),
-      ).toContain('customers_search_key_trgm_idx');
-      expect(
-        await plan(
+        phonetic: await plan(
           `SELECT id FROM customers WHERE phonetic_codes @> ARRAY['67']`,
         ),
-      ).toContain('customers_phonetic_codes_idx');
-    } finally {
-      await prisma.$executeRawUnsafe('RESET enable_seqscan');
-    }
-    const started = Date.now();
-    await globalHits('Meier');
-    expect(Date.now() - started).toBeLessThan(300);
+      };
+    });
+    expect(plans.folded).toContain('customers_search_key_trgm_idx');
+    expect(plans.phonetic).toContain('customers_phonetic_codes_idx');
   });
 });

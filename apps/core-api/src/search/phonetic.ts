@@ -6,13 +6,21 @@
  * phonetic codes of vendors and employees) in sync. Query side and stored side must fold identically.
  */
 
+/** Letters PostgreSQL `unaccent` maps that Unicode NFD does not decompose (stroke letters, ligatures, ß). */
 const EXTRA_FOLDS: Record<string, string> = {
   ß: 'ss',
   ẞ: 'ss',
   æ: 'ae',
   œ: 'oe',
   ø: 'o',
+  đ: 'd',
+  ð: 'd',
+  ł: 'l',
+  ħ: 'h',
+  ı: 'i',
+  þ: 'th',
 };
+const EXTRA_FOLD_RE = new RegExp(`[${Object.keys(EXTRA_FOLDS).join('')}]`, 'g');
 
 /**
  * lower case, ß→ss, accents and umlauts removed, then ae/oe/ue folded to a/o/u so "Groessmann" equals "Größmann"
@@ -21,7 +29,7 @@ const EXTRA_FOLDS: Record<string, string> = {
 export function foldSearchText(value: string): string {
   const base = value
     .toLowerCase()
-    .replace(/[ßẞæœø]/g, (char) => EXTRA_FOLDS[char])
+    .replace(EXTRA_FOLD_RE, (char) => EXTRA_FOLDS[char])
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
   return base.replace(/([aou])e/g, '$1');

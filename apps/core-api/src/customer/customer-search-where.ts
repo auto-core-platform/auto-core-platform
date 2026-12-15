@@ -17,8 +17,9 @@ function textContains(value: string): Prisma.StringFilter {
 }
 
 /**
- * Every word must appear in the folded name (`search_key`: ß→ss, umlauts and accents removed on both sides, trigram
- * indexed) or in the email ("Max Mustermann" in either order; "Groessmann" finds "Größmann").
+ * Every word must appear in the name as typed (case-insensitive), in the folded name (`search_key`: ß→ss, umlauts and
+ * accents removed on both sides, trigram indexed) or in the email ("Max Mustermann" in either order;
+ * "Groessmann" finds "Größmann"; a spelling typed exactly as stored always matches).
  */
 export function nameWhere(search: string): Prisma.CustomerWhereInput {
   const terms = splitSearchTerms(search);
@@ -27,9 +28,10 @@ export function nameWhere(search: string): Prisma.CustomerWhereInput {
       const folded = foldSearchText(term);
       return {
         OR: [
-          folded
-            ? { search_key: { contains: escapeLike(folded) } }
-            : { first_name: textContains(term) },
+          { first_name: textContains(term) },
+          { last_name: textContains(term) },
+          { company_name: textContains(term) },
+          ...(folded ? [{ search_key: { contains: escapeLike(folded) } }] : []),
           { email: textContains(term) },
         ],
       };

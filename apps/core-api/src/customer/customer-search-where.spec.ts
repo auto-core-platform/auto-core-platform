@@ -34,6 +34,15 @@ describe('buildCustomerSearchWhere', () => {
     },
   );
 
+  it('keeps the raw name columns next to the folded key, so the exact spelling always matches', () => {
+    const [name] = branches('Đorđević');
+    const or = (name as { AND: { OR: unknown[] }[] }).AND[0].OR;
+    expect(or).toContainEqual({
+      last_name: { contains: 'Đorđević', mode: 'insensitive' },
+    });
+    expect(or).toContainEqual({ search_key: { contains: 'dordevic' } });
+  });
+
   it.each(['+43 664 1234567', '0664 1234567', '06641234567'])(
     'normalizes the phone input %s to the same digits key',
     (input) => {
