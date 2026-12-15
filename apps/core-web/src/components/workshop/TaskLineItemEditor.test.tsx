@@ -263,7 +263,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     await act(async () => {
       vi.advanceTimersByTime(400)
     })
-    fireEvent.click(screen.getByText(/MP-77/))
+    fireEvent.click(screen.getByText('MP-77'))
     fireEvent.click(screen.getByRole('button', { name: tle.add }))
 
     const items = onLineItemsChange.mock.calls[0][0]
@@ -489,5 +489,67 @@ describe('TaskLineItemEditor labor metadata', () => {
         expect.objectContaining({ qty: 0.5, unitPrice: 95 }),
       ])
     })
+  })
+
+  it('offers the typed text as free-text labor, part or fee without a catalog match and adds a line without stock link', async () => {
+    vi.useFakeTimers()
+    const onLineItemsChange = vi.fn()
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[]}
+        readOnly={false}
+        onLineItemsChange={onLineItemsChange}
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+      target: { value: 'Ölwechsel' },
+    })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+
+    expect(screen.getByText(tle.noResults)).toBeInTheDocument()
+    expect(screen.getByText('„Ölwechsel“ als Teil hinzufügen')).toBeInTheDocument()
+    expect(screen.getByText('„Ölwechsel“ als Gebühr hinzufügen')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('„Ölwechsel“ als Arbeit hinzufügen'))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+    expect(onLineItemsChange).toHaveBeenCalledTimes(1)
+    const [items] = onLineItemsChange.mock.calls[0] as [Array<Record<string, unknown>>]
+    expect(items[0]).toMatchObject({
+      type: 'LABOR',
+      description: 'Ölwechsel',
+      qty: 1,
+      catalogItemId: null,
+    })
+    expect(items[0].laborOperationId).toBeUndefined()
+  })
+
+  it('shows the free-text badge on a free-text labor line but not on a catalog labor line', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'a', type: 'LABOR', itemNo: 'Diagnose', description: 'Diagnose', qty: 1, unitPrice: 90 },
+          {
+            id: 'b',
+            type: 'LABOR',
+            itemNo: 'ENG-001',
+            description: 'Ölwechsel',
+            qty: 1,
+            unitPrice: 95,
+            laborOperationId: 'op-1',
+          },
+        ]}
+        readOnly={false}
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByText(tle.freeText)).toHaveLength(1)
   })
 })
