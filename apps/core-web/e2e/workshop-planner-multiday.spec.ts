@@ -2,7 +2,9 @@ import { test, expect, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { createMockBay } from './utils/mock-factories'
+import { mockPlannerApi } from './utils/planner-mocks'
 
 const P = DE_WORKSHOP.planner
 const BAY = createMockBay({ id: 'bay-multi-001', name: 'Multi Bay 01', isActive: true, sortOrder: 1 })
@@ -13,23 +15,6 @@ const OPENINGS = [1, 2, 3, 4, 5, 6].map((weekday) => ({
   openTime: '07:30',
   closeTime: weekday === 6 ? '12:00' : '17:00',
 }))
-
-function collectErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
-      errors.push(message.text())
-    }
-  })
-  page.on('response', (response) => {
-    const { pathname } = new URL(response.url())
-    if (response.status() >= 400 && pathname.startsWith('/api/workshop')) {
-      errors.push(`${response.status()} ${response.url()}`)
-    }
-  })
-  return errors
-}
 
 const FLORIAN = { id: 'emp-florian', name: 'Florian Brandl' }
 
@@ -63,19 +48,7 @@ async function openWeek(page: Page, bookings: PlannerBooking[], employeesAway: o
     onlineRequests: [],
     bookings,
   }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
-    route.fulfill({
-      json: { timezone: planner.timezone, slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: OPENINGS },
-    }),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill({ json: planner }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
-    route.fulfill({ json: { mechanics: [], bays: planner.bays } }),
-  )
-  await page.addInitScript(() => {
-    window.localStorage.setItem('workshop-planner-view', 'week')
-    window.localStorage.setItem('acp:sidebar-collapsed', 'true')
-  })
+  await mockPlannerApi(page, { planner, bays: planner.bays, mechanics: [], viewMode: 'week' })
   await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-12-10')
 }
 
@@ -90,7 +63,7 @@ test.describe('AUT-2411: multi-day appointments in the week planner', () => {
   for (const width of [1280, 375]) {
     test(`WHEN a Thu-Sat appointment lies inside the opening hours THEN no day shows "outside hours" and away only marks Thu-Fri (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
-      const errors = collectErrors(page)
+      const errors = collectFlowErrors(page)
       await openWeek(page, [multiDay('2026-12-12T10:00:00.000Z')], AWAY)
 
       for (const date of DAYS) {
@@ -103,13 +76,14 @@ test.describe('AUT-2411: multi-day appointments in the week planner', () => {
       await expect(cardOn(page, '2026-12-11')).toContainText('Abwesend')
       await expect(cardOn(page, '2026-12-12')).not.toContainText('Abwesend')
       expect(errors).toEqual([])
+      await cardOn(page, '2026-12-10').scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-2411-multiday-week-inside-hours-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
   test('WHEN the last day ends after closing THEN only that day is still flagged', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
-    const errors = collectErrors(page)
+    const errors = collectFlowErrors(page)
     await openWeek(page, [multiDay('2026-12-12T12:00:00.000Z')], [])
 
     await expect(cardOn(page, '2026-12-12').getByTestId('planner-booking-conflict')).toBeVisible()
