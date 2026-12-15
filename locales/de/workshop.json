@@ -298,6 +298,8 @@
       "punchError": "Stempeln fehlgeschlagen",
       "runningSection": "Läuft gerade",
       "runningSince": "Läuft seit {{time}}",
+      "resume": "Fortsetzen",
+      "resumeFailed": "Fortsetzen fehlgeschlagen",
       "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
@@ -592,6 +594,7 @@
       "WAITING_PARTS": "wartet auf Teile",
       "WAITING_CUSTOMER": "wartet auf Kunde",
       "AUTO_SHIFT_CLOSE": "Schichtende",
+      "ATTENDANCE_PUNCH": "ausgestempelt",
       "SWITCHED_TO_HIGHER_PRIORITY": "Wechsel auf höhere Priorität",
       "OTHER": "Sonstiges"
     },

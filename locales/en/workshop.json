@@ -298,6 +298,8 @@
       "punchError": "Failed to punch attendance clock",
       "runningSection": "Running now",
       "runningSince": "Running since {{time}}",
+      "resume": "Resume",
+      "resumeFailed": "Resume failed",
       "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
@@ -592,6 +594,7 @@
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
       "AUTO_SHIFT_CLOSE": "shift end",
+      "ATTENDANCE_PUNCH": "clocked out",
       "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
       "OTHER": "other"
     },

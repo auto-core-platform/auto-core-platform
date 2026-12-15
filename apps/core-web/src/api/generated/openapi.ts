@@ -14526,7 +14526,7 @@ export interface components {
              * @description Reason of the latest pause while the task is paused or waiting.
              * @enum {string|null}
              */
-            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
+            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH" | null;
             /** @description Short note the mechanic gave for an OTHER pause. */
             pauseNote?: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
@@ -18909,9 +18909,16 @@ export interface components {
             type: components["schemas"]["AttendanceEventType"];
             note?: string;
         };
+        PausedTaskDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         PunchResponseDto: {
             state: components["schemas"]["AttendanceState"];
             event: components["schemas"]["AttendanceEventResponseDto"];
+            /** @description Tasks paused because this punch closed the open labor entries. */
+            pausedTasks?: components["schemas"]["PausedTaskDto"][];
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */

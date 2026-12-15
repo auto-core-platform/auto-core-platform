@@ -6182,6 +6182,7 @@ enum LaborPauseReason {
   AUTO_SHIFT_CLOSE
   SWITCHED_TO_HIGHER_PRIORITY
   OTHER
+  ATTENDANCE_PUNCH
 }
 
 enum WorkshopLineItemType {
