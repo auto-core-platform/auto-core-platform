@@ -110,6 +110,8 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
   {
     route: '/workshop/orders/:demo',
     tourIds: ['order-details', 'order-tasks', 'order-checkout'],
+    // Opens the mechanic picker; its options are order-mechanic-<name slug>, e.g. order-mechanic-florian-brandl.
+    clickIds: ['order-assign-mechanic'],
   },
   { route: '/workshop/board', tourIds: ['board-header', 'board-columns'] },
   {

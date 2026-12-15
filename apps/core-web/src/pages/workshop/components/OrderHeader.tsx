@@ -268,6 +268,7 @@ function AssignedTechField({
       leading={<User className='w-4 h-4 mr-1.5 text-muted-foreground' />}
       className='font-medium'
       testId='assigned-tech-select'
+      optionTourPrefix='order-mechanic'
       onSave={(next) => onAssignedTechChange(next === 'unassigned' ? null : next)}
     />
   )
@@ -336,7 +337,7 @@ export function CustomerVehicleInfo({
         </CardHeader>
         <CardContent className='space-y-4 text-sm'>
           <div className='grid grid-cols-1 gap-4'>
-            <div>
+            <div data-tour='order-assign-mechanic'>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.assignedTech')}</div>
               <AssignedTechField
                 assignedTechName={assignedTechName}

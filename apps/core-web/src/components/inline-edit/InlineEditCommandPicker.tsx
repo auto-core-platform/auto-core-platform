@@ -34,6 +34,19 @@ type InlineEditCommandPickerProps = {
   badgeStatus?: string
   className?: string
   testId?: string
+  /** Demo agent anchor prefix: each option gets data-tour="<prefix>-<label slug>". */
+  optionTourPrefix?: string
+}
+
+function optionTourId(prefix: string | undefined, label: string): string | undefined {
+  if (!prefix) return undefined
+  const slug = label
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  return `${prefix}-${slug}`
 }
 
 function matchesSearch(_itemValue: string, search: string, keywords: string[] = []) {
@@ -49,11 +62,13 @@ function PickerOptions({
   saving,
   emptyLabel,
   searchLabel,
+  optionTourPrefix,
   onSelect,
   onCancel,
 }: {
   value?: string | null
   listLabel?: string
+  optionTourPrefix?: string
   options: InlineEditPickerOption[]
   saving: boolean
   emptyLabel: string
@@ -96,6 +111,7 @@ function PickerOptions({
               key={option.value}
               value={option.value}
               keywords={[option.label]}
+              data-tour={optionTourId(optionTourPrefix, option.label)}
               disabled={saving}
               style={{ minHeight: OPTION_ROW_MIN_HEIGHT_PX }}
               className="min-h-11"
@@ -373,6 +389,7 @@ function commandPickerView({
     <PickerOptions
       value={value}
       listLabel={props.listLabel}
+      optionTourPrefix={props.optionTourPrefix}
       options={options}
       saving={saving}
       emptyLabel={emptyLabel}
