@@ -480,15 +480,10 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     })
 
     it.each([
-      ['the note is still a draft', 'OWNER', () => makeCreditNote({ status: 'DRAFT' })],
-    ] as const)('WHEN %s THEN no hint is shown', (_name, role, makeNote) => {
-      mockActiveRole = role
-      renderPage(makeNote(), undefined, stockInvoice('cat-1'))
-      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
-    })
-
-    it('WHEN the credited lines are labour or goodwill THEN no hint is shown', () => {
-      renderPage(finalized(), undefined, stockInvoice(null))
+      ['the note is still a draft', () => makeCreditNote({ status: 'DRAFT' }), 'cat-1'],
+      ['the credited lines are labour or goodwill', finalized, null],
+    ] as const)('WHEN %s THEN no hint is shown', (_name, makeNote, catalogItemId) => {
+      renderPage(makeNote(), undefined, stockInvoice(catalogItemId))
       expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
     })
 
@@ -499,7 +494,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
         renderPage(finalized(), undefined, stockInvoice('cat-1'))
         const hint = screen.getByTestId('credit-note-stock-return-hint')
         expect(hint).toHaveTextContent(deFinance.creditNotes.detail.stockReturn.readOnlyTitle)
-        expect(hint).toHaveTextContent(lineDescription)
+        expect(hint).toHaveTextContent(`1 × ${lineDescription}`)
         expect(screen.queryByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).not.toBeInTheDocument()
       },
     )

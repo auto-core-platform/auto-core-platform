@@ -237,8 +237,7 @@
       "stockReturn": {
         "title": "Book items back into stock?",
         "action": "Book into stock",
-        "readOnlyTitle": "Parts team must restock",
-        "readOnlyLine": "{{item}} must be booked back into stock by the parts team."
+        "readOnlyTitle": "Parts team must restock"
       },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",

@@ -1385,20 +1385,24 @@ test.describe('Credit notes UI', () => {
     expect(problems).toEqual([]);
   });
 
-  test('AUT-2295 WHEN a sales user opens a finalized stock credit note THEN the hint is shown without a booking link', async ({ page }, testInfo) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem('e2e-active-role', 'SALES');
-    });
-    await openFinalizedCreditNote(page, 'catalog-item-1');
+  for (const role of ['ACCOUNTING', 'SALES'] as const) {
+    test(`AUT-2295 WHEN a ${role} user opens a finalized stock credit note THEN the hint is shown without a booking link`, async ({ page }, testInfo) => {
+      await page.addInitScript((activeRole) => {
+        window.localStorage.setItem('e2e-active-role', activeRole);
+      }, role);
+      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
 
-    const hint = page.getByTestId('credit-note-stock-return-hint');
-    await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.readOnlyTitle);
-    await expect(hint.getByRole('link')).toHaveCount(0);
-    await testInfo.attach('credit-note-stock-hint-readonly-sales-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      const hint = page.getByTestId('credit-note-stock-return-hint');
+      await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.readOnlyTitle);
+      await expect(hint).toContainText('1 × Oil Filter');
+      await expect(hint.getByRole('link')).toHaveCount(0);
+      await testInfo.attach(`credit-note-stock-hint-readonly-${role.toLowerCase()}-de-desktop`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
     });
-  });
+  }
 
   test.describe('phone cards (AUT-1345)', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });

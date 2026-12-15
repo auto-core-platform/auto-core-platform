@@ -237,8 +237,7 @@
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
-        "readOnlyTitle": "Lager-Rücklauf durch Teiledienst",
-        "readOnlyLine": "{{item}} muss vom Teiledienst zurück ins Lager gebucht werden."
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
       },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
