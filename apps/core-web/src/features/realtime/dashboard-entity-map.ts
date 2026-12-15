@@ -2,6 +2,12 @@ import { hashKey, type QueryKey } from "@tanstack/react-query";
 import { creditNoteKeys } from "@/api/useCreditNotes";
 import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
+import { employeeKeys } from "@/api/employees";
+import { loanerKeys } from "@/api/loaner-vehicles";
+import { bankReconciliationKeys } from "@/api/useBankReconciliation";
+import { financeKeys } from "@/api/useFinance";
+import { locationKeys } from "@/api/locations";
+import { inventoryCountKeys } from "@/api/inventory-counts";
 import { inventoryKeys } from "@/api/inventory";
 import { mechanicQueueKeys } from "@/api/mechanic";
 import { purchaseInvoiceKeys } from "@/api/usePurchaseInvoices";
@@ -148,6 +154,38 @@ const entityInvalidationMap: Record<
   TYRE_SET: {
     dashboardSourceKeys: [],
     domainQueryKeys: [tyrePrepareKeys.all],
+  },
+  LOANER_VEHICLE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [loanerKeys.all, workshopKeys.all],
+  },
+  LOANER_BOOKING: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [loanerKeys.all, workshopKeys.all],
+  },
+  EMPLOYEE: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [employeeKeys.all, hrKeys.all],
+  },
+  BANK_TRANSACTION: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [bankReconciliationKeys.all],
+  },
+  REVENUE_GROUP: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [financeKeys.revenueGroups()],
+  },
+  INVENTORY_STOCK: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [inventoryKeys.all],
+  },
+  STORAGE_LOCATION: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [locationKeys.all, inventoryKeys.all],
+  },
+  INVENTORY_COUNT: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [inventoryCountKeys.all],
   },
 };
 

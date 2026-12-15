@@ -34,7 +34,35 @@ export const REALTIME_SITE_PATHS: Partial<
   FISCAL_RECEIPT: ['payment', 'site_id'],
   TYRE_SET: ['site_id'],
   EMPLOYEE_WORK_SCHEDULE: ['site_id'],
+  LOANER_VEHICLE: ['site_id'],
+  LOANER_BOOKING: ['loaner_vehicle', 'site_id'],
+  INVENTORY_STOCK: ['site_id'],
+  STORAGE_LOCATION: ['site_id'],
+  INVENTORY_COUNT: ['site_id'],
 };
+
+/**
+ * Column that names the entity in an event when it is not the row id: an inventory event names the part
+ * (`catalog_item_id`), so an open stock list reloads exactly that part. Numeric ids (RevenueGroup) become strings.
+ */
+const ENTITY_ID_FIELD: Partial<Record<DashboardEntityType, string>> = {
+  INVENTORY_STOCK: 'catalog_item_id',
+};
+
+/** Reads the id an event names for a row (or a write result); undefined for batch results such as `{ count }`. */
+export function readEntityId(
+  type: DashboardEntityType,
+  row: unknown,
+): string | undefined {
+  if (!row || typeof row !== 'object') {
+    return undefined;
+  }
+  const value = (row as Record<string, unknown>)[ENTITY_ID_FIELD[type] ?? 'id'];
+  if (typeof value === 'number' && Number.isInteger(value)) {
+    return String(value);
+  }
+  return typeof value === 'string' ? value : undefined;
+}
 
 const MECHANIC_UID = ['mechanic', 'user', 'firebaseUid'];
 const EMPLOYEE_UID = ['employee', 'user', 'firebaseUid'];
@@ -131,6 +159,10 @@ function addPath(tree: SelectTree, path: readonly string[]): void {
 
 function selectFor(type: DashboardEntityType): SelectTree {
   const tree: SelectTree = { id: true };
+  const idField = ENTITY_ID_FIELD[type];
+  if (idField) {
+    tree[idField] = true;
+  }
   const sitePath = REALTIME_SITE_PATHS[type];
   if (sitePath) {
     addPath(tree, sitePath);
@@ -179,8 +211,8 @@ function rowToTarget(
   type: DashboardEntityType,
   row: unknown,
 ): RealtimeTarget | null {
-  const id = (row as { id?: unknown } | null)?.id;
-  if (typeof id !== 'string') {
+  const id = readEntityId(type, row);
+  if (!id) {
     return null;
   }
   const siteId = readSiteId(type, row);

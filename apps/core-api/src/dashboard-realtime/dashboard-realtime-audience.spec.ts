@@ -34,12 +34,21 @@ const EXPECTED_TECH_VISIBLE: Record<DashboardEntityType, boolean> = {
   SAVED_VIEW: false,
   TYRE_SET: false,
   WORKSHOP_BOOKING_REQUEST: false,
+  LOANER_VEHICLE: false,
+  LOANER_BOOKING: false,
+  EMPLOYEE: false,
+  BANK_TRANSACTION: false,
+  REVENUE_GROUP: false,
+  INVENTORY_STOCK: false,
+  STORAGE_LOCATION: false,
+  INVENTORY_COUNT: false,
 };
 
 const HR_TYPES: DashboardEntityType[] = [
   'ATTENDANCE_EVENT',
   'LEAVE_REQUEST',
   'EMPLOYEE_WORK_SCHEDULE',
+  'EMPLOYEE',
 ];
 
 describe('entity audience (AUT-2508)', () => {
@@ -105,6 +114,69 @@ describe('entity audience (AUT-2508)', () => {
           { type: 'EMPLOYEE_WORK_SCHEDULE', siteId: 's1' },
           ['u1'],
         ),
+      ).toEqual([{ rooms: ['hr_t1'] }]);
+    });
+  });
+
+  describe('types added by AUT-2508 (loaner, inventory, bank, revenue group, employee)', () => {
+    const SITE_TYPES: DashboardEntityType[] = [
+      'LOANER_VEHICLE',
+      'LOANER_BOOKING',
+      'INVENTORY_STOCK',
+      'STORAGE_LOCATION',
+      'INVENTORY_COUNT',
+    ];
+
+    it.each(SITE_TYPES)(
+      '%s goes to the site room only, never to the tenant room, and never to TECH',
+      (type) => {
+        const [delivery, ...rest] = planEntityDelivery(
+          't1',
+          { type, siteId: 's1' },
+          ['u1'],
+        );
+
+        expect(delivery).toEqual({ rooms: 'site_s1', except: 'tech_t1' });
+        expect(rest).toEqual([]);
+      },
+    );
+
+    it.each(SITE_TYPES)(
+      '%s does not reach a socket that only belongs to another site',
+      (type) => {
+        const [delivery] = planEntityDelivery('t1', { type, siteId: 's1' });
+        const otherSite = desiredSocketRooms({
+          tenantId: 't1',
+          userId: 'u2',
+          restricted: false,
+          canReadHr: true,
+          siteIds: ['s2'],
+        });
+        const sameSite = desiredSocketRooms({
+          tenantId: 't1',
+          userId: 'u3',
+          restricted: false,
+          canReadHr: false,
+          siteIds: ['s1'],
+        });
+
+        expect(otherSite.has(String(delivery.rooms))).toBe(false);
+        expect(sameSite.has(String(delivery.rooms))).toBe(true);
+      },
+    );
+
+    it.each<DashboardEntityType>(['BANK_TRANSACTION', 'REVENUE_GROUP'])(
+      '%s is office-only: the tenant room without the TECH room',
+      (type) => {
+        expect(planEntityDelivery('t1', { type }, ['u1'])).toEqual([
+          { rooms: 'tenant_t1', except: 'tech_t1' },
+        ]);
+      },
+    );
+
+    it('delivers EMPLOYEE events only to the HR room, even for a TECH recipient', () => {
+      expect(
+        planEntityDelivery('t1', { type: 'EMPLOYEE', siteId: 's1' }, ['u1']),
       ).toEqual([{ rooms: ['hr_t1'] }]);
     });
   });

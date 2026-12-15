@@ -39,6 +39,14 @@ const MODEL_BY_TYPE: Record<DashboardEntityType, string> = {
   SAVED_VIEW: 'SavedView',
   TYRE_SET: 'TyreSet',
   WORKSHOP_BOOKING_REQUEST: 'WorkshopBookingRequest',
+  LOANER_VEHICLE: 'LoanerVehicle',
+  LOANER_BOOKING: 'LoanerBooking',
+  EMPLOYEE: 'Employee',
+  BANK_TRANSACTION: 'BankTransaction',
+  REVENUE_GROUP: 'RevenueGroup',
+  INVENTORY_STOCK: 'InventoryStock',
+  STORAGE_LOCATION: 'StorageLocation',
+  INVENTORY_COUNT: 'InventoryCount',
 };
 
 const BULK_OPS = [
@@ -62,7 +70,10 @@ describe('entity_updated contract (AUT-2508)', () => {
       '%s emits one event per matched row with entityId',
       async (operation, action) => {
         const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
-        const delegate = delegateWith([{ id: 'row-1' }, { id: 'row-2' }]);
+        const delegate = delegateWith([
+          { id: 'row-1', catalog_item_id: 'row-1' },
+          { id: 'row-2', catalog_item_id: 'row-2' },
+        ]);
         const key = model.charAt(0).toLowerCase() + model.slice(1);
         const query = jest.fn().mockResolvedValue({ count: 2 });
 
@@ -103,7 +114,9 @@ describe('entity_updated contract (AUT-2508)', () => {
       );
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const key = model.charAt(0).toLowerCase() + model.slice(1);
-      const delegate = delegateWith([{ id: 'row-1', ...(row as object) }]);
+      const delegate = delegateWith([
+        { id: 'row-1', catalog_item_id: 'row-1', ...(row as object) },
+      ]);
 
       await runWithTenant(() =>
         handlers.deleteMany.call(

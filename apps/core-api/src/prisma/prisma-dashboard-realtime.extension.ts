@@ -9,10 +9,7 @@ import type {
 } from '../dashboard-realtime/dashboard-events.types.js';
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
-import {
-  extractEntityId,
-  operationToAction,
-} from './prisma-dashboard-realtime.mapper.js';
+import { operationToAction } from './prisma-dashboard-realtime.mapper.js';
 import {
   recordDryRunChange,
   recordDryRunCreates,
@@ -20,7 +17,9 @@ import {
 import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 import {
   attachStatuses,
+  BULK_EVENT_CAP,
   lookupRouting,
+  readEntityId,
   needsRoutingLookup,
   type PreReadResult,
   preReadTargets,
@@ -87,6 +86,14 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   SAVED_VIEW: true,
   TYRE_SET: true,
   WORKSHOP_BOOKING_REQUEST: true,
+  LOANER_VEHICLE: true,
+  LOANER_BOOKING: true,
+  EMPLOYEE: true,
+  BANK_TRANSACTION: true,
+  REVENUE_GROUP: true,
+  INVENTORY_STOCK: true,
+  STORAGE_LOCATION: true,
+  INVENTORY_COUNT: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {
@@ -165,7 +172,7 @@ export function emitRealtimeForOperation(
   const pending = pendingDashboardRealtimeEmits.getStore();
   const emit: EmitFn = (payload) => {
     if (pending) {
-      const dedupeKey = `${tenantId}:${type}:${action}:${payload.entityId ?? `bulk:${payload.siteId ?? ''}`}`;
+      const dedupeKey = `${tenantId}:${type}:${action}:${payload.siteId ?? ''}:${payload.entityId ?? 'bulk'}`;
       pending.set(dedupeKey, () =>
         dashboardRealtime.emitEntityUpdated(tenantId, payload),
       );
@@ -179,7 +186,7 @@ export function emitRealtimeForOperation(
     return;
   }
 
-  const entityId = extractEntityId(result);
+  const entityId = readEntityId(type, result);
   if (!entityId) {
     // Id-less results (updateMany/deleteMany `{ count }`) cannot be addressed; the extension resolves ids beforehand.
     return;
@@ -276,7 +283,7 @@ async function resolveSingleWrite(
   if (preRouting) {
     return preRouting;
   }
-  const id = extractEntityId(result);
+  const id = readEntityId(type, result);
   if (!id || operation === 'delete' || !needsRoutingLookup(type, result)) {
     return undefined;
   }
@@ -294,7 +301,35 @@ const EXPLICIT_BULK_EMIT_TYPES: ReadonlySet<DashboardEntityType> = new Set([
 
 type PreWrite = { preRead?: PreReadResult; preRouting?: RoutingFields };
 
-/** Reads what the write will destroy or change: bulk ids and sites, or the site behind a relation before a delete. */
+async function preReadBulk(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  args: WriteArgs,
+): Promise<PreWrite> {
+  if (EXPLICIT_BULK_EMIT_TYPES.has(type)) {
+    return {};
+  }
+  return { preRead: await preReadTargets(ctx, model, type, args.where) };
+}
+
+async function preReadDeleted(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  args: WriteArgs,
+): Promise<PreWrite> {
+  if (!needsRoutingLookup(type)) {
+    return {};
+  }
+  const [target] =
+    (await preReadTargets(ctx, model, type, args.where))?.targets ?? [];
+  return {
+    preRouting: { siteId: target?.siteId, recipients: target?.recipients },
+  };
+}
+
+/** Reads what the write will destroy or change: bulk ids and sites, or the routing behind a relation before a delete. */
 async function preReadForWrite(
   ctx: unknown,
   model: string,
@@ -306,19 +341,9 @@ async function preReadForWrite(
     return {};
   }
   if (operation === 'updateMany' || operation === 'deleteMany') {
-    if (EXPLICIT_BULK_EMIT_TYPES.has(type)) {
-      return {};
-    }
-    return { preRead: await preReadTargets(ctx, model, type, args.where) };
+    return preReadBulk(ctx, model, type, args);
   }
-  if (operation === 'delete' && needsRoutingLookup(type)) {
-    const [target] =
-      (await preReadTargets(ctx, model, type, args.where))?.targets ?? [];
-    return {
-      preRouting: { siteId: target?.siteId, recipients: target?.recipients },
-    };
-  }
-  return {};
+  return operation === 'delete' ? preReadDeleted(ctx, model, type, args) : {};
 }
 
 async function resolveAfterWrite(
@@ -379,6 +404,55 @@ function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
   };
 }
 
+/**
+ * First receipts create stock rows with `createMany`, which never emits. A stock list must still learn about the new
+ * part at that site, so the one batch write that creates `InventoryStock` rows emits per (part, site).
+ */
+function emitCreatedStockRows(
+  dashboardRealtime: RealtimeEmitter,
+  model: string,
+  data: unknown,
+) {
+  if (
+    modelNameToEntityType(model) !== 'INVENTORY_STOCK' ||
+    SideEffectGuard.isDryRun()
+  ) {
+    return;
+  }
+  const rows = (Array.isArray(data) ? data : [data]) as Record<
+    string,
+    unknown
+  >[];
+  const targets = new Map<string, RealtimeTarget>();
+  for (const row of rows) {
+    const id = readEntityId('INVENTORY_STOCK', row);
+    const siteId = readSiteId('INVENTORY_STOCK', row);
+    if (id) {
+      targets.set(`${id}:${siteId ?? ''}`, {
+        id,
+        ...(siteId ? { siteId } : {}),
+      });
+    }
+  }
+  emitRealtimeForOperation(
+    dashboardRealtime,
+    model,
+    'create',
+    undefined,
+    'CREATED',
+    {
+      targets: [...targets.values()],
+      ...(targets.size > BULK_EVENT_CAP
+        ? {
+            overflowSites: [
+              ...new Set([...targets.values()].map((t) => t.siteId)),
+            ],
+          }
+        : {}),
+    },
+  );
+}
+
 export function createDashboardRealtimeExtension(
   dashboardRealtime: RealtimeEmitter,
 ) {
@@ -392,6 +466,7 @@ export function createDashboardRealtimeExtension(
           if (SideEffectGuard.isDryRun()) {
             recordDryRunCreates(model, args.data);
           }
+          emitCreatedStockRows(dashboardRealtime, model, args.data);
           return result;
         },
         update: emitAfterQuery(dashboardRealtime, 'update'),

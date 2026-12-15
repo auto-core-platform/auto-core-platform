@@ -30,7 +30,15 @@ export type DashboardEntityType =
   | 'FISCAL_RECEIPT'
   | 'SAVED_VIEW'
   | 'TYRE_SET'
-  | 'WORKSHOP_BOOKING_REQUEST';
+  | 'WORKSHOP_BOOKING_REQUEST'
+  | 'LOANER_VEHICLE'
+  | 'LOANER_BOOKING'
+  | 'EMPLOYEE'
+  | 'BANK_TRANSACTION'
+  | 'REVENUE_GROUP'
+  | 'INVENTORY_STOCK'
+  | 'STORAGE_LOCATION'
+  | 'INVENTORY_COUNT';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 
