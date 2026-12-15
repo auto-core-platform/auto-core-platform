@@ -380,13 +380,13 @@ model McpWriteCommandReceipt {
 }
 
 model User {
-  id                                String                         @id @default(uuid())
-  firebaseUid                       String?                        @unique @map("firebase_uid")
-  email                             String                         @unique
-  firstName                         String?                        @map("first_name")
-  lastName                          String?                        @map("last_name")
+  id                                String                       @id @default(uuid())
+  firebaseUid                       String?                      @unique @map("firebase_uid")
+  email                             String                       @unique
+  firstName                         String?                      @map("first_name")
+  lastName                          String?                      @map("last_name")
   active_tenant_id                  String?
-  activeTenant                      Tenant?                        @relation("UserActiveTenant", fields: [active_tenant_id], references: [id])
+  activeTenant                      Tenant?                      @relation("UserActiveTenant", fields: [active_tenant_id], references: [id])
   active_site_id                    String?
   /// AUT-979 last active site per tenant, `{ [tenantId]: siteId }`. A preference, not access: restore re-checks membership.
   last_site_by_tenant               Json?
@@ -396,39 +396,39 @@ model User {
   siteMemberships                   SiteMembership[]
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
-  vehiclesReserved                  Vehicle[]                      @relation("VehicleReservedBy")
-  bookingRequestsDecided            WorkshopBookingRequest[]       @relation("BookingRequestDecidedBy")
-  transfersRequested                StockTransfer[]                @relation("StockTransferRequestedBy")
-  transfersApproved                 StockTransfer[]                @relation("StockTransferApprovedBy")
-  transfersShipped                  StockTransfer[]                @relation("StockTransferShippedBy")
-  transfersReceived                 StockTransfer[]                @relation("StockTransferReceivedBy")
-  inventoryCountsCreated            InventoryCount[]               @relation("InventoryCountCreatedBy")
-  inventoryCountsOpened             InventoryCount[]               @relation("InventoryCountOpenedBy")
-  inventoryCountsCompleted          InventoryCount[]               @relation("InventoryCountCompletedBy")
-  inventoryCountsPosted             InventoryCount[]               @relation("InventoryCountPostedBy")
-  inventoryCountsCancelled          InventoryCount[]               @relation("InventoryCountCancelledBy")
-  inventoryCountEntries             InventoryCountEntry[]          @relation("InventoryCountEntryCountedBy")
-  confirmedDocumentBrandProfiles    DocumentBrandProfile[]         @relation("DocumentBrandConfirmedBy")
-  requestedDocumentBrandExtractions DocumentBrandExtraction[]      @relation("DocumentBrandExtractionRequestedBy")
-  capturedRegistrationIntakes       RegistrationDocumentIntake[]   @relation("RegistrationIntakeCapturedBy")
-  createdTenantApiKeys              TenantApiKey[]                 @relation("TenantApiKeyCreatedBy")
-  createdWebhookEndpoints           WebhookEndpoint[]              @relation("WebhookEndpointCreatedBy")
-  revokedWebhookEndpoints           WebhookEndpoint[]              @relation("WebhookEndpointRevokedBy")
+  vehiclesReserved                  Vehicle[]                    @relation("VehicleReservedBy")
+  bookingRequestsDecided            WorkshopBookingRequest[]     @relation("BookingRequestDecidedBy")
+  transfersRequested                StockTransfer[]              @relation("StockTransferRequestedBy")
+  transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
+  transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
+  transfersReceived                 StockTransfer[]              @relation("StockTransferReceivedBy")
+  inventoryCountsCreated            InventoryCount[]             @relation("InventoryCountCreatedBy")
+  inventoryCountsOpened             InventoryCount[]             @relation("InventoryCountOpenedBy")
+  inventoryCountsCompleted          InventoryCount[]             @relation("InventoryCountCompletedBy")
+  inventoryCountsPosted             InventoryCount[]             @relation("InventoryCountPostedBy")
+  inventoryCountsCancelled          InventoryCount[]             @relation("InventoryCountCancelledBy")
+  inventoryCountEntries             InventoryCountEntry[]        @relation("InventoryCountEntryCountedBy")
+  confirmedDocumentBrandProfiles    DocumentBrandProfile[]       @relation("DocumentBrandConfirmedBy")
+  requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
+  capturedRegistrationIntakes       RegistrationDocumentIntake[] @relation("RegistrationIntakeCapturedBy")
+  createdTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyCreatedBy")
+  createdWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointCreatedBy")
+  revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
-  purchaseReceiptsRecorded          PurchaseReceipt[]              @relation("PurchaseReceiptReceivedBy")
-  revokedTenantApiKeys              TenantApiKey[]                 @relation("TenantApiKeyRevokedBy")
-  workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]     @relation("WorkshopEstimateApprovalRecordedBy")
-  workshopEstimateVersionsSent      WorkshopEstimateVersion[]      @relation("WorkshopEstimateVersionSentBy")
-  workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]      @relation("WorkshopEstimateOverrunNotifiedBy")
-  vehicleMediaCreated               VehicleMedia[]                 @relation("VehicleMediaCreatedBy")
-  paymentsRecorded                  Payment[]                      @relation("PaymentRecordedBy")
-  purchasePaymentsRecorded          PurchaseInvoicePayment[]       @relation("PurchaseInvoicePaymentRecordedBy")
-  purchasePaymentsCancelled         PurchaseInvoicePayment[]       @relation("PurchaseInvoicePaymentCancelledBy")
-  purchaseInvoicesCancelled         PurchaseInvoice[]              @relation("PurchaseInvoiceCancelledBy")
-  bankStatementImportsUploaded      BankStatementImport[]          @relation("BankStatementImportUploadedBy")
-  bankExportsCreated                BankExportBatch[]              @relation("BankExportCreatedBy")
+  purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
+  revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
+  workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
+  workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
+  workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
+  vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
+  paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
+  purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
+  purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
+  bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
+  bankExportsCreated                BankExportBatch[]            @relation("BankExportCreatedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
   pushDevices                       PushDevice[]
@@ -437,9 +437,9 @@ model User {
   savedViewImports                  SavedViewImport[]
   dashboardWidgets                  DashboardWidget[]
   dashboardWidgetDefaultsOffers     DashboardWidgetDefaultsOffer[]
-  inventoryTransactionsCreated      InventoryTransaction[]         @relation("InventoryTransactionCreatedBy")
-  createdAt                         DateTime                       @default(now())
-  updatedAt                         DateTime                       @updatedAt
+  inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
+  createdAt                         DateTime                     @default(now())
+  updatedAt                         DateTime                     @updatedAt
   salesOrderItemPicks               SalesOrderItemPick[]
 
   @@index([active_tenant_id])
@@ -1975,16 +1975,16 @@ model AuditLog {
 
 /// AUT-2197 last integrity check per tenant; the trigger on each write chains pending audit rows and verifies incrementally from the stored head (audit_logs_verify_chain).
 model AuditIntegrityCheck {
-  tenant_id          String    @id
-  tenant             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  status             String    @default("PENDING")
-  checked_entries    Int       @default(0)
+  tenant_id          String   @id
+  tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  status             String   @default("PENDING")
+  checked_entries    Int      @default(0)
   first_broken_index Int?
   broken_reason      String?
-  verified_index     Int       @default(0)
+  verified_index     Int      @default(0)
   verified_hash      String?
   full_checked_at    DateTime?
-  checked_at         DateTime  @default(now())
+  checked_at         DateTime @default(now())
 
   @@map("audit_integrity_checks")
 }
@@ -2401,10 +2401,10 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id        String @id @default(uuid())
-  tenant_id String
-  tenant    Tenant @relation(fields: [tenant_id], references: [id])
-  name      String
+  id                  String   @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant   @relation(fields: [tenant_id], references: [id])
+  name                String
 
   /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
   phonetic_codes String[] @default([])
@@ -2515,14 +2515,14 @@ model PurchaseOrderItem {
   catalog_item      CatalogItem   @relation(fields: [catalog_item_id], references: [id])
 
   /// Position on the order (0-based): entry order of the lines, stable across edits.
-  line_no                Int      @default(0)
-  quantity               Decimal  @db.Decimal(10, 3)
-  quantity_received      Decimal  @default(0) @db.Decimal(10, 3)
-  quantity_invoiced      Decimal  @default(0) @db.Decimal(10, 3)
+  line_no                Int     @default(0)
+  quantity               Decimal @db.Decimal(10, 3)
+  quantity_received      Decimal @default(0) @db.Decimal(10, 3)
+  quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
   unit_cost              Decimal? @db.Decimal(10, 2)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
-  quantity_over_accepted Decimal  @default(0) @db.Decimal(10, 3)
-  quantity_rejected      Decimal  @default(0) @db.Decimal(10, 3)
+  quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
@@ -4465,12 +4465,12 @@ model Invoice {
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
 
-  status          InvoiceStatus @default(DRAFT)
-  date            DateTime      @default(now())
-  date_day        DateTime      @default(dbgenerated("(now() AT TIME ZONE 'Europe/Vienna')::date")) @db.Date
-  due_date        DateTime
+  status   InvoiceStatus @default(DRAFT)
+  date     DateTime      @default(now())
+  date_day DateTime      @default(dbgenerated("(now() AT TIME ZONE 'Europe/Vienna')::date")) @db.Date
+  due_date DateTime
   /// True once the draft's due date was set by hand; issuing keeps it instead of the payment-terms default.
-  due_date_manual Boolean       @default(false)
+  due_date_manual Boolean @default(false)
 
   supply_date_from DateTime? @db.Date
   supply_date_to   DateTime? @db.Date
@@ -4546,13 +4546,13 @@ model InvoiceBrandAssetReference {
 }
 
 model InvoiceSequence {
-  id              String @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant @relation(fields: [tenant_id], references: [id])
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
   /// AUT-1651: one gap-free number series per legal entity.
   legal_entity_id String
-  year            Int
-  current         Int    @default(0)
+  year      Int
+  current   Int    @default(0)
 
   @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
@@ -4906,12 +4906,12 @@ enum EmployeeRole {
 }
 
 model Employee {
-  id        String  @id @default(uuid())
-  tenant_id String
-  tenant    Tenant  @relation(fields: [tenant_id], references: [id])
-  user_id   String? @map("user_id")
-  user      User?   @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  name      String
+  id                         String                      @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant                      @relation(fields: [tenant_id], references: [id])
+  user_id                    String?                     @map("user_id")
+  user                       User?                       @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  name                       String
 
   /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
   phonetic_codes String[] @default([])
@@ -6184,6 +6184,7 @@ enum LaborPauseReason {
   AUTO_SHIFT_CLOSE
   SWITCHED_TO_HIGHER_PRIORITY
   OTHER
+  ATTENDANCE_PUNCH
 }
 
 enum WorkshopLineItemType {

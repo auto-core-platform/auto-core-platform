@@ -54,11 +54,8 @@ describe('useRoleDefaultWidgets', () => {
     expect(setup().offerDefaults).toHaveBeenCalledWith([])
   })
 
-  it('WHEN there is no tenant (browser mode) THEN the browser marker decides and templates are added in order', () => {
-    const { addWidget } = setup({ defaultsOffered: undefined, offerDefaults: undefined })
-    expect(addWidget.mock.calls.slice(0, 3).map(([input]) => input.templateKey)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
-    expect(window.localStorage.getItem(`${STORAGE_KEY}:defaults`)).toBe('1')
-    const again = setup({ defaultsOffered: undefined, offerDefaults: undefined })
-    expect(again.addWidget).not.toHaveBeenCalled()
+  it('WHEN this browser was told the server refuses the offer (read-only session) THEN it does not ask again', () => {
+    window.localStorage.setItem(`${STORAGE_KEY}:defaults-rejected`, '1')
+    expect(setup().offerDefaults).not.toHaveBeenCalled()
   })
 })

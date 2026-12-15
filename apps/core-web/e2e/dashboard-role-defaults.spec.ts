@@ -222,7 +222,9 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
     // The refetch shows the server order, not the order the requests happened to finish in.
     expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue])
-    await grid.scrollIntoViewIfNeeded()
+    // The first row must be readable: its three titles are the scenario's end state.
+    await grid.locator('h2').first().scrollIntoViewIfNeeded()
+    await expect(grid.locator('h2').nth(2)).toBeInViewport()
     await attach(page, testInfo, 'dashboard-defaults-fixed-order-de-desktop')
     expect(defaultsCalls).toHaveLength(1)
     expect(problems).toEqual([])

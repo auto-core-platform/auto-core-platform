@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Access } from '@/access/access'
-import { defaultsMarkerKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsMarkerKey, defaultsRejectedKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { hasLegacyWidgets } from '@/features/dashboard-widgets/use-dashboard-widgets'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
@@ -43,8 +43,9 @@ export function useRoleDefaultWidgets({
 }: RoleDefaultWidgetsInput) {
   const markerKey = defaultsMarkerKey(storageKey)
   const [markedOnDevice] = useState(() => window.localStorage.getItem(markerKey) !== null)
+  const [rejected] = useState(() => window.localStorage.getItem(defaultsRejectedKey(storageKey)) !== null)
   const handled = useRef(false)
-  const pending = offerDefaults ? defaultsOffered === false : !markedOnDevice
+  const pending = offerDefaults ? defaultsOffered === false && !rejected : !markedOnDevice
   const ready = pending && access.ready && !isLoading && !isError
 
   useEffect(() => {

@@ -10,6 +10,7 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { generateId } from '@/lib/id'
 import { i18n } from '@/lib/i18n'
+import { defaultsRejectedKey } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
@@ -79,6 +80,14 @@ function writeLocalWidgets(storageKey: string, widgets: DashboardWidget[]) {
     window.localStorage.setItem(storageKey, JSON.stringify(widgets))
   } catch {
     // Storage may be blocked: the list stays in memory for this session.
+  }
+}
+
+function writeMarker(key: string) {
+  try {
+    window.localStorage.setItem(key, '1')
+  } catch {
+    // Storage may be blocked: the next visit asks again.
   }
 }
 
@@ -217,13 +226,21 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   const offerDefaults = React.useCallback(
     (templates: CreateDashboardWidgetInput[]) => {
       if (!tenantId) return
+      const previous = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)
       const base = Date.now() - templates.length
       const widgets = templates.map((input, index) => ({ ...input, id: generateId(), createdAt: new Date(base + index).toISOString() }))
-      // Shown at once; the server creates them in this order (once) and the refetch below replaces the local copies.
-      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { data: widgets, defaultsOffered: true })
-      settle(postDefaults(widgets), () => queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { data: [], defaultsOffered: false }))
+      // Templates are shown at once and replaced by the refetch; without templates the list on screen stays as it is.
+      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, {
+        data: templates.length > 0 ? widgets : (previous?.data ?? []),
+        defaultsOffered: true,
+      })
+      settle(postDefaults(widgets), (error) => {
+        // A read-only session cannot record the offer: remember it so this browser does not ask again.
+        if (normalizeApiError(error)?.status === 403) writeMarker(defaultsRejectedKey(storageKey))
+        if (previous) queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, previous)
+      })
     },
-    [queryClient, queryKey, settle, tenantId],
+    [queryClient, queryKey, settle, storageKey, tenantId],
   )
 
   const removeWidget = React.useCallback(
