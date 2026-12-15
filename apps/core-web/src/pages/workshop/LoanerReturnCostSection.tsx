@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { loanerLimitMessage } from './loaner-limit-issues'
 import { formatCurrency } from '@/lib/format'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Input } from '@/components/ui/input'
@@ -14,12 +15,14 @@ type Props = {
   preview: LoanerReturnCostPreview
   fuelIn: string
   form: LoanerReturnCostForm
+  /** Coded API error of the amount (`errors:codes.<code>`). */
+  limitCode?: string
   onChange: (form: LoanerReturnCostForm) => void
 }
 
 const BEARERS: LoanerCostBearer[] = ['CUSTOMER', 'GOODWILL', 'WARRANTY']
 
-export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Props) {
+export function LoanerReturnCostSection({ preview, fuelIn, form, limitCode, onChange }: Props) {
   const { t } = useTranslation('workshop')
   const fuelInValue = Number(fuelIn)
   const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
@@ -82,8 +85,15 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
             inputMode='decimal'
             className='h-11'
             value={form.amount}
+            aria-invalid={Boolean(limitCode)}
+            aria-describedby={limitCode ? 'return-cost-amount-error' : undefined}
             onChange={(event) => onChange({ ...form, amount: event.target.value })}
           />
+          {limitCode ? (
+            <p id='return-cost-amount-error' role='alert' className='text-sm text-destructive'>
+              {loanerLimitMessage(limitCode)}
+            </p>
+          ) : null}
         </div>
       </div>
       {needsReason ? (

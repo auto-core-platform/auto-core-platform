@@ -5,20 +5,22 @@ import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
 import type { LoanerDamageDraft } from './loaner-damage'
+import type { LoanerLimitIssues } from './loaner-limit-issues'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
   const { t } = useTranslation('workshop')
-  const [odometer, setOdometer] = useState('')
+  const [odometer, setOdometerValue] = useState('')
   const [fuel, setFuel] = useState(booking?.fuelOut != null ? String(booking.fuelOut) : '')
   const [damageNotes, setDamageNotes] = useState('')
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
-  const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
+  const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
+  const [limitIssues, setLimitIssues] = useState<LoanerLimitIssues>({})
 
   useEffect(() => {
-    setCostForm(preview ? initialReturnCostForm(preview) : null)
+    setCostFormValue(preview ? initialReturnCostForm(preview) : null)
   }, [preview])
 
   const diff = computeLoanerReturnDiff({
@@ -29,6 +31,16 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     fuel,
     damageNotes,
   })
+
+  function setOdometer(value: string) {
+    setOdometerValue(value)
+    setLimitIssues((issues) => ({ ...issues, odometerIn: undefined }))
+  }
+
+  function setCostForm(value: LoanerReturnCostForm | null) {
+    setCostFormValue(value)
+    setLimitIssues((issues) => ({ ...issues, feeCents: undefined }))
+  }
 
   function validate() {
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
@@ -42,5 +54,5 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, costForm, setCostForm, diff, validate }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, costForm, setCostForm, limitIssues, setLimitIssues, diff, validate }
 }

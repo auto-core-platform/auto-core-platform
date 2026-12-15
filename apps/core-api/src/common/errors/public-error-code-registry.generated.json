@@ -2277,6 +2277,10 @@
         "bookedBy"
       ]
     },
+    "LOANER_DAILY_RATE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
       "public": true,
       "params": [
@@ -2284,6 +2288,10 @@
       ]
     },
     "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FEE_TOO_LARGE": {
       "public": true,
       "params": []
     },
@@ -2328,6 +2336,10 @@
       "params": [
         "minOdometer"
       ]
+    },
+    "LOANER_ODOMETER_TOO_LARGE": {
+      "public": true,
+      "params": []
     },
     "LOANER_ORDER_CUSTOMER_MISMATCH": {
       "public": true,
@@ -2557,6 +2569,10 @@
     },
     "NO_INSPECTION_RECORDS": {
       "public": false,
+      "params": []
+    },
+    "NUMERIC_VALUE_OUT_OF_RANGE": {
+      "public": true,
       "params": []
     },
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": {

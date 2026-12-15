@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { loanerLimitMessage } from './loaner-limit-issues'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,10 +23,13 @@ export function LoanerNumberField(props: {
   label: string
   value: string
   error?: ErrorKey
+  /** Coded API error shown at the field (`errors:codes.<code>`). */
+  limitCode?: string
   min?: number
   onChange: (value: string) => void
 }) {
   const errorId = `${props.id}-error`
+  const invalid = Boolean(props.error || props.limitCode)
   return (
     <div className='space-y-2'>
       <Label htmlFor={props.id}>{props.label}</Label>
@@ -36,11 +40,16 @@ export function LoanerNumberField(props: {
         className='h-12 text-lg'
         value={props.value}
         min={props.min}
-        aria-invalid={Boolean(props.error)}
-        aria-describedby={props.error ? errorId : undefined}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => props.onChange(event.target.value)}
       />
       <FieldError id={errorId} error={props.error} />
+      {props.limitCode && !props.error ? (
+        <p id={errorId} role='alert' className='text-sm text-destructive'>
+          {loanerLimitMessage(props.limitCode)}
+        </p>
+      ) : null}
     </div>
   )
 }

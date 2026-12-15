@@ -7,6 +7,7 @@ import type { LoanerReturnTarget } from './loaner-return-summary'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
+import { loanerLimitIssues, type LoanerLimitIssues } from './loaner-limit-issues'
 import { buildReturnNotice } from './loaner-return-notice'
 import { buildReturnCostPayload, type LoanerReturnCostForm } from './loaner-return-cost'
 
@@ -16,6 +17,8 @@ type Input = {
   costForm: LoanerReturnCostForm | null
   values: { odometer: string; fuel: string; damageNotes: string; damageDrafts: LoanerDamageDraft[] }
   validate: () => boolean
+  /** The server rejected a value above its limit: shown at the input instead of a toast. */
+  onLimitIssues: (issues: LoanerLimitIssues) => void
   onClose: () => void
   /** New damage was recorded: the caller offers follow-up actions instead of closing. */
   onDamageRecorded: (followUp: LoanerDamageFollowUp) => void
@@ -67,7 +70,7 @@ function showReturnSavedToast(
 }
 
 /** Submit handler of the return dialog: validates, saves and reports the outcome. */
-export function useLoanerReturnSubmit({ booking, preview, costForm, values, validate, onClose, onDamageRecorded }: Input) {
+export function useLoanerReturnSubmit({ booking, preview, costForm, values, validate, onLimitIssues, onClose, onDamageRecorded }: Input) {
   const { t } = useTranslation('workshop')
   const returnLoaner = useReturnLoanerBooking()
   const { data: bookingsData } = useLoanerBookings(undefined, { enabled: booking !== null })
@@ -84,6 +87,11 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
       if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {
+      const issues = loanerLimitIssues(error)
+      if (Object.keys(issues).length > 0) {
+        onLimitIssues(issues)
+        return
+      }
       toast.error(getErrorMessage(error, t('loaner.toast.returnFailed')))
     }
   }
