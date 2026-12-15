@@ -26,7 +26,7 @@ import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle
 import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { VIN_LENGTH, isAcceptableVin, normalizeVin } from './vehicle-vin'
+import { VIN_LENGTH, normalizeVin, vinProblem } from './vehicle-vin'
 import { useVehicleDialogSubmit } from './use-vehicle-dialog-submit'
 import {
   VehicleRegulatorySection,
@@ -261,7 +261,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="vin"
-                                rules={{ validate: (value) => normalizeVin(value) === normalizeVin(vehicle?.vin) || isAcceptableVin(value) || t('vehicles:dialog.vinInvalid') }}
+                                rules={{ validate: (value) => normalizeVin(value) === normalizeVin(vehicle?.vin) || vinProblem(value) === null || t(vinProblem(value) === 'charset' ? 'vehicles:dialog.vinCharset' : 'vehicles:dialog.vinLength') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>

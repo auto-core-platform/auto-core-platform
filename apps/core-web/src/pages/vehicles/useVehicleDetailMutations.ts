@@ -6,7 +6,7 @@ import { useUpdateVehicle, useVehicleParties } from '@/api/vehicles'
 import type { Customer } from '@/api/types'
 import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
-import { parseVinDuplicate } from '@/components/vehicles/vehicle-vin-duplicate'
+import { isVinShownAtField } from '@/components/vehicles/vehicle-vin-duplicate'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
 import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
@@ -37,8 +37,8 @@ export function useVehicleFieldSaves(vehicleId: string) {
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
     describeError: getErrorMessage,
-    // A taken VIN is named at the FIN field itself.
-    isShownAtField: (error) => parseVinDuplicate(error) !== null,
+    // A taken or invalid VIN is named at the FIN field itself.
+    isShownAtField: (error, field) => field === 'vin' && isVinShownAtField(error),
   })
 
   const saveVehicleField = async (field: EditableVehicleField, nextValue: string) => {

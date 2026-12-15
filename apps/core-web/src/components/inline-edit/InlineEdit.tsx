@@ -34,6 +34,8 @@ type InlineEditProps = {
   formatDisplay?: (value: string) => string
   /** Text at the field for a refused save (such as a taken VIN); null keeps the error to the caller's toast. */
   describeSaveError?: (error: unknown) => React.ReactNode
+  /** Line under the editor for the current draft, such as a character counter. */
+  describeDraft?: (draft: string) => React.ReactNode
 }
 
 function getFocusableElements() {
@@ -161,6 +163,7 @@ function useInlineEditSession({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const skipBlurCommitRef = React.useRef(false)
   const savingRef = React.useRef(false)
+  const failedDraftRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
     if (!isEditing) {
@@ -185,6 +188,7 @@ function useInlineEditSession({
   }, [])
 
   const cancelEdit = React.useCallback(() => {
+    failedDraftRef.current = null
     setDraftValue(normalizedValue)
     setValidationError(null)
     closeEditor()
@@ -222,24 +226,34 @@ function useInlineEditSession({
       closeEditor()
       return true
     } catch (error) {
+      // The refused value stays in the field; a later blur must not send it again.
+      failedDraftRef.current = draftValue
       setValidationError(describeSaveError?.(error) ?? null)
+      focusActiveEditor(mode, inputRef, textareaRef)
       throw error
     } finally {
       savingRef.current = false
       setIsSaving(false)
     }
-  }, [closeEditor, describeSaveError, draftValue, normalizedValue, onSave, rejectDraft, schema, t])
+  }, [closeEditor, describeSaveError, draftValue, mode, normalizedValue, onSave, rejectDraft, schema, t])
 
   const handleBlur = () => {
     if (skipBlurCommitRef.current) {
       skipBlurCommitRef.current = false
       return
     }
+    if (failedDraftRef.current === draftValue) return
     void commitEdit().catch(() => undefined)
+  }
+
+  const changeDraft = (next: string) => {
+    failedDraftRef.current = null
+    setDraftValue(next)
   }
 
   const beginEdit = () => {
     if (readOnly) return
+    failedDraftRef.current = null
     setDraftValue(normalizedValue)
     skipBlurCommitRef.current = false
     setIsEditing(true)
@@ -266,7 +280,7 @@ function useInlineEditSession({
     isSaving,
     normalizedValue,
     resolvedEmptyText: emptyText ?? t('inlineEdit.emptyText'),
-    setDraftValue,
+    setDraftValue: changeDraft,
     textareaRef,
     validationError,
   }
@@ -282,6 +296,7 @@ interface InlineEditorBaseProps {
   ariaLabel?: string
   inputClassName?: string
   maxLength?: number
+  draftHint?: React.ReactNode
 }
 
 function InlineEditError({ errorId, message }: { errorId: string; message: React.ReactNode }) {
@@ -307,6 +322,7 @@ function InlineTextInput({
   ariaLabel,
   inputClassName,
   maxLength,
+  draftHint,
 }: InlineTextInputProps) {
   const errorId = React.useId()
 
@@ -332,6 +348,7 @@ function InlineTextInput({
         aria-describedby={validationError ? errorId : undefined}
         disabled={isSaving}
       />
+      {draftHint && <p className='mt-1 text-xs text-muted-foreground'>{draftHint}</p>}
       {validationError && <InlineEditError errorId={errorId} message={validationError} />}
     </div>
   )
@@ -524,6 +541,7 @@ export function InlineEdit({
   phone,
   formatDisplay,
   describeSaveError,
+  describeDraft,
 }: InlineEditProps) {
   const session = useInlineEditSession({
     mode,
@@ -545,6 +563,7 @@ export function InlineEdit({
     ariaLabel,
     inputClassName,
     maxLength,
+    draftHint: describeDraft?.(session.draftValue),
   }
 
   if (!session.isEditing) {

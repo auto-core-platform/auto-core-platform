@@ -165,22 +165,57 @@ for (const viewport of [
       await testInfo.attach(`vehicle-vin-taken-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the VIN is changed inline to 123 THEN the VEHICLE_VIN_INVALID text is shown', async ({ page }, testInfo) => {
+    test('WHEN the VIN is changed inline to 123 THEN the field names the length, keeps the input and sends nothing', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
       const patches = { n: 0 }
       await openAudiDetail(page, patches, VIN_INVALID)
 
       await page.getByRole('button', { name: detail.vin }).click()
       const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
       await input.fill('123')
+      await expect(page.getByText('3/17 Zeichen')).toBeVisible()
       await input.press('Enter')
 
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrors.codes.VEHICLE_VIN_INVALID })
-      await expect(toast).toBeVisible()
+      await expect(page.getByRole('alert').filter({ hasText: deVehicles.dialog.vinLength })).toBeVisible()
+      await expect(input).toHaveValue('123')
+      expect(patches.n).toBe(0)
+      expect(problems).toEqual([])
+      await testInfo.attach(`vehicle-vin-short-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the inline VIN has 17 characters with I, O or Q THEN the field names the letters, not the length', async ({ page }, testInfo) => {
+      const patches = { n: 0 }
+      await openAudiDetail(page, patches, VIN_INVALID)
+
+      await page.getByRole('button', { name: detail.vin }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
+      await input.fill('WVWZZZ1KZAWOIQ001')
+      await input.press('Enter')
+
+      await expect(page.getByRole('alert').filter({ hasText: deVehicles.dialog.vinCharset })).toBeVisible()
+      await expect(page.getByText(deVehicles.dialog.vinLength)).toHaveCount(0)
+      await expect(input).toHaveValue('WVWZZZ1KZAWOIQ001')
+      expect(patches.n).toBe(0)
+      await testInfo.attach(`vehicle-vin-ioq-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the server refuses the inline VIN as invalid THEN one PATCH is sent, the field stays open with the text', async ({ page }, testInfo) => {
+      const patches = { n: 0 }
+      await openAudiDetail(page, patches, VIN_INVALID)
+
+      await page.getByRole('button', { name: detail.vin }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
+      await input.fill('WVWZZZ1KZ8W123457')
+      await input.press('Enter')
+
+      const field = page.getByRole('alert').filter({ hasText: deErrors.codes.VEHICLE_VIN_INVALID })
+      await expect(field).toBeVisible()
+      await input.blur()
+      await expect(input).toHaveValue('WVWZZZ1KZ8W123457')
       await expect(page.getByText(deErrors.codes.HTTP_400)).toHaveCount(0)
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       expect(patches.n).toBe(1)
-      // Let the toast finish its entrance animation before the picture is taken.
-      await expect(toast).toHaveCSS('opacity', '1')
-      await testInfo.attach(`vehicle-vin-invalid-inline-de-${viewport.width}`, { body: await toast.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`vehicle-vin-invalid-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
