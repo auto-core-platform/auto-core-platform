@@ -2396,7 +2396,8 @@
       "names": "Vor- und Nachname ergänzen",
       "odometer": "Kilometerstand eingeben",
       "fuel": "Tankfüllung (%) eingeben",
-      "override": "Kundensperre: Begründung eingeben"
+      "override": "Kundensperre: Begründung eingeben",
+      "creating": "Wird angelegt…"
     },
     "notesPlaceholder": "Hinweise zum Problem…",
     "internalNote": "Interne Notiz (optional)",
@@ -2439,6 +2440,10 @@
     },
     "blocked": {
       "customerFields": "Pflichtfelder fehlen: {{fields}}"
+    },
+    "retryCreate": "Erneut versuchen",
+    "errors": {
+      "fuelLevel": "Tankfüllung max. 100 %"
     }
   },
   "registrationIntake": {

@@ -1,0 +1,140 @@
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { mockJson } from './helpers/quick-register'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+
+/** AUT-2700: "+ Auftrag" on the order list waits for the server; a refused create keeps the dialog and its inputs. */
+
+const oi = deWorkshop.orderIntake
+const VEHICLE = {
+  id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-2700',
+  customer: { id: 'cus-1', type: 'PRIVATE', first_name: 'Anna', last_name: 'Muster', address_street: 'Weg 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT', block_level: 'NONE' },
+}
+const VIEWPORTS = [
+  { width: 375, height: 812 },
+  { width: 1280, height: 800 },
+]
+
+type Answer = (route: Route) => Promise<void>
+
+async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = []) {
+  const posts: string[] = []
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', [])
+  await mockJson(page, '/api/workshop/search', { data: { vehicles: [VEHICLE], customers: [] } })
+  await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
+  await mockEmptyLastOdometer(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
+    route.fulfill({ json: { count: posts.length > 0 ? listed.length : 0, isCapped: false } }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ json: createMockListResponse(posts.length > 0 && listed.length > 0 ? listed : []) })
+    }
+    posts.push(route.request().postData() ?? '')
+    return answer(route)
+  })
+  await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders')
+  await page.getByRole('button', { name: deWorkshop.orders.list.newOrder }).first().click()
+  const dialog = page.getByRole('dialog', { name: oi.title })
+  await dialog.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).first().fill('Skoda').catch(() => undefined)
+  await dialog.getByRole('button', { name: /Skoda Octavia/ }).first().click()
+  await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
+  await dialog.getByLabel(oi.fuelPlaceholder).fill('150')
+  return { dialog, posts }
+}
+
+const reject = (status: number, body: Record<string, unknown> = {}): Answer => (route) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ statusCode: status, ...body }) })
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`AUT-2700 order create dialog at ${viewport.width}px`, () => {
+    test.use({ viewport })
+
+    test('WHEN the server answers 400 for the fuel level THEN the dialog stays with all inputs, the field shows the German reason and has the focus, nothing is resent and no placeholder row appears', async ({ page }, testInfo) => {
+      const { dialog, posts } = await openCreateDialog(page, reject(400, { message: ['fuelLevel must not be greater than 100'], error: 'Bad Request' }))
+      await dialog.getByRole('button', { name: oi.createOrder }).click()
+
+      await expect(dialog.getByText(oi.errors.fuelLevel)).toBeInViewport()
+      await expect(dialog.getByLabel(oi.fuelPlaceholder)).toBeFocused()
+      await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
+      await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('12000')
+      await expect(dialog.getByRole('button', { name: oi.retryCreate })).toHaveCount(0)
+      await expect(page.locator('[data-table-pending-row="true"], [aria-busy="true"][data-table-row="true"]')).toHaveCount(0)
+      await expect(page.getByText('Erneut laden')).toHaveCount(0)
+      expect(posts).toHaveLength(1)
+      await testInfo.attach(`order-create-fuel-400-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    for (const status of [409, 422]) {
+      test(`WHEN the server answers ${status} THEN the dialog stays with its inputs, shows the reason in German and offers no retry`, async ({ page }, testInfo) => {
+        const { dialog, posts } = await openCreateDialog(page, reject(status))
+        await dialog.getByRole('button', { name: oi.createOrder }).click()
+
+        const error = dialog.getByTestId('intake-create-error')
+        await expect(error).toBeVisible()
+        await expect(error).toBeFocused()
+        await expect(error).not.toContainText(/Bad Request|Conflict|Unprocessable|must /)
+        await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('150')
+        await expect(dialog.getByRole('button', { name: oi.retryCreate })).toHaveCount(0)
+        expect(posts).toHaveLength(1)
+        await testInfo.attach(`order-create-${status}-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+
+    test('WHEN the answer is pending THEN the button is locked with "Wird angelegt…" under it', async ({ page }, testInfo) => {
+      let release: () => void = () => undefined
+      const held = new Promise<void>((resolve) => { release = resolve })
+      const { dialog } = await openCreateDialog(page, async (route) => {
+        await held
+        await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ statusCode: 400 }) })
+      })
+      await dialog.getByRole('button', { name: oi.createOrder }).click()
+
+      await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.creating)
+      await expect(dialog).toBeVisible()
+      await testInfo.attach(`order-create-pending-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      release()
+    })
+
+    test('WHEN the server answers 5xx THEN the dialog offers a retry that sends the create once more and then closes on success', async ({ page }, testInfo) => {
+      let calls = 0
+      const order = createMockWorkshopOrder({ id: 'ws-new', order_number: 'WO-2026-2700' })
+      const { dialog, posts } = await openCreateDialog(
+        page,
+        async (route) => {
+          calls += 1
+          if (calls === 1) return reject(503)(route)
+          return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(order) })
+        },
+        [order],
+      )
+      await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
+      await dialog.getByRole('button', { name: oi.createOrder }).click()
+
+      const retry = dialog.getByRole('button', { name: oi.retryCreate })
+      await expect(retry).toBeVisible()
+      await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveValue('50')
+      expect(posts).toHaveLength(1)
+      await testInfo.attach(`order-create-5xx-retry-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await retry.click()
+      await expect(dialog).toBeHidden()
+      expect(posts).toHaveLength(2)
+      await expect(page.getByText('WO-2026-2700').first()).toBeVisible()
+      await testInfo.attach(`order-create-success-listed-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the network drops THEN the dialog stays with its inputs and offers a retry', async ({ page }, testInfo) => {
+      const { dialog } = await openCreateDialog(page, (route) => route.abort('connectionfailed'))
+      await dialog.getByRole('button', { name: oi.createOrder }).click()
+
+      await expect(dialog.getByRole('button', { name: oi.retryCreate })).toBeVisible()
+      await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('12000')
+      await testInfo.attach(`order-create-network-retry-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}

@@ -30,7 +30,6 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
     registerVehicle: vi.fn(),
     updateCustomerPhone: vi.fn().mockResolvedValue({}),
     createOrder: vi.fn().mockResolvedValue({ id: 'order-1' }),
-    pendingCallbacks: { listPendingMode: false, closeDialog: vi.fn() },
     notify: {
       toastSuccess: vi.fn(),
       onNavigateCreated: vi.fn(),
@@ -39,7 +38,7 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
       onConflict: vi.fn(),
       onOtherSitePickerlOrder: vi.fn(),
       onCustomerMatch: vi.fn(),
-      onPendingFailed: vi.fn(),
+      onCreateFailed: vi.fn(),
     },
     ...overrides,
   }
@@ -73,10 +72,9 @@ describe('submitWorkshopIntakeOrder', () => {
     expect(input.notify.onNavigateCreated).toHaveBeenCalledWith('order-1', 'pickerl', undefined)
   })
 
-  it('marks the pending row when create rejects in list-pending mode', async () => {
-    const onPendingFailed = vi.fn()
-    const onPendingOrder = vi.fn()
-    const createOrder = vi.fn().mockRejectedValue(new Error('down'))
+  it('hands a refused create to the dialog without a toast, a navigation or a second request', async () => {
+    const error = createHttpError('down', 400, { message: ['fuelLevel must not be greater than 100'] })
+    const createOrder = vi.fn().mockRejectedValue(error)
     const input = deps({
       selectedVehicle: {
         id: 'vehicle-1',
@@ -86,56 +84,29 @@ describe('submitWorkshopIntakeOrder', () => {
         customer: { id: 'customer-1', first_name: 'Pilot', last_name: 'Customer' },
       } as never,
       createOrder,
-      pendingCallbacks: {
-        listPendingMode: true,
-        closeDialog: vi.fn(),
-        onPendingOrder,
-      },
-      notify: {
-        toastSuccess: vi.fn(),
-        onNavigateCreated: vi.fn(),
-        toastError: vi.fn(),
-        onVehicleExists: vi.fn(),
-        onConflict: vi.fn(),
-        onOtherSitePickerlOrder: vi.fn(),
-        onCustomerMatch: vi.fn(),
-        onPendingFailed,
-      },
     })
 
     await expect(submitWorkshopIntakeOrder(input)).resolves.toBeUndefined()
-    expect(onPendingOrder).toHaveBeenCalledTimes(1)
-    // Retry re-sends this payload, so the row must carry exactly what the create was called with.
-    expect(onPendingOrder.mock.calls[0][0].createPayload).toEqual(createOrder.mock.calls[0][0])
-    const localId = onPendingOrder.mock.calls[0][1].localId as string
-    expect(onPendingFailed).toHaveBeenCalledWith(localId, { message: 'failed' })
-    expect(input.pendingCallbacks.closeDialog).toHaveBeenCalledTimes(1)
+    expect(createOrder).toHaveBeenCalledTimes(1)
+    expect(input.notify.onCreateFailed).toHaveBeenCalledWith(error)
+    expect(input.notify.onNavigateCreated).not.toHaveBeenCalled()
     expect(input.notify.toastError).not.toHaveBeenCalled()
   })
 
   // Regression: the extraction dropped the old try/catch, so a failing vehicle registration became an unhandled rejection with no feedback.
-  it.each([
-    ['new-vehicle', false],
-    ['new-vehicle', true],
-    ['registration-document', false],
-    ['registration-document', true],
-  ] as const)('toasts the error and creates nothing when registering a vehicle fails on %s (list pending: %s)', async (activeTab, listPendingMode) => {
-    const onPendingOrder = vi.fn()
+  it.each(['new-vehicle', 'registration-document'] as const)('toasts the error and creates nothing when registering a vehicle fails on %s', async (activeTab) => {
     const createOrder = vi.fn()
     const input = deps({
       activeTab,
       customerMode: 'new',
       registerVehicle: vi.fn().mockRejectedValue(new Error('register down')),
       createOrder,
-      pendingCallbacks: { listPendingMode, closeDialog: vi.fn(), onPendingOrder },
     })
 
     await expect(submitWorkshopIntakeOrder(input)).resolves.toBeUndefined()
     expect(input.notify.toastError).toHaveBeenCalledTimes(1)
     expect(input.notify.toastError).toHaveBeenCalledWith('failed')
     expect(createOrder).not.toHaveBeenCalled()
-    expect(onPendingOrder).not.toHaveBeenCalled()
-    expect(input.pendingCallbacks.closeDialog).not.toHaveBeenCalled()
   })
 
   it('offers the existing vehicle when the VIN is already registered and creates nothing', async () => {
@@ -165,27 +136,6 @@ describe('submitWorkshopIntakeOrder', () => {
     await submitWorkshopIntakeOrder(input)
 
     expect(input.notify.onVehicleExists).not.toHaveBeenCalled()
-  })
-
-  // Regression guard for Retry: a create that succeeded must never be reported as failed because the success handler threw.
-  it('does not mark a created order as failed when the success handler throws', async () => {
-    const onPendingFailed = vi.fn()
-    const input = deps({
-      selectedVehicle: {
-        id: 'vehicle-1', year: 2018, make: 'VW', model: 'Golf',
-        customer: { id: 'customer-1', first_name: 'Pilot', last_name: 'Customer' },
-      } as never,
-      pendingCallbacks: {
-        listPendingMode: true,
-        closeDialog: vi.fn(),
-        onPendingOrder: vi.fn(),
-        onPendingOrderSettled: () => { throw new Error('settle handler broke') },
-      },
-      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onOtherSitePickerlOrder: vi.fn(), onCustomerMatch: vi.fn(), onPendingFailed },
-    })
-
-    await submitWorkshopIntakeOrder(input).catch(() => undefined)
-    expect(onPendingFailed).not.toHaveBeenCalled()
   })
 
   describe('email match on a new customer (AUT-1943)', () => {

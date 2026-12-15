@@ -2396,7 +2396,8 @@
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
       "fuel": "Enter the fuel level (%)",
-      "override": "Customer block: enter a reason"
+      "override": "Customer block: enter a reason",
+      "creating": "Creating…"
     },
     "notesPlaceholder": "Issue notes...",
     "internalNote": "Internal note (optional)",
@@ -2439,6 +2440,10 @@
     },
     "blocked": {
       "customerFields": "Required fields missing: {{fields}}"
+    },
+    "retryCreate": "Try again",
+    "errors": {
+      "fuelLevel": "Fuel level max. 100 %"
     }
   },
   "registrationIntake": {
