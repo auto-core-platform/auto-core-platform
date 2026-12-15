@@ -176,12 +176,12 @@ export function outsideOpeningHours(
   return { isClosed: hours.isClosed, openTime: hours.openTime, closeTime: hours.closeTime }
 }
 
+export type HoursConflict = { kind: 'CLOSED' | 'OUTSIDE_HOURS'; holidayName?: string }
+
 /**
  * A booked appointment that now sits on a closed day or outside the opening window
  * (AUT-2137). Past appointments and floor occupancy are not conflicts.
  */
-export type HoursConflict = { kind: 'CLOSED' | 'OUTSIDE_HOURS'; holidayName?: string }
-
 export function bookingHoursConflict(
   booking: { occupancyKind: string; scheduledStartAt: string; scheduledEndAt: string },
   hours: EffectiveHours,

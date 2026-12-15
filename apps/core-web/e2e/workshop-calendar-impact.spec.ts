@@ -163,46 +163,83 @@ test.describe('AUT-2137: calendar changes check booked appointments', () => {
     })
   })
 
-  test('planner marks the appointment on the closed day as conflict', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const bay = { id: 'bay-1', name: 'Bühne 2', isActive: true, sortOrder: 1 }
-    const booking: PlannerBooking = {
-      orderId: 'order-0001',
-      orderNumber: 'WO-2026-0001',
-      bayId: bay.id,
-      status: 'SCHEDULED',
-      occupancyKind: 'BOOKING',
-      scheduledStartAt: '2026-12-07T08:00:00.000Z',
-      scheduledEndAt: '2026-12-07T09:30:00.000Z',
-      vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345AB' },
-    }
-    const planner = {
-      timezone: 'Europe/Vienna',
-      slotMinutes: 60,
-      range: { from: '2026-12-06T23:00:00.000Z', to: '2026-12-07T23:00:00.000Z' },
-      bays: [bay],
-      openings: OPENINGS,
-      holidays: [{ date: '2026-12-07', name: 'Betriebsversammlung', isClosed: true, openTime: null, closeTime: null }],
-      employeesAway: [],
-      bookings: [booking],
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) => route.fulfill(json(SETTINGS)))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill(json(planner)))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
-      route.fulfill(json({ mechanics: [], bays: planner.bays })),
-    )
-    await page.addInitScript(() => {
-      window.localStorage.setItem('workshop-planner-view', 'day')
-      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
-    })
-    await new AutoCorePage(page, deWorkshop.planner.page.title).navigate('/workshop/planner?date=2026-12-07')
+  const PLANNER_CASES = [
+    {
+      name: 'planner marks the appointment on a holiday as closed with its name',
+      date: '2030-12-02',
+      startAt: '2030-12-02T08:00:00.000Z',
+      endAt: '2030-12-02T09:30:00.000Z',
+      holidays: [{ date: '2030-12-02', name: 'Betriebsversammlung', isClosed: true, openTime: null, closeTime: null }],
+      label: () => deWorkshop.planner.grid.conflictHoliday.replace('{{name}}', 'Betriebsversammlung'),
+      shot: 'planner-conflict-closed-day-de-1280',
+    },
+    {
+      name: 'planner marks the appointment on a closed weekday as closed',
+      date: '2030-12-08',
+      startAt: '2030-12-08T08:00:00.000Z',
+      endAt: '2030-12-08T09:30:00.000Z',
+      holidays: [],
+      label: () => deWorkshop.planner.grid.conflictClosed,
+      shot: 'planner-conflict-closed-weekday-de-1280',
+    },
+    {
+      name: 'planner keeps outside hours for an appointment after closing on an open day',
+      date: '2030-12-03',
+      startAt: '2030-12-03T16:00:00.000Z',
+      endAt: '2030-12-03T17:30:00.000Z',
+      holidays: [],
+      label: () => deWorkshop.planner.grid.conflict,
+      shot: 'planner-conflict-after-closing-de-1280',
+    },
+  ]
 
-    const card = page.getByTestId('planner-booking-order-0001')
-    await expect(card).toHaveAttribute('data-conflict', 'true')
-    await expect(card.getByText(deWorkshop.planner.grid.conflict)).toBeVisible()
-    await testInfo.attach('planner-conflict-closed-day-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+  for (const c of PLANNER_CASES) {
+    test(c.name, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const problems: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') problems.push(`console: ${msg.text()}`)
+      })
+      page.on('response', (res) => {
+        if (res.status() >= 400) problems.push(`http ${res.status()}: ${res.url()}`)
+      })
+      const bay = { id: 'bay-1', name: 'Bühne 2', isActive: true, sortOrder: 1 }
+      const booking: PlannerBooking = {
+        orderId: 'order-0001',
+        orderNumber: 'WO-2026-0001',
+        bayId: bay.id,
+        status: 'SCHEDULED',
+        occupancyKind: 'BOOKING',
+        scheduledStartAt: c.startAt,
+        scheduledEndAt: c.endAt,
+        vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345AB' },
+      }
+      const planner = {
+        timezone: 'Europe/Vienna',
+        slotMinutes: 60,
+        range: { from: `${c.date}T00:00:00.000Z`, to: `${c.date}T23:59:59.000Z` },
+        bays: [bay],
+        openings: OPENINGS,
+        holidays: c.holidays,
+        employeesAway: [],
+        bookings: [booking],
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) => route.fulfill(json(SETTINGS)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill(json(planner)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+        route.fulfill(json({ mechanics: [], bays: planner.bays })),
+      )
+      await page.addInitScript(() => {
+        window.localStorage.setItem('workshop-planner-view', 'day')
+        window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+      })
+      await new AutoCorePage(page, deWorkshop.planner.page.title).navigate(`/workshop/planner?date=${c.date}`)
+
+      const card = page.getByTestId('planner-booking-order-0001')
+      await expect(card).toHaveAttribute('data-conflict', 'true')
+      await expect(card.getByTestId('planner-booking-conflict')).toHaveText(c.label())
+      expect(problems).toEqual([])
+      await testInfo.attach(c.shot, { body: await page.screenshot(), contentType: 'image/png' })
     })
-  })
+  }
 })
