@@ -55,11 +55,14 @@ export function useInvoiceDraftAutosave({
 }: UseInvoiceDraftAutosaveOptions) {
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
+  /** Inputs as loaded (payload plus the dates the payload does not carry); an invalid state only counts after they change. */
+  const loadedInputsRef = React.useRef<string | null>(null)
   const updateMutationRef = React.useRef(updateInvoiceMutation)
 
   React.useEffect(() => {
     hydratedRef.current = false
     lastSavedRef.current = null
+    loadedInputsRef.current = null
     draftNotesRef.current = undefined
   }, [invoiceId, draftNotesRef])
 
@@ -159,14 +162,17 @@ export function useInvoiceDraftAutosave({
     const payload = buildPayload()
     if (!payload || !hydratedRef.current) return
     latestPayloadRef.current = payload
+    const inputs = [payload, editor.date, editor.dueDate]
+    loadedInputsRef.current ??= JSON.stringify(inputs)
     if (paused) return
-    // Held-back input (bad line, empty date) must not leave the header on "saved".
+    // Held-back input (bad line, empty date) must not leave the header on "saved". A draft that opens
+    // already invalid has nothing pending, so it stays idle until the user edits it.
     if (!isValid) {
-      markInvalid()
+      if (JSON.stringify(inputs) !== loadedInputsRef.current) markInvalid()
       return
     }
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, markInvalid, isValid, paused])
+  }, [buildPayload, triggerAutoSave, markInvalid, isValid, paused, editor.date, editor.dueDate])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }

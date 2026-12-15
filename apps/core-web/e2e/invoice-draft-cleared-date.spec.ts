@@ -77,7 +77,7 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
         await expect(page.getByRole('alert').filter({ hasText: copy.invoices.draft.dateRequired })).toBeVisible()
         await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
         await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
-        await expect(page.getByTestId('disabled-reason')).toBeVisible()
+        await expect(page.getByTestId('disabled-reason')).toHaveText(field === 'dueDate' ? deSales.invoices.draft.blockReason.dueDate : deSales.invoices.draft.blockReason.date)
         expect(pageErrors).toEqual([])
         expect(httpErrors).toEqual([])
         expect(consoleErrors).toEqual([])

@@ -263,35 +263,71 @@ describe('useInvoiceDraftAutosave', () => {
 
     const fixedPayload = () => ({ ...payload(), items: [{ ...payload().items[0], description: 'Pads', quantity: 2 }] })
 
-    it('shows "invalid" and sends nothing while the draft is not valid, then saves once it is', async () => {
+    it('shows "invalid" and sends nothing once an edit makes the draft invalid', async () => {
       const mutateAsync = vi.fn().mockResolvedValue(undefined)
-      const { result, rerender } = renderAutosave({
-        editor: editorWith({ isValid: false }),
-        mutateAsync,
-        buildPayload: payload,
-      })
+      const editor = editorWith({ isValid: true })
+      let current = fixedPayload()
+      const { result, rerender } = renderAutosave({ editor, mutateAsync, buildPayload: () => current })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
       })
+      mutateAsync.mockClear()
+
+      current = payload()
+      ;(editor as { isValid: boolean }).isValid = false
+      rerender({ isPaused: false })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
+      })
+
       expect(result.current.saveStatus).toBe('invalid')
       expect(mutateAsync).not.toHaveBeenCalled()
-
-      rerender({ isPaused: false })
-      expect(result.current.saveStatus).toBe('invalid')
     })
 
     it('returns to "saved" after the input is corrected', async () => {
       const mutateAsync = vi.fn().mockResolvedValue(undefined)
-      const editor = editorWith({ isValid: false })
-      const { result, rerender } = renderAutosave({ editor, mutateAsync, buildPayload: fixedPayload })
+      const editor = editorWith({ isValid: true })
+      let current = fixedPayload()
+      const { result, rerender } = renderAutosave({ editor, mutateAsync, buildPayload: () => current })
+      current = payload()
+      ;(editor as { isValid: boolean }).isValid = false
+      rerender({ isPaused: false })
       expect(result.current.saveStatus).toBe('invalid')
 
+      current = { ...fixedPayload(), notes: undefined, supplyDateFrom: '2026-09-22' } as unknown as typeof current
       ;(editor as { isValid: boolean }).isValid = true
       rerender({ isPaused: false })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
       })
       expect(result.current.saveStatus).toBe('saved')
+    })
+
+    it('stays idle when the draft opens already invalid and nothing was edited', async () => {
+      const stored = {
+        customerId: 'cust-1',
+        items: [
+          {
+            catalogItemId: undefined,
+            workshopTaskLineItemId: 'wtl-workshop-1',
+            description: 'Brake pads',
+            quantity: 1,
+            unitPrice: 1,
+            taxRate: 20,
+          },
+        ],
+        supplyDateFrom: '2026-09-21',
+        supplyDateTo: null,
+        notes: 'Danke',
+      }
+      const { result } = renderAutosave({
+        editor: editorWith({ isValid: false }),
+        buildPayload: () => stored as unknown as CreateInvoicePayload,
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
+      })
+      expect(result.current.saveStatus).toBe('idle')
     })
   })
 })

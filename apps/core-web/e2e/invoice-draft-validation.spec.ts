@@ -126,7 +126,7 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
     })
   }
 
-  for (const { lang, copy, width } of [{ lang: 'de', copy: deSales, width: 375 }, { lang: 'en', copy: enSales, width: 1280 }] as const) {
+  for (const { lang, copy, common, width } of [{ lang: 'de', copy: deSales, common: deCommon, width: 375 }, { lang: 'en', copy: enSales, common: enCommon, width: 1280 }] as const) {
     test(`${lang} ${width}px: VAT rate is a select of 20/13/10/0 and saves the chosen rate (AUT-1607)`, async ({ page }, testInfo) => {
       const { patches, problems } = await openDraft(page, lang, width)
       const select = page.getByLabel(copy.invoiceEditor.lineItemsTable.tax, { exact: true })
@@ -149,6 +149,8 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
         const { patches, problems } = await openDraft(page, lang, width, [{ ...draft.items[0], tax_rate: '33' }])
         const finalizeButton = page.getByRole('button', { name: copy.invoices.draft.finalize })
         await expect(finalizeButton).toBeDisabled()
+        await expect(page.getByTestId('disabled-reason')).toHaveText(copy.invoices.draft.blockReason.taxRate.replace('{{position}}', '1'))
+        await expect(page.getByText(common.documentSave.invalid)).toHaveCount(0)
         await testInfo.attach(`invoice-draft-tax-invalid-finalize-locked-${lang}-${width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -271,6 +273,7 @@ test.describe('Invoice draft held-back input (AUT-2379)', () => {
       await expect(finalize).toBeEnabled()
       expect(JSON.parse(patches[0]).items[0].quantity).toBe(2)
       expect(problems).toEqual([])
+      await page.evaluate(() => window.scrollTo(0, 0))
       await testInfo.attach(`invoice-draft-held-back-fixed-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
