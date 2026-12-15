@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { customerMatchFromError } from './QuickRegisterCustomerMatch'
+import { customerMatchFromError, differingPhone } from './QuickRegisterCustomerMatch'
 
 const conflict = (extra: Record<string, unknown>) => ({
     status: 409,
@@ -23,5 +23,18 @@ describe('customerMatchFromError', () => {
         expect(customerMatchFromError({ status: 409, data: { code: 'OTHER' } })).toBeNull()
         expect(customerMatchFromError(conflict({ candidateName: 'Max' }))).toBeNull()
         expect(customerMatchFromError(new Error('boom'))).toBeNull()
+    })
+})
+
+describe('differingPhone', () => {
+    it('is null when nothing typed or the digits match', () => {
+        expect(differingPhone(undefined, '+43 664 1234567')).toBeNull()
+        expect(differingPhone('  ', '+43 664 1234567')).toBeNull()
+        expect(differingPhone('+43 664 1234567', '436641234567')).toBeNull()
+    })
+
+    it('returns the trimmed typed phone when it differs or the customer has none', () => {
+        expect(differingPhone(' 0699 1111111 ', '+43 664 1234567')).toBe('0699 1111111')
+        expect(differingPhone('0699 1111111', undefined)).toBe('0699 1111111')
     })
 })
