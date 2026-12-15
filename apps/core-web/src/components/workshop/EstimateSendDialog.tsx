@@ -90,22 +90,61 @@ interface BodyProps extends Omit<EstimateSendDialogProps, 'version'> {
   version: WorkshopEstimateVersionSummary
 }
 
-function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+function SendRecipientSummary({ email }: { email: string }) {
   const { t } = useTranslation('workshop')
-  const customerQuery = useCustomer<Customer>(customer?.id ?? '')
+  return (
+    <>
+      <dl className='space-y-1'>
+        <div className='flex gap-2'>
+          <dt className='text-muted-foreground'>{t('estimateSend.recipient')}</dt>
+          <dd className='min-w-0 break-words font-medium'>{email || '—'}</dd>
+        </div>
+        <div className='flex gap-2'>
+          <dt className='text-muted-foreground'>{t('estimateSend.validity')}</dt>
+          <dd className='font-medium'>{t('estimateSend.validityValue')}</dd>
+        </div>
+      </dl>
+      {!email && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
+    </>
+  )
+}
+
+function EmailConfirmation({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='flex items-start gap-2'>
+      <Checkbox
+        id='estimate-send-email-confirmed'
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <Label htmlFor='estimate-send-email-confirmed' className='font-normal leading-snug'>
+        {t('estimateSend.emailConfirmed')}
+      </Label>
+    </div>
+  )
+}
+
+function useEstimateSend({
+  version,
+  customer,
+  needsConfirmation,
+  onSend,
+}: Pick<BodyProps, 'version' | 'customer' | 'onSend'> & { needsConfirmation: boolean }) {
+  const { t } = useTranslation('workshop')
   const updateCustomer = useUpdateCustomer()
-  const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
   const [working, setWorking] = useState<EstimateSendChannel | null>(null)
-
-  const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
-  const hasEmail = email.length > 0
-  const contactConfirmedOnServer = customerQuery.data?.contact_email_ok === true
-  const needsConfirmation = hasEmail && !contactConfirmedOnServer
-  const busy = working !== null || isSending
-  const canPrint = !busy
-  const canEmail = !busy && hasEmail && !customerQuery.isLoading && !(needsConfirmation && !emailConfirmed)
 
   const handleSend = async (channel: EstimateSendChannel) => {
     setError(null)
@@ -124,6 +163,18 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       setWorking(null)
     }
   }
+  return { error, missingFields, working, handleSend }
+}
+
+function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose }: BodyProps) {
+  const { t } = useTranslation('workshop')
+  const customerQuery = useCustomer<Customer>(customer?.id ?? '')
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
+  const needsConfirmation = email.length > 0 && customerQuery.data?.contact_email_ok !== true
+  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend })
+  const busy = working !== null || isSending
+  const canEmail = !busy && email.length > 0 && !customerQuery.isLoading && (!needsConfirmation || emailConfirmed)
 
   return (
     <DialogContent>
@@ -133,33 +184,8 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       </DialogHeader>
 
       <div className='space-y-4 text-sm'>
-        <dl className='space-y-1'>
-          <div className='flex gap-2'>
-            <dt className='text-muted-foreground'>{t('estimateSend.recipient')}</dt>
-            <dd className='min-w-0 break-words font-medium'>{hasEmail ? email : '—'}</dd>
-          </div>
-          <div className='flex gap-2'>
-            <dt className='text-muted-foreground'>{t('estimateSend.validity')}</dt>
-            <dd className='font-medium'>{t('estimateSend.validityValue')}</dd>
-          </div>
-        </dl>
-
-        {!hasEmail && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
-
-        {needsConfirmation && (
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id='estimate-send-email-confirmed'
-              checked={emailConfirmed}
-              disabled={busy}
-              onCheckedChange={(checked) => setEmailConfirmed(checked === true)}
-            />
-            <Label htmlFor='estimate-send-email-confirmed' className='font-normal leading-snug'>
-              {t('estimateSend.emailConfirmed')}
-            </Label>
-          </div>
-        )}
-
+        <SendRecipientSummary email={email} />
+        {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
       </div>
 
@@ -170,7 +196,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
           {working === 'EMAIL' ? t('estimateSend.sending') : t('estimateSend.sendEmail')}
         </Button>
-        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={!canPrint}>
+        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={busy}>
           {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
         </Button>
       </DialogFooter>
