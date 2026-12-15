@@ -367,6 +367,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   describe("change history link", () => {
@@ -1005,7 +1006,6 @@ describe("WorkshopOrderDetails Characterization", () => {
           scheduledEndAt: "2026-08-21T09:00:00.000Z",
         });
       });
-      vi.useRealTimers();
     });
 
     it("AUT-2073: offers no time editing for a completed order", () => {

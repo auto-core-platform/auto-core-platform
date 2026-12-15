@@ -138,6 +138,7 @@ test.describe('AUT-2073: order detail times', () => {
     await page.getByTestId('order-times-trigger').click()
     const endDate = page.getByTestId('order-times-end-date')
     await expect(endDate).toContainText(/22/)
+    await testInfo.attach('aut-2410-order-times-overdue-today-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await page.locator('#order-times-end').fill('11:00')
     await endDate.click()
     await page.getByRole('option', { name: /23/ }).click()

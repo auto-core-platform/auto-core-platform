@@ -922,6 +922,32 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2073-running-extend-conflict-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2410: WHEN a running order is extended by 1 day THEN the end moves to the next day at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const running = { ...layoutBooking('0011', monday, '06:00', '07:30'), status: 'IN_PROGRESS' as const }
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), (route) =>
+      route.fulfill({ json: { id: '0011', status: 'IN_PROGRESS' } }),
+    )
+    const consoleErrors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [running])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await expect(page.getByRole('menuitem', { name: '+1 Tag' })).toBeVisible()
+    await testInfo.attach('aut-2410-extend-plus-day-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    const patch = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.getByRole('menuitem', { name: '+1 Tag' }).click()
+
+    expect((await patch).postDataJSON()).toMatchObject({
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: new Date(Date.parse(`${monday}T07:30:00.000Z`) + 24 * 3_600_000).toISOString(),
+    })
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2410-extend-plus-day-done-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2073: WHEN a booking is already open until closing THEN the until-closing option is hidden', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const consoleErrors = collectBrowserErrors(page)
