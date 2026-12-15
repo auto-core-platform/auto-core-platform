@@ -13,6 +13,12 @@ import {
   sumLineItems,
   toSafeQuantity,
 } from './task-line-item-edits'
+import { LineItemLimitError } from './LineItemLimitError'
+import {
+  exceedsLineItemLimit,
+  lineItemLimitErrorId,
+  type LineItemLimitField,
+} from './task-line-item-limits'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
@@ -156,6 +162,7 @@ export function TaskLineItemEditor({
   const [stagedLineItem, setStagedLineItem] = useState<StagedLineItemDraft | null>(null)
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null)
   const [poppedQtyRowId, setPoppedQtyRowId] = useState<string | null>(null)
+  const [limitErrors, setLimitErrors] = useState<Record<string, true>>({})
   const itemInputRef = useRef<HTMLInputElement | null>(null)
   const qtyInputRef = useRef<HTMLInputElement | null>(null)
   const rowFlashTimeoutRef = useRef<number | null>(null)
@@ -309,6 +316,31 @@ export function TaskLineItemEditor({
     if (event.key !== 'Enter') return
     event.preventDefault()
     confirmStagedItem()
+  }
+
+  /** True (and marks the field) when the value is above the column cap; the field keeps what was typed. */
+  function flagLimit(itemId: string, field: LineItemLimitField, value: number): boolean {
+    const key = lineItemLimitErrorId(itemId, field)
+    const exceeded = exceedsLineItemLimit(field, value)
+    setLimitErrors((previous) => {
+      if (exceeded === Boolean(previous[key])) return previous
+      const next = { ...previous }
+      if (exceeded) next[key] = true
+      else delete next[key]
+      return next
+    })
+    return exceeded
+  }
+
+  function limitError(itemId: string, field: LineItemLimitField) {
+    return limitErrors[lineItemLimitErrorId(itemId, field)] ? (
+      <LineItemLimitError itemId={itemId} field={field} />
+    ) : null
+  }
+
+  function limitProps(itemId: string, field: LineItemLimitField) {
+    const key = lineItemLimitErrorId(itemId, field)
+    return limitErrors[key] ? { 'aria-invalid': true, 'aria-describedby': key } : {}
   }
 
   function updateLineItemQuantity(lineItemId: string, nextQty: number) {
@@ -548,6 +580,7 @@ export function TaskLineItemEditor({
                                   inputMode='decimal'
                                   enterKeyHint='done'
                                   className='h-7 w-20 text-right text-xs'
+                                  {...limitProps(item.id, 'hours')}
                                   onKeyDown={(event) => {
                                     if (event.key === 'Enter') {
                                       event.currentTarget.blur()
@@ -556,21 +589,25 @@ export function TaskLineItemEditor({
                                   onBlur={(event) => {
                                     const rawValue = event.currentTarget.value.trim()
                                     if (rawValue === '') {
+                                      flagLimit(item.id, 'hours', 0)
                                       updateLaborActualHours(item.id, null)
                                       return
                                     }
 
                                     const parsedHours = Number(rawValue)
                                     if (!Number.isFinite(parsedHours) || parsedHours < 0) {
+                                      flagLimit(item.id, 'hours', 0)
                                       event.currentTarget.value =
                                         item.actualHours != null ? String(item.actualHours) : ''
                                       return
                                     }
 
+                                    if (flagLimit(item.id, 'hours', parsedHours)) return
                                     event.currentTarget.value = String(parsedHours)
                                     updateLaborActualHours(item.id, parsedHours)
                                   }}
                                 />
+                                {limitError(item.id, 'hours')}
                               </div>
                             )}
                             {efficiencyRatio != null && (
@@ -609,6 +646,7 @@ export function TaskLineItemEditor({
                             defaultValue={String(item.qty)}
                             inputMode='decimal'
                             className='h-7 w-16 text-right text-xs'
+                            {...limitProps(item.id, 'qty')}
                             onKeyDown={(event) => {
                               if (event.key === 'Enter') {
                                 event.currentTarget.blur()
@@ -617,13 +655,16 @@ export function TaskLineItemEditor({
                             onBlur={(event) => {
                               const parsedQty = Number(event.currentTarget.value)
                               if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+                                flagLimit(item.id, 'qty', 0)
                                 event.currentTarget.value = String(item.qty)
                                 return
                               }
+                              if (flagLimit(item.id, 'qty', parsedQty)) return
                               event.currentTarget.value = String(parsedQty)
                               updateLineItemQuantity(item.id, parsedQty)
                             }}
                           />
+                          {limitError(item.id, 'qty')}
                         </motion.div>
                       )}
                     </TableCell>
@@ -631,12 +672,14 @@ export function TaskLineItemEditor({
                       {readOnly ? (
                         formatCurrency(item.unitPrice)
                       ) : (
+                        <>
                         <Input
                           key={`${item.id}-${item.unitPrice}`}
                           aria-label={tw('taskLineEditor.unitPriceAria', { itemNo: item.itemNo })}
                           defaultValue={String(item.unitPrice)}
                           inputMode='decimal'
                           className='h-7 w-24 text-right text-xs'
+                          {...limitProps(item.id, 'price')}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') {
                               event.currentTarget.blur()
@@ -645,13 +688,17 @@ export function TaskLineItemEditor({
                           onBlur={(event) => {
                             const parsedPrice = Number(event.currentTarget.value)
                             if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+                              flagLimit(item.id, 'price', 0)
                               event.currentTarget.value = String(item.unitPrice)
                               return
                             }
+                            if (flagLimit(item.id, 'price', parsedPrice)) return
                             event.currentTarget.value = String(parsedPrice)
                             updateLineItemUnitPrice(item.id, parsedPrice)
                           }}
                         />
+                        {limitError(item.id, 'price')}
+                        </>
                       )}
                     </TableCell>
                     {!readOnly && (

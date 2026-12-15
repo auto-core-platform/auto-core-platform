@@ -234,6 +234,21 @@ describe('GlobalExceptionFilter', () => {
     });
   });
 
+  it('answers 400 PRISMA_P2020 instead of 500 when a number overflows its column (AUT-2495)', () => {
+    const prismaError = new Prisma.PrismaClientKnownRequestError('Numeric field overflow', {
+      code: 'P2020',
+      clientVersion: '7.0.0',
+      meta: { driverAdapterError: 'ValueOutOfRange' },
+    });
+
+    filter.catch(prismaError, mockHost);
+
+    expect(mockStatus).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
+    expect(mockJson).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 400, code: 'PRISMA_P2020' }),
+    );
+  });
+
   it('handles Domain ApplicationErrors properly', () => {
     const exception = new ConflictError('Order conflict');
     filter.catch(exception, mockHost);

@@ -2117,6 +2117,18 @@
       "public": true,
       "params": []
     },
+    "LINE_ITEM_HOURS_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LINE_ITEM_PRICE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LINE_ITEM_QUANTITY_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "LISTING_EXPORT_ASSERTION_REQUIRED": {
       "public": true,
       "params": []
@@ -2811,6 +2823,10 @@
       "params": []
     },
     "PRISMA_P2003": {
+      "public": true,
+      "params": []
+    },
+    "PRISMA_P2020": {
       "public": true,
       "params": []
     },

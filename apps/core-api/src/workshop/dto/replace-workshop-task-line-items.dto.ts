@@ -14,6 +14,13 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  MAX_LINE_ITEM_AMOUNT,
+  MAX_LINE_ITEM_QUANTITY,
+  MaxLineItemHours,
+  MaxLineItemPrice,
+  MaxLineItemQuantity,
+} from './line-item-limits.js';
 
 export class ReplaceWorkshopTaskLineItemDto {
   @ApiPropertyOptional({
@@ -41,17 +48,20 @@ export class ReplaceWorkshopTaskLineItemDto {
   @ApiProperty({
     example: 1.5,
     minimum: 0.001,
+    maximum: MAX_LINE_ITEM_QUANTITY,
     multipleOf: 0.001,
     type: 'number',
   })
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
+  @MaxLineItemQuantity()
   @Type(() => Number)
   qty!: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsNumber()
   @Min(0)
+  @MaxLineItemPrice()
   @Type(() => Number)
   unitPrice!: number;
 
@@ -59,6 +69,7 @@ export class ReplaceWorkshopTaskLineItemDto {
     type: Number,
     nullable: true,
     minimum: 0,
+    maximum: MAX_LINE_ITEM_AMOUNT,
     multipleOf: 0.01,
     description:
       'Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing.',
@@ -66,6 +77,7 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @MaxLineItemPrice()
   grossUnitPrice?: number | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
@@ -82,24 +94,27 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsUUID()
   catalogItemId?: string;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @MaxLineItemHours()
   @Type(() => Number)
   standardAw?: number;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @MaxLineItemHours()
   @Type(() => Number)
   actualHours?: number;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @MaxLineItemPrice()
   @Type(() => Number)
   internalCostRate?: number;
 

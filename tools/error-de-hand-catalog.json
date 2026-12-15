@@ -1042,5 +1042,8 @@
   "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
   "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
   "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
-  "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen."
+  "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
+  "LINE_ITEM_QUANTITY_TOO_LARGE": "Menge zu hoch (max. 9.999.999,999).",
+  "LINE_ITEM_PRICE_TOO_LARGE": "Preis zu hoch (max. 99.999.999,99).",
+  "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99)."
 }

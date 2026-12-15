@@ -2232,6 +2232,11 @@
     "efficiency": "Efficiency {{ratio}}x",
     "quantityAria": "Quantity {{itemNo}}",
     "unitPriceAria": "Unit Price {{itemNo}}",
+    "limit": {
+      "qty": "Quantity too high (max. {{max}}).",
+      "price": "Price too high (max. {{max}}).",
+      "hours": "Hours too high (max. {{max}})."
+    },
     "deleteLineAria": "Delete line {{itemNo}}"
   },
   "estimateCard": {

@@ -1,0 +1,16 @@
+/** Largest values the Decimal(10,3) / Decimal(10,2) line columns hold (AUT-2495); mirrors the API caps. */
+export const LINE_ITEM_LIMITS = {
+  qty: 9_999_999.999,
+  price: 99_999_999.99,
+  hours: 99_999_999.99,
+} as const
+
+export type LineItemLimitField = keyof typeof LINE_ITEM_LIMITS
+
+export function exceedsLineItemLimit(field: LineItemLimitField, value: number): boolean {
+  return value > LINE_ITEM_LIMITS[field]
+}
+
+export function lineItemLimitErrorId(itemId: string, field: LineItemLimitField): string {
+  return `line-limit-${itemId}-${field}`
+}

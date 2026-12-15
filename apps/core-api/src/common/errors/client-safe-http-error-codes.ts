@@ -228,6 +228,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2000',
   'PRISMA_P2002',
   'PRISMA_P2003',
+  'PRISMA_P2020',
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
@@ -377,6 +378,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_QTY_TOO_LARGE',
   // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
   'VEHICLE_PRICE_TOO_LARGE',
+  // AUT-2495: workshop line item caps (Decimal(10,3)/(10,2)). The line editor shows the message at the field.
+  'LINE_ITEM_QUANTITY_TOO_LARGE',
+  'LINE_ITEM_PRICE_TOO_LARGE',
+  'LINE_ITEM_HOURS_TOO_LARGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',

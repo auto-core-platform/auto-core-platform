@@ -456,6 +456,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           message: 'The requested record was not found.',
           code: PRISMA_REQUEST_ERROR_CODES.P2025,
         };
+      case 'P2020':
+        return {
+          status: HttpStatus.BAD_REQUEST,
+          message: 'A number is outside the range the column can hold.',
+          code: PRISMA_REQUEST_ERROR_CODES.P2020,
+        };
       default:
         return {
           status: HttpStatus.INTERNAL_SERVER_ERROR,
