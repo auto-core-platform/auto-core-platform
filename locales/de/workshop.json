@@ -3190,12 +3190,13 @@
     "vehiclePick": "Fahrzeug wählen",
     "vehicleNeedsCustomer": "Zuerst Kunde wählen",
     "vehicleNone": "Keine Fahrzeuge",
-    "submit": "Anlegen",
+    "submit": "Auftrag mit KVA anlegen",
+    "createsOrder": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
     "submitting": "Wird angelegt…",
     "cancel": "Abbrechen",
     "defaultTaskTitle": "Kostenvoranschlag",
-    "created": "Kostenvoranschlag angelegt",
-    "reused": "Offener Auftrag geöffnet",
+    "created": "Kostenvoranschlag {{number}} angelegt",
+    "reused": "Kostenvoranschlag {{number}} in Auftrag {{order}} angelegt",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden."
   },
   "orderLoaner": {

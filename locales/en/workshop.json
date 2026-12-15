@@ -3190,12 +3190,13 @@
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
-    "submit": "Create",
+    "submit": "Create order with estimate",
+    "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
     "cancel": "Cancel",
     "defaultTaskTitle": "Estimate",
-    "created": "Estimate created",
-    "reused": "Opened existing order",
+    "created": "Estimate {{number}} created",
+    "reused": "Estimate {{number}} created in order {{order}}",
     "failed": "Could not create the estimate."
   },
   "orderLoaner": {

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { FOCUS_TASK_PARAM } from '@/features/workshop/new-estimate-prefill'
 
@@ -11,7 +11,9 @@ const GIVE_UP_MS = 10_000
  * search as soon as the editor is on screen, then removes the param. Gives up quietly after a few seconds.
  */
 export function useFocusTaskPositionSearch(onExpandTask: (taskId: string) => void) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { hash } = useLocation()
   const taskId = searchParams.get(FOCUS_TASK_PARAM)
 
   useEffect(() => {
@@ -19,21 +21,20 @@ export function useFocusTaskPositionSearch(onExpandTask: (taskId: string) => voi
     onExpandTask(taskId)
     const startedAt = Date.now()
     let timer = 0
-    const finish = () =>
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          next.delete(FOCUS_TASK_PARAM)
-          return next
-        },
-        { replace: true },
-      )
+    const finish = () => {
+      // Keep the hash: `#estimate-version-N` still marks the estimate card after the param is gone.
+      const next = new URLSearchParams(searchParams)
+      next.delete(FOCUS_TASK_PARAM)
+      const search = next.toString()
+      navigate({ search: search ? `?${search}` : '', hash }, { replace: true })
+    }
     const tick = () => {
       const search = document.querySelector<HTMLInputElement>(
         `[data-workshop-task-editor="${CSS.escape(taskId)}"] input`,
       )
       if (search) {
-        search.focus()
+        // No scroll: the estimate card of the anchor stays in view.
+        search.focus({ preventScroll: true })
         finish()
       } else if (Date.now() - startedAt > GIVE_UP_MS) {
         finish()
@@ -43,5 +44,5 @@ export function useFocusTaskPositionSearch(onExpandTask: (taskId: string) => voi
     }
     tick()
     return () => window.clearTimeout(timer)
-  }, [taskId, onExpandTask, setSearchParams])
+  }, [taskId, onExpandTask, navigate, hash, searchParams])
 }

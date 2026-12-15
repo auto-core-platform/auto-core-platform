@@ -31,7 +31,9 @@ export function readNewEstimatePrefill(params: URLSearchParams): NewEstimatePref
 /** Search param that tells the order page which task's position search gets the cursor. */
 export const FOCUS_TASK_PARAM = 'focusTask'
 
-export function newEstimateOrderPath(orderId: string, taskId?: string): string {
+export function newEstimateOrderPath(orderId: string, taskId?: string, version?: number): string {
   const path = APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)
-  return taskId ? `${path}?${FOCUS_TASK_PARAM}=${encodeURIComponent(taskId)}` : path
+  const query = taskId ? `?${FOCUS_TASK_PARAM}=${encodeURIComponent(taskId)}` : ''
+  // Anchor of the estimate card version (see WorkshopEstimateCard): scrolls to and marks it.
+  return `${path}${query}${version ? `#estimate-version-${version}` : ''}`
 }

@@ -49,6 +49,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
           value={form.vehicleId}
           onChange={form.pickVehicle}
         />
+        <p className="text-sm text-muted-foreground">{t('estimateQuote.createsOrder')}</p>
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
