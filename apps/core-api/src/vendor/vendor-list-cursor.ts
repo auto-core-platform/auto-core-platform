@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import type { Prisma } from '@prisma/client';
 import {
   GLOBAL_LIST_LIMIT_MAX,
@@ -130,7 +131,10 @@ export function buildVendorCursorWhere(
   const search: Prisma.VendorWhereInput | undefined = query.search
     ? {
         OR: (['name', 'email', 'account_number'] as const).map((field) => ({
-          [field]: { contains: query.search, mode: 'insensitive' as const },
+          [field]: {
+            contains: escapeLike(query.search),
+            mode: 'insensitive' as const,
+          },
         })),
       }
     : undefined;

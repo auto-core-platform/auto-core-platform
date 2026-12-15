@@ -189,7 +189,7 @@ export const getWorkshopOrderInputSchema = z.object({
 });
 
 export const searchPartsInputSchema = z.object({
-  query: z.string().min(1),
+  query: z.string().min(1).max(100),
   workshop_order_id: uuidSchema.optional(),
   page: pageSchema,
   pageSize: pageSizeCamelSchema,

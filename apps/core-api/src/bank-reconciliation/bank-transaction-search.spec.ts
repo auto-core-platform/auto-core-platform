@@ -1,4 +1,8 @@
-import { bankTransactionSearchWhere, bookingDateWhere, parseSearchAmount } from './bank-transaction-search.js';
+import {
+  bankTransactionSearchWhere,
+  bookingDateWhere,
+  parseSearchAmount,
+} from './bank-transaction-search.js';
 
 describe('parseSearchAmount', () => {
   it.each([
@@ -37,5 +41,17 @@ describe('bookingDateWhere', () => {
       },
     });
     expect(bookingDateWhere(undefined, undefined)).toEqual({});
+  });
+});
+
+describe('bankTransactionSearchWhere wildcards', () => {
+  it.each([
+    ['%', '\\%'],
+    ['_', '\\_'],
+  ])('matches %s literally', (term, escaped) => {
+    const [clause] = bankTransactionSearchWhere(term);
+    expect(JSON.stringify(clause)).toContain(
+      JSON.stringify({ contains: escaped, mode: 'insensitive' }),
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Injectable,
@@ -103,7 +104,10 @@ export class McpInvoiceReadService {
       ];
     }
     if (input.number) {
-      where.invoice_number = { contains: input.number, mode: 'insensitive' };
+      where.invoice_number = {
+        contains: escapeLike(input.number),
+        mode: 'insensitive',
+      };
     }
     if (input.from || input.to) {
       where.date = {

@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Injectable,
@@ -267,7 +268,10 @@ export class VendorService {
       const page = await this.prisma.vendor.findMany({
         where: {
           tenant_id: tenantId,
-          account_number: { contains: wanted, mode: 'insensitive' },
+          account_number: {
+            contains: escapeLike(wanted),
+            mode: 'insensitive',
+          },
           ...(excludeId ? { id: { not: excludeId } } : {}),
         },
         select: { id: true, name: true, account_number: true },

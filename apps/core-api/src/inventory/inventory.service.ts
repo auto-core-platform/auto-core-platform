@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { assertInventoryUnit } from './inventory-unit.js';
 import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
@@ -152,12 +153,19 @@ function buildLocationSubtreeFilter(
   return filters;
 }
 
+const MAX_SEARCH_LENGTH = 100;
+
 function buildLegacyInventoryWhere(
   tenantId: string,
   siteId: string,
   params: InventoryQueryParams,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
+  if ((params.search ?? '').length > MAX_SEARCH_LENGTH) {
+    throw new BadRequestException(
+      `search must be at most ${MAX_SEARCH_LENGTH} characters`,
+    );
+  }
   const terms = splitSearchTerms(params.search ?? '');
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
@@ -166,8 +174,10 @@ function buildLegacyInventoryWhere(
       const normalized = normalizeIdentifier(term);
       return {
         OR: [
-          { name: { contains: term, mode: 'insensitive' as const } },
-          { sku: { contains: term, mode: 'insensitive' as const } },
+          {
+            name: { contains: escapeLike(term), mode: 'insensitive' as const },
+          },
+          { sku: { contains: escapeLike(term), mode: 'insensitive' as const } },
           ...(normalized
             ? [
                 {
@@ -178,7 +188,14 @@ function buildLegacyInventoryWhere(
                 },
               ]
             : []),
-          { brand: { name: { contains: term, mode: 'insensitive' as const } } },
+          {
+            brand: {
+              name: {
+                contains: escapeLike(term),
+                mode: 'insensitive' as const,
+              },
+            },
+          },
         ],
       };
     });

@@ -10,6 +10,22 @@ describe('legacyOpenItemSearchWhere', () => {
     expect(legacyOpenItemSearchWhere('t1', '   ')).toEqual({});
   });
 
+  it.each([
+    ['%', '\\%'],
+    ['_', '\\_'],
+    ['RE_A_1001', 'RE\\_A\\_1001'],
+    ['a\\b', 'a\\\\b'],
+  ])('matches %s literally instead of as a wildcard', (term, escaped) => {
+    const where = legacyOpenItemSearchWhere('t1', term);
+    expect(JSON.stringify(where)).toContain(
+      JSON.stringify({ startsWith: escaped, mode: 'insensitive' }),
+    );
+    expect(JSON.stringify(where)).toContain(
+      JSON.stringify({ contains: escaped, mode: 'insensitive' }),
+    );
+    expect(JSON.stringify(where)).toContain('"tenant_id":"t1"');
+  });
+
   it('matches the document number as prefix or every term in the tenant customer names', () => {
     expect(legacyOpenItemSearchWhere('t1', 'Franz Hub')).toEqual({
       OR: [

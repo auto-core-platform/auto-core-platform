@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { Injectable } from '@nestjs/common';
 import { LegacyDocumentType, MigrationRunStatus, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -87,11 +88,16 @@ export function legacyOpenItemSearchWhere(
     field: 'company_name' | 'first_name' | 'last_name',
     term: string,
   ) => ({
-    [field]: { contains: term, mode: 'insensitive' as const },
+    [field]: { contains: escapeLike(term), mode: 'insensitive' as const },
   });
   return {
     OR: [
-      { doc_no: { startsWith: terms.join(' '), mode: 'insensitive' } },
+      {
+        doc_no: {
+          startsWith: escapeLike(terms.join(' ')),
+          mode: 'insensitive',
+        },
+      },
       {
         customer: {
           tenant_id: tenantId,
