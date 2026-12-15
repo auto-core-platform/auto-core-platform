@@ -145,10 +145,9 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
         data: {
           tenant_id: tenant.tenantId,
           workshop_task_id: task.id,
-          type: 'PART',
-          part_execution_status: 'PENDING_PICK',
-          item_no: 'RT-PART',
-          description: 'Realtime part',
+          type: 'LABOR',
+          item_no: 'RT-LABOR',
+          description: 'Realtime labor',
           quantity: 1,
           unit_price: 1,
         },
@@ -167,7 +166,7 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
         } else if (kind === 'line-item') {
           await tx.workshopTaskLineItem.updateMany({
             where: { id: lineItem.id },
-            data: { description: 'Realtime part renamed' },
+            data: { description: 'Realtime labor renamed' },
           });
         } else {
           await tx.workshopTask.updateMany({
