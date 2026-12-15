@@ -723,9 +723,9 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
 
       expect(await reservedAt(stock.catalogItemId)).toBe(2);
       const after = await reservationsOf(line.lineId);
-      expect(after.find((entry) => entry.id === original?.id)).toMatchObject({
-        status: 'OPEN',
-      });
+      const kept = after.find((entry) => entry.id === original?.id);
+      expect(kept).toMatchObject({ status: 'OPEN' });
+      expect(Number(kept?.quantity)).toBe(1);
       const total = after.reduce(
         (sum, entry) => sum + Number(entry.quantity),
         0,
