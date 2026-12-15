@@ -30,6 +30,14 @@ const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(re
 
 const visibleTourIdsText = () => collectVisibleTourIds().join(', ') || 'none'
 
+/** The click path from a SCHEDULED booking order to the check-in, told to the agent when it tries to skip it. */
+const SCHEDULED_INTAKE_STEPS = (plate: string | null) =>
+  `Go through the intake instead: navigateTo /workshop/intake, fillField intake-search-input with "${plate ?? 'the booking plate'}", ` +
+  'clickElement intake-first-result-action ("Termin annehmen"). In the dialog: if the address fields are shown, fillField ' +
+  'intake-customer-address_street, intake-customer-address_zip, intake-customer-address_city and clickElement intake-customer-save; ' +
+  'fillField intake-odometer (e.g. 48250) and intake-fuel (e.g. 60); clickElement intake-scheduled-take if it is shown; then clickElement intake-create-order. ' +
+  'The check-in opens by itself.'
+
 /**
  * The client tools of the ElevenLabs demo agent. Results are plain text for the agent;
  * a tool never throws, so a failed step does not end the conversation.
@@ -43,6 +51,16 @@ export function createDemoAgentClientTools({
   refreshDemoIds,
   openInNewTab,
 }: ToolDeps) {
+  /** A booked appointment is SCHEDULED: check-in only works after "Termin annehmen" in the intake dialog. */
+  const scheduledCheckInBlock = async (path: string): Promise<string | null> => {
+    if (!path.endsWith('/check-in')) return null
+    const current = getDemoIds()
+    if (!current?.latestBookingOrderId || !path.includes(current.latestBookingOrderId)) return null
+    const ids = current.latestBookingOrderStatus === 'SCHEDULED' ? await refreshDemoIds().catch(() => current) : current
+    if (ids.latestBookingOrderStatus !== 'SCHEDULED') return null
+    return `Navigation refused: the order is still SCHEDULED, so check-in would fail. ${SCHEDULED_INTAKE_STEPS(ids.latestBookingPlate)}`
+  }
+
   return {
     navigateTo: async (parameters: Record<string, unknown>): Promise<string> => {
       const requested = readString(parameters, 'route')
@@ -50,6 +68,8 @@ export function createDemoAgentClientTools({
       if (resolved.kind === 'invalid') {
         return `Navigation failed: ${resolved.reason} Current route: ${currentRoute()}.`
       }
+      const blocked = await scheduledCheckInBlock(resolved.path)
+      if (blocked) return blocked
       highlighter.clear()
       if (opensInMechanicTab(resolved.path)) {
         openInNewTab(resolved.path)
@@ -141,9 +161,11 @@ export function createDemoAgentClientTools({
     refreshDemoData: async (): Promise<string> => {
       try {
         const ids = await refreshDemoIds()
-        return ids.latestBookingOrderId
-          ? `Demo data refreshed. :demo order routes now use the order from the newest accepted booking (${ids.latestBookingOrderId}).`
-          : 'Demo data refreshed. No order from an accepted online booking exists yet.'
+        if (!ids.latestBookingOrderId)
+          return 'Demo data refreshed. No order from an accepted online booking exists yet.'
+        const intakeHint =
+          ids.latestBookingOrderStatus === 'SCHEDULED' ? ` ${SCHEDULED_INTAKE_STEPS(ids.latestBookingPlate)}` : ''
+        return `Demo data refreshed. :demo order routes now use the order from the newest accepted booking (${ids.latestBookingOrderId}, status ${ids.latestBookingOrderStatus ?? 'unknown'}, plate ${ids.latestBookingPlate ?? 'unknown'}).${intakeHint}`
       } catch {
         return 'Demo data could not be refreshed. The previous ids stay in use.'
       }
@@ -159,6 +181,8 @@ export function createDemoAgentClientTools({
         currentRoute: currentRoute(),
         visibleTourIds: collectVisibleTourIds(),
         demoLicensePlate: getDemoIds()?.demoLicensePlate ?? null,
+        latestBookingOrderStatus: getDemoIds()?.latestBookingOrderStatus ?? null,
+        latestBookingPlate: getDemoIds()?.latestBookingPlate ?? null,
         // Lets the agent pick real routes and anchors instead of guessing them.
         tourStations: DEMO_TOUR_STATIONS,
       }),

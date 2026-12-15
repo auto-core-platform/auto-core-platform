@@ -66088,6 +66088,16 @@
             "nullable": true,
             "format": "uuid",
             "description": "Newest workshop order created from an accepted online booking request."
+          },
+          "latestBookingOrderStatus": {
+            "type": "string",
+            "nullable": true,
+            "description": "Status of the newest online booking order. SCHEDULED orders must go through the intake dialog (\"Termin annehmen\") before check-in."
+          },
+          "latestBookingPlate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the newest online booking order vehicle, for the intake search."
           }
         },
         "required": [
@@ -66097,7 +66107,9 @@
           "vehicleStockId",
           "demoLicensePlate",
           "bookingSlug",
-          "latestBookingOrderId"
+          "latestBookingOrderId",
+          "latestBookingOrderStatus",
+          "latestBookingPlate"
         ]
       },
       "DemoAgentSessionResponseDto": {

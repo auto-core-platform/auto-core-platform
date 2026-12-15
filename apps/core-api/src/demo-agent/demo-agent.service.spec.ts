@@ -49,6 +49,7 @@ describe('DemoAgentService', () => {
     );
     workshopOrderFindFirst.mockResolvedValue({
       id: 'wo-1',
+      status: 'SCHEDULED',
       vehicle: { plate: 'W-123AB' },
     });
     invoiceFindFirst.mockResolvedValue({ id: 'inv-1' });
@@ -77,6 +78,8 @@ describe('DemoAgentService', () => {
         demoLicensePlate: 'W-123AB',
         bookingSlug: 'demo-werkstatt',
         latestBookingOrderId: 'wo-1',
+        latestBookingOrderStatus: 'SCHEDULED',
+        latestBookingPlate: 'W-123AB',
       },
     });
 
@@ -146,6 +149,8 @@ describe('DemoAgentService', () => {
       demoLicensePlate: null,
       bookingSlug: null,
       latestBookingOrderId: null,
+      latestBookingOrderStatus: null,
+      latestBookingPlate: null,
     });
   });
 

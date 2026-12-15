@@ -44,6 +44,8 @@ interface IntakeVehicleActionProps {
   variant?: 'default' | 'outline'
   className?: string
   actionId?: string
+  /** Demo agent anchor on the action itself, so a click never hits the owner's phone link. */
+  dataTour?: string
   onStart: () => void
 }
 
@@ -56,20 +58,21 @@ export function IntakeVehicleAction({
   variant,
   className,
   actionId = ENTITY_ACTION_IDS.vehicleStartService,
+  dataTour,
   onStart,
 }: IntakeVehicleActionProps) {
   const { t } = useTranslation('workshop')
   const buttonClass = `max-md:min-h-11 ${className ?? ''}`
   if (order && !isScheduledOrder(order)) {
     return (
-      <Button size="sm" variant={variant} className={buttonClass} asChild>
+      <Button size="sm" variant={variant} className={buttonClass} data-tour={dataTour} asChild>
         <Link to={`/workshop/orders/${order.id}`}>{t('intakeDashboard.openOrder')}</Link>
       </Button>
     )
   }
   return (
     <IntakeWriteGate allowed={canCreateOrder}>
-      <Button data-action-id={actionId} size="sm" variant={variant} className={buttonClass} onClick={onStart} disabled={disabled}>
+      <Button data-action-id={actionId} data-tour={dataTour} size="sm" variant={variant} className={buttonClass} onClick={onStart} disabled={disabled}>
         {order ? null : <Wrench className="mr-2 h-3 w-3" />}
         {order ? t('intakeDashboard.acceptAppointment') : idleLabel}
       </Button>

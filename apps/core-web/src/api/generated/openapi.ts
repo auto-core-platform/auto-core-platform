@@ -20016,6 +20016,10 @@ export interface components {
              * @description Newest workshop order created from an accepted online booking request.
              */
             latestBookingOrderId: string | null;
+            /** @description Status of the newest online booking order. SCHEDULED orders must go through the intake dialog ("Termin annehmen") before check-in. */
+            latestBookingOrderStatus: string | null;
+            /** @description Plate of the newest online booking order vehicle, for the intake search. */
+            latestBookingPlate: string | null;
         };
         DemoAgentSessionResponseDto: {
             /** @description Short-lived ElevenLabs WebRTC conversation token. */

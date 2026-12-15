@@ -27,7 +27,7 @@ export function ScheduledOrderChoiceField({ decision }: { decision: ScheduledOrd
             </legend>
             {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
             {OPTIONS.map((option) => (
-                <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                <label key={option} data-tour={`intake-scheduled-${option}`} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                     <input
                         type="radio"
                         name="scheduled-order-choice"

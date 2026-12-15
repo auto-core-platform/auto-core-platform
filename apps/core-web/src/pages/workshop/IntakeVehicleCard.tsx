@@ -25,7 +25,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
   const { t: tCommon } = useTranslation('common')
   const owner = vehicle.customer
   return (
-    <Card className={`hover:bg-muted/50 transition-colors ${active ? 'ring-2 ring-ring' : ''}`} aria-current={active || undefined} data-tour={dataTour}>
+    <Card className={`hover:bg-muted/50 transition-colors ${active ? 'ring-2 ring-ring' : ''}`} aria-current={active || undefined}>
       <CardContent className="p-4 flex flex-wrap justify-between items-center gap-2">
         <div className="min-w-0">
           <IntakePlate plate={vehicle.plate} className="block text-lg font-bold" />
@@ -52,6 +52,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
             order={vehicle.active_order}
             canCreateOrder={canCreateOrder}
             idleLabel={t('intakeDashboard.startService')}
+            dataTour={dataTour}
             onStart={() => owner && onService({ id: vehicle.id, description: formatVehicleLabel(vehicle), customerId: owner.id })}
           />
         )}

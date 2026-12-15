@@ -38,6 +38,22 @@ export class DemoAgentDemoIdsDto {
       'Newest workshop order created from an accepted online booking request.',
   })
   latestBookingOrderId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Status of the newest online booking order. SCHEDULED orders must go through the intake dialog ("Termin annehmen") before check-in.',
+  })
+  latestBookingOrderStatus!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Plate of the newest online booking order vehicle, for the intake search.',
+  })
+  latestBookingPlate!: string | null;
 }
 
 export class DemoAgentSessionResponseDto {

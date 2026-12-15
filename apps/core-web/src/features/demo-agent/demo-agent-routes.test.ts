@@ -9,6 +9,8 @@ const ids: DemoIds = {
   demoLicensePlate: 'W-123AB',
   bookingSlug: 'demo-werkstatt',
   latestBookingOrderId: null,
+  latestBookingOrderStatus: null,
+  latestBookingPlate: null,
 }
 
 describe('resolveDemoRoute', () => {

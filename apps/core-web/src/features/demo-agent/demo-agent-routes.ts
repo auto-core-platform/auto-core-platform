@@ -14,6 +14,10 @@ export type DemoIds = {
   bookingSlug: string | null
   /** Newest order created from an accepted online booking request. */
   latestBookingOrderId: string | null
+  /** Its status: SCHEDULED orders need "Termin annehmen" in the intake dialog before check-in. */
+  latestBookingOrderStatus: string | null
+  /** Plate of that order's vehicle, for the intake search. */
+  latestBookingPlate: string | null
 }
 
 type DemoRoute = {
@@ -74,8 +78,15 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
   {
     route: '/workshop/intake',
     tourIds: ['intake-search-results', 'intake-today-list'],
-    fillIds: ['intake-search-input'],
-    clickIds: ['intake-first-result-action'],
+    fillIds: [
+      'intake-search-input',
+      'intake-customer-address_street',
+      'intake-customer-address_zip',
+      'intake-customer-address_city',
+      'intake-odometer',
+      'intake-fuel',
+    ],
+    clickIds: ['intake-first-result-action', 'intake-customer-save', 'intake-scheduled-take', 'intake-create-order'],
   },
   {
     route: '/workshop/orders/:demo/check-in',

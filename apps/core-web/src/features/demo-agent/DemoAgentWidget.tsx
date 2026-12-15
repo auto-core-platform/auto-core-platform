@@ -56,6 +56,7 @@ function DemoAgentPanel() {
           const next = {
             ...ids,
             workshopOrderId: ids.latestBookingOrderId ?? ids.workshopOrderId,
+            demoLicensePlate: ids.latestBookingPlate ?? ids.demoLicensePlate,
           }
           bridge.setDemoIds(next)
           return next

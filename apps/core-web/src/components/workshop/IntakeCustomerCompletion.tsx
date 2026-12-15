@@ -67,16 +67,16 @@ function CompletionForm({
       <div className="text-sm font-medium">{t('orderIntake.completeCustomer.title')}</div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {missing.map((field) => (
-          <RequiredField
-            key={field}
-            className={field === 'address_street' ? 'md:col-span-2' : undefined}
-            label={tc(CUSTOMER_IDENTITY_LABEL_KEY[field])}
-            value={values[field] ?? ''}
-            onChange={(value) => setValues((current) => ({ ...current, [field]: value }))}
-          />
+          <div key={field} data-tour={`intake-customer-${field}`} className={field === 'address_street' ? 'md:col-span-2' : undefined}>
+            <RequiredField
+              label={tc(CUSTOMER_IDENTITY_LABEL_KEY[field])}
+              value={values[field] ?? ''}
+              onChange={(value) => setValues((current) => ({ ...current, [field]: value }))}
+            />
+          </div>
         ))}
       </div>
-      <Button type="button" onClick={() => void save()} disabled={!filled || update.isPending}>
+      <Button type="button" data-tour="intake-customer-save" onClick={() => void save()} disabled={!filled || update.isPending}>
         {t('orderIntake.completeCustomer.save')}
       </Button>
     </div>

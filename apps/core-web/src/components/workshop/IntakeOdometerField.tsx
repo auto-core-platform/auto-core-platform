@@ -32,6 +32,7 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed 
       <Label htmlFor="order-intake-odometer" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.odometerPlaceholder')}</Label>
       <Input
         id="order-intake-odometer"
+        data-tour="intake-odometer"
         aria-required
         placeholder={t('orderIntake.odometerPlaceholder')}
         type="text"

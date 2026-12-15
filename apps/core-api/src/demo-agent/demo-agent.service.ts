@@ -116,7 +116,7 @@ export class DemoAgentService {
       purchaseOrderId,
       vehicleStockId,
       bookingSlug,
-      latestBookingOrderId,
+      latestBookingOrder,
     ] = await Promise.all([
       this.safeLookup('workshopOrderId', () =>
         this.findWorkshopOrder(tenantId),
@@ -129,8 +129,8 @@ export class DemoAgentService {
         this.findVehicleStockId(tenantId),
       ),
       this.safeLookup('bookingSlug', () => this.findBookingSlug(tenantId)),
-      this.safeLookup('latestBookingOrderId', () =>
-        this.findLatestBookingOrderId(tenantId),
+      this.safeLookup('latestBookingOrder', () =>
+        this.findLatestBookingOrder(tenantId),
       ),
     ]);
     const demoLicensePlate =
@@ -145,7 +145,9 @@ export class DemoAgentService {
       vehicleStockId,
       demoLicensePlate,
       bookingSlug,
-      latestBookingOrderId,
+      latestBookingOrderId: latestBookingOrder?.id ?? null,
+      latestBookingOrderStatus: latestBookingOrder?.status ?? null,
+      latestBookingPlate: latestBookingOrder?.plate ?? null,
     };
   }
 
@@ -235,15 +237,24 @@ export class DemoAgentService {
     return settings?.public_slug ?? null;
   }
 
-  private async findLatestBookingOrderId(
+  private async findLatestBookingOrder(
     tenantId: string,
-  ): Promise<string | null> {
+  ): Promise<{
+    id: string;
+    status: string | null;
+    plate: string | null;
+  } | null> {
     const order = await this.prisma.workshopOrder.findFirst({
       where: { tenant_id: tenantId, online_booking_request_id: { not: null } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true },
+      select: { id: true, status: true, vehicle: { select: { plate: true } } },
     });
-    return order?.id ?? null;
+    if (!order) return null;
+    return {
+      id: order.id,
+      status: order.status ?? null,
+      plate: order.vehicle?.plate ?? null,
+    };
   }
 
   private async findCustomerVehiclePlate(
