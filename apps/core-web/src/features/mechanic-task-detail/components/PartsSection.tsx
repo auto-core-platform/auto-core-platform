@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantityLocalized } from "@/lib/format";
 
 type PartLine = MechanicTaskDetail["lineItems"][number];
 
@@ -115,7 +115,7 @@ function PartLineStatus({
   lineItem,
   isDone,
 }: Pick<PartLineRowProps, "lineItem" | "isDone">) {
-  const { t } = useTranslation("workshop");
+  const { t, i18n } = useTranslation("workshop");
   // A staged line is waiting for the handover, not for the parts desk: never show "Open" next to "Staged".
   const showOpen =
     lineItem.blocksCompletion &&
@@ -124,7 +124,7 @@ function PartLineStatus({
   return (
     <>
       <span className="text-sm text-muted-foreground">
-        {t("mechanic.taskDetail.parts.qty", { qty: formatQuantity(lineItem.qty) })}
+        {t("mechanic.taskDetail.parts.qty", { qty: formatQuantityLocalized(lineItem.qty, i18n.language) })}
       </span>
       {showOpen ? (
         <span className="text-xs font-medium text-warning">

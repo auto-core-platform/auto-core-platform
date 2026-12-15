@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
 /**
@@ -384,3 +385,39 @@ test.describe('Mechanic cancels an open part request (AUT-2506)', () => {
     await testInfo.attach('mechanic-request-cancelled-enabled-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
+
+/** AUT-2321: part quantities and labor hours use the number format of the UI language (DE "4,5", EN "4.5"). */
+const quantityLines = [
+  { id: 'q1', type: 'PART', description: 'Motoröl 5W-30', qty: 4.5, partExecutionStatus: 'REQUESTED', blocksCompletion: false },
+  { id: 'q2', type: 'PART', description: 'Ölfilter', qty: 2, partExecutionStatus: 'REQUESTED', blocksCompletion: false },
+  { id: 'q3', type: 'LABOR', itemNo: 'AW', description: 'Motoröl und Ölfilter wechseln', qty: 0.6, blocksCompletion: false },
+]
+const quantityCases = [
+  { language: 'de', qty: deWorkshop.mechanic.taskDetail.parts.qty, hours: deWorkshop.mechanic.taskDetail.labor.hours_other, decimal: ',' },
+  { language: 'en', qty: enWorkshop.mechanic.taskDetail.parts.qty, hours: enWorkshop.mechanic.taskDetail.labor.hours_other, decimal: '.' },
+] as const
+
+for (const { language, qty, hours, decimal } of quantityCases) {
+  for (const width of [375, 1280]) {
+    test.describe(`Mechanic task quantities (AUT-2321, ${language}, ${width}px)`, () => {
+      test.use({ viewport: { width, height: 900 } })
+
+      test('quantities and hours follow the language format, whole numbers have no decimals', async ({ page }, testInfo) => {
+        const problems = collectProblems(page)
+        await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
+        await mockApis(page, () => detail(quantityLines, false))
+        await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+        await expect(page.getByText(qty.replace('{{qty}}', `4${decimal}5`), { exact: true })).toBeVisible()
+        await expect(page.getByText(qty.replace('{{qty}}', '2'), { exact: true })).toBeVisible()
+        await expect(page.getByText(hours.replace('{{hours}}', `0${decimal}6`), { exact: true })).toBeVisible()
+        await expect(page.getByText(qty.replace('{{qty}}', `4${decimal === ',' ? '.' : ','}5`), { exact: true })).toHaveCount(0)
+        expect(problems, 'console, page and request errors').toEqual([])
+        await testInfo.attach(`mechanic-quantities-${language}-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      })
+    })
+  }
+}

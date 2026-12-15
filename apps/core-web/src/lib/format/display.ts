@@ -37,6 +37,13 @@ export function formatQuantity(value: number | string | null | undefined): strin
   return formatNumber(value, { maximumFractionDigits: 3 })
 }
 
+/** Quantity in the UI language, no needless decimals: DE "4,5", EN "4.5", whole numbers "2". */
+export function formatQuantityLocalized(value: number | string | null | undefined, language: string = 'de'): string {
+  const parsed = parseFiniteNumber(value)
+  if (parsed == null || !language.startsWith('en')) return formatQuantity(value)
+  return formatWithIntlNumberInLocale(parsed, 'en-GB', { maximumFractionDigits: 3 })
+}
+
 /** Editable quantity input value: de-AT decimal comma, no thousand grouping ("1.000" -> "1", never "1.000" for 1000). */
 export function formatQuantityInput(value: number | string | null | undefined): string {
   return formatNumber(value, { maximumFractionDigits: 3, useGrouping: false })

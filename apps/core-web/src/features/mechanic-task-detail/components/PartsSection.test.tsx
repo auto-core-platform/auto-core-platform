@@ -172,11 +172,11 @@ describe('PartsSection quantity format (AUT-2321)', () => {
     expect(screen.getByText('Menge 1.000')).toBeInTheDocument()
   })
 
-  it('EN: label in English, number in the shared de-AT format (as labor hours)', async () => {
+  it('EN: decimal point', async () => {
     await changeUiLanguage('en')
     renderQty()
-    expect(screen.getByText('qty 4,5')).toBeInTheDocument()
+    expect(screen.getByText('qty 4.5')).toBeInTheDocument()
     expect(screen.getByText('qty 2')).toBeInTheDocument()
+    expect(screen.getByText('qty 1,000')).toBeInTheDocument()
   })
 })
-
