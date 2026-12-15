@@ -977,6 +977,14 @@ describe('LoanerVehiclesPage', () => {
     expect(returnMutate.mock.calls[0][0].data.feeCents).toBe(125000)
   })
 
+  it('WHEN the return amount is cleared and saved THEN an error is shown and nothing is sent', () => {
+    openReturnDialog()
+    fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    expect(toast.error).toHaveBeenCalledWith('Ungültiger Kostenbetrag')
+    expect(returnMutate).not.toHaveBeenCalled()
+  })
+
   it('WHEN the daily rate is 1.250 THEN 125000 cents are saved, and a malformed rate is flagged at the field', async () => {
     vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
       data: { data: [{ ...mockFleetVehicle, dailyRateCents: 3900 }] },

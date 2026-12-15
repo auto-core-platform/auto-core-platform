@@ -43,8 +43,8 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     if (hasLoanerProtocolErrors(fieldErrors)) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
     if (check !== 'ok') {
-      // The malformed amount is already flagged inline at the field.
-      if (check !== 'amountInvalid') toast.error(t(`loaner.toast.cost.${check}`))
+      // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
+      if (check !== 'amountInvalid' || costForm?.amount.trim() === '') toast.error(t(`loaner.toast.cost.${check}`))
       return false
     }
     return true
