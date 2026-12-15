@@ -1080,11 +1080,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "07:00" } });
       expect(screen.getByTestId("order-times-save")).toBeDisabled();
       // AUT-2480: the blocked save says why as a visible line under the button, and both times are required.
-      expect(screen.getByTestId("disabled-reason")).toHaveTextContent("Ende muss nach dem Start liegen");
-      expect(screen.getByTestId("order-times-save")).toHaveAttribute("aria-describedby", screen.getByTestId("disabled-reason").id);
+      const saveReasonId = screen.getByTestId("order-times-save").getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(saveReasonId)).toHaveTextContent("Ende muss nach dem Start liegen");
       expect(screen.getByLabelText("Ende")).toHaveAttribute("aria-required", "true");
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "11:00" } });
-      expect(screen.queryByTestId("disabled-reason")).not.toBeInTheDocument();
+      expect(screen.getByTestId("order-times-save")).not.toHaveAttribute("aria-describedby");
       fireEvent.click(screen.getByTestId("order-times-save"));
 
       await waitFor(() => {
@@ -1325,7 +1325,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       const inputs = screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder);
-      inputs.forEach((input) => expect(input).toBeEnabled());
+      inputs.forEach((input) => {
+        expect(input).toBeEnabled();
+        fireEvent.change(input, { target: { value: "Brake check" } });
+      });
       const addButtons = screen.getAllByRole("button", { name: taskListCopy.addTask });
       addButtons.forEach((button) => expect(button).toBeEnabled());
       screen.getAllByRole("checkbox").forEach((cb) => expect(cb).toBeEnabled());
@@ -1517,9 +1520,12 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Resolve in-flight request
       resolveMutation({ id: "task-brake" });
 
+      // The title is cleared after success, so the next add waits for a new title and says so.
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeEnabled();
+        expect(screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder)).toHaveValue("");
+        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeDisabled();
       });
+      expect(screen.getByText(taskListCopy.addTaskNeedsTitle)).toBeVisible();
 
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -1565,9 +1571,12 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Resolve the in-flight request
       resolveMutation({ id: "task-oil" });
 
+      // The title is cleared after success, so the next add waits for a new title and says so.
       await waitFor(() => {
-        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeEnabled();
+        expect(screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder)).toHaveValue("");
+        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeDisabled();
       });
+      expect(screen.getByText(taskListCopy.addTaskNeedsTitle)).toBeVisible();
 
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
       expect(mockMutateAsync).toHaveBeenCalledWith({
