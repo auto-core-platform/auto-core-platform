@@ -736,7 +736,7 @@
       "toast": {
         "uploaded": "Beleg angehängt",
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
-        "invalidType": "Nur PDF, JPG oder PNG",
+        "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
       }
     },

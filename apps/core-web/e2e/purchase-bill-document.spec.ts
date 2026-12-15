@@ -181,7 +181,7 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     await mockBill(page, { uploadStatus: 500 })
     await openBill(page, 1280)
     await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
-    await expect(page.getByText(DOC.toast.uploadFailed)).toBeVisible()
+    await expect(panel(page).getByRole('alert')).toHaveText(DOC.toast.uploadFailed)
     await shot(page, testInfo, 'document-upload-failed-de-1280')
     await expect(panel(page).getByText(DOC.choose)).toBeVisible()
   })
@@ -190,8 +190,45 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     const state = await mockBill(page)
     await openBill(page, 1280)
     await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'tabelle.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') })
-    await expect(page.getByText(DOC.toast.invalidType)).toBeVisible()
+    await expect(panel(page).getByRole('alert')).toHaveText(DOC.toast.invalidType)
     expect(state.uploads).toBe(0)
     await shot(page, testInfo, 'document-invalid-type-de-1280')
   })
+
+  test('375px DE: an oversized file is refused before upload and the card names the limit', async ({ page }, testInfo) => {
+    const state = await mockBill(page)
+    await openBill(page, 375)
+    await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) })
+    await expect(panel(page).getByRole('alert')).toHaveText(DOC.toast.tooLarge)
+    expect(state.uploads).toBe(0)
+    await toastsGone(page)
+    await panel(page).scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'document-too-large-de-375')
+  })
+
+  const serverRefusals = [
+    { status: 415, code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED', text: 'Nur PDF, JPG oder PNG.', shot: 'document-server-type-unsupported-de-1280' },
+    { status: 413, code: 'PURCHASE_DOCUMENT_TOO_LARGE', text: 'Datei ist größer als 10 MB.', shot: 'document-server-too-large-de-1280' },
+    { status: 409, code: 'PURCHASE_DOCUMENT_LOCKED', text: 'Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.', shot: 'document-server-locked-de-1280' },
+    { status: 400, code: 'PURCHASE_DOCUMENT_REQUIRED', text: 'Bitte eine Datei wählen.', shot: 'document-server-required-de-1280' },
+  ]
+  for (const refusal of serverRefusals) {
+    test(`1280px DE: API ${refusal.status} ${refusal.code} shows its reason on the card`, async ({ page }, testInfo) => {
+      const errors = trackFlowErrors(page, { allowStatuses: [refusal.status] })
+      await mockBill(page)
+      // Registered last, so it wins over the mock's POST handling.
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/document`), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: refusal.status, contentType: 'application/json', body: JSON.stringify({ statusCode: refusal.status, code: refusal.code, message: 'x' }) })
+          : route.fallback(),
+      )
+      await openBill(page, 1280)
+      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'fake.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+      await expect(panel(page).getByRole('alert')).toHaveText(refusal.text)
+      await toastsGone(page)
+      await shot(page, testInfo, refusal.shot)
+      expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+    })
+  }
 })
