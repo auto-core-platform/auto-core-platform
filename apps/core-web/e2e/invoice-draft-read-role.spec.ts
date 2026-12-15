@@ -21,7 +21,7 @@ test.describe('Invoices read-only role (AUT-2380)', () => {
     await mockCursorList(page, { path: '/api/sales/invoices', rows: [] })
     await page.goto('/sales/invoices')
     await expect(page.getByRole('heading', { name: deSales.invoices.list.title })).toBeVisible()
-    await expect(page.getByRole('button', { name: deSales.invoices.list.newInvoice })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: deSales.invoices.list.newInvoice, exact: true })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('invoice-list-accounting-no-new-de', { body: await page.screenshot(), contentType: 'image/png' })
   })

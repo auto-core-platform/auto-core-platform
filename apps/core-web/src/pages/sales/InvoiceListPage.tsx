@@ -18,7 +18,7 @@ import {
 import {
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
-import { canCreateInvoiceDraft, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { toDataTableContextActions } from '@/features/actions/entity-action'
 import { createInvoiceDownloadAction, useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
@@ -40,7 +40,7 @@ import {
   InvoiceVehicleCell,
   invoiceVehicleLabel,
 } from './invoice-list-cells'
-import { NewInvoiceButton } from './InvoiceOrderPickerDialog'
+import { NewInvoiceEntry } from './InvoiceOrderPickerDialog'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
@@ -187,7 +187,7 @@ export default function InvoiceListPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
         </div>
-        {canCreateInvoiceDraft(access) && <NewInvoiceButton submit={pending.submit} />}
+        <NewInvoiceEntry access={access} submit={pending.submit} />
       </div>
 
       <InvoiceBacklogPanel />

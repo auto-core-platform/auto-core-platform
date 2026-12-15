@@ -16,7 +16,7 @@ import { formatInvoiceNumber } from "@/lib/format/display"
 import { isSalesOrderFinalizeBlocked } from "@/lib/sales-order-invoice-eligibility"
 import { formatCurrency } from "@/lib/utils"
 import { getInvoiceDraftView } from "./invoice-draft-view"
-import { canEditInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from "@/features/actions/action-role-predicates"
+import { canEditInvoiceDraft, canIssueInvoice } from "@/features/actions/action-role-predicates"
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
 import { useAuthSession } from "@/api/auth-session"
@@ -104,6 +104,26 @@ function useFinalizeParamOpen(state: Parameters<typeof canOpenInvoiceFinalize>[0
   return finalizeParam
 }
 
+/** The editor card; without edit permission it shows a notice and disables every control (AUT-2380). */
+function DraftEditorFrame({ readOnly, children }: { readOnly: boolean; children: React.ReactNode }) {
+  const { t } = useTranslation("sales")
+  return (
+    <>
+      {readOnly && (
+        <p role="status" data-testid="invoice-draft-read-only" className="mb-4 text-sm text-muted-foreground">
+          {t("invoices.draft.readOnlyNotice")}
+        </p>
+      )}
+      <fieldset
+        disabled={readOnly}
+        className="@container max-w-5xl mx-auto min-w-0 bg-card shadow-sm border rounded-lg p-4 sm:p-8"
+      >
+        {children}
+      </fieldset>
+    </>
+  )
+}
+
 export default function InvoiceDraftEditPage() {
   const { t } = useTranslation("sales")
   const activeRole = useAuthSession().data?.activeRole
@@ -148,7 +168,7 @@ export default function InvoiceDraftEditPage() {
     isValid: editor.isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
-    canOpenDetail: canOpenBackOfficeDetail(access) && canIssueInvoice(access),
+    canOpenDetail: canIssueInvoice(access),
   }, finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
@@ -168,16 +188,7 @@ export default function InvoiceDraftEditPage() {
         onFinalize={() => finalizeParam.onOpenChange(true)}
       />
 
-      {readOnly && (
-        <p role="status" data-testid="invoice-draft-read-only" className="mb-4 text-sm text-muted-foreground">
-          {t("invoices.draft.readOnlyNotice")}
-        </p>
-      )}
-
-      <fieldset
-        disabled={readOnly}
-        className="@container max-w-5xl mx-auto min-w-0 bg-card shadow-sm border rounded-lg p-4 sm:p-8"
-      >
+      <DraftEditorFrame readOnly={readOnly}>
         <InvoiceDraftParties editor={editor} />
 
         <InvoiceLineItemsTable
@@ -212,7 +223,7 @@ export default function InvoiceDraftEditPage() {
             </div>
           </div>
         </div>
-      </fieldset>
+      </DraftEditorFrame>
 
       <InvoiceFinalizeDialog
         open={finalize.open}
