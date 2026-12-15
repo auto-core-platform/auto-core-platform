@@ -1864,6 +1864,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DUE_BEFORE_INVOICE_DATE": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DUE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -1906,6 +1914,14 @@
       "params": []
     },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_SUPPLY_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_SUPPLY_PERIOD_INVALID": {
       "public": true,
       "params": []
     },

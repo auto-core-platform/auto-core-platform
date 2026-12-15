@@ -18,6 +18,10 @@ vi.mock('@/api/client', () => ({
   API_BASE_URL: 'http://127.0.0.1:3000',
   fetchWithAuth: vi.fn(),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: 'ADMIN' } }),
 }))

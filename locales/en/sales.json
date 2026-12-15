@@ -152,6 +152,7 @@
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
       "supplyRangeInvalid": "End before start",
+      "dueBeforeInvoiceDate": "Due date not before invoice date",
       "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
@@ -180,7 +181,8 @@
         "totalNegative": "Total below 0 – use a credit note",
         "date": "Invoice date is missing",
         "dueDate": "Due date is missing",
-        "supplyRange": "Supply period: end is before start"
+        "supplyRange": "Supply period: end is before start",
+        "dueBeforeDate": "Due date before invoice date"
       }
     }
   },

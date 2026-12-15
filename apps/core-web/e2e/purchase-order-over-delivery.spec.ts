@@ -19,14 +19,14 @@ const overDelivery = detail.receiveDialog.overDelivery;
 const json = (body: unknown, status = 200) => (route: Route) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-function lineOf(over: Record<string, number> = {}) {
+function lineOf(over: Record<string, number | string> = {}) {
   return {
     id: "item-1",
     catalog_item_id: "cat-1",
     quantity: 10,
     quantity_received: 0,
-    quantity_over_accepted: 0,
-    quantity_rejected: 0,
+    quantity_over_accepted: "0",
+    quantity_rejected: "0",
     unit_cost: 15.0,
     catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
     ...over,
@@ -101,7 +101,7 @@ for (const viewport of [
         const accepted = {
           ...ctx.order,
           status: "COMPLETED",
-          items: [lineOf({ quantity: 12, quantity_received: 12, quantity_over_accepted: 2 })],
+          items: [lineOf({ quantity: 12, quantity_received: 12, quantity_over_accepted: "2" })],
         };
         ctx.setCurrent(accepted);
         await json(accepted)(route);
@@ -163,7 +163,7 @@ for (const viewport of [
         const returned = {
           ...ctx.order,
           status: "COMPLETED",
-          items: [lineOf({ quantity_received: 10, quantity_rejected: 2 })],
+          items: [lineOf({ quantity_received: 10, quantity_rejected: "2" })],
         };
         ctx.setCurrent(returned);
         await json(returned)(route);

@@ -30,6 +30,7 @@ import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
 import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
+import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 
@@ -55,7 +56,7 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
-type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo">
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo" | "date" | "dueDate" | "dueDateManual">
 
 // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
 function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
@@ -67,6 +68,7 @@ function draftPayload(editor: DraftEditor, notes: string | undefined, internalNo
       taxRate: item.tax_rate,
     })),
     ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
+    ...dueDatePayload(editor.dueDateManual, editor.date, editor.dueDate),
     notes,
     ...(internalNotes ? { internalNotes } : {}),
   }
@@ -91,10 +93,10 @@ function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof 
     internalNotesRef.current = invoiceInternalNote(invoice)
   })
   // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const { customer, items, supplyDate, supplyDateTo } = editor
+  const { customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual } = editor
   const buildPayload = React.useCallback(
-    () => draftPayload({ customer, items, supplyDate, supplyDateTo }, draftNotesRef.current, internalNotesRef.current),
-    [customer, items, supplyDate, supplyDateTo],
+    () => draftPayload({ customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, supplyDate, supplyDateTo, date, dueDate, dueDateManual],
   )
   return { draftNotesRef, buildPayload }
 }
