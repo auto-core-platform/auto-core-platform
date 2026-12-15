@@ -1,4 +1,8 @@
 import {
+  actorLabel,
+  resolveAuditActors,
+} from '../audit/audit-actor.resolver.js';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -694,7 +698,7 @@ export class VehicleStockQueryService {
       select: {
         id: true,
         occurred_at: true,
-        actor_email: true,
+        actor_user_id: true,
         before: true,
         after: true,
         diff: true,
@@ -722,6 +726,7 @@ export class VehicleStockQueryService {
       reservation_history: mapReservationHistory(
         reservationHistory,
         customerNames,
+        await this.resolveActorLabels(tenantId, reservationHistory),
       ),
       sales: vehicle.sales.map((sale) => ({
         ...omitKaufvertragArchiveInternals(sale),
@@ -874,6 +879,24 @@ export class VehicleStockQueryService {
     }
 
     return this.detail(vehicleId);
+  }
+
+  /** Names of the reservation history actors, read per tenant at read time (the audit row stores only the user id). */
+  private async resolveActorLabels(
+    tenantId: string,
+    rows: { actor_user_id: string | null }[],
+  ): Promise<Map<string, string>> {
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      rows.map((row) => row.actor_user_id),
+    );
+    const labels = new Map<string, string>();
+    for (const [id, actor] of actors) {
+      const label = actorLabel(actor);
+      if (label) labels.set(id, label);
+    }
+    return labels;
   }
 
   private async resolveDestinationLot(

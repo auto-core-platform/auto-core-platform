@@ -64,7 +64,6 @@ type AuditRow = {
   id: string;
   action: 'CREATE' | 'UPDATE' | 'DELETE';
   actor_user_id: string | null;
-  actor_email: string | null;
   occurred_at: Date;
   before: unknown;
   after: unknown;
@@ -79,6 +78,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 export function mapPlatformTenantHistoryEntry(
   row: AuditRow,
+  actorEmail: string | null = null,
 ): PlatformTenantHistoryEntryDto {
   const before = asRecord(row.before);
   const after = asRecord(row.after);
@@ -92,7 +92,7 @@ export function mapPlatformTenantHistoryEntry(
     id: row.id,
     action: row.action,
     actorUserId: row.actor_user_id,
-    actorEmail: row.actor_email,
+    actorEmail,
     occurredAt: row.occurred_at,
     changes: fields.map((field) => ({
       field,

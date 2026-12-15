@@ -134,7 +134,7 @@ export function reservationAuditParams(
 type ReservationAuditRow = {
   id: string;
   occurred_at: Date;
-  actor_email: string | null;
+  actor_user_id: string | null;
   before: Prisma.JsonValue;
   after: Prisma.JsonValue;
   diff: Prisma.JsonValue;
@@ -167,6 +167,7 @@ export function reservationHistoryCustomerIds(
 export function mapReservationHistory(
   rows: ReservationAuditRow[],
   customerNames: ReservationCustomerNames = new Map(),
+  actorNames: ReadonlyMap<string, string> = new Map(),
 ) {
   const nameOf = (customerId: string | null | undefined) =>
     (customerId ? customerNames.get(customerId) : undefined) ?? null;
@@ -178,7 +179,8 @@ export function mapReservationHistory(
       id: row.id,
       occurred_at: row.occurred_at,
       event: diff?.event ?? null,
-      actor_email: row.actor_email,
+      actor_name:
+        (row.actor_user_id && actorNames.get(row.actor_user_id)) || null,
       customer_name: nameOf(after.customer_id ?? before.customer_id),
       previous_customer_name: nameOf(before.customer_id),
       reserved_until: after.reserved_until ?? null,

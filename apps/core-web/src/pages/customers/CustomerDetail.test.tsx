@@ -982,7 +982,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE', actor_email: 'admin@example.com' },
+                  summary: { action: 'UPDATE' },
                 },
                 {
                   id: 'mail-1',

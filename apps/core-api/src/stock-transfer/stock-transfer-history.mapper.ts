@@ -41,7 +41,7 @@ export interface HistoryTransfer {
 export interface HistoryAuditRow {
   id: string;
   occurred_at: Date;
-  actor_email: string | null;
+  actor_user_id: string | null;
   before: unknown;
   after: unknown;
 }
@@ -160,7 +160,6 @@ export interface BuildHistoryInput {
   audit: readonly HistoryAuditRow[];
   ledger: readonly HistoryLedgerRow[];
   usersById: ReadonlyMap<string, HistoryUser>;
-  usersByEmail: ReadonlyMap<string, HistoryUser>;
 }
 
 /**
@@ -172,15 +171,10 @@ export interface BuildHistoryInput {
 export function buildStockTransferHistory(
   input: BuildHistoryInput,
 ): StockTransferHistoryEvent[] {
-  const { transfer, audit, ledger, usersById, usersByEmail } = input;
+  const { transfer, audit, ledger, usersById } = input;
   const nameById = (id: string | null) => {
     const user = id ? usersById.get(id) : undefined;
     return user ? userDisplayName(user) : null;
-  };
-  /** Audit actor by current email; a changed email falls back to the stored user id. */
-  const nameByEmail = (email: string | null, fallbackUserId: string | null) => {
-    const user = email ? usersByEmail.get(email.toLowerCase()) : undefined;
-    return user ? userDisplayName(user) : (nameById(fallbackUserId) ?? email);
   };
 
   const events: StockTransferHistoryEvent[] = [
@@ -205,9 +199,7 @@ export function buildStockTransferHistory(
       id: kind.toLowerCase(),
       kind,
       occurredAt: row?.occurred_at ?? null,
-      actorName: row
-        ? nameByEmail(row.actor_email, fallbackUserId)
-        : nameById(fallbackUserId),
+      actorName: nameById(row?.actor_user_id ?? fallbackUserId),
       reason,
       lines: [],
     });

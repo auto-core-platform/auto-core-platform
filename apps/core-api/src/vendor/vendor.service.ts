@@ -610,11 +610,29 @@ export class VendorService {
       select: {
         before: true,
         after: true,
-        actor_email: true,
+        actor_user_id: true,
         occurred_at: true,
       },
     });
-    return toVendorBankChanges(rows);
+    // The log stores only the sign-in uid (AUT-2669): the actor's email is resolved at read time, tenant-scoped.
+    const uids = [
+      ...new Set(
+        rows
+          .map((row) => row.actor_user_id)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ];
+    const members = uids.length
+      ? await this.prisma.tenantMember.findMany({
+          where: { tenant_id: tenantId, user: { firebaseUid: { in: uids } } },
+          select: { user: { select: { firebaseUid: true, email: true } } },
+        })
+      : [];
+    const emailByUid = new Map<string, string>();
+    for (const { user } of members) {
+      if (user.firebaseUid) emailByUid.set(user.firebaseUid, user.email);
+    }
+    return toVendorBankChanges(rows, emailByUid);
   }
 
   async remove(id: string): Promise<Vendor> {
