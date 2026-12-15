@@ -54,11 +54,13 @@ export function RecountCheckbox({ line, selection }: { line: InventoryCountLine;
 export function RecountSelectionBar({
   lines,
   selection,
+  visible,
   onRequestRecount,
   disabled,
 }: {
   lines: readonly InventoryCountLine[]
   selection: RecountSelection
+  visible: boolean
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
   disabled: boolean
 }) {
@@ -71,6 +73,7 @@ export function RecountSelectionBar({
       toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
     })
   }
+  if (!visible) return null
   return (
     <div className="space-y-1" data-testid="inventory-count-recount-bar">
       <div className="flex flex-wrap items-center gap-2">

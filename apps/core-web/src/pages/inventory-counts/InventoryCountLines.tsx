@@ -315,6 +315,24 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
 const SORTS: readonly LineSort[] = ['default', 'value']
 const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount', 'implausible']
 
+function PageNav({ view, onPage }: { view: { page: number; pageCount: number }; onPage: (page: number) => void }) {
+  const { t } = useTranslation('inventory')
+  if (view.pageCount <= 1) return null
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page === 0} onClick={() => onPage(view.page - 1)}>
+        {t('inventoryCounts.detail.previous')}
+      </button>
+      <span className="text-sm text-muted-foreground" data-testid="inventory-count-page">
+        {t('inventoryCounts.detail.pageOf', { page: view.page + 1, total: view.pageCount })}
+      </span>
+      <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page >= view.pageCount - 1} onClick={() => onPage(view.page + 1)}>
+        {t('inventoryCounts.detail.next')}
+      </button>
+    </div>
+  )
+}
+
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({
   lines,
@@ -351,7 +369,7 @@ export function InventoryCountLines({
   return (
     <div className="space-y-3">
       {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
-      {actions.canRequestRecount ? <RecountSelectionBar lines={lines} selection={selection} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} /> : null}
+      <RecountSelectionBar lines={lines} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <div className="flex flex-wrap gap-2">
         <Input
           ref={searchRef}
@@ -414,19 +432,7 @@ export function InventoryCountLines({
           ))}
         </ul>
       )}
-      {view.pageCount > 1 ? (
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>
-            {t('inventoryCounts.detail.previous')}
-          </button>
-          <span className="text-sm text-muted-foreground" data-testid="inventory-count-page">
-            {t('inventoryCounts.detail.pageOf', { page: view.page + 1, total: view.pageCount })}
-          </span>
-          <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page >= view.pageCount - 1} onClick={() => setPage(view.page + 1)}>
-            {t('inventoryCounts.detail.next')}
-          </button>
-        </div>
-      ) : null}
+      <PageNav view={view} onPage={setPage} />
     </div>
   )
 }
