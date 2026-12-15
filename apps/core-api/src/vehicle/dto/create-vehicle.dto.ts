@@ -1,29 +1,27 @@
-import {
-  IsInt,
-  IsNotEmpty,
-  IsObject,
-  IsOptional,
-  IsString,
-  IsUUID,
-} from 'class-validator';
+import { IsInt, IsObject, IsOptional, IsString, IsUUID } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   TrimText,
   TrimTextToNull,
 } from '../../common/validation/trimmed-text.js';
+import {
+  VEHICLE_MAKE_REQUIRED,
+  VEHICLE_MODEL_REQUIRED,
+  VehicleRequiredText,
+} from './vehicle-required-text.js';
 import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
 export class CreateVehicleDto extends VehicleRegulatoryFieldsDto {
   @ApiProperty()
   @TrimText()
   @IsString()
-  @IsNotEmpty()
+  @VehicleRequiredText(VEHICLE_MAKE_REQUIRED)
   make!: string;
 
   @ApiProperty()
   @TrimText()
   @IsString()
-  @IsNotEmpty()
+  @VehicleRequiredText(VEHICLE_MODEL_REQUIRED)
   model!: string;
 
   @ApiProperty()

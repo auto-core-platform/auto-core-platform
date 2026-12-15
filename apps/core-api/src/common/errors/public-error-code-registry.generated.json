@@ -3944,7 +3944,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MAKE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4075,6 +4083,10 @@
     },
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_VALIDATION_FAILED": {
+      "public": true,
       "params": []
     },
     "VEHICLE_VIN_DUPLICATE": {
