@@ -101,13 +101,18 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
     );
   });
 
-  it('rejects TECH user with a descriptive error message', async () => {
+  it('rejects TECH user with code MECHANIC_ROUTE_FORBIDDEN and no internal wording', async () => {
     const { guard, context } = buildGuard(TECH_USER, {
       [MECHANIC_ACCESSIBLE_KEY]: false,
     });
-    await expect(guard.canActivate(context)).rejects.toThrow(
-      'Mechanic-mode sessions may only access endpoints marked @MechanicAccessible().',
-    );
+    const error = await guard.canActivate(context).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ForbiddenException);
+    const body = (error as ForbiddenException).getResponse() as {
+      code: string;
+      message: string;
+    };
+    expect(body.code).toBe('MECHANIC_ROUTE_FORBIDDEN');
+    expect(JSON.stringify(body)).not.toMatch(/MechanicAccessible|@/);
   });
 
   it('allows non-TECH (ADMIN) user to access a back-office endpoint', async () => {

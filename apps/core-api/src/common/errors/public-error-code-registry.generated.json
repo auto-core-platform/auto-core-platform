@@ -679,6 +679,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_NO_CHANGES": {
       "public": true,
       "params": []
@@ -768,6 +772,10 @@
       "params": []
     },
     "DEFAULT_LOCATION_HOLDS_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "DEMO_ACTION_FORBIDDEN": {
       "public": true,
       "params": []
     },
@@ -2426,6 +2434,10 @@
       "params": []
     },
     "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_ROUTE_FORBIDDEN": {
       "public": true,
       "params": []
     },
