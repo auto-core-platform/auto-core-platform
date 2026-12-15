@@ -1619,7 +1619,8 @@
   },
   "checkoutSummary": {
     "title": "Draft invoice",
-    "hint": "Grouped by task. Task-level discount (%) cascades to every nested line.",
+    "infoLabel": "Invoice draft hint",
+    "infoText": "Grouped by task. Task-level discount (%) cascades to every nested line.",
     "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",

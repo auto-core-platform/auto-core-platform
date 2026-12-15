@@ -118,7 +118,6 @@
     "pages/vehicle-stock/VehicleStockReportsPage.tsx::page-header-subtitle",
     "pages/vehicles/GewaehrleistungDueList.tsx::key:gewaehrleistungDue.description",
     "pages/workshop/LoanerBookingPrintPage.tsx::page-header-subtitle",
-    "pages/workshop/WorkshopBoardEmptyResources.tsx::key:board.emptyResources.description",
-    "pages/workshop/components/CheckoutSummary.tsx::key:checkoutSummary.hint"
+    "pages/workshop/WorkshopBoardEmptyResources.tsx::key:board.emptyResources.description"
   ]
 }

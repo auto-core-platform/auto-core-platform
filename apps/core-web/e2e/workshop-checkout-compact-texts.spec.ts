@@ -15,6 +15,9 @@ test.describe('Abrechnungspanel ohne Hilfesatz (AUT-2437)', () => {
       const heading = page.getByRole('heading', { name: copy.checkout.title, exact: true })
       await expect(heading).toBeVisible()
       await expect(page.getByText('Rabatte prüfen und Rechnung stellen')).toHaveCount(0)
+      // The second help paragraph sits behind an info icon next to "Rechnungsentwurf".
+      await expect(page.getByText('Nach Aufgaben gruppiert')).toHaveCount(0)
+      await expect(page.getByTestId('checkout-summary-hint')).toBeVisible()
       const close = page.getByRole('button', { name: copy.checkout.close, exact: true })
       await expect(close).toBeVisible()
       expect(await pageOverflow(page)).toBe(0)

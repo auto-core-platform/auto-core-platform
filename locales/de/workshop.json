@@ -1619,7 +1619,8 @@
   },
   "checkoutSummary": {
     "title": "Rechnungsentwurf",
-    "hint": "Nach Aufgaben gruppiert. Aufgabenrabatt (%) wirkt auf alle Unterzeilen.",
+    "infoLabel": "Hinweis zum Rechnungsentwurf",
+    "infoText": "Nach Aufgaben gruppiert. Aufgabenrabatt (%) wirkt auf alle Unterzeilen.",
     "invoiceLabel": "Rechnung: {{number}}",
     "createDraft": "Rechnungsentwurf anlegen",
     "issue": "Rechnung ausstellen",
