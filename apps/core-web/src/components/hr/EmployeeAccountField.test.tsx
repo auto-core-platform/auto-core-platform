@@ -85,7 +85,7 @@ describe('EmployeeAccountField', () => {
   it('links the chosen member by user id and offers name + email, no UUID', () => {
     const onChange = renderField()
 
-    expect(screen.getByText('Markus Huber (markus@example.com) · Mechaniker')).toBeInTheDocument()
+    expect(screen.getByText('Markus Huber (markus@example.com)')).toBeInTheDocument()
     expect(screen.queryByText('gone@example.com')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('account-native'), { target: { value: 'user-1' } })
     expect(onChange).toHaveBeenCalledWith('user-1')
@@ -101,9 +101,9 @@ describe('EmployeeAccountField', () => {
 
     const options = screen.getAllByRole('option').map((option) => option.textContent)
     expect(options.slice(1)).toEqual([
-      'Markus Huber (markus@example.com) · Mechaniker',
-      'admin@example.com · Administrator',
-      'Eva Berger (taken@example.com) · Mechaniker · verknüpft mit Lukas Hofer',
+      'Markus Huber (markus@example.com)Mechaniker',
+      'admin@example.comAdministrator',
+      'Eva Berger (taken@example.com)Mechaniker · verknüpft mit Lukas Hofer',
     ])
     expect(screen.getByRole('option', { name: /taken@example.com/ })).toBeDisabled()
     expect(screen.getByRole('option', { name: /^admin@/ })).toBeEnabled()

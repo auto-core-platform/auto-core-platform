@@ -67,16 +67,24 @@ function AccountPicker({ employee, linked, userId, options, currentText, disable
       <SelectTrigger id='employee-account-select' className='h-11 w-full' aria-label={t('employees.account.label')}>
         <SelectValue placeholder={t('employees.account.placeholder')}>{currentText}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className='max-w-[min(var(--radix-select-content-available-width),calc(100vw-2rem))]'>
         <SelectItem value={NO_ACCOUNT_VALUE} className='min-h-11'>
           {t('employees.account.none')}
         </SelectItem>
         {sortAccountOptions(options, linked, employee).map((member) => {
           const holder = isLinkedElsewhere(linked, member.userId, employee.id) ? linked.get(member.userId) : undefined
           return (
-            <SelectItem key={member.userId} value={member.userId} className='min-h-11' disabled={Boolean(holder)}>
-              {memberLabel(member)} · {formatTenantMemberRole(member.role)}
-              {holder ? ` · ${t('employees.account.linkedTo', { name: holder.name })}` : ''}
+            <SelectItem
+              key={member.userId}
+              value={member.userId}
+              className='min-h-11 whitespace-normal break-words'
+              disabled={Boolean(holder)}
+            >
+              <span className='block'>{memberLabel(member)}</span>
+              <span className='block text-xs text-muted-foreground'>
+                {formatTenantMemberRole(member.role)}
+                {holder ? ` · ${t('employees.account.linkedTo', { name: holder.name })}` : ''}
+              </span>
             </SelectItem>
           )
         })}

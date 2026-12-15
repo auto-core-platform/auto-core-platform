@@ -83,5 +83,5 @@ export function useEmployeeAccounts(enabled: boolean) {
   const employeesQuery = useEmployees({ includeInactive: true, fetchAll: true, limit: 100, enabled })
   const employeeRows = employeesQuery.data?.data
   const linked = React.useMemo(() => buildLinkedAccountMap(employeeRows), [employeeRows])
-  return { members, labels, linked, isLoading: query.isLoading || employeesQuery.isLoading, isError: query.isError, canRead: enabled }
+  return { members, labels, linked, isLoading: query.isLoading || employeesQuery.isLoading, isError: query.isError || employeesQuery.isError, canRead: enabled }
 }

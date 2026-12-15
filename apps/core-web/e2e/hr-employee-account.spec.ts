@@ -165,10 +165,16 @@ test.describe('Employee login account (AUT-1391)', () => {
       await page.getByLabel('Benutzerkonto').click()
 
       const options = page.getByRole('option')
-      await expect(options.nth(1)).toContainText('Tom Tech (tom.tech@example.com) · Mechaniker')
+      await expect(options.nth(1)).toContainText('Tom Tech (tom.tech@example.com)')
+      await expect(options.nth(1)).toContainText('Mechaniker')
       await expect(options.nth(2)).toContainText('Administrator')
       await expect(options.nth(3)).toContainText('verknüpft mit Lukas Hofer')
       await expect(options.nth(3)).toHaveAttribute('aria-disabled', 'true')
+      for (let index = 1; index < 4; index += 1) {
+        const box = await options.nth(index).boundingBox()
+        expect(box, `option ${index} visible`).not.toBeNull()
+        expect(box!.x + box!.width, `option ${index} inside viewport`).toBeLessThanOrEqual(width)
+      }
       await testInfo.attach(`account-picker-linked-disabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console/network errors').toEqual([])
     })
