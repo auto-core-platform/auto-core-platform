@@ -46,3 +46,47 @@ test('WHEN the order is in the active site THEN no site label shows and approve 
   await testInfo.attach('proposal-active-site-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })
+
+/** AUT-2324: one click on the card switches to the order's site, stays on the page and unlocks approve. */
+test('WHEN the order is in an authorized other site THEN one click switches the site and approve becomes enabled', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = watchErrors(page)
+  let activeSite = 'site-wien'
+  const fixture = () => proposal('graz-prop', { site_name: 'Graz', in_active_site: activeSite === 'site-graz' })
+  await page.route(/\/api\/me\/active-site/, (route) => {
+    activeSite = 'site-graz'
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activeSiteId: 'site-graz' }) })
+  })
+  await open(page, [fixture()], [{ id: 'site-graz', code: 'GRZ', name: 'Graz', legalEntityId: 'le-1' }])
+  const withSite = () => ({ ...fixture(), workshop_order_summary: { ...fixture().workshop_order_summary, site_id: 'site-graz' } })
+  await page.route(/\/api\/agent-proposals/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [withSite()] }) }),
+  )
+  await page.reload()
+
+  const card = page.getByTestId('proposal-card-graz-prop')
+  await expect(card.getByTestId('approve-btn-graz-prop')).toBeDisabled()
+  const switchButton = card.getByTestId('switch-site-btn-graz-prop')
+  await expect(switchButton).toBeVisible()
+  expect(await controlsShorterThan44(card), 'controls under 44px').toEqual([])
+  await testInfo.attach('proposal-switch-site-button-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await switchButton.click()
+  await expect(card.getByTestId('approve-btn-graz-prop')).toBeEnabled()
+  await expect(card.getByTestId('switch-site-btn-graz-prop')).toHaveCount(0)
+  await expect(card.getByTestId('other-site-hint-graz-prop')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/agent\/supervision/)
+  await testInfo.attach('proposal-switched-site-approve-enabled-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors, 'console or network errors').toEqual([])
+})
+
+test('WHEN the order site is not in my sites THEN no switch button shows', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = watchErrors(page)
+  await open(page, [proposal('graz-prop', { site_name: 'Graz', in_active_site: false })])
+  const card = page.getByTestId('proposal-card-graz-prop')
+  await expect(card.getByTestId('other-site-hint-graz-prop')).toBeVisible()
+  await expect(card.getByTestId('switch-site-btn-graz-prop')).toHaveCount(0)
+  await testInfo.attach('proposal-no-switch-unauthorized-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors, 'console or network errors').toEqual([])
+})

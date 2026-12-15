@@ -184,6 +184,7 @@ describe('AgentProposalService reads', () => {
         vehicle_registration: 'W-DEMO 101',
         vehicle_description: '2019 Volkswagen Golf',
         site_name: 'Wien',
+        site_id: 'site-1',
         in_active_site: true,
         is_locked: false,
       });
@@ -199,6 +200,7 @@ describe('AgentProposalService reads', () => {
 
       expect(summaryOf(result.data[0])).toMatchObject({
         site_name: 'Graz',
+        site_id: 'site-graz',
         in_active_site: false,
       });
     });
@@ -282,6 +284,7 @@ describe('AgentProposalService reads', () => {
         vehicle_registration: null,
         vehicle_description: '2019 Volkswagen Golf',
         site_name: 'Wien',
+        site_id: 'site-1',
         in_active_site: true,
         is_locked: false,
       });

@@ -76,9 +76,9 @@ export function watchErrors(page: Page): string[] {
   return errors
 }
 
-export async function openSupervision(page: Page, proposals: ProposalFixture[]) {
+export async function openSupervision(page: Page, proposals: ProposalFixture[], sites: unknown[] = []) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json(sites)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) =>
     route.fulfill(
       json({
