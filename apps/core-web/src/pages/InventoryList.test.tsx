@@ -456,7 +456,7 @@ describe('InventoryList bulk price change (AUT-886 / AUT-936)', () => {
     fetchWithAuth.mockImplementation((url: string, init?: RequestInit) => {
       if (String(url).startsWith('/api/inventory/price-operations')) return json(200, emptyDiscovery)
       if (init?.method === 'PATCH') {
-        return json(403, { statusCode: 403, message: 'Only OWNER or ADMIN can receive, adjust, or edit inventory items.' })
+        return json(403, { statusCode: 403, code: 'INVENTORY_MUTATION_FORBIDDEN', message: 'You are not allowed to receive, adjust, or edit inventory items.' })
       }
       const id = String(url).split('/').pop()
       return json(200, { id, sku: id === 'item-1' ? 'BRK-001' : 'BRK-002', name: 'Pad', brand_id: null, cost_price: 60, price: 100, revision: 5 })
