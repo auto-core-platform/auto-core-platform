@@ -16,6 +16,7 @@ import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
+import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
 
 type LineActions = {
   canEnter: boolean
@@ -23,7 +24,7 @@ type LineActions = {
   onEnter: (lineId: string, quantity: number) => Promise<unknown>
   count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'>
   canRequestRecount: boolean
-  onRequestRecount: (lineId: string) => Promise<unknown>
+  onRequestRecount: (lineIds: string[]) => Promise<unknown>
 }
 
 function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -125,7 +126,7 @@ function useRecountContext(onRequestRecount: LineActions['onRequestRecount']) {
   return useMemo(
     () => ({
       requestRecount: (lineId: string) => {
-        onRequestRecount(lineId).catch((error: unknown) => {
+        onRequestRecount([lineId]).catch((error: unknown) => {
           toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
         })
       },
@@ -240,7 +241,7 @@ function TrailToggle({ entries }: { entries: InventoryCountEntry[] }) {
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
-function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void }) {
+function LineCard({ line, actions, valued, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
   const { t } = useTranslation('inventory')
   const moved = movedSinceOpen(line)
   return (
@@ -270,7 +271,12 @@ function LineCard({ line, actions, valued, active, onEntered }: { line: Inventor
         </p>
       ) : null}
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
-      {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
+      {actions.canRequestRecount ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <RecountCheckbox line={line} selection={selection} />
+          <RecountButton line={line} actions={actions} />
+        </div>
+      ) : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} onEntered={onEntered} /> : null}
       <TrailToggle entries={line.entries} />
     </li>
@@ -334,6 +340,7 @@ export function InventoryCountLines({
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const scan = useScanSearch(view.rows, listRef)
+  const selection = useRecountSelection(lines)
   const backToSearch = (lineId: string) => {
     if (!scan.consumeScan(lineId)) return
     setSearch('')
@@ -344,6 +351,7 @@ export function InventoryCountLines({
   return (
     <div className="space-y-3">
       {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
+      {actions.canRequestRecount ? <RecountSelectionBar lines={lines} selection={selection} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} /> : null}
       <div className="flex flex-wrap gap-2">
         <Input
           ref={searchRef}
@@ -402,7 +410,7 @@ export function InventoryCountLines({
       ) : (
         <ul ref={listRef} className="space-y-3">
           {view.rows.map((line) => (
-            <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} />
+            <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} selection={selection} />
           ))}
         </ul>
       )}
