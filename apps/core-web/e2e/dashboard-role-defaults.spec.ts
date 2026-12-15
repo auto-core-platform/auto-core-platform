@@ -65,8 +65,10 @@ type StoredWidget = Record<string, unknown> & { id: string; createdAt: string }
  * In-memory widget server (AUT-1256): the defaults are added through POST /api/dashboard-widgets, so the mock must
  * keep them and serve them back on the refetch, ordered like the real API (createdAt asc, id asc).
  */
-async function mockWidgetStore(page: Page) {
-  let stored: StoredWidget[] = []
+async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = false, widgets = [] }: { defaultsOffered?: boolean; widgets?: StoredWidget[] } = {}) {
+  let stored: StoredWidget[] = widgets
+  let defaultsOffered = initialOffered
+  const defaultsCalls: Array<{ widgets: Array<{ name: string }> }> = []
   await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -83,6 +85,17 @@ async function mockWidgetStore(page: Page) {
       await route.fulfill(json({ imported: imported.length, skipped: 0 }))
       return
     }
+    if (request.method() === 'POST' && path.endsWith('/defaults')) {
+      // AUT-2339: like the API, the templates are created once, in order, and only on an empty dashboard.
+      const body = request.postDataJSON() as { widgets: Array<Record<string, unknown>> }
+      defaultsCalls.push(body as (typeof defaultsCalls)[number])
+      const created = !defaultsOffered && stored.length === 0 ? body.widgets : []
+      defaultsOffered = true
+      const base = Date.now() - created.length
+      stored = created.map((widget, index) => ({ ...widget, id: `server-${index}`, createdAt: new Date(base + index).toISOString() }) as StoredWidget)
+      await route.fulfill(json({ created: created.length }))
+      return
+    }
     if (request.method() === 'POST') {
       const created = { ...request.postDataJSON(), createdAt: new Date().toISOString() } as StoredWidget
       stored = [created, ...stored]
@@ -90,8 +103,9 @@ async function mockWidgetStore(page: Page) {
       return
     }
     const data = [...stored].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
-    await route.fulfill(json({ data }))
+    await route.fulfill(json({ data, defaultsOffered }))
   })
+  return defaultsCalls
 }
 
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
@@ -142,12 +156,12 @@ function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
   return rows
 }
 
-async function mockDashboard(page: Page, { role, permissions, invoices = [] }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS } = {}) {
+async function mockDashboard(page: Page, { role, permissions, invoices = [], store }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1] } = {}) {
   if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
   const invoiceRequests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoices, filterRows: filterInvoices })
-  await mockWidgetStore(page)
+  const defaultsCalls = await mockWidgetStore(page, store)
   await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
   // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
@@ -156,7 +170,7 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [] }: {
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
   const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
-  return Object.assign(orderRequests, { invoiceRequests })
+  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls })
 }
 
 /** An empty dashboard whose defaults were already offered: the source picker is its primary action. */
@@ -196,6 +210,45 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await attach(page, testInfo, 'dashboard-today-link-filtered-list-de-desktop')
     expect(problems).toEqual([])
   })
+
+  test('AUT-2339: first visit offers the templates once, in template order', async ({ page }, testInfo) => {
+    const problems = trackProblems(page)
+    const { defaultsCalls } = await mockDashboard(page)
+    await page.goto('/dashboard')
+
+    const grid = page.locator('.dashboard-widgets-grid')
+    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
+    await expect.poll(() => defaultsCalls.length).toBe(1)
+    expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    // The refetch shows the server order, not the order the requests happened to finish in.
+    expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue])
+    // The first row must be readable: its three titles are the scenario's end state.
+    await grid.locator('h2').first().scrollIntoViewIfNeeded()
+    await expect(grid.locator('h2').nth(2)).toBeInViewport()
+    await attach(page, testInfo, 'dashboard-defaults-fixed-order-de-desktop')
+    expect(defaultsCalls).toHaveLength(1)
+    expect(problems).toEqual([])
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2339: a dashboard emptied on purpose stays empty in a fresh browser context at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      // Server state: templates were offered (on another device), then every widget was removed. This context has an empty localStorage.
+      const { defaultsCalls } = await mockDashboard(page, { store: { defaultsOffered: true } })
+      await page.goto('/dashboard')
+
+      await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+      const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
+      await expect(add).toBeVisible()
+      expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await add.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `dashboard-emptied-stays-empty-de-${width}`)
+      expect(defaultsCalls).toHaveLength(0)
+      expect(await page.locator('.dashboard-widgets-grid').count()).toBe(0)
+      expect(problems).toEqual([])
+    })
+  }
 
   test('defaults are usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })

@@ -154,6 +154,50 @@ describe('PurchaseInvoice payments (e2e)', () => {
       .expect(400);
   });
 
+  it('rejects invalid amount, date and blank cancel reason with own codes (AUT-2347)', async () => {
+    const invoice = await postedInvoice(100);
+    const pay = (body: object) =>
+      request(app.getHttpServer())
+        .patch(`/purchase-invoices/${invoice.id}/pay`)
+        .set('Authorization', bearer)
+        .send(body)
+        .expect(400);
+
+    expect((await pay({ amount: -5 })).body.code).toBe(
+      'PURCHASE_PAYMENT_AMOUNT_INVALID',
+    );
+    expect((await pay({ amount: 10, paidAt: 'abc' })).body.code).toBe(
+      'PURCHASE_PAYMENT_DATE_INVALID',
+    );
+
+    const paid = await request(app.getHttpServer())
+      .patch(`/purchase-invoices/${invoice.id}/pay`)
+      .set('Authorization', bearer)
+      .send({ amount: 10 })
+      .expect(200);
+    const cancelUrl = `/purchase-invoices/${invoice.id}/payments/${paid.body.payments[0].id}/cancel`;
+    for (const reason of ['', '   ']) {
+      const res = await request(app.getHttpServer())
+        .patch(cancelUrl)
+        .set('Authorization', bearer)
+        .send({ reason })
+        .expect(400);
+      expect(res.body.code).toBe('PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED');
+    }
+    const after = await request(app.getHttpServer())
+      .get(`/purchase-invoices/${invoice.id}`)
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(after.body.payments[0].cancelled_at).toBeNull();
+
+    const ok = await request(app.getHttpServer())
+      .patch(cancelUrl)
+      .set('Authorization', bearer)
+      .send({ reason: '  Fehlbuchung  ' })
+      .expect(200);
+    expect(ok.body.payments[0].cancel_reason).toBe('Fehlbuchung');
+  });
+
   it('rejects payments on a bill that is already PAID', async () => {
     const invoice = await postedInvoice(10);
     await request(app.getHttpServer())

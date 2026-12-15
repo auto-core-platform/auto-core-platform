@@ -790,6 +790,65 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(Number(line.unit_price)).toBe(12.5);
   });
 
+  it('POST /tasks/:taskId/parts above the free stock reserves the free stock and leaves the rest a Fehlmenge (AUT-2678)', async () => {
+    const stamp = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    const article = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `PARTIAL-${stamp}`,
+        name: 'Partial reservation filter',
+        retail_price: 12.5,
+      },
+    });
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        code: `PARTIAL-BIN-${stamp}`,
+        name: 'Partial reservation bin',
+        type: 'bin',
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: article.id,
+        site_id: mainSiteId,
+        location_id: bin.id,
+        quantity_on_hand: 1,
+        quantity_reserved: 0,
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: article.sku, description: 'filter', qty: 2 })
+      .expect(201);
+
+    const reservations = await prisma.partsReservation.findMany({
+      where: { tenant_id: tenantId, workshop_task_line_item_id: res.body.id },
+    });
+    expect(reservations).toHaveLength(1);
+    expect(reservations[0]).toMatchObject({ kind: 'ON_HAND', status: 'OPEN' });
+    expect(Number(reservations[0]?.quantity)).toBe(1);
+    const stock = await prisma.inventoryStock.findFirstOrThrow({
+      where: { tenant_id: tenantId, catalog_item_id: article.id },
+    });
+    expect(Number(stock.quantity_reserved)).toBe(1);
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const availability = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${orderId}/pick-availability`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(
+      availability.body.lines.find(
+        (entry: { workshopTaskLineItemId: string }) =>
+          entry.workshopTaskLineItemId === res.body.id,
+      ),
+    ).toMatchObject({ reserved: '1', shortage: '1' });
+  });
+
   it('POST /tasks/:taskId/parts rejects non-TECH token with 403 and writes nothing', async () => {
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
     const itemNo = `ADMIN-DENIED-${Date.now()}`;

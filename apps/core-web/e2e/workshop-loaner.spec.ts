@@ -1441,6 +1441,28 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   }
 
+  test.describe('Availability quick range on a touch tablet (AUT-2353)', () => {
+    test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+    test('WHEN Heute/Morgen are measured on a 768×1024 touch tablet THEN both are at least 44px high', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await setupLoanerRoutes(page)
+      await page.goto('/workshop/loaner-vehicles')
+      expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), 'coarse pointer').toBe(true)
+      for (const name of ['Heute', 'Morgen']) {
+        const radio = page.getByRole('radio', { name })
+        await expect(radio).toBeVisible()
+        expect((await radio.boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
+      }
+      await expect(page.getByTestId('availability-row-loaner-1')).toBeVisible()
+      await testInfo.attach('loaner-availability-quick-range-de-768-touch', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  })
+
   /** Two vehicles: the first is blocked by `blocking` (any day), the second is free. Opens the table booking for the first one for tomorrow. */
   async function openBlockedBookingDialog(page: Page, blocking: Record<string, unknown>) {
     const second = {

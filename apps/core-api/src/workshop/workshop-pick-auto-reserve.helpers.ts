@@ -214,9 +214,9 @@ async function reserveForLine(
 }
 
 /**
- * Reserves `quantity` of a catalog line from free stock at the active site, all or nothing: with too little free
- * stock nothing is booked and the line stays a Fehlmenge (no partial double booking). Never reserves past the line
- * quantity. Returns the new reservations (empty when not reserved).
+ * Reserves up to `quantity` of a catalog line from free stock at the active site: with too little free stock only
+ * the free part is booked (partial reservation) and the rest stays a Fehlmenge. Never reserves past the line
+ * quantity or the free stock. Returns the new reservations (empty when not reserved).
  */
 export async function tryReserveLineQuantity(
   tx: Prisma.TransactionClient,
@@ -245,10 +245,11 @@ export async function tryReserveLineQuantity(
     siteId,
     line.catalog_item_id,
   );
-  if (totalAvailable.lt(quantity)) {
+  const reservable = Decimal.min(quantity, totalAvailable);
+  if (reservable.lte(0)) {
     return [];
   }
-  return allocateReservations(tx, atp, tenantId, line.id, stocks, quantity);
+  return allocateReservations(tx, atp, tenantId, line.id, stocks, reservable);
 }
 
 /**

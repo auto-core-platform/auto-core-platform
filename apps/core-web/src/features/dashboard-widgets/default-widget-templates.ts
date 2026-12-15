@@ -121,3 +121,6 @@ export const DASHBOARD_SOURCE_CHOICES: readonly { sourceKey: string; href: strin
 
 /** Set once the role defaults were offered; a stored empty list alone cannot tell "never configured" from "removed all". */
 export const defaultsMarkerKey = (storageKey: string) => `${storageKey}:defaults`
+
+/** Set when the server refused to record the offer (read-only session): this browser then stops asking. */
+export const defaultsRejectedKey = (storageKey: string) => `${storageKey}:defaults-rejected`

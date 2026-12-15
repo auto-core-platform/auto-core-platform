@@ -292,10 +292,10 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
-  const { widgets, addWidget, storageKey, isLoading, isError, reload } = useDashboardWidgets()
+  const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults } = useDashboardWidgets()
   const removeWidget = useRemoveWidgetWithUndo()
   const access = useAccess()
-  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget })
+  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget, defaultsOffered, offerDefaults })
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))

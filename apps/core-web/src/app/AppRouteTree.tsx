@@ -115,9 +115,11 @@ export function AppRoutes() {
                 <Route
                   path={APP_ROUTE_PATHS.vehicleOpenCampaigns}
                   element={
-                    <React.Suspense fallback={<PageLoader />}>
-                      <Lazy.OpenCampaignsList />
-                    </React.Suspense>
+                    <RequirePermission anyOf={['vehicle.notice.plan']}>
+                      <React.Suspense fallback={<PageLoader />}>
+                        <Lazy.OpenCampaignsList />
+                      </React.Suspense>
+                    </RequirePermission>
                   }
                 />
                 <Route

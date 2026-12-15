@@ -8857,6 +8857,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_offerDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard-widgets/swap": {
         parameters: {
             query?: never;
@@ -10927,6 +10943,7 @@ export interface components {
             note?: string;
         };
         CancelPurchaseInvoicePaymentDto: {
+            /** @description Blank values are rejected with a specific error code. */
             reason: string;
         };
         UnbilledReceiptItemDto: {
@@ -17171,6 +17188,8 @@ export interface components {
             vehicle_description: string | null;
             /** @description Name of the site that owns the order. */
             site_name: string | null;
+            /** @description Id of the site that owns the order. */
+            site_id: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
@@ -21496,6 +21515,8 @@ export interface components {
         };
         DashboardWidgetsListResponseDto: {
             data: components["schemas"]["DashboardWidgetDto"][];
+            /** @description True once the role templates were offered to this user in this tenant (on any device). */
+            defaultsOffered: boolean;
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -21521,6 +21542,14 @@ export interface components {
         ImportDashboardWidgetsResponseDto: {
             imported: number;
             skipped: number;
+        };
+        OfferDashboardWidgetDefaultsDto: {
+            /** @description Role templates in display order; an empty list only records the offer. */
+            widgets: components["schemas"]["ImportDashboardWidgetItemDto"][];
+        };
+        OfferDashboardWidgetDefaultsResponseDto: {
+            /** @description Templates created now; 0 when they were offered before. */
+            created: number;
         };
         CreateDashboardWidgetDto: {
             /** @example Offene Aufträge */
@@ -39735,6 +39764,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportDashboardWidgetsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_offerDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferDashboardWidgetDefaultsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferDashboardWidgetDefaultsResponseDto"];
                 };
             };
         };

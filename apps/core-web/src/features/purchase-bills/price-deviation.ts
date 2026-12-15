@@ -12,6 +12,10 @@ export interface PriceDeviationSummary {
   count: number
   /** Sum over qty × delta of all lines that are more expensive than ordered. */
   total: number
+  /** Number of lines cheaper than ordered. */
+  cheaperCount: number
+  /** Sum over qty × delta of all cheaper lines; negative or 0. */
+  cheaperTotal: number
 }
 
 const toCents = (value: number) => Math.round(value * 100)
@@ -31,13 +35,21 @@ export function getPriceDeviation(
 export function summarizePriceDeviations(lines: BillLine[]): PriceDeviationSummary {
   let count = 0
   let totalCents = 0
+  let cheaperCount = 0
+  let cheaperCents = 0
   for (const line of lines) {
     const deviation = getPriceDeviation(line)
-    if (!deviation || deviation.delta <= 0) continue
-    count += 1
-    totalCents += Math.round(deviation.delta * 100 * line.quantity)
+    if (!deviation) continue
+    const cents = Math.round(deviation.delta * 100 * line.quantity)
+    if (deviation.delta > 0) {
+      count += 1
+      totalCents += cents
+    } else {
+      cheaperCount += 1
+      cheaperCents += cents
+    }
   }
-  return { count, total: totalCents / 100 }
+  return { count, total: totalCents / 100, cheaperCount, cheaperTotal: cheaperCents / 100 }
 }
 
 export function formatSignedCurrency(value: number): string {

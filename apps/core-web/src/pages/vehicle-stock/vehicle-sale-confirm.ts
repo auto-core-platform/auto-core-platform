@@ -2,6 +2,8 @@ import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
+import type { VehicleNotice } from '@/api/vehicle-notices'
+import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 
 export type VehicleSaleConfirmInput = {
@@ -13,7 +15,7 @@ export type VehicleSaleConfirmInput = {
   garantieMonths: number | null
   tradeIn: TradeInSummary | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
-  hasOpenRecall?: boolean
+  openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
 }
 
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
@@ -45,7 +47,10 @@ export function buildVehicleSaleConfirmSummary(
   ]
   if (!input.handoverDate) lines.push(t('sale.confirm.missingHandover'))
   if (vehicle && !vehicle.first_registration_date) lines.push(t('sale.confirm.missingFirstRegistration'))
-  if (input.hasOpenRecall) lines.push(t('sale.confirm.openRecall'))
+  for (const notice of input.openNotices ?? []) {
+    const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')
+    lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
+  }
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')
 }

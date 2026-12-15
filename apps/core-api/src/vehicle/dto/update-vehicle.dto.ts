@@ -1,6 +1,5 @@
 import {
   IsInt,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -12,20 +11,25 @@ import {
   TrimText,
   TrimTextToNull,
 } from '../../common/validation/trimmed-text.js';
+import {
+  VEHICLE_MAKE_REQUIRED,
+  VEHICLE_MODEL_REQUIRED,
+  VehicleRequiredText,
+} from './vehicle-required-text.js';
 import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
 export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @ApiProperty({ required: false })
   @TrimText()
   @IsString()
-  @IsNotEmpty()
+  @VehicleRequiredText(VEHICLE_MAKE_REQUIRED)
   @IsOptional()
   make?: string;
 
   @ApiProperty({ required: false })
   @TrimText()
   @IsString()
-  @IsNotEmpty()
+  @VehicleRequiredText(VEHICLE_MODEL_REQUIRED)
   @IsOptional()
   model?: string;
 

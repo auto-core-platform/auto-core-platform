@@ -10,6 +10,7 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { generateId } from '@/lib/id'
 import { i18n } from '@/lib/i18n'
+import { defaultsRejectedKey } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
@@ -22,6 +23,7 @@ type DashboardWidgetChanges = Pick<
   DashboardWidget,
   'name' | 'displayType' | 'groupByField' | 'metricCalculation' | 'metricField'
 >
+type OfferDefaultsResult = components['schemas']['OfferDashboardWidgetDefaultsResponseDto']
 type ImportResult = components['schemas']['ImportDashboardWidgetsResponseDto']
 
 type DashboardWidgetsContextValue = {
@@ -32,6 +34,13 @@ type DashboardWidgetsContextValue = {
   /** Swaps a widget with another one (the visible neighbour when moving up/down). */
   swapWidgets: (idA: string, idB: string) => void
   restoreWidget: (widget: DashboardWidget, index: number) => void
+  /**
+   * Server mode only: true once the role templates were offered to this user in this tenant (on any device);
+   * undefined while loading and without a tenant (then the browser marker decides).
+   */
+  defaultsOffered?: boolean
+  /** Server mode only: offers the templates once, in the given order; an empty list only records the offer. */
+  offerDefaults?: (templates: CreateDashboardWidgetInput[]) => void
   /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
   storageKey: string
   /** True while the server list of the active tenant is loading. */
@@ -71,6 +80,14 @@ function writeLocalWidgets(storageKey: string, widgets: DashboardWidget[]) {
     window.localStorage.setItem(storageKey, JSON.stringify(widgets))
   } catch {
     // Storage may be blocked: the list stays in memory for this session.
+  }
+}
+
+function writeMarker(key: string) {
+  try {
+    window.localStorage.setItem(key, '1')
+  } catch {
+    // Storage may be blocked: the next visit asks again.
   }
 }
 
@@ -116,6 +133,15 @@ function postImport(widgets: DashboardWidget[]): Promise<ImportResult> {
   })
 }
 
+/** Once per user and tenant on the server, in the given order; later calls change nothing. */
+function postDefaults(widgets: DashboardWidget[]): Promise<OfferDefaultsResult> {
+  return fetchJsonWithAuth<OfferDefaultsResult>('/api/dashboard-widgets/defaults', 'Failed to offer default dashboard widgets', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ widgets: widgets.map(widgetFields) }),
+  })
+}
+
 /** Idempotent per id. `keepPosition` sends the original createdAt, so a restored widget returns to its old slot. */
 function postWidget(widget: DashboardWidget, keepPosition = false): Promise<DashboardWidgetDto> {
   return fetchJsonWithAuth<DashboardWidgetDto>('/api/dashboard-widgets', 'Failed to create dashboard widget', {
@@ -157,14 +183,15 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     queryFn: () =>
       fetchJsonWithAuth<DashboardWidgetsListResponseDto>('/api/dashboard-widgets', 'Failed to load dashboard widgets'),
     // Without a tenant the list is this browser's own: read once, then kept in sync by the writes below.
-    initialData: tenantId ? undefined : { data: loadWidgets(storageKey) },
+    initialData: tenantId ? undefined : { data: loadWidgets(storageKey), defaultsOffered: true },
   })
 
   const patchList = React.useCallback(
     (update: (list: DashboardWidgetDto[]) => DashboardWidgetDto[]) => {
       const cached = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data
       const next = update(cached ?? (tenantId ? [] : loadWidgets(storageKey)))
-      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { data: next })
+      const offered = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.defaultsOffered ?? true
+      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, { data: next, defaultsOffered: offered })
       if (!tenantId) writeLocalWidgets(storageKey, next)
     },
     [queryClient, queryKey, tenantId, storageKey],
@@ -194,6 +221,26 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
       settle(postWidget(widget), (error) => rollbackWidget(widget.id, error))
     },
     [patchList, rollbackWidget, settle, tenantId],
+  )
+
+  const offerDefaults = React.useCallback(
+    (templates: CreateDashboardWidgetInput[]) => {
+      if (!tenantId) return
+      const previous = queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)
+      const base = Date.now() - templates.length
+      const widgets = templates.map((input, index) => ({ ...input, id: generateId(), createdAt: new Date(base + index).toISOString() }))
+      // Templates are shown at once and replaced by the refetch; without templates the list on screen stays as it is.
+      queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, {
+        data: templates.length > 0 ? widgets : (previous?.data ?? []),
+        defaultsOffered: true,
+      })
+      settle(postDefaults(widgets), (error) => {
+        // A read-only session cannot record the offer: remember it so this browser does not ask again.
+        if (normalizeApiError(error)?.status === 403) writeMarker(defaultsRejectedKey(storageKey))
+        if (previous) queryClient.setQueryData<DashboardWidgetsListResponseDto>(queryKey, previous)
+      })
+    },
+    [queryClient, queryKey, settle, storageKey, tenantId],
   )
 
   const removeWidget = React.useCallback(
@@ -290,10 +337,11 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   }, [loaded, tenantId, userKey, storageKey, queryClient, queryKey])
 
   const widgets = React.useMemo(() => query.data?.data ?? [], [query.data])
+  const defaultsOffered = tenantId ? query.data?.defaultsOffered : undefined
   const reload = React.useCallback(() => void query.refetch(), [query])
 
   return React.useMemo(
-    () => ({ widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
-    [widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, tenantId, load, query.isPending, query.isError, reload],
+    () => ({ widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
+    [widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
   )
 }
