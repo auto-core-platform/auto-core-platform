@@ -16,9 +16,10 @@ import { useCreateVehicleInspectionRecord, type CreateVehicleInspectionRecordDto
 import { PickerlDueFields, PickerlInspectedOnField } from './PickerlDueFields'
 import { usePickerlFieldErrors } from './usePickerlFieldErrors'
 import { usePickerlFormSync } from './usePickerlFormSync'
+import { PickerlFirstRegistrationMissing } from './PickerlFirstRegistrationMissing'
 import { PickerlOpenOrder } from './PickerlOpenOrder'
 import { useRecordPickerlOrderLink } from './useRecordPickerlOrderLink'
-import { pickerlSuggestionReason, useNextPickerlSuggestion } from './pickerl-suggestion'
+import { pickerlSuggestionReason, usePickerlSuggestionState } from './pickerl-suggestion'
 
 type RecordPickerlDialogProps = {
   vehicleId: string
@@ -94,7 +95,7 @@ export function RecordPickerlDialog({
   const [dueEdited, setDueEdited] = useState(false)
   const fieldErrors = usePickerlFieldErrors()
   const orderLink = useRecordPickerlOrderLink(vehicleId, open, workshopTaskId)
-  const suggestion = useNextPickerlSuggestion(vehicleId, open)
+  const { suggestion, firstRegistrationMissing } = usePickerlSuggestionState(vehicleId, open)
   const applied = suggestionForDate(suggestion, inspectedOn)
 
   usePickerlFormSync({
@@ -102,6 +103,7 @@ export function RecordPickerlDialog({
     initialInspectedOn,
     applied,
     dueEdited,
+    clearDue: firstRegistrationMissing,
     defaults: defaultFormValues,
     setters: { setInspectedOn, setDueYear, setDueMonth, setStationName, setNotes, setDueEdited },
     onReset: fieldErrors.reset,
@@ -160,6 +162,7 @@ export function RecordPickerlDialog({
               setDueMonth(value)
             }}
           />
+          {firstRegistrationMissing && <PickerlFirstRegistrationMissing vehicleId={vehicleId} />}
           {applied && (
             <p className='text-sm text-muted-foreground' data-testid='pickerl-suggestion-reason'>
               {pickerlSuggestionReason(t, applied)}
