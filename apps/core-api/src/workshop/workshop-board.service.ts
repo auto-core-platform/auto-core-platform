@@ -441,7 +441,7 @@ export class WorkshopBoardService {
           mechanicId: task.mechanic_id,
           runningSince: runningByTask.get(task.id)?.startedAt ?? null,
           runningMechanicName: runningByTask.get(task.id)?.mechanicName ?? null,
-          // OTHER / AUTO_SHIFT_CLOSE pauses leave the task IN_PROGRESS, so the
+          // OTHER / AUTO_SHIFT_CLOSE / ATTENDANCE_PUNCH pauses leave the task IN_PROGRESS, so the
           // reason of the newest closed entry counts whenever nobody is clocked in.
           pauseReason:
             STARTED_TASK_STATUSES.includes(task.status) &&

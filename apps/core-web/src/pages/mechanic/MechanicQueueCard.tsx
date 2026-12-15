@@ -10,9 +10,12 @@ import {
 } from '@/lib/intent-prefetch'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { getErrorMessage } from '@/lib/error-utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card } from '@/components/ui/card'
-import type { MechanicQueueItem } from '@/api/mechanic'
+import { useStartTask, type MechanicQueueItem } from '@/api/mechanic'
 import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
 
 interface MechanicQueueCardProps {
@@ -65,6 +68,28 @@ function PartsIndicator({ item }: { item: MechanicQueueItem }) {
   return <span className="text-sm text-muted-foreground">{t('mechanic.queue.parts.none')}</span>
 }
 
+/** AUT-2319: one-tap resume for a paused task, e.g. after "Kommen". Never triggered automatically. */
+function MechanicQueueResume({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  const { mutate, isPending } = useStartTask()
+  if (item.taskStatus !== 'PAUSED') return null
+  return (
+    <Button
+      type="button"
+      className="mt-2 min-h-11"
+      disabled={isPending}
+      onClick={() =>
+        mutate(
+          { taskId: item.taskId },
+          { onError: (error) => toast.error(getErrorMessage(error, t('mechanic.queue.resumeFailed'))) },
+        )
+      }
+    >
+      {t('mechanic.queue.resume')}
+    </Button>
+  )
+}
+
 export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueCardProps) {
   const { t } = useTranslation('workshop')
   const hoverIntentKey = `mechanic-task-hover:${item.taskId}`
@@ -83,6 +108,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
   const isRunning = item.hasOpenLaborEntry
 
   return (
+    <div>
     <Link
       to={`/mechanic/tasks/${item.taskId}`}
       className="block min-h-11 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -140,5 +166,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
         </div>
       </Card>
     </Link>
+    <MechanicQueueResume item={item} />
+    </div>
   )
 }

@@ -153,6 +153,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_DOCUMENT_LOCKED',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
   'PURCHASE_PAYMENT_DATE_INVALID',
   'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
@@ -364,6 +365,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED).
+  'PART_REQUEST_VALIDATION_FAILED',
+  'PART_REQUEST_DESCRIPTION_REQUIRED',
+  'PART_REQUEST_DESCRIPTION_TOO_LONG',
+  // AUT-2359: blank vehicle make/model (field_issues of VEHICLE_VALIDATION_FAILED).
+  'VEHICLE_VALIDATION_FAILED',
+  'VEHICLE_MAKE_REQUIRED',
+  'VEHICLE_MODEL_REQUIRED',
   // AUT-1686: stock transfer quantity cap (Decimal(10,3)). The create dialog shows the message at the field.
   'STOCK_TRANSFER_QTY_TOO_LARGE',
   // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
@@ -1105,6 +1114,8 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  PART_REQUEST_VALIDATION_FAILED: ['field_issues'],
+  VEHICLE_VALIDATION_FAILED: ['field_issues'],
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['field_issues'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['field_issues'],
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],

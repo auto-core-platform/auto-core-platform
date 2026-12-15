@@ -32,5 +32,6 @@ describe('labor-time', () => {
 
   it('formats hours with one decimal in the app locale', () => {
     expect(formatLaborHours(0.4)).toBe('0,4')
+    expect(formatLaborHours(0.4, 'en')).toBe('0.4')
   })
 })

@@ -2698,11 +2698,23 @@
       "public": false,
       "params": []
     },
+    "PART_REQUEST_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_REQUEST_DESCRIPTION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "PART_REQUEST_QTY_TOO_LARGE": {
       "public": true,
       "params": [
         "max"
       ]
+    },
+    "PART_REQUEST_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
     },
     "PICKERL_57A_PREP": {
       "public": false,
@@ -2953,6 +2965,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -3928,7 +3944,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MAKE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4059,6 +4083,10 @@
     },
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_VALIDATION_FAILED": {
+      "public": true,
       "params": []
     },
     "VEHICLE_VIN_DUPLICATE": {

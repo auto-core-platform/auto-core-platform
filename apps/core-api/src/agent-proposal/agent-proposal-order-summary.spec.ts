@@ -38,6 +38,7 @@ describe('toWorkshopOrderSummary', () => {
       vehicle_registration: 'W 123',
       vehicle_description: '2019 Audi A4',
       site_name: 'Wien',
+      site_id: 'site-1',
       in_active_site: true,
       is_locked: false,
     });
@@ -103,6 +104,7 @@ describe('toWorkshopOrderSummary', () => {
       vehicle_registration: null,
       vehicle_description: '2019',
       site_name: 'Wien',
+      site_id: 'site-1',
       in_active_site: true,
       is_locked: false,
     });

@@ -16,6 +16,8 @@ import {
   ImportDashboardWidgetItemDto,
   ImportDashboardWidgetsDto,
   ImportDashboardWidgetsResponseDto,
+  OfferDashboardWidgetDefaultsDto,
+  OfferDashboardWidgetDefaultsResponseDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
   type DashboardWidgetDisplayType,
@@ -140,7 +142,48 @@ export class DashboardWidgetsService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: DASHBOARD_WIDGET_LIMIT,
     });
-    return { data: rows.map(mapWidget) };
+    const offer = await this.prisma.dashboardWidgetDefaultsOffer.findFirst({
+      where: { tenant_id: tenantId, user_id: userId },
+      select: { id: true },
+    });
+    return { data: rows.map(mapWidget), defaultsOffered: Boolean(offer) };
+  }
+
+  /**
+   * Records once per (tenant, user) that the role templates were offered and, only then and only on an empty
+   * dashboard, creates them in the given order in one transaction. Later calls (another device, a second tab, a
+   * dashboard emptied on purpose) change nothing.
+   */
+  async offerDefaults(
+    dto: OfferDashboardWidgetDefaultsDto,
+  ): Promise<OfferDashboardWidgetDefaultsResponseDto> {
+    const { tenantId, userId } = await this.resolveCallerContext();
+    const items = this.validImportItems(dto.widgets);
+
+    return this.prisma.$transaction(async (tx) => {
+      await acquireWidgetLock(tx, tenantId, userId);
+      const offered = await tx.dashboardWidgetDefaultsOffer.findFirst({
+        where: { tenant_id: tenantId, user_id: userId },
+        select: { id: true },
+      });
+      if (offered) return { created: 0 };
+      await tx.dashboardWidgetDefaultsOffer.create({
+        data: { tenant_id: tenantId, user_id: userId },
+      });
+      if ((await countWidgets(tx, tenantId, userId)) > 0) return { created: 0 };
+
+      // Distinct, increasing timestamps: the list is ordered by createdAt, so the template order is kept.
+      const base = Date.now() - items.length;
+      await tx.dashboardWidget.createMany({
+        data: items.map(({ data }, index) => ({
+          tenant_id: tenantId,
+          user_id: userId,
+          ...data,
+          createdAt: new Date(base + index),
+        })),
+      });
+      return { created: items.length };
+    });
   }
 
   async create(dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {

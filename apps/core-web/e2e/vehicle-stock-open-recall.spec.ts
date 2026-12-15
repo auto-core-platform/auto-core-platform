@@ -27,6 +27,7 @@ const recall = {
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
 }
+const campaign = { ...recall, id: 'notice-campaign', type: 'CAMPAIGN', title: 'Software-Update Steuergerät', external_ref: 'UIA-KA-12' }
 const stockVehicle = {
   id: VEHICLE_ID, year: 2022, make: 'Škoda', model: 'Octavia', vin: null, plate: null, color: null,
   stock_status: 'IN_STOCK', inventory_role: 'DEALER', mileage: 1000, cost_basis: 10000,
@@ -82,7 +83,7 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock')
 
     await expect(page.getByTestId('stock-open-recall-badge')).toHaveCount(1)
-    await expect(page.getByTestId('stock-open-recall-badge')).toHaveText(deVehicleStock.stockList.openRecallBadge)
+    await expect(page.getByTestId('stock-open-recall-badge')).toHaveText(deVehicleStock.stockList.openNoticeBadge)
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'stock-list-open-recall-badge-de-375')
     expect(errors).toEqual([])
@@ -130,7 +131,7 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
 
   test('WHEN the sale of a recalled vehicle is invoiced THEN the banner shows and the confirmation warns without blocking', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-    await mockApi(page, [recall])
+    await mockApi(page, [recall, campaign])
     const finalizes: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/finalize`), (route) => {
       finalizes.push(route.request().method())
@@ -143,7 +144,8 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
 
     await page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }).click()
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog).toContainText(deVehicleStock.sale.confirm.openRecall)
+    await expect(dialog).toContainText('Warnung: Rückruf UIA-RC-77 „Rückruf Gurtstraffer Fahrerseite“ offen.')
+    await expect(dialog).toContainText('Warnung: Kampagne UIA-KA-12 „Software-Update Steuergerät“ offen.')
     await shot(page, testInfo, 'sale-recall-confirm-de-375')
 
     const request = page.waitForRequest((req) => req.url().includes(`/api/vehicle-sales/${SALE_ID}/finalize`))
@@ -159,7 +161,7 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
 
     await expect(page.getByTestId('vehicle-notice-banner')).toHaveCount(0)
     await page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }).click()
-    await expect(page.getByRole('alertdialog')).not.toContainText(deVehicleStock.sale.confirm.openRecall)
+    await expect(page.getByRole('alertdialog')).not.toContainText('offen.')
     await shot(page, testInfo, 'sale-no-recall-confirm-de-375')
   })
 })

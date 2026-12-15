@@ -37,7 +37,7 @@
       "reservedFor": "Reserved for",
       "location": "Parking spot"
     },
-    "openRecallBadge": "Recall open",
+    "openNoticeBadge": "Action open",
     "standingDaysUnit": "{{count}} d",
     "standingDaysLong": "Long-stander: {{count}} days",
     "standingDaysAria": "{{count}} days in stock",
@@ -331,7 +331,7 @@
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
-      "openRecall": "Warning: open recall."
+      "openNotice": "Warning: {{label}} “{{title}}” open."
     }
   },
   "reports": {

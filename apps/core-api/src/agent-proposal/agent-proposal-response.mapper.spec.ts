@@ -120,6 +120,7 @@ describe('toAgentProposalResponseDto', () => {
       vehicle_registration: null,
       vehicle_description: null,
       site_name: null,
+      site_id: null,
       in_active_site: true,
       is_locked: false,
     };

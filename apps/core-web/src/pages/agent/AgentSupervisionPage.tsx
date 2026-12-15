@@ -55,7 +55,7 @@ export default function AgentSupervisionPage() {
         onValueChange={setCurrentTab}
         className="space-y-6"
       >
-        <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap">
+        <TabsList className="flex h-auto w-full max-w-lg flex-wrap justify-start gap-1 sm:h-9 sm:flex-nowrap pointer-coarse:sm:h-auto">
           <TabsTrigger value="approvals" data-testid="tab-approvals" className={TAB_TRIGGER_CLASS}>
             {t('tabs.approvals')}
           </TabsTrigger>

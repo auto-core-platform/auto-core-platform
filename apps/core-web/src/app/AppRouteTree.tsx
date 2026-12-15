@@ -32,7 +32,9 @@ function TyrePrepareGate({ children }: { children: React.ReactNode }) {
   if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const allowed = sessionQuery.data?.tyrePrepareListEnabled === true && canOpenTyrePrepareList(access)
-  return allowed ? <>{children}</> : <Lazy.NotFoundPage />
+  if (allowed) return <>{children}</>
+  // The feature is on but the member may not read tyre sets: say so instead of "page not found".
+  return sessionQuery.data?.tyrePrepareListEnabled === true ? <NoAccessState /> : <Lazy.NotFoundPage />
 }
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
@@ -83,7 +85,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
                 <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />
                 <Route path={APP_ROUTE_PATHS.stockTransferDetail} element={<Lazy.StockTransferDetail />} />
-                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<Lazy.TyreStorageListPage />} />
+                <Route path={APP_ROUTE_PATHS.tyreStorage} element={<RequirePermission anyOf={['tyre.set.read']}><Lazy.TyreStorageListPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
                 <Route
                   path={APP_ROUTE_PATHS.tyreStoragePreparePrint}

@@ -493,10 +493,14 @@ async function postPartLineAction(
   { taskId, lineItemId }: PartLineActionInput,
   failedMessage: string,
 ) {
-  const response = await fetchWithAuth(
+  return postPartAction(
     `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts/${encodeURIComponent(lineItemId)}/${action}`,
-    { method: "POST" },
+    failedMessage,
   );
+}
+
+async function postPartAction(path: string, failedMessage: string) {
+  const response = await fetchWithAuth(path, { method: "POST" });
   if (!response.ok) {
     return throwHttpError(response, failedMessage);
   }
@@ -526,6 +530,20 @@ export function useReceivePart() {
       postPartLineAction(
         "receive",
         input,
+        i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'),
+      ),
+    onSuccess: (detail, { taskId }) => applyPartLineDetail(queryClient, taskId, detail),
+  });
+}
+
+/** AUT-2308: one request books every staged part line of the task ("Alle Teile erhalten"). */
+export function useReceiveAllParts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "part", "receive-all"],
+    mutationFn: ({ taskId }: { taskId: string }) =>
+      postPartAction(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts-receive-all`,
         i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'),
       ),
     onSuccess: (detail, { taskId }) => applyPartLineDetail(queryClient, taskId, detail),

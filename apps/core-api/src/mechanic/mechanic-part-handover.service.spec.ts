@@ -122,6 +122,62 @@ describe('MechanicPartHandoverService', () => {
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 
+  describe('receiveAllStagedParts (AUT-2308)', () => {
+    it('books every staged line of the task once (tenant-scoped, one transaction)', async () => {
+      tx.partsReservation.findMany
+        .mockResolvedValueOnce([
+          { workshop_task_line_item_id: 'line-a' },
+          { workshop_task_line_item_id: 'line-a' },
+          { workshop_task_line_item_id: 'line-b' },
+        ])
+        .mockResolvedValueOnce([
+          { id: 'res-a', quantity_staged: new Prisma.Decimal(1) },
+        ])
+        .mockResolvedValueOnce([
+          { id: 'res-b', quantity_staged: new Prisma.Decimal(2) },
+        ]);
+
+      await service.receiveAllStagedParts(MECHANIC_ID, TASK_ID);
+
+      expect(tx.partsReservation.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
+        }),
+      );
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(executeConsumeReservation).toHaveBeenCalledTimes(2);
+      expect(executeConsumeReservation).toHaveBeenCalledWith(
+        tx,
+        TENANT_ID,
+        SITE_ID,
+        'res-b',
+        { quantity: 2 },
+        ledger,
+      );
+    });
+
+    it('rejects with 422 when nothing is staged for the task', async () => {
+      tx.partsReservation.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.receiveAllStagedParts(MECHANIC_ID, TASK_ID),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(executeConsumeReservation).not.toHaveBeenCalled();
+    });
+
+    it('refuses a mechanic the task is not assigned to (403)', async () => {
+      tx.workshopTask.findFirst.mockResolvedValue(
+        assignedTask({ mechanic_id: 'someone-else' }),
+      );
+
+      await expect(
+        service.receiveAllStagedParts(MECHANIC_ID, TASK_ID),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.partsReservation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('cancelPartRequest', () => {
     it('cancels the open request of the assigned mechanic and audits it', async () => {
       tx.workshopTaskLineItem.findFirst.mockResolvedValue({

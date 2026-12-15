@@ -43,7 +43,7 @@ export function TriageCard({ item }: { item: AgentSupervisionTriageItem }) {
         </div>
         <Link
           to={item.record_link}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted/50"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-semibold text-foreground hover:bg-muted/50"
           data-testid={`triage-open-${item.entity_id}`}
         >
           {t('approvals.openRecord')}

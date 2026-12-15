@@ -159,10 +159,10 @@ function QuickRange({ onPick }: { onPick: (range: { from: string; to: string }) 
         if (kind === 'today' || kind === 'tomorrow') onPick(loanerQuickRange(kind))
       }}
     >
-      <ToggleGroupItem value='today' className='max-sm:min-h-11'>
+      <ToggleGroupItem value='today'>
         {t('loaner.availability.today')}
       </ToggleGroupItem>
-      <ToggleGroupItem value='tomorrow' className='max-sm:min-h-11'>
+      <ToggleGroupItem value='tomorrow'>
         {t('loaner.availability.tomorrow')}
       </ToggleGroupItem>
     </ToggleGroup>

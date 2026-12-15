@@ -44,10 +44,17 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain(deVehicleStock.sale.confirm.warrantyConsumer)
   })
 
-  it('warns about an open recall without blocking', () => {
-    const text = buildVehicleSaleConfirmSummary(t, { ...complete, hasOpenRecall: true })
-    expect(text).toContain(deVehicleStock.sale.confirm.openRecall)
+  it('names type, number and title of each open notice without blocking', () => {
+    const text = buildVehicleSaleConfirmSummary(t, {
+      ...complete,
+      openNotices: [
+        { type: 'RECALL', external_ref: 'UIA-RC-77', title: 'Gurtstraffer Fahrerseite' },
+        { type: 'CAMPAIGN', external_ref: 'UIA-KA-12', title: 'Software-Update Steuergerät' },
+      ],
+    })
+    expect(text).toContain('Warnung: Rückruf UIA-RC-77 „Gurtstraffer Fahrerseite“ offen.')
+    expect(text).toContain('Warnung: Kampagne UIA-KA-12 „Software-Update Steuergerät“ offen.')
     expect(text).toContain(deVehicleStock.sale.confirm.irreversible)
-    expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain(deVehicleStock.sale.confirm.openRecall)
+    expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('offen.')
   })
 })

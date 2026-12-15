@@ -212,7 +212,7 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
             {locations.map((location) => <SelectItem key={location.id} value={location.id}>{locationLabel(location)}</SelectItem>)}
           </SelectContent>
         </Select>
-        <NoRackHint show={locations.length === 0} />
+        <NoRackHint show={locations.length === 0} onRackCreated={(locationId) => update({ locationId })} />
       </Field>
       <TyreBinField id="einlagern-bin" label={t('tyreStorage.einlagern.bin')} value={draft.binLabel} gate={bin}
         showErrors={showErrors} onChange={(binLabel) => update({ binLabel })} />

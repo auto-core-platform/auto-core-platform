@@ -298,6 +298,8 @@
       "punchError": "Stempeln fehlgeschlagen",
       "runningSection": "Läuft gerade",
       "runningSince": "Läuft seit {{time}}",
+      "resume": "Fortsetzen",
+      "resumeFailed": "Fortsetzen fehlgeschlagen",
       "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
@@ -357,7 +359,7 @@
         "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
         "startNext": "Jetzt starten",
         "toQueue": "Zur Warteschlange",
-        "noMoreTasks": "Keine weiteren Aufgaben für dich an diesem Fahrzeug"
+        "noMoreTasks": "Keine weiteren Aufgaben für Sie an diesem Fahrzeug"
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
@@ -373,7 +375,8 @@
         "resume": "Fortsetzen",
         "pause": "Pausieren",
         "complete": "Abschließen",
-        "completeBlocked": "Erst Teile ausgeben lassen"
+        "completeBlocked": "Erst Teile ausgeben lassen",
+        "completeBlockedStaged": "Erst „Teile erhalten“ tippen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -396,6 +399,10 @@
         "tote": "Behälter {{code}}",
         "receive": "Teile erhalten",
         "receiveAria": "Teile erhalten: {{description}}",
+        "receiveAll": "Alle Teile erhalten ({{count}})",
+        "receiveAllToast": {
+          "success": "Alle Teile als ausgegeben gebucht."
+        },
         "receiveToast": {
           "success": "Teile als ausgegeben gebucht.",
           "failed": "Teile konnten nicht ausgegeben werden."
@@ -498,6 +505,7 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Teil oder Beschreibung angeben.",
+          "descriptionTooLong": "Beschreibung ist zu lang (max. 500 Zeichen).",
           "quantityMin": "Menge muss mindestens 0,01 sein.",
           "quantityMax": "Menge zu groß (max. {{max}}).",
           "quantityDecimals": "Menge: max. 3 Nachkommastellen."
@@ -591,6 +599,7 @@
       "WAITING_PARTS": "wartet auf Teile",
       "WAITING_CUSTOMER": "wartet auf Kunde",
       "AUTO_SHIFT_CLOSE": "Schichtende",
+      "ATTENDANCE_PUNCH": "ausgestempelt",
       "SWITCHED_TO_HIGHER_PRIORITY": "Wechsel auf höhere Priorität",
       "OTHER": "Sonstiges"
     },

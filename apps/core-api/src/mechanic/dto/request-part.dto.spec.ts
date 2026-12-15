@@ -32,7 +32,10 @@ describe('RequestPartDto (AUT-1485)', () => {
       'too long description',
       { description: 'x'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH + 1) },
     ],
-    ['too long itemNo', { itemNo: 'x'.repeat(REQUEST_PART_ITEM_NO_MAX_LENGTH + 1) }],
+    [
+      'too long itemNo',
+      { itemNo: 'x'.repeat(REQUEST_PART_ITEM_NO_MAX_LENGTH + 1) },
+    ],
   ])('rejects %s with 400', async (_name, patch) => {
     await expect(validate({ ...valid, ...patch })).rejects.toBeInstanceOf(
       BadRequestException,
@@ -43,15 +46,55 @@ describe('RequestPartDto (AUT-1485)', () => {
     ['omitted itemNo', { itemNo: undefined }],
     ['empty itemNo', { itemNo: '' }],
     ['whitespace itemNo', { itemNo: '  ' }],
-  ])('accepts %s: the part number is optional (AUT-1484)', async (_name, patch) => {
-    const dto = (await validate({ ...valid, ...patch })) as RequestPartDto;
-    expect(dto.itemNo ?? '').toBe('');
-  });
+  ])(
+    'accepts %s: the part number is optional (AUT-1484)',
+    async (_name, patch) => {
+      const dto = (await validate({ ...valid, ...patch })) as RequestPartDto;
+      expect(dto.itemNo ?? '').toBe('');
+    },
+  );
 
   it('accepts values at the length limits unchanged', async () => {
     const itemNo = 'x'.repeat(REQUEST_PART_ITEM_NO_MAX_LENGTH);
     const description = 'x'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH);
-    const dto = (await validate({ ...valid, itemNo, description })) as RequestPartDto;
+    const dto = (await validate({
+      ...valid,
+      itemNo,
+      description,
+    })) as RequestPartDto;
     expect(dto).toMatchObject({ itemNo, description });
+  });
+});
+
+describe('RequestPartDto description error codes (AUT-2318)', () => {
+  it.each([
+    [
+      'blank itemNo and description',
+      { itemNo: '   ', description: '   ' },
+      'PART_REQUEST_DESCRIPTION_REQUIRED',
+    ],
+    [
+      'empty itemNo and description',
+      { itemNo: '', description: '' },
+      'PART_REQUEST_DESCRIPTION_REQUIRED',
+    ],
+    [
+      'blank description',
+      { description: '   ' },
+      'PART_REQUEST_DESCRIPTION_REQUIRED',
+    ],
+    [
+      'too long description',
+      { description: 'x'.repeat(REQUEST_PART_DESCRIPTION_MAX_LENGTH + 1) },
+      'PART_REQUEST_DESCRIPTION_TOO_LONG',
+    ],
+  ])('rejects %s with a coded 400', async (_name, patch, issueCode) => {
+    const error = (await validate({ ...valid, ...patch }).catch(
+      (e: unknown) => e,
+    )) as BadRequestException;
+    expect(error.getResponse()).toMatchObject({
+      code: 'PART_REQUEST_VALIDATION_FAILED',
+      field_issues: [{ field: 'description', code: issueCode }],
+    });
   });
 });

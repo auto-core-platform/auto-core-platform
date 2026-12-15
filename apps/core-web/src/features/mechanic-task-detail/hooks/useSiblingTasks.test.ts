@@ -47,6 +47,14 @@ describe('pickNextTask', () => {
     expect(pickNextTask([waiting, ready])?.taskId).toBe('r')
   })
 
+  it('prefers a task without open parts over one with open parts', () => {
+    const openLine = { partExecutionStatus: 'REQUESTED', blocksCompletion: true }
+    const missing = item({ taskId: 'm', sequence: 1, partLines: [openLine] as MechanicQueueItem['partLines'] })
+    const ready = item({ taskId: 'r', sequence: 2 })
+    expect(pickNextTask([missing, ready])?.taskId).toBe('r')
+    expect(pickNextTask([missing])?.taskId).toBe('m')
+  })
+
   it('falls back to the first task, and to nothing for an empty list', () => {
     const waiting = item({ taskId: 'w', taskStatus: 'WAITING_CUSTOMER' })
     expect(pickNextTask([waiting])?.taskId).toBe('w')

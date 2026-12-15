@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mapPickerlDueRow, buildPickerlDueColumns, type PickerlDueRow } from './pickerl-due-columns'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -109,5 +110,47 @@ describe('Pickerl row actions (AUT-1818)', () => {
     expect(contact.className).toContain('bg-primary')
     const primary = screen.getAllByRole('button').filter((b) => b.className.includes('bg-primary'))
     expect(primary).toHaveLength(1)
+  })
+})
+
+describe('Pickerl status reason (AUT-2361)', () => {
+  function renderStatusCell(row: PickerlDueRow) {
+    const columns = buildPickerlDueColumns({
+      t: i18n.getFixedT('de', 'vehicles'),
+      emDash: '—',
+      canManagePickerl: false,
+      onRecordContact: () => {},
+      onRecordPickerl: () => {},
+      onOpenOrder: () => {},
+      onCreateOrder: () => {},
+      onHide: () => {},
+      onUnhide: () => {},
+    })
+    const column = columns.find((c) => 'accessorKey' in c && c.accessorKey === 'status')!
+    const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement
+    render(
+      <MemoryRouter>
+        <Cell row={{ original: row }} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows the reason and a link to the vehicle when the first registration is missing', () => {
+    const row = rowWith({ status: 'UNKNOWN', due_month: null, warnings: [{ code: 'FIRST_REGISTRATION_MISSING', message: 'x' }] })
+    expect(row.unknownReason).toBe('FIRST_REGISTRATION_MISSING')
+    renderStatusCell(row)
+    expect(screen.getByTestId('pickerl-unknown-reason').textContent).toContain('Erstzulassung fehlt')
+    expect(screen.getByRole('link', { name: 'Erstzulassung nachtragen' }).getAttribute('href')).toBe('/vehicles/v1')
+  })
+
+  it('shows the no-inspection reason without a link', () => {
+    renderStatusCell(rowWith({ status: 'UNKNOWN', due_month: null, warnings: [{ code: 'NO_INSPECTION_RECORDS', message: 'x' }] }))
+    expect(screen.getByTestId('pickerl-unknown-reason').textContent).toContain('Keine Begutachtung erfasst')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it.each(['OVERDUE', 'OK', 'IN_GRACE'])('adds no reason for status %s', (status) => {
+    renderStatusCell(rowWith({ status, due_month: '2026-07' }))
+    expect(screen.queryByTestId('pickerl-unknown-reason')).toBeNull()
   })
 })

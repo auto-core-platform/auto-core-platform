@@ -16,6 +16,7 @@ type Measurement = components['schemas']['TyreMeasurementResponseDto']
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  createLocation: vi.fn(),
   upload: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
@@ -49,8 +50,13 @@ vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: mocks.locations }),
+  useCreateLocation: () => ({ mutate: mocks.createLocation, isPending: false, isError: false }),
 }))
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
@@ -100,6 +106,7 @@ beforeEach(() => {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
   mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
+  mocks.createLocation.mockReset()
   mocks.upload.mockReset().mockResolvedValue({ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
@@ -144,7 +151,15 @@ describe('TyreSetEinlagernFlow', () => {
     renderFlow({ customerId: 'cust-1' })
     await screen.findByRole('combobox', { name: e.rack })
     expect(Boolean(screen.queryByTestId('no-rack-hint'))).toBe(shown)
-    if (shown) expect(screen.getByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink })).toHaveAttribute('href', '/settings/locations')
+    if (shown) expect(screen.getByTestId('rack-create-open')).toBeVisible()
+  })
+
+  it('shows the Lagerorte link when no warehouse exists to put a rack under', async () => {
+    mocks.locations = []
+    renderFlow({ customerId: 'cust-1' })
+    await screen.findByRole('combobox', { name: e.rack })
+    expect(screen.getByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink })).toHaveAttribute('href', '/settings/locations')
+    expect(screen.queryByTestId('rack-create-open')).toBeNull()
   })
 
   it('creates, measures and stores the set with one request and opens the detail', async () => {

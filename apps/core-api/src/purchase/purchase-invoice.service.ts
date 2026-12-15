@@ -523,7 +523,11 @@ export class PurchaseInvoiceService {
     return this.afterPaymentChange(tenantId, id);
   }
 
-  async cancelPayment(id: string, paymentId: string, reason: string) {
+  async cancelPayment(
+    id: string,
+    paymentId: string,
+    reason: string | undefined,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const userId = (
       await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)

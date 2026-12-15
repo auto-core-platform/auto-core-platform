@@ -1,6 +1,7 @@
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { BadRequestException } from '@nestjs/common';
-import { PurchaseInvoiceStatus, type Prisma } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { parseSearchAmount } from '../bank-reconciliation/bank-transaction-search.js';
 import {
   purchaseInvoiceDueWhere,
   type PurchaseInvoiceDueFilter,
@@ -139,6 +140,20 @@ export function normalizePurchaseInvoiceSearch(
   return trimmed ? trimmed : undefined;
 }
 
+/**
+ * AUT-2346: a numeric search also matches the gross total. `763,20` / `763.20` match exactly, a whole
+ * number such as `763` matches every total in that euro (763.00 up to 763.99).
+ */
+function purchaseInvoiceAmountCondition(
+  search: string,
+): Prisma.PurchaseInvoiceWhereInput[] {
+  const amount = parseSearchAmount(search);
+  if (!amount) return [];
+  const value = new Prisma.Decimal(amount);
+  if (amount.includes('.')) return [{ total_amount: value }];
+  return [{ total_amount: { gte: value, lt: value.plus(1) } }];
+}
+
 /** Incoming bills carry no site column: visibility is the tenant, as in the offset list. */
 export function buildPurchaseInvoiceListWhere(
   tenantId: string,
@@ -171,6 +186,7 @@ export function buildPurchaseInvoiceListWhere(
             name: { contains: escapeLike(search), mode: 'insensitive' },
           },
         },
+        ...purchaseInvoiceAmountCondition(search),
       ],
     }),
   };
