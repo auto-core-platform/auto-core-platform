@@ -53,6 +53,9 @@ for (const viewport of viewports) {
       target: Locator,
     ) {
       await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+      await expect(target).toBeInViewport();
+      await page.waitForTimeout(150);
+      await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
       await testInfo.attach(`${name}-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     }
 

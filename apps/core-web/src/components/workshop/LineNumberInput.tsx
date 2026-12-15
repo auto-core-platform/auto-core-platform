@@ -43,7 +43,7 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit }:
         value={text}
         inputMode='decimal'
         enterKeyHint='done'
-        className={cn('h-7 text-right text-xs', className)}
+        className={cn('h-7 text-right text-xs aria-[invalid=true]:border-destructive', className)}
         onChange={(event) => {
           setText(event.target.value)
           if (error && validateLineNumber(kind, event.target.value).ok) setError(null)

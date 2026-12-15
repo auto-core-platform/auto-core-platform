@@ -646,6 +646,7 @@ test.describe('Credit notes UI', () => {
     ['1', '1'],
     ['0,5', '0.5'],
     ['0.5', '0.5'],
+    ['1,25', '1.25'],
   ]) {
     test(`partial create sends credited line quantities: ${typed} -> ${sent}`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       await mockShellApis(page);
