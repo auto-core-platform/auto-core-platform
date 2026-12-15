@@ -8,7 +8,6 @@ import { useAccess } from '@/access/use-access'
 import { useEmployees } from '@/api/employees'
 import {
   useCancelLeave,
-  useEmployeeWorkSchedule,
   useHrMe,
   useMyLeave,
   useTeamLeave,
@@ -19,7 +18,7 @@ import { LeavePendingSection } from '@/components/hr/LeavePendingRequests'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { canManageHr, canViewTeamLeave } from '@/features/actions/action-role-predicates'
+import { canManageHr, canReadEmployees, canViewTeamLeave } from '@/features/actions/action-role-predicates'
 import { useHrLeaveRegistryActions } from '@/features/actions/hr-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -71,7 +70,6 @@ export default function HrLeavePage() {
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const hrMeQuery = useHrMe()
-  const meScheduleQuery = useEmployeeWorkSchedule(hrMeQuery.data?.employee.id ?? null)
   const timezone = hrMeQuery.data?.timezone ?? DEFAULT_TIMEZONE
   const access = useAccess()
   const isManager = canManageHr(access)
@@ -92,7 +90,7 @@ export default function HrLeavePage() {
   const myLeaveQuery = useMyLeave(year)
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
   const holidays = useMonthHolidays(monthRange)
-  const employeesQuery = useEmployees({ includeInactive: false, limit: 100 })
+  const employeesQuery = useEmployees({ includeInactive: false, limit: 100, enabled: canReadEmployees(access) })
   const cancelLeave = useCancelLeave()
   const { columnFilters, setColumnFilters, sorting, setSorting, pagination, setPagination } = useDataTableQuery({
     defaultPageSize: 10,
@@ -161,7 +159,7 @@ export default function HrLeavePage() {
           <p className='text-muted-foreground'>{t('leave.pageDescription')}</p>
         </div>
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
-          <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} schedule={meScheduleQuery} />
+          <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} averageWorkdayMinutes={meAverageWorkdayMinutes} />
           <RegistryActionButton
             action={leaveActions.book}
             record={{}}

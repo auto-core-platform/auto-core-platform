@@ -11,21 +11,26 @@ type RemainingLeaveBadgeProps = {
   year: number
   hrMe: QueryState<{ remainingLeaveMinutes: number }>
   myLeave: QueryState<{ remainingMinutes: number; pendingMinutes?: number }>
-  schedule: QueryState<{ current: { days: WorkScheduleDayLike[] } | null }>
+  /** Mechanics: no schedule access, the badge falls back to its default workday. */
+  schedule?: QueryState<{ current: { days: WorkScheduleDayLike[] } | null }>
+  /** Own average workday from /hr/me (readable by every role with an employee record); 0 = unknown. */
+  averageWorkdayMinutes?: number
 }
+
+const NO_SCHEDULE = { isLoading: false, isSuccess: true, data: { current: null } } as const
 
 /**
  * Remaining leave in working days ("Rest: ≈ 25 Tage"), exact minutes in the tooltip. Nothing is shown until the
  * profile, the leave balance and the work schedule are loaded, so the number does not change afterwards; without
  * a schedule the chip falls back to minutes.
  */
-export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule }: RemainingLeaveBadgeProps) {
-  if (hrMe.isLoading || myLeave.isLoading || schedule.isLoading) return null
+export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule, averageWorkdayMinutes: ownMinutes }: RemainingLeaveBadgeProps) {
+  if (hrMe.isLoading || myLeave.isLoading || schedule?.isLoading) return null
 
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  const averageWorkdayMinutes = scheduleAverageWorkdayMinutes(schedule)
+  const averageWorkdayMinutes = ownMinutes ?? scheduleAverageWorkdayMinutes(schedule ?? NO_SCHEDULE)
   return (
     <>
       <RemainingChip minutes={minutes} averageWorkdayMinutes={averageWorkdayMinutes} year={year} />

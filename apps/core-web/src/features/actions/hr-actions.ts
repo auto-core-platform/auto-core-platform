@@ -6,13 +6,14 @@ import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useEmployees } from '@/api/employees'
 import { useHrMe } from '@/api/hr'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
-import { canBookLeave, canCreateEmployee, canUpdateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
+import { canBookLeave, canCreateEmployee, canReadEmployees, canUpdateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
 import { toLeaveEmployees } from '@/pages/hr/leave-employees'
@@ -98,7 +99,8 @@ const NO_CANCEL_SUMMARY: HrLeaveCancelSummary = {
 
 /** Names and workday lengths of the bookings' owners (the cancel question names them); same queries as the page. */
 function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
-  const listed = useEmployees({ includeInactive: false, limit: 100 }).data?.data
+  const canList = canReadEmployees(useAccess())
+  const listed = useEmployees({ includeInactive: false, limit: 100, enabled: canList }).data?.data
   const me = useHrMe().data
   return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
 }
