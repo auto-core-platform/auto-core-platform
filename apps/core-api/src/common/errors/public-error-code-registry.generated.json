@@ -979,6 +979,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_TOTAL_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_VALID_UNTIL_INVALID": {
       "public": true,
       "params": []

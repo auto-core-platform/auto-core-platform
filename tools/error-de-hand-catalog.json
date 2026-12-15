@@ -1056,5 +1056,6 @@
   "LINE_ITEM_PRICE_TOO_LARGE": "Preis zu hoch (max. 99.999.999,99).",
   "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99).",
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
-  "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99)."
+  "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
+  "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99)."
 }

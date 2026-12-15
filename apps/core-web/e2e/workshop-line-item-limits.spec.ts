@@ -11,7 +11,8 @@ const part = {
   type: 'PART',
   itemNo: 'PAD-1',
   description: 'Synthetic brake pad',
-  qty: 2,
+  // Small quantity: the maximum unit price times 2 would pass the document total cap (ESTIMATE_TOTAL_TOO_LARGE).
+  qty: 0.001,
   unitPrice: 74,
 };
 const MAX_PRICE = '99999999.99';

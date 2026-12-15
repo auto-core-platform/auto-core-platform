@@ -383,6 +383,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LINE_ITEM_PRICE_TOO_LARGE',
   'LINE_ITEM_HOURS_TOO_LARGE',
   // AUT-2495 R8: inventory price decimals/range. The item form shows the message at the price field.
+  // AUT-2495 R6: order-wide line sum above the document cap (422).
+  'ESTIMATE_TOTAL_TOO_LARGE',
   'PRICE_TOO_PRECISE',
   'PRICE_OUT_OF_RANGE',
   'LOANER_DAILY_RATE_TOO_LARGE',

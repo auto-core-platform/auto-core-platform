@@ -234,6 +234,7 @@ export function resetWorkshopMocks() {
     cb(mockPrisma),
   );
   mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
+  mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
   mockPrisma.brand.findFirst.mockResolvedValue(null);
   mockPrisma.vehicleMakeAlias.findFirst.mockResolvedValue(null);
   // setOwnerInTx: vehicle row lock, empty OWNER timeline, a created OWNER row.
