@@ -390,7 +390,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
             revision: 1,
             processing_status: 'ACTIVE',
             preferences: [
-              { channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: leId === LE_2.id ? 'GRANTED' : null, allowed: leId === LE_2.id, reason: 'CONSENT' },
+              { channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: leId === LE_2.id ? 'GRANTED' : null, allowed: leId === LE_2.id, reason: 'MARKETING_PERMISSION_MISSING' },
             ],
           }),
         });
@@ -753,7 +753,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
                     purpose,
                     effective_status: granted ? 'GRANTED' : null,
                     allowed: granted,
-                    reason: granted ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
+                    reason: granted ? 'ALLOWED' : purpose === 'NEWSLETTER' && channel === 'EMAIL' ? 'CONTACT_WITHDRAWN' : 'MARKETING_PERMISSION_MISSING',
                   };
                 }),
               ),
@@ -824,7 +824,9 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       await expect(preferences.getByText(copy.consent.no, { exact: true })).toHaveCount(0);
       await expect(preferences.getByRole('img', { name: copy.consent.yes })).toHaveCount(1);
       // Blocked cells are icons; the shared API reason is stated once, not in every cell.
-      await expect(preferences.getByRole('img', { name: copy.consent.reasons.MARKETING_PERMISSION_MISSING })).toHaveCount(14);
+      await expect(preferences.getByRole('img', { name: copy.consent.reasons.MARKETING_PERMISSION_MISSING })).toHaveCount(13);
+      // A differing reason (withdrawn) is visible in its own cell.
+      await expect(preferences.getByText(copy.consent.reasons.CONTACT_WITHDRAWN, { exact: true })).toHaveCount(1);
       await expect(page.getByTestId('consent-blocked-reasons')).toContainText(copy.consent.reasons.MARKETING_PERMISSION_MISSING);
       await expect(page.getByText(copy.consent.reasons.MARKETING_PERMISSION_MISSING, { exact: true })).toHaveCount(0);
       await expect(preferences.getByText(DE_STATUS.GRANTED, { exact: true })).toHaveCount(0);

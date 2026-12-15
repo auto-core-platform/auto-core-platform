@@ -194,6 +194,28 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     expect(screen.getAllByText(/Keine Einwilligung/)).toHaveLength(1)
   })
 
+  it('WHEN blocked cells have different reasons THEN the differing reason is visible in its own cell and the common one once', async () => {
+    mockSiteContext([LE_1])
+    const preferences = ['EMAIL', 'SMS', 'PHONE'].map((channel) => ({
+      channel,
+      purpose: 'NEWSLETTER',
+      effective_status: channel === 'EMAIL' ? 'REVOKED' : null,
+      allowed: false,
+      reason: channel === 'EMAIL' ? 'CONTACT_WITHDRAWN' : 'MARKETING_PERMISSION_MISSING',
+    }))
+    mockQueries(
+      { data: { preferences, controller_legal_entity_id: 'le-1', controller_legal_entity_name: null, revision: 1 }, isLoading: false },
+      { data: [], isLoading: false },
+    )
+
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    const matrix = await screen.findByTestId('consent-preferences-matrix')
+    expect(within(matrix).getByText('Widerrufen')).toBeInTheDocument()
+    expect(within(matrix).getAllByRole('img', { name: 'Keine Einwilligung' })).toHaveLength(2)
+    expect(screen.getAllByText(/Keine Einwilligung/)).toHaveLength(1)
+  })
+
   // Regression guard (AUT-1111): explanatory paragraph under Kontaktpräferenzen violates Kompakte Texte.
   it('omits the explanatory description paragraph while keeping the panel title', async () => {
     mockSiteContext([LE_1])

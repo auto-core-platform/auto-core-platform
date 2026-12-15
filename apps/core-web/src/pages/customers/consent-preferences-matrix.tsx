@@ -36,6 +36,14 @@ function useReasonLabels(): Record<KnownReason, string> {
   }
 }
 
+function mostCommon(values: readonly string[]): string | null {
+  const counts = new Map<string, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  let best: string | null = null
+  for (const [value, count] of counts) if (best === null || count > (counts.get(best) ?? 0)) best = value
+  return best
+}
+
 export function buildConsentMatrix(rows: readonly ConsentPreferenceRow[]) {
   const purposes = Array.from(new Set(rows.map((row) => row.purpose)))
   const channels = Array.from(new Set(rows.map((row) => row.channel)))
@@ -48,11 +56,13 @@ function cellReason(row: ConsentPreferenceRow, reasons: Record<KnownReason, stri
   return key ? reasons[key] : fallback
 }
 
-function MatrixCell({ label, blocked }: { label: string | null; blocked: boolean }) {
+function MatrixCell({ label, blocked, showText }: { label: string | null; blocked: boolean; showText: boolean }) {
   return (
-    <td className='px-1 py-2.5 text-center align-middle'>
+    <td className='min-w-0 px-1 py-2.5 text-center align-middle'>
       {label === null ? (
         <span className='text-muted-foreground'>—</span>
+      ) : showText ? (
+        <span className='break-words text-xs text-muted-foreground hyphens-auto'>{label}</span>
       ) : (
         <span role='img' aria-label={label} title={label} className='inline-flex min-h-6 items-center'>
           {blocked ? (
@@ -72,8 +82,8 @@ export function ConsentPreferencesMatrix({ rows }: { rows: readonly ConsentPrefe
   useTranslation('enums')
   const reasons = useReasonLabels()
   const { purposes, channels, cell } = buildConsentMatrix(rows)
-  const blockedReasons = Array.from(
-    new Set(rows.filter((row) => !row.allowed).map((row) => cellReason(row, reasons, t('consent.no')))),
+  const commonReason = mostCommon(
+    rows.filter((row) => !row.allowed).map((row) => cellReason(row, reasons, t('consent.no'))),
   )
 
   return (
@@ -98,16 +108,18 @@ export function ConsentPreferencesMatrix({ rows }: { rows: readonly ConsentPrefe
         <tbody>
           {purposes.map((purpose) => (
             <tr key={purpose} className='border-b border-border last:border-0'>
-              <th scope='row' className='min-w-0 break-words py-2.5 pr-2 text-left text-sm font-medium text-foreground'>
+              <th scope='row' className='min-w-0 break-words hyphens-auto py-2.5 pr-2 text-left text-sm font-medium text-foreground'>
                 {translateEnumWithGenericFallback('consentPurpose', purpose)}
               </th>
               {channels.map((channel) => {
                 const row = cell(purpose, channel)
+                const label = row ? (row.allowed ? t('consent.yes') : cellReason(row, reasons, t('consent.no'))) : null
                 return (
                   <MatrixCell
                     key={channel}
-                    label={row ? (row.allowed ? t('consent.yes') : cellReason(row, reasons, t('consent.no'))) : null}
+                    label={label}
                     blocked={row ? !row.allowed : false}
+                    showText={row ? !row.allowed && label !== commonReason : false}
                   />
                 )
               })}
@@ -115,9 +127,9 @@ export function ConsentPreferencesMatrix({ rows }: { rows: readonly ConsentPrefe
           ))}
         </tbody>
       </table>
-      {blockedReasons.length > 0 ? (
+      {commonReason ? (
         <p data-testid='consent-blocked-reasons' className='text-xs text-muted-foreground'>
-          {t('consent.blockedLine', { reasons: blockedReasons.join(', ') })}
+          {t('consent.blockedLine', { reasons: commonReason })}
         </p>
       ) : null}
     </div>
