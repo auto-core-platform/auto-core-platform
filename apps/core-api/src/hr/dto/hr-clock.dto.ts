@@ -111,6 +111,14 @@ export class ClockResponseDto {
   summary!: AttendanceDaySummaryDto;
 }
 
+export class PausedTaskDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  title!: string;
+}
+
 export class PunchResponseDto {
   @ApiProperty({
     enum: ATTENDANCE_STATES,
@@ -120,6 +128,13 @@ export class PunchResponseDto {
 
   @ApiProperty({ type: AttendanceEventResponseDto })
   event!: AttendanceEventResponseDto;
+
+  @ApiPropertyOptional({
+    type: [PausedTaskDto],
+    description:
+      'Tasks paused because this punch closed the open labor entries.',
+  })
+  pausedTasks?: PausedTaskDto[];
 }
 
 export class HrMeEmployeeDto {

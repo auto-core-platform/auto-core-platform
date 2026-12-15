@@ -18909,9 +18909,16 @@ export interface components {
             type: components["schemas"]["AttendanceEventType"];
             note?: string;
         };
+        PausedTaskDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         PunchResponseDto: {
             state: components["schemas"]["AttendanceState"];
             event: components["schemas"]["AttendanceEventResponseDto"];
+            /** @description Tasks paused because this punch closed the open labor entries. */
+            pausedTasks?: components["schemas"]["PausedTaskDto"][];
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */

@@ -338,6 +338,8 @@
     "PAUSE": "Pause ab {{time}}",
     "DOCTOR": "Arzt ab {{time}}",
     "CLOCK_OUT": "Ausgestempelt um {{time}}",
+    "withPausedTasks_one": "{{message}} · Aufgabe {{tasks}} pausiert",
+    "withPausedTasks_other": "{{message}} · Aufgaben {{tasks}} pausiert",
     "forEmployee": "{{name}}: {{message}}"
   },
   "leave": {

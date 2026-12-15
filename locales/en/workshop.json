@@ -590,7 +590,7 @@
     "pauseReasons": {
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
-      "AUTO_SHIFT_CLOSE": "shift end",
+      "AUTO_SHIFT_CLOSE": "clocked out",
       "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
       "OTHER": "other"
     },

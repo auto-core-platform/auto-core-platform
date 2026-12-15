@@ -338,6 +338,8 @@
     "PAUSE": "Pause from {{time}}",
     "DOCTOR": "Doctor from {{time}}",
     "CLOCK_OUT": "Clocked out at {{time}}",
+    "withPausedTasks_one": "{{message}} · task {{tasks}} paused",
+    "withPausedTasks_other": "{{message}} · tasks {{tasks}} paused",
     "forEmployee": "{{name}}: {{message}}"
   },
   "leave": {

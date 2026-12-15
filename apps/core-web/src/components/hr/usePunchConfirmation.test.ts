@@ -40,6 +40,19 @@ describe('usePunchConfirmation', () => {
     expect(toast.success).toHaveBeenCalledWith(text)
   })
 
+  it('names the paused task in the receipt (AUT-2319)', async () => {
+    const { result } = renderHook(() => usePunchConfirmation('Europe/Vienna'))
+    result.current({ ...response('CLOCK_OUT'), pausedTasks: [{ id: 't-1', title: 'Bremsbeläge vorne' }] })
+    expect(toast.success).toHaveBeenCalledWith('Ausgestempelt um 12:01 · Aufgabe Bremsbeläge vorne pausiert')
+    await changeUiLanguage('en')
+    try {
+      result.current({ ...response('PAUSE'), pausedTasks: [{ id: 't-1', title: 'Brakes' }, { id: 't-2', title: 'Oil' }] })
+      expect(toast.success).toHaveBeenLastCalledWith('Pause from 12:01 · tasks Brakes, Oil paused')
+    } finally {
+      await changeUiLanguage('de')
+    }
+  })
+
   it('prefixes the employee name for someone else', () => {
     const { result } = renderHook(() => usePunchConfirmation('Europe/Vienna'))
     result.current(response('PAUSE'), 'Lukas Hofer')

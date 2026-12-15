@@ -62804,6 +62804,22 @@
           "type"
         ]
       },
+      "PausedTaskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
       "PunchResponseDto": {
         "type": "object",
         "properties": {
@@ -62816,6 +62832,13 @@
           },
           "event": {
             "$ref": "#/components/schemas/AttendanceEventResponseDto"
+          },
+          "pausedTasks": {
+            "description": "Tasks paused because this punch closed the open labor entries.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PausedTaskDto"
+            }
           }
         },
         "required": [
