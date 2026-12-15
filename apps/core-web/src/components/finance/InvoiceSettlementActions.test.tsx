@@ -110,18 +110,6 @@ describe('ACCOUNTING without settlement record permission (AUT-1352, AUT-2633)',
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it.each(['PAID', 'DRAFT', 'CANCELLED'])('shows nothing on a %s invoice', (status) => {
-    mockSettlement('0.00')
-    const { container } = renderFor('ACCOUNTING', status)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('shows nothing when the open amount is 0 (paid and fully credited)', () => {
-    mockSettlement('0.00')
-    const { container } = renderFor('ACCOUNTING', 'ISSUED')
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('shows no link when bank reconciliation is disabled for the tenant', () => {
     bankEnabled = false
     mockSettlement('80.00')
@@ -143,16 +131,20 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
       </MemoryRouter>,
     )
 
-  it.each(['PAID', 'DRAFT', 'CANCELLED'])('hides the notice on a %s invoice', (status) => {
-    mockOff('0.00')
-    const { container } = renderAdmin(status)
-    expect(screen.queryByText(deFinance.settlement.fiscalOff)).not.toBeInTheDocument()
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('hides the notice on an issued invoice with nothing open (paid and fully credited)', () => {
-    mockOff('0.00')
-    const { container } = renderAdmin('ISSUED')
+  const hiddenCases = [
+    ...(['ADMIN', 'ACCOUNTING'] as const).flatMap((role) =>
+      (['PAID', 'DRAFT', 'CANCELLED'] as const).map((status) => ({ role, status, outstanding: '0.00' })),
+    ),
+    // paid and fully credited: still ISSUED with nothing open
+    ...(['ADMIN', 'ACCOUNTING'] as const).map((role) => ({ role, status: 'ISSUED', outstanding: '0.00' })),
+  ]
+  it.each(hiddenCases)('renders nothing for $role on a $status invoice with $outstanding open', ({ role, status, outstanding }) => {
+    mockOff(outstanding)
+    const { container } = render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole(role)} />
+      </MemoryRouter>,
+    )
     expect(container).toBeEmptyDOMElement()
   })
 
@@ -174,6 +166,7 @@ describe('SALES may issue but not collect (AUT-1602)', () => {
 
     render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('SALES')} />)
 
+    expect(screen.getByText(deFinance.settlement.adminOnly)).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 
 /** AUT-1603: ACCOUNTING sees the payment state on the invoice detail without 403 or console errors.
@@ -37,7 +38,16 @@ async function mockJson(page: Page, path: string, body: unknown) {
 }
 
 /** Opens the invoice detail with the given role and permissions; returns the flow errors and settlement requests. */
-async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE', payment: unknown = null) {
+type InvoiceScenario = {
+  status?: string
+  outstanding?: string
+  bankPayments?: unknown[]
+  bankEnabled?: boolean
+  creditContext?: unknown
+}
+
+async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE', payment: unknown = null, scenario: InvoiceScenario = {}) {
+  const status = scenario.status ?? 'ISSUED'
   const errors: string[] = []
   const settlementRequests: string[] = []
   page.on('console', (message) => {
@@ -55,11 +65,12 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
 
   await page.setViewportSize({ width, height: 812 })
   await page.addInitScript(
-    ([r, p]) => {
+    ([r, p, bank]) => {
       window.localStorage.setItem('e2e-active-role', r as string)
       window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p))
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', String(bank))
     },
-    [role, permissions] as const,
+    [role, permissions, scenario.bankEnabled ?? false] as const,
   )
   await mockJson(page, '/api/auth/session', {
     userId: 'user-1',
@@ -75,16 +86,17 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
   await mockScopeContextHandshake(page)
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
-  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
+  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, { ...invoice, status })
   // outstanding differs from total_gross, so a visible "80,00" can only come from the settlement response.
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
-    invoiceStatus: 'ISSUED',
+    invoiceStatus: status,
     rksvMode,
-    outstanding: payment ? '0.00' : '80.00',
+    outstanding: scenario.outstanding ?? (payment ? '0.00' : '80.00'),
     payment,
+    ...(scenario.bankPayments ? { bankPayments: scenario.bankPayments } : {}),
   })
-  await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+  await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, scenario.creditContext ?? {
     originalInvoiceId: INVOICE_ID,
     coverageStatus: 'NONE',
     creditedGross: '0.00',
@@ -193,4 +205,105 @@ test.describe('Settled payment details (AUT-2381)', () => {
       })
     })
   }
+})
+
+const WIDTHS = [1280, 375]
+const NOT_RECORDABLE = 'Zahlung hier nicht erfassbar (Fiskalisierung aus)'
+const BANK_LINK = 'Über Bankabgleich verbuchen'
+const bankPayment = (id: string, amount: string, bookingDate: string, reference: string, status = 'SETTLED') => ({
+  id, method: 'BANK_TRANSFER', status, amount, currency: 'EUR', bookingDate, reference,
+})
+const ACCOUNTING_PERMISSIONS = ['invoice.read', 'invoice.settlement.read', 'invoice.issue', 'customer.read', 'credit_note.read', 'bank_reconciliation.read']
+const open = (page: Page, role: 'ADMIN' | 'ACCOUNTING' | 'SALES', scenario: InvoiceScenario & { width?: number }) =>
+  openInvoice(page, role, role === 'ACCOUNTING' ? ACCOUNTING_PERMISSIONS : (rolePermissions[role] as string[]), scenario.width ?? 1280, 'OFF', null, { bankEnabled: true, ...scenario })
+
+test.describe('Paid invoice shows no payment block (AUT-2633)', () => {
+  for (const width of WIDTHS) {
+    test(`WHEN a paid invoice is opened at ${width}px THEN no "not recordable" block shows and the card lists the bank payments`, async ({ page }, testInfo) => {
+      await open(page, 'ADMIN', { status: 'PAID', outstanding: '0.00', width,
+        bankPayments: [bankPayment('b1', '100.00', '2026-12-01', 'BNK-REF-001'), bankPayment('b2', '20.00', '2026-12-03', 'BNK-REF-002')],
+      })
+      await expect(page.getByText('Zahlungen', { exact: true })).toBeVisible()
+      await expect(page.getByText(NOT_RECORDABLE)).toHaveCount(0)
+      await expect(page.getByText(BANK_LINK)).toHaveCount(0)
+      const rows = page.getByTestId('invoice-payment-row')
+      await expect(rows).toHaveCount(2)
+      await expect(rows.nth(0)).toContainText('01.12.2026')
+      await expect(rows.nth(0)).toContainText('100,00')
+      await expect(rows.nth(0)).toContainText('BNK-REF-001')
+      await expect(rows.nth(1)).toContainText('03.12.2026')
+      await expect(rows.nth(1)).toContainText('BNK-REF-002')
+      await testInfo.attach(`aut-2633-paid-two-bank-payments-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN a reversed bank payment exists THEN the card marks it as reversed', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '120.00',
+      bankPayments: [bankPayment('b1', '120.00', '2026-12-01', 'BNK-REF-009', 'REVERSED')],
+    })
+    await expect(page.getByTestId('invoice-payment-row')).toContainText('Storniert')
+    await testInfo.attach('aut-2633-reversed-payment-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN an invoice has no bank payments THEN no empty card shows', async ({ page }, testInfo) => {
+    await open(page, 'ADMIN', { status: 'PAID', outstanding: '0.00' })
+    await expect(page.getByText('Zahlungen', { exact: true })).toHaveCount(0)
+    await expect(page.getByTestId('invoice-payment-row')).toHaveCount(0)
+    await testInfo.attach('aut-2633-no-payments-no-card-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN a paid and fully credited invoice is opened THEN no payment block shows and the credit note is listed', async ({ page }, testInfo) => {
+    const creditNote = createMockCreditNote({
+      id: 'cn-full-1', originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: 'GS-2026-0001',
+      totalNet: '100.00', totalTax: '20.00', totalGross: '120.00',
+    })
+    await open(page, 'ADMIN', {
+      status: 'PAID', outstanding: '0.00',
+      creditContext: createMockInvoiceCreditContext({
+        coverageStatus: 'FULLY_CREDITED',
+        creditNotes: [creditNote],
+        remainingLines: [],
+      }),
+    })
+    await expect(page.getByRole('link', { name: 'GS-2026-0001' })).toBeVisible()
+    await expect(page.getByText(NOT_RECORDABLE)).toHaveCount(0)
+    await expect(page.getByText(BANK_LINK)).toHaveCount(0)
+    await testInfo.attach('aut-2633-fully-credited-no-block-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  for (const status of ['DRAFT', 'CANCELLED']) {
+    test(`WHEN a ${status} invoice is opened THEN no payment block shows`, async ({ page }, testInfo) => {
+      await open(page, 'ADMIN', { status, outstanding: '120.00' })
+      await expect(page.getByText(NOT_RECORDABLE)).toHaveCount(0)
+      await expect(page.getByText(BANK_LINK)).toHaveCount(0)
+      await testInfo.attach(`aut-2633-${status.toLowerCase()}-no-block-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
+
+test.describe('Bank reconciliation link by role (AUT-2633)', () => {
+  for (const width of WIDTHS) {
+    test(`WHEN ACCOUNTING opens an open issued invoice at ${width}px THEN a link to the bank reconciliation shows`, async ({ page }, testInfo) => {
+      await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '120.00', width })
+      const link = page.getByRole('link', { name: BANK_LINK })
+      await expect(link).toBeVisible()
+      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation')
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`aut-2633-accounting-bank-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN a service advisor (SALES) opens an open invoice THEN there is no bank link', async ({ page }, testInfo) => {
+    await open(page, 'SALES', { status: 'ISSUED', outstanding: '120.00' })
+    await expect(page.getByText('Zahlung durch Kassa/Admin')).toBeVisible()
+    await expect(page.getByRole('link', { name: BANK_LINK })).toHaveCount(0)
+    await expect(page.getByText(BANK_LINK)).toHaveCount(0)
+    await testInfo.attach('aut-2633-sales-no-bank-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN bank reconciliation is not enabled THEN ACCOUNTING sees no link that would end in "no access"', async ({ page }, testInfo) => {
+    await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '120.00', bankEnabled: false })
+    await expect(page.getByRole('link', { name: BANK_LINK })).toHaveCount(0)
+    await testInfo.attach('aut-2633-bank-disabled-no-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

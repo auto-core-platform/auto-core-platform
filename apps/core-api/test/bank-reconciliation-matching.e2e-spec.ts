@@ -400,7 +400,16 @@ describe('Bank reconciliation matching (e2e)', () => {
 
   it('never exposes payer name, payment purpose or counter-account in the payment history (AUT-2633)', async () => {
     const invoice = await fixture.invoice('RE-HISTORY-PII');
-    const transfer = await fixture.transfer('Verwendungszweck RE-HISTORY-PII');
+    // Paid by a third party: payer name differs from the invoice customer and a counter-account is known.
+    const transfer = await fixture.transfer(
+      'Verwendungszweck RE-HISTORY-PII',
+      120,
+      {
+        name: 'Dritte Zahlerin GmbH',
+        ibanLast4: '7391',
+        ibanFingerprint: 'fp-third-party-4f8a2c',
+      },
+    );
     await confirm(transfer.id, invoice.id).expect(200);
 
     const result = await request(app.getHttpServer())
@@ -420,8 +429,14 @@ describe('Bank reconciliation matching (e2e)', () => {
       ].sort(),
     );
     const serialized = JSON.stringify(result.body);
-    expect(serialized).not.toContain('Max Muster');
-    expect(serialized).not.toContain('Verwendungszweck');
+    for (const secret of [
+      'Dritte Zahlerin',
+      'Verwendungszweck',
+      '7391',
+      'fp-third-party-4f8a2c',
+    ]) {
+      expect(serialized).not.toContain(secret);
+    }
     expect(serialized).not.toMatch(/iban/i);
   });
 
