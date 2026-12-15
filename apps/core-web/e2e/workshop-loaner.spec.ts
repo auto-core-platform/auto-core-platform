@@ -768,6 +768,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: mockFleet.map((vehicle) => ({ ...vehicle, dailyRateCents: 3900 })) }),
+      })
+    })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
