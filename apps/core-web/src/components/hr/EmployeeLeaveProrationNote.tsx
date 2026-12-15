@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { formatIsoDateOnly, formatNumber } from '@/lib/format/display'
+import { formatIsoDateOnlyLocalized, formatNumber } from '@/lib/format/display'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 
 type ProrationInput = {
@@ -29,10 +29,10 @@ export function getLeaveProration({ hiredOn, leaveBalanceYear, entitledLeaveMinu
 
 /** One line under the leave figures that explains a pro rata or not yet started allowance. */
 export function EmployeeLeaveProrationNote(props: ProrationInput): React.JSX.Element | null {
-  const { t } = useTranslation('hr')
+  const { t, i18n } = useTranslation('hr')
   const proration = getLeaveProration(props)
   if (!proration) return null
-  const date = formatIsoDateOnly(proration.hiredOn)
+  const date = formatIsoDateOnlyLocalized(proration.hiredOn, i18n.language)
   if (proration.kind === 'future') {
     return (
       <p className='text-xs text-muted-foreground sm:col-span-2' data-testid='employee-leave-proration'>

@@ -1,6 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import enHr from '../../../../../locales/en/hr.json'
+import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { EmployeeLeaveProrationNote, getLeaveProration } from './EmployeeLeaveProrationNote'
 
@@ -18,10 +20,8 @@ describe('getLeaveProration', () => {
     expect(getLeaveProration({ ...base, hiredOn: '2027-01-04' })).toEqual({ kind: 'future', hiredOn: '2027-01-04' })
   })
 
-  it('has nothing to explain without hire date, for earlier hires or a January hire', () => {
-    expect(getLeaveProration({ ...base, hiredOn: null })).toBeNull()
-    expect(getLeaveProration({ ...base, hiredOn: '2024-05-10' })).toBeNull()
-    expect(getLeaveProration({ ...base, hiredOn: '2026-01-15' })).toBeNull()
+  it.each([null, '2024-05-10', '2026-01-15'])('has nothing to explain for hire date %s', (hiredOn) => {
+    expect(getLeaveProration({ ...base, hiredOn })).toBeNull()
   })
 })
 
@@ -41,5 +41,17 @@ describe('EmployeeLeaveProrationNote', () => {
   it('renders nothing when the full allowance applies', () => {
     render(<EmployeeLeaveProrationNote {...base} hiredOn='2024-05-10' />)
     expect(screen.queryByTestId('employee-leave-proration')).not.toBeInTheDocument()
+  })
+})
+
+describe('EmployeeLeaveProrationNote in English', () => {
+  beforeEach(async () => {
+    i18n.addResourceBundle('en', 'hr', enHr, true, true)
+    await i18n.changeLanguage('en')
+  })
+
+  it('shows the hire date in the English format', () => {
+    render(<EmployeeLeaveProrationNote {...base} entitledLeaveMinutes={0} hiredOn='2027-01-04' />)
+    expect(screen.getByTestId('employee-leave-proration')).toHaveTextContent('Entitlement starts on 04/01/2027')
   })
 })
