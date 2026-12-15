@@ -69,12 +69,6 @@ function invoicesOlderThan(cursor: McpKeysetCursor): Prisma.InvoiceWhereInput {
   };
 }
 
-/**
- * Read-only invoice tools. Every query is scoped by the tenant from the session
- * and by the active site (ADR-0022), matching the vehicle stock margin report.
- * Amounts, lines, and the seller block come from the committed snapshot when
- * one exists, the same source the PDF renders.
- */
 /** Tenant and site scoped filter of `list_invoices`; the invoice number matches literally (AUT-2386). */
 export function buildInvoiceListWhere(
   tenantId: string,
@@ -117,6 +111,12 @@ export function buildInvoiceListWhere(
   return where;
 }
 
+/**
+ * Read-only invoice tools. Every query is scoped by the tenant from the session
+ * and by the active site (ADR-0022), matching the vehicle stock margin report.
+ * Amounts, lines, and the seller block come from the committed snapshot when
+ * one exists, the same source the PDF renders.
+ */
 @Injectable()
 export class McpInvoiceReadService {
   constructor(

@@ -45,6 +45,23 @@ describe('tenant-member queries', () => {
       });
     });
 
+    it.each([
+      ['%', '\\%'],
+      ['_', '\\_'],
+    ])(
+      'matches %s literally on email, first and last name',
+      (search, escaped) => {
+        const where = buildTenantMemberWhere('tenant-a', { search });
+        expect(where.tenant_id).toBe('tenant-a');
+        const literal = { contains: escaped, mode: 'insensitive' };
+        expect(where.OR).toEqual([
+          { user: { is: { email: literal } } },
+          { user: { is: { firstName: literal } } },
+          { user: { is: { lastName: literal } } },
+        ]);
+      },
+    );
+
     it('drops the active filter when inactive memberships are requested', () => {
       expect(
         buildTenantMemberWhere('tenant-a', { includeInactive: true }),

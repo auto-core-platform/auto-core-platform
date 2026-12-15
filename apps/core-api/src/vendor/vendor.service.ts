@@ -254,7 +254,7 @@ export class VendorService {
   /**
    * The vendor holding the number, compared like the unique index: upper(btrim(account_number)).
    * The database pre-filter is a case-insensitive `contains`, a superset of every stored value whose
-   * trimmed form equals the number (also values with surrounding spaces, and LIKE wildcard overreach).
+   * trimmed form equals the number (also values with surrounding spaces); `%`, `_` and `\\` match literally.
    * The exact comparison happens here, page by page, so no holder is lost to a result cap.
    */
   private async findAccountNumberHolder(
