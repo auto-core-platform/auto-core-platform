@@ -47,8 +47,8 @@ export function withBookingDay(path: string, ids: DemoIds | null): string {
 /** The click path from a SCHEDULED booking order to the check-in, told to the agent when it tries to skip it. */
 const SCHEDULED_INTAKE_STEPS = (plate: string | null) =>
   `Go through the intake instead: navigateTo /workshop/intake, fillField intake-search-input with "${plate ?? 'the booking plate'}", ` +
-  'clickElement intake-first-result-action ("Termin annehmen"). In the dialog: if the address fields are shown, fillField ' +
-  'intake-customer-address_street, intake-customer-address_zip, intake-customer-address_city and clickElement intake-customer-save; ' +
+  'clickElement intake-first-result-action ("Termin annehmen"). In the dialog: fill every intake-customer-… field that is shown (first_name, last_name, company_name, ' +
+  'address_street, address_zip, address_city; online customers often lack them) and clickElement intake-customer-save; ' +
   'fillField intake-odometer (e.g. 48250) and intake-fuel (e.g. 60); clickElement intake-scheduled-take if it is shown; then clickElement intake-create-order. ' +
   'The check-in opens by itself.'
 

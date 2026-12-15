@@ -87,6 +87,9 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
     tourIds: ['intake-search-results', 'intake-today-list'],
     fillIds: [
       'intake-search-input',
+      'intake-customer-first_name',
+      'intake-customer-last_name',
+      'intake-customer-company_name',
       'intake-customer-address_street',
       'intake-customer-address_zip',
       'intake-customer-address_city',
