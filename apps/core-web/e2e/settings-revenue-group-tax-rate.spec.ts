@@ -22,6 +22,9 @@ function collectProblems(page: Page): string[] {
 
 async function openDialog(page: Page, rates: number[], posted: unknown[] = [], beforeOpen?: () => Promise<void>) {
   const groups = [createMockRevenueGroup({ id: 1, name: 'Tippfehler', tax_rate: 205, is_default: false }), createMockRevenueGroup({ id: 2, name: 'Teile', tax_rate: 20, is_default: true }), createMockRevenueGroup({ id: 4, name: 'Halb', tax_rate: 20.5, is_default: false }), createMockRevenueGroup({ id: 5, name: 'Null', tax_rate: 0, is_default: false })]
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/legal-entities']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups/tax-rates'), (route) =>
     route.fulfill(json({ allowed_tax_rates: rates })),
   )
