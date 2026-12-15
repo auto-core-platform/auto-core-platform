@@ -1669,7 +1669,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-    const toast = await expectMountedToast(page, 'mindestens 18712 sein')
+    const toast = await expectMountedToast(page, 'mindestens 18.712 sein')
     await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
     expect(problems).toEqual([])
   })
@@ -1718,8 +1718,13 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
 
-    const toast = await expectMountedToast(page, 'mindestens 18450 sein')
-    await attachToastShots(page, testInfo, toast, 'loaner-return-odometer-minimum-de')
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 18.450 sein')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-odometer-minimum-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     expect(problems).toEqual([])
   })
 
