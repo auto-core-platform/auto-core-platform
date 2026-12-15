@@ -8,11 +8,33 @@ import {
   isAuditFieldAllowed,
   isAuditLabelSuppressed,
 } from './audit-field-policy.js';
+import { AUDITED_MODELS } from '../prisma/prisma-audit.extension.js';
+import {
+  AUDIT_FULL_ROW_ENTITY_TYPES,
+  AUDIT_MASKED_FIELDS,
+} from './audit-field-policy.js';
+import { RESERVATION_AUDIT_ENTITY } from '../vehicle-stock/vehicle-reservation.js';
 import { deriveAuditEntityLabel } from './audit-entity-label.util.js';
 
 const PII_TEXT = 'Gesundheit Max Mustermann +43 660 1234567';
 
+/** The reservation journal is not a table; these are the keys its writer may use, plus two a careless change could add. */
+const VIRTUAL_COLUMNS: Record<string, string[]> = {
+  [RESERVATION_AUDIT_ENTITY]: [
+    'customer_id',
+    'reserved_until',
+    'deposit',
+    'note',
+    'event',
+    'note_changed',
+    'customer_name',
+    'free_text',
+  ],
+};
+
 const scalarFields = (model: string): string[] => {
+  const virtual = VIRTUAL_COLUMNS[model];
+  if (virtual) return virtual;
   const entry = Prisma.dmmf.datamodel.models.find((m) => m.name === model);
   if (!entry) throw new Error(`Unknown model ${model}`);
   return entry.fields.filter((f) => f.kind !== 'object').map((f) => f.name);
@@ -42,8 +64,10 @@ describe('audit field policy (AUT-2667)', () => {
         >;
         expect(Object.keys(result)).toEqual(Object.keys(row));
         for (const [field, value] of Object.entries(result)) {
+          const mask = AUDIT_MASKED_FIELDS[model]?.[field];
           const kept = isAuditFieldAllowed(model, field);
-          expect(value).toBe(kept ? PII_TEXT : AUDIT_OMITTED_MARKER);
+          const expected = mask ? mask(PII_TEXT) : PII_TEXT;
+          expect(value).toBe(kept ? expected : AUDIT_OMITTED_MARKER);
         }
       },
     );
@@ -64,6 +88,7 @@ describe('audit field policy (AUT-2667)', () => {
         ],
         Employee: ['name', 'phonetic_codes', 'mother_language_code'],
         VehicleParty: ['notes'],
+        [RESERVATION_AUDIT_ENTITY]: ['customer_name', 'free_text'],
       };
       for (const [model, fields] of Object.entries(forbidden)) {
         for (const field of fields) {
@@ -94,14 +119,15 @@ describe('audit field policy (AUT-2667)', () => {
     expect(JSON.stringify(result)).not.toMatch(/Chemo|Diagnose|Befund/);
   });
 
-  it('a model with an empty allowlist entry logs only IDs', () => {
-    const tables = { allowlist: { Secret: [] }, denied: {} };
+  it('a model with no entry at all logs only IDs (default-deny)', () => {
     expect(
-      applyAuditFieldPolicy(
-        'Secret',
-        { id: 'a', tenant_id: 't', owner_id: 'o', name: 'X', vat_id: 'ATU1' },
-        tables,
-      ),
+      applyAuditFieldPolicy('SomeNewModel', {
+        id: 'a',
+        tenant_id: 't',
+        owner_id: 'o',
+        name: 'X',
+        vat_id: 'ATU1',
+      }),
     ).toEqual({
       id: 'a',
       tenant_id: 't',
@@ -109,6 +135,70 @@ describe('audit field policy (AUT-2667)', () => {
       name: AUDIT_OMITTED_MARKER,
       vat_id: AUDIT_OMITTED_MARKER,
     });
+    expect(
+      applyAuditFieldPolicyToDiff('SomeNewModel', {
+        name: { before: 'A', after: 'B' },
+      }),
+    ).toEqual({
+      name: { before: AUDIT_OMITTED_MARKER, after: AUDIT_OMITTED_MARKER },
+    });
+    expect(isAuditLabelSuppressed('SomeNewModel')).toBe(true);
+  });
+
+  it('every audited model and the reservation journal has an explicit entry', () => {
+    const explicit = (type: string) =>
+      type in AUDIT_FIELD_ALLOWLIST || AUDIT_FULL_ROW_ENTITY_TYPES.has(type);
+    const missing = [...AUDITED_MODELS, RESERVATION_AUDIT_ENTITY].filter(
+      (type) => !explicit(type),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('the reservation journal keeps only IDs, dates, the deposit and markers', () => {
+    const journal = applyAuditFieldPolicy(RESERVATION_AUDIT_ENTITY, {
+      customer_id: 'cust-1',
+      customer_name: PII_TEXT,
+      reserved_until: '2026-12-12',
+      deposit: '500.00',
+      note: AUDIT_OMITTED_MARKER,
+      free_text: PII_TEXT,
+    });
+    expect(journal).toEqual({
+      customer_id: 'cust-1',
+      customer_name: AUDIT_OMITTED_MARKER,
+      reserved_until: '2026-12-12',
+      deposit: '500.00',
+      note: AUDIT_OMITTED_MARKER,
+      free_text: AUDIT_OMITTED_MARKER,
+    });
+    expect(
+      applyAuditFieldPolicyToDiff(RESERVATION_AUDIT_ENTITY, {
+        event: 'RESERVED',
+        note_changed: true,
+        customer_name: PII_TEXT,
+      }),
+    ).toEqual({
+      event: 'RESERVED',
+      note_changed: true,
+      customer_name: AUDIT_OMITTED_MARKER,
+    });
+  });
+
+  it('Vendor bank values are written masked, never raw', () => {
+    expect(Object.keys(AUDIT_MASKED_FIELDS.Vendor ?? {})).toEqual([
+      'iban',
+      'bic',
+    ]);
+    const row = applyAuditFieldPolicy('Vendor', {
+      iban: 'AT611904300234573201',
+      bic: 'BKAUATWW',
+    });
+    expect(row).toEqual({ iban: 'AT61************3201', bic: 'BKAU****' });
+    expect(
+      applyAuditFieldPolicyToDiff('Vendor', {
+        iban: { before: null, after: 'AT611904300234573201' },
+      }),
+    ).toEqual({ iban: { before: null, after: 'AT61************3201' } });
   });
 
   it('Vehicle keeps its columns except the reservation note', () => {
@@ -129,7 +219,7 @@ describe('audit field policy (AUT-2667)', () => {
     });
   });
 
-  it('models without a policy are unchanged', () => {
+  it('models with an explicit full-row entry are unchanged', () => {
     const row = { id: 'x', name: 'Keep' };
     expect(applyAuditFieldPolicy('Invoice', row)).toBe(row);
   });

@@ -5,8 +5,8 @@ type LabelRecord = Record<string, unknown>;
 const MAX_LABEL_LENGTH = 200;
 
 /**
- * Vendor and Employee are not listed: the audit field policy keeps names out of audit rows (AUT-2667), so their
- * labels are resolved when the log is read.
+ * Vendor and Employee are not listed: the audit field policy keeps names out of audit rows (AUT-2667). Labels for
+ * them are not stored; showing them when the log is read is tracked in AUT-2656.
  */
 /** Model -> columns whose values (space-joined) name a record for people: customer name, document number, plate. */
 const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {

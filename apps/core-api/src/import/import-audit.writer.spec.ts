@@ -25,12 +25,12 @@ describe('ImportAuditWriter field policy (AUT-2667)', () => {
     const { data } = create.mock.calls[0][0];
     expect(data.after).toEqual({
       name: '[OMITTED]',
-      iban: 'AT021100000000000001',
+      iban: 'AT02************0001',
       is_active: false,
       importJobId: 'job-1',
     });
     expect(data.diff.is_active).toEqual({ before: true, after: false });
-    expect(JSON.stringify(data)).not.toMatch(/GmbH/);
+    expect(JSON.stringify(data)).not.toMatch(/GmbH|AT021100000000000001/);
   });
 
   it('leaves models without a policy unchanged', async () => {

@@ -1,0 +1,76 @@
+import request from 'supertest';
+import {
+  createVehicleStockSuite,
+  disposeVehicleStockSuite,
+  vin,
+} from './helpers/vehicle-stock-suite.js';
+
+const NOTE = 'Kunde zahlt bar, Finanzierung läuft';
+const BUYER_NAME = 'Buyer Person';
+
+/** AUT-2667: the reservation journal holds IDs and structured values only; names are resolved when read. */
+describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
+  let suite: Awaited<ReturnType<typeof createVehicleStockSuite>>;
+  let vehicleId: string;
+
+  beforeAll(async () => {
+    suite = await createVehicleStockSuite();
+    const { received } = await suite.createAndReceive({
+      vin: vin('RSA01'),
+      sellerType: 'VENDOR',
+    });
+    vehicleId = received.vehicle_id as string;
+  });
+
+  afterAll(async () => {
+    await disposeVehicleStockSuite(suite);
+  });
+
+  it('journals customer ID, deposit, until-date and note marker, never a name or the note', async () => {
+    await request(suite.app.getHttpServer())
+      .patch(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .send({
+        reserved_for_customer_id: suite.buyerId,
+        reserved_until: '2099-12-31',
+        reservation_deposit: 500,
+        reservation_note: NOTE,
+      })
+      .expect(200);
+
+    const rows = await suite.basePrisma.auditLog.findMany({
+      where: {
+        tenant_id: suite.tenantId,
+        entity_type: 'VehicleReservation',
+        entity_id: vehicleId,
+      },
+    });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].after).toEqual({
+      customer_id: suite.buyerId,
+      reserved_until: '2099-12-31',
+      note: '[OMITTED]',
+      deposit: '500.00',
+    });
+    expect(rows[0].diff).toEqual({ event: 'RESERVED', note_changed: true });
+    expect(JSON.stringify(rows)).not.toMatch(/Buyer|Person|Finanzierung/);
+  });
+
+  it('resolves the customer name from the customer record when the history is read', async () => {
+    const detail = await request(suite.app.getHttpServer())
+      .get(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+
+    expect(detail.body.reservation_history).toEqual([
+      expect.objectContaining({
+        event: 'RESERVED',
+        customer_name: BUYER_NAME,
+        previous_customer_name: null,
+        reserved_until: '2099-12-31',
+        note: null,
+      }),
+    ]);
+  });
+});
