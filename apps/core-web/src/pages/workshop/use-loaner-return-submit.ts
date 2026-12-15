@@ -4,9 +4,10 @@ import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import { useLoanerBookings, useReturnLoanerBooking, type LoanerBooking, type LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import type { LoanerReturnTarget } from './loaner-return-summary'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
+import { loanerLimitIssues } from './loaner-limit-issues'
 import { buildReturnNotice } from './loaner-return-notice'
 import { buildReturnCostPayload, type LoanerReturnCostForm } from './loaner-return-cost'
 
@@ -16,6 +17,10 @@ type Input = {
   costForm: LoanerReturnCostForm | null
   values: { odometer: string; fuel: string; damageNotes: string; damageDrafts: LoanerDamageDraft[] }
   validate: () => boolean
+  /** The server rejected the reading: shown at the odometer field instead of a toast. */
+  onOdometerRejected: (message: string) => void
+  /** The server rejected the amount (above its limit): shown at the amount field instead of a toast. */
+  onAmountRejected: (message: string) => void
   onClose: () => void
   /** New damage was recorded: the caller offers follow-up actions instead of closing. */
   onDamageRecorded: (followUp: LoanerDamageFollowUp) => void
@@ -67,7 +72,7 @@ function showReturnSavedToast(
 }
 
 /** Submit handler of the return dialog: validates, saves and reports the outcome. */
-export function useLoanerReturnSubmit({ booking, preview, costForm, values, validate, onClose, onDamageRecorded }: Input) {
+export function useLoanerReturnSubmit({ booking, preview, costForm, values, validate, onOdometerRejected, onAmountRejected, onClose, onDamageRecorded }: Input) {
   const { t } = useTranslation('workshop')
   const returnLoaner = useReturnLoanerBooking()
   const { data: bookingsData } = useLoanerBookings(undefined, { enabled: booking !== null })
@@ -84,7 +89,11 @@ export function useLoanerReturnSubmit({ booking, preview, costForm, values, vali
       if (result?.newDamageCount) onDamageRecorded(buildFollowUp(result, values, (zone) => t(`loaner.damage.zone.${zone}`)))
       else onClose()
     } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.returnFailed')))
+      const limits = loanerLimitIssues(error)
+      const message = getErrorMessage(error, t('loaner.toast.returnFailed'))
+      if (limits.odometerIn || getErrorCode(error) === 'LOANER_ODOMETER_IN_INVALID') onOdometerRejected(message)
+      else if (limits.feeCents) onAmountRejected(message)
+      else toast.error(message)
     }
   }
 

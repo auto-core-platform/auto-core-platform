@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { TASK_ALREADY_COMPLETED } from './mechanic-error-codes.js';
 import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 
 export type MechanicAssignedTask = {
@@ -67,15 +68,12 @@ export function assertTaskAtMemberSite<
  * Asserts that a task is not in DONE status. Throws UnprocessableEntityException
  * when already completed.
  */
-export function assertTaskNotDone(
-  taskId: string,
-  status: WorkshopTaskStatus,
-  customMessage?: string,
-): void {
+export function assertTaskNotDone(status: WorkshopTaskStatus): void {
   if (status === WorkshopTaskStatus.DONE) {
-    throw new UnprocessableEntityException(
-      customMessage ?? `Task ${taskId} is already completed.`,
-    );
+    throw new UnprocessableEntityException({
+      code: TASK_ALREADY_COMPLETED,
+      message: 'The task is already completed.',
+    });
   }
 }
 
@@ -89,8 +87,7 @@ export function assertTaskAccessibleAndNotDone<
   taskId: string,
   mechanicId: string,
   memberSiteIds: readonly string[],
-  customNotDoneMessage?: string,
 ): asserts task is T & { workshop_order: { site_id: string } } {
   assertTaskAccessible(task, taskId, mechanicId, memberSiteIds);
-  assertTaskNotDone(taskId, task.status, customNotDoneMessage);
+  assertTaskNotDone(task.status);
 }

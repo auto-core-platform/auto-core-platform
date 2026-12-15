@@ -323,7 +323,6 @@ export class MechanicFindingService {
       taskId,
       mechanicId,
       await this.siteAccess.memberSiteIds(),
-      `Cannot submit findings for completed task ${taskId}.`,
     );
 
     assertOrderEditable(task.workshop_order);
