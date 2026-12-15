@@ -95,6 +95,42 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
     expect(errors).toEqual([])
   })
 
+  test('WHEN the list is sorted by plate and the new plate sorts last THEN the real row is on top, clickable, and the toast offers Öffnen (AUT-2358, de, 375)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const rows: Vehicle[] = [createMockVehicleListItem({ id: 'veh-old', make: 'Audi', model: 'A4', plate: 'W-1' })]
+    const created = createMockVehicleListItem({ id: 'veh-zz', make: 'Zastava', model: 'Test', year: 2020, plate: 'ZZ-999UIA' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await mockCursorList(page, { path: '/api/vehicles', rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-zz'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(created) }),
+    )
+
+    await new AutoCorePage(page, '').navigate('/vehicles?sortField=plate&sortDirection=asc')
+    await page.getByRole('button', { name: DE_VEHICLES.list.addVehicle, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.make }).fill('Zastava')
+    await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.model }).fill('Test')
+    await dialog.getByRole('spinbutton', { name: DE_VEHICLES.dialog.year }).fill('2020')
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+
+    const row = page.locator('[data-table-row="true"]', { hasText: 'Zastava Test' })
+    await expect(row).toBeVisible({ timeout: 1000 })
+    await expect(row).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(page.locator('[data-table-row="true"]').first()).toContainText('Zastava Test')
+    const toast = page.locator('[data-sonner-toast]', { hasText: DE_VEHICLES.dialog.created })
+    await expect(toast.getByRole('button', { name: DE_COMMON.actions.open })).toBeVisible()
+    await testInfo.attach('aut-2358-vehicle-sorted-plate-pinned-row-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await row.click()
+    await expectListPeekForRecord(page, 'veh-zz', /Zastava Test/)
+    expect(errors).toEqual([])
+  })
+
   /** AUT-1751: the toast after "Fahrzeug anlegen" offers the next step on the new record. */
   async function mockCreateFlow(
     page: Page,
