@@ -20,6 +20,11 @@ import {
   loadLaborResolveContext,
   resolveLaborValues,
 } from './labor-resolve.helpers.js';
+import {
+  awToHours,
+  loadTenantAwMinutes,
+  resolveAwMinutes,
+} from './labor-aw-hours.js';
 import { rethrowAsConflict } from './labor-shared.helpers.js';
 
 const SEARCH_LIMIT = 20;
@@ -119,12 +124,15 @@ export class LaborService {
       }),
     ]);
 
+    const awMinutes = await loadTenantAwMinutes(this.prisma, tenantId);
+
     return {
       data: laborOperations.map((operation) => ({
         id: operation.id,
         code: operation.code,
         description: operation.description,
         standardAw: Number(operation.standard_aw),
+        standardHours: awToHours(operation.standard_aw, awMinutes).toNumber(),
         hourlyRate: Number(operation.hourly_rate),
         categoryName: operation.category?.name ?? null,
       })),
@@ -295,7 +303,17 @@ export class LaborService {
       ? ((await loadFitmentsByOperation(this.prisma, tenantId, [id])).get(id) ??
         [])
       : [];
-    return resolveLaborValues(operation, fitments, context);
+    const resolved = resolveLaborValues(operation, fitments, context);
+    const awMinutes = await resolveAwMinutes(
+      this.prisma,
+      tenantId,
+      vehicleId,
+      await loadTenantAwMinutes(this.prisma, tenantId),
+    );
+    return {
+      ...resolved,
+      standardHours: awToHours(resolved.standardAw, awMinutes).toNumber(),
+    };
   }
 
   async create(dto: CreateLaborOperationDto) {

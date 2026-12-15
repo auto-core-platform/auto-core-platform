@@ -20,6 +20,7 @@ const bookedLeave = {
   startOn: '2026-08-03',
   endOn: '2026-08-04',
   status: 'BOOKED' as const,
+  leaveType: 'VACATION' as const,
   minutesCharged: 1030,
   note: null,
   createdAt: '2026-08-01T00:00:00.000Z',
@@ -71,21 +72,47 @@ describe('TeamLeaveMonthGrid', () => {
     )
 
     // One continuous bar: a single label on the first day, colour only on the following days.
-    expect(screen.getAllByText('Gebucht')).toHaveLength(1)
+    expect(screen.getAllByText('Urlaub')).toHaveLength(1)
     expect(screen.getByTestId('leave-bar-label-employee-1-2026-08-03')).toHaveStyle({ width: '200%' })
     expect(screen.getByTestId('leave-cell-employee-1-2026-08-04')).toHaveTextContent('')
     const bookedCell = screen.getByTestId('leave-cell-employee-1-2026-08-03')
-    expect(bookedCell).toHaveTextContent('Gebucht')
+    expect(bookedCell).toHaveTextContent('Urlaub')
     expect(bookedCell).toHaveAccessibleName(
       deHr.leave.grid.cellAria
         .replace('{{name}}', 'Ada Lovelace')
         .replace('{{date}}', 'Montag, 3. August 2026')
-        .replace('{{status}}', 'Gebucht'),
+        .replace('{{status}}', 'Urlaub'),
     )
 
     fireEvent.click(screen.getByTestId('leave-cell-employee-2-2026-08-05'))
 
     expect(onEmptyCellClick).toHaveBeenCalledWith('employee-2', '2026-08-05')
+  })
+
+  it.each([
+    ['SICK', 'Krank', 'Krankenstand', 'text-destructive'],
+    ['TIME_OFF_IN_LIEU', 'ZA', 'Zeitausgleich', 'text-info'],
+    ['SPECIAL', 'Sond.', 'Sonderurlaub', 'text-warning'],
+    ['VOCATIONAL_SCHOOL', 'BS', 'Berufsschule', 'text-info'],
+    ['OTHER', 'Sonst.', 'Sonstiges', 'text-muted-foreground'],
+    ['ABSENT', 'Abw.', 'Abwesend', 'text-muted-foreground'],
+  ] as const)('AUT-1433: colours a %s booking, short label %s, full name %s in the aria label', (leaveType, shortLabel, label, tone) => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-08'
+        today='2026-08-03'
+        employees={employees}
+        leaveRequests={[{ ...bookedLeave, leaveType }]}
+        canBook
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    const cell = screen.getByTestId('leave-cell-employee-1-2026-08-03')
+    expect(cell).toHaveTextContent(shortLabel)
+    expect(cell.className).toContain(tone)
+    expect(cell).toHaveAccessibleName(expect.stringContaining(label))
   })
 
   it('shows a single-day booking as colour only and clips a booking running past month end to the visible days', () => {
@@ -185,7 +212,7 @@ describe('TeamLeaveMonthGrid', () => {
 
       expect(screen.queryByTestId('team-leave-month-grid')).toBeNull()
       expect(screen.getByTestId('team-leave-week-range')).toHaveTextContent('Woche 21.–27.')
-      expect(screen.getByTestId('leave-cell-employee-1-2026-12-21')).toHaveTextContent('Gebucht')
+      expect(screen.getByTestId('leave-cell-employee-1-2026-12-21')).toHaveTextContent('Urlaub')
       expect(screen.getByTestId('leave-cell-employee-1-2026-12-27')).toBeInTheDocument()
       expect(screen.queryByTestId('leave-cell-employee-1-2026-12-28')).toBeNull()
     })
@@ -203,7 +230,7 @@ describe('TeamLeaveMonthGrid', () => {
       const onEmptyCellClick = vi.fn()
       renderWeek('2026-12-08', { leaveRequests: [], canBook: false, onEmptyCellClick })
 
-      expect(screen.queryByText('Gebucht')).toBeNull()
+      expect(screen.queryByText('Urlaub')).toBeNull()
       fireEvent.click(screen.getByTestId('leave-cell-employee-1-2026-12-08'))
       expect(onEmptyCellClick).not.toHaveBeenCalled()
     })

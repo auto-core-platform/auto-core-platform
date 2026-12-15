@@ -4,6 +4,7 @@ import { type LeavePreview, useLeavePreview } from '@/api/hr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { formatNumber } from '@/lib/format/display'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
+import { deductsLeave, type LeaveTypeValue } from './leave-type'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -24,11 +25,12 @@ export type LeaveBookingPreviewState = {
 }
 
 export function useLeaveBookingPreview(
-  form: { employeeId: string; startOn: string; endOn: string },
+  form: { employeeId: string; startOn: string; endOn: string; leaveType?: LeaveTypeValue },
   options: { isManager: boolean; active: boolean },
 ): LeaveBookingPreviewState {
   const { startOn, endOn } = form
-  const enabled = options.active && isPreviewableRange(startOn, endOn)
+  // Only vacation is charged against the balance, so only it has something to preview.
+  const enabled = options.active && deductsLeave(form.leaveType ?? 'VACATION') && isPreviewableRange(startOn, endOn)
   const query = useLeavePreview({ employeeId: options.isManager ? form.employeeId : undefined, startOn, endOn }, enabled)
   const preview = enabled ? query.data : undefined
   return { preview, isError: enabled && query.isError, blocked: preview ? !preview.bookable : false }

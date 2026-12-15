@@ -50,6 +50,7 @@ describe('HrLeaveService approval (AUT-1425)', () => {
     start_on: new Date('2099-12-09T00:00:00.000Z'),
     end_on: new Date('2099-12-11T00:00:00.000Z'),
     status,
+    leave_type: 'VACATION' as const,
     minutes_charged: 1440,
     note: null,
     cancel_reason: null,

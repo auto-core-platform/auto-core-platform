@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { type LeaveRequest, useCancelLeave, useHrMe, useMyLeave } from '@/api/hr'
-import { leaveCancelDescription } from '@/features/actions/hr-actions'
+import { leaveCancelDescription, leaveCancelTitle } from '@/features/actions/hr-actions'
 import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -83,7 +83,7 @@ function CancelDialog({
     <AlertDialog open={booking !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('leave.cancelConfirmTitle')}</AlertDialogTitle>
+          <AlertDialogTitle>{leaveCancelTitle(t, booking ?? {})}</AlertDialogTitle>
           <AlertDialogDescription>
             {booking
               ? leaveCancelDescription(t, {
@@ -92,6 +92,7 @@ function CancelDialog({
                   endOn: booking.endOn,
                   minutesCharged: booking.minutesCharged,
                   avgMinutesPerWorkday,
+                  leaveType: booking.leaveType,
                 })
               : null}
           </AlertDialogDescription>

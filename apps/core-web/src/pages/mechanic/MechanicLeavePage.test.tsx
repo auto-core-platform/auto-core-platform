@@ -37,8 +37,8 @@ function tenantDay(offsetDays: number): string {
   return formatLocalDateInZone(date, TIMEZONE)
 }
 
-function booking(id: string, startOn: string, status: 'BOOKED' | 'CANCELLED' = 'BOOKED') {
-  return { id, employeeId: 'emp-1', startOn, endOn: startOn, status, minutesCharged: 480, note: null }
+function booking(id: string, startOn: string, status: 'BOOKED' | 'CANCELLED' = 'BOOKED', leaveType = 'VACATION') {
+  return { id, employeeId: 'emp-1', startOn, endOn: startOn, status, leaveType, minutesCharged: 480, note: null }
 }
 
 function query<T>(data: T | undefined, overrides: Record<string, unknown> = {}) {
@@ -113,6 +113,16 @@ describe('MechanicLeavePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stornieren' }))
     await waitFor(() => expect(apiMocks.cancel).toHaveBeenCalledWith({ id: 'future' }, expect.any(Object)))
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
+  })
+
+  it('AUT-1433: cancelling a manager-booked Krankenstand names the type and promises no credit', async () => {
+    mockLeaveByYear({ current: [booking('sick', tenantDay(5), 'BOOKED', 'SICK')], next: [] })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Stornieren' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Abwesenheit stornieren')
+    expect(dialog).toHaveTextContent(/Krankenstand von Lukas Hofer, .+–.+ stornieren\?/)
+    expect(dialog.textContent).not.toContain('gutgeschrieben')
   })
 
   it('lists and cancels leave booked for next year', async () => {

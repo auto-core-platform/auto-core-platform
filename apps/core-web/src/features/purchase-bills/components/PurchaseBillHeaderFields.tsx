@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -9,6 +19,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
 import type { PurchaseBillFormErrorKey } from '../hooks/usePurchaseBillForm'
+import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
 import { isDueBeforeInvoiceDate } from '../bill-utils'
 import { SkontoText } from './SkontoText'
 
@@ -24,7 +35,13 @@ function FieldError({ id, messageKey }: { id: string; messageKey?: PurchaseBillF
 
 const REQUIRED_LABEL = "after:ml-1 after:text-destructive after:content-['*']"
 
-function PurchaseBillVendorField({ form }: { form: PurchaseBillFormModel }) {
+function PurchaseBillVendorField({
+  form,
+  onChange,
+}: {
+  form: PurchaseBillFormModel
+  onChange: (vendorId: string) => void
+}) {
   const { t } = useTranslation('finance')
   return (
     <div className="space-y-2 max-w-md">
@@ -33,7 +50,7 @@ function PurchaseBillVendorField({ form }: { form: PurchaseBillFormModel }) {
       </Label>
       <VendorCombobox
         value={form.vendorId}
-        onChange={form.handleVendorChange}
+        onChange={onChange}
         triggerProps={{
           id: 'vendor-combobox',
           'aria-required': true,
@@ -53,6 +70,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
     void ensureNamespaceLoaded('finance')
   }, [])
 
+  const vendorChange = useVendorChangeConfirm(form.vendorId, form.lines.length, form.applyVendorChange)
   const dueBeforeInvoice = isDueBeforeInvoiceDate(form.invoiceDate, form.dueDate)
   const [checkedNumber, setCheckedNumber] = useState('')
   const duplicate = useDuplicateBillNumber(
@@ -63,7 +81,21 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
 
   return (
     <>
-      <PurchaseBillVendorField form={form} />
+      <PurchaseBillVendorField form={form} onChange={vendorChange.handleVendorChange} />
+      <AlertDialog open={Boolean(vendorChange.pendingVendorId)} onOpenChange={(open) => !open && vendorChange.cancelVendorChange()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('purchaseBills.form.changeVendorTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('purchaseBills.form.changeVendorConfirm')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="max-md:min-h-11">{t('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction className="max-md:min-h-11" onClick={vendorChange.confirmVendorChange}>
+              {t('purchaseBills.form.changeVendorAction')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="space-y-2">
           <Label htmlFor="vendorInvoiceNumber" className={REQUIRED_LABEL}>

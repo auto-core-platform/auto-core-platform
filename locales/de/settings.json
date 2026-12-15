@@ -957,7 +957,7 @@
       "defaultLaborCategory": "Standard-Arbeitskategorie",
       "selectLaborCategory": "Arbeitskategorie wählen",
       "awMinutes": "AW-Minuten",
-      "awMinutesHint": "Minuten je Arbeitswert (AW) für Katalog-Arbeitspositionen ohne Stundenangabe. Gilt für Marken ohne eigenen Wert je OEM-Konzern.",
+      "awMinutesHint": "Minuten je Arbeitswert (AW) für interne und Katalog-Arbeitspositionen (Katalog nur ohne Stundenangabe). Gilt für Marken ohne eigenen Wert je OEM-Konzern.",
       "notConfigured": "Nicht konfiguriert",
       "badges": {
         "identity": "Identitäts-Zugangsdaten konfiguriert",

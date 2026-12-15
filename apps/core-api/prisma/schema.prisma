@@ -4992,6 +4992,15 @@ model EmployeeLeaveBalance {
   @@map("employee_leave_balances")
 }
 
+enum LeaveType {
+  VACATION
+  TIME_OFF_IN_LIEU
+  SICK
+  SPECIAL
+  VOCATIONAL_SCHOOL
+  OTHER
+}
+
 model LeaveRequest {
   id                 String             @id @default(uuid())
   tenant_id          String
@@ -5001,6 +5010,8 @@ model LeaveRequest {
   start_on           DateTime           @db.Date
   end_on             DateTime           @db.Date
   status             LeaveRequestStatus @default(BOOKED)
+  leave_type         LeaveType          @default(VACATION)
+  /// Working minutes the absence covers. Only VACATION is deducted from the leave balance.
   minutes_charged    Int
   note               String?
   cancel_reason      String?

@@ -63,6 +63,9 @@ export type VehicleSaleActionRecord = {
   isFinalizing: boolean
   isDownloading: boolean
   isSaving: boolean
+  /** False without `vehicle_stock.read`: back then leads to the invoice or the previous page. */
+  canOpenStock?: boolean
+  invoiceId?: string
   /** Pre-built summary lines for the finalize confirmation. */
   confirmSummary?: string
 }
@@ -315,7 +318,12 @@ export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
   return { back, receive }
 }
 
-export function vehicleSaleBackLabel(t: TFunction<'vehicleStock'>, vehicleId: string): string {
+export function vehicleSaleBackLabel(
+  t: TFunction<'vehicleStock'>,
+  vehicleId: string,
+  withoutStock?: { invoiceId?: string },
+): string {
+  if (withoutStock) return withoutStock.invoiceId ? t('sale.backToInvoiceAria') : t('sale.backGenericAria')
   return vehicleId ? t('sale.backToVehicleAria') : t('sale.backAria')
 }
 
@@ -324,11 +332,18 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     id: ENTITY_ACTION_IDS.vehicleSaleBack,
     kind: 'navigate',
     label: t('sale.backAria'),
-    labelFor: (record) => vehicleSaleBackLabel(t, record.vehicleId),
+    labelFor: (record) =>
+      vehicleSaleBackLabel(t, record.vehicleId, record.canOpenStock === false ? { invoiceId: record.invoiceId } : undefined),
     icon: ArrowLeft,
-    isAllowed: canOpenVehicleStock,
+    isAllowed: (access) => canOpenVehicleStock(access) || can(access, 'vehicle_sale.read'),
     isEnabled: () => true,
     run: (record, { navigate }) => {
+      if (record.canOpenStock === false) {
+        if (record.invoiceId) navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', record.invoiceId))
+        else if (window.history.state?.idx > 0) navigate(-1)
+        else navigate('/')
+        return
+      }
       navigate(record.vehicleId ? `/vehicle-stock/${record.vehicleId}` : APP_ROUTE_PATHS.vehicleStock)
     },
   }

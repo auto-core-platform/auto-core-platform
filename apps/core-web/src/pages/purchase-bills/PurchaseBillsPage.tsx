@@ -1,11 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useDeletePurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import {
     PURCHASE_INVOICE_STATUS_FILTERS,
@@ -18,7 +17,6 @@ import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
-import { toast } from 'sonner'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -27,9 +25,12 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { resolveListSearch } from '@/api/data-table-query'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import {
+    PurchaseBillDeleteDialog,
+    type PurchaseBillDeleteTarget,
+} from '@/features/purchase-bills/components/PurchaseBillDeleteDialog'
 import { usePurchaseInvoiceSummary } from '@/api/purchase-invoice-summary'
 import { activeSummaryTile, PurchaseBillSummaryBar, type PurchaseBillSummaryKey } from './PurchaseBillSummaryBar'
 import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
@@ -72,18 +73,8 @@ export default function PurchaseBillsPage() {
             ),
         )
     }
-    const deleteMutation = useDeletePurchaseInvoice()
     const data = list.bills
-
-    const handleDelete = async (id: string) => {
-        if (!confirm(t('purchaseBills.list.deleteConfirm'))) return
-        try {
-            await deleteMutation.mutateAsync(id)
-            toast.success(t('purchaseBills.list.deleted'))
-        } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('purchaseBills.list.deleteFailed')))
-        }
-    }
+    const [deleteTarget, setDeleteTarget] = useState<PurchaseBillDeleteTarget | null>(null)
 
     const columns: ColumnDef<PurchaseInvoice>[] = useMemo(() => [
         {
@@ -243,7 +234,12 @@ export default function PurchaseBillsPage() {
                       ? [
                           {
                             label: t('actions.delete'),
-                            onClick: () => void handleDelete(row.id),
+                            onClick: () => setDeleteTarget({
+                              id: row.id,
+                              number: row.vendor_invoice_number,
+                              vendorName: row.vendor?.name,
+                              amount: parseFloat(row.total_amount),
+                            }),
                             destructive: true,
                           },
                         ]
@@ -251,6 +247,7 @@ export default function PurchaseBillsPage() {
                 }}
                 {...tableState}
             />
+            <PurchaseBillDeleteDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} />
         </>
     )
 }
