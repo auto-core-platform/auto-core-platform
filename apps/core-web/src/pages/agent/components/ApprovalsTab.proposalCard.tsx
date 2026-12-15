@@ -35,6 +35,7 @@ import {
   useFormatMoneyWithTaxBasis,
   useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
+import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
 
@@ -572,7 +573,7 @@ function ProposalDetailsPanel({
           </ul>
         </div>
       ) : null}
-      {proposal.preview_json ? (
+      {proposal.preview_json && !isMechanicFindingAction(proposal.action_type) ? (
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
             {t('approvals.previewDiff')}:
@@ -710,6 +711,8 @@ export function ProposalCard({
       )}
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
+
+      {isMechanicFindingAction(proposal.action_type) && <MechanicFindingEvidence proposal={proposal} />}
 
       {isWorkshopOrderLine && !compactLine && (
         <ProposedLinesTable proposal={proposal} payload={payload} />

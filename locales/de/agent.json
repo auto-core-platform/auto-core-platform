@@ -142,6 +142,12 @@
       "noResultsDesc": "Suche oder Filter anpassen.",
       "rejectionReason": "Ablehnungsgrund",
       "statusFailed": "Fehlgeschlagen"
+    },
+    "finding": {
+      "photoAlt": "Befund-Foto {{index}}",
+      "photoTitle": "Befund-Foto",
+      "photosLoading": "Fotos werden geladen …",
+      "photosUnavailable": "{{count}} Foto(s) nicht abrufbar"
     }
   },
   "rejectDialog": {
