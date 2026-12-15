@@ -207,10 +207,10 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
   })
 
   const serverRefusals = [
-    { status: 415, code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED', text: 'Nur PDF, JPG oder PNG.', shot: 'document-server-type-unsupported-de-1280' },
-    { status: 413, code: 'PURCHASE_DOCUMENT_TOO_LARGE', text: 'Datei ist größer als 10 MB.', shot: 'document-server-too-large-de-1280' },
-    { status: 409, code: 'PURCHASE_DOCUMENT_LOCKED', text: 'Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.', shot: 'document-server-locked-de-1280' },
-    { status: 400, code: 'PURCHASE_DOCUMENT_REQUIRED', text: 'Bitte eine Datei wählen.', shot: 'document-server-required-de-1280' },
+    { status: 415, code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED', text: 'Nur PDF, JPG oder PNG.', slug: 'type-unsupported' },
+    { status: 413, code: 'PURCHASE_DOCUMENT_TOO_LARGE', text: 'Datei ist größer als 10 MB.', slug: 'too-large' },
+    { status: 409, code: 'PURCHASE_DOCUMENT_LOCKED', text: 'Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.', slug: 'locked' },
+    { status: 400, code: 'PURCHASE_DOCUMENT_REQUIRED', text: 'Bitte eine Datei wählen.', slug: 'required' },
   ]
   for (const refusal of serverRefusals) {
     test(`1280px DE: API ${refusal.status} ${refusal.code} shows its reason on the card`, async ({ page }, testInfo) => {
@@ -226,7 +226,7 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
       await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'fake.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
       await expect(panel(page).getByRole('alert')).toHaveText(refusal.text)
       await toastsGone(page)
-      await shot(page, testInfo, refusal.shot)
+      await testInfo.attach(`document-server-${refusal.slug}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
       expect(errors.failedResponses).toEqual([])
     })
