@@ -34,8 +34,8 @@ for (const width of [375, 1280] as const) {
         await expect(page.getByText(deSettings.revenueGroups.table.invalidRate)).toBeVisible()
         await expect(page.getByText('205 %')).toBeVisible()
         await expect(page.getByText('20,5 %')).toBeVisible()
-        await expect(page.getByText('20 %', { exact: true })).toBeVisible()
-        await expect(page.getByText('0 %', { exact: true })).toBeVisible()
+        await expect(page.getByText(/^(Steuersatz: )?20 %$/)).toBeVisible()
+        await expect(page.getByText(/^(Steuersatz: )?0 %$/)).toBeVisible()
         await testInfo.attach(`revenue-group-rates-de-format-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
 
