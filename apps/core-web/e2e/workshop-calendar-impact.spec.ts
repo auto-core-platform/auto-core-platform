@@ -200,6 +200,9 @@ test.describe('AUT-2137: calendar changes check booked appointments', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
       route.fulfill(json({ mechanics: [], bays: planner.bays })),
     )
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+    }
     await page.addInitScript(() => {
       window.localStorage.setItem('workshop-planner-view', 'day')
       window.localStorage.setItem('acp:sidebar-collapsed', 'true')
