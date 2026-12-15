@@ -379,7 +379,7 @@ function WorkshopPlannerBoard({
     <PlannerBoardProviders
       pendingMoves={pendingMoves}
       extendBooking={extendBooking}
-      awayOrderIds={away.affectedIds}
+      awayOrderIds={away.affectedDayKeys}
     >
       <PlannerMechanicContext.Provider
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
