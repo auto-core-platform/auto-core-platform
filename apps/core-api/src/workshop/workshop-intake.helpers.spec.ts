@@ -1005,7 +1005,10 @@ describe('workshop-intake.helpers', () => {
       );
       expect(id).toBe('c-email');
       expect(prisma.customer.findFirst).toHaveBeenCalledWith({
-        where: { tenant_id: 'tenant-1', email: 'max@example.at' },
+        where: {
+          tenant_id: 'tenant-1',
+          email: { equals: 'max@example.at', mode: 'insensitive' },
+        },
       });
     });
 

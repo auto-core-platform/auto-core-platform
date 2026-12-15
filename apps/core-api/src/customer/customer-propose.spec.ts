@@ -11,6 +11,10 @@ import {
   maskCustomerProposalPayload,
 } from './customer-propose.js';
 import { normalizePhone } from './customer-phone.util.js';
+import {
+  toCustomerCreateData,
+  toCustomerUpdateData,
+} from './customer-propose.fields.js';
 
 const TENANT_ID = 'tenant-1';
 const CUSTOMER_ID = '00000000-0000-4000-8000-000000000040';
@@ -302,6 +306,52 @@ describe('customer proposals (AUT-613)', () => {
           after_masked: 'n***@example.at',
         },
       ]);
+    });
+  });
+
+  describe('email case (AUT-2370)', () => {
+    it('lower-cases the email of a create proposal and of the written data', async () => {
+      const harness = createHarness();
+      const proposal = await enrichCustomerCreateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        { ...CREATE_INPUT, email: ' MAX@Example.at ' },
+      );
+      expect(proposal.fields.email).toBe('max@example.at');
+      expect(
+        toCustomerCreateData(
+          { ...proposal.fields, email: 'MAX@Example.at' },
+          TENANT_ID,
+        ).email,
+      ).toBe('max@example.at');
+    });
+
+    it('lower-cases the email of an update proposal', async () => {
+      const harness = createHarness([customerRow()]);
+      const proposal = await enrichCustomerUpdateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        {
+          customer_id: CUSTOMER_ID,
+          changes: { email: 'NEU@Example.at' },
+          reason: 'Neue E-Mail-Adresse',
+          idempotency_key: 'aut2370-update-1',
+        },
+      );
+      expect(proposal.changes.email).toBe('neu@example.at');
+    });
+
+    it('keeps contact_email_ok when only the case of the email differs', () => {
+      const data = toCustomerUpdateData(customerRow() as never, {
+        email: 'MAX@Example.at',
+      });
+      expect(data.email).toBe('max@example.at');
+      expect(data).not.toHaveProperty('contact_email_ok');
+    });
+
+    it('withdraws contact_email_ok when the address really changes', () => {
+      const data = toCustomerUpdateData(customerRow() as never, {
+        email: 'NEU@Example.at',
+      });
+      expect(data.contact_email_ok).toBe(false);
     });
   });
 
