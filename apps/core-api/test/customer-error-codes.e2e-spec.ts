@@ -10,6 +10,8 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  runWithTenantContext,
+  seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -38,7 +40,24 @@ describe('Customer 403/404 error codes (e2e)', () => {
     const tenant = await createTestTenant(basePrisma, 'aut2478');
     tenantId = tenant.tenantId;
     adminToken = createTestAuthToken(auth, tenant);
-    techToken = createTestAuthToken(auth, tenant, { role: 'TECH' });
+    const techUser = await basePrisma.user.create({
+      data: {
+        firebaseUid: `tech-aut2478-${tenantId}`,
+        email: `tech-aut2478-${tenantId}@example.com`,
+      },
+    });
+    await runWithTenantContext(tenantId, async () => {
+      await seedTestTenantMember(basePrisma, {
+        tenantId,
+        userId: techUser.id,
+        role: 'TECH',
+      });
+    });
+    techToken = createTestAuthToken(auth, tenant, {
+      sub: techUser.firebaseUid!,
+      email: techUser.email,
+      role: 'TECH',
+    });
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
   });
 
