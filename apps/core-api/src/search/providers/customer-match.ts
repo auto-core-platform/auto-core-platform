@@ -1,7 +1,20 @@
 import type { Prisma } from '@prisma/client';
+import { escapeLike } from '../../common/utils/like-escape.util.js';
 import { normalizePhone } from '../../customer/customer-phone.util.js';
+import { foldSearchText } from '../phonetic.js';
 import { tierFilter, type MatchTier } from '../search-ranking.js';
 import type { ParsedSearchQuery } from '../search.types.js';
+
+/** Folded name (ß/ss, umlaut, accent) as an additional contains-tier match; indexed by `customers_search_key_trgm_idx`. */
+function foldedNameWhere(
+  tier: MatchTier,
+  term: string,
+): Prisma.CustomerWhereInput[] {
+  const folded = foldSearchText(term);
+  return tier === 'contains' && folded
+    ? [{ search_key: { contains: escapeLike(folded) } }]
+    : [];
+}
 
 /** Every term must hit first name, last name or company name, so "max mustermann" works in either order. */
 export function customerNameWhere(
@@ -14,6 +27,7 @@ export function customerNameWhere(
         { first_name: tierFilter(tier, term) },
         { last_name: tierFilter(tier, term) },
         { company_name: tierFilter(tier, term) },
+        ...foldedNameWhere(tier, term),
       ],
     })),
   };

@@ -56,6 +56,7 @@ describe('PurchaseController', () => {
       payment_term_days: null,
       skonto_days: null,
       skonto_percent: null,
+      phonetic_codes: [],
       phone: null,
       contacts: [],
       is_active: true,

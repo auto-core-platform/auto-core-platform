@@ -152,4 +152,52 @@ describe('fuzzy-match', () => {
     });
     expect(fetchCandidates).not.toHaveBeenCalled();
   });
+
+  it('appends phonetic hits behind exact and trigram hits without duplicates (AUT-1250)', async () => {
+    const fetchPhonetic = jest
+      .fn()
+      .mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'p' }]);
+    const result = await appendFuzzyMatches({
+      limit: 5,
+      exact: [{ row: { id: 'a' }, score: TIER_SCORE.contains }],
+      anchors: [['mus']],
+      fetchCandidates: () => Promise.resolve([{ id: 'b' }]),
+      similarity: () => 0.9,
+      phoneticCodes: ['67'],
+      fetchPhonetic,
+    });
+    expect(result.map(({ row }) => row.id)).toEqual(['a', 'b', 'p']);
+    expect(result[2]).toMatchObject({ fuzzy: true });
+    expect(result[2].score).toBeLessThan(result[1].score);
+    expect(fetchPhonetic).toHaveBeenCalledWith(['67'], expect.any(Number));
+  });
+
+  it('runs the phonetic lookup without trigram anchors and skips it with enough exact hits', async () => {
+    const fetchPhonetic = jest.fn().mockResolvedValue([{ id: 'p' }]);
+    const found = await appendFuzzyMatches({
+      limit: 5,
+      exact: [],
+      anchors: [],
+      fetchCandidates: jest.fn(),
+      similarity: () => 1,
+      phoneticCodes: ['67'],
+      fetchPhonetic,
+    });
+    expect(found.map(({ row }) => row.id)).toEqual(['p']);
+    fetchPhonetic.mockClear();
+    const full = await appendFuzzyMatches({
+      limit: 5,
+      exact: ['a', 'b', 'c'].map((id) => ({
+        row: { id },
+        score: TIER_SCORE.contains,
+      })),
+      anchors: [],
+      fetchCandidates: jest.fn(),
+      similarity: () => 1,
+      phoneticCodes: ['67'],
+      fetchPhonetic,
+    });
+    expect(full).toHaveLength(3);
+    expect(fetchPhonetic).not.toHaveBeenCalled();
+  });
 });
