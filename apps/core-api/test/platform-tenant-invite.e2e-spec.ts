@@ -265,6 +265,7 @@ describe('invites with the ui-audit in-memory Firebase stub (AUT-2385)', () => {
           platformRole: 'SUPER_ADMIN',
         }),
       listed: (body: unknown) => body as { email: string }[],
+      role: TenantMemberRole.ADMIN,
       expectedStatus: undefined,
     },
     {
@@ -273,17 +274,18 @@ describe('invites with the ui-audit in-memory Firebase stub (AUT-2385)', () => {
       listPath: () => '/api/tenant-members',
       token: () => createTestAuthToken(authService, target),
       listed: (body: unknown) => (body as { data: { email: string }[] }).data,
+      role: TenantMemberRole.SALES,
       expectedStatus: 'INVITED',
     },
   ])(
     'returns 201 for a $name invite without credentials and lists the new member',
-    async ({ invitePath, listPath, token, listed, expectedStatus }) => {
+    async ({ invitePath, listPath, token, listed, role, expectedStatus }) => {
       const email = `stub-invite-${Date.now()}@example.com`;
 
       const response = await request(app.getHttpServer())
         .post(invitePath())
         .set('Authorization', `Bearer ${token()}`)
-        .send({ email, role: TenantMemberRole.SALES })
+        .send({ email, role })
         .expect(201);
       invitedUserIds.push(response.body.userId as string);
 
