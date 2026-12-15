@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, CheckCheck, ClipboardCheck, Download, Play, Plus, Printer, RotateCcw } from 'lucide-react'
+import { Ban, Check, ListChecks, X, CheckCheck, ClipboardCheck, Download, Play, Plus, Printer, RotateCcw } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
@@ -167,6 +167,55 @@ export function createInventoryCountLineRecountPaletteActions(
     isEnabled: (count) => count.status === 'COMPLETED' && base.isEnabled(line),
     run: (_count, context) => context.requestRecount(line.id),
   }))
+}
+
+export type InventoryCountRecountSelectionRecord = { id: string; selectedCount: number; differenceCount: number }
+export type InventoryCountRecountSelectionContext = {
+  selectDifferences: () => void
+  clearSelection: () => void
+  requestSelected: () => void
+}
+
+/** Bulk recount of a completed count (select all differences, clear, send the selection back); needs `stock.adjust` like the single-line recount. */
+export function createInventoryCountRecountSelectionActions(
+  t: TFunction<'inventory'>,
+): Record<'selectDifferences' | 'clearSelection' | 'requestSelected', EntityActionDefinition<InventoryCountRecountSelectionRecord, InventoryCountRecountSelectionContext>> {
+  const isAllowed = (access: Parameters<typeof can>[0]) => can(access, 'stock.adjust')
+  return {
+    selectDifferences: {
+      id: ENTITY_ACTION_IDS.inventoryCountRecountSelectDifferences,
+      kind: 'run',
+      label: t('inventoryCounts.detail.selectDifferences'),
+      icon: ListChecks,
+      isAllowed,
+      isEnabled: (record) => record.differenceCount > 0,
+      whenUnavailable: 'disable',
+      run: (_record, context) => context.selectDifferences(),
+    },
+    clearSelection: {
+      id: ENTITY_ACTION_IDS.inventoryCountRecountClearSelection,
+      kind: 'run',
+      label: t('inventoryCounts.detail.clearSelection'),
+      icon: X,
+      isAllowed,
+      isEnabled: (record) => record.selectedCount > 0,
+      run: (_record, context) => context.clearSelection(),
+    },
+    requestSelected: {
+      id: ENTITY_ACTION_IDS.inventoryCountRecountSelected,
+      kind: 'run',
+      label: t('inventoryCounts.detail.recountSelectedNone'),
+      labelFor: (record) =>
+        record.selectedCount === 0
+          ? t('inventoryCounts.detail.recountSelectedNone')
+          : t('inventoryCounts.detail.recountSelected', { count: record.selectedCount }),
+      icon: RotateCcw,
+      isAllowed,
+      isEnabled: (record) => record.selectedCount > 0,
+      whenUnavailable: 'disable',
+      run: (_record, context) => context.requestSelected(),
+    },
+  }
 }
 
 export type InventoryCountFinishContext = {

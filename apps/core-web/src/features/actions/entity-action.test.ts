@@ -77,7 +77,7 @@ import {
   createTyreStorageListActions,
   createTyreSwapAction,
 } from './tyre-set-row-actions'
-import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountFinishAction, createInventoryCountLineRecountAction } from './inventory-count-actions'
+import { createInventoryCountAddLineAction, createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountFinishAction, createInventoryCountLineRecountAction, createInventoryCountRecountSelectionActions } from './inventory-count-actions'
 import {
   createStockTransferCreateAction,
   createStockTransferDetailActions,
@@ -245,6 +245,7 @@ describe('entity action registry helpers', () => {
       createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
+      ...Object.values(createInventoryCountRecountSelectionActions(passthroughT as TFunction<'inventory'>)),
       createInventoryCountAddLineAction(passthroughT as TFunction<'inventory'>),
       createInventoryCountFinishAction(passthroughT as TFunction<'inventory'>),
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
