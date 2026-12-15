@@ -1470,7 +1470,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
     it.each([
       ['POST', 'start', {}],
-      ['POST', 'pause', { pauseReason: 'BREAK' }],
+      ['POST', 'pause', { pauseReason: 'WAITING_PARTS' }],
       ['POST', 'complete', {}],
       ['PATCH', 'diagnostics', { mechanicNotes: 'x' }],
       ['POST', 'parts', { description: 'Pad', qty: 1 }],
