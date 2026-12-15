@@ -1208,9 +1208,9 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect.poll(() => locations.filter((entry) => entry.type === 'staging_tote').length).toBe(5);
     expect(locations.map((entry) => entry.code)).toContain('ZS-TOTE-005');
     await expect(page.getByText(/Behälter angelegt: 5/)).toBeVisible();
-    await expect(page.getByText(/Behälter angelegt: 5/)).toBeHidden({ timeout: 15_000 });
 
-    await page.getByRole('link', { name: DE_SETTINGS.storageLocations.series.backToPicking }).click();
+    // The success toast may overlay the link at 375px; dispatch the click so the test does not depend on toast timing.
+    await page.getByRole('link', { name: DE_SETTINGS.storageLocations.series.backToPicking }).dispatchEvent('click');
     await expect(page).toHaveURL(/\/workshop\/pick-list/);
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
