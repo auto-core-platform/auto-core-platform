@@ -25,7 +25,7 @@ async function openPlannerAs(page: Page, role: 'ACCOUNTING' | 'ADMIN', plannerSt
 }
 
 test.describe('Workshop planner role access (AUT-2412)', () => {
-  test('WHEN ACCOUNTING opens the planner THEN menu entry is gone, no access shown, no planner request', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
+  test('WHEN ACCOUNTING opens the planner THEN menu entry is gone, no access shown, no planner request', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const requests = await openPlannerAs(page, 'ACCOUNTING', 403)
     await expect(page.getByRole('status').filter({ hasText: deCommon.access.none })).toBeVisible()
@@ -37,7 +37,7 @@ test.describe('Workshop planner role access (AUT-2412)', () => {
     await testInfo.attach('workshop-planner-accounting-no-access-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the planner API fails for ADMIN THEN an error with retry shows, not the no-bays state', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
+  test('WHEN the planner API fails for ADMIN THEN an error with retry shows, not the no-bays state', async ({ page }, testInfo) => {
     await openPlannerAs(page, 'ADMIN', 500)
     await expect(page.getByRole('heading', { name: DE_WORKSHOP.planner.page.title })).toBeVisible()
     const alert = page.getByRole('alert').filter({ hasText: deWorkshop.planner.page.loadError })

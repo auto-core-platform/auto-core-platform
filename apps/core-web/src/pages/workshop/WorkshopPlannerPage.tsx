@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
-import { AlertTriangle, Calendar, Wrench } from 'lucide-react'
+import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -22,6 +22,7 @@ import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/Pla
 import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
+import { PlannerLoadError } from '@/components/workshop/planner/PlannerLoadError'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
@@ -112,20 +113,6 @@ function WorkshopPlannerPageSkeleton() {
     <div className="space-y-3">
       <Skeleton className="h-10 w-full" />
       <Skeleton className="h-48 w-full" />
-    </div>
-  )
-}
-
-function PlannerLoadError({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation('workshop')
-  const { t: tCommon } = useTranslation('common')
-  return (
-    <div role="alert" className="mx-auto mt-8 flex max-w-sm flex-col items-center gap-3 text-center">
-      <AlertTriangle className="h-6 w-6 text-destructive" aria-hidden="true" />
-      <p className="text-base font-semibold">{t('planner.page.loadError')}</p>
-      <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>
-        {tCommon('actions.retry')}
-      </Button>
     </div>
   )
 }
