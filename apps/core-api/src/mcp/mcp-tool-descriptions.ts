@@ -23,9 +23,9 @@ export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   get_vehicle_stock_margin_report:
     'Paged invoiced vehicle margins by invoice date for the active site or a given site (site_id); from and to required; pageSize max 25 with opaque cursor | DE: Paginierte fakturierte Fahrzeugmargen nach Rechnungsdatum für den aktiven oder einen angegebenen Standort (site_id); from und to Pflicht; pageSize max. 25 mit Cursor',
   list_invoices:
-    'List invoices for the active site by status, customer, order, issue date, or number (keyset cursor, newest first) | DE: Rechnungen des aktiven Standorts nach Status, Kunde, Auftrag, Ausstellungsdatum oder Nummer (Keyset-Cursor, neueste zuerst)',
+    'List invoices for the active site by status, customer, order, issue date, or number, with payment state (keyset cursor, newest first) | DE: Rechnungen des aktiven Standorts nach Status, Kunde, Auftrag, Ausstellungsdatum oder Nummer, mit Zahlungsstand (Keyset-Cursor, neueste zuerst)',
   get_invoice:
-    'Get an invoice for the active site: lines, net/tax/gross totals, seller as printed on the PDF, order links, and credit notes | DE: Rechnung des aktiven Standorts: Positionen, Netto/Steuer/Brutto, Verkäufer wie im PDF, Auftragsbezug und Gutschriften',
+    'Get an invoice for the active site: lines, net/tax/gross totals, seller as printed on the PDF, order links, credit notes, and payment state with customer credit | DE: Rechnung des aktiven Standorts: Positionen, Netto/Steuer/Brutto, Verkäufer wie im PDF, Auftragsbezug, Gutschriften und Zahlungsstand mit Kundenguthaben',
   list_bays:
     'List active bays for the active site (paged) | DE: Aktive Stellplätze des aktiven Standorts (paginiert)',
   list_bins:

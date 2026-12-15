@@ -216,7 +216,7 @@ describe('Prisma Audit Extension', () => {
         applyAuditUpdate.call(
           mockContext,
           mockContext,
-          'Vendor',
+          'Bay',
           { where: { id: 'vend-1' }, data: { name: 'Vendor A Updated', apiKey: 'secret-key-2' } },
           queryFn,
         ),
@@ -492,7 +492,7 @@ describe('Prisma Audit Extension', () => {
         applyAuditDelete.call(
           mockContext,
           mockContext,
-          'Vendor',
+          'Bay',
           { where: { id: 'vend-1' } },
           queryFn,
         ),
@@ -1193,7 +1193,7 @@ describe('Prisma Audit Extension', () => {
         applyAuditUpdateMany.call(
           mockContext,
           mockContext,
-          'Vendor',
+          'Bay',
           { where: {}, data: { active: true } },
           queryFn,
         ),
@@ -1363,7 +1363,7 @@ describe('Prisma Audit Extension', () => {
         applyAuditDeleteMany.call(
           mockContext,
           mockContext,
-          'Vendor',
+          'Bay',
           { where: { id: 'vend-1' } },
           queryFn,
         ),

@@ -11,6 +11,10 @@ import {
 } from './dto/index.js';
 import { canonicalAuditEntityTypes } from './audit-entity-type.util.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import {
+  applyAuditFieldPolicy,
+  applyAuditFieldPolicyToDiff,
+} from './audit-field-policy.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
@@ -229,9 +233,15 @@ export class AuditService {
         actor_role: authUser?.role ?? null,
         actor_type: actorType,
         ...requestFields(requestMeta, params.source),
-        before: jsonOrNull(params.before),
-        after: jsonOrNull(params.after),
-        diff: jsonOrNull(params.diff),
+        before: jsonOrNull(
+          applyAuditFieldPolicy(params.entityType, params.before),
+        ),
+        after: jsonOrNull(
+          applyAuditFieldPolicy(params.entityType, params.after),
+        ),
+        diff: jsonOrNull(
+          applyAuditFieldPolicyToDiff(params.entityType, params.diff),
+        ),
       },
     });
   }

@@ -87,6 +87,22 @@ class BankPaymentHistoryItemDto {
 
   @ApiProperty()
   currency!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-14',
+    description: 'Booking date of the bank transaction (YYYY-MM-DD).',
+  })
+  bookingDate!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN.',
+  })
+  reference!: string | null;
 }
 
 export class SettlementResponseDto {

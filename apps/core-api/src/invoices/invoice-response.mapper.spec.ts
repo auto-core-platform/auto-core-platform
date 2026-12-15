@@ -325,6 +325,39 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('AUT-2660 derives payment_state OVERPAID and the credit 82.00 without changing the status', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-overpaid',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '288.00',
+      snapshot: null,
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '120.00' },
+      ],
+      payments: [{ status: PaymentStatus.SETTLED, amount: '250.00' }],
+    });
+
+    expect(response.status).toBe(InvoiceStatus.ISSUED);
+    expect(response.payment_state).toBe('OVERPAID');
+    expect(response.customer_credit_amount).toBe('82.00');
+  });
+
+  it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
+    'omits payment_state for %s invoices',
+    (status) => {
+      const response = omitInvoiceSnapshot({
+        id: 'invoice-no-state',
+        status,
+        total_gross: '120.00',
+        snapshot: null,
+        credit_notes: [],
+        payments: [],
+      });
+
+      expect(response).not.toHaveProperty('payment_state');
+    },
+  );
+
   it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
     'omits paid_amount and outstanding_amount for %s invoices so no false outstanding is shown',
     (status) => {

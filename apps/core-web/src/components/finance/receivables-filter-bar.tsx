@@ -55,6 +55,15 @@ export function ReceivablesFilterBar({ filter, onChange }: Props) {
       >
         {t('receivables.filters.overdueOnly')}
       </Button>
+      <Button
+        type='button'
+        variant={filter.creditOnly ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={Boolean(filter.creditOnly)}
+        onClick={() => patch({ creditOnly: filter.creditOnly ? undefined : true })}
+      >
+        {t('receivables.filters.creditOnly')}
+      </Button>
       <Select
         value={filter.customerType ?? ALL}
         onValueChange={(value) => patch({ customerType: value === 'PRIVATE' || value === 'COMPANY' ? value : undefined })}

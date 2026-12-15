@@ -207,3 +207,30 @@ export function computeInvoiceCredit(balance: InvoiceBalance): Prisma.Decimal {
     2,
   );
 }
+
+export const INVOICE_PAYMENT_STATES = [
+  'OPEN',
+  'PARTIAL',
+  'PAID',
+  'OVERPAID',
+  'CREDITED',
+] as const;
+
+export type InvoicePaymentState = (typeof INVOICE_PAYMENT_STATES)[number];
+
+/**
+ * Payment state derived from the balance, never stored (AUT-2660): OVERPAID when paid beyond gross minus
+ * credit notes, CREDITED when credit notes alone settle it, PAID when payments (with or without credit
+ * notes) settle it, PARTIAL when something was paid or credited but a rest is open, else OPEN.
+ */
+export function derivePaymentState(
+  balance: InvoiceBalance,
+): InvoicePaymentState {
+  if (balance.signedBalance.lt(0)) return 'OVERPAID';
+  if (balance.signedBalance.isZero()) {
+    return balance.paid.isZero() && balance.credited.gt(0)
+      ? 'CREDITED'
+      : 'PAID';
+  }
+  return balance.paid.gt(0) || balance.credited.gt(0) ? 'PARTIAL' : 'OPEN';
+}

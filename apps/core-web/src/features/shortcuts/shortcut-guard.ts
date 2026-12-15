@@ -55,6 +55,10 @@ export function isEditableElement(element: EventTarget | null): boolean {
   if (!(element instanceof Element)) {
     return false
   }
+  // Bank reconciliation invoice checkboxes take no text, so Enter/1-3 keep working after a mouse click.
+  if (element.matches('input[type="checkbox"][data-suggestion-check]')) {
+    return false
+  }
   const tagName = element.tagName
   if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
     return true

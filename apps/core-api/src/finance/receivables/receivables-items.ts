@@ -149,6 +149,9 @@ function balanceChecks(
     (item) => !item.signedBalance.isZero(),
     (item) => inDayRange(item.dueDay, from, to),
   ];
+  if (filter.creditOnly) {
+    checks.push((item) => item.signedBalance.lt(0));
+  }
   if (filter.overdueOnly) {
     checks.push((item) => item.outstanding.gt(0));
   }

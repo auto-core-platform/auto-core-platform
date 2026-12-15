@@ -542,6 +542,31 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       deskBookingEnd = res.body.endOn;
     });
 
+    it('writes the audit rows of a leave booking and its edit without the note text (AUT-2667)', async () => {
+      const rows = await runWithTenantContext(tenantId, () =>
+        basePrisma.auditLog.findMany({
+          where: {
+            tenant_id: tenantId,
+            entity_type: 'LeaveRequest',
+            entity_id: deskBookingId,
+          },
+        }),
+      );
+
+      expect(rows.map((row) => row.action)).toEqual(
+        expect.arrayContaining(['UPDATE']),
+      );
+      for (const row of rows) {
+        expect(row.entity_label).toBeNull();
+        expect(JSON.stringify([row.before, row.after, row.diff])).not.toMatch(
+          /Booked by manager|Shortened trip/,
+        );
+      }
+      const update = rows.find((row) => row.action === 'UPDATE');
+      expect(update?.changed_fields).toContain('note');
+      expect(update?.after).toMatchObject({ note: '[OMITTED]' });
+    });
+
     it('books SICK leave that SALES sees only as ABSENT while OWNER sees the type (AUT-1433)', async () => {
       const sickStart = addDays(bookingStart, 70);
       const sickEnd = addDays(sickStart, 1);
