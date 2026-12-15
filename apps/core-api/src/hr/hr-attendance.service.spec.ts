@@ -857,6 +857,27 @@ describe('HrAttendanceService', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(3);
     });
 
+    it('does not emit a paused-task event for an order without a site (no tenant-wide fallback)', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_OUT),
+      );
+      prisma.laborEntry.findMany.mockResolvedValue([
+        {
+          id: 'le-a',
+          workshop_task_id: 'task-a',
+          workshop_task: { title: 'A', workshop_order: { site_id: null } },
+        },
+      ]);
+
+      const result = await service.punchMe(AttendanceEventType.CLOCK_OUT);
+
+      expect(result.pausedTasks).toEqual([{ id: 'task-a', title: 'A' }]);
+      expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
     it('punchMe emits realtime events only for the successful attempt', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_IN,

@@ -136,7 +136,7 @@ export function emitRealtimeForOperation(
   }
   const pending = pendingDashboardRealtimeEmits.getStore();
   if (pending) {
-    const dedupeKey = `${tenantId}:${type}:${action}:${entityId ?? ''}`;
+    const dedupeKey = `${tenantId}:${type}:${action}:${entityId ?? ''}:${siteHint ?? ''}`;
     pending.set(dedupeKey, () =>
       dashboardRealtime.emitEntityUpdated(tenantId, enriched),
     );
@@ -154,9 +154,37 @@ function readStringField(obj: unknown, key: string): string | undefined {
 }
 
 type SiteLookupClient = {
-  workshopOrder?: { findFirst: (args: unknown) => Promise<unknown> };
-  workshopTask?: { findFirst: (args: unknown) => Promise<unknown> };
+  workshopOrder?: {
+    findFirst: (args: unknown) => Promise<unknown>;
+    findMany: (args: unknown) => Promise<unknown>;
+  };
+  workshopTask?: {
+    findFirst: (args: unknown) => Promise<unknown>;
+    findMany: (args: unknown) => Promise<unknown>;
+  };
 };
+
+/** `where` value that is one id (`'x'`) or a list (`{ in: ['x', 'y'] }`); undefined for anything else. */
+function readIdRefs(obj: unknown, key: string): string[] | undefined {
+  const single = readStringField(obj, key);
+  if (single) return [single];
+  const value =
+    obj && typeof obj === 'object'
+      ? (obj as Record<string, unknown>)[key]
+      : undefined;
+  const list = (value as { in?: unknown } | null | undefined)?.in;
+  if (!Array.isArray(list)) return undefined;
+  const ids = list.filter((id): id is string => typeof id === 'string');
+  return ids.length > 0 ? ids : undefined;
+}
+
+function readSiteIds(rows: unknown, pick: (row: unknown) => unknown): string[] {
+  if (!Array.isArray(rows)) return [];
+  const sites = rows
+    .map((row) => pick(row))
+    .filter((site): site is string => typeof site === 'string');
+  return [...new Set(sites)];
+}
 
 /** False when the emit is deferred, a dry run or without tenant: no event is sent, so no lookup is needed. */
 function canEmitNow(): boolean {
@@ -168,55 +196,99 @@ function canEmitNow(): boolean {
 }
 
 /**
- * The site of the order a task, line-item, media or labor-entry row belongs to (ADR-0022), so its event goes to that
- * site's room and not to every socket of the tenant. Bulk writes (`updateMany`/`deleteMany`) return only a count, so
- * their reference comes from `args.where`. Undefined when no reference exists or the lookup fails; the event then
- * keeps the request scope, and without any site it is dropped (never sent tenant-wide).
+ * The sites of the orders a task, line-item, media or labor-entry row belongs to (ADR-0022), so its event goes to
+ * those site rooms and not to every socket of the tenant. Bulk writes (`updateMany`/`deleteMany`) return only a count,
+ * so their reference comes from `args.where` (a single id or `{ in: [...] }`). Empty when no reference exists or the
+ * lookup fails; the event then keeps the request scope, and without any site it is dropped (never sent tenant-wide).
  */
-async function resolveOrderSiteId(
+async function resolveOrderSiteIds(
   ctx: unknown,
   model: string,
   result: unknown,
   args?: unknown,
-): Promise<string | undefined> {
+): Promise<string[]> {
   const type = modelNameToEntityType(model);
-  if (!type || !REQUEST_SITE_SCOPED_TYPES.has(type)) return undefined;
-  if (!canEmitNow()) return undefined;
+  if (!type || !REQUEST_SITE_SCOPED_TYPES.has(type)) return [];
+  if (!canEmitNow()) return [];
   // Prefer the open transaction: an order created in the same uncommitted transaction is invisible to the pool.
   const parent =
     (PrismaTransactionContext.getClient() as SiteLookupClient | undefined) ??
     (DryRunStorage.getTransactionClient() as SiteLookupClient | undefined) ??
     (ctx as { $parent?: SiteLookupClient } | undefined)?.$parent;
-  if (!parent) return undefined;
+  if (!parent) return [];
   const where = (args as { where?: unknown } | undefined)?.where;
-  const orderId =
-    readStringField(result, 'workshop_order_id') ??
-    readStringField(where, 'workshop_order_id');
-  const taskId =
-    readStringField(result, 'workshop_task_id') ??
-    readStringField(where, 'workshop_task_id') ??
-    (type === 'WORKSHOP_TASK' && !orderId
-      ? (readStringField(result, 'id') ?? readStringField(where, 'id'))
+  const orderIds =
+    readIdRefs(result, 'workshop_order_id') ??
+    readIdRefs(where, 'workshop_order_id');
+  const taskIds =
+    readIdRefs(result, 'workshop_task_id') ??
+    readIdRefs(where, 'workshop_task_id') ??
+    (type === 'WORKSHOP_TASK' && !orderIds
+      ? (readIdRefs(result, 'id') ?? readIdRefs(where, 'id'))
       : undefined);
   try {
-    if (orderId) {
-      const order = await parent.workshopOrder?.findFirst({
-        where: { id: orderId },
+    if (orderIds) {
+      if (orderIds.length === 1) {
+        const order = await parent.workshopOrder?.findFirst({
+          where: { id: orderIds[0] },
+          select: { site_id: true },
+        });
+        const site = readStringField(order, 'site_id');
+        return site ? [site] : [];
+      }
+      const orders = await parent.workshopOrder?.findMany({
+        where: { id: { in: orderIds } },
         select: { site_id: true },
       });
-      return readStringField(order, 'site_id');
+      return readSiteIds(orders, (o) => readStringField(o, 'site_id'));
     }
-    if (taskId) {
-      const task = (await parent.workshopTask?.findFirst({
-        where: { id: taskId },
+    if (taskIds) {
+      const tasks = await parent.workshopTask?.findMany({
+        where: { id: { in: taskIds } },
         select: { workshop_order: { select: { site_id: true } } },
-      })) as { workshop_order?: unknown } | null | undefined;
-      return readStringField(task?.workshop_order, 'site_id');
+      });
+      return readSiteIds(tasks, (t) =>
+        readStringField(
+          (t as { workshop_order?: unknown })?.workshop_order,
+          'site_id',
+        ),
+      );
     }
   } catch {
-    return undefined;
+    return [];
   }
-  return undefined;
+  return [];
+}
+
+/** One event per resolved site; with none, a single call that falls back to the request scope (or drops). */
+function emitForSites(
+  dashboardRealtime: RealtimeEmitter,
+  model: string,
+  operation: string,
+  result: unknown,
+  actionOverride: DashboardEntityAction | undefined,
+  siteIds: string[],
+) {
+  if (siteIds.length === 0) {
+    emitRealtimeForOperation(
+      dashboardRealtime,
+      model,
+      operation,
+      result,
+      actionOverride,
+    );
+    return;
+  }
+  for (const siteId of siteIds) {
+    emitRealtimeForOperation(
+      dashboardRealtime,
+      model,
+      operation,
+      result,
+      actionOverride,
+      siteId,
+    );
+  }
 }
 
 /** Workshop entities whose events follow the site of the request's order (set by the mechanic site guard). */
@@ -282,19 +354,19 @@ function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
     { model, args, query }: QueryParams<R>,
   ): Promise<R> {
     const result = await query(args);
-    const siteHint = await resolveOrderSiteId(
+    const siteIds = await resolveOrderSiteIds(
       Prisma.getExtensionContext(this),
       model,
       result,
       args,
     );
-    emitRealtimeForOperation(
+    emitForSites(
       dashboardRealtime,
       model,
       operation,
       result,
       undefined,
-      siteHint,
+      siteIds,
     );
     return result;
   };
@@ -327,13 +399,13 @@ export function createDashboardRealtimeExtension(
           const existed = await upsertTargetExists(ctx, model, args.where);
 
           const result = await query(args);
-          emitRealtimeForOperation(
+          emitForSites(
             dashboardRealtime,
             model,
             'upsert',
             result,
             existed ? 'UPDATED' : 'CREATED',
-            await resolveOrderSiteId(ctx, model, result, args),
+            await resolveOrderSiteIds(ctx, model, result, args),
           );
           return result;
         },

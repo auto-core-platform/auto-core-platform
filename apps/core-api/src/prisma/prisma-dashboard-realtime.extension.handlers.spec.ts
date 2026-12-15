@@ -177,6 +177,9 @@ describe('createDashboardRealtimeExtension handlers', () => {
     const parentWith = (site: string | null, fails = false) => ({
       $parent: {
         workshopOrder: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue(site ? [{ site_id: site }] : []),
           findFirst: jest
             .fn()
             .mockImplementation(() =>
@@ -189,6 +192,9 @@ describe('createDashboardRealtimeExtension handlers', () => {
           findFirst: jest.fn().mockResolvedValue({
             workshop_order: { site_id: site },
           }),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ workshop_order: { site_id: site } }]),
         },
       },
     });
@@ -286,6 +292,57 @@ describe('createDashboardRealtimeExtension handlers', () => {
           query: jest.fn().mockResolvedValue({ count: 2 }),
         });
       });
+
+      expect(emitEntityUpdated.mock.calls.map((c) => c[1].siteId)).toEqual([
+        'site-B',
+        'site-C',
+      ]);
+    });
+
+    it('sends a bulk updateMany with where.id.in to the site room of the tasks', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parent, {
+          model: 'WorkshopTask',
+          args: {
+            where: { id: { in: ['t1', 't2'] }, status: 'WAITING_CUSTOMER' },
+            data: { status: 'IN_PROGRESS' },
+          },
+          query: jest.fn().mockResolvedValue({ count: 2 }),
+        }),
+      );
+
+      expect(parent.$parent.workshopTask.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['t1', 't2'] } },
+        select: { workshop_order: { select: { site_id: true } } },
+      });
+      expect(emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: undefined,
+        siteId: 'site-B',
+      });
+    });
+
+    it('emits once per site when the tasks of a bulk write belong to different sites', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+      parent.$parent.workshopTask.findMany.mockResolvedValue([
+        { workshop_order: { site_id: 'site-B' } },
+        { workshop_order: { site_id: 'site-C' } },
+        { workshop_order: { site_id: 'site-B' } },
+      ]);
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parent, {
+          model: 'WorkshopTask',
+          args: { where: { id: { in: ['t1', 't2', 't3'] } }, data: {} },
+          query: jest.fn().mockResolvedValue({ count: 3 }),
+        }),
+      );
 
       expect(emitEntityUpdated.mock.calls.map((c) => c[1].siteId)).toEqual([
         'site-B',
