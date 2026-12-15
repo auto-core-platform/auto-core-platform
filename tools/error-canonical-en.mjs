@@ -22,10 +22,14 @@ export const CANONICAL_EN_MESSAGES = {
     "No working days in this period.",
   LEAVE_NO_WORK_SCHEDULE:
     "No work schedule for {{date}}. Add one or set the hire date.",
+  INVOICE_DUE_DATE_INVALID:
+    "Due date is not a valid date.",
+  INVOICE_DUE_BEFORE_INVOICE_DATE:
+    "Due date is before the invoice date.",
   INVOICE_SUPPLY_DATE_INVALID:
     "Supply date is not a valid date.",
   INVOICE_SUPPLY_PERIOD_INVALID:
-    "Supply period end must not be before its start.",
+    "Supply period is invalid.",
   LEAVE_CANCELLED_NOT_EDITABLE:
     "Cancelled leave cannot be edited.",
   LEAVE_START_IN_PAST:

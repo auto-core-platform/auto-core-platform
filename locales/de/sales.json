@@ -152,6 +152,7 @@
       "supplyDate": "Leistungsdatum",
       "supplyDateTo": "Leistungsende (optional)",
       "supplyRangeInvalid": "Ende vor Beginn",
+      "dueBeforeInvoiceDate": "Fälligkeit nicht vor Rechnungsdatum",
       "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
@@ -175,7 +176,8 @@
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "date": "Rechnungsdatum fehlt",
         "dueDate": "Fälligkeitsdatum fehlt",
-        "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn"
+        "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
+        "dueBeforeDate": "Fälligkeit vor Rechnungsdatum"
       }
     }
   },

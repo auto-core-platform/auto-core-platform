@@ -146,6 +146,47 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
   })
 
+  test('WHEN the due date is before the invoice date THEN a field error shows, issuing is disabled with its reason and nothing is sent', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { patches, errors } = await mockDraftApi(page, 'de')
+    await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+
+    await page.getByLabel(deSales.invoices.draft.dueDate, { exact: true }).fill('01.09.2026')
+
+    await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.dueBeforeInvoiceDate })).toBeVisible()
+    await expect(page.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText(deSales.invoices.draft.blockReason.dueBeforeDate)
+    await page.waitForTimeout(2000)
+    expect(patches.filter((patch) => 'dueDate' in patch)).toEqual([])
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-draft-due-before-date-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the invoice date changes THEN the due date follows until it was set by hand', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { patches, errors } = await mockDraftApi(page, 'de')
+    await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+    const invoiceDate = page.getByLabel(deSales.invoices.draft.invoiceDate, { exact: true })
+    const dueDate = page.getByLabel(deSales.invoices.draft.dueDate, { exact: true })
+
+    await invoiceDate.fill('01.10.2026')
+    await expect(dueDate).toHaveValue('15.10.2026')
+    await testInfo.attach('invoice-draft-due-follows-invoice-date-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dueDate.fill('20.10.2026')
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: '2026-10-20' })
+    await invoiceDate.fill('02.10.2026')
+    await expect(dueDate).toHaveValue('20.10.2026')
+    expect(errors).toEqual([])
+  })
+
   for (const [locale, width] of [['de', 375]] as const) {
     test(`WHEN a finalized invoice has a supply period THEN the detail shows it (${locale}, ${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })

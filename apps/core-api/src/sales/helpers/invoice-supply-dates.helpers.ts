@@ -12,18 +12,22 @@ type SupplyDateStored = {
 
 export const INVOICE_SUPPLY_ERROR_CODES = {
   DATE_INVALID: 'INVOICE_SUPPLY_DATE_INVALID',
+  DUE_DATE_INVALID: 'INVOICE_DUE_DATE_INVALID',
   PERIOD_INVALID: 'INVOICE_SUPPLY_PERIOD_INVALID',
 } as const;
 
-function parseSupplyDate(value: string): Date {
+export function parseSupplyDate(
+  value: string,
+  code: string = INVOICE_SUPPLY_ERROR_CODES.DATE_INVALID,
+): Date {
   const parsed = new Date(`${value}T00:00:00.000Z`);
   if (
     Number.isNaN(parsed.getTime()) ||
     parsed.toISOString().slice(0, 10) !== value
   ) {
     throw new BadRequestException({
-      code: INVOICE_SUPPLY_ERROR_CODES.DATE_INVALID,
-      message: 'Supply date is not a valid calendar date',
+      code,
+      message: 'Date is not a valid calendar date',
     });
   }
   return parsed;
