@@ -103,7 +103,7 @@ describe('PurchaseInvoicePaymentService', () => {
       ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
     });
 
-    it.each(['abc', '2026-12-06abc', '2026-12-06T99:99', '2026-02-31', ''])('rejects an invalid payment date %j', async (paidAt) => {
+    it.each(['abc', '2026-12-06abc', '2026-12-06T99:99', '2026-02-31', '', '+2026-12-06', '2026-W49-1', '2026-340', '20261206', '2026-12'])('rejects an invalid payment date %j', async (paidAt) => {
       await expect(
         service.record('t-1', 'u-1', 'inv-1', { amount: 10, paidAt }, NOW),
       ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_DATE_INVALID' } });

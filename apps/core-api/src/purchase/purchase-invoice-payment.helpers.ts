@@ -91,6 +91,13 @@ export function requireCancelReason(reason: string | undefined): string {
   return trimmed;
 }
 
+/** Strict ISO-8601 value that starts with a full calendar day (YYYY-MM-DD, optionally with time). */
+function isFullIsoDay(value: string): boolean {
+  return (
+    /^\d{4}-\d{2}-\d{2}(T|$)/.test(value) && isISO8601(value, { strict: true })
+  );
+}
+
 function reject(code: string, message: string): never {
   throw new BadRequestException({ code, message });
 }
@@ -115,13 +122,19 @@ export function resolvePaymentInput(
       'The payment exceeds the open amount of the bill.',
     );
   }
-  if (dto.paidAt !== undefined && !isISO8601(dto.paidAt, { strict: true })) {
+  if (dto.paidAt !== undefined && !isFullIsoDay(dto.paidAt)) {
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
       'The payment date is invalid.',
     );
   }
   const paidAt = toPaymentDate(dto.paidAt, now);
+  if (Number.isNaN(paidAt.getTime())) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
+      'The payment date is invalid.',
+    );
+  }
   // One day of slack: a client ahead of UTC may already be on the next calendar day.
   if (paidAt.getTime() > toPaymentDate(undefined, now).getTime() + 86_400_000) {
     reject(
