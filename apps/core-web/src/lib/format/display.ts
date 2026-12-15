@@ -7,6 +7,7 @@ import {
   formatWithIntlDateTimeInLocale,
   formatWithIntlDateTimeInZone,
   formatWithIntlNumber,
+  formatWithIntlNumberInLocale,
 } from './intl-private'
 import { parseFiniteNumber, parseIsoDateOnly, toDate } from './parse'
 
@@ -65,6 +66,20 @@ export function formatPercent(
     maximumFractionDigits: options?.maximumFractionDigits ?? 1,
   })
   return `${formatted} %`
+}
+
+/**
+ * Stored tax rate (percent points) in the UI language, all stored decimals kept: DE "20,5 %", EN "20.5%".
+ * Values that are not numbers are shown as stored.
+ */
+export function formatTaxRatePercent(rate: number | string, language: string = 'de'): string {
+  const parsed = Number(rate)
+  if (typeof rate === 'string' && (rate.trim() === '' || !Number.isFinite(parsed))) return rate
+  if (!Number.isFinite(parsed)) return String(rate)
+  if (language.startsWith('en')) {
+    return `${formatWithIntlNumberInLocale(parsed, 'en-GB', { maximumFractionDigits: 20 })}%`
+  }
+  return `${formatWithIntlNumberInLocale(parsed, FORMAT_LOCALE, { maximumFractionDigits: 20 })} %`
 }
 
 /** Calendar ISO date (`YYYY-MM-DD`) without local timezone day shift. */
