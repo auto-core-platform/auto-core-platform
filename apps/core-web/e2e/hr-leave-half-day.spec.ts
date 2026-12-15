@@ -110,21 +110,27 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-/** A date in the future of the test clock, so the self-booking minimum never rejects it. */
-function futureWeekday(): string {
-  const date = new Date()
-  date.setUTCFullYear(date.getUTCFullYear() + 1, 11, 24)
-  return date.toISOString().slice(0, 10)
-}
+const DAY = '2026-12-24'
+const NOW = '2026-12-14T10:00:00.000Z'
+
+const rangePreview = (route: Route) =>
+  route.fulfill(
+    json({
+      workdays: 2,
+      minutesCharged: 1020,
+      bookable: true,
+      parts: [{ year: 2026, workdays: 2, minutesCharged: 1020, remainingBeforeMinutes: 12750, remainingAfterMinutes: 11730, bookable: true }],
+    }),
+  )
 
 test.describe('Halber Urlaubstag (AUT-1436)', () => {
   test('WHEN a single day is booked as Vormittag THEN the preview shows a half day and the booking carries dayPart', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(NOW)
     const errors = collectErrors(page)
     const posted: unknown[] = []
     const preview: PreviewMock = { requests: [], respond: halfDayPreview }
     await mockLeave(page, preview, posted)
-    const day = futureWeekday()
-    await openSheet(page, day, day)
+    await openSheet(page, DAY, DAY)
 
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Tagesanteil').selectOption('MORNING')
@@ -134,19 +140,20 @@ test.describe('Halber Urlaubstag (AUT-1436)', () => {
 
     await dialog.getByRole('button', { name: '+ Urlaub' }).click()
     await expect.poll(() => posted.length).toBe(1)
-    expect(posted[0]).toMatchObject({ startOn: day, endOn: day, dayPart: 'MORNING' })
+    expect(posted[0]).toMatchObject({ startOn: DAY, endOn: DAY, dayPart: 'MORNING' })
     expect(errors, 'console and network errors').toEqual([])
   })
 
   test('WHEN the range spans several days THEN no day part is offered', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(NOW)
     const errors = collectErrors(page)
-    const preview: PreviewMock = { requests: [], respond: halfDayPreview }
+    const preview: PreviewMock = { requests: [], respond: rangePreview }
     await mockLeave(page, preview, [])
-    const day = futureWeekday()
-    await openSheet(page, day, `${day.slice(0, 8)}${Number(day.slice(8)) + 1}`)
+    await openSheet(page, DAY, '2026-12-25')
 
     await expect(page.getByRole('dialog').getByLabel('Beginn', { exact: true })).toBeVisible()
     await expect(page.getByRole('dialog').getByLabel('Tagesanteil')).toHaveCount(0)
+    await expect(page.getByRole('dialog').getByTestId('leave-preview')).toHaveText('2 Arbeitstage · Rest 2026: 25 → 23 Tage')
     await attach(page, testInfo, 'leave-range-no-day-part-de-375')
     expect(errors, 'console and network errors').toEqual([])
   })

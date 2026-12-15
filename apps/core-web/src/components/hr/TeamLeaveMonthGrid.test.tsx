@@ -154,9 +154,10 @@ describe('TeamLeaveMonthGrid', () => {
 
     const morning = screen.getByTestId('leave-cell-employee-1-2026-08-03')
     expect(morning).toHaveAttribute('data-day-part', 'MORNING')
-    expect(morning.className).toContain('clip-path:inset(0_50%_0_0)')
+    expect(screen.getByTestId('leave-half-fill-employee-1-2026-08-03').className).toContain('left-0')
+    expect(morning.className).not.toContain('clip-path')
     expect(morning).toHaveAccessibleName(/Vormittag/)
-    expect(screen.getByTestId('leave-cell-employee-1-2026-08-05').className).toContain('clip-path:inset(0_0_0_50%)')
+    expect(screen.getByTestId('leave-half-fill-employee-1-2026-08-05').className).toContain('right-0')
   })
 
   it('keeps empty cells read-only for SALES', () => {
