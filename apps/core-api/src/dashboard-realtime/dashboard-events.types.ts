@@ -68,7 +68,13 @@ export interface SiteAccessScopeUpdatedPayload {
   timestamp: string;
 }
 
-export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields;
+export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields & {
+  /**
+   * Firebase uids of the TECH users that may receive the event (assigned mechanic, employee concerned). Routing
+   * only: the service strips it, it never reaches a client.
+   */
+  techRecipients?: readonly string[];
+};
 
 /**
  * Ruling 36/43: same-GmbH transfer mutations reach permitted members of both

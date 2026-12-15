@@ -340,6 +340,229 @@ describe('entity_updated contract (AUT-2508)', () => {
     },
   );
 
+  describe('TECH recipients and sites of workshop and HR events', () => {
+    const uid = (firebaseUid: string) => ({ user: { firebaseUid } });
+
+    it('reads site and recipient with the ids in one bounded select', async () => {
+      const { handlers } = buildAllModelsHandlers();
+      const findMany = jest.fn().mockResolvedValue([]);
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          { workshopTask: { findMany } },
+          {
+            model: 'WorkshopTask',
+            args: { where: {} },
+            query: jest.fn().mockResolvedValue({ count: 0 }),
+          },
+        ),
+      );
+
+      expect(findMany).toHaveBeenCalledWith({
+        where: {},
+        select: {
+          id: true,
+          workshop_order: {
+            select: {
+              site_id: true,
+              mechanic: { select: { user: { select: { firebaseUid: true } } } },
+            },
+          },
+          mechanic: { select: { user: { select: { firebaseUid: true } } } },
+        },
+        take: BULK_EVENT_CAP + 1,
+      });
+    });
+
+    it.each([
+      [
+        'WorkshopTask',
+        'WORKSHOP_TASK',
+        {
+          mechanic: uid('task-mech'),
+          workshop_order: { site_id: 'site-a', mechanic: uid('order-mech') },
+        },
+        'task-mech',
+      ],
+      [
+        'WorkshopTask',
+        'WORKSHOP_TASK',
+        {
+          mechanic: null,
+          workshop_order: { site_id: 'site-a', mechanic: uid('order-mech') },
+        },
+        'order-mech',
+      ],
+      [
+        'WorkshopOrder',
+        'WORKSHOP_ORDER',
+        { site_id: 'site-a', mechanic: uid('order-mech') },
+        'order-mech',
+      ],
+      [
+        'WorkshopTaskLineItem',
+        'WORKSHOP_TASK_LINE_ITEM',
+        {
+          workshop_task: {
+            mechanic: uid('task-mech'),
+            workshop_order: { site_id: 'site-a', mechanic: null },
+          },
+        },
+        'task-mech',
+      ],
+      [
+        'LaborEntry',
+        'LABOR_ENTRY',
+        {
+          employee: uid('emp-1'),
+          workshop_task: { workshop_order: { site_id: 'site-a' } },
+        },
+        'emp-1',
+      ],
+    ])(
+      '%s bulk event carries the assigned mechanic (%#)',
+      async (model, type, row, recipient) => {
+        const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+        const key = model.charAt(0).toLowerCase() + model.slice(1);
+
+        await runWithTenant(() =>
+          handlers.updateMany.call(
+            { [key]: delegateWith([{ id: 'row-1', ...row }]) },
+            {
+              model,
+              args: { where: {} },
+              query: jest.fn().mockResolvedValue({ count: 1 }),
+            },
+          ),
+        );
+
+        expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+          type,
+          action: 'UPDATED',
+          entityId: 'row-1',
+          siteId: 'site-a',
+          techRecipients: [recipient],
+        });
+      },
+    );
+
+    it.each([
+      ['AttendanceEvent', 'ATTENDANCE_EVENT'],
+      ['LeaveRequest', 'LEAVE_REQUEST'],
+    ])(
+      '%s event names the employee concerned and no reason',
+      async (model, type) => {
+        const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+        const key = model.charAt(0).toLowerCase() + model.slice(1);
+
+        await runWithTenant(() =>
+          handlers.updateMany.call(
+            {
+              [key]: delegateWith([{ id: 'row-1', employee: uid('emp-1') }]),
+            },
+            {
+              model,
+              args: { where: {} },
+              query: jest.fn().mockResolvedValue({ count: 1 }),
+            },
+          ),
+        );
+
+        expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+          type,
+          action: 'UPDATED',
+          entityId: 'row-1',
+          techRecipients: ['emp-1'],
+        });
+      },
+    );
+
+    it('looks up site and recipient of a created task in one query', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findFirst = jest.fn().mockResolvedValue({
+        id: 'task-1',
+        mechanic: uid('task-mech'),
+        workshop_order: { site_id: 'site-a' },
+      });
+
+      await runWithTenant(() =>
+        handlers.create.call(
+          { workshopTask: { findFirst } },
+          {
+            model: 'WorkshopTask',
+            args: { data: {} },
+            query: jest.fn().mockResolvedValue({ id: 'task-1' }),
+          },
+        ),
+      );
+
+      expect(findFirst).toHaveBeenCalledTimes(1);
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'CREATED',
+        entityId: 'task-1',
+        siteId: 'site-a',
+        techRecipients: ['task-mech'],
+      });
+    });
+
+    it('reads site and recipient of a labor entry before it is deleted', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          id: 'le-1',
+          employee: uid('emp-1'),
+          workshop_task: { workshop_order: { site_id: 'site-a' } },
+        },
+      ]);
+
+      await runWithTenant(() =>
+        handlers.delete.call(
+          { laborEntry: { findMany } },
+          {
+            model: 'LaborEntry',
+            args: { where: { id: 'le-1' } },
+            query: jest.fn().mockResolvedValue({ id: 'le-1' }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'LABOR_ENTRY',
+        action: 'DELETED',
+        entityId: 'le-1',
+        siteId: 'site-a',
+        techRecipients: ['emp-1'],
+      });
+    });
+
+    it('never adds a recipient to types TECH may not see', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          {
+            vehicleSale: delegateWith([
+              { id: 'vs-1', site_id: 'site-a', employee: uid('emp-1') },
+            ]),
+          },
+          {
+            model: 'VehicleSale',
+            args: { where: {} },
+            query: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+        ),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'VEHICLE_SALE',
+        action: 'UPDATED',
+        entityId: 'vs-1',
+        siteId: 'site-a',
+      });
+    });
+  });
+
   it('never emits an id-less event for a single write result', () => {
     const emitEntityUpdated = jest.fn();
 

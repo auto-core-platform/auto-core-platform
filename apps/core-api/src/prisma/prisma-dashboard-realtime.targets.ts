@@ -5,16 +5,67 @@ import { PrismaTransactionContext } from './prisma-transaction-context.js';
 
 /**
  * Relation path from a realtime model to its `site_id` (ADR-0022 §5: operational events go to `site:{siteId}`).
- * Types without an entry stay tenant-level. A socket joins only its active site room, so a type may only be added
- * here once the gateway also joins every authorized site room; otherwise multi-site and no-active-site users
- * stop receiving its events (follow-up to AUT-2508).
+ * Types without an entry stay tenant-level. Sockets join the room of every authorized site (AUT-2508), so a type
+ * with a site path reaches exactly the users with a membership in that site.
  */
 export const REALTIME_SITE_PATHS: Partial<
   Record<DashboardEntityType, readonly string[]>
 > = {
+  WORKSHOP_ORDER: ['site_id'],
+  WORKSHOP_TASK: ['workshop_order', 'site_id'],
+  WORKSHOP_TASK_LINE_ITEM: ['workshop_task', 'workshop_order', 'site_id'],
+  WORKSHOP_MEDIA: ['workshop_order', 'site_id'],
+  LABOR_ENTRY: ['workshop_task', 'workshop_order', 'site_id'],
+  PARTS_RESERVATION: [
+    'workshop_task_line_item',
+    'workshop_task',
+    'workshop_order',
+    'site_id',
+  ],
+  WORKSHOP_BOOKING_REQUEST: ['site_id'],
+  VEHICLE: ['site_id'],
+  VEHICLE_PURCHASE: ['site_id'],
+  VEHICLE_SALE: ['site_id'],
+  SALES_ORDER: ['site_id'],
+  PURCHASE_ORDER: ['site_id'],
+  INVOICE: ['site_id'],
+  CREDIT_NOTE: ['site_id'],
   PAYMENT: ['site_id'],
   FISCAL_RECEIPT: ['payment', 'site_id'],
   TYRE_SET: ['site_id'],
+  EMPLOYEE_WORK_SCHEDULE: ['site_id'],
+};
+
+const MECHANIC_UID = ['mechanic', 'user', 'firebaseUid'];
+const EMPLOYEE_UID = ['employee', 'user', 'firebaseUid'];
+const ORDER_MECHANIC_UID = ['workshop_order', ...MECHANIC_UID];
+/** The task's own mechanic, else the order's (task.mechanic_id > order.mechanic_id). */
+const TASK_MECHANIC_UIDS = [MECHANIC_UID, ORDER_MECHANIC_UID];
+
+function under(prefix: string[], alternatives: string[][]): string[][] {
+  return alternatives.map((path) => [...prefix, ...path]);
+}
+
+/**
+ * Paths to the firebase uid of the TECH user an event is meant for (the assigned mechanic, the employee concerned).
+ * Alternatives are tried in order; the first one that yields a uid wins. The gateway delivers to a TECH socket
+ * only through this uid (`techRecipients`).
+ */
+export const REALTIME_RECIPIENT_PATHS: Partial<
+  Record<DashboardEntityType, string[][]>
+> = {
+  WORKSHOP_ORDER: [MECHANIC_UID],
+  WORKSHOP_TASK: TASK_MECHANIC_UIDS,
+  WORKSHOP_TASK_LINE_ITEM: under(['workshop_task'], TASK_MECHANIC_UIDS),
+  WORKSHOP_MEDIA: [ORDER_MECHANIC_UID],
+  LABOR_ENTRY: [EMPLOYEE_UID],
+  PARTS_RESERVATION: under(
+    ['workshop_task_line_item', 'workshop_task'],
+    TASK_MECHANIC_UIDS,
+  ),
+  ATTENDANCE_EVENT: [EMPLOYEE_UID],
+  LEAVE_REQUEST: [EMPLOYEE_UID],
+  EMPLOYEE_WORK_SCHEDULE: [EMPLOYEE_UID],
 };
 
 /** Status column reported by bulk events; read after the write because the pre-read shows the old value. */
@@ -23,7 +74,13 @@ const STATUS_FIELD: Partial<Record<DashboardEntityType, string>> = {
   FISCAL_RECEIPT: 'state',
 };
 
-export type RealtimeTarget = { id: string; siteId?: string; status?: string };
+export type RealtimeTarget = {
+  id: string;
+  siteId?: string;
+  status?: string;
+  /** Firebase uids of the TECH users the event is for. */
+  recipients?: string[];
+};
 
 /** Bulk writes above this many rows emit one summary event per site instead of one event per row. */
 export const BULK_EVENT_CAP = 200;
@@ -54,28 +111,37 @@ function getDelegate(ctx: unknown, model: string): Delegate | undefined {
   );
 }
 
-function buildSelect(path: readonly string[]): Record<string, unknown> {
-  const [head, ...rest] = path;
-  if (rest.length === 0) {
-    return { [head]: true };
-  }
-  return { [head]: { select: buildSelect(rest) } };
+type SelectTree = Record<string, unknown>;
+
+/** Adds a relation path to a Prisma `select`, merging with the paths already in the tree. */
+function addPath(tree: SelectTree, path: readonly string[]): void {
+  let node = tree;
+  path.forEach((key, index) => {
+    if (index === path.length - 1) {
+      node[key] = true;
+      return;
+    }
+    const next = (node[key] as { select: SelectTree } | undefined) ?? {
+      select: {},
+    };
+    node[key] = next;
+    node = next.select;
+  });
 }
 
-function selectFor(type: DashboardEntityType): Record<string, unknown> {
-  const path = REALTIME_SITE_PATHS[type];
-  return { id: true, ...(path ? buildSelect(path) : {}) };
+function selectFor(type: DashboardEntityType): SelectTree {
+  const tree: SelectTree = { id: true };
+  const sitePath = REALTIME_SITE_PATHS[type];
+  if (sitePath) {
+    addPath(tree, sitePath);
+  }
+  for (const path of REALTIME_RECIPIENT_PATHS[type] ?? []) {
+    addPath(tree, path);
+  }
+  return tree;
 }
 
-/** Walks the site path of a row (or a result that includes the relations). */
-export function readSiteId(
-  type: DashboardEntityType,
-  row: unknown,
-): string | undefined {
-  const path = REALTIME_SITE_PATHS[type];
-  if (!path) {
-    return undefined;
-  }
+function walk(row: unknown, path: readonly string[]): string | undefined {
   let current: unknown = row;
   for (const key of path) {
     if (!current || typeof current !== 'object') {
@@ -84,6 +150,29 @@ export function readSiteId(
     current = (current as Record<string, unknown>)[key];
   }
   return typeof current === 'string' ? current : undefined;
+}
+
+/** Walks the site path of a row (or a result that includes the relations). */
+export function readSiteId(
+  type: DashboardEntityType,
+  row: unknown,
+): string | undefined {
+  const path = REALTIME_SITE_PATHS[type];
+  return path ? walk(row, path) : undefined;
+}
+
+/** The TECH recipient of a row: the first alternative path that yields a uid. */
+export function readRecipients(
+  type: DashboardEntityType,
+  row: unknown,
+): string[] | undefined {
+  for (const path of REALTIME_RECIPIENT_PATHS[type] ?? []) {
+    const uid = walk(row, path);
+    if (uid) {
+      return [uid];
+    }
+  }
+  return undefined;
 }
 
 function rowToTarget(
@@ -95,7 +184,12 @@ function rowToTarget(
     return null;
   }
   const siteId = readSiteId(type, row);
-  return siteId ? { id, siteId } : { id };
+  const recipients = readRecipients(type, row);
+  return {
+    id,
+    ...(siteId ? { siteId } : {}),
+    ...(recipients ? { recipients } : {}),
+  };
 }
 
 export type PreReadResult = {
@@ -120,7 +214,7 @@ async function readOverflowSites(
   }
   const rows = (await delegate.findMany?.({
     where,
-    select: buildSelect(path),
+    select: selectFor(type),
   })) as unknown[];
   return [...new Set(rows.map((row) => readSiteId(type, row)))];
 }
@@ -184,28 +278,41 @@ export async function attachStatuses(
   });
 }
 
-/** True when a single-row write must look its site up: the result cannot carry a nested relation path. */
-export function needsSiteLookup(type: DashboardEntityType): boolean {
-  return (REALTIME_SITE_PATHS[type]?.length ?? 0) > 1;
+/**
+ * True when the routing of a single write cannot be read from its result: the type has a recipient, or its site sits
+ * behind a relation the result did not load.
+ */
+export function needsRoutingLookup(
+  type: DashboardEntityType,
+  result?: unknown,
+): boolean {
+  if (REALTIME_RECIPIENT_PATHS[type]) {
+    return true;
+  }
+  return (
+    (REALTIME_SITE_PATHS[type]?.length ?? 0) > 1 && !readSiteId(type, result)
+  );
 }
 
-/** Looks up the site of one row, for results that did not load the relation path. */
-export async function lookupSiteId(
+/** Looks up the site and the TECH recipient of one row, in one select. */
+export async function lookupRouting(
   ctx: unknown,
   model: string,
   type: DashboardEntityType,
   id: string,
-): Promise<string | undefined> {
-  if (!REALTIME_SITE_PATHS[type]) {
-    return undefined;
-  }
+): Promise<Pick<RealtimeTarget, 'siteId' | 'recipients'>> {
   const delegate = getDelegate(ctx, model);
   if (typeof delegate?.findFirst !== 'function') {
-    return undefined;
+    return {};
   }
   const row = await delegate.findFirst({
     where: { id },
     select: selectFor(type),
   });
-  return readSiteId(type, row);
+  const siteId = readSiteId(type, row);
+  const recipients = readRecipients(type, row);
+  return {
+    ...(siteId ? { siteId } : {}),
+    ...(recipients ? { recipients } : {}),
+  };
 }

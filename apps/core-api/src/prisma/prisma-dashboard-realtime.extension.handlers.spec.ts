@@ -343,20 +343,20 @@ describe('createDashboardRealtimeExtension handlers', () => {
     it('looks up the delegate by raw model name when no camelCase delegate exists', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
       const findFirst = jest.fn().mockResolvedValue(null);
-      const query = jest.fn().mockResolvedValue({ id: 'wo-1' });
+      const query = jest.fn().mockResolvedValue({ id: 'veh-1' });
 
       await runWithTenant(() =>
         handlers.upsert.call(
-          { WorkshopOrder: { findFirst } },
-          { model: 'WorkshopOrder', args: { where: {} }, query },
+          { Vehicle: { findFirst } },
+          { model: 'Vehicle', args: { where: {} }, query },
         ),
       );
 
       expect(findFirst).toHaveBeenCalledTimes(1);
       expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
-        type: 'WORKSHOP_ORDER',
+        type: 'VEHICLE',
         action: 'CREATED',
-        entityId: 'wo-1',
+        entityId: 'veh-1',
       });
     });
 

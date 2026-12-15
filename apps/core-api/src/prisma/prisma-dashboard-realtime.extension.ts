@@ -20,8 +20,8 @@ import {
 import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 import {
   attachStatuses,
-  lookupSiteId,
-  needsSiteLookup,
+  lookupRouting,
+  needsRoutingLookup,
   type PreReadResult,
   preReadTargets,
   readSiteId,
@@ -109,6 +109,8 @@ type ResolvedRealtime = {
   /** Sites of every matched row when a bulk write exceeded the cap. */
   overflowSites?: (string | undefined)[];
   siteId?: string;
+  /** Firebase uids of the TECH users the event is for (routing only). */
+  recipients?: string[];
 };
 
 type EmitFn = (payload: EmitDashboardEntityUpdatedInput) => void;
@@ -132,6 +134,7 @@ function emitTargets(
       entityId: target.id,
       ...(target.siteId ? { siteId: target.siteId } : {}),
       ...(target.status ? { status: target.status } : {}),
+      ...(target.recipients ? { techRecipients: target.recipients } : {}),
     });
   }
 }
@@ -187,7 +190,11 @@ export function emitRealtimeForOperation(
     entityId,
   });
   const siteId = enriched.siteId ?? resolved?.siteId;
-  emit(siteId ? { ...enriched, siteId } : enriched);
+  emit({
+    ...enriched,
+    ...(siteId ? { siteId } : {}),
+    ...(resolved?.recipients ? { techRecipients: resolved.recipients } : {}),
+  });
 }
 
 function readStringField(obj: unknown, key: string): string | undefined {
@@ -254,31 +261,30 @@ function realtimeTypeFor(model: string): DashboardEntityType | null {
   return modelNameToEntityType(model);
 }
 
-/** Resolves the site of a single written row when the result did not load the relation path. */
+/** Resolves the site and the TECH recipient of a single written row when the result cannot name them. */
 async function resolveSingleWrite(
   ctx: unknown,
   model: string,
   operation: string,
-  args: WriteArgs,
   result: unknown,
-  preSiteId: string | undefined,
+  preRouting: RoutingFields | undefined,
 ): Promise<ResolvedRealtime | undefined> {
   const type = realtimeTypeFor(model);
-  if (!type || preSiteId) {
-    return preSiteId ? { siteId: preSiteId } : undefined;
-  }
-  const id = extractEntityId(result);
-  if (
-    !id ||
-    !needsSiteLookup(type) ||
-    readSiteId(type, result) ||
-    operation === 'delete'
-  ) {
+  if (!type) {
     return undefined;
   }
-  const siteId = await lookupSiteId(ctx, model, type, id);
-  return siteId ? { siteId } : undefined;
+  if (preRouting) {
+    return preRouting;
+  }
+  const id = extractEntityId(result);
+  if (!id || operation === 'delete' || !needsRoutingLookup(type, result)) {
+    return undefined;
+  }
+  const routing = await lookupRouting(ctx, model, type, id);
+  return routing.siteId || routing.recipients ? routing : undefined;
 }
+
+type RoutingFields = Pick<ResolvedRealtime, 'siteId' | 'recipients'>;
 
 /** Their services emit the slim event (listPath, site) for bulk writes themselves; an extension event would duplicate it. */
 const EXPLICIT_BULK_EMIT_TYPES: ReadonlySet<DashboardEntityType> = new Set([
@@ -286,7 +292,7 @@ const EXPLICIT_BULK_EMIT_TYPES: ReadonlySet<DashboardEntityType> = new Set([
   'TYRE_SET',
 ]);
 
-type PreWrite = { preRead?: PreReadResult; preSiteId?: string };
+type PreWrite = { preRead?: PreReadResult; preRouting?: RoutingFields };
 
 /** Reads what the write will destroy or change: bulk ids and sites, or the site behind a relation before a delete. */
 async function preReadForWrite(
@@ -305,9 +311,12 @@ async function preReadForWrite(
     }
     return { preRead: await preReadTargets(ctx, model, type, args.where) };
   }
-  if (operation === 'delete' && needsSiteLookup(type)) {
-    const read = await preReadTargets(ctx, model, type, args.where);
-    return { preSiteId: read?.targets[0]?.siteId };
+  if (operation === 'delete' && needsRoutingLookup(type)) {
+    const [target] =
+      (await preReadTargets(ctx, model, type, args.where))?.targets ?? [];
+    return {
+      preRouting: { siteId: target?.siteId, recipients: target?.recipients },
+    };
   }
   return {};
 }
@@ -322,14 +331,7 @@ async function resolveAfterWrite(
 ): Promise<ResolvedRealtime | undefined> {
   const type = realtimeTypeFor(model);
   if (operation !== 'updateMany' && operation !== 'deleteMany') {
-    return resolveSingleWrite(
-      ctx,
-      model,
-      operation,
-      args,
-      result,
-      pre.preSiteId,
-    );
+    return resolveSingleWrite(ctx, model, operation, result, pre.preRouting);
   }
   if (!type || !pre.preRead) {
     return undefined;
@@ -408,7 +410,6 @@ export function createDashboardRealtimeExtension(
             ctx,
             model,
             'upsert',
-            args,
             result,
             undefined,
           );
