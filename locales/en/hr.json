@@ -219,18 +219,21 @@
       "add": {
         "title": "Add time entry",
         "submit": "Add",
-        "success": "Entry added"
+        "success": "Entry added",
+        "successFor": "{{name}}: {{entry}} on {{date}} added"
       },
       "correct": {
         "title": "Correct time entry",
         "submit": "Correct",
-        "success": "Entry corrected"
+        "success": "Entry corrected",
+        "successFor": "{{name}}: {{entry}} on {{date}} corrected"
       },
       "cancel": {
         "title": "Cancel time entry",
         "submit": "Cancel entry",
         "success": "Entry cancelled",
-        "withPartner": "Cancel {{first}} + {{second}} together"
+        "withPartner": "Cancel {{first}} + {{second}} together",
+        "successFor": "{{name}}: {{entry}} on {{date}} cancelled"
       },
       "openReplacement": "Open new entry",
       "shift": {
@@ -244,7 +247,9 @@
           "order": "Clock out must be after clock in.",
           "future": "Clock out is in the future."
         }
-      }
+      },
+      "titleFor": "{{title}} – {{name}}",
+      "original": "Original: {{entry}}, {{date}}, {{source}}"
     },
     "addEntry": "Add entry",
     "correctEntry": "Correct",
@@ -425,6 +430,10 @@
       "holidaysSetup": "Set up holidays",
       "edit": "Edit",
       "save": "Save",
+      "saveAndSplit": "Split and save",
+      "saveBlocked": "End must not be before start.",
+      "splitRolledBack": "Nothing was changed.",
+      "splitNotRolledBack": "Some parts were already saved – please check the calendar.",
       "cancelEdit": "Cancel",
       "updateFailed": "Failed to update leave booking",
       "editDescription": "Change the leave booking.",

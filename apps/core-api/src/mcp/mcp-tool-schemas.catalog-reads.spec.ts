@@ -213,3 +213,11 @@ describe('catalog and price read input schemas (AUT-460)', () => {
     }
   });
 });
+
+describe('search_parts query cap (AUT-2386)', () => {
+  it('accepts 100 characters and rejects 101', () => {
+    const schema = mcpToolInputSchemas.search_parts;
+    expect(schema.safeParse({ query: 'a'.repeat(100) }).success).toBe(true);
+    expect(schema.safeParse({ query: 'a'.repeat(101) }).success).toBe(false);
+  });
+});

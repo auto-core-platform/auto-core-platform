@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest"
+
+import type { InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
+import { deSales } from "@/test/de-sales"
+import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
+
+const reasons = deSales.invoices.draft.blockReason
+// Interpolates {{position}} like i18next would, so the test checks the German copy and the position.
+const t = ((key: string, options?: { position?: number }) => {
+  const text = key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], deSales) as string
+  return text.replace("{{position}}", String(options?.position))
+}) as never
+
+const line = (overrides: Partial<InvoiceEditorItem> = {}): InvoiceEditorItem => ({
+  tempId: "l",
+  description: "Bremsbeläge",
+  quantity: 1,
+  unit_price: 50,
+  tax_rate: 20,
+  ...overrides,
+})
+
+const day = new Date(2026, 8, 21)
+const valid: Parameters<typeof invoiceFinalizeBlockReason>[0] = {
+  customer: { id: "c" },
+  date: day,
+  dueDate: day,
+  supplyDate: day,
+  supplyDateTo: null,
+  items: [line()],
+  allowedTaxRates: [20, 13, 10, 0],
+}
+const reason = (overrides: Partial<typeof valid>) => invoiceFinalizeBlockReason({ ...valid, ...overrides }, t)
+
+describe("invoiceFinalizeBlockReason", () => {
+  it("is null for a valid draft", () => {
+    expect(reason({})).toBeNull()
+  })
+
+  it("names the position of the first invalid line", () => {
+    expect(reason({ items: [line(), line({ quantity: 0 })] })).toBe(reasons.quantity.replace("{{position}}", "2"))
+    expect(reason({ items: [line({ description: "   " })] })).toBe(reasons.description.replace("{{position}}", "1"))
+    expect(reason({ items: [line({ tax_rate: 33 })] })).toBe(reasons.taxRate.replace("{{position}}", "1"))
+  })
+
+  it("names the missing customer, lines, dates, a negative total and a reversed supply period", () => {
+    expect(reason({ customer: null })).toBe(reasons.customer)
+    expect(reason({ items: [] })).toBe(reasons.noLines)
+    expect(reason({ items: [line({ unit_price: -50 })] })).toBe(reasons.totalNegative)
+    expect(reason({ date: null })).toBe(reasons.date)
+    expect(reason({ dueDate: null })).toBe(reasons.dueDate)
+    expect(reason({ supplyDateTo: new Date(2026, 8, 1) })).toBe(reasons.supplyRange)
+  })
+
+  it("keeps every reason within one short line", () => {
+    for (const text of Object.values(reasons)) expect(text.replace("{{position}}", "12").length).toBeLessThanOrEqual(60)
+  })
+})

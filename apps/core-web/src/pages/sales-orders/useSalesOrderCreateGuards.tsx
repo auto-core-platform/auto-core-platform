@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import type { SalesOrderForm } from './sales-order-form'
+import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 
 /**
  * Guards of the create page: "Done" without a customer stays on the page (field error + focus),
@@ -27,10 +28,15 @@ export function useSalesOrderCreateGuards(
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const customerFieldRef = useRef<HTMLDivElement>(null)
-  const [leaveTarget, setLeaveTarget] = useState<string | number | null>(null)
+  const [pending, setPending] = useState<(() => void) | null>(null)
 
   // Separate calls: navigate(number) and navigate(string) are distinct overloads.
-  const go = (target: string | number) => (typeof target === 'number' ? navigate(target) : navigate(target))
+  const { allowNextPop } = useUnsavedLeaveGuard(hasUnsavedEntries, (proceed) => setPending(() => proceed))
+  const go = (target: string | number) => {
+    if (typeof target !== 'number') return navigate(target)
+    allowNextPop()
+    return navigate(target)
+  }
 
   const done = async () => {
     if (!form.getValues('customer_id')) {
@@ -43,14 +49,14 @@ export function useSalesOrderCreateGuards(
 
   const leave = async (target: string | number) => {
     if (hasUnsavedEntries()) {
-      setLeaveTarget(target)
+      setPending(() => () => go(target))
       return
     }
     if (await discardEmptyDraft()) go(target)
   }
 
   const leaveDialog = (
-    <AlertDialog open={leaveTarget !== null} onOpenChange={(open) => !open && setLeaveTarget(null)}>
+    <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orders.create.leave.title')}</AlertDialogTitle>
@@ -61,9 +67,9 @@ export function useSalesOrderCreateGuards(
           <AlertDialogAction
             className="max-sm:min-h-11"
             onClick={() => {
-              const target = leaveTarget
-              setLeaveTarget(null)
-              if (target !== null) go(target)
+              const action = pending
+              setPending(null)
+              action?.()
             }}
           >
             {t('orders.create.leave.discard')}

@@ -359,6 +359,21 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(1);
     });
 
+    it('pre-filters the database by the account number as a literal, not a LIKE pattern', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({ ...base, accountNumber: 'VEND_01' });
+
+      const [args] = mockPrisma.vendor.findMany.mock.calls[0] as [
+        { where: { account_number: unknown } },
+      ];
+      expect(args.where.account_number).toEqual({
+        contains: 'VEND\\_01',
+        mode: 'insensitive',
+      });
+    });
+
     it('keeps looking on the next page when the first page holds no exact match', async () => {
       const filler = Array.from({ length: 100 }, (_, i) => ({
         id: `f-${i}`,

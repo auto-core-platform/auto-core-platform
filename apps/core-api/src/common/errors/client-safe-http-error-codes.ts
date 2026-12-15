@@ -206,6 +206,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
   'SALES_ORDER_LINE_DISCOUNT_INVALID',
+  'SALES_ORDER_ITEM_DESCRIPTION_REQUIRED',
+  'SALES_ORDER_ITEM_QUANTITY_INVALID',
+  'SALES_ORDER_ITEM_PRICE_NEGATIVE',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -396,6 +399,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_INSUFFICIENT_BALANCE',
   'LEAVE_NOT_PENDING',
   'LEAVE_REJECT_REASON_REQUIRED',
+  'LEAVE_NO_WORK_SCHEDULE',
+  'LEAVE_CANCELLED_NOT_EDITABLE',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -1075,6 +1080,9 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['field_issues'],
+  SALES_ORDER_ITEM_QUANTITY_INVALID: ['field_issues'],
+  SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
 };
@@ -1204,6 +1212,10 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // 1-based position (string) of the invalid sales order line.
+  SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['line'],
+  SALES_ORDER_ITEM_QUANTITY_INVALID: ['line'],
+  SALES_ORDER_ITEM_PRICE_NEGATIVE: ['line'],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],
@@ -1230,6 +1242,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
+  LEAVE_NO_WORK_SCHEDULE: ['date'],
   // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],

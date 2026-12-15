@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -15,6 +16,23 @@ function watchForErrors(page: Page) {
   page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`))
   page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()}: ${r.url()}`))
   return problems
+}
+
+/** Side panels the order page loads after the heading; empty answers so no unmocked 502 reaches the error check. */
+async function mockOrderSidePanels(page: Page, orderId: string) {
+  const emptyPaths = [
+    '/api/finance/settings',
+    '/api/settings/catalog-providers',
+    '/api/workshop-orders/inspection-device-sources',
+    `/api/workshop-orders/${orderId}/measurements`,
+    `/api/workshop-orders/${orderId}/tyre-measurements`,
+    `/api/workshop-orders/${orderId}/tyre-measurements/media`,
+    `/api/workshop/orders/${orderId}/mechanic-findings`,
+    '/api/vehicles/veh-123/inspection-records',
+    '/api/vehicles/veh-123/notices',
+  ]
+  for (const path of emptyPaths) await mockJson(page, path, { data: [] })
+  await mockJson(page, '/api/vehicles/veh-123', createMockWorkshopOrder().vehicle)
 }
 
 async function openEditor(page: Page) {
@@ -35,6 +53,7 @@ async function openEditor(page: Page) {
     }),
   )
   await mockWorkshopOrderPage(page, 'wo-61', 'WO-2026-0061')
+  await mockOrderSidePanels(page, 'wo-61')
   await new AutoCorePage(page, draft.unsupportedWorkshopTitle).navigate(`/sales/invoices/${INVOICE_ID}/edit`)
 }
 

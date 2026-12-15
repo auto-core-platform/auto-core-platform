@@ -11,10 +11,10 @@ type RemainingLeaveBadgeProps = {
   year: number
   hrMe: QueryState<{ remainingLeaveMinutes: number }>
   myLeave: QueryState<{ remainingMinutes: number; pendingMinutes?: number }>
-  /** Omit when `ownAverageWorkdayMinutes` is given (roles that cannot read the schedule). */
+  /** Mechanics: no schedule access, the badge falls back to its default workday. */
   schedule?: QueryState<{ current: { days: WorkScheduleDayLike[] } | null }>
-  /** Server-computed own workday length (`/hr/me`); wins over `schedule` for roles that cannot read the schedule. */
-  ownAverageWorkdayMinutes?: number
+  /** Own average workday from /hr/me (readable by every role with an employee record); 0 = unknown. */
+  averageWorkdayMinutes?: number
 }
 
 /**
@@ -22,13 +22,13 @@ type RemainingLeaveBadgeProps = {
  * profile, the leave balance and the work schedule are loaded, so the number does not change afterwards; without
  * a schedule the chip falls back to minutes.
  */
-export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule, ownAverageWorkdayMinutes }: RemainingLeaveBadgeProps) {
+export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule, averageWorkdayMinutes: ownMinutes }: RemainingLeaveBadgeProps) {
   if (hrMe.isLoading || myLeave.isLoading || schedule?.isLoading) return null
 
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  const averageWorkdayMinutes = ownAverageWorkdayMinutes ?? displayAverageWorkdayMinutes(schedule ?? { isSuccess: false })
+  const averageWorkdayMinutes = ownMinutes ?? displayAverageWorkdayMinutes(schedule ?? { isSuccess: false })
   return (
     <>
       <RemainingChip minutes={minutes} averageWorkdayMinutes={averageWorkdayMinutes} year={year} />

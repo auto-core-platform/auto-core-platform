@@ -155,7 +155,8 @@ function DataTableListRow<TData extends object>({
   }
 
   // Display-column buttons (id "actions") have no registry action behind them, so they stay reachable next to the "..." menu.
-  const actionsCell = slot('actions')
+  // A table with its own actions column and context actions gets the card "..." menu only, never a second one.
+  const actionsCell = rowBehaviour?.hasOwnActionsColumn && rowBehaviour.getRowContextActions ? null : slot('actions')
   const selectCell = slot('select')
   const detailsCell = slot(slots.details)
 

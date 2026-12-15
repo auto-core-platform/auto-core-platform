@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Injectable,
@@ -253,7 +254,7 @@ export class VendorService {
   /**
    * The vendor holding the number, compared like the unique index: upper(btrim(account_number)).
    * The database pre-filter is a case-insensitive `contains`, a superset of every stored value whose
-   * trimmed form equals the number (also values with surrounding spaces, and LIKE wildcard overreach).
+   * trimmed form equals the number (also values with surrounding spaces); `%`, `_` and `\\` match literally.
    * The exact comparison happens here, page by page, so no holder is lost to a result cap.
    */
   private async findAccountNumberHolder(
@@ -267,7 +268,10 @@ export class VendorService {
       const page = await this.prisma.vendor.findMany({
         where: {
           tenant_id: tenantId,
-          account_number: { contains: wanted, mode: 'insensitive' },
+          account_number: {
+            contains: escapeLike(wanted),
+            mode: 'insensitive',
+          },
           ...(excludeId ? { id: { not: excludeId } } : {}),
         },
         select: { id: true, name: true, account_number: true },

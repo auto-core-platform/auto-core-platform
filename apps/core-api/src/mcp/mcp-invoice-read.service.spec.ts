@@ -4,7 +4,10 @@ import { toRenderableInvoiceSnapshot } from '../invoices/invoice-snapshot-render
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { McpInvoiceReadService } from './mcp-invoice-read.service.js';
+import {
+  McpInvoiceReadService,
+  buildInvoiceListWhere,
+} from './mcp-invoice-read.service.js';
 import {
   decodeMcpKeysetCursor,
   encodeMcpKeysetCursor,
@@ -799,5 +802,19 @@ describe('McpInvoiceReadService.getInvoice', () => {
     expect(invoice.lines_truncated).toBe(true);
     expect(invoice.lines.length).toBeLessThan(400);
     expect(JSON.stringify(invoice).length).toBeLessThanOrEqual(32_768);
+  });
+});
+
+describe('buildInvoiceListWhere', () => {
+  it.each([
+    ['%', '\\%'],
+    ['_', '\\_'],
+  ])('matches the invoice number %s literally', (number, escaped) => {
+    const where = buildInvoiceListWhere('t1', 's1', { number });
+    expect(where).toMatchObject({
+      tenant_id: 't1',
+      site_id: 's1',
+      invoice_number: { contains: escaped, mode: 'insensitive' },
+    });
   });
 });

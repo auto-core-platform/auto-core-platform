@@ -165,7 +165,18 @@
       "noteConflict": "Conflict: {{note}}",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
-      "finalizeFailed": "Failed to finalize invoice"
+      "finalizeFailed": "Failed to finalize invoice",
+      "blockReason": {
+        "customer": "Customer missing",
+        "noLines": "At least one line is required",
+        "description": "Description in line {{position}} is missing",
+        "quantity": "Quantity in line {{position}} must be above 0",
+        "taxRate": "Choose a VAT rate in line {{position}}",
+        "totalNegative": "Total below 0 – use a credit note",
+        "date": "Invoice date is missing",
+        "dueDate": "Due date is missing",
+        "supplyRange": "Supply period: end is before start"
+      }
     }
   },
   "orders": {

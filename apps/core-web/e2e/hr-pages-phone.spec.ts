@@ -41,6 +41,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
         employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: 12875,
+        averageWorkdayMinutes: 515,
         timezone: 'Europe/Vienna',
       }),
     )

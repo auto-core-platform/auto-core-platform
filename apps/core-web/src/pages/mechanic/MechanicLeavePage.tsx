@@ -126,7 +126,7 @@ function YearBalance({
         year={year}
         hrMe={hrMe}
         myLeave={myLeave}
-        ownAverageWorkdayMinutes={averageWorkdayMinutes}
+        averageWorkdayMinutes={averageWorkdayMinutes}
       />
     </span>
   )

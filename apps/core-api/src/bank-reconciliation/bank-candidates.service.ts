@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -36,7 +37,10 @@ export function candidateSearch(raw: string) {
   return {
     filter: {
       AND: words.map((word) => {
-        const contains = { contains: word, mode: Prisma.QueryMode.insensitive };
+        const contains = {
+          contains: escapeLike(word),
+          mode: Prisma.QueryMode.insensitive,
+        };
         return {
           OR: [
             { invoice_number: contains },

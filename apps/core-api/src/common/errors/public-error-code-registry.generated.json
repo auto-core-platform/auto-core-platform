@@ -1969,6 +1969,10 @@
         "hiredOn"
       ]
     },
+    "LEAVE_CANCELLED_NOT_EDITABLE": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_END_BEFORE_START": {
       "public": true,
       "params": []
@@ -1987,6 +1991,12 @@
     "LEAVE_NO_WORKDAYS": {
       "public": true,
       "params": []
+    },
+    "LEAVE_NO_WORK_SCHEDULE": {
+      "public": true,
+      "params": [
+        "date"
+      ]
     },
     "LEAVE_OVERLAP": {
       "public": true,
@@ -2207,7 +2217,8 @@
       "public": true,
       "params": [
         "bookedFrom",
-        "bookedTo"
+        "bookedTo",
+        "bookedBy"
       ]
     },
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
@@ -3129,6 +3140,24 @@
     "SALES_ORDER_INVOICED_LOCKED": {
       "public": true,
       "params": []
+    },
+    "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": [
+        "line"
+      ]
+    },
+    "SALES_ORDER_ITEM_PRICE_NEGATIVE": {
+      "public": true,
+      "params": [
+        "line"
+      ]
+    },
+    "SALES_ORDER_ITEM_QUANTITY_INVALID": {
+      "public": true,
+      "params": [
+        "line"
+      ]
     },
     "SALES_ORDER_LINE_DISCOUNT_INVALID": {
       "public": true,

@@ -166,7 +166,9 @@ describe('HrWorkdayService', () => {
           createOpeningHours(),
           [],
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toMatchObject({
+        response: { code: 'LEAVE_NO_WORK_SCHEDULE', date: '2026-08-24' },
+      });
     });
 
     it('rejects a working schedule day whose end is not after its start', async () => {

@@ -426,7 +426,8 @@
   "tenantInactive": {
     "title": "Access deactivated",
     "message": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "platformTenants": "Go to tenant management"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Inject,
@@ -20,7 +21,7 @@ const SEARCH_LIMIT = 20;
 
 function buildInsensitiveContainsFilter(query: string): Prisma.StringFilter {
   return {
-    contains: query,
+    contains: escapeLike(query),
     mode: Prisma.QueryMode.insensitive,
   };
 }
@@ -245,25 +246,25 @@ export class CatalogService {
               OR: [
                 {
                   supplier_part_number: {
-                    contains: query,
+                    contains: escapeLike(query),
                     mode: 'insensitive',
                   },
                 },
                 {
                   oem_number: {
-                    contains: query,
+                    contains: escapeLike(query),
                     mode: 'insensitive',
                   },
                 },
                 {
                   description: {
-                    contains: query,
+                    contains: escapeLike(query),
                     mode: 'insensitive',
                   },
                 },
                 {
                   brand: {
-                    contains: query,
+                    contains: escapeLike(query),
                     mode: 'insensitive',
                   },
                 },
