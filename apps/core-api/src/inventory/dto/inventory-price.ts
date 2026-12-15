@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { IsNumber, Max, Min, ValidateBy, isNumber } from 'class-validator';
+import { IsNumber, Max, Min, ValidateBy } from 'class-validator';
 
 /** Largest amount PP allows for a price (document total cap, AUT-2495 R8); inside Decimal(10,2). */
 export const MAX_INVENTORY_PRICE = 9_999_999.99;
@@ -18,9 +18,11 @@ export function InventoryPrice(): PropertyDecorator {
       {
         name: 'maxTwoDecimals',
         validator: {
+          // Not class-validator's maxDecimalPlaces: it throws on exponent notation such as 1e-7.
           validate: (value: unknown) =>
             typeof value !== 'number' ||
-            isNumber(value, { maxDecimalPlaces: 2 }),
+            !Number.isFinite(value) ||
+            Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
           defaultMessage: () => '$property has too many decimal places',
         },
       },

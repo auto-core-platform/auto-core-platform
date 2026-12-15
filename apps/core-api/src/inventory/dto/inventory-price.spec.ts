@@ -35,12 +35,17 @@ describe.each([
     expect(response?.field_issues).toEqual(expect.arrayContaining([{ field, code: 'PRICE_OUT_OF_RANGE' }]));
   });
 
-  it.each([12.5, 12.5, 9_999_999.99, 0])('accepts %s', async (value) => {
+  it.each([12.5, 9_999_999.99, 0])('accepts %s', async (value) => {
     expect(await run(cls, { cost_price: value, retail_price: value })).toBeNull();
   });
 
   it('rejects the first value above the maximum', async () => {
     expect((await run(cls, { retail_price: 10_000_000 }))?.code).toBe('PRICE_OUT_OF_RANGE');
+  });
+
+  it('answers a coded 400 for exponent notation instead of throwing', async () => {
+    const response = await run(cls, { cost_price: 1e-7 });
+    expect(response?.code).toBe('PRICE_TOO_PRECISE');
   });
 
   it('keeps rejecting a negative price', async () => {
