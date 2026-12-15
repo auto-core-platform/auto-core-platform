@@ -1,6 +1,11 @@
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {
+  buildAllModelsHandlers,
+  runWithTenant as runWithTenantFromSupport,
+  TENANT_ID,
+} from './prisma-dashboard-realtime.spec.support.js';
+import {
   emitRealtimeForOperation,
   runWithDeferredDashboardRealtimeEmits,
 } from './prisma-dashboard-realtime.extension.js';
@@ -195,5 +200,28 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
     );
 
     expect(emitEntityUpdated).not.toHaveBeenCalled();
+  });
+});
+
+describe('bulk write events (AUT-2508 regression)', () => {
+  it('WORKSHOP_ORDER updateMany event carries the order id', async () => {
+    const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+    const findMany = jest.fn().mockResolvedValue([{ id: 'wo-1' }]);
+
+    await runWithTenantFromSupport(() =>
+      handlers.updateMany.call(
+        { workshopOrder: { findMany } },
+        {
+          model: 'WorkshopOrder',
+          args: { where: { id: 'wo-1' } },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      ),
+    );
+
+    expect(emitEntityUpdated).toHaveBeenCalledWith(
+      TENANT_ID,
+      expect.objectContaining({ type: 'WORKSHOP_ORDER', entityId: 'wo-1' }),
+    );
   });
 });
