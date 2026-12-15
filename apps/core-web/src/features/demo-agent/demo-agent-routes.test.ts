@@ -11,6 +11,7 @@ const ids: DemoIds = {
   latestBookingOrderId: null,
   latestBookingOrderStatus: null,
   latestBookingPlate: null,
+  latestBookingStartAt: null,
 }
 
 describe('resolveDemoRoute', () => {

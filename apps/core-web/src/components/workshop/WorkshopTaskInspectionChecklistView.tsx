@@ -191,6 +191,7 @@ export function WorkshopTaskInspectionChecklistView({
           variant="outline"
           className={touchFriendly ? "min-h-11" : undefined}
           disabled={saving}
+          data-tour="checklist-pass-all"
           onClick={() => void onPassAll(unsetIds)}
         >
           {resolvedLabels.passAllButton}

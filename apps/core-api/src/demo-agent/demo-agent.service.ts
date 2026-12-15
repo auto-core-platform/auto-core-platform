@@ -148,6 +148,7 @@ export class DemoAgentService {
       latestBookingOrderId: latestBookingOrder?.id ?? null,
       latestBookingOrderStatus: latestBookingOrder?.status ?? null,
       latestBookingPlate: latestBookingOrder?.plate ?? null,
+      latestBookingStartAt: latestBookingOrder?.startAt ?? null,
     };
   }
 
@@ -237,23 +238,28 @@ export class DemoAgentService {
     return settings?.public_slug ?? null;
   }
 
-  private async findLatestBookingOrder(
-    tenantId: string,
-  ): Promise<{
+  private async findLatestBookingOrder(tenantId: string): Promise<{
     id: string;
     status: string | null;
     plate: string | null;
+    startAt: string | null;
   } | null> {
     const order = await this.prisma.workshopOrder.findFirst({
       where: { tenant_id: tenantId, online_booking_request_id: { not: null } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, status: true, vehicle: { select: { plate: true } } },
+      select: {
+        id: true,
+        status: true,
+        scheduled_start_at: true,
+        vehicle: { select: { plate: true } },
+      },
     });
     if (!order) return null;
     return {
       id: order.id,
       status: order.status ?? null,
       plate: order.vehicle?.plate ?? null,
+      startAt: order.scheduled_start_at?.toISOString() ?? null,
     };
   }
 

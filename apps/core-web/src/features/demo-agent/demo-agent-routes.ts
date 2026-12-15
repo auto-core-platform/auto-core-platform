@@ -18,6 +18,8 @@ export type DemoIds = {
   latestBookingOrderStatus: string | null
   /** Plate of that order's vehicle, for the intake search. */
   latestBookingPlate: string | null
+  /** Its scheduled start (ISO), so the planner opens on that day. */
+  latestBookingStartAt: string | null
 }
 
 type DemoRoute = {
@@ -66,12 +68,18 @@ export type DemoTourStation = {
 }
 
 /** Demo stations: the route the agent opens and the `data-tour` anchors it can use there. */
+const BOOKING_ACCEPT_ANCHORS = 15
+
 export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
   { route: '/dashboard', tourIds: ['dashboard-kpis', 'dashboard-widgets'] },
   {
     route: '/workshop/booking-requests',
     tourIds: ['booking-requests-list'],
-    clickIds: ['booking-accept-1', 'booking-accept-2', 'booking-accept-3', 'booking-accept-confirm'],
+    // One accept button per visible request, in list order (a demo room books more than three).
+    clickIds: [
+      ...Array.from({ length: BOOKING_ACCEPT_ANCHORS }, (_, index) => `booking-accept-${index + 1}`),
+      'booking-accept-confirm',
+    ],
   },
   { route: '/workshop/planner', tourIds: ['planner-board'] },
   { route: '/mechanic/queue', tourIds: ['mechanic-queue'] },
@@ -91,7 +99,13 @@ export const DEMO_TOUR_STATIONS: readonly DemoTourStation[] = [
   {
     route: '/workshop/orders/:demo/check-in',
     tourIds: ['checkin-flow'],
-    clickIds: ['checkin-step-1-tab', 'checkin-step-2-tab', 'checkin-step-3-tab', 'checkin-next-btn'],
+    clickIds: [
+      'checklist-pass-all',
+      'checkin-step-1-tab',
+      'checkin-step-2-tab',
+      'checkin-step-3-tab',
+      'checkin-next-btn',
+    ],
   },
   {
     route: '/workshop/orders/:demo',

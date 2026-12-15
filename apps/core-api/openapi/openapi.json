@@ -66098,6 +66098,12 @@
             "type": "string",
             "nullable": true,
             "description": "Plate of the newest online booking order vehicle, for the intake search."
+          },
+          "latestBookingStartAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Scheduled start of the newest online booking order, so the planner opens on its day."
           }
         },
         "required": [
@@ -66109,7 +66115,8 @@
           "bookingSlug",
           "latestBookingOrderId",
           "latestBookingOrderStatus",
-          "latestBookingPlate"
+          "latestBookingPlate",
+          "latestBookingStartAt"
         ]
       },
       "DemoAgentSessionResponseDto": {

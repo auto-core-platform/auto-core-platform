@@ -234,7 +234,7 @@ function RequestList({
           request={request}
           buttonProps={buttonProps}
           now={now}
-          tourId={index < 3 ? `booking-accept-${index + 1}` : undefined}
+          tourId={`booking-accept-${index + 1}`}
         />
       ))}
     </div>

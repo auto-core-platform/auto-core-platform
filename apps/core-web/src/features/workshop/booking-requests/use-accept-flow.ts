@@ -72,7 +72,12 @@ export function useAcceptFlow() {
           when: formatDateTime(slot?.startAt ?? reservedStartAt),
         }),
         orderId
-          ? { action: { label: t('bookingRequests.openOrder'), onClick: () => navigate(orderHref(orderId)) } }
+          ? {
+              action: {
+                label: t('bookingRequests.openOrder', { number: orderNumber ?? t('bookingRequests.order') }),
+                onClick: () => navigate(orderHref(orderId)),
+              },
+            }
           : undefined,
     )
   }

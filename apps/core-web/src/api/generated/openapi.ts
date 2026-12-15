@@ -20020,6 +20020,11 @@ export interface components {
             latestBookingOrderStatus: string | null;
             /** @description Plate of the newest online booking order vehicle, for the intake search. */
             latestBookingPlate: string | null;
+            /**
+             * Format: date-time
+             * @description Scheduled start of the newest online booking order, so the planner opens on its day.
+             */
+            latestBookingStartAt: string | null;
         };
         DemoAgentSessionResponseDto: {
             /** @description Short-lived ElevenLabs WebRTC conversation token. */

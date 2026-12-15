@@ -17,7 +17,7 @@ export function DemoAgentBookingQr({ url, onClose }: DemoAgentBookingQrProps) {
 
   React.useEffect(() => {
     let active = true
-    void QRCode.toDataURL(url, { width: 640, margin: 1 }).then((value) => {
+    void QRCode.toDataURL(url, { width: 640, margin: 3 }).then((value) => {
       if (active) setDataUrl(value)
     })
     return () => {
@@ -49,7 +49,7 @@ export function DemoAgentBookingQr({ url, onClose }: DemoAgentBookingQrProps) {
           <img
             src={dataUrl}
             alt={t('demoAgent.bookingQr.alt')}
-            className="size-[min(60vh,28rem)] rounded-md bg-white p-2"
+            className="size-[min(60vh,28rem)] rounded-md"
           />
         ) : (
           <div className="size-[min(60vh,28rem)] animate-pulse rounded-md bg-muted" />

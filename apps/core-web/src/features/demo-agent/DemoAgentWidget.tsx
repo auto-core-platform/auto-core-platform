@@ -3,6 +3,8 @@ import { ConversationProvider, useConversation } from '@elevenlabs/react'
 import { MessageCircleQuestionMark, Mic, MicOff, PhoneOff, Sparkles, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { isMechanicProfile } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/api/api-error'
 import { getHttpErrorStatus } from '@/lib/error-utils'
@@ -35,6 +37,7 @@ function DemoAgentPanel() {
   const [starting, setStarting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [bookingQrUrl, setBookingQrUrl] = React.useState<string | null>(null)
+  const mechanicView = isMechanicProfile(useAccess())
 
   React.useEffect(() => {
     bridge.setNavigate((path) => {
@@ -61,11 +64,12 @@ function DemoAgentPanel() {
           bridge.setDemoIds(next)
           return next
         },
+        canOpenMechanicView: () => mechanicView,
         openInNewTab: (path) => {
           window.open(path, '_blank', 'noopener')
         },
       }),
-    [bridge, highlighter],
+    [bridge, highlighter, mechanicView],
   )
 
   const conversation = useConversation({

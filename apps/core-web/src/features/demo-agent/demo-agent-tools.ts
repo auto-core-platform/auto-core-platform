@@ -1,13 +1,17 @@
+import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { collectVisibleTourIds, waitForTourElement, type TourHighlighter } from './demo-agent-highlight'
 import { clickTourAnchor, fillTourAnchor } from './demo-agent-interact'
 import { demoBookingUrl, DEMO_OTP_CODE } from './demo-agent-booking'
 import { DEMO_TOUR_STATIONS, opensInMechanicTab, resolveDemoRoute, type DemoIds } from './demo-agent-routes'
 
 const NAVIGATION_SETTLE_MS = 150
+/** Demo tenants are Austrian workshops; the planner date only has to hit the booked day. */
+const PLANNER_DEMO_TIMEZONE = 'Europe/Vienna'
 const CLICK_SETTLE_MS = 300
 const FILL_SETTLE_MS = 400
 const INTERACTION_WAIT_MS = 3000
-const READ_TEXT_MAX_CHARS = 1500
+// The booking request list needs about 350 characters per request; this reads about a dozen of them.
+const READ_TEXT_MAX_CHARS = 4500
 
 type ToolDeps = {
   highlighter: TourHighlighter
@@ -19,6 +23,8 @@ type ToolDeps = {
   /** Loads fresh demo ids from the API (e.g. after a booking was accepted). */
   refreshDemoIds: () => Promise<DemoIds>
   openInNewTab: (path: string) => void
+  /** Only a mechanic profile may open /mechanic pages; everyone else is redirected to the dashboard. */
+  canOpenMechanicView: () => boolean
 }
 
 function readString(parameters: Record<string, unknown>, key: string): string {
@@ -29,6 +35,14 @@ function readString(parameters: Record<string, unknown>, key: string): string {
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
 const visibleTourIdsText = () => collectVisibleTourIds().join(', ') || 'none'
+
+/** The planner opens on today; after a live booking it opens on the booked day, so the new order is visible. */
+export function withBookingDay(path: string, ids: DemoIds | null): string {
+  if (path !== '/workshop/planner' || !ids?.latestBookingStartAt) return path
+  const start = new Date(ids.latestBookingStartAt)
+  if (Number.isNaN(start.getTime())) return path
+  return `${path}?date=${formatLocalDate(start, PLANNER_DEMO_TIMEZONE)}&view=day`
+}
 
 /** The click path from a SCHEDULED booking order to the check-in, told to the agent when it tries to skip it. */
 const SCHEDULED_INTAKE_STEPS = (plate: string | null) =>
@@ -50,6 +64,7 @@ export function createDemoAgentClientTools({
   setBookingQrUrl,
   refreshDemoIds,
   openInNewTab,
+  canOpenMechanicView,
 }: ToolDeps) {
   /** A booked appointment is SCHEDULED: check-in only works after "Termin annehmen" in the intake dialog. */
   const scheduledCheckInBlock = async (path: string): Promise<string | null> => {
@@ -72,14 +87,18 @@ export function createDemoAgentClientTools({
       if (blocked) return blocked
       highlighter.clear()
       if (opensInMechanicTab(resolved.path)) {
+        if (!canOpenMechanicView()) {
+          return 'The mechanic tablet view only opens for a user with a mechanic profile; this user would land on the dashboard, so no tab was opened. Describe the mechanic tablet in words (own task queue, start and stop times, photos, parts requests) or ask the presenter to show it on a tablet signed in as a mechanic.'
+        }
         openInNewTab(resolved.path)
         return `Opened the mechanic tablet view ${resolved.path} in a new browser tab. Its elements cannot be highlighted from here; describe it while the presenter shows that tab.`
       }
-      navigate(resolved.path)
+      const path = withBookingDay(resolved.path, getDemoIds())
+      navigate(path)
       await wait(NAVIGATION_SETTLE_MS)
       return resolved.usedFallback
         ? `Navigated to ${resolved.path}. The tenant has no matching demo record for ${requested}, so the list view is shown instead.`
-        : `Navigated to ${resolved.path}.`
+        : `Navigated to ${path}.`
     },
 
     highlightElement: async (parameters: Record<string, unknown>): Promise<string> => {

@@ -54,6 +54,15 @@ export class DemoAgentDemoIdsDto {
       'Plate of the newest online booking order vehicle, for the intake search.',
   })
   latestBookingPlate!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description:
+      'Scheduled start of the newest online booking order, so the planner opens on its day.',
+  })
+  latestBookingStartAt!: string | null;
 }
 
 export class DemoAgentSessionResponseDto {
