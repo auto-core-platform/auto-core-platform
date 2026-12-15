@@ -2,11 +2,13 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useCreateLocation, useLocations, type StorageLocation } from '@/api/locations'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { cn } from '@/lib/utils'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 
 const TYRE_HOTEL_NAME = /tire|tyre|reifen/i
@@ -50,9 +52,9 @@ function RackCreateForm({ warehouses, onCreated }: { warehouses: StorageLocation
 
   if (!open) {
     return (
-      <Button type="button" variant="outline" className="min-h-11" data-testid="rack-create-open" onClick={() => setOpen(true)}>
+      <button type="button" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')} data-testid="rack-create-open" onClick={() => setOpen(true)}>
         {t('tyreStorage.actionDialog.rackCreateOpen')}
-      </Button>
+      </button>
     )
   }
   return (
@@ -70,18 +72,18 @@ function RackCreateForm({ warehouses, onCreated }: { warehouses: StorageLocation
       {warehouses.length > 1 && (
         <div className="space-y-2">
           <Label htmlFor="rack-create-parent" className={REQUIRED_LABEL_CLASS}>{t('tyreStorage.actionDialog.rackWarehouse')}</Label>
-          <select id="rack-create-parent" className="min-h-11 w-full rounded-md border bg-background px-3 text-base" value={parentId}
+          <select id="rack-create-parent" className={cn(mobileNativeSelectClass, 'min-h-11 h-auto')} value={parentId}
             onChange={(event) => setParentId(event.target.value)} disabled={create.isPending}>
             {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
         </div>
       )}
       {create.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(create.error, t('tyreStorage.actionDialog.rackCreateFailed'))}</p>}
-      <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={!ready || create.isPending}
+      <button type="button" className={cn(buttonVariants(), 'min-h-11 w-full sm:w-auto')} disabled={!ready || create.isPending}
         aria-describedby={disabledReasonDescribedBy('rack-create-reason', reason)} onClick={submit}>
         {create.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {t('tyreStorage.actionDialog.rackCreateSubmit')}
-      </Button>
+      </button>
       <DisabledReason id="rack-create-reason" reason={reason} />
     </div>
   )
