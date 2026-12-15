@@ -42,6 +42,8 @@ export type AccountingExportBookingRow = {
   net: string;
   tax: string;
   taxRate: string;
+  /** Purchase tax code (DOMESTIC, INTRA_COMMUNITY, ...); only set on purchase invoice rows. */
+  taxCode?: string;
   gross: string;
   debtorAccount: string;
   revenueAccount: string;

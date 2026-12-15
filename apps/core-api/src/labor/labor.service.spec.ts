@@ -25,6 +25,8 @@ const mockPrisma = {
     findMany: jest.fn(),
   },
   vehicle: { findFirst: jest.fn() },
+  catalogProviderSettings: { findFirst: jest.fn() },
+  catalogOemConcernMake: { findFirst: jest.fn() },
   customer: { findFirst: jest.fn() },
   workshopTaskLineItem: { updateMany: jest.fn(), update: jest.fn() },
   laborCategory: {
@@ -639,6 +641,7 @@ describe('LaborService', () => {
 
       expect(result).toEqual({
         standardAw: 2.2,
+        standardHours: 0.22,
         hourlyRate: 100,
         timeSource: 'FITMENT',
         rateSource: 'OPERATION',
@@ -704,6 +707,7 @@ describe('LaborService', () => {
 
       expect(result).toEqual({
         standardAw: 1.5,
+        standardHours: 0.15,
         hourlyRate: 88,
         timeSource: 'OPERATION',
         rateSource: 'PRICE_GROUP',
@@ -767,6 +771,7 @@ describe('LaborService', () => {
 
       expect(result).toEqual({
         standardAw: 1.5,
+        standardHours: 0.15,
         hourlyRate: 100,
         timeSource: 'OPERATION',
         rateSource: 'OPERATION',

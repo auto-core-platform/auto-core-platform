@@ -4,14 +4,18 @@ import { toast } from 'sonner'
 import { useRegisterIntake } from '@/api/workshop'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
+import { RequiredField } from '@/components/workshop/IntakeRequiredField'
 import { QuickRegisterCustomerMatch, customerMatchFromError, type CustomerMatchCandidate, type CustomerMatchChoice } from '@/components/workshop/QuickRegisterCustomerMatch'
+import { intakeReasonText } from '@/components/workshop/intake-reason-text'
 import { parseExistingVehicle } from '@/components/workshop/parse-existing-vehicle'
-import { buildRegisterPayload, type NewCustomerForm, type NewVehicleForm } from '@/features/workshop/intake-form'
+import { NEW_CUSTOMER_LABEL_KEY } from '@/components/workshop/use-intake-customer-identity'
+import { buildRegisterPayload, missingNewCustomerFields, type NewCustomerForm, type NewVehicleForm } from '@/features/workshop/intake-form'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import {
-  canSubmitQuickRegister,
+  quickRegisterReason,
   quickRegisterDuplicateQueries,
   quickRegisterPrefill,
 } from '@/features/workshop/planner/planner-quick-register'
@@ -43,6 +47,12 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
   const setCustomer = (patch: Partial<NewCustomerForm>) => setForm((f) => ({ ...f, customer: { ...f.customer, ...patch } }))
   const setVehicle = (patch: Partial<NewVehicleForm>) => setForm((f) => ({ ...f, vehicle: { ...f.vehicle, ...patch } }))
   const yearInvalid = vehicleYearProblem(vehicle.year) === 'range'
+  const { t: tc } = useTranslation('customers')
+  const blockedLabels = missingNewCustomerFields(customer)
+    .map((field) => tc(NEW_CUSTOMER_LABEL_KEY[field]))
+    .join(', ')
+  const reason = quickRegisterReason(form)
+  const reasonText = intakeReasonText(t, reason, blockedLabels ? t('orderIntake.blocked.customerFields', { fields: blockedLabels }) : undefined)
 
   if (!open) {
     return (
@@ -77,8 +87,11 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
     <div className="space-y-3 rounded-md border p-3" data-testid="planner-quick-register">
       <p className="text-sm font-medium">{t('planner.quickRegister.title')}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Input aria-label={t('orderIntake.firstName')} placeholder={t('orderIntake.firstName')} value={customer.firstName} onChange={(e) => setCustomer({ firstName: e.target.value })} />
-        <Input aria-label={t('orderIntake.lastName')} placeholder={t('orderIntake.lastName')} value={customer.lastName} onChange={(e) => setCustomer({ lastName: e.target.value })} />
+        <RequiredField label={t('orderIntake.firstName')} value={customer.firstName} onChange={(firstName) => setCustomer({ firstName })} autoComplete="given-name" />
+        <RequiredField label={t('orderIntake.lastName')} value={customer.lastName} onChange={(lastName) => setCustomer({ lastName })} autoComplete="family-name" />
+        <RequiredField className="sm:col-span-2" label={t('orderIntake.street')} value={customer.addressStreet} onChange={(addressStreet) => setCustomer({ addressStreet })} autoComplete="street-address" />
+        <RequiredField label={t('orderIntake.zip')} value={customer.addressZip} onChange={(addressZip) => setCustomer({ addressZip })} autoComplete="postal-code" />
+        <RequiredField label={t('orderIntake.city')} value={customer.addressCity} onChange={(addressCity) => setCustomer({ addressCity })} autoComplete="address-level2" />
         <Input aria-label={t('orderIntake.phone')} placeholder={t('orderIntake.phone')} type="tel" autoComplete="tel" value={customer.phone} onChange={(e) => setCustomer({ phone: e.target.value })} />
         <Input aria-label={t('orderIntake.platePlaceholder')} placeholder={t('orderIntake.platePlaceholder')} value={vehicle.plate} onChange={(e) => setVehicle({ plate: e.target.value })} />
         <Input aria-label={t('orderIntake.vinPlaceholder')} placeholder={t('orderIntake.vinPlaceholder')} value={vehicle.vin} onChange={(e) => setVehicle({ vin: e.target.value })} />
@@ -98,10 +111,13 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
         </Alert>
       )}
       <QuickRegisterCustomerMatch candidate={match} disabled={register.isPending} onChoose={submit} />
-      <div className="flex gap-2">
-        <Button type="button" className="min-h-11" disabled={!canSubmitQuickRegister(form) || register.isPending} onClick={() => submit()}>
-          {t('planner.quickRegister.save')}
-        </Button>
+      <div className="flex items-start gap-2">
+        <div className="flex flex-col gap-1">
+          <Button type="button" className="min-h-11" disabled={reason !== null || register.isPending} aria-describedby={disabledReasonDescribedBy('quick-register-reason', reasonText)} onClick={() => submit()}>
+            {t('planner.quickRegister.save')}
+          </Button>
+          <DisabledReason id="quick-register-reason" reason={reasonText} />
+        </div>
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)}>
           {t('planner.quickRegister.cancel')}
         </Button>

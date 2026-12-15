@@ -8,8 +8,12 @@ import {
   Prisma,
 } from '@prisma/client';
 import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
-import { assertLineAllocationFits } from '../parts-requisition/parts-requisition-lifecycle.validation.js';
+import {
+  assertLineAllocationFits,
+  lineAllocationRoom,
+} from '../parts-requisition/parts-requisition-lifecycle.validation.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { pickQuantityExceedsLineError } from './workshop-pick-errors.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type {
   LockRowsFn,
@@ -273,11 +277,18 @@ export async function reserveMissingPickQuantities(
       continue;
     }
     // Counts consumed quantity and active reservations of every kind, like the manual reserve path.
-    assertLineAllocationFits(
+    const room = lineAllocationRoom(
       line.quantity,
       await findLineReservations(tx, tenantId, line.id),
-      missing,
     );
+    if (missing.gt(room)) {
+      throw pickQuantityExceedsLineError({
+        lineId: line.id,
+        itemNo: line.item_no,
+        requested: pick.quantity.toString(),
+        open: room.add(pick.quantity.sub(missing)).toString(),
+      });
+    }
     const created = await reserveForLine(
       tx,
       atp,

@@ -1,7 +1,6 @@
 /**
  * Frozen check-in signature acknowledgement copy (simple e-signature for evidence only, not QES).
  * Must match locales/{de,en}/workshop.json `checkIn.review.signatureAcknowledgementLabel` exactly.
- * TODO(legal-review): replace with counsel-approved DE/EN wording before production customer use.
  */
 export const CHECK_IN_ACKNOWLEDGEMENT_VERSION = 'check-in-signature-v1';
 

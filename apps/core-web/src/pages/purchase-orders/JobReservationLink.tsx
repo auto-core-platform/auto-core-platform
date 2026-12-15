@@ -34,13 +34,14 @@ export function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }
 export function ReceiveTarget({ item }: { item: PurchaseOrderItem }) {
   const { t } = useTranslation('finance')
   const target = receiveTargetOf(item)
+  // Stock is the default target: naming it on every row is noise; only the exceptions are shown.
+  if (target.kind === 'stock') return null
   return (
     <div
       className={target.kind === 'no-tote' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
       data-testid="receive-target"
     >
       {target.kind === 'tote' && t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code })}
-      {target.kind === 'stock' && t('purchaseOrders.detail.receiveDialog.toStock')}
       {target.kind === 'no-tote' && t('purchaseOrders.detail.receiveDialog.noTote')}
     </div>
   )

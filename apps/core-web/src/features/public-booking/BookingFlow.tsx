@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 import { BookingContactFields } from './BookingContactFields'
+import { BookingPhoneLink } from './BookingPhoneLink'
 import { BookingPrivacyNotice } from './BookingPrivacyNotice'
 import { BookingSlotPicker } from './BookingSlotPicker'
 import { BookingTypePicker } from './BookingTypePicker'
@@ -101,6 +102,21 @@ function SlotSection({ flow, profile }: { flow: Flow; profile: PublicBookingProf
   )
 }
 
+function CodeActions({ flow }: { flow: Flow }) {
+  const { t } = useTranslation('workshop')
+  const linkClass = cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-11 justify-start px-0')
+  return (
+    <div className='flex flex-col items-start'>
+      <button type='button' className={linkClass} disabled={flow.busy || flow.resending} onClick={() => void flow.resendCode()}>
+        {flow.resending ? t('publicBooking.resending') : t('publicBooking.resendCode')}
+      </button>
+      <button type='button' className={linkClass} disabled={flow.busy || flow.resending} onClick={flow.changeEmail}>
+        {t('publicBooking.changeEmail')}
+      </button>
+    </div>
+  )
+}
+
 function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
@@ -121,6 +137,13 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
             onChange={(event) => flow.setCode(event.target.value.replace(/\D/g, ''))}
           />
         </div>
+        <p className='text-sm text-muted-foreground'>{t('publicBooking.codeSpamHint')}</p>
+        {flow.resent && (
+          <p role='status' className='text-sm text-muted-foreground' data-testid='booking-code-resent'>
+            {t('publicBooking.resendDone')}
+          </p>
+        )}
+        <CodeActions flow={flow} />
         {flow.slotStart && (
           <p className='text-sm font-medium'>
             {t('publicBooking.chosen', {
@@ -167,12 +190,21 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
 }
 
 /** Without outgoing mail the code never arrives, so the page says so instead of promising "Code sent". */
-function EmailUnavailableNotice() {
+function EmailUnavailableNotice({ phone }: { phone: string | null }) {
   const { t } = useTranslation('workshop')
+  const hasPhone = Boolean(phone?.trim())
   return (
     <Alert data-testid='booking-email-unavailable'>
       <AlertTitle>{t('publicBooking.emailUnavailable.title')}</AlertTitle>
-      <AlertDescription>{t('publicBooking.emailUnavailable.body')}</AlertDescription>
+      <AlertDescription>
+        <p>{t('publicBooking.emailUnavailable.body')}</p>
+        {hasPhone && (
+          <p className='flex flex-wrap items-center gap-x-2'>
+            {t('publicBooking.emailUnavailable.callUs')}
+            <BookingPhoneLink phone={phone} />
+          </p>
+        )}
+      </AlertDescription>
     </Alert>
   )
 }
@@ -180,7 +212,7 @@ function EmailUnavailableNotice() {
 /** The whole customer flow of /book/<slug>. */
 export function BookingFlow({ slug, profile }: BookingFlowProps) {
   const flow = useBookingFlow(slug, profile)
-  if (!profile.emailDeliveryAvailable) return <EmailUnavailableNotice />
+  if (!profile.emailDeliveryAvailable) return <EmailUnavailableNotice phone={profile.phone} />
   if (flow.stage === 'done') return <DoneCard flow={flow} profile={profile} />
   return (
     <div className='space-y-5'>

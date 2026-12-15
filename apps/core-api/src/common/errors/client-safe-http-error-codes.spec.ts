@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loanerOverlapException } from '../../loaner-vehicles/loaner.errors.js';
 import { WARRANTY_CLAIM_ERROR_CODES } from '../../warranty-claim/warranty-claim.rules.js';
 import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
 import {
@@ -242,6 +243,34 @@ describe('client-safe HTTP error codes', () => {
         internalNote: 'x',
       }),
     ).toEqual({ bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' });
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'LOANER_BOOKING_OVERLAP',
+        bookedFrom: '07.12.2026 08:30',
+        bookedTo: '07.12.2026 19:00',
+        bookedBy: 'Pilot Customer',
+      }),
+    ).toEqual({
+      bookedFrom: '07.12.2026 08:30',
+      bookedTo: '07.12.2026 19:00',
+      bookedBy: 'Pilot Customer',
+    });
+  });
+
+  // AUT-2349: the filter dropped what the service set, so the real service body must survive it.
+  it('forwards the follow-up customer name from the real loaner overlap body and nothing else', () => {
+    const body = loanerOverlapException(
+      {
+        from: new Date('2026-12-12T07:00:00.000Z'),
+        to: new Date('2026-12-12T16:00:00.000Z'),
+      },
+      { first_name: 'Pilot', last_name: 'Customer', company_name: null },
+    ).getResponse() as Record<string, unknown>;
+    expect(pickClientSafeHttpErrorParams(body)).toEqual({
+      bookedFrom: '12.12.2026 08:00',
+      bookedTo: '12.12.2026 17:00',
+      bookedBy: 'Pilot Customer',
+    });
     expect(
       pickClientSafeHttpErrorParams({
         code: 'LOANER_ODOMETER_IN_INVALID',

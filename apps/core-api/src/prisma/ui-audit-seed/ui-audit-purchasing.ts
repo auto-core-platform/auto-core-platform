@@ -158,7 +158,7 @@ async function seedPurchaseBills(ctx: UiAuditSeedContext) {
               purchaseOrderItemId: receipt.purchaseOrderItemId,
               description: receipt.catalogItemName,
               quantity: receipt.quantityPending,
-              unitPrice: receipt.lastUnitCost,
+              unitPrice: receipt.lastUnitCost ?? 0,
               taxRate: 20,
             },
           ]

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useEmployees, type Employee } from '@/api/employees'
 import type { VehicleSale } from '@/api/vehicle-stock'
 
 /** Active employees a sale or report can be assigned to; empty while loading or without access. */
 export function useSellerEmployees(): Employee[] {
-  const { data } = useEmployees({ fetchAll: true })
+  const { data } = useEmployees({ fetchAll: true, enabled: can(useAccess(), 'employee.read') })
   return useMemo(() => (data?.data ?? []).filter((employee) => employee.isActive !== false), [data])
 }
 

@@ -2,7 +2,7 @@ import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
-import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
+import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
@@ -20,6 +20,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
 import { createPurchaseInvoiceCancelActions } from './purchase-invoice-cancel-actions'
+import { createPurchaseInvoiceDeleteDraftAction } from './purchase-invoice-delete-actions'
 import { createPurchaseInvoicePostActions } from './purchase-invoice-post-actions'
 import { createPurchaseInvoicePaymentActions } from './purchase-invoice-payment-actions'
 import {
@@ -299,6 +300,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createPurchaseInvoicePaymentActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createPurchaseInvoiceCancelActions(passthroughT as TFunction<'finance'>)),
+      createPurchaseInvoiceDeleteDraftAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createPurchaseInvoicePostActions(passthroughT as TFunction<'finance'>)),
       ...createPurchaseBillQuickCostActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
@@ -314,6 +316,8 @@ describe('entity action registry helpers', () => {
       ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
       createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
       createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
+      createWorkshopPartRequestCancelAction({ label: 'Cancel', entries: [] }),
+      createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

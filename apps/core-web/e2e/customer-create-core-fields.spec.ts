@@ -8,6 +8,12 @@ import { expectNoPageScroll } from './utils/phone-layout';
 
 const D = DE_CUSTOMERS.dialog;
 
+async function fillRequiredAddress(page: Page) {
+  await page.getByLabel(D.street, { exact: true }).fill('Hauptstraße 1');
+  await page.getByLabel(D.zip, { exact: true }).fill('1010');
+  await page.getByLabel(D.city, { exact: true }).fill('Wien');
+}
+
 async function mockJson(page: Page, path: string, body: unknown) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
@@ -63,6 +69,7 @@ async function expectInView(page: Page, locator: ReturnType<Page['getByLabel']>)
 
 for (const viewport of [
   { width: 375, height: 812 },
+  { width: 1280, height: 900 },
 ]) {
   test.describe(`Customer create core fields at ${viewport.width}px (AUT-1240)`, () => {
     test.use({ viewport });
@@ -80,10 +87,15 @@ for (const viewport of [
           await expectInView(page, page.getByLabel(label).first());
         }
         await expect(page.getByLabel(D.firstName)).toBeFocused();
-        await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'true');
+        for (const label of [D.firstName, D.lastName, D.street, D.zip, D.city]) {
+          await expect(page.getByLabel(label, { exact: true })).toHaveAttribute('aria-required', 'true');
+        }
+        // AUT-2479: required, so the button stays disabled and its reason is visible right under it.
+        await expect(page.getByRole('button', { name: D.createCustomer })).toBeDisabled();
+        await expect(page.getByText(/^Pflichtfelder fehlen: /)).toBeVisible();
         await expect(page.getByText(D.requiredHint)).toBeVisible();
         await expect(page.getByRole('button', { name: D.moreDetails })).toHaveAttribute('aria-expanded', 'false');
-        for (const label of [D.street, D.zip, D.city, D.paymentTerms.days, D.paymentTerms.text]) {
+        for (const label of [D.country, D.paymentTerms.days, D.paymentTerms.text]) {
           await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeHidden();
         }
         await expect(page.getByRole('button', { name: D.createCustomer })).toBeInViewport();
@@ -100,7 +112,7 @@ for (const viewport of [
         expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await more.click();
         await expect(more).toHaveAttribute('aria-expanded', 'true');
-        for (const label of [D.street, D.zip, D.city, D.country, D.paymentTerms.days, D.paymentTerms.text]) {
+        for (const label of [D.country, D.paymentTerms.days, D.paymentTerms.text]) {
           await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeVisible();
         }
         for (const label of [DE_CUSTOMERS.salutation.title, DE_CUSTOMERS.salutation.titleSuffix, DE_CUSTOMERS.salutation.letterSalutation]) {
@@ -114,6 +126,8 @@ for (const viewport of [
         });
 
         await page.getByLabel(D.lastName).fill('Muster');
+        await page.getByLabel(D.firstName).fill('Anna');
+        await fillRequiredAddress(page);
         await page.getByLabel(D.paymentTerms.days).fill('-3');
         await more.click();
         await expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -129,7 +143,7 @@ for (const viewport of [
       });
     });
 
-    test('WHEN the core fields are filled with the keyboard only THEN Enter in the e-mail field creates the customer', async ({ page }, testInfo) => {
+    test('WHEN the core fields are filled with the keyboard only THEN Enter in the last required field creates the customer', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       let created: Record<string, unknown> | null = null;
       await mockCustomers(page, (body) => {
@@ -145,6 +159,8 @@ for (const viewport of [
       await page.keyboard.type('+43 660 1234567');
       await page.keyboard.press('Tab');
       await page.keyboard.type('anna@example.test');
+      await fillRequiredAddress(page);
+      await page.getByLabel(D.city, { exact: true }).focus();
       await testInfo.attach(`customer-create-keyboard-filled-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

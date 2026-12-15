@@ -25,7 +25,9 @@ export function computeWorkshopEstimateOverrun(params: {
     total_gross: string;
     lines: Array<{ source_line_id: string }>;
   } | null;
-  currentLines: Array<{ source_line_id: string; gross: string }>;
+  currentLines: Array<{ source_line_id: string }>;
+  /** Total of the current lines from the shared calculation (rounding row included), like the approved total. */
+  currentTotalGross: string;
   thresholdPct: Prisma.Decimal | string | number;
 }): WorkshopEstimateOverrunWarning | null {
   if (!params.approved) {
@@ -33,10 +35,7 @@ export function computeWorkshopEstimateOverrun(params: {
   }
 
   const approvedGross = toMoney(params.approved.total_gross);
-  const currentGross = params.currentLines.reduce(
-    (sum, line) => sum.add(toMoney(line.gross)),
-    new Prisma.Decimal(0),
-  );
+  const currentGross = toMoney(params.currentTotalGross);
   const thresholdPct = toMoney(params.thresholdPct);
   const limit = approvedGross.mul(
     new Prisma.Decimal(1).add(thresholdPct.div(100)),

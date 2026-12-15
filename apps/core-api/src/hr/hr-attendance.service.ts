@@ -315,6 +315,7 @@ export class HrAttendanceService {
           tenant_id: tenantId,
           employee_id: me.id,
           status: { in: ACTIVE_LEAVE_STATUSES },
+          leave_type: 'VACATION',
           start_on: {
             gte: new Date(Date.UTC(currentYear, 0, 1)),
             lte: new Date(Date.UTC(currentYear, 11, 31)),
@@ -543,7 +544,10 @@ export class HrAttendanceService {
                 latest?.occurredAt,
               );
             }
-            throw sequenceInvalid(violation);
+            throw sequenceInvalid(
+              violation,
+              await this.getTenantTimezone(tenantId),
+            );
           }
 
           // A backdated event with a later effective event does not change

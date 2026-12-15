@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command'
 import { formatCurrency } from '@/lib/utils'
 import { purchaseCostOf } from '../bill-utils'
+import { FREE_TEXT_OPTION } from '../hooks/useSuggestionKeyboard'
 import type { PurchaseBillFormModel } from '../form-model'
 
 function FreeTextOffer({ form }: { form: PurchaseBillFormModel }) {
@@ -13,7 +14,7 @@ function FreeTextOffer({ form }: { form: PurchaseBillFormModel }) {
       <div className="px-2 py-1.5 text-xs text-muted-foreground">{t('purchaseBills.form.noMatchingItems')}</div>
       <CommandGroup>
         <CommandItem
-          value="free-text-line"
+          value={FREE_TEXT_OPTION}
           className="max-sm:min-h-11"
           onSelect={() => form.addFreeTextLine(text)}
         >
@@ -43,6 +44,7 @@ function PartsGroup({
         <CommandItem
           className="max-sm:min-h-11"
           key={item.id}
+          value={item.id}
           onSelect={() => {
             form.stagePart(item)
             onStaged()
@@ -72,14 +74,18 @@ function PartsGroup({
 export function PurchaseBillSuggestionList({
   form,
   onStaged,
+  active,
+  onActiveChange,
 }: {
   form: PurchaseBillFormModel
   onStaged: () => void
+  active: string
+  onActiveChange: (value: string) => void
 }) {
   const { t } = useTranslation('finance')
   return (
     <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md max-sm:bottom-full max-sm:top-auto max-sm:mb-1 max-sm:mt-0">
-      <Command shouldFilter={false}>
+      <Command shouldFilter={false} value={active} onValueChange={onActiveChange}>
         <CommandList className="max-h-64">
           <FreeTextOffer form={form} />
           <PartsGroup

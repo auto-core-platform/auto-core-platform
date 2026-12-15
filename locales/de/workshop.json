@@ -91,6 +91,8 @@
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
     "includeSpare": "Reserverad erfassen",
     "invalidField": "Bitte prüfen Sie diesen Wert.",
+    "treadRequired": "Profiltiefe angeben",
+    "treadNotNumber": "Zahl eingeben, z. B. 6,5",
     "seasonRequired": "Saison wählen",
     "treadMin": "Profiltiefe min. 0 mm",
     "treadMax": "Profiltiefe max. 20 mm",
@@ -625,6 +627,8 @@
       "region": "Noch nicht eingeplant",
       "title": "Ohne Arbeitsplatz ({{count}})",
       "schedule": "Einplanen",
+      "assignBay": "Bühne zuweisen",
+      "assignBayFor": "Bühne für {{orderNumber}} zuweisen",
       "scheduleFor": "{{orderNumber}} einplanen",
       "noMechanic": "Kein Mechaniker",
       "noSlot": "Kein Termin"
@@ -697,6 +701,12 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Termin auf einer Hebebühne eintragen.",
+      "assignBayTitle": "Bühne zuweisen",
+      "assignBayDescription": "Bühne für laufenden Auftrag {{orderNumber}} wählen.",
+      "assignBayButton": "Bühne speichern",
+      "timeLocked": "Laufender Auftrag: Zeit bleibt unverändert.",
+      "needBay": "Bühne wählen, um zu speichern.",
+      "needWindow": "Gültige Zeit wählen, um zu speichern.",
       "scheduleTitle": "Termin planen",
       "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
       "scheduleButton": "Termin speichern",
@@ -720,7 +730,14 @@
       "mechanicDoubleBookedDescription": "Dieser Mechaniker ist in diesem Zeitraum bereits für {{orderNumber}} eingeplant. Sie können trotzdem planen.",
       "bayOccupiedTitle": "Arbeitsplatz belegt",
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
-      "vehicleNoCustomer": "Kein Kunde verknüpft.",
+      "vehicleNoCustomer": "Kein Kunde.",
+      "reason": {
+        "vehicle": "Fahrzeug wählen",
+        "noCustomer": "Kunde fehlt",
+        "bay": "Arbeitsplatz wählen",
+        "window": "Ende muss nach dem Beginn liegen",
+        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen"
+      },
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
@@ -734,7 +751,7 @@
           "consentBlocked": "Terminbestätigung nicht gesendet: Kunde nicht kontaktierbar."
         },
         "unavailable": {
-          "noCustomer": "Kein Kunde gewählt.",
+          "noCustomer": "Kein Kunde.",
           "noEmail": "Keine E-Mail-Adresse hinterlegt.",
           "emailNotConfirmed": "E-Mail-Adresse nicht bestätigt."
         }
@@ -915,6 +932,7 @@
       "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
+      "qtyExceedsOpen": "{{itemNo}}: {{requested}} eingegeben, max. {{open}} offen.",
       "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
@@ -932,12 +950,22 @@
       }
     },
     "requests": {
-      "title": "Offene Anforderungen",
+      "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
+      "requestedText": "Angefordert: {{text}}",
+      "stockLine": "Bestand: {{count}}",
+      "noStock": "Kein Bestand",
+      "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",
-      "loadFailed": "Laden fehlgeschlagen."
+      "loadFailed": "Laden fehlgeschlagen.",
+      "filterLabel": "Anzeige",
+      "filter": {
+        "open": "Offen",
+        "cancelled": "Storniert (7 Tage)"
+      },
+      "cancelledAt": "storniert {{date}}"
     }
   },
   "orders": {
@@ -1129,6 +1157,8 @@
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
+      "reasonFormat": "Zeit als HH:mm eingeben",
+      "reasonLater": "Ende muss später als bisher liegen",
       "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
     },
     "loanerBook": "Ersatzwagen buchen",
@@ -1162,12 +1192,12 @@
       "openHeading": "Offene Punkte",
       "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
       "openEstimate": "KVA {{number}} nicht freigegeben.",
-      "openParts_one": "{{count}} Teil noch nicht entnommen.",
-      "openParts_other": "{{count}} Teile noch nicht entnommen.",
       "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
       "notifyLabel": "Kunde benachrichtigen",
       "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
-      "confirm": "Fertigmelden"
+      "confirm": "Fertigmelden",
+      "blockedHeading": "Offene Teile",
+      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren."
     },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
@@ -1251,6 +1281,8 @@
     "soldHours": "Fakturierte Stunden",
     "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "asOfYesterday": "Stand: bis gestern ({{date}})",
+    "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
     "reportLink": "Zum Werkstatt-Bericht"
@@ -1912,7 +1944,13 @@
     "bookingForm": {
       "invalidRange": "Ende muss nach dem Start liegen",
       "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
-      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht"
+      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht",
+      "checking": "Prüfe Verfügbarkeit…",
+      "busyRange": "Belegt: {{customer}} {{from}} – {{to}}",
+      "freeVehicles": "Freie Wagen in diesem Zeitraum",
+      "noneFree": "Kein Wagen frei in diesem Zeitraum",
+      "switchTo": "Auf {{name}} wechseln",
+      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht"
     },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
@@ -2113,7 +2151,7 @@
     "internalNotesAria": "Interne Werkstattnotizen",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
-    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}}h · Ist {{actualHours}}h",
+    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}} Std. · Ist {{actualHours}} Std.",
     "parts_one": "{{count}} Teil",
     "parts_other": "{{count}} Teile",
     "fees_one": "{{count}} Gebühr",
@@ -2160,7 +2198,8 @@
       "LABOR": "Arbeit",
       "FEE": "Gebühr"
     },
-    "standardAw": "Standard-AW {{hours}}",
+    "standardAw": "Soll {{hours}} Std.",
+    "laborHours": "{{hours}} Std.",
     "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
@@ -2300,9 +2339,8 @@
     "noVehicles": "Keine Fahrzeuge gefunden.",
     "vehicleMeta": "FIN: {{vin}} · Kennzeichen: {{plate}}",
     "customerLabel": "Kunde: {{name}}",
-    "unassigned": "Nicht zugewiesen",
     "selectedVehicle": "Gewähltes Fahrzeug",
-    "noLinkedCustomer": "Kein verknüpfter Kunde",
+    "noCustomer": "Kein Kunde",
     "pickVehicle": "Fahrzeug aus der Liste wählen.",
     "vinPlaceholder": "FIN",
     "platePlaceholder": "Kennzeichen",
@@ -2332,6 +2370,17 @@
     "odometerConfirmed": "Bestätigt.",
     "confirmSubmit": "Trotzdem starten",
     "fuelPlaceholder": "Tankfüllung (%)",
+    "reason": {
+      "registration": "Zulassungsschein oben bestätigen",
+      "vehicle": "Fahrzeug wählen",
+      "vehicleData": "Fahrzeugdaten ergänzen",
+      "customer": "Kunde wählen",
+      "noCustomer": "Kunde fehlt",
+      "names": "Vor- und Nachname ergänzen",
+      "odometer": "Kilometerstand eingeben",
+      "fuel": "Tankfüllung (%) eingeben",
+      "override": "Kundensperre: Begründung eingeben"
+    },
     "notesPlaceholder": "Hinweise zum Problem…",
     "internalNote": "Interne Notiz (optional)",
     "internalNotePlaceholder": "Nur intern sichtbar",
@@ -2362,7 +2411,18 @@
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
     "na": "k. A.",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
-    "pickerlOtherSiteConfirm": "Trotzdem anlegen"
+    "pickerlOtherSiteConfirm": "Trotzdem anlegen",
+    "street": "Straße",
+    "zip": "PLZ",
+    "city": "Ort",
+    "completeCustomer": {
+      "title": "Kundendaten ergänzen",
+      "save": "Speichern",
+      "saveFailed": "Kunde konnte nicht gespeichert werden"
+    },
+    "blocked": {
+      "customerFields": "Pflichtfelder fehlen: {{fields}}"
+    }
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -2586,6 +2646,7 @@
     },
     "actions": {
       "next": "Weiter",
+      "nextBlockedChecklist": "Noch {{count}} Prüfpunkte offen.",
       "back": "Zurück",
       "exit": "Zurück zum Auftrag",
       "backToOrder": "Zum Auftrag",
@@ -2607,10 +2668,23 @@
     },
     "complete": {
       "action": "Annahme abschließen",
+      "missing": "Es fehlt noch: {{fields}}",
+      "fields": {
+        "checklist": "Prüfpunkte",
+        "vehicle": "Kilometerstand und Tankfüllung",
+        "acknowledged": "Bestätigung",
+        "name": "Name",
+        "signature": "Unterschrift"
+      },
       "pending": "Wird abgeschlossen…",
       "success": "Annahme abgeschlossen"
     },
     "review": {
+      "errors": {
+        "acknowledged": "Bitte bestätigen.",
+        "name": "Bitte Namen eintragen.",
+        "signature": "Bitte unterschreiben."
+      },
       "markerPhotosAria": "Fotos zu dieser Schadensmarkierung",
       "markerPhotoAlt": "Schadensfoto",
       "markerPhotoAttached": "Foto vorhanden",
@@ -2618,7 +2692,6 @@
       "signatureSectionAria": "Kundenunterschrift",
       "signatureTitle": "Kundenunterschrift",
       "signatureSimpleEsignNotice": "Einfache elektronische Signatur nur als Nachweis — keine qualifizierte elektronische Signatur (QES).",
-      "signatureAcknowledgementLegal": "TODO(legal-review): Platzhalter-Bestätigungstext. Vor Kundenfreigabe durch Rechtsberatung freigeben.",
       "signatureAcknowledgementLabel": "Ich bestätige, dass die oben dokumentierten Angaben zum Fahrzeugzustand und zu den übergebenen Gegenständen gemeinsam aufgenommen wurden. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
       "signatureAcknowledgementAria": "Bestätigungsfeld",
       "signedByName": "Name der unterzeichnenden Person",
@@ -2639,6 +2712,7 @@
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
       "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
+      "CHECK_IN_CHECKLIST_INCOMPLETE": "Bitte setzen Sie alle Prüfpunkte auf OK oder Mangel, bevor Sie abschließen.",
       "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen."
     },
     "inspection": {
@@ -2646,11 +2720,18 @@
       "description": "Sichtprüfung bei der Fahrzeugannahme.",
       "pass": "OK",
       "fail": "Mangel",
+      "passAll": "Alle OK",
       "noteFor": "Notiz: {{label}}",
       "passAria": "OK: {{label}}",
       "failAria": "Mangel: {{label}}",
       "loadError": "Annahme-Checkliste konnte nicht geladen werden.",
-      "saveError": "Annahme-Checkliste konnte nicht gespeichert werden."
+      "saveError": "Annahme-Checkliste konnte nicht gespeichert werden.",
+      "requiredError": "OK oder Mangel wählen",
+      "summary": {
+        "aria": "Zusammenfassung Annahme-Checkliste",
+        "okCount": "{{ok}} von {{total}} OK",
+        "unchecked": "{{count}} nicht geprüft"
+      }
     }
   },
   "publicEstimateApproval": {
@@ -2674,8 +2755,10 @@
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
     "net": "(netto)",
+    "hoursUnit": "Std.",
     "totalNet": "Summe netto",
     "tax": "USt.",
+    "rounding": "Rundung",
     "totalGross": "Summe brutto",
     "decisionSectionAria": "Hinweise und Entscheidung",
     "legalAccepted": "Ich habe die oben stehenden Hinweise gelesen.",
@@ -2891,9 +2974,16 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "codeSpamHint": "Keine Mail? Spam-Ordner prüfen.",
+    "resendCode": "Code erneut senden",
+    "resending": "Wird gesendet …",
+    "resendDone": "Neuer Code gesendet.",
+    "changeEmail": "E-Mail-Adresse ändern",
+    "callAria": "{{phone}} anrufen",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",
-      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+      "body": "Bestätigungscodes können gerade nicht versendet werden.",
+      "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
@@ -3073,6 +3163,8 @@
       "workshopReady": "Fertig zur Abholung",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
+      "invoicesOverdue": "Überfällige Rechnungen",
+      "invoicesOpen": "Offene Rechnungen",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
       "gewaehrleistungDue": "Gewährleistung endet bald"
     }
@@ -3097,7 +3189,31 @@
     "title": "Ersatzwagen buchen",
     "summary": "{{customer}} · Auftrag {{order}}",
     "freeVehicles": "Freie Wagen",
+    "reason": {
+      "select": "Freien Wagen wählen"
+    },
     "noneFree": "Kein Wagen frei im Zeitraum.",
     "book": "Buchen"
+  },
+  "partBlockers": {
+    "paletteHeading": "Teile am Auftrag",
+    "state": {
+      "CANCEL_REQUEST": "Anforderung offen: {{label}}",
+      "PICK": "Nicht kommissioniert: {{label}}",
+      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}"
+    },
+    "pick": "Kommissionieren",
+    "issue": "Entnehmen",
+    "issueAria": "Entnehmen: {{label}}",
+    "cancel": "Anforderung stornieren",
+    "cancelAria": "Anforderung stornieren: {{label}}",
+    "issued": "Teil entnommen.",
+    "issueFailed": "Entnehmen fehlgeschlagen.",
+    "cancelled": "Anforderung storniert.",
+    "cancelFailed": "Stornieren fehlgeschlagen.",
+    "blockedTitle": "Aufgabe nicht abschließbar",
+    "blockedBody": "Offene Teile bei „{{title}}“.",
+    "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
+    "close": "Schließen"
   }
 }

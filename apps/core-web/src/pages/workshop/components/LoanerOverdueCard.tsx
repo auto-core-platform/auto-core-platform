@@ -46,7 +46,7 @@ export function LoanerOverdueCard({
               <div className='min-w-0 space-y-0.5'>
                 <p className='font-medium'>{getLoanerVehicleLabel(booking)}</p>
                 <p>
-                  <CustomerNameLink customerId={booking.customerId} name={getLoanerBookingCustomerLabel(booking)} />
+                  <CustomerNameLink customerId={booking.customerId ?? null} name={getLoanerBookingCustomerLabel(booking)} />
                   {' · '}
                   {phone ? (
                     <a href={`tel:${phone}`} className={LINK_CLASS} aria-label={t('loaner.overdueCall', { phone })}>

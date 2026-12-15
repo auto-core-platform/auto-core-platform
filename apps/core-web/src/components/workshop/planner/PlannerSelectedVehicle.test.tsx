@@ -15,6 +15,6 @@ describe('PlannerSelectedVehicle', () => {
 
   it('hints when no customer is linked', () => {
     render(<PlannerSelectedVehicle vehicle={vehicle(null)} />)
-    expect(screen.getByTestId('planner-selected-vehicle')).toHaveTextContent(/planner\.createSheet\.vehicleNoCustomer|Kein Kunde verknüpft/)
+    expect(screen.getByTestId('planner-selected-vehicle')).toHaveTextContent(/planner\.createSheet\.vehicleNoCustomer|Kein Kunde/)
   })
 })

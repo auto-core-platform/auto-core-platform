@@ -7,9 +7,9 @@ import {
   useReceiveGoods,
   useMarkPOSent,
 } from "@/api/purchase-orders";
-import { useLocations } from "@/api/locations";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
+import { DisabledReason, disabledReasonDescribedBy } from "@/components/ui/disabled-reason";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
@@ -38,6 +38,7 @@ import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./rece
 import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
+import { MissingCostNotice } from "./MissingCostNotice";
 import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -51,7 +52,8 @@ import {
   overDeliveryExcess,
   type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
-import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
+import { useReceiveWarehouse } from "./receive-warehouse";
 import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
 import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
@@ -60,6 +62,12 @@ import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+
+function receiveBlockedReason(t: TFunction<"finance">, state: { needsWarehouse: boolean; warehouseId: string; hasQuantity: boolean; undecided: boolean }) {
+  if (state.needsWarehouse && !state.warehouseId) return t("purchaseOrders.detail.receiveDialog.warehouseRequired");
+  if (!state.hasQuantity) return t("purchaseOrders.detail.receiveDialog.quantityRequired");
+  return state.undecided ? t("purchaseOrders.detail.receiveDialog.overDelivery.pickDecision") : null;
+}
 
 function usePurchaseOrderActionParams(
   po: PurchaseOrder | undefined,
@@ -265,10 +273,8 @@ function ReceiveGoodsDialog({
   const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
-  const [warehouseId, setWarehouseId] = useState("");
-  const locations = useLocations({ enabled: open });
-  const warehouses = warehousesOf(locations.data);
-  const needsWarehouse = warehouses.length > 1;
+  const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
+    useReceiveWarehouse(open);
   const receiveDocument = useReceiveDocument();
 
 
@@ -278,6 +284,7 @@ function ReceiveGoodsDialog({
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
+  const blockedReason = receiveBlockedReason(t, { needsWarehouse, warehouseId, hasQuantity, undecided });
   const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
 
   const handleSubmit = () => {
@@ -305,7 +312,7 @@ function ReceiveGoodsDialog({
             action: {
               label: t("purchaseOrders.detail.toast.createBill"),
               onClick: () =>
-                navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`),
+                navigate(`/purchase-bills/new?vendorId=${po.vendor_id}&poId=${po.id}`),
             },
           });
           onOpenChange(false);
@@ -352,7 +359,7 @@ function ReceiveGoodsDialog({
                   {t("purchaseOrders.detail.receiveDialog.receiveNow")}
                 </TableHead>
                 <TableHead className="w-12 sm:w-[140px]">
-                  <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                  <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -386,8 +393,8 @@ function ReceiveGoodsDialog({
                           variant="outline"
                           onClick={() => handleQuantityChange(item.id, remaining)}
                         >
-                          <ListChecksIcon aria-hidden="true" className="size-4 sm:hidden" />
-                          <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                          <ListChecksIcon aria-hidden="true" className="size-4" />
+                          <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
                         </ReceiveQuantityButton>
                       </TableCell>
                     </TableRow>
@@ -414,27 +421,28 @@ function ReceiveGoodsDialog({
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}
 
+        <MissingCostNotice items={po.items} context="receive" />
+
         <ReceiveDocumentFields
           values={receiveDocument.values}
           onChange={receiveDocument.setValues}
         />
 
         <DialogFooter>
-          {!hasQuantity ? (
-            <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
-              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
-            </p>
-          ) : null}
           <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
-          <SubmitButtonPending
-            pending={receiveGoods.isPending}
-            label={t("actions.confirmReceipt")}
-            onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || undecided}
-            className="min-h-11"
-          />
+          <div className="grid gap-1 sm:justify-items-end">
+            <SubmitButtonPending
+              pending={receiveGoods.isPending}
+              label={t("actions.confirmReceipt")}
+              onClick={handleSubmit}
+              disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || undecided}
+              describedBy={disabledReasonDescribedBy("receive-confirm-reason", blockedReason)}
+              className="min-h-11"
+            />
+            <DisabledReason id="receive-confirm-reason" reason={blockedReason} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

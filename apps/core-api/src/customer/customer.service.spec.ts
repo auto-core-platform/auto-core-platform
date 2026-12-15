@@ -525,7 +525,22 @@ describe('CustomerService', () => {
     await expect(
       service.create({ first_name: '', last_name: '   ' }),
     ).rejects.toMatchObject({
-      response: { code: 'CUSTOMER_NAME_REQUIRED', field: 'last_name' },
+      response: {
+        code: 'CUSTOMER_NAME_REQUIRED',
+        field: 'first_name',
+        field_issues: [
+          { field: 'first_name', code: 'blank' },
+          { field: 'last_name', code: 'blank' },
+        ],
+      },
+    });
+    await expect(
+      service.create({ first_name: 'Max', last_name: '' }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'CUSTOMER_NAME_REQUIRED',
+        field_issues: [{ field: 'last_name', code: 'blank' }],
+      },
     });
     await expect(
       service.create({ type: 'COMPANY', first_name: 'Max', last_name: 'M' }),

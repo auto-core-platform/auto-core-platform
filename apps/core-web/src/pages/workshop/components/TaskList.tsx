@@ -507,12 +507,13 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineItem[] {
+export function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
     itemNo: item.itemNo,
     description: item.description,
+    requestedText: item.requestedText ?? null,
     qty: item.qty,
     unitPrice: item.unitPrice,
     laborOperationId: item.laborOperationId,
@@ -520,6 +521,8 @@ function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineItem[] {
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    partExecutionStatus: item.partExecutionStatus ?? null,
+    blocksCompletion: item.blocksCompletion === true,
   }))
 }
 

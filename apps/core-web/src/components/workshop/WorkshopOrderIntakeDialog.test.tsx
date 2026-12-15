@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { WorkshopOrderIntakeDialog } from './WorkshopOrderIntakeDialog'
 import { createHttpError } from '@/lib/error-utils'
 import { deWorkshop } from '@/test/de-workshop'
+import { deCustomers } from '@/test/de-customers'
 
 const oi = deWorkshop.orderIntake
 const ss = deWorkshop.startService
@@ -25,12 +26,20 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+// The assign dialog needs access and query providers; its own flow is covered in the intake dashboard tests.
+vi.mock('@/pages/workshop/IntakeAssignOwner', () => ({
+  useCanAssignIntakeOwner: () => true,
+  useIntakeAssignOwner: () => ({ openAssign: vi.fn(), assignDialog: null }),
+}))
 vi.mock('@/features/workshop/intake-loaner', () => ({
   useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
 }))
 // Stable result object: the dialog has an effect on the query data, a fresh object per render would loop.
 const customerQuery = vi.hoisted(() => ({ data: { phone: '+43 660 1111111' } }))
-vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => (id ? customerQuery : { data: undefined }) }))
+vi.mock('@/api/customers', () => ({
+  useCustomer: (id: string) => (id ? customerQuery : { data: undefined }),
+  useUpdateCustomer: vi.fn(),
+}))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -52,6 +61,16 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
 function fillIntakeValues() {
   fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
   fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
+}
+
+// AUT-2479: a new quick-intake customer needs both names and Straße, PLZ, Ort.
+function fillNewCustomer(values: { firstName?: string; lastName?: string; street?: string; zip?: string; city?: string } = {}) {
+  const complete = { firstName: 'Pilot', lastName: 'Customer', street: 'Hauptstraße 1', zip: '1010', city: 'Wien', ...values }
+  fireEvent.change(screen.getByLabelText(oi.firstName), { target: { value: complete.firstName } })
+  fireEvent.change(screen.getByLabelText(oi.lastName), { target: { value: complete.lastName } })
+  fireEvent.change(screen.getByLabelText(oi.street), { target: { value: complete.street } })
+  fireEvent.change(screen.getByLabelText(oi.zip), { target: { value: complete.zip } })
+  fireEvent.change(screen.getByLabelText(oi.city), { target: { value: complete.city } })
 }
 
 function mockScheduledOrders(orders: unknown[]) {
@@ -89,6 +108,10 @@ describe('WorkshopOrderIntakeDialog', () => {
                 first_name: 'Max',
                 last_name: 'Mustermann',
                 type: 'PRIVATE',
+                address_street: 'Hauptstraße 1',
+                address_zip: '1010',
+                address_city: 'Wien',
+                address_country: 'AT',
               },
             },
           ],
@@ -128,6 +151,10 @@ describe('WorkshopOrderIntakeDialog', () => {
           first_name: 'Max',
           last_name: 'Mustermann',
           type: 'PRIVATE',
+          address_street: 'Hauptstraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
         },
       },
     } as never)
@@ -268,8 +295,71 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.getByRole('tablist').className).toContain('grid-cols-1')
 
     const create = screen.getByRole('button', { name: oi.createOrder })
-    expect(create.parentElement?.className).toContain('shrink-0')
+    expect(create.closest('.shrink-0')).not.toBeNull()
     expect(dialog.querySelector('.dialog-body')?.contains(create)).toBe(false)
+  })
+
+  it('marks km and fuel as required and shows the reason under a disabled create button until both are filled', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} initialVehicleId='vehicle-1' />)
+
+    const create = await screen.findByRole('button', { name: oi.createOrder })
+    await waitFor(() => expect(screen.getAllByText(/2018 Volkswagen Golf VII/i).length).toBeGreaterThan(1))
+    const odometer = document.getElementById('order-intake-odometer') as HTMLInputElement
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    expect(odometer).toHaveAttribute('aria-required', 'true')
+    expect(fuel).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByText(oi.fuelPlaceholder).className).toContain("after:content-['*']")
+
+    expect(create).toBeDisabled()
+    expect(create).not.toHaveAttribute('title')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometer)
+    expect(create).toHaveAccessibleDescription(oi.reason.odometer)
+
+    fireEvent.change(odometer, { target: { value: '12000' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuel)
+
+    fireEvent.change(fuel, { target: { value: '50' } })
+    expect(create).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('asks for first and last name of a new private customer and names the missing field', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByLabelText(oi.firstName), { target: { value: 'Pilot' } })
+
+    expect(screen.getByLabelText(oi.firstName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByLabelText(oi.lastName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(/Nachname/)
+
+    fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('names the missing customer under the button and offers "Kunde zuordnen" for a vehicle without owner (AUT-2480)', async () => {
+    const search = vi.mocked(workshopApi.useWorkshopSearch) as unknown as ReturnType<typeof vi.fn>
+    const data = (search as unknown as () => { data: { data: { vehicles: Array<Record<string, unknown>> } } })().data
+    search.mockReturnValue({
+      data: { ...data, data: { ...data.data, vehicles: [{ ...data.data.vehicles[0], customer: null }] } },
+      isLoading: false,
+    })
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Golf VII/ }))
+    const create = screen.getByRole('button', { name: 'Auftrag anlegen' })
+    expect(create).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.noCustomer)
+    expect(screen.queryByText(oi.reason.vehicle)).toBeNull()
+    expect(screen.getByTestId('intake-assign-owner')).toHaveTextContent(deWorkshop.intakeDashboard.assignOwner)
+    expect(screen.getAllByText(oi.noCustomer).length).toBeGreaterThan(0)
   })
 
   it('prefills the existing vehicle and requests a §57a task', async () => {
@@ -402,8 +492,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
     fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
-    fireEvent.change(screen.getByPlaceholderText(oi.firstName), { target: { value: 'Pilot' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.lastName), { target: { value: 'Customer' } })
+    fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
@@ -432,8 +521,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
     fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
-    fireEvent.change(screen.getByPlaceholderText(oi.firstName), { target: { value: 'Pilot' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.lastName), { target: { value: 'Customer' } })
+    fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
@@ -492,6 +580,10 @@ describe('WorkshopOrderIntakeDialog', () => {
                 first_name: 'Max',
                 last_name: 'Mustermann',
                 type: 'PRIVATE',
+                address_street: 'Hauptstraße 1',
+                address_zip: '1010',
+                address_city: 'Wien',
+                address_country: 'AT',
               },
             },
           ],
@@ -539,6 +631,10 @@ describe('WorkshopOrderIntakeDialog', () => {
               email: null,
               phone: null,
               type: 'PRIVATE',
+              address_street: 'Hauptstraße 1',
+              address_zip: '1010',
+              address_city: 'Wien',
+              address_country: 'AT',
             },
           ],
         },
@@ -594,6 +690,10 @@ describe('WorkshopOrderIntakeDialog', () => {
               email: null,
               phone: null,
               type: 'PRIVATE',
+              address_street: 'Hauptstraße 1',
+              address_zip: '1010',
+              address_city: 'Wien',
+              address_country: 'AT',
             },
           ],
         },
@@ -752,6 +852,79 @@ describe('WorkshopOrderIntakeDialog', () => {
       create()
       pickVehicle()
       expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('complete customer (AUT-2479)', () => {
+    function openNewCustomerForm() {
+      render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+      fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+      fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+      fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
+      fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+      fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+      fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+      fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+      fillIntakeValues()
+    }
+
+    it('marks street, zip and city as required and keeps "Auftrag anlegen" disabled with the reason under the button', () => {
+      openNewCustomerForm()
+      fillNewCustomer({ street: '', zip: '', city: '' })
+
+      for (const label of [oi.firstName, oi.lastName, oi.street, oi.zip, oi.city]) {
+        expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true')
+      }
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(`${oi.street}, ${oi.zip}, ${oi.city}`)
+
+      fillNewCustomer()
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled()
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    })
+
+    it.each([
+      ['first name', { firstName: '' }, 'Vorname'],
+      ['last name', { lastName: '' }, 'Nachname'],
+    ])('blocks a private quick-intake customer with only one name: missing %s', (_label, blank, field) => {
+      openNewCustomerForm()
+      fillNewCustomer(blank)
+
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(field)
+    })
+
+    it('asks an existing customer without address for it inline and creates the order after it is saved', async () => {
+      const { useUpdateCustomer } = await import('@/api/customers')
+      const update = vi.fn().mockResolvedValue({})
+      vi.mocked(useUpdateCustomer).mockReturnValue({ mutateAsync: update, isPending: false } as never)
+      const createOrder = vi.fn().mockResolvedValue({ id: 'order-1', order_number: 'WO-1' })
+      vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+      const golf = vi.mocked(vehiclesApi.useVehicle)('vehicle-1').data as object
+      const customer = { id: 'customer-1', first_name: 'Max', last_name: 'Mustermann', type: 'PRIVATE', address_street: '', address_zip: '', address_city: '' }
+      vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: { ...golf, customer } } as never)
+
+      render(<WorkshopOrderIntakeDialog open initialVehicleId="vehicle-1" onOpenChange={vi.fn()} />)
+      fillIntakeValues()
+
+      expect(await screen.findByText(oi.completeCustomer.title)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toBeInTheDocument()
+
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.street), { target: { value: 'Hauptstraße 1' } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: '1010' } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: 'Wien' } })
+      fireEvent.click(screen.getByRole('button', { name: oi.completeCustomer.save }))
+
+      await waitFor(() =>
+        expect(update).toHaveBeenCalledWith({
+          id: 'customer-1',
+          data: { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
+        }),
+      )
+      await waitFor(() => expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
     })
   })
 })

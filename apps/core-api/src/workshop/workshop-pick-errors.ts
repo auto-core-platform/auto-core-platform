@@ -21,6 +21,20 @@ export function pickQuantityExceedsReservedError(params: {
   });
 }
 
+/** The pick asks for more than the line still has open (line quantity minus consumed and committed). */
+export function pickQuantityExceedsLineError(params: {
+  lineId: string;
+  itemNo: string;
+  requested: string;
+  open: string;
+}): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
+    message: `Requested quantity ${params.requested} exceeds the open line quantity ${params.open} for line ${params.lineId}`,
+    ...params,
+  });
+}
+
 export function pickQuantityNotWholeError(params: {
   itemNo: string;
   unit: string;

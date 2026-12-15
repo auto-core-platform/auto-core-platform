@@ -5,9 +5,10 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockJson, watchForErrors } from './helpers/quick-register'
 import { trackErrors } from './utils/track-errors'
-import { createMockBay, createMockEmployee, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockBay, createMockEmployee, createMockPlannerBooking, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
+import { expectReasonUnderButton } from './utils/reason-under-button'
 
 const P = DE_WORKSHOP.planner
 
@@ -1176,7 +1177,7 @@ test.describe('Blueprint: Workshop Planner', () => {
           id: 'order-new',
           order_number: 'WO-2026-0200',
           status: 'SCHEDULED',
-          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
           vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345' },
           tasks: [],
         }),
@@ -1257,7 +1258,7 @@ test.describe('Blueprint: Workshop Planner', () => {
             model: 'Golf',
             year: 2020,
             plate: 'DEMO-GW-2Y',
-            customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+            customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
           }),
         }),
       )
@@ -1286,7 +1287,7 @@ test.describe('Blueprint: Workshop Planner', () => {
           model: 'Golf',
           year: 2020,
           plate: 'DEMO-GW-2Y',
-          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
         }),
       }),
     )
@@ -1380,7 +1381,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     model: 'Punto',
     year: 2012,
     plate: 'W-NEU2',
-    customer: { id: 'cust-new', first_name: 'Susanne', last_name: 'Andere' },
+    customer: { id: 'cust-new', first_name: 'Susanne', last_name: 'Andere', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
   }
   const intake = deWorkshop.orderIntake
 
@@ -1397,11 +1398,18 @@ test.describe('Blueprint: Workshop Planner', () => {
 
   async function fillQuickRegister(page: Page, values: Record<string, string>) {
     const form = page.getByTestId('planner-quick-register')
-    for (const [placeholder, value] of Object.entries(values)) await form.getByPlaceholder(placeholder).fill(value)
+    for (const [name, value] of Object.entries(values)) {
+      // Required customer fields (AUT-2479) carry a visible label; the vehicle fields a placeholder.
+      const byPlaceholder = form.getByPlaceholder(name, { exact: true })
+      await ((await byPlaceholder.count()) > 0 ? byPlaceholder : form.getByLabel(name, { exact: true })).fill(value)
+    }
   }
   const customerAndCar = {
     [intake.firstName]: 'Susanne',
     [intake.lastName]: 'Andere',
+    [intake.street]: 'Hauptstraße 1',
+    [intake.zip]: '1010',
+    [intake.city]: 'Wien',
     [intake.makePlaceholder]: 'Fiat',
     [intake.modelPlaceholder]: 'Punto',
     [intake.yearPlaceholder]: '2012',
@@ -1473,7 +1481,7 @@ test.describe('Blueprint: Workshop Planner', () => {
         })
         return
       }
-      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' } } })
+      await route.fulfill({ status: 201, json: { ...registeredVehicle, customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } } })
     })
     const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/register' })
     await openUnknownPlateSheet(page, 'W-NEU2')
@@ -2101,6 +2109,128 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  const runningOrder = { ...unassignedOrder, orderId: 'wo-0010', orderNumber: 'WO-2026-0010', status: 'IN_PROGRESS' }
+
+  async function openRunningOrderSheet(page: import('@playwright/test').Page, width: number) {
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width, height: 812 })
+    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [runningOrder], unassignedTotal: 1 } as typeof mockPlanner)
+    await mockJson(page, '/api/workshop/orders/wo-0010', {
+      id: 'wo-0010',
+      order_number: 'WO-2026-0010',
+      status: 'IN_PROGRESS',
+      mechanicId: 'mech-1',
+      bayId: null,
+      scheduledStartAt: runningOrder.scheduledStartAt,
+      scheduledEndAt: runningOrder.scheduledEndAt,
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    const list = page.getByTestId('planner-unassigned')
+    await expect(list.getByRole('button', { name: 'Bühne für WO-2026-0010 zuweisen' })).toBeVisible()
+    await expect(list.getByRole('button', { name: 'WO-2026-0010 einplanen' })).toHaveCount(0)
+    return list
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2521: WHEN a running order has no bay THEN the planner offers "Bühne zuweisen" with the time locked and a reason (${width}px)`, async ({ page }, testInfo) => {
+      const list = await openRunningOrderSheet(page, width)
+      const assign = list.getByRole('button', { name: 'Bühne für WO-2026-0010 zuweisen' })
+      expect((await visibleBox(assign)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
+      await testInfo.attach(`aut-2521-assign-bay-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await assign.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText(P.createSheet.assignBayTitle)
+      await expect(page.locator('#planner-start')).toBeDisabled()
+      await expect(page.locator('#planner-end')).toBeDisabled()
+      await expect(page.getByTestId('planner-time-locked')).toHaveText(P.createSheet.timeLocked)
+      await expect(page.getByTestId('planner-submit-reason')).toHaveText(P.createSheet.needBay)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2521-assign-bay-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2521: WHEN a running order has neither bay nor slot THEN the time stays editable and the disabled save says why', async ({ page }, testInfo) => {
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page, {
+      ...mockPlanner,
+      unassignedOrders: [{ ...runningOrder, orderId: 'wo-0011', orderNumber: 'WO-2026-0011', scheduledStartAt: null, scheduledEndAt: null }],
+      unassignedTotal: 1,
+    } as typeof mockPlanner)
+    await mockJson(page, '/api/workshop/orders/wo-0011', {
+      id: 'wo-0011',
+      order_number: 'WO-2026-0011',
+      status: 'IN_PROGRESS',
+      bayId: null,
+      scheduledStartAt: null,
+      scheduledEndAt: null,
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByTestId('planner-unassigned').getByRole('button', { name: 'Bühne für WO-2026-0011 zuweisen' }).click()
+
+    await expect(page.locator('#planner-start')).toBeEnabled()
+    await expect(page.locator('#planner-end')).toBeEnabled()
+    await expect(page.getByTestId('planner-time-locked')).toHaveCount(0)
+    await page.getByRole('dialog').getByRole('combobox').first().click()
+    await page.getByRole('option').first().click()
+    await expect(page.getByTestId('planner-submit-reason')).toHaveText(P.createSheet.needWindow)
+    await expect(page.getByRole('dialog').getByRole('button', { name: P.createSheet.assignBayButton })).toBeDisabled()
+    await testInfo.attach('aut-2521-slotless-needs-window-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2521: WHEN a running order already has a bay THEN the planner offers no bay or schedule action (${width}px)`, async ({ page }, testInfo) => {
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page, {
+        ...mockPlanner,
+        bookings: [
+          createMockPlannerBooking({
+            id: '0020',
+            status: 'IN_PROGRESS',
+            bayId: BAY_ID,
+            scheduledStartAt: '2026-08-21T08:00:00.000Z',
+            scheduledEndAt: '2026-08-21T10:00:00.000Z',
+          }),
+        ] as PlannerBooking[],
+        unassignedOrders: [],
+        unassignedTotal: 0,
+      } as typeof mockPlanner)
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+      await expect(page.getByTestId('planner-booking-order-0020')).toBeVisible()
+      await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /zuweisen|einplanen/i })).toHaveCount(0)
+      await testInfo.attach(`aut-2521-running-with-bay-no-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2521: WHEN the server refuses a bay for a running order THEN the reason shows in the open sheet', async ({ page }, testInfo) => {
+    const runningRejected = async () => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-0010'), async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        return route.fulfill({
+          status: 400,
+          json: {
+            statusCode: 400,
+            code: 'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
+            message: 'Only the end of an IN_PROGRESS order can be changed',
+          },
+        })
+      })
+    }
+    const list = await openRunningOrderSheet(page, 1280)
+    await runningRejected()
+    await list.getByRole('button', { name: 'Bühne für WO-2026-0010 zuweisen' }).click()
+    await page.getByRole('dialog').getByRole('combobox').first().click()
+    await page.getByRole('option').first().click()
+    await page.getByRole('dialog').getByRole('button', { name: P.createSheet.assignBayButton }).click()
+
+    await expect(page.getByTestId('planner-schedule-error')).toHaveText('Laufender Auftrag: nur das Ende lässt sich verlängern.')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await testInfo.attach('aut-2521-locked-error-inline-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2072: WHEN no order lacks a bay THEN the unassigned list is absent', async ({ page }, testInfo) => {
     await mockShellRoutes(page)
     await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [], unassignedTotal: 0 } as typeof mockPlanner)
@@ -2108,6 +2238,68 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
     await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  // AUT-2480: a blocked "Termin anlegen" says why, directly under the button (375 and 1280 px).
+  for (const width of [375, 1280]) {
+    const vehicle = (customer: { id: string; first_name: string; last_name: string } | null) => ({
+      id: 'veh-reason', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer,
+    })
+
+    async function openCreateSheet(page: Page, customer: { id: string; first_name: string; last_name: string } | null) {
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-reason'), (route) => route.fulfill({ json: vehicle(customer) }))
+      const start = '2026-08-21T07:00:00.000Z'
+      const end = '2026-08-21T08:00:00.000Z'
+      await new AutoCorePage(page, P.page.title).navigate(
+        `/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-reason&bayId=${BAY_ID}&start=${start}&end=${end}`,
+      )
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('planner-selected-vehicle')).toBeVisible()
+      const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
+      const reason = dialog.getByTestId('disabled-reason').filter({ visible: true })
+      return { dialog, submit, reason }
+    }
+
+    test(`AUT-2480: WHEN the end is before the start THEN "Termin anlegen" is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const { dialog, submit, reason } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
+      await expect(submit).toBeEnabled()
+      await expect(reason).toHaveCount(0)
+      await testInfo.attach(`aut-2480-planner-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.locator('#planner-end').fill('2026-08-21T08:00')
+      await expectReasonUnderButton(submit, reason, P.createSheet.reason.window)
+      for (const id of ['#planner-start', '#planner-end']) await expect(dialog.locator(id)).toHaveAttribute('aria-required', 'true')
+      await submit.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2480-planner-end-before-start-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Termin anlegen" at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const { submit, reason } = await openCreateSheet(page, null)
+      await expectReasonUnderButton(submit, reason, P.createSheet.reason.noCustomer)
+      // One term for a vehicle without customer, the same word as in the intake dialog.
+      await expect(page.getByTestId('planner-selected-vehicle')).toContainText(deWorkshop.orderIntake.noCustomer)
+      await submit.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2480-planner-no-customer-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    // Negative: whatever blocks the sheet, a disabled planner button always has a visible reason line.
+    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }) => {
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page)
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21&action=create')
+      const dialog = page.getByRole('dialog')
+      const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
+      await expectReasonUnderButton(submit, dialog.getByTestId('disabled-reason').filter({ visible: true }), P.createSheet.reason.vehicle)
+      await expect(dialog.getByTestId('disabled-reason').filter({ visible: true })).toHaveCount(1)
+    })
+  }
 })
 
 test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
@@ -2236,7 +2428,7 @@ test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
           id: ORDER_ID,
           order_number: 'WO-2026-0301',
           status: 'SCHEDULED',
-          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
           vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-301AA' },
           tasks: [],
         }),

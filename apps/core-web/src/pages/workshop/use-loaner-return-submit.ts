@@ -39,14 +39,14 @@ function buildReturnPayload(
 type ReturnResult = Parameters<typeof buildReturnNotice>[0] & { feeOutcome?: string }
 
 function buildFollowUp(
-  result: { loanerVehicleId: string; customerId: string; newDamageCount?: number },
+  result: { loanerVehicleId: string; customerId?: string; newDamageCount?: number },
   values: Input['values'],
   zoneLabel: (zone: LoanerDamageZone) => string,
 ): LoanerDamageFollowUp {
   return {
     vehicleId: result.loanerVehicleId,
     count: result.newDamageCount ?? 0,
-    customerId: result.customerId,
+    customerId: result.customerId ?? '',
     reportedIssue: values.damageDrafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
     odometer: Number(values.odometer),
     fuelLevel: Number(values.fuel),

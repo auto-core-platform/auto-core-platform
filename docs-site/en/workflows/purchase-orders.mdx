@@ -3,25 +3,25 @@ title: "Purchase orders"
 description: "Send the PO, receive parts to the right stock location, then bill only what arrived."
 ---
 
-**Purchase Orders**: **+ Purchase Order**. Statuses: **DRAFT → SENT → PARTIAL → COMPLETED**. Right-click **Delete** on **DRAFT** only.
+**Purchase Orders**: button **Purchase order**. Statuses: **Draft → Sent → Partial → Completed**. Right-click **Delete** on **Draft** only.
 
 <Steps>
-  <Step title="Draft">
-    Pick a [vendor](/en/workflows/vendors), add lines (catalog item, qty, price).
+  <Step title="Create the order">
+    **Purchase order** opens the **Create purchase order** page: pick a [vendor](/en/workflows/vendors), optionally **Filter by brand**, then **Create purchase order**. Lines are added on the detail page: search, **Qty**, **+ Add**.
   </Step>
-  <Step title="Mark as Sent">
-    On **DRAFT**, top-right **Mark as Sent**. That is the office saying it left the building.
+  <Step title="Send">
+    On **Draft**, **Send by e-mail** or **Mark as sent**. Mark as sent means the order has left the building. Both buttons are disabled while the order has no lines.
   </Step>
-  <Step title="Receive Goods">
-    Until **COMPLETED**, confirm **Receive Goods** in the **Receive now** dialog. On success, a toast says **Goods received**. Partial receipts move status to **PARTIAL**. Lines reserved for a workshop job go straight to that job's staging tote, not a free-stock bin. Unlinked items use the free-stock bin provided, or the default general bin; released linked items require a free-stock bin.
+  <Step title="Receive goods">
+    Until **Completed**, use **Receive goods**. The dialog is **Receive goods for** the order number, with **Target warehouse** (only with several warehouses), **Receive all**, **Take remaining**, the **Receive now** column, **Delivery note no.**, **Delivery date**, and **Note**. Confirm with **Confirm receipt**. Toast **Goods received**, with **Record purchase invoice**. Partial receipts move status to **Partial**. Lines reserved for a workshop job go straight to that job's staging tote, not a free-stock bin. Unlinked items use the free-stock bin provided, or the default general bin; released linked items require a free-stock bin.
   </Step>
-  <Step title="Create Bill">
-    **Create Bill (N items)** uses unbilled received qty and jumps to a new vendor bill with vendor and PO prefilled. Disabled when the unbilled count is 0.
+  <Step title="Create bill">
+    **Create bill (N items)** uses unbilled received qty and jumps to a new vendor bill with vendor and PO prefilled. Disabled when the unbilled count is 0.
   </Step>
 </Steps>
 
 <Warning>
-You cannot receive after **COMPLETED**. Fiscal lock still applies to dated receipts and bills. Sent and completed orders are **Read only** until you confirm **Edit order** (**Edit order?**, *The vendor already has this order. Tell them about any changes.*, **Edit**).
+You cannot receive after **Completed**. Fiscal lock still applies to dated receipts and bills. Sent and partially received orders are locked until you confirm **Edit order** (**Edit order?**, *The vendor already has this order. Tell them about any changes.*, **Edit**). Completed orders are **Read only**.
 </Warning>
 
 When the site has several warehouses, **Receive goods** asks for **Target warehouse**. With one warehouse there is no choice. At the default sort the list loads more as you scroll (up to **2,000**). Search: **Search orders…** New lines show **Cost**, not the sales price.

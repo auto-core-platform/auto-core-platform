@@ -26,6 +26,8 @@ export interface WorkshopRequiredPartLine {
   /** EAN of the catalog item (order detail only), used to match scans. */
   ean?: string | null
   description: string
+  /** The mechanic's own request text (AUT-2309). */
+  requestedText?: string | null
   requiredQuantity: number
   /** Catalog unit ('pcs', 'l', 'm'); null when the order payload carries none. */
   unit?: string | null
@@ -50,6 +52,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         itemNo: lineItem.itemNo,
         ean: lineItem.ean ?? null,
         description: lineItem.description,
+        requestedText: lineItem.requestedText ?? null,
         requiredQuantity,
         unit: lineItem.unit ?? null,
       })

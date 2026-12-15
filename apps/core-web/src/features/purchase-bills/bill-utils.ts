@@ -37,11 +37,10 @@ export function taxDefaultsForVendor(
   return { taxRate: 0, taxCode: 'THIRD_COUNTRY' }
 }
 
-/** Rates offered in the picker; a stored legacy rate stays visible so it can be corrected. */
-export function taxRateOptions(current: number): number[] {
-  return ALLOWED_TAX_RATES.includes(current as (typeof ALLOWED_TAX_RATES)[number])
-    ? [...ALLOWED_TAX_RATES]
-    : [...ALLOWED_TAX_RATES, current]
+/** Rates offered in the picker (only 0 % for non-domestic codes, the server rejects more); a stored legacy rate stays visible so it can be corrected. */
+export function taxRateOptions(current: number, taxCode: PurchaseTaxCode = 'DOMESTIC'): number[] {
+  const allowed: number[] = taxCode === 'DOMESTIC' ? [...ALLOWED_TAX_RATES] : [0]
+  return allowed.includes(current) ? allowed : [...allowed, current]
 }
 
 /** Non-domestic codes carry no Austrian VAT on the bill: the rate follows. */
@@ -68,17 +67,31 @@ export function toLocalDateIsoString(dateInput: string) {
   return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString()
 }
 
-export function calculateBillTotals(lines: BillLine[]) {
-  const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0)
-  const taxTotal = lines.reduce(
-    (sum, line) => sum + line.quantity * line.unitCost * (line.taxRate / 100),
-    0,
-  )
-  return {
-    subtotal,
-    taxTotal,
-    grandTotal: subtotal + taxTotal,
-  }
+export interface BillTotals {
+  subtotal: number
+  taxTotal: number
+  grandTotal: number
+}
+
+/** Net amount of a line in integer cents precision (quantity x unit cost). VAT is never applied on the client (AUT-2570). */
+export function lineNetAmount(line: BillLine): number {
+  return Math.round(line.quantity * line.unitCost * 100) / 100
+}
+
+const toCents = (value: string | number) => Math.round(Number(value) * 100)
+
+/**
+ * Totals of a saved bill as the server calculated them (AUT-2570). The payable is the server's `total_amount`;
+ * the net is the sum of the stored line nets in integer cents and the tax is the difference, so the client
+ * never applies a tax rate itself. Null while the server has not returned a total (a bill not created yet).
+ */
+export function serverBillTotals(
+  invoice: { total_amount?: string | null; lines?: { quantity: string; unit_price: string }[] } | null | undefined,
+): BillTotals | null {
+  if (!invoice || invoice.total_amount == null || !Number.isFinite(Number(invoice.total_amount))) return null
+  const grand = toCents(invoice.total_amount)
+  const net = (invoice.lines ?? []).reduce((sum, line) => sum + toCents(Number(line.quantity) * Number(line.unit_price)), 0)
+  return { subtotal: net / 100, taxTotal: (grand - net) / 100, grandTotal: grand / 100 }
 }
 
 /** The gross amount typed from the paper bill; null when empty or not a non-negative number. */
@@ -107,7 +120,7 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
 
   for (const item of unbilledItems) {
     const existing = grouped.get(item.purchaseOrderId)
-    const pendingAmount = item.quantityPending * item.lastUnitCost
+    const pendingAmount = item.quantityPending * (item.lastUnitCost ?? 0)
 
     if (existing) {
       existing.lineCount += 1
@@ -154,7 +167,7 @@ export function summarizeReceiptInBill(
   }
 }
 
-function parseOrderUnitCost(value: string | undefined): number | undefined {
+function parseOrderUnitCost(value: string | null | undefined): number | undefined {
   if (value == null) return undefined
   const parsed = parseFloat(value)
   return Number.isFinite(parsed) ? parsed : undefined
@@ -231,9 +244,14 @@ export function hasOverDelivery(lines: BillLine[]): boolean {
   return lines.some((line) => getOverDelivery(line) !== null)
 }
 
-/** A manually added line without a purchase cost must be filled in before saving. */
+/** A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt). */
+export function isUnitCostRequired(line: Pick<BillLine, 'source' | 'orderUnitCost'>): boolean {
+  return line.source === 'manual' || line.orderUnitCost === undefined
+}
+
+/** A line that needs a price but has none must be filled in before saving. */
 export function hasMissingUnitCost(lines: BillLine[]): boolean {
-  return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
+  return lines.some((line) => isUnitCostRequired(line) && !(line.unitCost > 0))
 }
 
 /** Purchase cost (EK) of an inventory item; 0 = unknown (never fall back to the retail price). */

@@ -49,7 +49,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await confirm.getByRole('button', { name: 'Stornieren' }).click()
 
     await expect(detail).toBeHidden()
-    await expect(bookedCell(page, state)).not.toContainText('Gebucht')
+    await expect(bookedCell(page, state)).not.toContainText('Urlaub')
     await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_AFTER} Min\\.$`))).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-team-booking-cancelled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -156,7 +156,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
       }
     }
     await endCell.scrollIntoViewIfNeeded()
-    await expect(endCell).toHaveAccessibleName(/Gebucht/)
+    await expect(endCell).toHaveAccessibleName(/Urlaub/)
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-edit-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })

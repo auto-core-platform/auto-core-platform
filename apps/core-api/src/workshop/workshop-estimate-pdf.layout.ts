@@ -288,8 +288,13 @@ function buildLineCells(
   t: TFunction | null,
 ): LineCell[] {
   const description = `<span class="kind">${escape(lineTypeLabel(line.type, t))}</span>${escape(line.description)}`;
+  const quantityText = DECIMAL_FORMAT.format(Number(line.quantity));
   const quantity = {
-    html: escape(DECIMAL_FORMAT.format(Number(line.quantity))),
+    html: escape(
+      line.type === 'LABOR'
+        ? `${quantityText} ${t ? t('estimate.hoursUnit') : 'Std.'}`
+        : quantityText,
+    ),
     numeric: true,
   };
   const rate = {
@@ -377,14 +382,19 @@ function buildTotalsSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const { total_net, total_tax, total_gross } = snapshot.totals;
+  const { total_net, total_tax, total_gross, rounding_amount } =
+    snapshot.totals;
+  const roundingLabel = t ? t('invoice.roundingLabel') : 'Rundung';
+  const roundingRow = rounding_amount
+    ? `\n    <div class="total-row"><span>${escape(roundingLabel)}</span><span>${escape(formatEstimateMoney(rounding_amount))}</span></div>`
+    : '';
   const netLabel = t ? t('estimate.totalsNetAmount') : 'Nettobetrag';
   const taxLabel = t ? t('estimate.totalsTax') : 'Umsatzsteuer';
   const grossLabel = t ? t('estimate.totalsGross') : 'Gesamtbetrag brutto';
   return `
   <div class="totals">
     <div class="total-row"><span>${escape(netLabel)}</span><span>${escape(formatEstimateMoney(total_net))}</span></div>
-    <div class="total-row"><span>${escape(taxLabel)}</span><span>${escape(formatEstimateMoney(total_tax))}</span></div>
+    <div class="total-row"><span>${escape(taxLabel)}</span><span>${escape(formatEstimateMoney(total_tax))}</span></div>${roundingRow}
     <div class="total-row grand"><span>${escape(grossLabel)}</span><span>${escape(formatEstimateMoney(total_gross))}</span></div>
   </div>`;
 }

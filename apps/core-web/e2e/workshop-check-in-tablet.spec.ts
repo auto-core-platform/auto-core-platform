@@ -3,21 +3,19 @@ import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'ws-check-in-tablet-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000000557'
 const E2E_SITE_ID = 'e2e-site-1'
 
-test.use({
-  viewport: { width: 834, height: 1194 },
-  isMobile: true,
-  hasTouch: true,
-})
+for (const width of [375, 834, 1280]) {
+test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
+  test.use({ viewport: { width, height: width === 375 ? 812 : 1194 }, isMobile: width < 1000, hasTouch: true })
 
-test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.addInitScript((siteId) => {
       window.localStorage.setItem('e2e-active-site-id', siteId)
     }, E2E_SITE_ID)
@@ -209,11 +207,28 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-review')).toBeVisible()
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()
+    // AUT-2438: step 3 shows the confirmation line, never a developer placeholder.
+    await expect(page.getByText(deWorkshop.checkIn.review.signatureAcknowledgementLabel)).toBeVisible()
+    await expect(page.getByTestId('check-in-step-review')).not.toContainText(/TODO\(|Platzhalter/)
+    await testInfo.attach(`aut-2438-check-in-step3-confirmation-de-${width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     const signatureMediaId = 'media-signature-1'
+    let failNextComplete = true
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/complete`),
       async (route) => {
+        if (failNextComplete) {
+          failNextComplete = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'boom' }),
+          })
+          return
+        }
         const body = route.request().postDataJSON() as {
           signature_media_id: string
           signed_by_name: string
@@ -237,24 +252,33 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    // AUT-2481: missing required entries are marked inline at the field and the disabled button says why.
+    await expect(page.getByTestId('check-in-complete')).toBeDisabled()
+    await expect(page.getByTestId('check-in-name-error')).toHaveText(deWorkshop.checkIn.review.errors.name)
+    await expect(page.getByTestId('check-in-acknowledged-error')).toBeVisible()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveText(deWorkshop.checkIn.review.errors.signature)
+    await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await testInfo.attach(`check-in-complete-disabled-reason-de-${width}`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
     await page.getByTestId('check-in-signed-by-name').fill('Signer Example')
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
 
-    await page.getByTestId('check-in-signature-canvas').evaluate((canvas) => {
-      const element = canvas as HTMLCanvasElement
-      const ctx = element.getContext('2d')
-      if (!ctx) {
-        return
-      }
-      element.width = 320
-      element.height = 160
-      ctx.strokeStyle = '#000'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(20, 80)
-      ctx.lineTo(140, 40)
-      ctx.lineTo(260, 90)
-      ctx.stroke()
+    const canvasBox = await page.getByTestId('check-in-signature-canvas').boundingBox()
+    await page.mouse.move(canvasBox!.x + 30, canvasBox!.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(canvasBox!.x + 140, canvasBox!.y + 90, { steps: 6 })
+    await page.mouse.up()
+    await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
     })
 
     await page.route(
@@ -305,10 +329,106 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
       },
     )
 
+    const failedComplete = page.waitForResponse(
+      (response) => response.url().includes('/check-in/complete') && response.status() === 500,
+    )
     await page.getByTestId('check-in-complete').click()
-    await expect(page.getByText(deWorkshop.checkIn.complete.success)).toBeVisible({
-      timeout: 5000,
+    await failedComplete
+    const errorToast = page.locator('[data-sonner-toast][data-mounted="true"]', {
+      hasText: deWorkshop.checkIn.errors.generic,
     })
+    await expect(errorToast).toBeVisible()
+    await expect(errorToast).toHaveCSS('opacity', '1')
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+    await testInfo.attach('check-in-finish-failed-stays-de-834', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    // The error toast overlaps the button; trigger the retry directly.
+    await page.getByTestId('check-in-complete').dispatchEvent('click')
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
+
+    const nextStep = page.getByTestId('workshop-order-next-step')
+    await expect(nextStep).toBeVisible({ timeout: 10_000 })
+    await expect(nextStep).not.toHaveText(deWorkshop.orderHeader.startCheckIn)
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
+    await testInfo.attach('check-in-finished-order-next-step-de-834', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+}
+
+test.describe('AUT-2438: workshop check-in step 3 in English at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('shows the English confirmation line without placeholder text', async ({ page }, testInfo) => {
+    await page.addInitScript((siteId) => {
+      window.localStorage.setItem('e2e-active-site-id', siteId)
+      window.localStorage.setItem('acp:ui-language', 'en')
+    }, E2E_SITE_ID)
+
+    const order = createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: 'WO-2026-1017',
+      status: 'INTAKE',
+      odometer: 88000,
+      fuel_level: 60,
+    })
+    const checkIn = {
+      id: CHECK_IN_ID,
+      workshop_order_id: ORDER_ID,
+      status: 'DRAFT',
+      revision: 1,
+      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      damage_markers_json: [] as unknown[],
+      items_left: '',
+      key_count: 0,
+      warning_lights: [] as string[],
+      odometer: 88000,
+      fuel_level: 60,
+      inspection_id: null,
+      content_sha256: null,
+      completed_at: null,
+      pdf_sha256: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(checkIn) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/inspection`), (route) =>
+      route.fulfill({ status: 404 }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+    await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+    await page.getByTestId('check-in-next').click()
+    await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
+    await page.getByTestId('check-in-next').click()
+
+    const review = page.getByTestId('check-in-step-review')
+    await expect(review).toBeVisible()
+    const label = review.getByText(enWorkshop.checkIn.review.signatureAcknowledgementLabel)
+    await expect(label).toBeVisible()
+    await expect(review).not.toContainText(/TODO\(|Placeholder|Platzhalter/i)
+    await expect(
+      page.getByRole('checkbox', { name: enWorkshop.checkIn.review.signatureAcknowledgementAria, exact: true }),
+    ).toBeVisible()
+    await label.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2438-check-in-step3-confirmation-en-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })

@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { Loader2 } from 'lucide-react'
 import { translateApiError } from '@/api/api-error'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { DialogFooter } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Label } from '@/components/ui/label'
@@ -36,6 +37,8 @@ type Props = {
   hideDiscard?: boolean
   disabled?: boolean
   submitLabel?: string
+  /** Visible line under a disabled save button: what the caller still needs before saving. */
+  submitBlockedReason?: string | null
   onPhoto?: (file: File) => Promise<string>
   pendingMediaIds?: string[]
   mediaUrls?: Record<string, string>
@@ -116,11 +119,12 @@ function FormStatusMessages({ pending, error, pendingText }: { pending: boolean;
 }
 
 /** Returned as an element (not a component) so a surrounding `DialogContent` finds the footer as a direct child and pins it. */
-function renderSaveFooter({ form, pending, disabled, submitLabel, hideDiscard, t }: {
+function renderSaveFooter({ form, pending, disabled, submitLabel, submitBlockedReason, hideDiscard, t }: {
   form: Form
   pending: boolean
   disabled: boolean
   submitLabel?: string
+  submitBlockedReason?: string | null
   hideDiscard?: boolean
   t: TFunction<'workshop'>
 }) {
@@ -139,10 +143,13 @@ function renderSaveFooter({ form, pending, disabled, submitLabel, hideDiscard, t
           <DiscardDialogContent onConfirm={() => form.reset()} />
         </AlertDialog>
       )}
-      <Button type="submit" disabled={isLocked || pending} className="min-h-11">
-        {saving && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
-        {submitLabel ?? defaultLabel}
-      </Button>
+      <div className="flex flex-col gap-1 sm:items-end">
+        <Button type="submit" disabled={isLocked || pending || Boolean(submitBlockedReason)} aria-describedby={disabledReasonDescribedBy('tyre-save-reason', submitBlockedReason)} className="min-h-11">
+          {saving && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
+          {submitLabel ?? defaultLabel}
+        </Button>
+        <DisabledReason id="tyre-save-reason" reason={submitBlockedReason} />
+      </div>
     </DialogFooter>
   )
 }
@@ -334,7 +341,7 @@ export function useTyreMeasurementForm(props: Props) {
       locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
       onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
   )
-  const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, hideDiscard: props.hideDiscard, t })
+  const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, submitBlockedReason: props.submitBlockedReason, hideDiscard: props.hideDiscard, t })
   const formProps = {
     ref: formRef, noValidate: true, onSubmit: save, onKeyDown: handleEnterKey,
     className: 'min-w-0 space-y-4 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24',

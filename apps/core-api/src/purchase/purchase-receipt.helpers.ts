@@ -19,7 +19,7 @@ export interface PoItemSummary {
   catalog_item_id: string;
   quantity: number | Decimal;
   quantity_received: number | Decimal;
-  unit_cost: number | Decimal;
+  unit_cost: number | Decimal | null;
   catalog_item?: { sku: string } | null;
 }
 

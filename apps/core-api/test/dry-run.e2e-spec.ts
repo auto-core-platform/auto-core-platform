@@ -182,6 +182,10 @@ describe('Dry-run support on state-changing endpoints (e2e)', () => {
       // Create a customer and vehicle to link to the workshop order
       const customer = await prismaA.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           first_name: 'Order',
           last_name: 'Customer',
           email: `order-cust-${Date.now()}@example.com`,
@@ -267,6 +271,10 @@ describe('Dry-run support on state-changing endpoints (e2e)', () => {
       // Live-create a workshop order with one task
       const cust = await prismaA.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           first_name: 'Line',
           last_name: 'Tester',
           email: `line-cust-${Date.now()}@example.com`,
@@ -576,6 +584,10 @@ describe('Dry-run support on state-changing endpoints (e2e)', () => {
       // Create customer in Tenant B
       const custB = await prismaB.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           first_name: 'TenantB',
           last_name: 'Customer',
           email: `cust-b-${Date.now()}@example.com`,

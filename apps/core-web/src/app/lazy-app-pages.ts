@@ -25,7 +25,6 @@ export const InvoiceDraftEditPage = lazyWithRetry(() => import('@/pages/sales/In
 export const loadInvoiceListPage = () => import('@/pages/sales/InvoiceListPage')
 export const InvoiceListPage = lazyWithRetry(loadInvoiceListPage)
 export const InvoiceDetailPage = lazyWithRetry(() => import('@/pages/sales/InvoiceDetailPage'))
-export const PurchaseInvoiceCreatePage = lazyWithRetry(() => import('@/pages/purchase-invoices/PurchaseInvoiceCreatePage'))
 export const loadPurchaseBillsPage = () => import('@/pages/purchase-bills/PurchaseBillsPage')
 export const PurchaseBillsPage = lazyWithRetry(loadPurchaseBillsPage)
 export const PurchaseBillDetailPage = lazyWithRetry(() => import('@/pages/purchase-bills/PurchaseBillDetailPage'))

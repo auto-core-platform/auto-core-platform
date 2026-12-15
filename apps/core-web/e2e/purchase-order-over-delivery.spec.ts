@@ -111,6 +111,9 @@ for (const viewport of [
       await ctx.dialog.getByRole("spinbutton").fill("12");
       await expect(ctx.dialog.getByText("2 Stück mehr als bestellt")).toBeVisible();
       await expect(confirm).toBeDisabled();
+      // AUT-2480: the open decision is named directly under the disabled button, not only in the hint above.
+      await expect(ctx.dialog.getByTestId("disabled-reason")).toHaveText(overDelivery.pickDecision);
+      await expect(confirm).not.toHaveAttribute("title");
 
       const accept = ctx.dialog.getByRole("radio", { name: overDelivery.accept });
       const reject = ctx.dialog.getByRole("radio", { name: overDelivery.reject });
@@ -125,6 +128,10 @@ for (const viewport of [
           await ctx.dialog.locator("table").evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth),
         ).toBeLessThanOrEqual(0);
       }
+      await testInfo.attach(`po-receive-overdelivery-undecided-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
       await testInfo.attach(`over-delivery-choice-pending-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -132,6 +139,7 @@ for (const viewport of [
 
       await accept.click();
       await expect(confirm).toBeEnabled();
+      await expect(ctx.dialog.getByTestId("disabled-reason")).toHaveCount(0);
       await confirm.click();
 
       await expect(page.getByText(detail.toast.received, { exact: true })).toBeVisible();

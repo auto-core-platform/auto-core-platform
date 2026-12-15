@@ -27,7 +27,8 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
-import { isOtherSiteProposal } from '../proposal-groups'
+import { isApprovalBlocked, isOtherSiteProposal } from '../proposal-groups'
+import { isReasonBearingStatus, isLockedOrderProposal, useReasonLocalizer } from '../proposal-reason'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
@@ -293,6 +294,25 @@ function ManualHint() {
   )
 }
 
+/** Why a pending proposal cannot be approved here: order of another site or order no longer editable. */
+function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  const hint = isLockedOrderProposal(proposal)
+    ? { id: 'locked-hint', text: t('approvals.lockedHint') }
+    : isOtherSiteProposal(proposal)
+      ? {
+          id: 'other-site-hint',
+          text: t('approvals.otherSiteHint', { site: proposal.workshop_order_summary?.site_name ?? '' }),
+        }
+      : null
+  if (!hint) return null
+  return (
+    <span className="basis-full text-xs text-muted-foreground" data-testid={`${hint.id}-${proposal.id}`}>
+      {hint.text}
+    </span>
+  )
+}
+
 function ProposalActions({
   proposal,
   isActionPending,
@@ -306,7 +326,6 @@ function ProposalActions({
 }) {
   const { t } = useTranslation('agent')
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
-  const otherSite = isOtherSiteProposal(proposal)
 
   if (proposal.status !== 'PENDING') {
     return (
@@ -327,7 +346,7 @@ function ProposalActions({
           variant="default"
           size="sm"
           onClick={() => onApprove(proposal)}
-          disabled={isActionPending || otherSite}
+          disabled={isActionPending || isApprovalBlocked(proposal)}
           className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
           data-testid={`approve-btn-${proposal.id}`}
         >
@@ -335,16 +354,7 @@ function ProposalActions({
           {isActionPending ? t('approvals.approving') : t('approvals.approve')}
         </Button>
       )}
-      {otherSite && !isHumanOnly ? (
-        <span
-          className="basis-full text-xs text-muted-foreground"
-          data-testid={`other-site-hint-${proposal.id}`}
-        >
-          {t('approvals.otherSiteHint', {
-            site: proposal.workshop_order_summary?.site_name ?? '',
-          })}
-        </span>
-      ) : null}
+      {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
       <Button
         type="button"
         variant="outline"
@@ -623,6 +633,28 @@ const cardClassName = (compact: boolean) =>
     compact ? 'space-y-2 p-3' : 'space-y-4 p-5',
   )
 
+const noticeClassName =
+  'rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive'
+
+/** Why the last bulk approval failed, or the stored reason of a failed / conflicting proposal. */
+function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; failureReason?: string }) {
+  const { t } = useTranslation('agent')
+  const localize = useReasonLocalizer()
+  if (failureReason) {
+    return (
+      <div role="alert" className={noticeClassName} data-testid={`batch-failure-${proposal.id}`}>
+        {t('approvals.batch.failed', { reason: failureReason })}
+      </div>
+    )
+  }
+  const stored = isReasonBearingStatus(proposal) ? localize(proposal.reason_code) : null
+  return stored ? (
+    <div role="note" className={noticeClassName} data-testid={`proposal-reason-${proposal.id}`}>
+      {stored}
+    </div>
+  ) : null
+}
+
 export function ProposalCard({
   proposal,
   isExpanded,
@@ -668,15 +700,7 @@ export function ProposalCard({
         />
       </div>
 
-      {failureReason ? (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          data-testid={`batch-failure-${proposal.id}`}
-        >
-          {t('approvals.batch.failed', { reason: failureReason })}
-        </div>
-      ) : null}
+      <ReasonNotices proposal={proposal} failureReason={failureReason} />
 
       {/* Human-only advisory banner */}
       {proposal.tier === 'HUMAN_ONLY' && (

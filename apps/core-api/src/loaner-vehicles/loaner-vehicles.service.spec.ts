@@ -38,6 +38,7 @@ describe('LoanerVehiclesService', () => {
     );
     expect(error.getResponse()).toMatchObject({
       code: LOANER_BOOKING_OVERLAP,
+      bookedBy: 'Pilot Customer',
       conflict: {
         customerLabel: 'Pilot Customer',
         plannedFrom: '2026-10-13T08:00:00.000Z',
@@ -82,7 +83,10 @@ describe('LoanerVehiclesService', () => {
     it('createBooking rejects a past end before touching the database', async () => {
       const svc = new LoanerVehiclesService(
         {} as never,
-        { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+        {
+          getTenantId: jest.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+        } as never,
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
         { assertWriteAccess: jest.fn() } as never,
       );
@@ -330,7 +334,10 @@ describe('LoanerVehiclesService', () => {
     };
     const returnService = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('t1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertWriteAccess: jest.fn() } as never,
     );
@@ -396,6 +403,7 @@ describe('LoanerVehiclesService', () => {
 
     const tenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
     };
     const siteContext = {
       getSiteId: jest.fn().mockResolvedValue('site-1'),
@@ -462,7 +470,10 @@ describe('LoanerVehiclesService', () => {
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -494,7 +505,10 @@ describe('LoanerVehiclesService', () => {
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -529,7 +543,10 @@ describe('LoanerVehiclesService', () => {
     };
     const svc = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -553,7 +570,10 @@ describe('LoanerVehiclesService', () => {
     };
     const notPickedUpService = new LoanerVehiclesService(
       prisma as never,
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+      } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       { assertReadAccess: jest.fn() } as never,
     );
@@ -687,6 +707,7 @@ describe('LoanerVehiclesService', () => {
       prisma as never,
       {
         getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
@@ -1301,4 +1322,58 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
     expect(data.handed_over_at).toEqual(now);
     expect(data).not.toHaveProperty('planned_from');
   });
+});
+
+describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)', () => {
+  const now = new Date('2030-01-10T08:00:00.000Z');
+
+  afterEach(() => setLoanerNowForTests(undefined));
+
+  function setup(status: string) {
+    setLoanerNowForTests(now);
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const tx = { loanerBooking: { updateMany } };
+    const prisma = {
+      loanerBooking: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'b1', status }),
+      },
+      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: jest.fn() } as never,
+    );
+    return { svc, updateMany };
+  }
+
+  it('only updates reservations whose planned start has passed', async () => {
+    const { svc, updateMany } = setup('RESERVED');
+    await expect(svc.markNoShow('b1')).rejects.toMatchObject({
+      response: { code: 'LOANER_NO_SHOW_TOO_EARLY' },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        status: 'RESERVED',
+        planned_from: { lt: now },
+        tenant_id: 't1',
+        loaner_vehicle: { site_id: 'site-1' },
+      }),
+      data: { status: 'NO_SHOW' },
+    });
+  });
+
+  it.each([
+    ['CANCELLED', 'LOANER_ALREADY_RETURNED'],
+    ['HANDED_OVER', 'LOANER_INVALID_HANDOVER_STATE'],
+  ] as const)(
+    'keeps the state error for a %s booking instead of the too-early code',
+    async (status, code) => {
+      const { svc } = setup(status);
+      await expect(svc.markNoShow('b1')).rejects.toMatchObject({
+        response: { code },
+      });
+    },
+  );
 });

@@ -33,6 +33,10 @@ type MockCustomer = {
   company_name: string | null;
   email: string | null;
   phone: string | null;
+  address_street: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+  address_country: string | null;
 };
 
 /** Minimal brand shape used inside vendor/test payloads. */
@@ -138,6 +142,11 @@ export const createMockCustomer = (overrides: Partial<MockCustomer> = {}): MockC
   company_name: null,
   email: 'john.doe@example.com',
   phone: null,
+  // AUT-2479: a mock customer has the full identity an order needs.
+  address_street: 'Hauptstraße 1',
+  address_zip: '1010',
+  address_city: 'Wien',
+  address_country: 'AT',
   ...overrides,
 });
 
@@ -518,6 +527,7 @@ type MockLaborOperation = {
   code: string;
   description: string;
   standardAw: number;
+  standardHours: number;
   hourlyRate: number;
 };
 
@@ -528,6 +538,7 @@ export const createMockLaborOperation = (
   code: 'L001',
   description: 'Standard Service',
   standardAw: 1.0,
+  standardHours: 1.0,
   hourlyRate: 100,
   ...overrides,
 });

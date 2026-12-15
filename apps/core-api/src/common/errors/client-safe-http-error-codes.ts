@@ -44,6 +44,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_IDEMPOTENCY_CONFLICT',
   'ONLINE_BOOKING_OTP_EXPIRED',
   'ONLINE_BOOKING_OTP_INVALID',
+  'ONLINE_BOOKING_OTP_RESEND_LIMIT',
+  'ONLINE_BOOKING_OTP_RESEND_THROTTLED',
   'ONLINE_BOOKING_REQUEST_GONE',
   'ONLINE_BOOKING_REQUEST_NOT_FOUND',
   'ONLINE_BOOKING_REQUEST_NOT_HELD',
@@ -98,6 +100,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
   'WORKSHOP_PICK_QUANTITY_NOT_WHOLE',
   'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
@@ -132,6 +135,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_ON_LOAN',
   'LOANER_FLEET_DELETE_BLOCKED',
   'LOANER_FLEET_NOT_BOOKABLE',
+  'LOANER_NO_SHOW_TOO_EARLY',
   'LOANER_VEHICLE_CUSTOMER_OWNED',
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
@@ -257,6 +261,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+  'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
@@ -417,6 +422,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
+  'ATTENDANCE_EVENT_ALREADY_CORRECTED',
+  'ATTENDANCE_CANCEL_BREAKS_SEQUENCE',
+  'ATTENDANCE_PARTNER_MISMATCH',
+  'ATTENDANCE_SHIFT_INVALID',
+  'ATTENDANCE_SHIFT_TOO_LONG',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
   'VEHICLE_VIN_DUPLICATE',
@@ -457,7 +467,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
+  // AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines.
+  'WORKSHOP_TASK_PARTS_INCOMPLETE',
+  'TASK_HAS_OPEN_PART_REQUEST',
+  'WORKSHOP_INVALID_CATALOG_ITEM',
+  'WORKSHOP_PART_REQUEST_NOT_OPEN',
+  'WORKSHOP_PART_NOT_STAGED',
   'WORKSHOP_SCHEDULE_DAY_CLOSED',
+  'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
   'REGISTRATION_EXTRACTION_UNAVAILABLE',
   'REGISTRATION_INTAKE_IDEMPOTENCY_KEY_INVALID',
   'REGISTRATION_INTAKE_IDEMPOTENCY_CONFLICT',
@@ -562,6 +579,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CHECK_IN_DAMAGE_TYPE_INVALID',
   'CHECK_IN_SIGNATURE_REQUIRED',
   'CHECK_IN_VEHICLE_VALUES_REQUIRED',
+  'CHECK_IN_CHECKLIST_INCOMPLETE',
   'CHECK_IN_MEDIA_UPLOADER_REQUIRED',
   'UPLOAD_ID_REUSED',
   // Vehicle listing export (AUT-569).
@@ -594,6 +612,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'AGENT_POLICY_LOOSER_THAN_PLATFORM',
   'AGENT_POLICY_UNKNOWN_ACTION_TYPE',
   'AGENT_POLICY_VERSION_CONFLICT',
+  'AGENT_PROPOSAL_ORDER_CANCELLED',
+  'AGENT_PROPOSAL_ORDER_INVOICED',
+  'AGENT_PROPOSAL_ORDER_LOCKED',
+  'AGENT_PROPOSAL_TARGET_CHANGED',
   'BRAND_ASSET_INVALID',
   'BRAND_ASSET_NOT_ATTACHABLE',
   'BRAND_ASSET_NOT_READY',
@@ -738,6 +760,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LISTING_VEHICLE_MILEAGE_REQUIRED',
   'LISTING_VEHICLE_NOT_IN_STOCK',
   'LISTING_VEHICLE_NOT_USED',
+  'ACCOUNTING_ACCOUNT_NUMBER_INVALID',
+  'REVENUE_GROUP_TAX_RATE_INVALID',
   'MARGIN_RULE_MARKUP_REQUIRED',
   'MARGIN_RULE_PRIORITY_DUPLICATE',
   'PRICE_JUMP_EXCEEDED',
@@ -1052,6 +1076,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
+  PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
 };
 
 /**
@@ -1079,6 +1104,18 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
+  // AUT-2399: the entry that does not fit the sequence (id, type, local time) and the row that replaced a corrected one.
+  ATTENDANCE_SEQUENCE_INVALID: [
+    'conflictingEventId',
+    'conflictingType',
+    'conflictingAt',
+  ],
+  ATTENDANCE_CANCEL_BREAKS_SEQUENCE: [
+    'conflictingEventId',
+    'conflictingType',
+    'conflictingAt',
+  ],
+  ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
@@ -1155,6 +1192,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'requested',
     'available',
   ],
+  // Parts pick: more than the line still has open; `open` is the most the row may take.
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'open',
+  ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
@@ -1181,10 +1225,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
+  WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
+  TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
-  // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
-  LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
+  // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
+  LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],

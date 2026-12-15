@@ -339,6 +339,12 @@ export class LaborOperationSearchItemDto {
   @ApiProperty()
   standardAw!: number;
 
+  @ApiProperty({
+    description:
+      'Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines',
+  })
+  standardHours!: number;
+
   @ApiProperty()
   hourlyRate!: number;
 
@@ -386,6 +392,7 @@ export class ResolveLaborOperationQueryDto {
 
 export class ResolvedLaborOperationResponseDto {
   @ApiProperty() standardAw!: number;
+  @ApiProperty() standardHours!: number;
   @ApiProperty() hourlyRate!: number;
   @ApiProperty({ enum: ['FITMENT', 'OPERATION'] })
   timeSource!: 'FITMENT' | 'OPERATION';

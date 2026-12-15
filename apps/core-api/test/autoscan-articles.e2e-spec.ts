@@ -147,6 +147,10 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
     const stamp = randomUUID().slice(0, 8);
     const customer = await tp().customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'Max',
         last_name: 'Mustermann',

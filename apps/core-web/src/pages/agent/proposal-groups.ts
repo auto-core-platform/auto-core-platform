@@ -1,3 +1,4 @@
+import { isLockedOrderProposal } from './proposal-reason'
 import type { AgentProposal } from '@/api/agent-proposals'
 
 const LINE_ACTIONS = new Set(['workshop_order.add_line', 'workshop_order.propose_line'])
@@ -9,9 +10,15 @@ export const isLineProposal = (proposal: AgentProposal) =>
 export const isOtherSiteProposal = (proposal: AgentProposal) =>
   proposal.workshop_order_summary?.in_active_site === false
 
+/** Approving is not possible from here: order of another site, or the order is no longer editable. */
+export const isApprovalBlocked = (proposal: AgentProposal) =>
+  isOtherSiteProposal(proposal) || isLockedOrderProposal(proposal)
+
 /** A proposal the supervisor may approve in bulk: pending, not reserved for a human, in the active site. */
 export const isBatchApprovable = (proposal: AgentProposal) =>
-  proposal.status === 'PENDING' && proposal.tier !== 'HUMAN_ONLY' && !isOtherSiteProposal(proposal)
+  proposal.status === 'PENDING' &&
+  proposal.tier !== 'HUMAN_ONLY' &&
+  !isApprovalBlocked(proposal)
 
 export interface ProposalGroup {
   /** The workshop order id. */

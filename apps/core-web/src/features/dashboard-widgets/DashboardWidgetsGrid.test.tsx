@@ -15,6 +15,9 @@ registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
+  fetchCursorPageWithCount: vi.fn(),
+  scope: { ready: true, quarantined: false, blocking: false, refreshRequired: false, digest: 'digest-a' as string | undefined },
+  retryScopeHandshake: vi.fn(),
   widgets: [] as DashboardWidget[],
   store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
   access: null as unknown as Access,
@@ -30,6 +33,18 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
     : { data: { effectiveCapabilities: mocks.capabilities }, isPending: false }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+vi.mock('@/api/cursor-list', () => ({ fetchCursorPageWithCount: mocks.fetchCursorPageWithCount }))
+vi.mock('@/auth/use-scope-context-digest', () => ({
+  useScopeContextReady: () => mocks.scope.ready,
+  useScopeContextQuarantined: () => mocks.scope.quarantined,
+  useScopeContextDigest: () => mocks.scope.digest,
+  useScopeHandshakeBlocking: () => mocks.scope.blocking,
+  useScopeExplicitRefreshRequired: () => mocks.scope.refreshRequired,
+}))
+vi.mock('@/auth/scope-context-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/scope-context-client')>()),
+  retryScopeHandshake: mocks.retryScopeHandshake,
+}))
 vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access }))
 vi.mock('./DashboardWidgetsProvider', () => ({
   useDashboardWidgets: () => ({
@@ -72,12 +87,28 @@ function renderGrid() {
   return queryClient
 }
 
+function renderGridWithRerender() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // A new element per render: the mocked scope hooks are only read again when the tree re-renders.
+  const tree = () => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const { rerender } = render(tree())
+  return { rerender: () => rerender(tree()) }
+}
+
 function requestedUrls() {
   return mocks.fetchWithAuth.mock.calls.map(([url]) => url as string)
 }
 
 beforeEach(() => {
   mocks.store = {}
+  mocks.scope = { ready: true, quarantined: false, blocking: false, refreshRequired: false, digest: 'digest-a' }
+  mocks.fetchCursorPageWithCount.mockResolvedValue({ rows: [{ id: 'i1', invoice_number: 'RE-1', status: 'ISSUED' }], count: 1 })
   mocks.access = NO_ACCESS
   mocks.addWidget.mockReset()
   mocks.sessionPending = false
@@ -90,6 +121,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   mocks.fetchWithAuth.mockReset()
+  mocks.fetchCursorPageWithCount.mockReset()
 })
 
 describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
@@ -499,7 +531,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
 
   it('WHEN the defaults were never offered (also to a user with a stored empty list) THEN they are put in once the access is known and the marker is set', () => {
     window.localStorage.removeItem(MARKER)
-    mocks.access = accessWith('workshop.order.read')
+    mocks.access = accessWith('workshop.order.read', 'workshop.order.update')
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
@@ -530,7 +562,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
   })
 
   it('WHEN the shipped "Heute geplant" default loads THEN it shows the server total as a number with a translated title', async () => {
-    const today = defaultWidgetsForAccess(accessWith('workshop.order.read')).find((entry) => entry.templateKey === 'workshopToday')
+    const today = defaultWidgetsForAccess(accessWith('workshop.order.read', 'workshop.order.update')).find((entry) => entry.templateKey === 'workshopToday')
     expect(today?.displayType).toBe('metric')
     mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
     mocks.fetchWithAuth.mockResolvedValue({
@@ -580,5 +612,70 @@ describe('DashboardWidgetsGrid list rows link to the record (AUT-1255)', () => {
 
     await waitFor(() => expect(screen.getByText('BMW')).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: /BMW/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardWidgetsGrid scoped invoice widgets (AUT-2340, ADR-0038)', () => {
+  const invoiceWidget = () => widget('inv', '/sales/invoices?filter_status=OVERDUE', { sourceKey: 'invoices' })
+
+  it('WHEN the scope handshake is not ready THEN the invoice widget sends no request, and reads once it is', async () => {
+    mocks.scope = { ready: false, quarantined: false, blocking: false, refreshRequired: false, digest: undefined }
+    mocks.widgets = [invoiceWidget()]
+    const { rerender } = renderGridWithRerender()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+    expect(screen.getByText('Widget wird geladen…')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+
+    mocks.scope = { ready: true, quarantined: false, blocking: false, refreshRequired: false, digest: 'digest-a' }
+    rerender()
+    await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(1))
+    const [listUrl, countUrl, , expectedDigest] = mocks.fetchCursorPageWithCount.mock.calls[0]
+    expect(listUrl).toContain('/api/sales/invoices?pagination=cursor')
+    expect(listUrl).toContain('status=OVERDUE')
+    expect(countUrl).toBe('/api/sales/invoices/capped-count?status=OVERDUE')
+    expect(expectedDigest).toBe('digest-a')
+  })
+
+  it('WHEN the scope is quarantined without a needed refresh THEN no read is sent and the card is loading', () => {
+    mocks.scope = { ready: true, quarantined: true, blocking: false, refreshRequired: false, digest: 'digest-a' }
+    mocks.widgets = [invoiceWidget()]
+    renderGrid()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the handshake failed THEN the card shows the load error and "Erneut versuchen" restarts the handshake, never "Keine Daten"', () => {
+    mocks.scope = { ready: false, quarantined: false, blocking: true, refreshRequired: false, digest: undefined }
+    mocks.widgets = [invoiceWidget()]
+    renderGrid()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(mocks.retryScopeHandshake).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN a quarantine needs an explicit refresh THEN no read, no stale rows and no "Keine Daten": an error with "Erneut versuchen"', async () => {
+    mocks.widgets = [{ ...invoiceWidget(), displayType: 'list' }]
+    const { rerender } = renderGridWithRerender()
+    await screen.findByText(/RE-1/)
+
+    mocks.scope = { ready: true, quarantined: true, blocking: false, refreshRequired: true, digest: 'digest-a' }
+    mocks.fetchCursorPageWithCount.mockClear()
+    rerender()
+    expect(screen.queryByText(/RE-1/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
+    expect(mocks.fetchCursorPageWithCount).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(mocks.retryScopeHandshake).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN the scope digest changes THEN the widget reads again under the new scope', async () => {
+    mocks.widgets = [invoiceWidget()]
+    const { rerender } = renderGridWithRerender()
+    await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(1))
+
+    mocks.scope = { ready: true, quarantined: false, blocking: false, refreshRequired: false, digest: 'digest-b' }
+    rerender()
+    await waitFor(() => expect(mocks.fetchCursorPageWithCount).toHaveBeenCalledTimes(2))
+    expect(mocks.fetchCursorPageWithCount.mock.calls[1][3]).toBe('digest-b')
   })
 })

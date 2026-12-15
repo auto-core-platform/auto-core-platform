@@ -10,26 +10,31 @@ import {
   useWorkshopResources,
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
+import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
-import { canSubmitPlannerSheet, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
+import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
+  isTimeLockedOrder,
+  useScheduleError,
   usePlannerScheduledOrder,
   usePlannerSheetLabels,
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
+import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
+import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
 import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Sheet,
   SheetContent,
@@ -38,7 +43,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { formatIsoDateTimeInZone, zonedWallClockToUtc } from '@/lib/format'
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
@@ -87,8 +91,9 @@ export function PlannerCreateSheet({
   const scheduledOrderId = open ? prefill?.orderId : undefined
 
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedSearch(search)
+  const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
   const [bayId, setBayId] = useState('')
   const [mechanicId, setMechanicId] = useState<string | null>(null)
@@ -105,11 +110,6 @@ export function PlannerCreateSheet({
   })
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), search ? 250 : 0)
-    return () => clearTimeout(timer)
-  }, [search])
-
-  useEffect(() => {
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill])
@@ -121,12 +121,12 @@ export function PlannerCreateSheet({
     setEndAt,
   })
 
-  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number)
+  const timeLocked = isTimeLockedOrder(scheduledOrder)
+  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, scheduledOrder?.status === 'IN_PROGRESS')
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {
     setSearch('')
-    setDebouncedSearch('')
     setSelectedVehicle(null)
     setBayId('')
     setMechanicId(null)
@@ -134,6 +134,7 @@ export function PlannerCreateSheet({
     setEndAt('')
     setReportedIssue('')
     setHeldBay(null)
+    setScheduleError(null)
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -141,7 +142,11 @@ export function PlannerCreateSheet({
     onOpenChange(nextOpen)
   }
 
-  const { schedule, isPending: isScheduling } = useScheduleExistingOrder(orderMechanicId, () => handleOpenChange(false))
+  const { schedule, isPending: isScheduling } = useScheduleExistingOrder(
+    orderMechanicId,
+    () => handleOpenChange(false),
+    setScheduleError,
+  )
 
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
 
@@ -158,15 +163,16 @@ export function PlannerCreateSheet({
     ignoreOrderId: scheduledOrderId,
   })
 
-  const canSubmit = canSubmitPlannerSheet({
+  const submitReason = plannerSubmitReason({
     orderId: scheduledOrderId,
+    vehicleSelected: Boolean(selectedVehicle),
     customerId: selectedVehicle?.customer?.id,
     bayId,
     startAt,
     endAt,
     bayCollision,
-    pending: createOrder.isPending || isScheduling,
   })
+  const submitPending = createOrder.isPending || isScheduling
 
   async function handleCreate() {
     if (scheduledOrderId) {
@@ -210,17 +216,17 @@ export function PlannerCreateSheet({
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
           </div>
-          <Button className="max-sm:hidden" onClick={handleCreate} disabled={!canSubmit}>
-            {labels.submit}
-          </Button>
+          <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="max-w-44 shrink-0 max-sm:hidden" label={labels.submit}
+            reason={submitReason} pending={submitPending} onClick={handleCreate} />
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
           {!scheduledOrderId && (
           <div className="space-y-2">
-            <Label htmlFor="planner-search">{t('planner.createSheet.searchLabel')}</Label>
+            <Label htmlFor="planner-search" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.searchLabel')}</Label>
             <Input
               id="planner-search"
+              aria-required
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('planner.createSheet.searchPlaceholder')}
@@ -260,30 +266,23 @@ export function PlannerCreateSheet({
             window={{ startAt, endAt, openings, holidays, timezone }}
             onEndChange={setEndAt}
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="planner-start">{t('planner.createSheet.start')}</Label>
-              <Input
-                id="planner-start"
-                type="datetime-local"
-                value={toLocalInputValue(startAt, timezone)}
-                onChange={(event) =>
-                  setStartAt(fromLocalInputValue(event.target.value, timezone))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="planner-end">{t('planner.createSheet.end')}</Label>
-              <Input
-                id="planner-end"
-                type="datetime-local"
-                value={toLocalInputValue(endAt, timezone)}
-                onChange={(event) =>
-                  setEndAt(fromLocalInputValue(event.target.value, timezone))
-                }
-              />
-            </div>
-          </div>
+          <PlannerTimeFields
+            timezone={timezone}
+            startAt={startAt}
+            endAt={endAt}
+            disabled={timeLocked}
+            onStartChange={setStartAt}
+            onEndChange={setEndAt}
+          />
+          <PlannerScheduleNotes
+            timeLocked={timeLocked}
+            error={scheduleError}
+            scheduledOrderId={scheduledOrderId}
+            bayId={bayId}
+            startAt={startAt}
+            endAt={endAt}
+            pending={isScheduling}
+          />
 
           {confirmation.option}
 
@@ -336,9 +335,8 @@ export function PlannerCreateSheet({
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
-          <Button className="min-h-11" onClick={handleCreate} disabled={!canSubmit}>
-            {labels.submit}
-          </Button>
+          <PlannerSubmitButton id="planner-submit-reason-mobile" wrapperClassName="flex flex-col" className="min-h-11" label={labels.submit}
+            reason={submitReason} pending={submitPending} onClick={handleCreate} />
         </SheetFooter>
       </SheetContent>
     </Sheet>
@@ -367,18 +365,12 @@ function applyPlannerPrefill(prefill: PlannerCreatePrefill, setters: PrefillSett
   setters.setReportedIssue((current) => prefill.reportedProblem ?? current)
 }
 
-function toLocalInputValue(iso: string, timeZone: string): string {
-  if (!iso) return ''
-  const formatted = formatIsoDateTimeInZone(iso, timeZone)
-  if (!formatted) return ''
-  const [datePart, timePart] = formatted.split(' ')
-  return `${datePart}T${timePart.slice(0, 5)}`
-}
-
-function fromLocalInputValue(value: string, timeZone: string): string {
-  if (!value) return ''
-  const [datePart, timePart] = value.split('T')
-  const [year, month, day] = datePart.split('-').map(Number)
-  const [hour, minute] = timePart.split(':').map(Number)
-  return zonedWallClockToUtc(timeZone, year, month, day, hour, minute).toISOString()
+/** The search text after a short pause, so typing does not query on every key; clearing applies at once. */
+function useDebouncedSearch(search: string): string {
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(search), search ? 250 : 0)
+    return () => clearTimeout(timer)
+  }, [search])
+  return debounced
 }

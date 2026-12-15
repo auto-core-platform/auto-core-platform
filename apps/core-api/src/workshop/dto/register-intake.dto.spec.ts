@@ -11,6 +11,9 @@ const base = {
   year: 2015,
   firstName: 'Erika',
   lastName: 'Neukundin',
+  addressStreet: 'Hauptstraße 1',
+  addressZip: '1010',
+  addressCity: 'Wien',
 };
 
 describe('RegisterIntakeDto optional contact fields', () => {
@@ -121,5 +124,26 @@ describe('RegisterIntakeDto required text (AUT-1946)', () => {
       customerId: 'c-1',
     })) as RegisterIntakeDto;
     expect(dto.customerId).toBe('c-1');
+  });
+});
+
+describe('RegisterIntakeDto required address (AUT-2479)', () => {
+  const fieldsOf = async (input: Record<string, unknown>) =>
+    (await validate(plainToInstance(RegisterIntakeDto, input))).map(
+      (error) => error.property,
+    );
+
+  it.each(['addressStreet', 'addressZip', 'addressCity'])(
+    'refuses a new customer without %s',
+    async (field) => {
+      expect(await fieldsOf({ ...base, [field]: '  ' })).toEqual([field]);
+    },
+  );
+
+  it('does not ask for an address when an existing customer is picked', async () => {
+    const { vin, plate, make, model, year } = base;
+    expect(
+      await fieldsOf({ vin, plate, make, model, year, customerId: 'cust-1' }),
+    ).toEqual([]);
   });
 });

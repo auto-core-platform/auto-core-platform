@@ -64,19 +64,26 @@ export function usePlannerSlotChecks({
   return { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours }
 }
 
-/** The create sheet may submit with a vehicle (or an order to schedule), a bay, a valid window and no bay collision. */
-export function canSubmitPlannerSheet(input: {
-  /** The order to schedule, or else the customer of the picked vehicle. */
+export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'window' | 'collision'
+
+/**
+ * Why the create sheet cannot submit yet (first user-fixable reason), or null when it can: it needs a vehicle with a
+ * customer (or an order to schedule), a bay, a valid window and no bay collision.
+ */
+export function plannerSubmitReason(input: {
+  /** The order to schedule, or else the vehicle picked in the search. */
   orderId?: string
+  vehicleSelected: boolean
   customerId?: string
   bayId: string
   startAt: string
   endAt: string
   bayCollision: string | null
-  pending: boolean
-}): boolean {
-  const { orderId, customerId, bayId, startAt, endAt, bayCollision, pending } = input
-  const windowValid = Boolean(startAt && endAt) && new Date(endAt) > new Date(startAt)
-  const hasTarget = Boolean(orderId ?? customerId)
-  return hasTarget && Boolean(bayId) && windowValid && !bayCollision && !pending
+}): PlannerSubmitReason | null {
+  const { orderId, vehicleSelected, customerId, bayId, startAt, endAt, bayCollision } = input
+  if (!orderId && !vehicleSelected) return 'vehicle'
+  if (!orderId && !customerId) return 'noCustomer'
+  if (!bayId) return 'bay'
+  if (!startAt || !endAt || new Date(endAt) <= new Date(startAt)) return 'window'
+  return bayCollision ? 'collision' : null
 }

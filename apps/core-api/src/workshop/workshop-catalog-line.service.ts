@@ -1,4 +1,9 @@
 import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
+import {
+  awToHours,
+  DEFAULT_AW_MINUTES,
+  resolveAwMinutes,
+} from '../labor/labor-aw-hours.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
@@ -355,30 +360,6 @@ export class WorkshopCatalogLineService {
     };
   }
 
-  /** AW minutes of the vehicle make's OEM concern; tenant default when none is set. */
-  private async resolveAwMinutes(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    vehicleId: string | null,
-    tenantDefault: number,
-  ): Promise<number> {
-    if (!vehicleId) {
-      return tenantDefault;
-    }
-    const vehicle = await tx.vehicle.findFirst({
-      where: { id: vehicleId, tenant_id: tenantId },
-      select: { make_brand_id: true },
-    });
-    if (vehicle?.make_brand_id == null) {
-      return tenantDefault;
-    }
-    const assignment = await tx.catalogOemConcernMake.findFirst({
-      where: { tenant_id: tenantId, brand_id: vehicle.make_brand_id },
-      select: { concern: { select: { aw_minutes: true } } },
-    });
-    return assignment?.concern.aw_minutes ?? tenantDefault;
-  }
-
   /** Planned hours of the hit, or its standard AW converted with the AW minutes of the vehicle make. */
   private async resolvePlannedHours(
     tx: Prisma.TransactionClient,
@@ -390,15 +371,13 @@ export class WorkshopCatalogLineService {
     if (claims.plannedHours !== null && claims.plannedHours !== undefined) {
       return new Prisma.Decimal(claims.plannedHours);
     }
-    const awMinutes = await this.resolveAwMinutes(
+    const awMinutes = await resolveAwMinutes(
       tx,
       tenantId,
       vehicleId,
       tenantDefault,
     );
-    return new Prisma.Decimal(claims.standardAw ?? 0).mul(
-      new Prisma.Decimal(awMinutes).div(60),
-    );
+    return awToHours(claims.standardAw ?? 0, awMinutes);
   }
 
   private async buildLaborLine(params: {
@@ -452,7 +431,7 @@ export class WorkshopCatalogLineService {
       tenantId,
       vehicleId,
       claims,
-      settings?.aw_minutes ?? 6,
+      settings?.aw_minutes ?? DEFAULT_AW_MINUTES,
     );
     const hourlyRate = category.default_hourly_rate;
 

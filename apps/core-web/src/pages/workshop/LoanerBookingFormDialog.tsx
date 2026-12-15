@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
-import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import { getLoanerBookingCustomerLabel, type LoanerVehicle } from '@/api/loaner-vehicles'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
+import { LoanerBookingVehicleStatus } from './LoanerBookingVehicleStatus'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
 import { LoanerOverlapAlert } from './loaner-overlap-conflict'
 import { useLoanerBookingForm, type LoanerBookingFormTarget } from './use-loaner-booking-form'
@@ -13,20 +14,32 @@ import { Textarea } from '@/components/ui/textarea'
 
 export type { LoanerBookingFormTarget }
 
+const NO_FLEET: LoanerVehicle[] = []
+
 /** The booking dialog: the same fields to create a booking and to change a reserved one. */
 export function LoanerBookingFormDialog({
   target,
+  fleet = NO_FLEET,
   onClose,
 }: {
   target: LoanerBookingFormTarget | null
+  fleet?: LoanerVehicle[]
   onClose: () => void
 }) {
-  return target ? <LoanerBookingFormContent target={target} onClose={onClose} /> : null
+  return target ? <LoanerBookingFormContent target={target} fleet={fleet} onClose={onClose} /> : null
 }
 
-function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFormTarget; onClose: () => void }) {
+function LoanerBookingFormContent({
+  target,
+  fleet,
+  onClose,
+}: {
+  target: LoanerBookingFormTarget
+  fleet: LoanerVehicle[]
+  onClose: () => void
+}) {
   const { t } = useTranslation('workshop')
-  const form = useLoanerBookingForm(target, onClose)
+  const form = useLoanerBookingForm(target, onClose, fleet)
   const { editing } = form
 
   return (
@@ -36,6 +49,14 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
           <DialogTitle>{editing ? t('loaner.editBookingTitle') : t('loaner.newBookingTitle')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
+          {form.vehicle.label ? (
+            <LoanerBookingVehicleStatus
+              label={form.vehicle.label}
+              check={form.vehicle}
+              alternatives={form.vehicle.alternatives}
+              onSwitch={form.setVehicleId}
+            />
+          ) : null}
           <div className='space-y-2'>
             <Label id='loaner-booking-customer-label'>{t('loaner.customer')}</Label>
             {editing ? (

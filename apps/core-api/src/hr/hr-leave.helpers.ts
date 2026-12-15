@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { LeaveType } from '@prisma/client';
 import type {
   EmployeeRole,
   LeaveRequest,
@@ -22,6 +23,7 @@ export interface CreateLeaveBookingInput {
   startOnStr: string;
   endOnStr: string;
   note?: string;
+  leaveType: LeaveType;
   createdByUserId?: string | null;
   status?: LeaveRequestStatus;
 }
@@ -176,21 +178,33 @@ export function assertNotBeforeHireDate(
   }
 }
 
+/** Only VACATION is deducted from the leave balance. */
+export function deductsFromBalance(leaveType: LeaveType): boolean {
+  return leaveType === LeaveType.VACATION;
+}
+
+/**
+ * Sick leave is health data: with `maskSick` (team list for everyone but
+ * OWNER/ADMIN) it shows only "ABSENT" without the note.
+ */
 export function toLeaveRequestDto(
   booking: LeaveRequest & {
     employee?: { id: string; name: string; role: EmployeeRole };
   },
+  options: { maskSick?: boolean } = {},
 ): LeaveRequestResponseDto {
+  const masked = options.maskSick === true && booking.leave_type === 'SICK';
   return {
     id: booking.id,
     employeeId: booking.employee_id,
     startOn: formatUtcDateOnly(booking.start_on),
     endOn: formatUtcDateOnly(booking.end_on),
     status: booking.status,
+    leaveType: masked ? 'ABSENT' : booking.leave_type,
     minutesCharged: booking.minutes_charged,
-    note: booking.note,
-    cancelReason: booking.cancel_reason,
-    rejectReason: booking.reject_reason,
+    note: masked ? null : booking.note,
+    cancelReason: masked ? null : booking.cancel_reason,
+    rejectReason: masked ? null : booking.reject_reason,
     createdByUserId: booking.created_by_user_id,
     ...(booking.employee && {
       employee: {

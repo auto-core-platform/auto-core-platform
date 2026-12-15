@@ -88,6 +88,15 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty()
   description!: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      "The mechanic's own request text kept after linking a catalog article.",
+  })
+  requestedText?: string | null;
+
   @ApiProperty()
   qty!: number;
 
@@ -131,6 +140,14 @@ export class WorkshopTaskLineItemResponseDto {
     nullable: true,
   })
   partExecutionStatus?: WorkshopPartLineExecutionStatus | null;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate.',
+  })
+  blocksCompletion?: boolean;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   laborOperationId?: string | null;

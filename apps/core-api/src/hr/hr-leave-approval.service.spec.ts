@@ -50,6 +50,7 @@ describe('HrLeaveService approval (AUT-1425)', () => {
     start_on: new Date('2099-12-09T00:00:00.000Z'),
     end_on: new Date('2099-12-11T00:00:00.000Z'),
     status,
+    leave_type: 'VACATION' as const,
     minutes_charged: 1440,
     note: null,
     cancel_reason: null,
@@ -135,7 +136,10 @@ describe('HrLeaveService approval (AUT-1425)', () => {
       mockPrisma.tenant.findUnique.mockResolvedValue({
         leave_requires_approval: true,
       });
-      await service.createMyLeave({ startOn: '2099-12-09', endOn: '2099-12-11' });
+      await service.createMyLeave({
+        startOn: '2099-12-09',
+        endOn: '2099-12-11',
+      });
       const overlapWhere = mockPrisma.leaveRequest.findFirst.mock.calls[0][0];
       expect(overlapWhere.where.status).toEqual({
         in: ['BOOKED', 'REQUESTED'],

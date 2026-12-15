@@ -100,6 +100,10 @@ describe('Workshop check-in (e2e)', () => {
 
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenantId,
         first_name: 'Pilot',
         last_name: 'Customer',

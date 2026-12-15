@@ -2,10 +2,13 @@ import {
   BadRequestException,
   ConflictException,
   GoneException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
+  NotificationEventType,
   Prisma,
   WorkshopBookingRequestStatus,
   type BayKind,
@@ -61,10 +64,14 @@ import {
   ONLINE_BOOKING_IDEMPOTENCY_CONFLICT_CODE,
   ONLINE_BOOKING_OTP_EXPIRED_CODE,
   ONLINE_BOOKING_OTP_INVALID_CODE,
+  ONLINE_BOOKING_OTP_RESEND_LIMIT_CODE,
+  ONLINE_BOOKING_OTP_RESEND_THROTTLED_CODE,
   ONLINE_BOOKING_REQUEST_GONE_CODE,
   ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   OTP_MAX_ATTEMPTS,
+  OTP_MAX_RESENDS,
+  OTP_RESEND_MIN_INTERVAL_MS,
   OTP_VALIDITY_MS,
   PENDING_REQUEST_TTL_MS,
 } from './online-booking.constants.js';
@@ -201,6 +208,74 @@ export class OnlineBookingRequestService {
       locale: dto.locale ?? 'de',
     });
     return { requestId };
+  }
+
+  /**
+   * AUT-2331: a new code for the same unverified request. The old code stops working, the validity restarts and
+   * exactly one new outbox row is written. At most once per minute and OTP_MAX_RESENDS times per request.
+   */
+  async resendCode(
+    slug: string,
+    requestId: string,
+    now = new Date(),
+  ): Promise<void> {
+    const site = await this.resolveSite(slug);
+    const request = await this.loadPending(site, requestId, now);
+    const sent = await this.prisma.notificationOutbox.count({
+      where: {
+        tenant_id: site.tenantId,
+        event_type: NotificationEventType.ONLINE_BOOKING_OTP,
+        source_entity_type: 'WorkshopBookingRequest',
+        source_entity_id: requestId,
+      },
+    });
+    const resends = Math.max(0, sent - 1);
+    if (resends >= OTP_MAX_RESENDS) {
+      throw new HttpException(
+        {
+          code: ONLINE_BOOKING_OTP_RESEND_LIMIT_CODE,
+          message: 'No more codes can be sent for this request.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const code = generateOtpCode();
+    const swapped = await this.prisma.workshopBookingRequest.updateMany({
+      where: {
+        id: requestId,
+        tenant_id: site.tenantId,
+        site_id: site.siteId,
+        status: WorkshopBookingRequestStatus.PENDING_VERIFICATION,
+        pending_expires_at: { gt: now },
+        otp_issued_at: {
+          lte: new Date(now.getTime() - OTP_RESEND_MIN_INTERVAL_MS),
+        },
+      },
+      data: {
+        otp_hash: hashOtpCode(requestId, code),
+        otp_issued_at: now,
+        otp_attempts: 0,
+        pending_expires_at: new Date(now.getTime() + PENDING_REQUEST_TTL_MS),
+      },
+    });
+    if (swapped.count === 0) {
+      throw new HttpException(
+        {
+          code: ONLINE_BOOKING_OTP_RESEND_THROTTLED_CODE,
+          message: 'Please wait before requesting another code.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    await this.otpDelivery.deliver({
+      tenantId: site.tenantId,
+      siteId: site.siteId,
+      requestId,
+      email: request.email,
+      code,
+      locale: request.locale,
+      sequence: resends + 1,
+    });
   }
 
   async verify(

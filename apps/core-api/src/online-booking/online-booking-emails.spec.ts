@@ -206,6 +206,27 @@ describe('online booking code email', () => {
     },
   );
 
+  it.each(['de', 'en'] as const)(
+    'names the workshop address and phone like the confirmation mail (%s)',
+    (locale) => {
+      const { text } = otp(locale);
+      expect(text).toContain('Hauptstraße 1, 1010 Wien');
+      expect(text).toContain('+43 1 234567');
+    },
+  );
+
+  it('leaves the contact lines out when the workshop has none', () => {
+    const draft = renderOnlineBookingOtpEmail({
+      recipientEmail: 'kunde@example.com',
+      locale: 'de',
+      workshop: { ...WORKSHOP, address: null, phone: null },
+      code: '042137',
+      validityMinutes: 10,
+    });
+    expect(draft.text).not.toContain('+43');
+    expect(draft.text).not.toContain('Hauptstraße');
+  });
+
   it('rejects a code that is not six digits', () => {
     expect(() => otp('de', '12 34')).toThrow('six digits');
   });

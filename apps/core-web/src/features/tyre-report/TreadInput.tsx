@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { formatNumber } from '@/lib/format'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { cn } from '@/lib/utils'
 import { lowestTread, treadWarning, type TreadWarning, type TyreMeasurementValues } from './tyre-axle-model'
 
@@ -19,9 +20,9 @@ function isEntered(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-function pairMessage(index: number, values: TyreMeasurementValues, invalid: string) {
+function pairMessage(index: number, values: TyreMeasurementValues, missing: string) {
   const wheel = values.wheels[index]
-  return isEntered(wheel?.treadInnerMm) === isEntered(wheel?.treadOuterMm) || invalid
+  return isEntered(wheel?.treadInnerMm) === isEntered(wheel?.treadOuterMm) || missing
 }
 
 function rangeMessage(value: number, t: TFunction<'workshop'>) {
@@ -30,9 +31,11 @@ function rangeMessage(value: number, t: TFunction<'workshop'>) {
 }
 
 function validateTread(point: Point, index: number, value: unknown, values: TyreMeasurementValues, t: TFunction<'workshop'>) {
-  const invalid = t('tyreReport.invalidField')
-  if (value === undefined) return point === 'treadMiddleMm' ? invalid : pairMessage(index, values, invalid)
-  return typeof value !== 'number' || Number.isNaN(value) ? invalid : rangeMessage(value, t)
+  if (value === undefined) {
+    const missing = t('tyreReport.treadRequired')
+    return point === 'treadMiddleMm' ? missing : pairMessage(index, values, missing)
+  }
+  return typeof value !== 'number' || Number.isNaN(value) ? t('tyreReport.treadNotNumber') : rangeMessage(value, t)
 }
 
 /** Typed text comes in as a string; values set by the form itself (defaults, reset, 3-point carry) are already numbers. */
@@ -63,9 +66,9 @@ function TreadPoint({ form, index, point, ariaLabel, label, enterKeyHint, descri
   const errorId = `${path}-error`
   return (
     <div className="min-w-0 space-y-1">
-      {label && <Label htmlFor={path} className="text-xs text-muted-foreground">{label}</Label>}
+      {label && <Label htmlFor={path} className={cn('text-xs text-muted-foreground', REQUIRED_LABEL_CLASS)}>{label}</Label>}
       <Input id={path} type="text" inputMode="decimal" enterKeyHint={enterKeyHint} autoComplete="off"
-        data-tread="" aria-label={ariaLabel} aria-invalid={Boolean(fieldProblem)}
+        data-tread="" aria-required="true" aria-label={ariaLabel} aria-invalid={Boolean(fieldProblem)}
         aria-describedby={[fieldProblem ? errorId : null, describedBy].filter(Boolean).join(' ') || undefined}
         className="min-h-11"
         {...form.register(path, {
@@ -111,7 +114,7 @@ export function TreadInput({ form, index, positionLabel, enterKeyHint, showHint 
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex items-start gap-1">
-        <Label htmlFor={`wheels.${index}.treadMiddleMm`} className="leading-tight">{treadLabel}</Label>
+        <Label htmlFor={`wheels.${index}.treadMiddleMm`} className={cn('leading-tight', REQUIRED_LABEL_CLASS)}>{treadLabel}</Label>
         {showHint && <InfoHint label={t('tyreReport.treadHintAria')}>{t('tyreReport.treadHint')}</InfoHint>}
       </div>
       {(expanded ? THREE : SINGLE).map((point) => (

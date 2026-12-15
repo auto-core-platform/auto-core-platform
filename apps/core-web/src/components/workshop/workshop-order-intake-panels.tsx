@@ -5,10 +5,12 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
 import { Textarea } from '@/components/ui/textarea'
+import { RequiredField } from './IntakeRequiredField'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -21,6 +23,8 @@ type IntakeExistingVehiclePanelProps = {
   vehicles: Vehicle[]
   selectedVehicle: ExistingVehicle | null
   onSelectVehicle: (vehicle: ExistingVehicle) => void
+  /** A selected vehicle without customer: the action to assign one (needs vehicle write). */
+  onAssignOwner?: () => void
 }
 
 export function IntakeExistingVehiclePanel({
@@ -31,6 +35,7 @@ export function IntakeExistingVehiclePanel({
   vehicles,
   selectedVehicle,
   onSelectVehicle,
+  onAssignOwner,
 }: IntakeExistingVehiclePanelProps) {
   return (
     <>
@@ -47,7 +52,7 @@ export function IntakeExistingVehiclePanel({
           selectedVehicleId={selectedVehicle?.id}
           onSelectVehicle={onSelectVehicle}
         />
-        <IntakeSelectedVehicle t={t} selectedVehicle={selectedVehicle} />
+        <IntakeSelectedVehicle t={t} selectedVehicle={selectedVehicle} onAssignOwner={onAssignOwner} />
       </div>
     </>
   )
@@ -93,11 +98,9 @@ function IntakeVehicleList({
               })}
             </div>
             <div className="text-xs text-muted-foreground">
-              {t('orderIntake.customerLabel', {
-                name: vehicle.customer
-                  ? `${vehicle.customer.first_name} ${vehicle.customer.last_name}`
-                  : t('orderIntake.unassigned'),
-              })}
+              {vehicle.customer
+                ? t('orderIntake.customerLabel', { name: `${vehicle.customer.first_name} ${vehicle.customer.last_name}` })
+                : t('orderIntake.noCustomer')}
             </div>
           </button>
         ))}
@@ -106,12 +109,23 @@ function IntakeVehicleList({
   )
 }
 
+function AssignOwnerButton({ show, onClick, label }: { show: boolean; onClick?: () => void; label: string }) {
+  if (!show || !onClick) return null
+  return (
+    <Button type="button" size="sm" variant="outline" className="min-h-11" data-testid="intake-assign-owner" onClick={onClick}>
+      {label}
+    </Button>
+  )
+}
+
 function IntakeSelectedVehicle({
   t,
   selectedVehicle,
+  onAssignOwner,
 }: {
   t: TFunction<'workshop'>
   selectedVehicle: ExistingVehicle | null
+  onAssignOwner?: () => void
 }) {
   if (!selectedVehicle) {
     return (
@@ -135,12 +149,11 @@ function IntakeSelectedVehicle({
       </div>
       <div className="text-sm space-y-1">
         <div>
-          {t('orderIntake.customerLabel', {
-            name: selectedVehicle.customer
-              ? `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}`
-              : t('orderIntake.noLinkedCustomer'),
-          })}
+          {selectedVehicle.customer
+            ? t('orderIntake.customerLabel', { name: `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}` })
+            : t('orderIntake.noCustomer')}
         </div>
+        <AssignOwnerButton show={!selectedVehicle.customer} onClick={onAssignOwner} label={t('intakeDashboard.assignOwner')} />
         {selectedVehicle.customer ? (
           <CustomerBlockBadge
             blockLevel={selectedVehicle.customer.block_level}
@@ -274,12 +287,16 @@ function IntakeNewCustomerFields({
   newCustomer: NewCustomerForm
   onCustomerChange: (customer: NewCustomerForm) => void
 }) {
+  const set = (patch: Partial<NewCustomerForm>) => onCustomerChange({ ...newCustomer, ...patch })
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <Input placeholder={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(event) => onCustomerChange({ ...newCustomer, firstName: event.target.value })} />
-      <Input placeholder={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(event) => onCustomerChange({ ...newCustomer, lastName: event.target.value })} />
+      <RequiredField label={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(firstName) => set({ firstName })} autoComplete="given-name" />
+      <RequiredField label={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(lastName) => set({ lastName })} autoComplete="family-name" />
       <Input placeholder={t('orderIntake.email')} type="email" value={newCustomer.email} onChange={(event) => onCustomerChange({ ...newCustomer, email: event.target.value })} />
       <Input placeholder={t('orderIntake.phone')} type="tel" autoComplete="tel" value={newCustomer.phone} onChange={(event) => onCustomerChange({ ...newCustomer, phone: event.target.value })} />
+      <RequiredField className="md:col-span-2" label={t('orderIntake.street')} value={newCustomer.addressStreet} onChange={(addressStreet) => set({ addressStreet })} autoComplete="street-address" />
+      <RequiredField label={t('orderIntake.zip')} value={newCustomer.addressZip} onChange={(addressZip) => set({ addressZip })} autoComplete="postal-code" />
+      <RequiredField label={t('orderIntake.city')} value={newCustomer.addressCity} onChange={(addressCity) => set({ addressCity })} autoComplete="address-level2" />
     </div>
   )
 }
@@ -306,14 +323,15 @@ export function IntakeOrderFields({
   /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
   showIntakeValues?: boolean
 }) {
+  const showRequired = showIntakeValues
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {odometerField}
         <div className="space-y-1.5">
-          <Label htmlFor="order-intake-fuel">{t('orderIntake.fuelPlaceholder')}</Label>
-          <Input id="order-intake-fuel" placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
+          <Label htmlFor="order-intake-fuel" className={showRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
+          <Input id="order-intake-fuel" aria-required={showRequired} placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
         </div>
       </div> : null}
       <Textarea

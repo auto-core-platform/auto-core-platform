@@ -100,11 +100,48 @@ describe('PartsShortageQueue', () => {
     expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
   })
 
-  it('cannot select a line without a catalog item and says why', () => {
+  it('says "Lieferant wählen" under the disabled order button, and drops the line once a vendor is chosen', async () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    const order = screen.getByRole('button', { name: text.order })
+    expect(order).toBeDisabled()
+    expect(order).not.toHaveAttribute('title')
+    const reason = screen.getByTestId('disabled-reason')
+    expect(reason).toHaveTextContent(text.reason.vendor)
+    expect(order).toHaveAttribute('aria-describedby', reason.id)
+    expect(reason.textContent?.length).toBeLessThanOrEqual(60)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+  })
+
+  it('names the unit cost as reason when the cost is invalid', async () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.cost)
+  })
+
+  it('cannot select a line without a catalog item and offers to assign one instead of repeating a note', () => {
     setShortages({ data: [freeText] })
     renderPage()
     expect(screen.getByRole('checkbox')).toBeDisabled()
-    expect(screen.getByText(text.noCatalogItem)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.assign })).toBeInTheDocument()
+  })
+
+  it('names the reason directly under a disabled order button (AUT-2309)', async () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.vendor)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.cost)
   })
 
   it('does not claim a missing vendor while the vendors are still loading', () => {

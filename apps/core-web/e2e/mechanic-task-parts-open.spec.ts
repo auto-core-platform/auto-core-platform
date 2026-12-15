@@ -85,6 +85,7 @@ const completeButton = (page: Page) => page.getByRole('button', { name: taskDeta
 for (const viewport of [
   { name: '375', width: 375, height: 812 },
   { name: '1024', width: 1024, height: 768 },
+  { name: '1280', width: 1280, height: 900 },
 ]) {
   test.describe(`Mechanic task with open parts (AUT-1479, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
@@ -96,7 +97,10 @@ for (const viewport of [
 
       await expect(page.getByText('Oil Filter – Continental')).toBeVisible()
       await expect(completeButton(page)).toBeDisabled()
-      await expect(completeButton(page)).toHaveAttribute('title', taskDetailText.header.completeBlocked)
+      await expect(completeButton(page)).not.toHaveAttribute('title')
+      // Visible without hover, so it also reads on a touch viewport.
+      await expect(page.getByTestId('disabled-reason')).toHaveText(taskDetailText.header.completeBlocked)
+      await expect(completeButton(page)).toHaveAccessibleDescription(taskDetailText.header.completeBlocked)
       await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
       await expect(page.getByRole('button', { name: taskDetailText.parts.blockedHintLabel })).toBeVisible()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -115,6 +119,7 @@ for (const viewport of [
 
       await expect(page.getByText('Engine oil 5W-30')).toBeVisible()
       await expect(completeButton(page)).toBeEnabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
       await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
       expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-issued-enabled-de-${viewport.name}`, {
@@ -319,7 +324,7 @@ test.describe('Mechanic queue card names the staging tote (AUT-2054)', () => {
               sequence: 1,
               scheduledDate: null,
               hasOpenLaborEntry: false,
-              partLines: [{ id: stagedLine.id, description: stagedLine.description, qty: 2, partExecutionStatus: 'STAGED' }],
+              partLines: [{ id: stagedLine.id, description: stagedLine.description, qty: 2, partExecutionStatus: 'STAGED', blocksCompletion: true }],
               updatedAt: '2026-08-27T10:00:00.000Z',
             },
           ],
@@ -334,5 +339,48 @@ test.describe('Mechanic queue card names the staging tote (AUT-2054)', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
+  })
+})
+
+/**
+ * AUT-2506: the assigned mechanic withdraws an open free-text part request, which unlocks Abschließen.
+ */
+const requestedLine = {
+  id: 'line-4',
+  type: 'PART',
+  description: 'Wischerblatt hinten',
+  qty: 1,
+  partExecutionStatus: 'REQUESTED',
+  blocksCompletion: true,
+}
+const cancelledLine = { ...requestedLine, partExecutionStatus: 'CANCELLED', blocksCompletion: false }
+
+test.describe('Mechanic cancels an open part request (AUT-2506)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN "Anforderung stornieren" is tapped THEN the line is cancelled and Abschließen is possible', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    let cancelled = false
+    await mockApis(page, () => (cancelled ? detail([cancelledLine], false) : detail([requestedLine], true)))
+    let cancelCalls = 0
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts/${requestedLine.id}/cancel`), (route) => {
+      cancelCalls += 1
+      cancelled = true
+      return route.fulfill(json(detail([cancelledLine], false)))
+    })
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    await expect(completeButton(page)).toBeDisabled()
+    const cancelButton = page.getByRole('button', { name: /^Anforderung stornieren:/ })
+    expect((await cancelButton.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await testInfo.attach('mechanic-request-open-cancel-button-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    await cancelButton.click()
+
+    await expect(completeButton(page)).toBeEnabled()
+    await expect(page.getByRole('button', { name: /^Anforderung stornieren:/ })).toHaveCount(0)
+    expect(cancelCalls).toBe(1)
+    expect(problems, 'console, page and request errors').toEqual([])
+    await testInfo.attach('mechanic-request-cancelled-enabled-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

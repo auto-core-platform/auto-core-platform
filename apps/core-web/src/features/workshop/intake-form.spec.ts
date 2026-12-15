@@ -4,9 +4,11 @@ import {
   buildRegisterPayload,
   buildIntakeValuesPayload,
   canSubmitOrder,
+  missingNewCustomerFields,
   conflictFromError,
   emptyCustomerForm,
   emptyVehicleForm,
+  intakeSubmitReason,
   visibleConflict,
 } from './intake-form'
 import type { ExistingOrderConflict } from './intake-form'
@@ -58,6 +60,34 @@ describe('intake form helpers', () => {
     expect(visibleConflict(registered, { tab: 'new-vehicle', formSignature: 'form-b' })).toBeNull()
   })
 
+  it('names the first thing still missing, in the order the user fixes it', () => {
+    const base = {
+      tab: 'new-vehicle' as const,
+      newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf', year: '2018' },
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'new' as const,
+      odometer: '',
+      fuelLevel: '',
+    }
+    expect(intakeSubmitReason({ ...base, tab: 'registration-document' })).toBe('registration')
+    expect(intakeSubmitReason({ ...base, newVehicle: emptyVehicleForm() })).toBe('vehicleData')
+    expect(intakeSubmitReason(base)).toBe('names')
+    const onlyFirst = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot' } }
+    expect(intakeSubmitReason(onlyFirst)).toBe('names')
+    const nameOnly = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot', lastName: 'Customer' } }
+    expect(intakeSubmitReason(nameOnly)).toBe('address')
+    const named = { ...nameOnly, newCustomer: { ...nameOnly.newCustomer, addressStreet: 'Hauptstraße 1', addressZip: '1010', addressCity: 'Wien' } }
+    expect(intakeSubmitReason(named)).toBe('odometer')
+    expect(intakeSubmitReason({ ...named, odometer: '12000' })).toBe('fuel')
+    expect(intakeSubmitReason({ ...named, odometer: '12000', fuelLevel: '50' })).toBeNull()
+    expect(intakeSubmitReason({ ...named, pickerlMode: true })).toBeNull()
+    expect(intakeSubmitReason({ ...base, customerMode: 'existing' })).toBe('customer')
+    expect(intakeSubmitReason({ ...base, tab: 'existing' })).toBe('vehicle')
+    // A picked vehicle without a customer is a different fix than "pick a vehicle": the customer is missing.
+    expect(intakeSubmitReason({ ...base, tab: 'existing', selectedVehicleId: 'veh-1' })).toBe('noCustomer')
+    expect(intakeSubmitReason({ ...base, tab: 'existing', selectedVehicleId: 'veh-1', selectedVehicleCustomerId: 'c-1', odometer: '1', fuelLevel: '50' })).toBeNull()
+  })
+
   it('needs a customer and a valid vehicle before a new-vehicle order can be submitted', () => {
     const base = {
       tab: 'new-vehicle' as const,
@@ -78,13 +108,57 @@ describe('intake form helpers', () => {
     expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '2099' }, selectedCustomerId: 'c-1' })).toBe(false)
   })
 
+  it.each([
+    ['street', { addressStreet: '' }, ['addressStreet']],
+    ['zip', { addressZip: ' ' }, ['addressZip']],
+    ['city', { addressCity: '' }, ['addressCity']],
+    ['first name', { firstName: '' }, ['firstName']],
+    ['last name', { lastName: '' }, ['lastName']],
+  ])('blocks a new quick-intake customer without %s (AUT-2479)', (_label, blank, missing) => {
+    const complete = { ...emptyCustomerForm(), firstName: 'Max', lastName: 'M', addressStreet: 'Hauptstraße 1', addressZip: '1010', addressCity: 'Wien' }
+    const base = {
+      tab: 'new-vehicle' as const,
+      newVehicle: { ...emptyVehicleForm(), plate: 'W-1', make: 'VW', model: 'Golf', year: '2018' },
+      customerMode: 'new' as const,
+      odometer: '12000',
+      fuelLevel: '50',
+    }
+    expect(canSubmitOrder({ ...base, newCustomer: complete })).toBe(true)
+    expect(canSubmitOrder({ ...base, newCustomer: { ...complete, ...blank } })).toBe(false)
+    expect(missingNewCustomerFields({ ...complete, ...blank })).toEqual(missing)
+  })
+
+  it('blocks an existing customer that still lacks names or address until it is completed (AUT-2479)', () => {
+    const base = {
+      tab: 'existing' as const,
+      newVehicle: emptyVehicleForm(),
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '12000',
+      fuelLevel: '50',
+      selectedVehicleId: 'veh-1',
+      selectedVehicleCustomerId: 'c-1',
+    }
+    expect(canSubmitOrder({ ...base, customerIncomplete: true })).toBe(false)
+    expect(canSubmitOrder({ ...base, customerIncomplete: false })).toBe(true)
+  })
+
   it('builds the registration payload from the form', () => {
     const payload = buildRegisterPayload(
       { vin: ' VIN ', plate: ' P ', make: 'VW', model: 'Golf', year: '2019' },
-      { firstName: 'Max', lastName: 'M', email: ' ', phone: '' },
+      { firstName: 'Max', lastName: 'M', email: ' ', phone: '', addressStreet: ' Hauptstraße 1 ', addressZip: '1010', addressCity: 'Wien' },
       'new',
     )
-    expect(payload).toMatchObject({ vin: 'VIN', plate: 'P', year: 2019, firstName: 'Max', lastName: 'M' })
+    expect(payload).toMatchObject({
+      vin: 'VIN',
+      plate: 'P',
+      year: 2019,
+      firstName: 'Max',
+      lastName: 'M',
+      addressStreet: 'Hauptstraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
+    })
     expect(payload.email).toBeUndefined()
     expect(payload.phone).toBeUndefined()
   })
@@ -117,6 +191,7 @@ describe('intake form helpers', () => {
   it('lets a §57a create submit without km and fuel', () => {
     const input = {
       tab: 'existing' as const,
+      selectedVehicleId: 'veh-1',
       selectedVehicleCustomerId: 'c-1',
       newVehicle: emptyVehicleForm(),
       newCustomer: emptyCustomerForm(),

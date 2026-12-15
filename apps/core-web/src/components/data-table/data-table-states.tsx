@@ -180,6 +180,8 @@ type SubmitButtonPendingProps = {
   disabled?: boolean
   onClick?: () => void
   className?: string
+  /** Id of the visible `DisabledReason` line under the button. */
+  describedBy?: string
 }
 
 /** Keeps the label visible, blocks duplicate submit, leaves the rest of the page usable. */
@@ -190,9 +192,10 @@ export function SubmitButtonPending({
   disabled,
   onClick,
   className,
+  describedBy,
 }: SubmitButtonPendingProps) {
   return (
-    <Button type={type} disabled={disabled || pending} aria-busy={pending} onClick={onClick} className={className}>
+    <Button type={type} disabled={disabled || pending} aria-busy={pending} aria-describedby={describedBy} onClick={onClick} className={className}>
       {pending ? (
         <Loader2Icon
           aria-hidden="true"

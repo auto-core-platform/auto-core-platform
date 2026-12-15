@@ -105,6 +105,10 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
   const { t } = useTranslation('workshop')
   const { document: doc, seller, customer, vehicle, order, lines, totals, tyre_report } = view
   const showGross = doc.price_display === 'GROSS'
+  const lineQuantity = (line: { type: string; quantity: string }) =>
+    line.type === 'LABOR'
+      ? `${formatQuantity(line.quantity)} ${t('publicEstimateApproval.hoursUnit')}`
+      : formatQuantity(line.quantity)
   const customerName = customer.company_name || `${customer.first_name} ${customer.last_name}`.trim()
   const vehicleLine = [
     `${vehicle.make} ${vehicle.model}`.trim(),
@@ -159,8 +163,8 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
               <p className='break-words font-medium'>{line.description}</p>
               <p className='text-xs text-slate-500'>
                 {showGross
-                  ? formatQuantity(line.quantity)
-                  : `${formatQuantity(line.quantity)} × ${formatMoney(line.unit_price)} ${t('publicEstimateApproval.net')}`}
+                  ? lineQuantity(line)
+                  : `${lineQuantity(line)} × ${formatMoney(line.unit_price)} ${t('publicEstimateApproval.net')}`}
               </p>
             </div>
             <span className='shrink-0 tabular-nums'>{formatMoney(showGross ? line.gross : line.net)}</span>
@@ -177,6 +181,12 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
           <dt>{t('publicEstimateApproval.tax')}</dt>
           <dd className='tabular-nums'>{formatMoney(totals.total_tax)}</dd>
         </div>
+        {totals.rounding_amount && (
+          <div className='flex justify-between gap-3'>
+            <dt>{t('publicEstimateApproval.rounding')}</dt>
+            <dd className='tabular-nums'>{formatMoney(totals.rounding_amount)}</dd>
+          </div>
+        )}
         <div className='flex justify-between gap-3 text-base font-semibold'>
           <dt>{t('publicEstimateApproval.totalGross')}</dt>
           <dd className='tabular-nums'>{formatMoney(totals.total_gross)}</dd>

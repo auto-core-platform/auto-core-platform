@@ -58,6 +58,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.employeeClock': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.punchEmployee': op('hr.attendance.punch', ADMINS, 'tenant'),
+  'HrController.createShift': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.cancelAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.correctAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.getMyLeave': op('hr.self.leave.read', EVERY_ROLE, 'self', [

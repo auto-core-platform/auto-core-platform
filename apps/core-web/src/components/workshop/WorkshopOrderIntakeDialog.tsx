@@ -7,12 +7,10 @@ import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogFooter,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -37,7 +35,8 @@ import type {
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PageLoader } from '@/components/ui/PageLoader'
-import { SubmitButtonPending } from '@/components/data-table/data-table-states'
+import { IntakeDialogFooter } from './IntakeDialogFooter'
+import { intakeSubmitReasonText } from './intake-reason-text'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
 import {
@@ -46,6 +45,9 @@ import {
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { useIntakeOwnerAssign } from './use-intake-owner-assign'
+import { IntakeCustomerCompletion } from './IntakeCustomerCompletion'
+import { useIntakeCustomerIdentity } from './use-intake-customer-identity'
 import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
@@ -131,6 +133,7 @@ export function WorkshopOrderIntakeDialog({
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const loaner = useIntakeLoaner()
+  const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
   // The callback number is prefilled from the customer the order will belong to (AUT-1962).
   const commitmentCustomerId = pickerlMode
     ? ''
@@ -145,6 +148,12 @@ export function WorkshopOrderIntakeDialog({
     customerMode,
     vehicleCustomer: selectedVehicle?.customer,
     selectedCustomer,
+  })
+  const identity = useIntakeCustomerIdentity({
+    activeTab,
+    customerMode,
+    activeCustomer: blockOverride.activeCustomer,
+    newCustomer,
   })
   // Counts attempts and resets, so a request that finishes after the dialog was reset cannot store its conflict.
   const attemptRef = useRef(0)
@@ -207,6 +216,7 @@ export function WorkshopOrderIntakeDialog({
     setNotes('')
     setInternalNote('')
     blockOverride.reset()
+    identity.reset()
     noticeTasks.reset()
     loaner.setRequested(false)
     commitments.reset()
@@ -334,8 +344,9 @@ export function WorkshopOrderIntakeDialog({
     selectedVehicleId: selectedVehicle?.id,
     formSignature,
   })
-  const canSubmit = canSubmitOrder({
+  const submitInput = {
     tab: activeTab,
+    selectedVehicleId: selectedVehicle?.id,
     selectedVehicleCustomerId: selectedVehicle?.customer?.id,
     newVehicle,
     newCustomer,
@@ -344,9 +355,13 @@ export function WorkshopOrderIntakeDialog({
     odometer,
     fuelLevel,
     pickerlMode,
-  })
+    customerIncomplete: identity.incomplete,
+  }
+  const canSubmit = canSubmitOrder(submitInput)
   const pending = createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending
   const submitDisabled = !canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'
+  // A blocked customer without owner rights is not user-fixable here (needs the owner), so no reason line.
+  const submitReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner, identity.blockedReason)
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
@@ -388,6 +403,7 @@ export function WorkshopOrderIntakeDialog({
                 vehicles={vehicles}
                 selectedVehicle={selectedVehicle}
                 onSelectVehicle={setSelectedVehicle}
+                onAssignOwner={ownerAssign.onAssignOwner}
               />
             </TabsContent>
 
@@ -423,6 +439,8 @@ export function WorkshopOrderIntakeDialog({
               />
             </TabsContent>
           </Tabs>
+
+          <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
 
           <IntakeOrderFields
             t={t}
@@ -477,31 +495,20 @@ export function WorkshopOrderIntakeDialog({
           {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
         </DialogBody>
 
-        <DialogFooter className="shrink-0 max-sm:gap-2">
-          <Button type="button" variant="outline" onClick={() => handleDialogOpenChange(false)}>
-            {t('orderIntake.cancel')}
-          </Button>
-          {offerCheckIn ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitDisabled || pending}
-              onClick={() => handleCreateOrder(undefined, false, true)}
-            >
-              {t('orderIntake.checkInLater')}
-            </Button>
-          ) : null}
-          <SubmitButtonPending
-            type="button"
-            pending={pending}
-            label={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
-            disabled={submitDisabled}
-            onClick={() => handleCreateOrder(undefined, false, false)}
-          />
-        </DialogFooter>
+        <IntakeDialogFooter
+          offerCheckIn={offerCheckIn}
+          pending={pending}
+          submitDisabled={submitDisabled}
+          submitReason={submitReason}
+          submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
+          onCancel={() => handleDialogOpenChange(false)}
+          onCreate={() => handleCreateOrder(undefined, false, false)}
+          onCheckInLater={() => handleCreateOrder(undefined, false, true)}
+        />
           </>
         )}
       </DialogContent>
+      {ownerAssign.assignDialog}
     </Dialog>
   )
 }

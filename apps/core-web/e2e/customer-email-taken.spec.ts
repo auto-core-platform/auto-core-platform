@@ -4,6 +4,13 @@ import { createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
 
+async function fillRequiredAddress(page: Page) {
+  await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
+  await page.getByLabel(DE_CUSTOMERS.dialog.zip, { exact: true }).fill('1010');
+  await page.getByLabel(DE_CUSTOMERS.dialog.city, { exact: true }).fill('Wien');
+}
+
+
 /** AUT-1238: a create refused because the email is taken names the existing customer and keeps the entries. */
 
 const EMAIL = 'petra.pendler@example.at';
@@ -66,9 +73,10 @@ async function submitPetra(page: Page) {
   await corePage.createButton.first().click();
   await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
   await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
+  await fillRequiredAddress(page);
   await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
   await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-  await page.getByLabel(DE_CUSTOMERS.dialog.street).fill('Hauptstraße 1');
+  await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
   await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
 }
 
@@ -104,7 +112,7 @@ for (const viewport of [
         await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
         await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
         await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-        const street = page.getByLabel(DE_CUSTOMERS.dialog.street);
+        const street = page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true });
         if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
         await expect(street).toHaveValue('Hauptstraße 1');
         // The screenshot has to show the street value that survived Edit, so bring it into view first.
@@ -128,6 +136,7 @@ for (const viewport of [
       await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
       await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
+      await fillRequiredAddress(page);
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).press('Enter');
 
       const dialog = page.getByRole('dialog');
@@ -157,6 +166,7 @@ for (const viewport of [
       await page.getByRole('combobox', { name: DE_CUSTOMERS.dialog.type }).click();
       await page.getByRole('option', { name: DE_CUSTOMERS.dialog.company }).click();
       await page.getByLabel(DE_CUSTOMERS.dialog.companyName).fill('Firma');
+      await fillRequiredAddress(page);
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
       await page.getByLabel(DE_CUSTOMERS.dialog.vatId).fill('123');
       await page.getByLabel(DE_CUSTOMERS.dialog.companyName).press('Enter');

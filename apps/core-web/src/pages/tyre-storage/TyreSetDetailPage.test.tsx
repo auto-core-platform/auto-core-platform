@@ -126,6 +126,19 @@ describe('TyreSetDetailPage', () => {
     expect(document.querySelector('a[href^="tel:"]')).toBeNull()
   })
 
+  it('WHEN the API omits the customer fields (TECH) THEN no customer link, no stray separator, number and plate stay (AUT-2493)', async () => {
+    state.role = 'TECH'
+    Object.assign(state.tyreSet, { customerId: undefined, customerName: undefined, customerPhone: undefined, customerEmail: undefined, vehiclePlate: 'G-482UA' })
+    renderPage()
+    const records = await screen.findByTestId('tyre-set-linked-records')
+    expect(within(records).getByRole('link', { name: 'G-482UA' })).toHaveAttribute('href', '/vehicles/vehicle-1')
+    expect(within(records).queryByRole('link', { name: /customers/ })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href^="/customers/"]')).toBeNull()
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+    expect(records.firstElementChild?.getAttribute('aria-hidden')).not.toBe('true')
+    expect(screen.getAllByText(/TS-000042/).length).toBeGreaterThan(0)
+  })
+
   it('shows the counter photo of a wheel stored at Einlagern in the report (AUT-2102)', async () => {
     state.tyreSet.latestMeasurement = { ...measurement, wheels: [{ ...measurement.wheels[0], mediaId: 'photo-1' }, ...measurement.wheels.slice(1)] }
     state.photos = [{ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' }]

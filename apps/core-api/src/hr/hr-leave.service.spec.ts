@@ -136,6 +136,7 @@ describe('HrLeaveService', () => {
         start_on: new Date(`${startOn}T00:00:00.000Z`),
         end_on: new Date(`${endOn}T00:00:00.000Z`),
         status: LeaveRequestStatus.BOOKED,
+        leave_type: 'VACATION',
         minutes_charged: minutes,
         note: null,
         created_by_user_id: null,
@@ -187,12 +188,14 @@ describe('HrLeaveService', () => {
           tenant_id: 'tenant-1',
           start_on: new Date('2026-12-28T00:00:00.000Z'),
           end_on: new Date('2026-12-31T00:00:00.000Z'),
+          leave_type: 'VACATION',
           minutes_charged: 1920,
         });
         expect(data[1]).toMatchObject({
           tenant_id: 'tenant-1',
           start_on: new Date('2027-01-01T00:00:00.000Z'),
           end_on: new Date('2027-01-08T00:00:00.000Z'),
+          leave_type: 'VACATION',
           minutes_charged: 2400,
         });
         expect(
@@ -376,6 +379,7 @@ describe('HrLeaveService', () => {
         start_on: new Date('2026-09-01T00:00:00.000Z'),
         end_on: new Date('2026-09-05T00:00:00.000Z'),
         status: LeaveRequestStatus.BOOKED,
+        leave_type: 'VACATION',
         minutes_charged: 2850,
         note: 'Holiday',
         created_by_user_id: 'user-pg-1',
@@ -391,6 +395,156 @@ describe('HrLeaveService', () => {
       expect(result.id).toBe('leave-1');
       expect(result.minutesCharged).toBe(2850);
       expect(result.status).toBe('BOOKED');
+    });
+
+    describe('leave type (AUT-1433)', () => {
+      const employee = {
+        id: 'emp-1',
+        annual_leave_minutes: 1000,
+        hired_on: null,
+      };
+
+      afterEach(() => {
+        mockPrisma.leaveRequest.create.mockReset();
+        mockPrisma.leaveRequest.findFirst.mockReset();
+        mockPrisma.employee.findFirst.mockReset();
+        mockPrisma.employeeLeaveBalance.upsert.mockReset();
+        mockPrisma.leaveRequest.aggregate.mockReset();
+      });
+
+      beforeEach(() => {
+        mockPrisma.employee.findFirst.mockResolvedValue(employee);
+        mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue(null);
+        mockPrisma.user.findFirst.mockResolvedValue({ id: 'user-pg-1' });
+        mockPrisma.leaveRequest.create.mockImplementation(
+          ({ data }: { data: Record<string, unknown> }) =>
+            Promise.resolve({
+              id: 'leave-1',
+              ...data,
+              start_on: new Date('2026-09-01T00:00:00.000Z'),
+              end_on: new Date('2026-09-05T00:00:00.000Z'),
+              cancel_reason: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            }),
+        );
+      });
+
+      it('books SICK without touching the balance, even when it is insufficient', async () => {
+        const result = await service.createEmployeeLeave({
+          employeeId: 'emp-1',
+          startOn: '2026-09-01',
+          endOn: '2026-09-05',
+          leaveType: 'SICK',
+        });
+        expect(result.leaveType).toBe('SICK');
+        expect(result.minutesCharged).toBe(2850);
+        expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+        expect(mockPrisma.leaveRequest.aggregate).not.toHaveBeenCalled();
+        expect(mockPrisma.leaveRequest.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ leave_type: 'SICK' }),
+          }),
+        );
+      });
+
+      it('defaults to VACATION and still enforces the balance', async () => {
+        mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
+          allowance_minutes: 1000,
+          carryover_minutes: 0,
+        });
+        mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+          _sum: { minutes_charged: 0 },
+        });
+        await expect(
+          service.createEmployeeLeave({
+            employeeId: 'emp-1',
+            startOn: '2026-09-01',
+            endOn: '2026-09-05',
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'LEAVE_INSUFFICIENT_BALANCE' },
+        });
+        expect(mockPrisma.leaveRequest.aggregate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              tenant_id: 'tenant-1',
+              leave_type: 'VACATION',
+            }),
+          }),
+        );
+        expect(mockPrisma.leaveRequest.create).not.toHaveBeenCalled();
+      });
+
+      it('self-booking is always VACATION', async () => {
+        mockIdentityService.resolveMe.mockResolvedValue(employee);
+        mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
+          allowance_minutes: 12875,
+          carryover_minutes: 0,
+        });
+        mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+          _sum: { minutes_charged: 0 },
+        });
+        const result = await service.createMyLeave({
+          startOn: '2026-09-01',
+          endOn: '2026-09-05',
+        });
+        expect(result.leaveType).toBe('VACATION');
+      });
+    });
+
+    describe('team list masking (AUT-1433)', () => {
+      const rows = [
+        {
+          id: 'l1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-09-01T00:00:00.000Z'),
+          end_on: new Date('2026-09-02T00:00:00.000Z'),
+          status: 'BOOKED',
+          leave_type: 'SICK',
+          minutes_charged: 960,
+          note: 'Grippe',
+          cancel_reason: null,
+          created_by_user_id: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
+
+      afterEach(() => {
+        mockPrisma.leaveRequest.findMany.mockReset();
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'fb-user-1',
+          email: 'test@example.com',
+          role: 'ADMIN',
+        });
+      });
+
+      it('shows SICK details to ADMIN and scopes the query to the tenant', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'ADMIN',
+        });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue(rows);
+        const [row] = await service.listTeamLeave({});
+        expect(row.leaveType).toBe('SICK');
+        expect(row.note).toBe('Grippe');
+        expect(mockPrisma.leaveRequest.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+      });
+
+      it('shows SICK only as ABSENT to other roles', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'SALES',
+        });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue(rows);
+        const [row] = await service.listTeamLeave({});
+        expect(row.leaveType).toBe('ABSENT');
+        expect(row.note).toBeNull();
+      });
     });
 
     it('locks the employee and runs all checks and the write on the same transaction client', async () => {
@@ -433,6 +587,7 @@ describe('HrLeaveService', () => {
               start_on: new Date('2026-09-01T00:00:00.000Z'),
               end_on: new Date('2026-09-05T00:00:00.000Z'),
               status: LeaveRequestStatus.BOOKED,
+              leave_type: 'VACATION',
               minutes_charged: 2850,
               note: null,
               created_by_user_id: null,
@@ -708,6 +863,7 @@ describe('HrLeaveService', () => {
           start_on: new Date('2026-06-01T00:00:00.000Z'),
           end_on: new Date('2026-06-05T00:00:00.000Z'),
           status: LeaveRequestStatus.BOOKED,
+          leave_type: 'VACATION',
           minutes_charged: 2850,
           note: null,
           created_by_user_id: null,
@@ -734,6 +890,44 @@ describe('HrLeaveService', () => {
           },
         }),
       );
+    });
+    it('AUT-1433: remaining leave ignores SICK and SPECIAL rows', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12875,
+        hired_on: null,
+      });
+      mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
+        allowance_minutes: 12875,
+        carryover_minutes: 0,
+      });
+      const row = (id: string, leave_type: string, minutes_charged: number) => ({
+        id,
+        employee_id: 'emp-1',
+        start_on: new Date('2026-06-01T00:00:00.000Z'),
+        end_on: new Date('2026-06-05T00:00:00.000Z'),
+        status: LeaveRequestStatus.BOOKED,
+        leave_type,
+        minutes_charged,
+        note: null,
+        created_by_user_id: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      mockPrisma.leaveRequest.findMany.mockResolvedValue([
+        row('l1', 'VACATION', 1000),
+        row('l2', 'SICK', 2000),
+        row('l3', 'SPECIAL', 3000),
+      ]);
+
+      const result = await service.getMyLeave(2026);
+
+      expect(result.remainingMinutes).toBe(11875);
+      expect(result.bookings.map((b) => b.leaveType)).toEqual([
+        'VACATION',
+        'SICK',
+        'SPECIAL',
+      ]);
     });
   });
 
@@ -785,6 +979,7 @@ describe('HrLeaveService', () => {
         start_on: new Date('2026-12-01T00:00:00.000Z'),
         end_on: new Date('2026-12-05T00:00:00.000Z'),
         status: LeaveRequestStatus.CANCELLED,
+        leave_type: 'VACATION',
         minutes_charged: 2850,
         note: null,
         created_by_user_id: null,
@@ -814,6 +1009,7 @@ describe('HrLeaveService', () => {
         start_on: new Date('2026-12-01T00:00:00.000Z'),
         end_on: new Date('2026-12-05T00:00:00.000Z'),
         status: LeaveRequestStatus.CANCELLED,
+        leave_type: 'VACATION',
         minutes_charged: 2400,
         note: null,
         cancel_reason: expected,
@@ -825,11 +1021,16 @@ describe('HrLeaveService', () => {
       const result = await service.cancelLeave('leave-1', dto);
 
       expect(mockPrisma.leaveRequest.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ tenant_id: expect.any(String) }) }),
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: expect.any(String) }),
+        }),
       );
       expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: { status: LeaveRequestStatus.CANCELLED, cancel_reason: expected },
+          data: {
+            status: LeaveRequestStatus.CANCELLED,
+            cancel_reason: expected,
+          },
         }),
       );
       expect(result.cancelReason).toBe(expected);
@@ -900,6 +1101,7 @@ describe('HrLeaveService', () => {
       start_on: new Date('2026-09-01T00:00:00.000Z'),
       end_on: new Date('2026-09-05T00:00:00.000Z'),
       status: LeaveRequestStatus.BOOKED,
+      leave_type: 'VACATION',
       minutes_charged: 2850,
       note: null,
       created_by_user_id: null,
@@ -1078,6 +1280,7 @@ describe('HrLeaveService', () => {
         start_on: new Date('2026-09-08T00:00:00.000Z'),
         end_on: new Date('2026-09-12T00:00:00.000Z'),
         status: LeaveRequestStatus.BOOKED,
+        leave_type: 'VACATION',
         minutes_charged: 2850,
         note: 'Updated note',
         created_by_user_id: null,
@@ -1210,6 +1413,7 @@ describe('HrLeaveService', () => {
         start_on: new Date('2026-07-14T00:00:00.000Z'),
         end_on: new Date('2026-07-14T00:00:00.000Z'),
         status: LeaveRequestStatus.BOOKED,
+        leave_type: 'VACATION',
         minutes_charged: 570,
         note: null,
         created_by_user_id: null,

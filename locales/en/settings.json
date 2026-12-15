@@ -204,11 +204,7 @@
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
       "create": "Create Group",
-      "accountInUse": "Also used by “{{name}}”",
-      "taxRateOther": "Other rate…",
-      "taxRateCustom": "Custom rate (%)",
-      "taxRateConfirm": "Confirm non-standard rate",
-      "taxRateError": "Rate between 0 and 100, up to 2 decimals."
+      "accountInUse": "Also used by “{{name}}”"
     },
     "toast": {
       "created": "Revenue group created",
@@ -218,7 +214,8 @@
       "updated": "Revenue group saved",
       "updateFailed": "Revenue group could not be saved",
       "deactivated": "Revenue group deactivated",
-      "activated": "Revenue group activated"
+      "activated": "Revenue group activated",
+      "accountShared": "Same account, other rate: {{names}}"
     },
     "table": {
       "name": "Name",
@@ -960,7 +957,7 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for internal and catalog labor lines (catalog only without an hours value). Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",

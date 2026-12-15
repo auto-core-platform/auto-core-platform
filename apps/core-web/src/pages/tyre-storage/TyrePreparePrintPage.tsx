@@ -34,7 +34,7 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>{item.bayName ?? emDash}</td>
       <td className={CELL}>{item.orderNumber}</td>
       <td className={CELL}>{item.plate ?? emDash}</td>
-      <td className={CELL}>{item.customerName}</td>
+      <td className={CELL}>{item.customerName ?? emDash}</td>
       <td className={CELL}>{item.setLabel}</td>
       <td className={`${CELL} text-lg font-bold`}>{formatPrepareBin(item, emDash)}</td>
       <td className={CELL}>{conditionText(item, t) ?? emDash}</td>

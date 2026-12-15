@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import DE_WORKSHOP from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { expectReasonUnderButton } from './utils/reason-under-button'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-aut2015'
@@ -203,6 +204,24 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
     await attach(page, testInfo, 'order-loaner-cmdk-dialog-de-1280')
   })
+
+  // AUT-2480: WHEN no car is chosen THEN "Buchen" is disabled and says why directly under the button; chosen: no reason.
+  for (const width of [375, 1280]) {
+    test(`disabled Buchen shows "${DE_WORKSHOP.orderLoaner.reason.select}" under the button at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openOrder(page)
+      await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+      const dialog = page.getByTestId('order-loaner-book-dialog')
+      const book = dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book })
+      await expectReasonUnderButton(book, dialog.getByTestId('disabled-reason'), DE_WORKSHOP.orderLoaner.reason.select)
+      await attach(page, testInfo, `aut-2480-loaner-book-reason-de-${width}`)
+
+      await dialog.getByRole('button', { name: 'Polo Ersatz' }).click()
+      await expect(book).toBeEnabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+      await attach(page, testInfo, `aut-2480-loaner-book-enabled-de-${width}`)
+    })
+  }
 
   // Empty state: no free car in the period, booking stays disabled.
   test('shows an empty state and keeps booking disabled when no car is free', async ({ page }, testInfo) => {

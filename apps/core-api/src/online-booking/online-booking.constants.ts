@@ -105,6 +105,10 @@ export const ONLINE_BOOKING_REQUEST_REALTIME_TYPE = 'WORKSHOP_BOOKING_REQUEST';
 export const ONLINE_BOOKING_REQUEST_GONE_CODE = 'ONLINE_BOOKING_REQUEST_GONE';
 export const ONLINE_BOOKING_OTP_INVALID_CODE = 'ONLINE_BOOKING_OTP_INVALID';
 export const ONLINE_BOOKING_OTP_EXPIRED_CODE = 'ONLINE_BOOKING_OTP_EXPIRED';
+export const ONLINE_BOOKING_OTP_RESEND_THROTTLED_CODE =
+  'ONLINE_BOOKING_OTP_RESEND_THROTTLED';
+export const ONLINE_BOOKING_OTP_RESEND_LIMIT_CODE =
+  'ONLINE_BOOKING_OTP_RESEND_LIMIT';
 export const ONLINE_BOOKING_CAPTCHA_INVALID_CODE =
   'ONLINE_BOOKING_CAPTCHA_INVALID';
 export const ONLINE_BOOKING_IDEMPOTENCY_CONFLICT_CODE =
@@ -115,6 +119,9 @@ export const PENDING_REQUEST_TTL_MS = 15 * 60_000;
 /** ADR-0041 §4.2: the code is valid 10 minutes and may be tried 5 times per request. */
 export const OTP_VALIDITY_MS = 10 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
+/** AUT-2331: a new code at most once per 60 s and 3 times per request. */
+export const OTP_RESEND_MIN_INTERVAL_MS = 60_000;
+export const OTP_MAX_RESENDS = 3;
 /** ADR-0041 §4.1: an ALTCHA challenge is valid 5 minutes. */
 export const ALTCHA_VALIDITY_MS = 5 * 60_000;
 /** ADR-0041 §6.4: per email or plate, at most two unexpired holds at a site. */

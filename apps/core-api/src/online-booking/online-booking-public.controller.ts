@@ -17,6 +17,7 @@ import {
   ApiConflictResponse,
   ApiGoneResponse,
   ApiHeader,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -120,5 +121,30 @@ export class OnlineBookingPublicController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<BookingHoldResponseDto> {
     return this.requests.verify(slug, requestId, dto, idempotencyKey);
+  }
+
+  @Public()
+  @Post('requests/:requestId/resend-code')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @PublicBookingHeaders()
+  @Throttle({
+    [ONLINE_BOOKING_PUBLIC_IP_THROTTLER]: { limit: 20, ttl: HOUR_MS },
+  })
+  @ApiOperation({
+    summary: 'Send a new confirmation code',
+    description:
+      'The old code stops working. At most once per minute and 3 times per request.',
+  })
+  @ApiNoContentResponse({ description: 'A new code was sent.' })
+  @ApiNotFoundResponse({ description: 'Unknown slug or online booking off.' })
+  @ApiGoneResponse({ description: 'Request expired.' })
+  @ApiTooManyRequestsResponse({
+    description: 'Too soon, or the resend limit is reached.',
+  })
+  async resendCode(
+    @Param('slug') slug: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ): Promise<void> {
+    await this.requests.resendCode(slug, requestId);
   }
 }

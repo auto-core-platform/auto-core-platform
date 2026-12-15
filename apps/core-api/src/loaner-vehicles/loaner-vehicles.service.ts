@@ -1,3 +1,5 @@
+import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
   buildLoanerBookingListWhere,
   encodeLoanerBookingCursor,
@@ -5,6 +7,7 @@ import {
 } from './loaner-booking-list.helpers.js';
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -59,6 +62,7 @@ import {
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
+  loanerNoShowTooEarlyException,
   loanerOdometerInInvalidException,
   type LoanerOverlapPeriod,
   loanerOrderCustomerMismatchException,
@@ -126,6 +130,46 @@ const LOANER_BOOKING_INCLUDE = {
   },
 } as const;
 
+/**
+ * Read variants of the includes: customer contact, rates, insurance note and legal entity are fetched only with
+ * `customer.read` (defense in depth next to the mapper projection, AUT-2493). The flag is typed `boolean`.
+ */
+function bookingListInclude(canReadCustomer: boolean) {
+  return {
+    ...LOANER_BOOKING_INCLUDE,
+    customer: {
+      select: {
+        ...LOANER_BOOKING_INCLUDE.customer.select,
+        phone: canReadCustomer,
+      },
+    },
+  };
+}
+
+function bookingDetailInclude(canReadCustomer: boolean) {
+  const detail = LOANER_BOOKING_DETAIL_INCLUDE;
+  return {
+    ...detail,
+    customer: {
+      select: {
+        ...detail.customer.select,
+        phone: canReadCustomer,
+        address_street: canReadCustomer,
+        address_zip: canReadCustomer,
+        address_city: canReadCustomer,
+        address_country: canReadCustomer,
+      },
+    },
+    loaner_vehicle: {
+      select: {
+        ...detail.loaner_vehicle.select,
+        daily_rate_cents: canReadCustomer,
+        insurance_note: canReadCustomer,
+      },
+    },
+  };
+}
+
 /** Protocol/print detail (AUT-2010): customer contact, vehicle ids, operator header, checker. Only for getBooking. */
 const LOANER_BOOKING_DETAIL_INCLUDE = {
   customer: {
@@ -187,7 +231,13 @@ export class LoanerVehiclesService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly authorization: LoanerVehiclesAuthorization,
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
+
+  private canReadCustomer(): Promise<boolean> {
+    return canReadCustomerData(this.tenantContext, this.permissionResolver);
+  }
 
   async listFleet(query: ListLoanerVehiclesQueryDto) {
     this.authorization.assertReadAccess();
@@ -206,7 +256,8 @@ export class LoanerVehiclesService {
       orderBy: [{ display_name: 'asc' }],
     });
 
-    return { data: rows.map((row) => mapLoanerVehicle(row)) };
+    const canReadCustomer = await this.canReadCustomer();
+    return { data: rows.map((row) => mapLoanerVehicle(row, canReadCustomer)) };
   }
 
   async getFleetVehicle(id: string) {
@@ -216,7 +267,7 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
     const row = await this.findFleetVehicleOrThrow(tenantId, siteId, id);
-    return mapLoanerVehicle(row);
+    return mapLoanerVehicle(row, await this.canReadCustomer());
   }
 
   async createFleetVehicle(dto: CreateLoanerVehicleDto) {
@@ -241,7 +292,7 @@ export class LoanerVehiclesService {
         } as Prisma.LoanerVehicleUncheckedCreateInput,
         include: LOANER_VEHICLE_INCLUDE,
       });
-      return mapLoanerVehicle(created);
+      return mapLoanerVehicle(created, await this.canReadCustomer());
     } catch (error) {
       this.rethrowLoanerConstraintIfNeeded(error);
       throw error;
@@ -276,7 +327,7 @@ export class LoanerVehiclesService {
       },
       include: LOANER_VEHICLE_INCLUDE,
     });
-    return mapLoanerVehicle(updated);
+    return mapLoanerVehicle(updated, await this.canReadCustomer());
   }
 
   async deleteFleetVehicle(id: string) {
@@ -357,12 +408,13 @@ export class LoanerVehiclesService {
       ...overlappingReserved.map((booking) => booking.loaner_vehicle_id),
     ]);
 
+    const canReadCustomer = await this.canReadCustomer();
     return {
       from: from.toISOString(),
       to: to.toISOString(),
       asOf: asOf.toISOString(),
       data: vehicles.map((vehicle) => ({
-        vehicle: mapLoanerVehicle(vehicle),
+        vehicle: mapLoanerVehicle(vehicle, canReadCustomer),
         available:
           !blockedIds.has(vehicle.id) &&
           vehicle.status !== LoanerVehicleStatus.MAINTENANCE,
@@ -378,9 +430,10 @@ export class LoanerVehiclesService {
     ]);
 
     const limit = filters.limit;
+    const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
       where: buildLoanerBookingListWhere(tenantId, siteId, filters),
-      include: LOANER_BOOKING_INCLUDE,
+      include: bookingListInclude(canReadCustomer),
       orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
       ...(limit ? { take: limit + 1 } : {}),
     });
@@ -388,7 +441,7 @@ export class LoanerVehiclesService {
     const page = limit ? rows.slice(0, limit) : rows;
     const last = page[page.length - 1];
     return {
-      data: page.map((row) => mapLoanerBooking(row)),
+      data: page.map((row) => mapLoanerBooking(row, canReadCustomer)),
       nextCursor:
         limit && rows.length > limit && last
           ? encodeLoanerBookingCursor(last)
@@ -402,13 +455,14 @@ export class LoanerVehiclesService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
+    const canReadCustomer = await this.canReadCustomer();
     const row = await this.findBookingOrThrow(
       tenantId,
       siteId,
       id,
-      LOANER_BOOKING_DETAIL_INCLUDE,
+      bookingDetailInclude(canReadCustomer),
     );
-    return mapLoanerBooking(row);
+    return mapLoanerBooking(row, canReadCustomer);
   }
 
   async createBooking(dto: CreateLoanerBookingDto) {
@@ -463,7 +517,7 @@ export class LoanerVehiclesService {
         } as Prisma.LoanerBookingUncheckedCreateInput,
         include: LOANER_BOOKING_INCLUDE,
       });
-      return mapLoanerBooking(created);
+      return mapLoanerBooking(created, await this.canReadCustomer());
     } catch (error) {
       this.rethrowLoanerBookingCreateError(
         error,
@@ -689,7 +743,7 @@ export class LoanerVehiclesService {
           include: LOANER_BOOKING_INCLUDE,
         });
       });
-      return mapLoanerBooking(updated);
+      return mapLoanerBooking(updated, await this.canReadCustomer());
     } catch (error) {
       this.rethrowLoanerConstraintIfNeeded(
         error,
@@ -741,7 +795,7 @@ export class LoanerVehiclesService {
       return booking;
     });
 
-    return mapLoanerBooking(updated);
+    return mapLoanerBooking(updated, await this.canReadCustomer());
   }
 
   async markNoShow(id: string) {
@@ -751,12 +805,15 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
 
+    const now = getLoanerNow();
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.loanerBooking.updateMany({
         where: {
           tenant_id: tenantId,
           id,
           status: LoanerBookingStatus.RESERVED,
+          // Same rule as the not-picked-up list: the planned pickup has passed.
+          planned_from: { lt: now },
           loaner_vehicle: { site_id: siteId },
         },
         data: { status: LoanerBookingStatus.NO_SHOW },
@@ -769,6 +826,9 @@ export class LoanerVehiclesService {
           existing.status === LoanerBookingStatus.NO_SHOW
         ) {
           throw loanerAlreadyReturnedException();
+        }
+        if (existing.status === LoanerBookingStatus.RESERVED) {
+          throw loanerNoShowTooEarlyException();
         }
         throw loanerInvalidHandoverStateException(
           'Only reserved bookings can be marked as no-show.',
@@ -788,7 +848,7 @@ export class LoanerVehiclesService {
       return booking;
     });
 
-    return mapLoanerBooking(updated);
+    return mapLoanerBooking(updated, await this.canReadCustomer());
   }
 
   async getLastOdometer(id: string) {
@@ -926,7 +986,7 @@ export class LoanerVehiclesService {
         return booking;
       });
 
-      return mapLoanerBooking(updated);
+      return mapLoanerBooking(updated, await this.canReadCustomer());
     } catch (error) {
       this.rethrowLoanerConstraintIfNeeded(error);
       throw error;
@@ -1045,7 +1105,7 @@ export class LoanerVehiclesService {
     });
 
     return {
-      ...mapLoanerBooking(updated.booking),
+      ...mapLoanerBooking(updated.booking, await this.canReadCustomer()),
       feeOutcome: updated.feeOutcome,
       newDamageCount: updated.newDamageCount,
       vehicleStatus: updated.vehicleStatus,
@@ -1259,6 +1319,7 @@ export class LoanerVehiclesService {
     ]);
     const asOf = asOfRaw ? this.parseDate(asOfRaw, 'asOf') : getLoanerNow();
 
+    const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
       where: {
         tenant_id: tenantId,
@@ -1266,12 +1327,12 @@ export class LoanerVehiclesService {
         status,
         [dueField]: { lt: asOf },
       },
-      include: LOANER_BOOKING_INCLUDE,
+      include: bookingListInclude(canReadCustomer),
       orderBy: [{ [dueField]: 'asc' }],
     });
 
     return {
-      data: rows.map((row) => mapLoanerBooking(row)),
+      data: rows.map((row) => mapLoanerBooking(row, canReadCustomer)),
       asOf: asOf.toISOString(),
     };
   }
@@ -1611,7 +1672,7 @@ export class LoanerVehiclesService {
     id: string,
     include:
       | typeof LOANER_BOOKING_INCLUDE
-      | typeof LOANER_BOOKING_DETAIL_INCLUDE = LOANER_BOOKING_INCLUDE,
+      | ReturnType<typeof bookingDetailInclude> = LOANER_BOOKING_INCLUDE,
   ) {
     const row = await this.prisma.loanerBooking.findFirst({
       where: {

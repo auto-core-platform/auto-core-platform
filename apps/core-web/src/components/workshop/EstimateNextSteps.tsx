@@ -12,7 +12,7 @@ import type { WorkshopEstimateStatus } from '@/api/workshop-estimates'
 
 const CHECKOUT_FOOTER_ID = 'order-checkout'
 
-function focusCheckout() {
+export function focusCheckout() {
   const footer = document.getElementById(CHECKOUT_FOOTER_ID)
   footer?.scrollIntoView({ block: 'end' })
   footer?.querySelector<HTMLElement>('button')?.focus()

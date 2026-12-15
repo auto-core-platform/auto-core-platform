@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -83,6 +84,7 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
     select: setVehicleId,
     book,
     canBook: Boolean(selected) && !createBooking.isPending,
+    needsVehicle: !selected,
   }
 }
 
@@ -150,9 +152,12 @@ function PeriodField({ id, label, value, onChange }: { id: string; label: string
   )
 }
 
+const BOOK_REASON_ID = 'order-loaner-book-reason'
+
 function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoanerBookTarget; onClose: () => void }) {
   const { t } = useTranslation('workshop')
   const booking = useOrderLoanerBooking(target, onClose)
+  const reasonText = booking.needsVehicle ? t('orderLoaner.reason.select') : null
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -192,9 +197,12 @@ function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoaner
           <Button variant='outline' className='h-11' onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button className='h-11 px-6 text-base' onClick={booking.book} disabled={!booking.canBook}>
-            {t('orderLoaner.book')}
-          </Button>
+          <div className='flex flex-col gap-1 sm:items-end'>
+            <Button className='h-11 px-6 text-base' onClick={booking.book} disabled={!booking.canBook} aria-describedby={disabledReasonDescribedBy(BOOK_REASON_ID, reasonText)}>
+              {t('orderLoaner.book')}
+            </Button>
+            <DisabledReason id={BOOK_REASON_ID} reason={reasonText} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

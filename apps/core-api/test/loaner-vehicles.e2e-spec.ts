@@ -64,6 +64,10 @@ describe('Loaner vehicles (e2e)', () => {
 
     const customer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'demo',
         last_name: 'customer',
@@ -291,6 +295,10 @@ describe('Loaner vehicles (e2e)', () => {
   it('rejects a workshop order from another site', async () => {
     const foreignCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'demo',
         last_name: 'customer',
@@ -607,29 +615,10 @@ describe('Loaner vehicles (e2e)', () => {
       ]);
     });
 
-    it.each(['advisor', 'sales', 'mechanic'] as const)(
+    it.each(['advisor', 'sales'] as const)(
       'serves the damage list to %s',
       async (who) => {
-        const token = {
-          advisor: advisorToken,
-          sales: salesToken,
-          mechanic: mechanicToken,
-        }[who];
-        if (who === 'mechanic') {
-          // Reading needs an active site; the shared mechanic fixture has none.
-          await prisma.siteMembership.create({
-            data: {
-              tenant_id: tenant.tenantId,
-              user_id: mechanicUserId,
-              site_id: siteId,
-              is_active: true,
-            },
-          });
-          await basePrisma.user.update({
-            where: { id: mechanicUserId },
-            data: { active_site_id: siteId },
-          });
-        }
+        const token = { advisor: advisorToken, sales: salesToken }[who];
         const response = await request(app.getHttpServer())
           .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
           .set('Authorization', `Bearer ${token}`)
@@ -637,6 +626,13 @@ describe('Loaner vehicles (e2e)', () => {
         expect(response.body.data).toEqual([]);
       },
     );
+
+    it('answers 403 to the mechanic (AUT-2493)', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${mechanicToken}`)
+        .expect(403);
+    });
 
     it('rejects an unauthenticated caller', async () => {
       await request(app.getHttpServer())
@@ -1142,6 +1138,10 @@ describe('Loaner vehicles (e2e)', () => {
   it('rejects an order of another customer and a closed order (AUT-2005)', async () => {
     const otherCustomer = await prisma.customer.create({
       data: {
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
         tenant_id: tenant.tenantId,
         first_name: 'other',
         last_name: 'customer',
@@ -1954,7 +1954,7 @@ describe('Loaner vehicles (e2e)', () => {
       }
     });
 
-    it('reports customer and period of an overlapping follow-up booking', async () => {
+    it('names the follow-up customer in the 409 body the production filter sends', async () => {
       // Booking while the handed-over loan is overdue is rejected; keep the clock inside its window.
       setLoanerNowForTests(new Date('2026-10-11T08:00:00.000Z'));
       const created = await createHandedOverBooking();
@@ -1963,18 +1963,31 @@ describe('Loaner vehicles (e2e)', () => {
         plannedTo: '2026-10-15T18:00:00.000Z',
       });
 
-      const response = await request(app.getHttpServer())
-        .patch(`/api/workshop/loaner-bookings/${created.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
-        .expect(409);
-
-      expect(response.body.code).toBe(LOANER_BOOKING_OVERLAP);
-      expect(response.body.conflict).toEqual({
-        customerLabel: expect.any(String),
-        plannedFrom: '2026-10-13T08:00:00.000Z',
-        plannedTo: '2026-10-15T18:00:00.000Z',
+      // The default suite app skips the global filter, which hid that it dropped `conflict` (AUT-2349).
+      const filteredApp = await createE2eApp(undefined, {
+        productionErrorFilter: true,
       });
+      let body: Record<string, unknown>;
+      try {
+        const response = await request(filteredApp.getHttpServer())
+          .patch(`/api/workshop/loaner-bookings/${created.id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+          .expect(409);
+        body = response.body as Record<string, unknown>;
+      } finally {
+        await filteredApp.close();
+      }
+
+      const expected = {
+        bookedFrom: '13.10.2026 10:00',
+        bookedTo: '15.10.2026 20:00',
+        bookedBy: 'demo customer',
+      };
+      expect(body.code).toBe(LOANER_BOOKING_OVERLAP);
+      expect(body).toMatchObject(expected);
+      expect(body.params).toEqual(expected);
+      expect(body).not.toHaveProperty('conflict');
     });
 
     it.each([
@@ -2067,8 +2080,42 @@ describe('Loaner vehicles (e2e)', () => {
     });
   });
 
+  it('rejects no-show before the planned pickup with its own code and keeps the booking reserved (AUT-2350)', async () => {
+    const created = await createReservedBooking();
+    setLoanerNowForTests(new Date('2026-10-09T08:00:00.000Z'));
+    const rejected = await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.id}/no-show`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(rejected.body.code).toBe('LOANER_NO_SHOW_TOO_EARLY');
+
+    const stored = await prisma.loanerBooking.findFirstOrThrow({
+      where: { id: created.id },
+    });
+    expect(stored.status).toBe('RESERVED');
+  });
+
+  it.each([
+    ['advisor', 201],
+    ['sales', 201],
+    ['mechanic', 403],
+  ] as const)('no-show as %s answers %i (AUT-2350)', async (who, status) => {
+    const created = await createReservedBooking();
+    setLoanerNowForTests(new Date('2026-10-10T08:00:01.000Z'));
+    const token = {
+      advisor: advisorToken,
+      sales: salesToken,
+      mechanic: mechanicToken,
+    }[who];
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.id}/no-show`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(status);
+  });
+
   it('marks a reserved booking as no-show', async () => {
     const created = await createReservedBooking();
+    setLoanerNowForTests(new Date('2026-10-10T08:00:01.000Z'));
     const response = await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${created.id}/no-show`)
       .set('Authorization', `Bearer ${authToken}`)
