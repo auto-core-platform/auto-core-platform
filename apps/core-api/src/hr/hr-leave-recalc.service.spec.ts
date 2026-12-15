@@ -14,45 +14,63 @@ function leave(id: string, start: string, end: string, minutes: number) {
 }
 
 describe('HrLeaveRecalcService', () => {
+  const tx = { leaveRequest: { updateMany: jest.fn() } };
   const prisma = {
-    leaveRequest: { findMany: jest.fn(), updateMany: jest.fn() },
+    leaveRequest: { findMany: jest.fn() },
+    $transaction: jest.fn(),
   };
   const tenantContext = { getTenantId: jest.fn() };
   const workday = {
     loadTenantCalendar: jest.fn(),
-    countChargeableMinutes: jest.fn(),
+    loadSchedulesByEmployee: jest.fn(),
+    sumChargeable: jest.fn(),
   };
   const audit = { recordTenantMutation: jest.fn() };
+  const hooks = { register: jest.fn() };
   let service: HrLeaveRecalcService;
 
   beforeEach(() => {
     jest.resetAllMocks();
     tenantContext.getTenantId.mockResolvedValue(TENANT_ID);
     workday.loadTenantCalendar.mockResolvedValue(calendar);
+    workday.loadSchedulesByEmployee.mockResolvedValue(new Map());
+    prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) =>
+      fn(tx),
+    );
     service = new HrLeaveRecalcService(
       prisma as never,
       tenantContext as never,
       workday as never,
       audit as never,
-      { register: jest.fn() } as never,
+      hooks as never,
     );
   });
 
-  it('re-charges changed bookings, audits them and sums the refund', async () => {
+  it('registers itself as holiday change handler', () => {
+    service.onModuleInit();
+    expect(hooks.register).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-charges changed bookings, audits them in the transaction and sums the refund', async () => {
     prisma.leaveRequest.findMany.mockResolvedValue([
       leave('a', '2027-01-01', '2027-01-08', 3060),
       leave('b', '2026-12-23', '2026-12-28', 2040),
     ]);
-    workday.countChargeableMinutes
-      .mockResolvedValueOnce(2040)
-      .mockResolvedValueOnce(2040);
+    workday.sumChargeable
+      .mockReturnValueOnce({ minutes: 2040, workdays: 4 })
+      .mockReturnValueOnce({ minutes: 2040, workdays: 4 });
 
     const result = await service.recalculateActiveLeaves(
       '2026-01-01',
       '2027-12-31',
     );
 
-    expect(result).toEqual({ recalculatedLeaves: 1, refundedMinutes: 1020 });
+    expect(result).toEqual({
+      recalculatedLeaves: 1,
+      refundedMinutes: 1020,
+      skippedLeaves: 0,
+    });
+    expect(workday.loadSchedulesByEmployee).toHaveBeenCalledTimes(1);
     expect(prisma.leaveRequest.findMany).toHaveBeenCalledWith({
       where: expect.objectContaining({
         tenant_id: TENANT_ID,
@@ -60,7 +78,7 @@ describe('HrLeaveRecalcService', () => {
         leave_type: 'VACATION',
       }),
     });
-    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledWith({
+    expect(tx.leaveRequest.updateMany).toHaveBeenCalledWith({
       where: { id: 'a', tenant_id: TENANT_ID },
       data: { minutes_charged: 2040 },
     });
@@ -72,6 +90,7 @@ describe('HrLeaveRecalcService', () => {
         before: { minutes_charged: 3060 },
         after: { minutes_charged: 2040 },
       }),
+      tx,
     );
   });
 
@@ -81,19 +100,62 @@ describe('HrLeaveRecalcService', () => {
     await expect(service.recalculateActiveLeaves()).resolves.toEqual({
       recalculatedLeaves: 0,
       refundedMinutes: 0,
+      skippedLeaves: 0,
     });
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
 
-  it('keeps a booking whose range would drop to zero minutes', async () => {
+  it('charges a holiday-only booking 0 minutes with an audit entry', async () => {
     prisma.leaveRequest.findMany.mockResolvedValue([
       leave('c', '2026-12-25', '2026-12-25', 510),
     ]);
-    workday.countChargeableMinutes.mockResolvedValue(0);
+    workday.sumChargeable.mockReturnValue({ minutes: 0, workdays: 0 });
 
     const result = await service.recalculateActiveLeaves();
 
-    expect(result.recalculatedLeaves).toBe(0);
-    expect(prisma.leaveRequest.updateMany).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      recalculatedLeaves: 1,
+      refundedMinutes: 510,
+      skippedLeaves: 0,
+    });
+    expect(tx.leaveRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'c', tenant_id: TENANT_ID },
+      data: { minutes_charged: 0 },
+    });
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({ after: { minutes_charged: 0 } }),
+      tx,
+    );
+  });
+
+  it('counts a booking without work schedule as skipped and continues', async () => {
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      leave('d', '2027-01-01', '2027-01-08', 3060),
+      leave('e', '2027-01-01', '2027-01-08', 3060),
+    ]);
+    workday.sumChargeable
+      .mockImplementationOnce(() => {
+        throw new Error('No work schedule found');
+      })
+      .mockReturnValueOnce({ minutes: 2040, workdays: 4 });
+
+    const result = await service.recalculateActiveLeaves();
+
+    expect(result).toEqual({
+      recalculatedLeaves: 1,
+      refundedMinutes: 1020,
+      skippedLeaves: 1,
+    });
+  });
+
+  it('reports a negative refund when a booking is charged more', async () => {
+    prisma.leaveRequest.findMany.mockResolvedValue([
+      leave('f', '2027-01-01', '2027-01-08', 2040),
+    ]);
+    workday.sumChargeable.mockReturnValue({ minutes: 3060, workdays: 6 });
+
+    const result = await service.recalculateActiveLeaves();
+
+    expect(result.refundedMinutes).toBe(-1020);
   });
 });

@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 export interface HolidayChangeResult {
   recalculatedLeaves: number;
   refundedMinutes: number;
+  skippedLeaves: number;
 }
 
 export type HolidayChangeHandler = (
@@ -13,6 +14,7 @@ export type HolidayChangeHandler = (
 const NO_CHANGE: HolidayChangeResult = {
   recalculatedLeaves: 0,
   refundedMinutes: 0,
+  skippedLeaves: 0,
 };
 
 /** Lets other modules (HR) react to holiday changes without a module cycle. */
@@ -30,6 +32,7 @@ export class WorkshopHolidayChangeHooks {
       const result = await handler(from, to);
       total.recalculatedLeaves += result.recalculatedLeaves;
       total.refundedMinutes += result.refundedMinutes;
+      total.skippedLeaves += result.skippedLeaves;
     }
     return total;
   }

@@ -147,9 +147,14 @@ describe('WorkshopHoursSettingsPanel', () => {
       yearTo: 2027,
       recalculatedLeaves: 0,
       refundedMinutes: 0,
+      skippedLeaves: 0,
     })
     mocks.createHolidayMutateAsync.mockResolvedValue(sampleHoliday)
-    mocks.deleteHolidayMutateAsync.mockResolvedValue(undefined)
+    mocks.deleteHolidayMutateAsync.mockResolvedValue({
+      recalculatedLeaves: 0,
+      refundedMinutes: 0,
+      skippedLeaves: 0,
+    })
   })
 
   it('renders hours form and holiday actions for admins', () => {
@@ -164,23 +169,31 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.getByRole('button', { name: 'copy-from-site-holidays' })).toBeInTheDocument()
   })
 
-  it('announces re-charged leave bookings after the holiday import', async () => {
-    mocks.importHolidaysMutateAsync.mockResolvedValue({
-      imported: 26,
-      skipped: 0,
-      yearFrom: 2026,
-      yearTo: 2027,
-      recalculatedLeaves: 3,
-      refundedMinutes: 1020,
-    })
-    renderTab()
+  it.each([
+    [3, 1020, '3 Urlaubsbuchungen neu berechnet, 17 Std. zurückgebucht'],
+    [1, 90, '1 Urlaubsbuchung neu berechnet, 1,5 Std. zurückgebucht'],
+    [2, -510, '2 Urlaubsbuchungen neu berechnet'],
+  ])(
+    'announces %i re-charged leave bookings after the holiday import (%i min)',
+    async (recalculatedLeaves, refundedMinutes, message) => {
+      mocks.importHolidaysMutateAsync.mockResolvedValue({
+        imported: 26,
+        skipped: 0,
+        yearFrom: 2026,
+        yearTo: 2027,
+        recalculatedLeaves,
+        refundedMinutes,
+        skippedLeaves: 0,
+      })
+      renderTab()
 
-    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import }))
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import }))
 
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('3 Urlaubsbuchungen neu berechnet, 17 Std. zurückgebucht')
-    })
-  })
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith(message)
+      })
+    },
+  )
 
   it('saves timezone and weekday hours for admins', async () => {
     renderTab()

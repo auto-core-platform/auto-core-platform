@@ -14,6 +14,8 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreateWorkshopHolidayDto,
+  CreateWorkshopHolidayResponseDto,
+  HolidayLeaveRecalcDto,
   ImportWorkshopHolidaysDto,
   ImportWorkshopHolidaysResponseDto,
   UpdateWorkshopHolidayDto,
@@ -163,7 +165,7 @@ export class WorkshopHolidayService {
 
   async createHoliday(
     dto: CreateWorkshopHolidayDto,
-  ): Promise<WorkshopHolidayDto> {
+  ): Promise<CreateWorkshopHolidayResponseDto> {
     this.assertTenantAdminAccess();
     const isClosed = dto.isClosed ?? true;
     this.assertHolidayWindow(isClosed, dto.openTime, dto.closeTime);
@@ -190,9 +192,9 @@ export class WorkshopHolidayService {
         source: WorkshopHolidaySource.MANUAL,
       },
     });
-    await this.recalcLeaves(observedOn, repeatsAnnually);
+    const leaveRecalc = await this.recalcLeaves(observedOn, repeatsAnnually);
 
-    return this.toDto(created);
+    return { ...this.toDto(created), leaveRecalc };
   }
 
   async updateHoliday(
@@ -246,7 +248,7 @@ export class WorkshopHolidayService {
     return this.toDto(updated);
   }
 
-  async deleteHoliday(id: string): Promise<void> {
+  async deleteHoliday(id: string): Promise<HolidayLeaveRecalcDto> {
     this.assertTenantAdminAccess();
     const [tenantId, siteId] = await this.getActiveScope();
     const existing = await this.prisma.workshopHoliday.findFirst({
@@ -258,7 +260,7 @@ export class WorkshopHolidayService {
     if (deleted.count === 0 || !existing) {
       throw new NotFoundException(`Holiday ${id} not found`);
     }
-    await this.recalcLeaves(existing.observed_on, existing.repeats_annually);
+    return this.recalcLeaves(existing.observed_on, existing.repeats_annually);
   }
 
   async importPublicHolidays(
@@ -361,13 +363,20 @@ export class WorkshopHolidayService {
     return { imported, skipped, yearFrom, yearTo, ...recalc };
   }
 
-  /** Re-charges vacation that contains the changed holiday date. */
+  /**
+   * Re-charges vacation that contains the changed holiday date. A repeating
+   * holiday re-charges from the start of the current year onwards; earlier,
+   * already settled years stay as booked.
+   */
   private async recalcLeaves(
     observedOn: Date,
     repeatsAnnually: boolean,
-  ): Promise<void> {
-    const day = repeatsAnnually ? undefined : formatUtcDateOnly(observedOn);
-    await this.changeHooks.notify(day, day);
+  ): Promise<HolidayLeaveRecalcDto> {
+    if (repeatsAnnually) {
+      return this.changeHooks.notify(`${new Date().getUTCFullYear()}-01-01`);
+    }
+    const day = formatUtcDateOnly(observedOn);
+    return this.changeHooks.notify(day, day);
   }
 
   private async assertNoCollision(

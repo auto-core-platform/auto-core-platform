@@ -18,6 +18,7 @@ import {
 import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
 import { WorkshopCopyFromSite } from '@/components/settings/workshop-copy-from-site'
 import { DataTable } from '@/components/data-table/DataTable'
+import { toastLeaveRecalc } from '@/components/settings/holiday-leave-recalc-toast'
 import { WorkshopHolidayDialog } from '@/components/settings/WorkshopHolidayDialog'
 import { useHolidayRows } from '@/components/settings/workshop-holiday-rows'
 import {
@@ -383,14 +384,7 @@ function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
     try {
       const result = await importHolidaysMutation.mutateAsync({})
       toast.success(t('workshopHours.toast.importSuccess', { imported: result.imported, skipped: result.skipped }))
-      if (result.recalculatedLeaves > 0) {
-        toast.success(
-          t('workshopHours.toast.importLeavesRecalculated', {
-            count: result.recalculatedLeaves,
-            hours: Math.round((result.refundedMinutes / 60) * 10) / 10,
-          }),
-        )
-      }
+      toastLeaveRecalc(t, result)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('workshopHours.toast.importFailed')))
     }
@@ -399,8 +393,9 @@ function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
   const handleDeleteHoliday = async (id: string) => {
     if (!canManage) return
     try {
-      await deleteHolidayMutation.mutateAsync(id)
+      const result = await deleteHolidayMutation.mutateAsync(id)
       toast.success(t('workshopHours.toast.holidayDeleted'))
+      toastLeaveRecalc(t, result)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('workshopHours.toast.holidayDeleteFailed')))
     }

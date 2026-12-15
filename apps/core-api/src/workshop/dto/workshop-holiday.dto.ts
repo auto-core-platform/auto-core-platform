@@ -137,7 +137,22 @@ export class ImportWorkshopHolidaysDto {
   subdivisionCode?: string | null;
 }
 
-export class ImportWorkshopHolidaysResponseDto {
+export class HolidayLeaveRecalcDto {
+  @ApiProperty({
+    description: 'Active vacation bookings re-charged after the change',
+  })
+  recalculatedLeaves!: number;
+
+  @ApiProperty({
+    description: 'Net minutes given back to leave balances (negative: charged)',
+  })
+  refundedMinutes!: number;
+
+  @ApiProperty({ description: 'Bookings that could not be re-charged' })
+  skippedLeaves!: number;
+}
+
+export class ImportWorkshopHolidaysResponseDto extends HolidayLeaveRecalcDto {
   @ApiProperty()
   imported!: number;
 
@@ -149,12 +164,9 @@ export class ImportWorkshopHolidaysResponseDto {
 
   @ApiProperty()
   yearTo!: number;
+}
 
-  @ApiProperty({
-    description: 'Active vacation bookings re-charged after the import',
-  })
-  recalculatedLeaves!: number;
-
-  @ApiProperty({ description: 'Minutes given back to leave balances' })
-  refundedMinutes!: number;
+export class CreateWorkshopHolidayResponseDto extends WorkshopHolidayDto {
+  @ApiProperty({ type: HolidayLeaveRecalcDto })
+  leaveRecalc!: HolidayLeaveRecalcDto;
 }
