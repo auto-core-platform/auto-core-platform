@@ -13,13 +13,26 @@ describe('buildCustomerSearchWhere', () => {
     const [name] = branches('Max Mustermann');
     const and = (name as { AND: { OR: unknown[] }[] }).AND;
     expect(and).toHaveLength(2);
-    expect(and[0].OR).toContainEqual({
-      first_name: { contains: 'Max', mode: 'insensitive' },
-    });
+    expect(and[0].OR).toContainEqual({ search_key: { contains: 'max' } });
     expect(and[1].OR).toContainEqual({
       email: { contains: 'Mustermann', mode: 'insensitive' },
     });
   });
+
+  it.each([
+    ['Grossmann', 'grossmann'],
+    ['Groessmann', 'grossmann'],
+    ['Größmann', 'grossmann'],
+    ['Ozturk', 'ozturk'],
+    ['Öztürk', 'ozturk'],
+  ])(
+    'folds the name word %s to %s (list, MCP and picker share it)',
+    (input, key) => {
+      const [name] = branches(input);
+      const and = (name as { AND: { OR: unknown[] }[] }).AND;
+      expect(and[0].OR).toContainEqual({ search_key: { contains: key } });
+    },
+  );
 
   it.each(['+43 664 1234567', '0664 1234567', '06641234567'])(
     'normalizes the phone input %s to the same digits key',

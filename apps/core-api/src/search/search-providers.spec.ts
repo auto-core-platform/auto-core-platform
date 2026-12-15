@@ -846,7 +846,8 @@ describe('result mapping and ranking', () => {
       .fn()
       .mockResolvedValueOnce([row]) // exact
       .mockResolvedValueOnce([row, other]) // prefix
-      .mockResolvedValueOnce([row, other]); // contains
+      .mockResolvedValueOnce([row, other]) // contains
+      .mockResolvedValue([]); // fuzzy and phonetic lookups
     const results = await provider(
       createSearchProviders({ customer: { findMany } } as never),
       'customer',
@@ -860,6 +861,70 @@ describe('result mapping and ranking', () => {
       title: 'Max Muster',
       href: '/customers/c1',
     });
+  });
+});
+
+describe('customer provider phonetic search (AUT-1250)', () => {
+  const mayer = {
+    id: 'c-mayer',
+    first_name: 'Hans',
+    last_name: 'Mayer',
+    company_name: null,
+    email: null,
+    phone: null,
+  };
+
+  it('finds Mayer for "Meier" by phonetic code, tenant-scoped, as a "Meinten Sie" hit', async () => {
+    const findMany = jest
+      .fn()
+      .mockImplementation((args) =>
+        Promise.resolve(
+          args.where.AND?.some(
+            (c: { phonetic_codes?: unknown }) => c.phonetic_codes,
+          )
+            ? [mayer]
+            : [],
+        ),
+      );
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Meier'));
+    expect(results).toEqual([
+      expect.objectContaining({
+        id: 'c-mayer',
+        title: 'Hans Mayer',
+        fuzzy: true,
+      }),
+    ]);
+    const phoneticCall = findMany.mock.calls
+      .map(([args]) => args)
+      .find((args) =>
+        args.where.AND?.some((c: object) => 'phonetic_codes' in c),
+      );
+    expect(phoneticCall.where).toEqual({
+      tenant_id: expect.any(String),
+      AND: [{ phonetic_codes: { has: '67' } }],
+    });
+  });
+
+  it('returns nothing when no row shares the code', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Meier'));
+    expect(results).toEqual([]);
+  });
+
+  it('matches ß/ö-spelled names through the folded search key in the contains tier', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Groessmann'));
+    const wheres = JSON.stringify(findMany.mock.calls.map(([a]) => a.where));
+    expect(wheres).toContain('{"search_key":{"contains":"grossmann"}}');
   });
 });
 
