@@ -670,6 +670,8 @@
     "PLATFORM_TENANT_SLUG_TAKEN": "This short name is already taken (tenant \"{{existingTenantName}}\").",
     "PLATFORM_TENANT_SLUG_TOO_LONG": "The short name may be at most 63 characters long.",
     "PRICE_JUMP_EXCEEDED": "The price change exceeds the allowed threshold. Check the new price.",
+    "PRICE_OUT_OF_RANGE": "Price too high (max. 9,999,999.99).",
+    "PRICE_TOO_PRECISE": "Enter a price with at most 2 decimal places.",
     "PRISMA_P2000": "The provided value is too long for one of the columns.",
     "PRISMA_P2002": "A record with this value already exists.",
     "PRISMA_P2003": "This operation cannot be completed because of a related record.",

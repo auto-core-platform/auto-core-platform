@@ -2814,6 +2814,14 @@
       "public": true,
       "params": []
     },
+    "PRICE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
+    "PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "PRISMA_P2000": {
       "public": true,
       "params": []

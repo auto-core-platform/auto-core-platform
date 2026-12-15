@@ -1045,5 +1045,7 @@
   "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
   "LINE_ITEM_QUANTITY_TOO_LARGE": "Menge zu hoch (max. 9.999.999,999).",
   "LINE_ITEM_PRICE_TOO_LARGE": "Preis zu hoch (max. 99.999.999,99).",
-  "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99)."
+  "LINE_ITEM_HOURS_TOO_LARGE": "Stunden zu hoch (max. 99.999.999,99).",
+  "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
+  "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99)."
 }

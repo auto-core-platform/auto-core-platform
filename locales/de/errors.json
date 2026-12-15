@@ -670,6 +670,8 @@
     "PLATFORM_TENANT_SLUG_TAKEN": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
     "PLATFORM_TENANT_SLUG_TOO_LONG": "Der Kurzname darf höchstens 63 Zeichen lang sein.",
     "PRICE_JUMP_EXCEEDED": "Die Preisänderung überschreitet den erlaubten Schwellenwert. Bitte prüfen Sie den neuen Preis.",
+    "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
+    "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
     "PRISMA_P2000": "Ein eingegebener Wert ist zu lang.",
     "PRISMA_P2002": "Ein Eintrag mit diesem Wert existiert bereits.",
     "PRISMA_P2003": "Dieser Vorgang ist nicht möglich, weil noch verknüpfte Einträge bestehen.",

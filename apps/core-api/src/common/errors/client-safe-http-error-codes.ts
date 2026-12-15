@@ -382,6 +382,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LINE_ITEM_QUANTITY_TOO_LARGE',
   'LINE_ITEM_PRICE_TOO_LARGE',
   'LINE_ITEM_HOURS_TOO_LARGE',
+  // AUT-2495 R8: inventory price decimals/range. The item form shows the message at the price field.
+  'PRICE_TOO_PRECISE',
+  'PRICE_OUT_OF_RANGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
