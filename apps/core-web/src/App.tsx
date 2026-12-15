@@ -51,7 +51,7 @@ import {
   isKnownAppPath,
 } from '@/lib/app-route-paths'
 import { isMechanicPath, isPlatformPath } from '@/lib/shell-paths'
-import { isMechanicAllowedPath, RoleLandingRedirect } from '@/lib/post-login-path'
+import { isMechanicAllowedPath, PostLoginRedirect } from '@/lib/post-login-path'
 import { GlobalErrorBoundary } from '@/components/GlobalErrorBoundary'
 import { NewVersionAvailableBanner } from '@/components/NewVersionAvailableBanner'
 import { RouteTitle } from '@/components/RouteTitle'
@@ -354,7 +354,7 @@ function LoginRoute() {
   }
 
   if (user && !emailLinkSignIn) {
-    return <RoleLandingRedirect from={(location.state as { from?: Location } | null)?.from?.pathname} />
+    return <PostLoginRedirect from={(location.state as { from?: Location } | null)?.from?.pathname} />
   }
 
   if (emailLinkSignIn) {

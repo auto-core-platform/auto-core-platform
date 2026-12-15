@@ -1,4 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deHr from '../../../locales/de/hr.json' with { type: 'json' }
+import { mockPlatformTenantHistory } from './utils/platform-tenant-history-mock'
 
 /**
  * AUT-2460: the landing page follows the role. Mechanics land in their queue, office roles on the
@@ -12,7 +17,17 @@ async function asRole(page: Page, role: string) {
   await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
 }
 
+/** Seeds the router state a protected URL leaves behind when it sends the visitor to /login. */
+async function withStoredTarget(page: Page, pathname: string) {
+  await page.addInitScript((target) => {
+    if (window.location.pathname === '/login') {
+      window.history.replaceState({ usr: { from: { pathname: target } }, key: 'aut2460', idx: 0 }, '')
+    }
+  }, pathname)
+}
+
 async function mockBackground(page: Page) {
+  await page.route('**/api/auth/scope-context*', (route) => route.fulfill(json({})))
   await page.route('**/api/mechanic/queue*', (route) => route.fulfill(json({ data: [] })))
   await page.route('**/api/hr/me/clock*', (route) =>
     route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
@@ -40,7 +55,7 @@ test.describe('Post-login landing by role (AUT-2460)', () => {
         if (c.target === '/dashboard') {
           await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible()
         } else {
-          await expect(page.getByText('Mechaniker', { exact: true })).toBeVisible()
+          await expect(page.getByRole('heading', { name: deWorkshop.mechanic.queue.title })).toBeVisible()
         }
         await expect(page).not.toHaveURL(/\/inventory/)
         await testInfo.attach(`${c.name}-de-${size.width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -72,5 +87,57 @@ test.describe('Post-login landing by role (AUT-2460)', () => {
     const apart = a.x + a.width + 4 <= b.x || b.x + b.width + 4 <= a.x || a.y + a.height + 4 <= b.y || b.y + b.height + 4 <= a.y
     expect(apart).toBe(true)
     await testInfo.attach('mechanic-topbar-apart-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  const stored = [
+    { role: 'TECH', from: '/mechanic/leave', target: '/mechanic/leave', name: 'mechanic-stored-leave-kept' },
+    { role: 'TECH', from: '/inventory', target: '/mechanic/queue', name: 'mechanic-stored-office-to-queue' },
+    { role: 'ADMIN', from: '/customers', target: '/customers', name: 'office-stored-customers-kept' },
+    { role: 'ADMIN', from: '/mechanic/queue', target: '/dashboard', name: 'office-stored-mechanic-to-dashboard' },
+  ]
+  for (const c of stored) {
+    test(`${c.role} with stored target ${c.from} ends on ${c.target}`, async ({ page }, testInfo) => {
+      await page.setViewportSize(PHONE)
+      await asRole(page, c.role)
+      await mockBackground(page)
+      await withStoredTarget(page, c.from)
+      await page.goto('/login')
+      await expect(page).toHaveURL(new RegExp(`${c.target}$`))
+      if (c.target === '/mechanic/leave') {
+        await expect(page.getByRole('heading', { name: deHr.leave.mechanic.title })).toBeVisible()
+      } else if (c.target === '/mechanic/queue') {
+        await expect(page.getByRole('heading', { name: deWorkshop.mechanic.queue.title })).toBeVisible()
+      } else {
+        await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible()
+      }
+      await testInfo.attach(`${c.name}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('a member of an inactive tenant opening /login sees the deactivation notice', async ({ page }, testInfo) => {
+    await page.setViewportSize(PHONE)
+    await page.addInitScript(() => window.localStorage.setItem('e2e-no-membership', 'tenant-inactive'))
+    await mockBackground(page)
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { name: deCommon.tenantInactive.title })).toBeVisible()
+    await testInfo.attach('login-tenant-inactive-notice-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a tenantless super admin with stored target /platform/tenants reaches the platform area', async ({ page }, testInfo) => {
+    await page.setViewportSize(PHONE)
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-no-membership', 'true')
+      window.localStorage.setItem('e2e-platform-role', 'SUPER_ADMIN')
+    })
+    await mockBackground(page)
+    await mockPlatformTenantHistory(page)
+    await page.route('**/api/platform/tenants*', (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
+    )
+    await withStoredTarget(page, '/platform/tenants')
+    await page.goto('/login')
+    await expect(page).toHaveURL(/\/platform\/tenants$/)
+    await expect(page.getByRole('heading', { name: dePlatform.tenants.pageTitle })).toBeVisible()
+    await testInfo.attach('login-platform-only-super-admin-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

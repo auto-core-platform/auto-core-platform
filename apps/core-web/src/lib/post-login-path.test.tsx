@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
-import { resolveLandingPath, RoleLandingRedirect } from './post-login-path'
+import { PostLoginRedirect, resolveLandingPath, RoleLandingRedirect } from './post-login-path'
 
 const state = vi.hoisted(() => ({ role: 'ADMIN' as string | null, pending: false, failed: false }))
 vi.mock('@/access/use-access', async () => {
@@ -17,6 +17,15 @@ vi.mock('@/access/use-access', async () => {
           : accessForRole(state.role as FixtureRole | null),
   }
 })
+const sessionState = vi.hoisted(() => ({
+  value: { isPending: false, isError: false, data: { activeTenant: { id: 't' } } } as {
+    isPending: boolean
+    isError: boolean
+    data: { activeTenant: unknown } | undefined
+  },
+}))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => sessionState.value }))
+vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ user: { uid: 'u1', email: 'a@b.c' } }) }))
 vi.mock('@/access/AccessLoadFailed', () => ({ AccessLoadFailed: () => <div>Access failed</div> }))
 
 afterEach(() => {
@@ -92,5 +101,38 @@ describe('RoleLandingRedirect (AUT-2460)', () => {
     state.failed = true
     renderRedirect('ADMIN')
     expect(screen.getByText('Access failed')).toBeInTheDocument()
+  })
+})
+
+describe('PostLoginRedirect (AUT-2460)', () => {
+  function renderPostLogin(from?: string) {
+    return render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<PostLoginRedirect from={from} />} />
+          <Route path="*" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  afterEach(() => {
+    sessionState.value = { isPending: false, isError: false, data: { activeTenant: { id: 't' } } }
+  })
+
+  it('waits for the role when the session has an active tenant', () => {
+    state.role = 'TECH'
+    renderPostLogin()
+    expect(screen.getByTestId('landing')).toHaveTextContent('/mechanic/queue')
+  })
+  it('keeps the old flow when the session call failed', () => {
+    sessionState.value = { isPending: false, isError: true, data: undefined }
+    renderPostLogin('/platform/tenants')
+    expect(screen.getByTestId('landing')).toHaveTextContent('/platform/tenants')
+  })
+  it('goes to the root without a tenant and without a stored target', () => {
+    sessionState.value = { isPending: false, isError: false, data: { activeTenant: null } }
+    renderPostLogin()
+    expect(screen.getByTestId('landing')).toHaveTextContent('/')
   })
 })
