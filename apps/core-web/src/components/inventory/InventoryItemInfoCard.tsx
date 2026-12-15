@@ -47,7 +47,7 @@ export function InventoryItemInfoCard({
   const brandList = Array.isArray(brandOptions) ? brandOptions : []
 
   return (
-    <Card className={className}>
+    <Card className={cn('min-w-0', className)}>
       <CardHeader className={cn('flex flex-row items-center justify-between space-y-0', isExpanded && 'items-start')}>
         <div>
           <CardTitle className="text-base font-semibold">{t('itemInfoCard.title')}</CardTitle>
@@ -55,7 +55,7 @@ export function InventoryItemInfoCard({
         {action && <div>{action}</div>}
       </CardHeader>
       <CardContent className={cn('space-y-4 text-sm', isExpanded && 'space-y-5', contentClassName)}>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid min-w-0 grid-cols-2 gap-4">
           <SkuField item={item} editable={editable} />
           <BrandField item={item} editable={editable} onChange={onChange} brandList={brandList} />
         </div>

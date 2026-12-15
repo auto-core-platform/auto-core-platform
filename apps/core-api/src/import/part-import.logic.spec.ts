@@ -406,4 +406,26 @@ describe('part-import.logic', () => {
       ]),
     );
   });
+
+  it.each([
+    ['sku', 64, 65, IMPORT_ERROR_CODES.SKU_TOO_LONG],
+    ['name', 200, 201, IMPORT_ERROR_CODES.PART_NAME_TOO_LONG],
+  ] as const)(
+    'AUT-2417: %s accepts %i and rejects %i characters',
+    (field, ok, tooLong, code) => {
+      const run = (length: number) =>
+        normalizePartRow(
+          makePartRecord({ ean: '4006381333931', [field]: 'x'.repeat(length) }),
+          IDENTITY_MAPPING,
+          'incadea:pilot',
+          emptyPartContext(),
+        );
+      expect(run(ok).issues).toEqual([]);
+      const rejected = run(tooLong);
+      expect(rejected.row).toBeNull();
+      expect(rejected.issues).toEqual([
+        expect.objectContaining({ code, field }),
+      ]);
+    },
+  );
 });

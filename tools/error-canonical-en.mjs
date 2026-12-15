@@ -36,6 +36,11 @@ export const CANONICAL_EN_MESSAGES = {
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
+  CATALOG_ITEM_VALIDATION_FAILED: "Some fields are invalid.",
+  CATALOG_ITEM_SKU_BLANK: "The part number is required.",
+  CATALOG_ITEM_SKU_TOO_LONG: "The part number is too long (max. 64 characters).",
+  CATALOG_ITEM_NAME_BLANK: "The name is required.",
+  CATALOG_ITEM_NAME_TOO_LONG: "The name is too long (max. 200 characters).",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
@@ -368,6 +373,14 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with the same details already exists. Check duplicate rows and existing vehicle data.',
   IMPORT_OWNER_CONTACT_CONFLICT:
     'The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.',
+  IMPORT_SKU_TOO_LONG:
+    "The part number is too long (max. 64 characters). Please shorten it in this row.",
+  IMPORT_PART_NAME_TOO_LONG:
+    "The name is too long (max. 200 characters). Please shorten it in this row.",
+  IMPORT_SUPPLIER_ARTICLE_NO_TOO_LONG:
+    "The supplier article number is too long (max. 64 characters). Please shorten it in this row.",
+  IMPORT_DESCRIPTION_TOO_LONG:
+    "The description is too long (max. 200 characters). Please shorten it in this row.",
   IMPORT_PART_NAME_REQUIRED:
     'The item name is missing. Enter a name for this row.',
   IMPORT_POSSIBLE_DUPLICATE:
