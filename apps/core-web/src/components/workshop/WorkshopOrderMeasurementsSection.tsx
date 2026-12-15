@@ -30,6 +30,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { canImportWorkshopMeasurement, canReadWorkshopMeasurements } from '@/features/actions/action-role-predicates'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -40,6 +41,16 @@ import {
 
 type WorkshopOrderMeasurementsSectionProps = {
   orderId: string
+}
+
+/** Loads results and device sources only for members the API lets read them (AUT-2406). */
+function usePermittedMeasurementReads(orderId: string, page: number) {
+  const access = useAccess()
+  const canRead = canReadWorkshopMeasurements(access)
+  return {
+    measurementsQuery: useWorkshopMeasurements(orderId, page, canRead),
+    deviceSourcesQuery: useInspectionDeviceSources(canRead && canImportWorkshopMeasurement(access)),
+  }
 }
 
 function useMeasurementSectionAction(
@@ -166,13 +177,114 @@ function MeasurementPagination({
   )
 }
 
+type MeasurementPreview = Awaited<ReturnType<ReturnType<typeof usePreviewWorkshopMeasurement>['mutateAsync']>>
+
+type MeasurementImportBodyProps = {
+  preview: MeasurementPreview | null
+  deviceSources: Array<{ id: string; device_model: string; device_serial: string }>
+  selectedDeviceId: string
+  onDeviceChange: (id: string) => void
+  reference: string
+  onReferenceChange: (value: string) => void
+  previewError: unknown
+  applyError: unknown
+}
+
+function MeasurementImportBody({
+  preview,
+  deviceSources,
+  selectedDeviceId,
+  onDeviceChange,
+  reference,
+  onReferenceChange,
+  previewError,
+  applyError,
+}: MeasurementImportBodyProps) {
+  const { t } = useTranslation('workshop')
+  return (
+    !preview ? (
+      <div className='space-y-3'>
+        <div className='space-y-1'>
+          <Label htmlFor='device-source'>{t('measurementsSection.deviceLabel')}</Label>
+          <select
+            id='device-source'
+            className={mobileNativeSelectClass}
+            value={selectedDeviceId}
+            onChange={(event) => onDeviceChange(event.target.value)}
+          >
+            {deviceSources.map((source) => (
+              <option key={source.id} value={source.id}>
+                {source.device_model} ({source.device_serial})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className='space-y-1'>
+          <Label htmlFor='measurement-ref'>{t('measurementsSection.referenceLabel')}</Label>
+          <Input
+            id='measurement-ref'
+            value={reference}
+            onChange={(event) => onReferenceChange(event.target.value)}
+          />
+        </div>
+        {previewError !== null ? (
+          <p className='text-sm text-destructive'>
+            {describeMeasurementError(previewError)}
+          </p>
+        ) : null}
+      </div>
+    ) : (
+      <div className='space-y-2 text-sm'>
+        <div className='flex items-center gap-2'>
+          <span className='text-muted-foreground'>{t('measurementsSection.status')}</span>
+          <StatusBadge
+            status={preview.state}
+            label={
+              MEASUREMENT_IMPORT_STATE_LABELS[preview.state] ??
+              preview.state
+            }
+          />
+        </div>
+        <p className='text-muted-foreground'>
+          {t('measurementsSection.device', {
+            serial: preview.reviewed_fields.device_serial,
+          })}
+        </p>
+        {preview.reviewed_fields.quarantine_reason ? (
+          <p className='text-warning'>
+            {MEASUREMENT_QUARANTINE_LABELS[
+              preview.reviewed_fields.quarantine_reason
+            ] ?? preview.reviewed_fields.quarantine_reason}
+          </p>
+        ) : null}
+        <ul className='grid grid-cols-2 gap-1'>
+          {preview.reviewed_fields.wheels.map((wheel) => (
+            <li key={`${wheel.axle}-${wheel.side}`}>
+              {t('measurementsSection.axleWheel', {
+                axle: wheel.axle,
+                side: MEASUREMENT_WHEEL_SIDE_LABELS[wheel.side] ?? wheel.side,
+                force: wheel.force,
+                unit: wheel.unit,
+              })}
+            </li>
+          ))}
+        </ul>
+        {applyError !== null ? (
+          <p className='text-sm text-destructive'>
+            {describeMeasurementError(applyError)}
+          </p>
+        ) : null}
+      </div>
+    )
+  )
+}
+
 export function WorkshopOrderMeasurementsSection({
   orderId,
 }: WorkshopOrderMeasurementsSectionProps) {
   const { t } = useTranslation('workshop')
   const [page, setPage] = useState(1)
-  const measurementsQuery = useWorkshopMeasurements(orderId, page)
-  const deviceSourcesQuery = useInspectionDeviceSources()
+  const { measurementsQuery, deviceSourcesQuery } = usePermittedMeasurementReads(orderId, page)
   const previewMutation = usePreviewWorkshopMeasurement(orderId)
   const applyMutation = useApplyWorkshopMeasurement(orderId)
 
@@ -236,80 +348,16 @@ export function WorkshopOrderMeasurementsSection({
             <DialogDescription>{t('measurementsSection.dialogDescription')}</DialogDescription>
           </DialogHeader>
 
-          {!preview ? (
-            <div className='space-y-3'>
-              <div className='space-y-1'>
-                <Label htmlFor='device-source'>{t('measurementsSection.deviceLabel')}</Label>
-                <select
-                  id='device-source'
-                  className={mobileNativeSelectClass}
-                  value={selectedDeviceId}
-                  onChange={(event) => setDeviceSourceId(event.target.value)}
-                >
-                  {deviceSources.map((source) => (
-                    <option key={source.id} value={source.id}>
-                      {source.device_model} ({source.device_serial})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className='space-y-1'>
-                <Label htmlFor='measurement-ref'>{t('measurementsSection.referenceLabel')}</Label>
-                <Input
-                  id='measurement-ref'
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
-                />
-              </div>
-              {previewMutation.isError ? (
-                <p className='text-sm text-destructive'>
-                  {describeMeasurementError(previewMutation.error)}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div className='space-y-2 text-sm'>
-              <div className='flex items-center gap-2'>
-                <span className='text-muted-foreground'>{t('measurementsSection.status')}</span>
-                <StatusBadge
-                  status={preview.state}
-                  label={
-                    MEASUREMENT_IMPORT_STATE_LABELS[preview.state] ??
-                    preview.state
-                  }
-                />
-              </div>
-              <p className='text-muted-foreground'>
-                {t('measurementsSection.device', {
-                  serial: preview.reviewed_fields.device_serial,
-                })}
-              </p>
-              {preview.reviewed_fields.quarantine_reason ? (
-                <p className='text-warning'>
-                  {MEASUREMENT_QUARANTINE_LABELS[
-                    preview.reviewed_fields.quarantine_reason
-                  ] ?? preview.reviewed_fields.quarantine_reason}
-                </p>
-              ) : null}
-              <ul className='grid grid-cols-2 gap-1'>
-                {preview.reviewed_fields.wheels.map((wheel) => (
-                  <li key={`${wheel.axle}-${wheel.side}`}>
-                    {t('measurementsSection.axleWheel', {
-                      axle: wheel.axle,
-                      side: MEASUREMENT_WHEEL_SIDE_LABELS[wheel.side] ?? wheel.side,
-                      force: wheel.force,
-                      unit: wheel.unit,
-                    })}
-                  </li>
-                ))}
-              </ul>
-              {applyMutation.isError ? (
-                <p className='text-sm text-destructive'>
-                  {describeMeasurementError(applyMutation.error)}
-                </p>
-              ) : null}
-            </div>
-          )}
+          <MeasurementImportBody
+            preview={preview}
+            deviceSources={deviceSources}
+            selectedDeviceId={selectedDeviceId}
+            onDeviceChange={setDeviceSourceId}
+            reference={reference}
+            onReferenceChange={setReference}
+            previewError={previewMutation.error}
+            applyError={applyMutation.error}
+          />
 
           <DialogFooter className='gap-2'>
             {!preview ? (

@@ -489,6 +489,7 @@
           "taskPauseFailed": "Aufgabe konnte nicht pausiert werden",
           "taskCompleted": "Aufgabe als erledigt markiert",
           "taskCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden",
+          "estimateNotApproved": "Kostenvoranschlag noch nicht freigegeben – Serviceberater informiert",
           "taskSwitched": "Zu Aufgabe gewechselt — Stempelung erfasst",
           "taskSwitchFailed": "Wechsel zur Aufgabe fehlgeschlagen",
           "taskAlreadyInProgress": "An dieser Aufgabe wird bereits gearbeitet. Bitte aktualisieren."
@@ -2161,6 +2162,7 @@
     "internalNotes": "Interne Notizen",
     "internalNotesPlaceholder": "Notizen für Serviceberater und Mechaniker…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
+    "internalNotesNone": "Keine internen Notizen",
     "internalNotesAria": "Interne Werkstattnotizen",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",

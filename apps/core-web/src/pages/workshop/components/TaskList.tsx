@@ -267,7 +267,7 @@ function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: Interna
           value={order.notes || ''}
           readOnly={isLocked}
           onSave={onSave}
-          emptyText={t('taskList.internalNotesEmpty')}
+          emptyText={t(isLocked ? 'taskList.internalNotesNone' : 'taskList.internalNotesEmpty')}
           ariaLabel={t('taskList.internalNotesAria')}
         />
       </CardContent>

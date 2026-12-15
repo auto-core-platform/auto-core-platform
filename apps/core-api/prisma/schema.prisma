@@ -4467,6 +4467,8 @@ model Invoice {
   date     DateTime      @default(now())
   date_day DateTime      @default(dbgenerated("(now() AT TIME ZONE 'Europe/Vienna')::date")) @db.Date
   due_date DateTime
+  /// True once the draft's due date was set by hand; issuing keeps it instead of the payment-terms default.
+  due_date_manual Boolean @default(false)
 
   supply_date_from DateTime? @db.Date
   supply_date_to   DateTime? @db.Date

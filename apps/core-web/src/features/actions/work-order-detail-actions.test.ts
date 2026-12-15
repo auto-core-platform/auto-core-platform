@@ -71,6 +71,16 @@ describe('work order detail registry actions', () => {
     if (offered.length === 0) expect(ids).toEqual([])
   })
 
+  it('withholds invoice draft and task reopen from ACCOUNTING on a completed order, and offers them to SALES (AUT-2406)', () => {
+    const record = order({ status: 'COMPLETED' })
+    const accounting = visibleIds('ACCOUNTING', record)
+    expect(accounting).not.toContain(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice)
+    expect(accounting.some((id) => id.startsWith(ENTITY_ACTION_IDS.workOrderReopenTask))).toBe(false)
+    const sales = visibleIds('SALES', record)
+    expect(sales).toContain(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice)
+    expect(sales.some((id) => id.startsWith(ENTITY_ACTION_IDS.workOrderReopenTask))).toBe(true)
+  })
+
   it('runs the page handler on the page and opens the order with ?action from Cmd+K', () => {
     const navigate = vi.fn()
     const toggleCheckout = vi.fn()

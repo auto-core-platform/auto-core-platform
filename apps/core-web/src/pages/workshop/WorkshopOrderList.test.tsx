@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkshopOrderList from './WorkshopOrderList'
 import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 
 const list = deWorkshop.orders.list
 
@@ -17,6 +19,8 @@ vi.mock('@/api/workshop', async (importOriginal) => {
     useGenerateWorkshopPdf: vi.fn(() => ({ mutateAsync: vi.fn() })),
   }
 })
+const accessRole = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRole.role) }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: 'ADMIN' } }),
 }))
@@ -49,11 +53,25 @@ function renderList() {
 describe('WorkshopOrderList parts pick queue button', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    accessRole.role = 'ADMIN'
     asMock(workshopApi.useWorkshopOrders).mockReturnValue({ data: undefined, isLoading: false })
   })
 
   afterEach(() => {
     cleanup()
+  })
+
+  it.each([
+    ['ADMIN', true],
+    ['SALES', true],
+    ['ACCOUNTING', false],
+  ] as const)('shows the new-order button for %s: %s (AUT-2406)', (role, shown) => {
+    accessRole.role = role
+    renderList()
+
+    if (shown) expect(screen.getByRole('button', { name: list.newOrder })).toBeInTheDocument()
+    else expect(screen.queryByRole('button', { name: list.newOrder })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: list.partsPickQueue })).toBeInTheDocument()
   })
 
   it('labels the header button "Parts pick queue" and keeps it enabled', () => {

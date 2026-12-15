@@ -12,6 +12,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   runWithTenantContext,
+  seedTestEmployee,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -60,10 +61,7 @@ describe('Workshop settings and holidays (e2e)', () => {
     await app.init();
 
     basePrisma = app.get(PrismaService);
-    const testTenant = await createTestTenant(
-      basePrisma,
-      'workshop-settings',
-    );
+    const testTenant = await createTestTenant(basePrisma, 'workshop-settings');
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -149,7 +147,9 @@ describe('Workshop settings and holidays (e2e)', () => {
     expect(response.body.holidayCountryIso).toBe('DE');
     expect(response.body.holidaySubdivisionCode).toBe('DE-BY');
     expect(
-      response.body.openingHours.find((hour: { weekday: number }) => hour.weekday === 3),
+      response.body.openingHours.find(
+        (hour: { weekday: number }) => hour.weekday === 3,
+      ),
     ).toEqual(
       expect.objectContaining({
         openTime: '08:00',
@@ -275,7 +275,7 @@ describe('Workshop settings and holidays (e2e)', () => {
     await request(app.getHttpServer())
       .delete(`/api/workshop/holidays/${short.body.id}`)
       .set('Authorization', `Bearer ${authToken}`)
-      .expect(204);
+      .expect(200);
   });
 
   it('holiday create returns 409 when dates collide', async () => {
@@ -301,7 +301,10 @@ describe('Workshop settings and holidays (e2e)', () => {
   });
 
   it('SALES can read settings but cannot write hours or holidays', async () => {
-    const salesTenant = await createTestTenant(basePrisma, 'workshop-settings-sales');
+    const salesTenant = await createTestTenant(
+      basePrisma,
+      'workshop-settings-sales',
+    );
     await runWithTenantContext(salesTenant.tenantId, async () => {
       await basePrisma.tenantMember.updateMany({
         where: {
@@ -346,6 +349,17 @@ describe('Workshop settings and holidays (e2e)', () => {
       .post('/api/workshop/holidays/impact')
       .set('Authorization', `Bearer ${salesToken}`)
       .send({ holiday: { observedOn: IMPACT_PROBE_DATE } })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/workshop/holidays/import')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({})
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .delete('/api/workshop/holidays/11111111-1111-4111-8111-111111111111')
+      .set('Authorization', `Bearer ${salesToken}`)
       .expect(403);
 
     await cleanupTestTenantGraph(basePrisma, salesTenant.tenantId);
@@ -438,6 +452,90 @@ describe('Workshop settings and holidays (e2e)', () => {
         }),
       ]),
     );
+  });
+
+  it('POST /holidays/import re-charges existing vacation, audits it and reports the count', async () => {
+    const leaveTenant = await createTestTenant(
+      basePrisma,
+      'workshop-leave-recalc',
+    );
+    const leaveToken = createTestAuthToken(app.get(AuthService), leaveTenant);
+    const nextYear = new Date().getUTCFullYear() + 1;
+    // Monday to Friday of the first full week of next year, holiday on Wednesday.
+    const jan1Weekday = new Date(`${nextYear}-01-01T00:00:00.000Z`).getUTCDay();
+    const monday = new Date(Date.UTC(nextYear, 0, 1 + ((8 - jan1Weekday) % 7)));
+    const iso = (offset: number) =>
+      new Date(monday.getTime() + offset * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const wednesday = iso(2);
+    const workdayMinutes = 570; // 07:30-17:00 seed schedule
+
+    const leaveId = await runWithTenantContext(
+      leaveTenant.tenantId,
+      async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId: leaveTenant.tenantId,
+          name: 'Leave Recalc Mechanic',
+          role: 'MECHANIC',
+        });
+        const leave = await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: leaveTenant.tenantId,
+            employee_id: employee.id,
+            start_on: new Date(`${iso(0)}T00:00:00.000Z`),
+            end_on: new Date(`${iso(4)}T00:00:00.000Z`),
+            status: 'BOOKED',
+            leave_type: 'VACATION',
+            minutes_charged: 5 * workdayMinutes,
+          },
+        });
+        return leave.id;
+      },
+    );
+    openHolidaysOk([
+      {
+        id: 'oh-recalc',
+        startDate: wednesday,
+        endDate: wednesday,
+        type: 'Public',
+        nationwide: true,
+        name: [{ language: 'DE', text: 'Testfeiertag' }],
+      },
+    ]);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/workshop/holidays/import')
+      .set('Authorization', `Bearer ${leaveToken}`)
+      .send({})
+      .expect(201);
+
+    expect(response.body.recalculatedLeaves).toBe(1);
+    expect(response.body.refundedMinutes).toBe(workdayMinutes);
+    expect(response.body.skippedLeaves).toBe(0);
+
+    await runWithTenantContext(leaveTenant.tenantId, async () => {
+      const leave = await basePrisma.leaveRequest.findFirstOrThrow({
+        where: { id: leaveId, tenant_id: leaveTenant.tenantId },
+      });
+      expect(leave.minutes_charged).toBe(4 * workdayMinutes);
+      const audit = await basePrisma.auditLog.findMany({
+        where: {
+          tenant_id: leaveTenant.tenantId,
+          entity_type: 'LeaveRequest',
+          entity_id: leaveId,
+        },
+      });
+      expect(audit).toHaveLength(1);
+      expect(audit[0].before).toMatchObject({
+        minutes_charged: 5 * workdayMinutes,
+      });
+      expect(audit[0].after).toMatchObject({
+        minutes_charged: 4 * workdayMinutes,
+      });
+    });
+
+    await cleanupTestTenantGraph(basePrisma, leaveTenant.tenantId);
   });
 
   it('POST /holidays/import is idempotent and refreshes imported rows', async () => {

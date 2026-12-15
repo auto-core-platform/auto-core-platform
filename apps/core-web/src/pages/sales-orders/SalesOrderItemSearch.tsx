@@ -15,6 +15,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { formatCurrency } from '@/lib/utils'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 
+/** Default bin, else the bin with the most stock (only for hits that have stock). */
+function pickLocation(item: { default_location?: string | null; warehouse_location?: string | null; quantity_available: number }) {
+  return item.default_location ?? (item.quantity_available > 0 ? item.warehouse_location : null)
+}
+
 /** Popover that searches the parts inventory and hands the picked part back. */
 export function SalesOrderItemSearch({
   onPick,
@@ -61,9 +66,9 @@ export function SalesOrderItemSearch({
                     <span className="text-xs text-muted-foreground">{item.name}</span>
                     <span className="flex flex-wrap items-center gap-x-2">
                       <SalesOrderStockBadge available={item.quantity_available} />
-                      {item.default_location ? (
+                      {pickLocation(item) ? (
                         <span className="text-xs text-muted-foreground">
-                          {t('orders.create.stock.location', { location: item.default_location })}
+                          {t('orders.create.stock.location', { location: pickLocation(item) })}
                         </span>
                       ) : null}
                     </span>

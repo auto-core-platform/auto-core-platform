@@ -318,6 +318,23 @@ describe('useTaskLifecycle', () => {
       expect(mockNavigate).not.toHaveBeenCalled()
     })
 
+    it('shows the mechanic copy and closes the dialog when the estimate is not approved (AUT-2405)', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce({
+        response: { status: 409, data: { code: 'WORKSHOP_ESTIMATE_NOT_APPROVED', message: 'Record the approval or continue with a reason.' } },
+      })
+      const { result } = setupHook()
+      act(() => result.current.setCompleteDialogOpen(true))
+      expect(result.current.completeDialogOpen).toBe(true)
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.estimateNotApproved)
+      expect(result.current.completeDialogOpen).toBe(false)
+      expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
     it('reloads the task after a refused completion so open parts show up', async () => {
       mockCompleteMutateAsync.mockRejectedValueOnce(new Error('Completion failed'))
       mockRefetch.mockClear()
