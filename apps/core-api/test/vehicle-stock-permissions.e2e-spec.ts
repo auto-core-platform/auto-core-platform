@@ -169,6 +169,9 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     success: 201,
   };
   const allRoutes = [...routes, moveRoute];
+  // Purchase cost and margin need vehicle_stock.cost.read (AUT-1714): ADMIN and OWNER, not SALES.
+  const costRoutes = routes.filter((route) => route.name === 'margin report');
+  const salesRoutes = routes.filter((route) => !costRoutes.includes(route));
 
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
     it.each(allRoutes)('refuses $name with 403 and a code', async (route) => {
@@ -183,12 +186,66 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
   });
 
   // Moving changes the vehicle's site, so it runs after every role has read and patched it.
-  describe.each(['SALES', 'ADMIN'] as const)('role %s', (role) => {
+  describe('role SALES without vehicle_stock.cost.read (AUT-1714)', () => {
+    it.each(costRoutes)('refuses $name with 403', async (route) => {
+      const res = await call(route.method, route.url(), bearers.SALES).expect(
+        403,
+      );
+      expect(res.body).toMatchObject({ statusCode: 403, code: 'HTTP_403' });
+    });
+
+    it('serves detail, list and stock age without any cost or margin field', async () => {
+      const bodies = await Promise.all(
+        [
+          `${STOCK}/${vehicleId}`,
+          `${STOCK}?page=1`,
+          `${STOCK}/reports/stock-age`,
+        ].map(
+          async (url) =>
+            (await call('get', url, bearers.SALES).expect(200)).body,
+        ),
+      );
+      const text = JSON.stringify(bodies);
+      for (const key of [
+        'stock_cost_basis',
+        '"cost_basis"',
+        'ledger_entries',
+        'calculated_profit',
+        'over_90_cost_basis',
+        'purchase_price',
+      ]) {
+        expect(text).not.toContain(key);
+      }
+    });
+
+    it('keeps cost fields in the detail for ADMIN', async () => {
+      const res = await call(
+        'get',
+        `${STOCK}/${vehicleId}`,
+        bearers.ADMIN,
+      ).expect(200);
+      expect(res.body).toHaveProperty('cost_basis');
+      expect(res.body).toHaveProperty('ledger_entries');
+    });
+  });
+
+  describe('role SALES', () => {
+    it.each(salesRoutes)('keeps access to $name', async (route) => {
+      await call(
+        route.method,
+        route.url(),
+        bearers.SALES,
+        await route.body?.(),
+      ).expect(route.success);
+    });
+  });
+
+  describe('role ADMIN', () => {
     it.each(routes)('keeps access to $name', async (route) => {
       await call(
         route.method,
         route.url(),
-        bearers[role],
+        bearers.ADMIN,
         await route.body?.(),
       ).expect(route.success);
     });

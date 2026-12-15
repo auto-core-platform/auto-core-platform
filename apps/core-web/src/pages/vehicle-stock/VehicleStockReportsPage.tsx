@@ -1,4 +1,5 @@
 import type { Access } from '@/access/access'
+import { useReportMarginAccess, withoutCostSort } from './use-report-margin-access'
 import { useEffect, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -325,7 +326,8 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const { state: urlState, update } = useVehicleStockReportsUrlState()
-  const { tab, bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
+  const { bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
+  const { canViewMargin, tab } = useReportMarginAccess(urlState.tab)
 
   const { sort, searchTerm, searching, sortQuery, searchQuery, onSort, setSort, changeSearch } = useReportSortSearch(tab, urlState, update)
 
@@ -334,9 +336,10 @@ export default function VehicleStockReportsPage() {
 
   const emDash = t('shared.emDash')
 
-  const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
+  // Cost fields are absent (undefined) for members without the cost right.
+  const formatMoney = (value: string | null | undefined) => (value == null ? emDash : formatCurrency(value))
 
-  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
@@ -362,7 +365,7 @@ export default function VehicleStockReportsPage() {
   const siteHeader: ReportHeader[] = scope.columnHeader(t('reports.site')).map((label) => ({ label }))
   const siteCell = (siteId: string | null) => scope.columnCell(siteId, emDash)
   const headerFor = tab === 'age' ? buildAgeHeaders : buildMarginHeaders
-  const headers = headerFor(t, siteHeader)
+  const headers = withoutCostSort(headerFor(t, siteHeader), canViewMargin)
 
   const emptyState = <ReportEmptyState tab={tab} searching={searching} action={<RegistryActionButton action={reportActions.resetFilters} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />} />
 

@@ -22,9 +22,11 @@ function AgedStockDashboardWidgetContent() {
           {isLoading ? (
             <Skeleton className="mt-2 h-4 w-32" />
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('dashboardWidgets.agedStockCostBasis', { amount: formatCurrency(data?.summary.over_90_cost_basis ?? '0.00') })}
-            </p>
+            data?.summary.over_90_cost_basis != null && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t('dashboardWidgets.agedStockCostBasis', { amount: formatCurrency(data.summary.over_90_cost_basis) })}
+              </p>
+            )
           )}
         </>
       )}

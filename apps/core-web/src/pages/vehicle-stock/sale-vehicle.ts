@@ -11,12 +11,11 @@ export function vehicleFromSale(sale: VehicleSale | undefined): VehicleStockDeta
   if (!sale || !vehicle) return undefined
   return {
     ...vehicle,
-    cost_basis: sale.cost_basis_preview ?? 0,
+    cost_basis: sale.cost_basis_preview,
     key_number: null,
     registration_certificate_no: null,
     reserved_for_customer_id: null,
     location_id: null,
-    ledger_entries: [],
     purchases: [],
     sales: [],
     workshop_orders: [],

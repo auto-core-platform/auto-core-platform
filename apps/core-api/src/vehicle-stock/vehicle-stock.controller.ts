@@ -52,6 +52,7 @@ import {
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { RESERVATION_EXPIRED_FILTER } from './vehicle-reservation.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
@@ -73,6 +74,7 @@ export class VehicleStockController {
     private readonly gewaehrleistungDueList: GewaehrleistungDueListReadService,
     private readonly gewaehrleistungDueContact: GewaehrleistungDueContactService,
     private readonly tenantContext: TenantContextService,
+    private readonly costVisibility: VehicleCostVisibility,
   ) {}
 
   @Get('capped-count')
@@ -126,20 +128,22 @@ export class VehicleStockController {
     @Query('cursor') cursor?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    return dispatchVehicleStockList(
-      this.stock,
-      {
-        search,
-        stockStatus,
-        page,
-        limit,
-        pageSize,
-        sortField,
-        sortDirection,
-        pagination,
-        cursor,
-      },
-      scopeContext,
+    return this.costVisibility.project(
+      dispatchVehicleStockList(
+        this.stock,
+        {
+          search,
+          stockStatus,
+          page,
+          limit,
+          pageSize,
+          sortField,
+          sortDirection,
+          pagination,
+          cursor,
+        },
+        scopeContext,
+      ),
     );
   }
 
@@ -149,8 +153,14 @@ export class VehicleStockController {
     type: VehicleStockAgeReportResponseDto,
     description: 'Paginated stock age report',
   })
-  stockAgeReport(@Query() query: VehicleStockAgeReportQueryDto) {
-    return this.reports.stockAge(query);
+  async stockAgeReport(@Query() query: VehicleStockAgeReportQueryDto) {
+    // Ordering by cost would leak the hidden values.
+    const hideCost = !(await this.costVisibility.canRead());
+    const effective =
+      hideCost && query.sort?.startsWith('cost_basis:')
+        ? { ...query, sort: undefined }
+        : query;
+    return this.costVisibility.project(this.reports.stockAge(effective));
   }
 
   @Get('reports/margin')
@@ -230,7 +240,7 @@ export class VehicleStockController {
 
   @Get(':vehicleId')
   detail(@Param('vehicleId') vehicleId: string) {
-    return this.stock.detail(vehicleId);
+    return this.costVisibility.project(this.stock.detail(vehicleId));
   }
 
   @Patch(':vehicleId')
