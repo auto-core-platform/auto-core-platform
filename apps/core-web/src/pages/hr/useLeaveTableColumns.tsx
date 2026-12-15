@@ -50,8 +50,9 @@ export function useLeaveTableColumns(
         cell: ({ row }) => <LeaveStatusBadge status={row.original.status} />,
       },
       {
-        accessorKey: 'note',
-        meta: { mobile: 'hidden' },
+        id: 'note',
+        accessorFn: (row) => row.note ?? '',
+        meta: { mobile: 'additional' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.note')} />,
         cell: ({ row }) => row.original.note || i18n.t('common:placeholders.missing'),
       },

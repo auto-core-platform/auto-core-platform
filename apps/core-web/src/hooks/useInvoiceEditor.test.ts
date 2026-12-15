@@ -31,6 +31,26 @@ describe('useInvoiceEditor dates', () => {
   })
 })
 
+describe('useInvoiceEditor due date', () => {
+  it('is invalid while the due date is before the invoice date', () => {
+    const hook = validEditor()
+    act(() => hook.result.current.setDate(new Date(2026, 11, 14)))
+    act(() => hook.result.current.setDueDate(new Date(2026, 11, 1)))
+    expect(hook.result.current.isValid).toBe(false)
+  })
+
+  it('follows the invoice date by 14 days until it was set by hand', () => {
+    const hook = validEditor()
+    act(() => hook.result.current.setDate(new Date(2026, 11, 1)))
+    expect(hook.result.current.dueDate).toEqual(new Date(2026, 11, 15))
+    expect(hook.result.current.dueDateManual).toBe(false)
+    act(() => hook.result.current.setDueDate(new Date(2026, 11, 20)))
+    act(() => hook.result.current.setDate(new Date(2026, 11, 2)))
+    expect(hook.result.current.dueDate).toEqual(new Date(2026, 11, 20))
+    expect(hook.result.current.dueDateManual).toBe(true)
+  })
+})
+
 describe('useInvoiceEditor line discount', () => {
   const discounted = () => {
     const hook = validEditor()

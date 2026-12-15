@@ -10,6 +10,7 @@ import {
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import { expectedMinutesForScheduleDay } from './hr-work-schedule.time.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
+import { LEAVE_ERROR_CODES } from './hr-leave.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 
 export interface TenantCalendarData {
@@ -17,6 +18,17 @@ export interface TenantCalendarData {
   openingHours: WorkshopOpeningHour[];
   holidays: WorkshopHoliday[];
 }
+
+export type WorkScheduleRow = {
+  effective_from: Date;
+  days: Array<{
+    weekday: number;
+    is_working: boolean;
+    start_time: string | null;
+    end_time: string | null;
+    break_minutes: number;
+  }>;
+};
 
 export function enumerateIsoDates(from: string, to: string): string[] {
   const dates: string[] = [];
@@ -121,17 +133,43 @@ export class HrWorkdayService {
       },
       include: { days: true },
       orderBy: { effective_from: 'asc' },
-    })) as Array<{
-      effective_from: Date;
-      days: Array<{
-        weekday: number;
-        is_working: boolean;
-        start_time: string | null;
-        end_time: string | null;
-        break_minutes: number;
-      }>;
-    }>;
+    })) as WorkScheduleRow[];
 
+    return this.sumChargeable(dates, schedules, hours, holidays);
+  }
+
+  /** One query for the schedules of several employees (no N+1). */
+  async loadSchedulesByEmployee(
+    tenantId: string,
+    employeeIds: string[],
+    upTo: string,
+  ): Promise<Map<string, WorkScheduleRow[]>> {
+    const rows = (await this.prisma.employeeWorkSchedule.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: { in: employeeIds },
+        effective_from: { lte: this.toDateOnly(upTo) },
+      },
+      include: { days: true },
+      orderBy: { effective_from: 'asc' },
+    })) as Array<WorkScheduleRow & { employee_id: string }>;
+    const byEmployee = new Map<string, WorkScheduleRow[]>();
+    for (const row of rows) {
+      byEmployee.set(row.employee_id, [
+        ...(byEmployee.get(row.employee_id) ?? []),
+        row,
+      ]);
+    }
+    return byEmployee;
+  }
+
+  /** Chargeable minutes for preloaded schedules; throws without a schedule. */
+  sumChargeable(
+    dates: string[],
+    schedules: WorkScheduleRow[],
+    hours: WorkshopOpeningHour[],
+    holidays: WorkshopHoliday[],
+  ): { minutes: number; workdays: number } {
     let minutes = 0;
     let workdays = 0;
     for (const dateStr of dates) {
@@ -164,18 +202,22 @@ export class HrWorkdayService {
   ): number {
     const schedule = this.resolveScheduleForDate(dateStr, schedules);
     if (!schedule) {
-      throw new BadRequestException(
-        `No work schedule found for employee on ${dateStr}`,
-      );
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORK_SCHEDULE,
+        message: `No work schedule found for employee on ${dateStr}`,
+        date: dateStr,
+      });
     }
 
     const { year, month, day } = parseLocalDate(dateStr);
     const weekday = isoWeekdayFromUtcDate(year, month, day);
     const dayRow = schedule.days.find((row) => row.weekday === weekday);
     if (!dayRow) {
-      throw new BadRequestException(
-        `No work schedule day found for weekday ${weekday}`,
-      );
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORK_SCHEDULE,
+        message: `No work schedule day found for weekday ${weekday}`,
+        date: dateStr,
+      });
     }
     if (!dayRow.is_working) {
       return 0;

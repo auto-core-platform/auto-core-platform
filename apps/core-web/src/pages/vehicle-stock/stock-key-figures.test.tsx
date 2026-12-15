@@ -55,6 +55,13 @@ describe('stock key figures (AUT-1697)', () => {
     expect(screen.getByTestId('stock-figure-location')).toHaveTextContent(deVehicleStock.stockDetail.noLocation)
   })
 
+  it('WHEN the listing is still loading THEN the price shows a dash, never an ellipsis', () => {
+    listing.value = { data: null, isLoading: true, isError: false }
+    renderFigures()
+    expect(screen.getByTestId('stock-figure-price')).toHaveTextContent('–')
+    expect(screen.getByTestId('stock-figure-price')).not.toHaveTextContent('…')
+  })
+
   it('WHEN no purchase is received or the vehicle is not used THEN no listing is requested and no link shows', () => {
     expect(hasListingEligibility(vehicle)).toBe(true)
     expect(hasListingEligibility({ ...vehicle, purchases: [] } as unknown as VehicleStockDetail)).toBe(false)

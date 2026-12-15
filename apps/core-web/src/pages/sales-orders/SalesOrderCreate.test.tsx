@@ -328,6 +328,40 @@ describe('SalesOrderCreate autosave', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
+  it('asks before the browser reloads with unsaved lines and not without lines', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    const view = renderPage()
+    const empty = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(empty)
+    expect(empty.defaultPrevented).toBe(false)
+    view.unmount()
+
+    await addLine()
+    const withLine = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(withLine)
+    expect(withLine.defaultPrevented).toBe(true)
+  })
+
+  it('asks before an in-app link leaves with unsaved lines and Stay keeps them', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    await addLine()
+    const link = document.createElement('a')
+    link.href = '/customers'
+    document.body.appendChild(link)
+
+    fireEvent.click(link)
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.leave.title)
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.leave.stay }))
+    expect(screen.getAllByText('OIL-1').length).toBeGreaterThan(0)
+
+    fireEvent.click(link)
+    fireEvent.click(await screen.findByRole('button', { name: deSales.orders.create.leave.discard }))
+    expect(mockNavigate).toHaveBeenCalledWith('/customers')
+    link.remove()
+  })
+
   it('leaves without a prompt when nothing was entered', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()

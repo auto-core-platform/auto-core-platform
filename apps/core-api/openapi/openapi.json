@@ -10130,7 +10130,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopHolidayDto"
+                  "$ref": "#/components/schemas/CreateWorkshopHolidayResponseDto"
                 }
               }
             }
@@ -10291,8 +10291,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+                }
+              }
+            }
           }
         },
         "summary": "",
@@ -37914,7 +37921,9 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500,
+            "description": "Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes."
           },
           "internalNotes": {
             "type": "string"
@@ -37930,6 +37939,12 @@
             "nullable": true,
             "example": "2026-11-30",
             "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
+          },
+          "dueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31",
+            "description": "Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default."
           },
           "items": {
             "type": "array",
@@ -44924,6 +44939,77 @@
           "observedOn"
         ]
       },
+      "HolidayLeaveRecalcDto": {
+        "type": "object",
+        "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          }
+        },
+        "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves"
+        ]
+      },
+      "CreateWorkshopHolidayResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "observedOn": {
+            "type": "string",
+            "example": "2026-12-24"
+          },
+          "repeatsAnnually": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "closeTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopHolidaySource"
+              }
+            ]
+          },
+          "leaveRecalc": {
+            "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "observedOn",
+          "repeatsAnnually",
+          "isClosed",
+          "source",
+          "leaveRecalc"
+        ]
+      },
       "CalendarImpactHolidayDto": {
         "type": "object",
         "properties": {
@@ -45087,6 +45173,18 @@
       "ImportWorkshopHolidaysResponseDto": {
         "type": "object",
         "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          },
           "imported": {
             "type": "number"
           },
@@ -45101,6 +45199,9 @@
           }
         },
         "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves",
           "imported",
           "skipped",
           "yearFrom",
@@ -62381,7 +62482,7 @@
           },
           "averageWorkdayMinutes": {
             "type": "number",
-            "description": "Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.",
+            "description": "Average working minutes per workday of the applicable work schedule, 0 without one (leave is then shown in minutes); basis for showing leave minutes as days.",
             "example": 480
           },
           "timezone": {
@@ -64500,6 +64601,11 @@
             "nullable": true,
             "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
           },
+          "alreadyBookedByCountNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
           "entries": {
             "type": "array",
             "items": {
@@ -64800,6 +64906,30 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "bookedByCountNumber": {
+            "type": "string",
+            "description": "Other stocktake that already booked this bin."
+          }
+        },
+        "required": [
+          "lineId",
+          "sku",
+          "locationCode",
+          "bookedByCountNumber"
+        ]
+      },
       "InventoryCountPostingDeviationDto": {
         "type": "object",
         "properties": {
@@ -64857,6 +64987,13 @@
             "type": "string",
             "description": "Value of all shortages (negative)."
           },
+          "alreadyBooked": {
+            "description": "Lines another stocktake already booked after they were counted; posting is refused until they are counted again.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingBlockedLineDto"
+            }
+          },
           "topDeviations": {
             "description": "Up to five lines with the largest absolute value.",
             "type": "array",
@@ -64874,6 +65011,7 @@
           "surplusValue",
           "shortageCount",
           "shortageValue",
+          "alreadyBooked",
           "topDeviations"
         ]
       },

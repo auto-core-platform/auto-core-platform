@@ -133,6 +133,7 @@ export type IntakeCreateMessages = {
   pickerlOpened: string
   orderCreated: string
   createFailed: string
+  phoneSaveFailed: string
 }
 
 type IntakeCreateDeps = {
@@ -154,6 +155,8 @@ type IntakeCreateDeps = {
   /** Set when the advisor confirmed a second §57a order although one is open at another site. */
   confirmPickerlOtherSite?: boolean
   registerVehicle: (payload: ReturnType<typeof buildRegisterPayload>) => Promise<ExistingVehicle>
+  /** Saves the phone the advisor confirmed for the customer picked in the email-match prompt (AUT-2403). */
+  updateCustomerPhone: (customerId: string, phone: string) => Promise<unknown>
   createOrder: CreateOrderFn
   pendingCallbacks: PendingCallbacks
   notify: {
@@ -207,14 +210,25 @@ async function registeredVehicleForIntake(deps: IntakeCreateDeps): Promise<Exist
     deps.notify.toastError(deps.messages.selectCustomer)
     return undefined
   }
+  const { updatePhone, ...choice } = { updatePhone: undefined, ...deps.customerChoice }
   const vehicle = await deps.registerVehicle(
-    { ...buildRegisterPayload(deps.newVehicle, deps.newCustomer, deps.customerMode, deps.selectedCustomer?.id), ...deps.customerChoice },
+    { ...buildRegisterPayload(deps.newVehicle, deps.newCustomer, deps.customerMode, deps.selectedCustomer?.id), ...choice },
   )
+  if (updatePhone && 'customerId' in choice) await saveConfirmedPhone(choice.customerId, updatePhone, deps)
   if (!vehicle.customer?.id) {
     deps.notify.toastError(deps.messages.noCustomerLinked)
     return undefined
   }
   return vehicle
+}
+
+/** The advisor confirmed the typed phone for the existing customer; a failure is reported but must not block the order. */
+async function saveConfirmedPhone(customerId: string, phone: string, deps: IntakeCreateDeps): Promise<void> {
+  try {
+    await deps.updateCustomerPhone(customerId, phone)
+  } catch {
+    deps.notify.toastError(deps.messages.phoneSaveFailed)
+  }
 }
 
 function intakeOrderPayload(vehicle: ExistingVehicle, deps: IntakeCreateDeps): CreateOrderPayload {

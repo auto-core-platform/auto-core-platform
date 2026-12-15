@@ -240,7 +240,16 @@ describe('invoice-pdf.layout golden text', () => {
     );
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.plateLabel'));
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.notesTitle'));
+    expect(text).toContain('Please pay within 14 days.');
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.taxBreakdownTitle'));
+  });
+
+  it('AUT-2541: omits the notes section when no customer-visible note exists', () => {
+    const text = extractVisibleTextFromHtml(
+      renderInvoice({ ...createV2Snapshot(), notes: null }, 'de'),
+    );
+    expect(text).not.toContain(pdfLocaleString(dePdf, 'invoice.notesTitle'));
+    expect(text).not.toContain('INTERNAL-ONLY');
   });
 
   it('renders English labels and footer title from pdf.json', () => {

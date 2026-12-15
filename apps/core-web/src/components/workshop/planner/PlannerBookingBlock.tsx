@@ -19,6 +19,8 @@ import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 import { isPlannerDragReschedulable } from '@/features/workshop/planner/planner-drag-reschedule'
+import { awayDayKey } from '@/features/workshop/planner/planner-away'
+import { bookingDayPart } from '@/features/workshop/planner/planner-multiday'
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
@@ -33,6 +35,8 @@ interface PlannerBookingBlockProps {
   /** Drag overlay only: the drop window is already taken by another order (AUT-2065). */
   blockedLabel?: string | null
   week?: { date: string; timezone: string }
+  /** Day view: the shown date (week cards carry it in `week`). */
+  date?: string
   /** Mechanic rows: moving between cells is not a bay move, so the card stays put. */
   noDrag?: boolean
 }
@@ -160,18 +164,44 @@ function OverlapMarker({ booking }: { booking: PlannerBooking }) {
   )
 }
 
+function DayPartChip({ booking, date, timezone }: { booking: PlannerBooking; date?: string; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  const part = date ? bookingDayPart(booking, date, timezone) : null
+  if (!part) return null
+  return (
+    <span
+      data-testid="planner-booking-day-part"
+      className="w-fit whitespace-nowrap rounded-full border border-border px-1.5 tabular-nums text-muted-foreground"
+    >
+      {t('planner.grid.dayOf', { index: part.index, count: part.count })}
+    </span>
+  )
+}
+
+/** Times of the part shown on this date: a multi-day card never shows the same clock time twice (AUT-2411). */
+function dayPartTimes(booking: PlannerBooking, date: string, timezone: string): string {
+  const part = bookingDayPart(booking, date, timezone)
+  const start = formatTimeInZone(booking.scheduledStartAt, timezone)
+  const end = formatTimeInZone(booking.scheduledEndAt, timezone)
+  if (!part) return `${start}–${end}`
+  if (part.startsToday) return `${start}–`
+  return part.endsToday ? `–${end}` : ''
+}
+
 function WeekTimeRow({
   booking,
   timezone,
+  date,
   status,
 }: {
   booking: PlannerBooking
   timezone: string
+  date: string
   status: React.ReactNode
 }) {
   return (
     <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
-      <span>{formatTimeInZone(booking.scheduledStartAt, timezone)}–{formatTimeInZone(booking.scheduledEndAt, timezone)}</span>
+      <span>{dayPartTimes(booking, date, timezone)}</span>
       {status}
     </div>
   )
@@ -254,6 +284,7 @@ function BookingDetails({
   isMechanicAway,
   isConflict,
   week,
+  date,
   reserveTrigger,
   showMenu,
   timezone,
@@ -264,6 +295,7 @@ function BookingDetails({
   isMechanicAway: boolean
   isConflict: boolean
   week: PlannerBookingBlockProps['week']
+  date?: string
   reserveTrigger: boolean
   showMenu: boolean
 }) {
@@ -274,8 +306,9 @@ function BookingDetails({
     return (
       <>
         <BookingHeader {...header}>
-          <WeekTimeRow booking={booking} timezone={week.timezone} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
+          <WeekTimeRow booking={booking} timezone={week.timezone} date={week.date} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
         </BookingHeader>
+        <DayPartChip booking={booking} date={week.date} timezone={week.timezone} />
         <OverdueMarker booking={booking} timezone={timezone} />
         {isMechanicAway && <MechanicAwayMarker />}
         {chip}
@@ -288,6 +321,7 @@ function BookingDetails({
       <BookingHeader {...header}>
         <DayStatusRow status={status} chip={chip} isMechanicAway={isMechanicAway} />
       </BookingHeader>
+      <DayPartChip booking={booking} date={date} timezone={timezone} />
       <OverdueMarker booking={booking} timezone={timezone} />
       {chip}
       {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
@@ -401,6 +435,18 @@ function useLockedRunningReason(booking: PlannerBooking, flags: { isDragging: bo
   }
 }
 
+function draggableId(orderId: string, weekDate: string | undefined, isOverlay: boolean): string {
+  if (isOverlay) return `overlay-${orderId}`
+  return weekDate ? `${orderId}__${weekDate}` : orderId
+}
+
+/** The planned mechanic is away on this very date, not just somewhere within the order (AUT-2411). */
+function useIsMechanicAway(orderId: string, week: PlannerBookingBlockProps['week'], date: string | undefined): boolean {
+  const awayDays = React.useContext(PlannerAwayOrdersContext)
+  const shown = week?.date ?? date
+  return !!shown && awayDays.has(awayDayKey(orderId, shown))
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
@@ -411,19 +457,19 @@ export function PlannerBookingBlock({
   blockedLabel,
   week,
   noDrag = false,
+  date,
 }: PlannerBookingBlockProps) {
   const isHighlighted = React.useContext(PlannerHighlightContext).has(booking.orderId)
   const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
-  const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
+  const isMechanicAway = useIsMechanicAway(booking.orderId, week, date)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = shouldReserveTrigger(booking, { canExtend, week: !!week, isDragging })
   const lockedReason = useLockedRunningReason(booking, { isDragging, noDrag })
   const isDraggable = canDragBooking(booking, { isMoving, isDragging, noDrag })
-  const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
-    id: isDragging ? `overlay-${booking.orderId}` : bookingDragId,
+    id: draggableId(booking.orderId, week?.date, isDragging),
     data: { orderId: booking.orderId },
     disabled: !isDraggable,
   })
@@ -445,7 +491,7 @@ export function PlannerBookingBlock({
       className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
+      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} date={date} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel isDragging={isDragging} label={targetLabel} blockedLabel={blockedLabel} />
     </button>
   )

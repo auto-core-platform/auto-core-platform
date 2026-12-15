@@ -16,9 +16,9 @@ export interface CountPostingLineInput {
   currentReserved: Decimal;
   /**
    * Another stocktake already booked an INVENTORY_COUNT adjustment on this
-   * item/bin after the entry's ledger position (overlapping counts).
+   * item/bin after the entry's ledger position (overlapping counts): its number.
    */
-  countPostedSinceEntry?: boolean;
+  countPostedSinceEntry?: string | null;
 }
 
 export interface CountPostingRow {
@@ -32,6 +32,8 @@ export interface CountPostingBlockedLine {
   lineId: string;
   sku: string;
   locationCode: string;
+  /** Number of the other stocktake that already booked this bin (already-booked lines only). */
+  bookedByCountNumber?: string;
 }
 
 export interface CountPostingPlan {
@@ -60,6 +62,7 @@ export function planInventoryCountPosting(
         lineId: line.lineId,
         sku: line.sku,
         locationCode: line.locationCode,
+        bookedByCountNumber: line.countPostedSinceEntry,
       });
       continue;
     }

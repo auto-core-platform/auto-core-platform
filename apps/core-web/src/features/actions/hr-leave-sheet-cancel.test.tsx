@@ -9,6 +9,7 @@ import { useHrLeaveRegistryActions } from './hr-actions'
 
 registerGermanUiForTests()
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('@/api/employees', () => ({
   useEmployees: () => ({ data: { data: [{ id: 'me', name: 'Anna Beispiel', role: 'MECHANIC', averageWorkdayMinutes: 480 }] } }),
 }))

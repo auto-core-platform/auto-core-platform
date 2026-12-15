@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { BadRequestException } from '@nestjs/common';
 import { PurchaseInvoiceStatus, type Prisma } from '@prisma/client';
 import {
@@ -156,9 +157,20 @@ export function buildPurchaseInvoiceListWhere(
       query.status !== PurchaseInvoiceStatus.POSTED && { id: { in: [] } }),
     ...(search && {
       OR: [
-        { vendor_invoice_number: { contains: search, mode: 'insensitive' } },
-        { invoice_number: { contains: search, mode: 'insensitive' } },
-        { vendor: { name: { contains: search, mode: 'insensitive' } } },
+        {
+          vendor_invoice_number: {
+            contains: escapeLike(search),
+            mode: 'insensitive',
+          },
+        },
+        {
+          invoice_number: { contains: escapeLike(search), mode: 'insensitive' },
+        },
+        {
+          vendor: {
+            name: { contains: escapeLike(search), mode: 'insensitive' },
+          },
+        },
       ],
     }),
   };
