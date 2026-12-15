@@ -158,8 +158,8 @@ async function shrinkOpenReservation(
 /**
  * Keeps the ON_HAND reservation of an existing part line in step with an edited quantity. A line without any
  * reservation that still waits for picking is reserved like a new line. Growing reserves the delta up to the free
- * stock (partial); shrinking gives back the
- * newest open, not yet staged reservations first and never touches quantity that is already staged or consumed.
+ * stock (partial); shrinking gives back the newest open, not yet staged reservations first and never touches
+ * quantity that is already staged or consumed.
  */
 export async function syncLineReservationQuantity(
   tx: Prisma.TransactionClient,
@@ -172,7 +172,7 @@ export async function syncLineReservationQuantity(
       id: string;
       catalog_item_id: string | null;
       quantity: Decimal;
-      part_execution_status?: WorkshopPartLineExecutionStatus | null;
+      part_execution_status: WorkshopPartLineExecutionStatus | null;
     };
     newQuantity: Decimal;
   },
