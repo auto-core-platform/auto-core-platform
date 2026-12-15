@@ -664,6 +664,15 @@ test.describe('Credit notes UI', () => {
             snapshot: null,
           },
         ],
+        remainingLines: [
+          {
+            originalItemId: INVOICE_ITEM_ID,
+            remainingQuantity: '2.000',
+            remainingNet: '100.00',
+            remainingTax: '20.00',
+            remainingGross: '120.00',
+          },
+        ],
       });
 
       await page.route(
@@ -721,6 +730,8 @@ test.describe('Credit notes UI', () => {
       await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
       await expect(page.getByRole('dialog')).toBeHidden();
       await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent.replace('.', ','));
+      await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByText(/Restbestand/)).toHaveCount(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`credit-note-partial-create-${typed.replace(/[,.]/g, (c) => (c === ',' ? 'comma' : 'dot'))}`, {
         body: await page.screenshot(),
