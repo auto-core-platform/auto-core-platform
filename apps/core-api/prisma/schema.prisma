@@ -2403,6 +2403,10 @@ model Vendor {
   tenant_id           String
   tenant              Tenant   @relation(fields: [tenant_id], references: [id])
   name                String
+
+  /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
+  phonetic_codes String[] @default([])
+
   /// AUT-1832: optional, null when unknown (no placeholder addresses).
   email               String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
@@ -2442,6 +2446,7 @@ model Vendor {
   @@index([tenant_id, createdAt, id])
   // Case-insensitive uniqueness (AUT-1833): raw index vendors_tenant_id_account_number_ci_key on (tenant_id, upper(btrim(account_number))), see migration.
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
+  @@index([phonetic_codes], type: Gin, map: "vendors_phonetic_codes_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
   @@index([account_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_account_number_trgm_idx")
   @@map("vendors")
@@ -2654,6 +2659,11 @@ model Customer {
   phone_digits String?
   vat_id       String? // UID-Nummer
 
+  /// AUT-1250: folded first/last/company name (ß→ss, umlauts and accents removed), kept by DB trigger; backs name search.
+  search_key     String?
+  /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
+  phonetic_codes String[] @default([])
+
   address_street  String?
   address_city    String?
   address_zip     String?
@@ -2713,6 +2723,8 @@ model Customer {
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
   @@index([tenant_id])
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_search_key_trgm_idx")
+  @@index([phonetic_codes], type: Gin, map: "customers_phonetic_codes_idx")
   @@index([first_name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_first_name_trgm_idx")
   @@index([last_name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_last_name_trgm_idx")
   @@index([company_name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_company_name_trgm_idx")
@@ -4898,6 +4910,10 @@ model Employee {
   user_id                    String?                     @map("user_id")
   user                       User?                       @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   name                       String
+
+  /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
+  phonetic_codes String[] @default([])
+
   role                       EmployeeRole
   is_active                  Boolean                     @default(true)
   sort_order                 Int                         @default(0)
@@ -4927,6 +4943,7 @@ model Employee {
   @@index([tenant_id])
   @@index([user_id])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "employees_name_trgm_idx")
+  @@index([phonetic_codes], type: Gin, map: "employees_phonetic_codes_idx")
   @@map("employees")
 }
 
@@ -5003,6 +5020,13 @@ enum LeaveType {
   OTHER
 }
 
+/// AUT-1436 part of the day a single-day leave covers; FULL for ranges.
+enum LeaveDayPart {
+  FULL
+  MORNING
+  AFTERNOON
+}
+
 model LeaveRequest {
   id                 String             @id @default(uuid())
   tenant_id          String
@@ -5015,6 +5039,7 @@ model LeaveRequest {
   leave_type         LeaveType          @default(VACATION)
   /// Working minutes the absence covers. Only VACATION is deducted from the leave balance.
   minutes_charged    Int
+  day_part           LeaveDayPart       @default(FULL)
   note               String?
   cancel_reason      String?
   /// AUT-1425 reason given when an approval request is rejected.

@@ -660,6 +660,8 @@
       "awayRegion": "Absences",
       "dayOf": "Day {{index}}/{{count}}",
       "conflict": "Outside hours",
+      "conflictClosed": "Closed",
+      "conflictHoliday": "Holiday: {{name}}",
       "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
       "customerNotInformedTitle": "Customer not informed yet",
@@ -788,7 +790,8 @@
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
-      "untilClose": "Until closing"
+      "untilClose": "Until closing",
+      "plusDay": "+1 day"
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1162,7 +1165,8 @@
       "invalid": "End must be after start",
       "reasonFormat": "Enter the time as HH:mm",
       "reasonLater": "End must be later than before",
-      "endOnly": "Running order: only the end can be extended"
+      "endOnly": "Running order: only the end can be extended",
+      "endDate": "End date"
     },
     "loanerBook": "Book loaner",
     "loanerHandOver": "Hand over",
@@ -1537,11 +1541,9 @@
     },
     "fitmentModal": {
       "title": "Fitment catalog search",
-      "description": "Catalog search for this vehicle",
       "searchOtherSource": "Search other source",
       "identityStale": "Vehicle identity missing or stale.",
       "reResolve": "Re-resolve now",
-      "footer": "Task {{taskId}} · Vehicle {{vehicleId}} · No add-to-order in M1",
       "searchAftermarket": "Search aftermarket",
       "assemblyGroups": "Assembly groups",
       "loadingGroups": "Loading groups...",
@@ -1622,7 +1624,8 @@
   },
   "checkoutSummary": {
     "title": "Draft invoice",
-    "hint": "Grouped by task. Task-level discount (%) cascades to every nested line.",
+    "infoLabel": "Invoice draft hint",
+    "infoText": "Grouped by task. Task-level discount (%) cascades to every nested line.",
     "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",
@@ -2314,7 +2317,6 @@
     "netTotal": "Net total",
     "grossTotal": "Gross total",
     "title": "Checkout",
-    "description": "Review discounts and issue the invoice without leaving this job.",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
@@ -2566,7 +2568,6 @@
     "damageEmpty": "No damage marked yet.",
     "sketch": {
       "aria": "Vehicle sketch — select an area to mark damage",
-      "hint": "Tap a vehicle area on the sketch or choose from the list.",
       "hasMarker": "damage marked"
     },
     "save": {
@@ -2650,7 +2651,6 @@
       "condition": {
         "nav": "2 · Condition",
         "photosTitle": "Photos",
-        "photosHint": "Capture damage. Photos can be linked to a marker.",
         "damageTitle": "Mark damage"
       },
       "review": {
@@ -2708,12 +2708,12 @@
       "signatureTitle": "Customer signature",
       "signatureSimpleEsignNotice": "Simple electronic signature for evidence only — not a qualified electronic signature (QES).",
       "signatureAcknowledgementLabel": "I confirm the vehicle condition and handed-over items documented above were recorded together. This is not approval of repairs or a cost estimate.",
+      "signatureLegalInfoAria": "Signature notice",
       "signatureAcknowledgementAria": "Acknowledgement checkbox",
       "signedByName": "Signer name",
       "signatureDrawLabel": "Draw signature",
       "signatureClear": "Clear signature",
       "signatureCanvasAria": "Signature drawing area",
-      "signatureCanvasHint": "Sign with finger or stylus in the box above.",
       "signatureImageAlt": "Captured signature",
       "completedAt": "Completed on {{date}}"
     },
@@ -3192,12 +3192,13 @@
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
-    "submit": "Create",
+    "submit": "Create order with estimate",
+    "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
     "cancel": "Cancel",
     "defaultTaskTitle": "Estimate",
-    "created": "Estimate created",
-    "reused": "Opened existing order",
+    "created": "Estimate {{number}} created",
+    "reused": "Estimate {{number}} created in order {{order}}",
     "failed": "Could not create the estimate."
   },
   "orderLoaner": {

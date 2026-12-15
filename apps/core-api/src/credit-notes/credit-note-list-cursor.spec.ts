@@ -88,6 +88,7 @@ describe('credit note list cursor helpers', () => {
                             mode: 'insensitive',
                           },
                         },
+                        { search_key: { contains: 'gut' } },
                       ],
                     },
                   ],

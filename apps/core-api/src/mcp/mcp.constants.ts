@@ -81,6 +81,8 @@ export const MCP_SUPERVISOR_READ_TOOL_NAMES = [
   'get_agent_action',
   'list_agent_actions',
   'get_staff_availability',
+  // Purchase cost and margin: owner/admin only (AUT-1714, vehicle_stock.cost.read).
+  'get_vehicle_stock_margin_report',
 ] as const;
 
 export const MCP_WRITE_TOOL_NAMES = [

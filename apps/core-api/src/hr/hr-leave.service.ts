@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { LeaveRequestStatus, LeaveType, type Prisma } from '@prisma/client';
+import {
+  LeaveDayPart,
+  LeaveRequestStatus,
+  LeaveType,
+  type Prisma,
+} from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
@@ -33,12 +38,14 @@ import type {
 } from './hr-leave.helpers.js';
 import {
   ACTIVE_LEAVE_STATUSES,
+  applyDayPart,
   assertNotBeforeHireDate,
   deductsFromBalance,
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
   normalizeCancelReason,
+  resolveDayPart,
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
@@ -165,6 +172,7 @@ export class HrLeaveService {
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
+      dayPart: dto.dayPart,
       leaveType: LeaveType.VACATION,
       createdByUserId,
     });
@@ -209,6 +217,7 @@ export class HrLeaveService {
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
+      dayPart: dto.dayPart,
       leaveType: dto.leaveType ?? LeaveType.VACATION,
       createdByUserId,
     });
@@ -242,11 +251,12 @@ export class HrLeaveService {
 
     const ranges = splitDateRangeByYear(query.startOn, query.endOn);
     assertNotBeforeHireDate(target.hired_on, query.startOn);
+    const dayPart = resolveDayPart(query.dayPart, query.startOn, query.endOn);
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
 
     const parts: LeavePreviewPartDto[] = [];
     for (const range of ranges) {
-      const { minutes, workdays } = await this.workdayService.countChargeable(
+      const counted = await this.workdayService.countChargeable(
         tenantId,
         target.id,
         range.startOnStr,
@@ -255,7 +265,9 @@ export class HrLeaveService {
         calendar.openingHours,
         calendar.holidays,
       );
-      if (minutes === 0) continue;
+      if (counted.minutes === 0) continue;
+      const { workdays } = counted;
+      const minutes = applyDayPart(counted.minutes, dayPart);
 
       const balance = await this.prisma.employeeLeaveBalance.findFirst({
         where: {
@@ -422,10 +434,15 @@ export class HrLeaveService {
     const range = validateDateRange(startOnStr, endOnStr);
     assertNotBeforeHireDate(existing.employee.hired_on, startOnStr);
 
-    const minutesCharged = await this.computeChargeableMinutes(
-      tenantId,
-      existing.employee_id,
-      range,
+    // A half day only stays a half day while the booking is a single day.
+    const dayPart = resolveDayPart(existing.day_part, startOnStr, endOnStr);
+    const minutesCharged = applyDayPart(
+      await this.computeChargeableMinutes(
+        tenantId,
+        existing.employee_id,
+        range,
+      ),
+      dayPart,
     );
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -475,6 +492,7 @@ export class HrLeaveService {
         existing.id,
         range,
         minutesCharged,
+        dayPart,
         dto.note,
       );
     });
@@ -695,6 +713,7 @@ export class HrLeaveService {
     leaveId: string,
     range: ValidatedDateRange,
     minutesCharged: number,
+    dayPart: LeaveDayPart,
     note?: string,
   ) {
     return db.leaveRequest.update({
@@ -708,6 +727,7 @@ export class HrLeaveService {
         start_on: range.startOnDate,
         end_on: range.endOnDate,
         minutes_charged: minutesCharged,
+        day_part: dayPart,
         ...(note !== undefined && { note: note?.trim() || null }),
       },
       include: {
@@ -757,12 +777,13 @@ export class HrLeaveService {
     tenantId: string,
     employeeId: string,
     ranges: ValidatedDateRange[],
+    dayPart: LeaveDayPart,
   ): Promise<Array<{ range: ValidatedDateRange; minutesCharged: number }>> {
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
     const parts: Array<{ range: ValidatedDateRange; minutesCharged: number }> =
       [];
     for (const range of ranges) {
-      const minutesCharged = await this.workdayService.countChargeableMinutes(
+      const fullMinutes = await this.workdayService.countChargeableMinutes(
         tenantId,
         employeeId,
         range.startOnStr,
@@ -771,6 +792,7 @@ export class HrLeaveService {
         calendar.openingHours,
         calendar.holidays,
       );
+      const minutesCharged = applyDayPart(fullMinutes, dayPart);
       if (minutesCharged > 0) parts.push({ range, minutesCharged });
     }
     if (parts.length === 0) {
@@ -890,11 +912,17 @@ export class HrLeaveService {
       createdByUserId,
       status = LeaveRequestStatus.BOOKED,
     } = input;
+    const dayPart = resolveDayPart(input.dayPart, startOnStr, endOnStr);
 
     const ranges = splitDateRangeByYear(startOnStr, endOnStr);
     assertNotBeforeHireDate(hiredOn, startOnStr);
 
-    const parts = await this.chargeableParts(tenantId, employeeId, ranges);
+    const parts = await this.chargeableParts(
+      tenantId,
+      employeeId,
+      ranges,
+      dayPart,
+    );
 
     const created = await this.prisma.$transaction(async (tx) => {
       await this.lockEmployeeForLeave(tx, tenantId, employeeId);
@@ -932,6 +960,7 @@ export class HrLeaveService {
               status,
               leave_type: leaveType,
               minutes_charged: minutesCharged,
+              day_part: dayPart,
               note: note?.trim() || null,
               created_by_user_id: createdByUserId,
             },

@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
-import { executeEntityAction, filterEntityActions } from './entity-action'
+import { ENTITY_ACTION_IDS, executeEntityAction, filterEntityActions } from './entity-action'
 import baseline from './registry-parity.baseline.json'
 import {
   createVehicleStockReportsActions,
@@ -74,8 +74,14 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
 
   it('keeps every action for roles with vehicle_stock.report.read and hides it without (AUT-1776)', () => {
     const actions = listVehicleStockReportsActions(t)
-    expect(filterEntityActions(actions, accessForRole('SALES'), record({ page: 2 }))).toHaveLength(actions.length)
+    // The margin tab needs vehicle_stock.cost.read (AUT-1714): SALES keeps every other action, not the margin tab.
+    const salesActions = filterEntityActions(actions, accessForRole('SALES'), record({ page: 2 }))
+    expect(salesActions).toHaveLength(actions.length - 1)
+    expect(salesActions.map((action) => action.id)).not.toContain(ENTITY_ACTION_IDS.vehicleStockReportsShowMargin)
     expect(filterEntityActions(actions, accessForRole('ADMIN'), record({ page: 2 }))).toHaveLength(actions.length)
+    expect(
+      filterEntityActions(actions, accessForRole('ADMIN'), record({ page: 2 })).map((action) => action.id),
+    ).toContain(ENTITY_ACTION_IDS.vehicleStockReportsShowMargin)
     expect(filterEntityActions(actions, accessForRole('TECH'), record({ page: 2 }))).toEqual([])
     expect(filterEntityActions(actions, accessForRole('ACCOUNTING'), record({ page: 2 }))).toEqual([])
     expect(filterEntityActions(actions, accessForRole(null), record())).toEqual([])

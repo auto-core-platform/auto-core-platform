@@ -23023,6 +23023,20 @@
         "operationId": "HrController_previewLeave",
         "parameters": [
           {
+            "name": "dayPart",
+            "required": false,
+            "in": "query",
+            "description": "Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FULL",
+                "MORNING",
+                "AFTERNOON"
+              ]
+            }
+          },
+          {
             "name": "employeeId",
             "required": false,
             "in": "query",
@@ -50375,6 +50389,15 @@
             "type": "string",
             "format": "uuid"
           },
+          "estimateNumber": {
+            "type": "string",
+            "example": "KV-2026-0011"
+          },
+          "version": {
+            "type": "number",
+            "description": "Number of the newest estimate version (anchor target).",
+            "example": 1
+          },
           "reused": {
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
@@ -50384,6 +50407,8 @@
           "orderId",
           "orderNumber",
           "estimateId",
+          "estimateNumber",
+          "version",
           "reused"
         ]
       },
@@ -62165,6 +62190,11 @@
           "remainingLeaveMinutes": {
             "type": "number"
           },
+          "entitledLeaveMinutes": {
+            "type": "number",
+            "description": "Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.",
+            "example": 3850
+          },
           "averageWorkdayMinutes": {
             "type": "number",
             "description": "Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.",
@@ -62201,6 +62231,7 @@
           "carryoverMinutes",
           "leaveBalanceYear",
           "remainingLeaveMinutes",
+          "entitledLeaveMinutes",
           "averageWorkdayMinutes",
           "createdAt",
           "updatedAt"
@@ -62889,6 +62920,15 @@
             "example": 2850,
             "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
           },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "FULL, or MORNING/AFTERNOON for a half-day booking"
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -62925,6 +62965,7 @@
           "status",
           "leaveType",
           "minutesCharged",
+          "dayPart",
           "createdAt",
           "updatedAt"
         ]
@@ -62989,6 +63030,15 @@
             "example": "2026-09-05",
             "description": "End date of leave (inclusive, YYYY-MM-DD)"
           },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL."
+          },
           "note": {
             "type": "string",
             "maxLength": 500,
@@ -63014,6 +63064,15 @@
             "format": "date",
             "example": "2026-09-05",
             "description": "End date of leave (inclusive, YYYY-MM-DD)"
+          },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "Part of the day for a single-day booking (half the scheduled minutes); ignored for ranges. Default FULL."
           },
           "note": {
             "type": "string",

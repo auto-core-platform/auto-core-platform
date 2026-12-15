@@ -275,8 +275,13 @@ describe('work order row actions', () => {
     const steps = resolveEntityActionChildren(action?.children, booked, context) ?? []
     const step = (suffix: string) => steps.find((item) => item.id.endsWith(`.${suffix}`))
     expect(steps.map((item) => item.id).sort()).toEqual(
-      ['editTimes', 'plus30', 'plus60'].map((suffix) => `${ENTITY_ACTION_IDS.workOrderReschedule}.${suffix}`),
+      ['editTimes', 'plus30', 'plus60', 'plusDay'].map((suffix) => `${ENTITY_ACTION_IDS.workOrderReschedule}.${suffix}`),
     )
+    await step('plusDay')?.run?.(booked, context)
+    expect(reschedule).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'order-1', extendMinutes: 1440 }))
+    const planned: WorkshopOrderListRow = { ...booked, status: 'SCHEDULED' }
+    const plannedSteps = resolveEntityActionChildren(action?.children, planned, context) ?? []
+    expect(plannedSteps.map((item) => item.id)).not.toContain(`${ENTITY_ACTION_IDS.workOrderReschedule}.plusDay`)
     await step('plus60')?.run?.(booked, context)
     expect(reschedule).toHaveBeenCalledWith({
       orderId: 'order-1',

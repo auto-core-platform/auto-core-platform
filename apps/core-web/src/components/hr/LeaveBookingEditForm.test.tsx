@@ -39,6 +39,7 @@ const booking = {
   status: 'BOOKED' as const,
   leaveType: 'VACATION' as const,
   minutesCharged: 2400,
+  dayPart: 'FULL' as const,
   note: 'Reise',
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',

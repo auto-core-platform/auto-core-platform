@@ -44,9 +44,10 @@ export class PurchaseInvoiceDocumentService {
     assertPurchaseDocument(body);
     const type = detectPurchaseDocumentType(body);
     if (!type) {
-      throw new UnsupportedMediaTypeException(
-        'Only PDF, JPG and PNG files are allowed',
-      );
+      throw new UnsupportedMediaTypeException({
+        code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
+        message: 'Only PDF, JPG and PNG files are allowed',
+      });
     }
     const invoice = await this.prisma.purchaseInvoice.findFirst({
       where: { id, tenant_id: tenantId },
@@ -149,7 +150,8 @@ export class PurchaseInvoiceDocumentService {
 }
 
 function draftRequired(): ConflictException {
-  return new ConflictException(
-    'The document can only be changed while the bill is a draft',
-  );
+  return new ConflictException({
+    code: 'PURCHASE_DOCUMENT_LOCKED',
+    message: 'The document can only be changed while the bill is a draft',
+  });
 }

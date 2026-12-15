@@ -901,7 +901,11 @@ describe('HrLeaveService', () => {
         allowance_minutes: 12875,
         carryover_minutes: 0,
       });
-      const row = (id: string, leave_type: string, minutes_charged: number) => ({
+      const row = (
+        id: string,
+        leave_type: string,
+        minutes_charged: number,
+      ) => ({
         id,
         employee_id: 'emp-1',
         start_on: new Date('2026-06-01T00:00:00.000Z'),
@@ -1428,6 +1432,88 @@ describe('HrLeaveService', () => {
         endOn: '2026-07-14',
       });
       expect(result.minutesCharged).toBe(570);
+    });
+  });
+  describe('half day (AUT-1436)', () => {
+    beforeEach(() => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12875,
+      });
+      mockPrisma.leaveRequest.findFirst.mockResolvedValue(null);
+      mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
+        allowance_minutes: 12875,
+        carryover_minutes: 0,
+      });
+      mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: 0 },
+      });
+      mockPrisma.leaveRequest.create.mockImplementation(
+        ({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({
+            id: 'leave-1',
+            employee_id: 'emp-1',
+            status: LeaveRequestStatus.BOOKED,
+            note: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            ...data,
+          }),
+      );
+      mockWorkdayService.countChargeableMinutes.mockResolvedValue(510);
+    });
+
+    it('charges half the day for a single-day morning booking', async () => {
+      const result = await service.createMyLeave({
+        startOn: '2026-12-24',
+        endOn: '2026-12-24',
+        dayPart: 'MORNING',
+      });
+
+      expect(result.minutesCharged).toBe(255);
+      expect(result.dayPart).toBe('MORNING');
+      expect(
+        mockPrisma.leaveRequest.create.mock.calls[0][0].data,
+      ).toMatchObject({ minutes_charged: 255, day_part: 'MORNING' });
+    });
+
+    it('charges the full day when no part is given', async () => {
+      const result = await service.createMyLeave({
+        startOn: '2026-12-24',
+        endOn: '2026-12-24',
+      });
+
+      expect(result.minutesCharged).toBe(510);
+      expect(result.dayPart).toBe('FULL');
+    });
+
+    it('ignores the day part for a multi-day range', async () => {
+      const result = await service.createMyLeave({
+        startOn: '2026-12-28',
+        endOn: '2026-12-30',
+        dayPart: 'AFTERNOON',
+      });
+
+      expect(result.minutesCharged).toBe(510);
+      expect(result.dayPart).toBe('FULL');
+    });
+
+    it('previews half the day for an afternoon booking', async () => {
+      mockWorkdayService.countChargeable.mockResolvedValue({
+        minutes: 510,
+        workdays: 1,
+      });
+      mockPrisma.employeeLeaveBalance.findFirst = jest
+        .fn()
+        .mockResolvedValue(null);
+
+      const preview = await service.previewLeave({
+        startOn: '2026-12-24',
+        endOn: '2026-12-24',
+        dayPart: 'AFTERNOON',
+      });
+
+      expect(preview.minutesCharged).toBe(255);
     });
   });
 });

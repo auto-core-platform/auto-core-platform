@@ -307,6 +307,13 @@ export class EmployeeResponseDto {
 
   @ApiProperty({
     description:
+      'Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.',
+    example: 3850,
+  })
+  entitledLeaveMinutes!: number;
+
+  @ApiProperty({
+    description:
       'Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.',
     example: 480,
   })

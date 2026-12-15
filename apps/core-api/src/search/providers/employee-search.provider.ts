@@ -90,6 +90,16 @@ export class EmployeeSearchProvider implements SearchProvider {
           orderBy: ORDER_BY,
           take,
         }),
+      fetchPhonetic: (codes, take) =>
+        this.prisma.employee.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            AND: codes.map((code) => ({ phonetic_codes: { has: code } })),
+          },
+          select: SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
     });
     return rows.map(toResult);
   }

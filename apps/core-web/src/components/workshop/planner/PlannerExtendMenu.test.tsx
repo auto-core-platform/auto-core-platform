@@ -28,3 +28,37 @@ describe('PlannerExtendMenu overdue running order (AUT-2409)', () => {
     vi.useRealTimers()
   })
 })
+
+describe('PlannerExtendMenu running order (AUT-2410)', () => {
+  it('offers +1 day for a running order and moves the end by 24 h', async () => {
+    const extend = vi.fn()
+    const booking = { ...plannerBooking('0053', '08:00', '10:00'), status: 'IN_PROGRESS' as const }
+    render(
+      <PlannerExtendContext.Provider value={extend}>
+        <PlannerExtendMenu booking={booking} dayEnd={null} style={{}} />
+      </PlannerExtendContext.Provider>,
+    )
+    const trigger = screen.getByTestId(`planner-extend-${booking.orderId}`)
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter', code: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /\+1 Tag/ }))
+    expect(extend).toHaveBeenCalledWith(
+      booking,
+      new Date(Date.parse(booking.scheduledEndAt) + 24 * 3_600_000).toISOString(),
+    )
+  })
+
+  it('does not offer +1 day for a planned order', async () => {
+    const booking = { ...plannerBooking('0054', '08:00', '10:00'), status: 'SCHEDULED' as const }
+    render(
+      <PlannerExtendContext.Provider value={vi.fn()}>
+        <PlannerExtendMenu booking={booking} dayEnd={null} style={{}} />
+      </PlannerExtendContext.Provider>,
+    )
+    const trigger = screen.getByTestId(`planner-extend-${booking.orderId}`)
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter', code: 'Enter' })
+    await screen.findByRole('menuitem', { name: /30 Min/ })
+    expect(screen.queryByRole('menuitem', { name: /\+1 Tag/ })).toBeNull()
+  })
+})

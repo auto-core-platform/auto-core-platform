@@ -318,7 +318,8 @@ describe('inventory guarded price PATCH (e2e)', () => {
       salesBearer,
     ).expect(403);
 
-    expect(response.body.message).toMatch(/OWNER|ADMIN/i);
+    expect(response.body.code).toBe('INVENTORY_MUTATION_FORBIDDEN');
+    expect(response.body.message).not.toMatch(/OWNER|ADMIN/);
 
     const journal = await tenantPrisma().inventoryPriceOperation.findMany({
       where: { key },

@@ -21,10 +21,14 @@ function PriceInsightList({ insight }: { insight: SalePriceInsight }) {
           </dd>
         </>
       )}
-      <dt className="text-muted-foreground">{t('sale.priceInsight.margin')}</dt>
-      <dd className={`text-right tabular-nums ${insight.margin < 0 ? 'text-destructive' : ''}`}>
-        {formatCurrency(insight.margin)}
-      </dd>
+      {insight.margin !== null && (
+        <>
+          <dt className="text-muted-foreground">{t('sale.priceInsight.margin')}</dt>
+          <dd className={`text-right tabular-nums ${insight.margin < 0 ? 'text-destructive' : ''}`}>
+            {formatCurrency(insight.margin)}
+          </dd>
+        </>
+      )}
     </dl>
   )
 }
@@ -37,7 +41,7 @@ export function VehicleSalePriceNotes({
 }: {
   form: VehicleSaleForm
   listingPrice: number | null
-  vehicle: { cost_basis: number | string } | undefined
+  vehicle: { cost_basis?: number | string } | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
   const insight = computeSalePriceInsight(form.priceNumber, listingPrice, vehicle?.cost_basis)

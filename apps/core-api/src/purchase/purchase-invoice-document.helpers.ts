@@ -39,10 +39,16 @@ export function assertPurchaseDocument(
   body: Buffer | undefined,
 ): asserts body is Buffer {
   if (!body || body.length === 0) {
-    throw new BadRequestException('A document file is required');
+    throw new BadRequestException({
+      code: 'PURCHASE_DOCUMENT_REQUIRED',
+      message: 'A document file is required',
+    });
   }
   if (body.length > PURCHASE_DOCUMENT_MAX_BYTES) {
-    throw new PayloadTooLargeException('Document is larger than 10 MB');
+    throw new PayloadTooLargeException({
+      code: 'PURCHASE_DOCUMENT_TOO_LARGE',
+      message: 'Document is larger than 10 MB',
+    });
   }
 }
 

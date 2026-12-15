@@ -736,7 +736,7 @@
       "toast": {
         "uploaded": "Beleg angehängt",
         "uploadFailed": "Beleg konnte nicht hochgeladen werden",
-        "invalidType": "Nur PDF, JPG oder PNG",
+        "invalidType": "Nur PDF, JPG oder PNG, höchstens 10 MB",
         "tooLarge": "Datei ist größer als 10 MB"
       }
     },
@@ -788,11 +788,7 @@
       "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
       "header": {
-        "account": "Kreditorennr. {{number}}",
-        "openOrders_one": "{{count}} offene Bestellung",
-        "openOrders_other": "{{count}} offene Bestellungen",
-        "openBills_one": "{{count}} offene Rechnung",
-        "openBills_other": "{{count}} offene Rechnungen"
+        "account": "Kreditorennr. {{number}}"
       },
       "importPriceList": "+ Preisliste importieren",
       "purchaseOrder": "Bestellung",
@@ -835,10 +831,9 @@
       "allSites": "Alle Standorte",
       "siteFilterAria": "Nach Standort filtern",
       "ordersLoadFailed": "Bestellungen konnten nicht geladen werden",
-      "ordersTotal_one": "{{count}} offene Bestellung",
-      "ordersTotal_other": "{{count}} offene Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
+      "brandsHintLabel": "Hinweis zu Marken",
       "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",
       "brandsAria": "Unterstützte Marken für {{name}} verwalten",
       "loadingArticles": "Lieferanten-Artikel werden geladen…",
@@ -870,9 +865,7 @@
       },
       "payables": {
         "title": "Verbindlichkeiten",
-        "openCount_one": "{{count}} offene Rechnung",
-        "openCount_other": "{{count}} offene Rechnungen",
-        "overdueOf": ", davon überfällig {{amount}} ({{count}})",
+        "overdueOf": "davon überfällig {{amount}} ({{count}})",
         "none": "Keine offenen Verbindlichkeiten"
       },
       "invoices": {

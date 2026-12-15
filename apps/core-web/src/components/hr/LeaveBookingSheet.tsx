@@ -31,6 +31,13 @@ import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveBookingPreview, useLeaveBookingPreview } from '@/components/hr/LeaveBookingPreview'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { LeaveDateRangeFields } from '@/components/hr/LeaveDateRangeFields'
+import {
+  type LeaveDayPart,
+  LeaveDayPartField,
+  dayPartLabelKey,
+  dayPartPayload,
+  effectiveDayPart,
+} from '@/components/hr/leave-day-part'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { useLeavePlannedOrders } from './useLeavePlannedOrders'
@@ -88,6 +95,7 @@ type LeaveFormState = {
   endOn: string
   note: string
   leaveType: BookableLeaveType
+  dayPart: LeaveDayPart
 }
 
 function getToday(timezone: string): string {
@@ -115,6 +123,7 @@ function getInitialFormState(
     endOn: initialEndOn && initialEndOn >= startOn ? initialEndOn : startOn,
     note: '',
     leaveType: DEFAULT_LEAVE_TYPE,
+    dayPart: 'FULL',
   }
 }
 
@@ -227,6 +236,12 @@ function LeaveBookingDetails({
             </dd>
           </div>
         ) : null}
+        {booking.dayPart === 'FULL' ? null : (
+          <div>
+            <dt className='text-sm font-medium text-muted-foreground'>{t('leave.dayPart.label')}</dt>
+            <dd className='text-sm' data-testid='leave-booking-day-part'>{t(dayPartLabelKey(booking.dayPart))}</dd>
+          </div>
+        )}
         {booking.leaveType === 'ABSENT' ? null : (
           <div>
             <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.note')}</dt>
@@ -342,7 +357,12 @@ function useLeaveSubmit({
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
 
   const book = async (): Promise<LeaveRequest> => {
-    const range = { startOn: formState.startOn, endOn: formState.endOn, ...getNotePayload(formState.note) }
+    const range = {
+      startOn: formState.startOn,
+      endOn: formState.endOn,
+      ...dayPartPayload(effectiveDayPart(formState.dayPart, formState.startOn, formState.endOn)),
+      ...getNotePayload(formState.note),
+    }
     if (isManager) {
       const payload: CreateEmployeeLeavePayload = { employeeId: formState.employeeId, leaveType: formState.leaveType, ...range }
       return createEmployeeLeave.mutateAsync(payload)
@@ -434,6 +454,14 @@ function LeaveBookingForm({
         onEndChange={(value) => setFormState((current) => ({ ...current, endOn: value }))}
         t={t}
       />
+
+      {formState.startOn !== '' && formState.startOn === formState.endOn ? (
+        <LeaveDayPartField
+          value={formState.dayPart}
+          onChange={(dayPart) => setFormState((current) => ({ ...current, dayPart }))}
+          t={t}
+        />
+      ) : null}
 
       <LeaveBookingPreview state={previewState} />
 

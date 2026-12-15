@@ -306,6 +306,7 @@ export type PermissionId =
   | 'vehicle_sale.trade_in.update'
   | 'vehicle_sale.update'
   | 'vehicle_stock.cost.create'
+  | 'vehicle_stock.cost.read'
   | 'vehicle_stock.cost.reverse'
   | 'vehicle_stock.equipment.read'
   | 'vehicle_stock.equipment.update'

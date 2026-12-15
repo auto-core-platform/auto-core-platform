@@ -351,6 +351,13 @@ export class CustomFieldsGdprService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Vehicle rows first: a vehicle PATCH locks its row and then the customer row (FK check), so erasing the
+      // customer row before the vehicles lets both transactions wait on each other (deadlock).
+      await tx.vehicle.updateMany({
+        where: { tenant_id: tenantId, customer_id: customerId },
+        data: { custom_fields: {} },
+      });
+
       await tx.customer.updateMany({
         where: { id: customerId, tenant_id: tenantId },
         data: withPhoneDigits({
@@ -381,11 +388,6 @@ export class CustomFieldsGdprService {
           encrypted_address: 'ERASED',
           is_current: false,
         },
-      });
-
-      await tx.vehicle.updateMany({
-        where: { tenant_id: tenantId, customer_id: customerId },
-        data: { custom_fields: {} },
       });
 
       await tx.customerNote.deleteMany({

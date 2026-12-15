@@ -91,7 +91,7 @@ function ConsentPanelHeader({
           />
         </div>
       ) : null}
-      {!showSelector && controllerName ? (
+      {!showSelector && options.length > 1 && controllerName ? (
         <p className='text-sm font-medium'>
           {t('consent.controller')}: {controllerName}
         </p>

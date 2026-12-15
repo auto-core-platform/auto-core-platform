@@ -80,19 +80,48 @@ export function isEndOnlySchedule(status: string): boolean {
   return status === 'IN_PROGRESS'
 }
 
-/** Applies local start and end wall-clock times to the local day of the current start. */
+/** Applies local start and end wall-clock times to the local day of the current start; the end may sit on a later day (AUT-2410). */
 export function scheduleFromLocalTimes(
   startIso: string,
   startTime: string,
   endTime: string,
   timeZone: string,
+  endDate?: string,
 ) {
   const date = formatLocalDateInZone(new Date(startIso), timeZone)
   const [year, month, day] = date.split('-').map(Number)
+  const [endYear, endMonth, endDay] = (endDate ?? date).split('-').map(Number)
   const begin = parseHhMm(startTime)
   const finish = parseHhMm(endTime)
   const start = zonedWallClockToUtc(timeZone, year, month, day, begin.hour, begin.minute)
-  const end = zonedWallClockToUtc(timeZone, year, month, day, finish.hour, finish.minute)
+  const end = zonedWallClockToUtc(timeZone, endYear, endMonth, endDay, finish.hour, finish.minute)
   if (end <= start) return null
   return { scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString() }
+}
+
+/** Date the end editor of a running order opens on: today once the planned end has passed, else the planned end day. */
+export function defaultEndDate(endIso: string, now: Date, timeZone: string): string {
+  const planned = formatLocalDateInZone(new Date(endIso), timeZone)
+  return new Date(endIso).getTime() < now.getTime() ? formatLocalDateInZone(now, timeZone) : planned
+}
+
+/** Date fields of the times editor: planned start/end day, the day it opens on, and the end-day choices. */
+export function timesEditorDates(input: {
+  endOnly: boolean
+  startIso: string | null
+  endIso: string | null
+  now: Date
+  timeZone: string
+}) {
+  const { endOnly, startIso, endIso, now, timeZone } = input
+  const startDate = startIso ? formatLocalDateInZone(new Date(startIso), timeZone) : ''
+  const endDate = endIso ? formatLocalDateInZone(new Date(endIso), timeZone) : ''
+  return {
+    startDate,
+    endDate,
+    // A running order may already span days: only its end date is edited, so a later end day is allowed.
+    sameDayOnly: !endOnly && startDate !== endDate,
+    openEndDate: endOnly && endIso ? defaultEndDate(endIso, now, timeZone) : endDate,
+    endDateOptions: workshopScheduleDateOptions(now, timeZone, endDate || null),
+  }
 }

@@ -168,11 +168,16 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   )
 }
 
+/** The cost ledger is internal: the API omits `ledger_entries` without `vehicle_stock.cost.read`, then no panel shows. */
 export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; vehicle: VehicleStockDetail }) {
+  if (!vehicle.ledger_entries) return null
+  return <StockLedgerPanelContent vehicleId={vehicleId} vehicle={vehicle} entries={vehicle.ledger_entries} />
+}
+
+function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: string; vehicle: VehicleStockDetail; entries: VehicleLedgerEntry[] }) {
   const { t } = useTranslation('vehicleStock')
   const access = useAccess()
   const reverse = useReverseVehicleCost(vehicleId)
-  const entries = vehicle.ledger_entries
   const [costOpen, setCostOpen] = useState(false)
   const openCost = useCallback(() => setCostOpen(true), [])
   useActionParamOpen(ENTITY_ACTION_IDS.vehicleStockCostAdd, openCost)

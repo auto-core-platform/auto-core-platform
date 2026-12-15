@@ -17,7 +17,16 @@
     "saved": "Consent recorded",
     "failed": "Could not record consent",
     "emptyHistory": "No consent events yet.",
-    "revision": "State revision",
+    "legend": "Check: contact allowed. Dash: not allowed, reason below the table.",
+    "legendLabel": "Table hint",
+    "blockedLine": "Dash = not allowed: {{reasons}}",
+    "reasons": {
+      "MARKETING_PERMISSION_MISSING": "No consent",
+      "CONTACT_WITHDRAWN": "Withdrawn",
+      "PROCESSING_RESTRICTED": "Restricted",
+      "NO_CONTACT_POINT": "No contact point",
+      "SOFT_OPT_IN_INCOMPLETE": "Opt-in incomplete"
+    },
     "textRequired": "Enter the consent wording shown to the customer.",
     "textVersion": "Text version",
     "textShown": "Consent wording shown to the customer",
@@ -307,7 +316,6 @@
     "resetFilters": "Reset filters",
     "loadMore": "Load more",
     "loadingMore": "Loading more entries…",
-    "openRecord": "Open record",
     "filterLabel": "Filter by type",
     "filters": {
       "orders": "Orders",

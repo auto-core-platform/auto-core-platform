@@ -822,6 +822,11 @@ const DEFINITIONS = [
     'Book external cost on vehicle',
   ],
   [
+    'vehicle_stock.cost.read',
+    'Einkaufspreis und Marge ansehen',
+    'View purchase cost and margin',
+  ],
+  [
     'vehicle_stock.cost.reverse',
     'Fremdkosten am Fahrzeug stornieren',
     'Cancel external vehicle cost',

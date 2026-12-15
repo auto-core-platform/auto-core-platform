@@ -23,6 +23,7 @@ const employee: Employee = {
   carryoverMinutes: 60,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: 12060,
+  entitledLeaveMinutes: 12060,
   averageWorkdayMinutes: 480,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',

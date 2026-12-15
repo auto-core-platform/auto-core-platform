@@ -27,7 +27,6 @@ const defaultProps = {
   onOpenChange,
   workshopOrderId: 'order-1',
   taskId: 'task-1',
-  vehicleId: 'vehicle-1',
   oemConcernCode: 'STELLANTIS' as const,
   isIdentityStale: false,
   onSearchSessionUpdate,
@@ -120,7 +119,8 @@ describe('FitmentSearchModal', () => {
     render(<FitmentSearchModal {...defaultProps} />)
 
     expect(screen.queryByRole('button', { name: /add to order/i })).not.toBeInTheDocument()
-    expect(screen.getByText(/Kein Hinzufügen zum Auftrag in M1/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Katalogsuche für dieses Fahrzeug/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/in M1|Aufgabe task-|Fahrzeug vehicle/i)).not.toBeInTheDocument()
   })
 
   it('shows stale identity banner and clears results on 409', async () => {

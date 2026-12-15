@@ -25,6 +25,15 @@ export class WorkshopEstimateQuoteResponseDto {
   @ApiProperty({ format: 'uuid' })
   estimateId!: string;
 
+  @ApiProperty({ example: 'KV-2026-0011' })
+  estimateNumber!: string;
+
+  @ApiProperty({
+    description: 'Number of the newest estimate version (anchor target).',
+    example: 1,
+  })
+  version!: number;
+
   @ApiProperty({
     description:
       'True when the vehicle already had an open order (and estimate) that was reused.',

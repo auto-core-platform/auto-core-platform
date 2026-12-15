@@ -309,22 +309,66 @@ describe('McpStockReadService AUT-461 stock reports', () => {
   let service: McpStockReadService;
   let siteContext: { getSiteId: jest.Mock };
   let stockReports: { stockAge: jest.Mock; margin: jest.Mock };
+  let role: string;
+  const withRole = () =>
+    ({
+      getAuthenticatedUser: () => ({ role }),
+      getTenantId: () => Promise.resolve(TENANT_A),
+    }) as unknown as TenantContextService;
+
+  const build = () => {
+    const unused = {} as never;
+    return new McpStockReadService(
+      unused,
+      unused,
+      unused,
+      siteContext as unknown as SiteContextService,
+      withRole(),
+      stockReports as unknown as VehicleStockReportsService,
+    );
+  };
 
   beforeEach(() => {
+    role = 'ADMIN';
     siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
     stockReports = {
       stockAge: jest.fn().mockResolvedValue(emptyStockAge),
       margin: jest.fn().mockResolvedValue(emptyMargin),
     };
-    const unused = {} as never;
-    service = new McpStockReadService(
-      unused,
-      unused,
-      unused,
-      siteContext as unknown as SiteContextService,
-      unused,
-      stockReports as unknown as VehicleStockReportsService,
+    service = build();
+  });
+
+  it('AUT-1714: omits cost_basis and over_90_cost_basis for SALES, keeps them for ADMIN', async () => {
+    stockReports.stockAge.mockResolvedValue({
+      ...emptyStockAge,
+      data: [
+        {
+          id: 'v1',
+          make: 'Volvo',
+          model: 'V60',
+          year: 2021,
+          vin: null,
+          plate: null,
+          inventory_role: 'USED',
+          stock_status: 'IN_STOCK',
+          days_in_stock: 100,
+          missing_stock_in_date: false,
+          stock_in_date: null,
+          age_bucket: '91_180',
+          cost_basis: '23500.00',
+          asking_price: '26000.00',
+          location: null,
+        },
+      ],
+      summary: { ...emptyStockAge.summary, over_90_cost_basis: '23500.00' },
+    });
+    expect(JSON.stringify(await service.vehicleStockAgeReport({}))).toContain(
+      '23500.00',
     );
+    role = 'SALES';
+    const sales = await build().vehicleStockAgeReport({});
+    expect(JSON.stringify(sales)).not.toContain('23500');
+    expect(sales.data[0]).toMatchObject({ id: 'v1', asking_price: '26000.00' });
   });
 
   it('reports the dealer stock age of the active site when no site is given', async () => {

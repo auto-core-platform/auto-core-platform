@@ -4,6 +4,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ACTIVE_LEAVE_STATUSES,
+  applyDayPart,
   formatUtcDateOnly,
 } from './hr-leave.helpers.js';
 import { WorkshopHolidayChangeHooks } from '../workshop/workshop-holiday-change-hooks.js';
@@ -82,15 +83,18 @@ export class HrLeaveRecalcService implements OnModuleInit {
     for (const leave of leaves) {
       let next: number;
       try {
-        next = this.workdayService.sumChargeable(
-          enumerateIsoDates(
-            formatUtcDateOnly(leave.start_on),
-            formatUtcDateOnly(leave.end_on),
-          ),
-          schedules.get(leave.employee_id) ?? [],
-          calendar.openingHours,
-          calendar.holidays,
-        ).minutes;
+        next = applyDayPart(
+          this.workdayService.sumChargeable(
+            enumerateIsoDates(
+              formatUtcDateOnly(leave.start_on),
+              formatUtcDateOnly(leave.end_on),
+            ),
+            schedules.get(leave.employee_id) ?? [],
+            calendar.openingHours,
+            calendar.holidays,
+          ).minutes,
+          leave.day_part,
+        );
         if (next === leave.minutes_charged) continue;
         await this.persist(tenantId, leave.id, next);
       } catch {
