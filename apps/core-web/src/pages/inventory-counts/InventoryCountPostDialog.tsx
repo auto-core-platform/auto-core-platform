@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview } from '@/api/inventory-counts'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
@@ -71,7 +72,7 @@ function AlreadyBookedBlock({ lines, onRecount, pending }: { lines: InventoryCou
           </li>
         ))}
       </ul>
-      <Button variant="secondary" className="min-h-11" disabled={pending} onClick={onRecount} data-testid="inventory-count-recount-blocked">
+      <Button variant="secondary" className="min-h-11" disabled={pending} onClick={onRecount} data-action-id={ENTITY_ACTION_IDS.inventoryCountLineRecount} data-testid="inventory-count-recount-blocked">
         {t('inventoryCounts.post.recountBlocked')}
       </Button>
     </div>
