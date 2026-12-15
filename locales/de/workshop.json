@@ -3191,7 +3191,7 @@
     "vehicleNeedsCustomer": "Zuerst Kunde wählen",
     "vehicleNone": "Keine Fahrzeuge",
     "submit": "Auftrag mit KVA anlegen",
-    "hint": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
+    "createsOrder": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
     "submitting": "Wird angelegt…",
     "cancel": "Abbrechen",
     "defaultTaskTitle": "Kostenvoranschlag",

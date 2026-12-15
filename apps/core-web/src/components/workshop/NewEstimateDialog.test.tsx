@@ -92,10 +92,10 @@ describe('NewEstimateDialog (AUT-1918)', () => {
   it('says that a workshop order with an estimate draft is created, in at most 60 characters', () => {
     open({})
 
-    expect(screen.getByText(text.hint)).toBeTruthy()
+    expect(screen.getByText(text.createsOrder)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Auftrag mit KVA anlegen' })).toBeTruthy()
-    expect(text.hint.length).toBeLessThanOrEqual(60)
-    expect(enWorkshop.estimateQuote.hint.length).toBeLessThanOrEqual(60)
+    expect(text.createsOrder.length).toBeLessThanOrEqual(60)
+    expect(enWorkshop.estimateQuote.createsOrder.length).toBeLessThanOrEqual(60)
     expect(enWorkshop.estimateQuote.submit).toBe('Create order with estimate')
   })
 

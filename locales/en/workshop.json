@@ -3191,7 +3191,7 @@
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
     "submit": "Create order with estimate",
-    "hint": "Creates a workshop order (intake) with an estimate draft.",
+    "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
     "cancel": "Cancel",
     "defaultTaskTitle": "Estimate",
