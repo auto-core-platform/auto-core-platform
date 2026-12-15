@@ -9124,6 +9124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/requests/{requestId}/resend-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new confirmation code
+         * @description The old code stops working. At most once per minute and 3 times per request.
+         */
+        post: operations["OnlineBookingPublicController_resendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -10471,10 +10491,10 @@ export interface components {
              */
             quantity: number;
             /**
-             * @description Unit cost
+             * @description Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.
              * @example 10.5
              */
-            unitCost: number;
+            unitCost?: number;
         };
         CreatePurchaseOrderDto: {
             /**
@@ -10562,8 +10582,11 @@ export interface components {
             quantity_over_accepted: number;
             /** @description Over-delivery returned to the vendor */
             quantity_rejected: number;
-            /** @example 12.50 */
-            unit_cost: string;
+            /**
+             * @description Purchase price per unit; null while no price is known.
+             * @example 12.50
+             */
+            unit_cost: string | null;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
@@ -10749,7 +10772,7 @@ export interface components {
             id: string;
             purchase_order_id: string;
             /** @example 17.00 */
-            unit_cost: string;
+            unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
         PurchaseInvoiceLineResponseDto: {
@@ -10890,7 +10913,8 @@ export interface components {
             quantityReceived: number;
             quantityInvoiced: number;
             quantityPending: number;
-            lastUnitCost: number;
+            /** @description Order unit cost; null while the order line has no price. */
+            lastUnitCost: number | null;
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -14602,6 +14626,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
+            /** @description The mechanic's own request text kept after linking a catalog article. */
+            requestedText?: string | null;
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
@@ -15109,6 +15135,8 @@ export interface components {
              * @description Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.
              */
             effective_to: string;
+            /** @description Site-local "now" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. Approximation: the elapsed share of the start-to-end span scales net hours, breaks and leave are spread evenly. */
+            effective_at: string;
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
@@ -16728,6 +16756,8 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo?: string | null;
             description: string;
+            /** @description The mechanic's own request text when it differs from the linked article name. */
+            requestedText?: string | null;
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
@@ -17056,6 +17086,8 @@ export interface components {
             site_name: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
+            /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
+            is_locked: boolean;
         };
         AgentProposalResponseDto: {
             id: string;
@@ -17083,6 +17115,8 @@ export interface components {
             decided_by_email: string | null;
             decided_at: string | null;
             reason: string | null;
+            /** @description Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it. */
+            reason_code: string | null;
             expires_at: string;
             created_at: string;
             updated_at: string;
@@ -17098,6 +17132,8 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "failed";
             error?: string;
+            /** @description Stable code of the failure when it is a known one. */
+            error_code?: string;
             proposal?: Record<string, never>;
         };
         BatchApplyAgentProposalsResponseDto: {
@@ -17320,6 +17356,8 @@ export interface components {
             code: string;
             description: string;
             standardAw: number;
+            /** @description Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines */
+            standardHours: number;
             hourlyRate: number;
             categoryName: string | null;
         };
@@ -17375,6 +17413,7 @@ export interface components {
         };
         ResolvedLaborOperationResponseDto: {
             standardAw: number;
+            standardHours: number;
             hourlyRate: number;
             /** @enum {string} */
             timeSource: "FITMENT" | "OPERATION";
@@ -17749,6 +17788,8 @@ export interface components {
             code: string;
             description: string;
             standardAw: number;
+            /** @description Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines */
+            standardHours: number;
             hourlyRate: number;
             categoryName: string | null;
         };
@@ -18860,7 +18901,15 @@ export interface components {
             endOn: string;
             /** @enum {string} */
             status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
-            /** @example 2850 */
+            /**
+             * @description Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).
+             * @enum {string}
+             */
+            leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
+            /**
+             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
+             * @example 2850
+             */
             minutesCharged: number;
             note?: string | null;
             cancelReason?: string | null;
@@ -18927,6 +18976,11 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+            /**
+             * @description Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance.
+             * @enum {string}
+             */
+            leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
         };
         LeaveSettingsDto: {
             /** @description Self-booked leave needs OWNER/ADMIN approval */
@@ -21573,6 +21627,8 @@ export interface components {
             addressStreet: string | null;
             addressZip: string | null;
             addressCity: string | null;
+            /** @description Public workshop phone (legal entity); null when none is maintained */
+            phone: string | null;
             timezone: string;
             /** @description Booking horizon in days */
             maxDaysAhead: number;
@@ -40041,6 +40097,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnlineBookingPublicController_resendCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new code was sent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown slug or online booking off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too soon, or the resend limit is reached. */
             429: {
                 headers: {
                     [name: string]: unknown;

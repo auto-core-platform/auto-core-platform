@@ -957,7 +957,7 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for internal and catalog labor lines (catalog only without an hours value). Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",

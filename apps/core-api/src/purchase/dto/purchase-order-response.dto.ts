@@ -63,8 +63,13 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty({ description: 'Over-delivery returned to the vendor' })
   quantity_rejected!: number;
 
-  @ApiProperty({ type: String, example: '12.50' })
-  unit_cost!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '12.50',
+    description: 'Purchase price per unit; null while no price is known.',
+  })
+  unit_cost!: string | null;
 
   @ApiProperty({
     type: () => PurchaseOrderJobReservationDto,

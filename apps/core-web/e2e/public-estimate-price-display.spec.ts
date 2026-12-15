@@ -40,10 +40,11 @@ for (const [display, label] of [['GROSS', 'private'], ['NET', 'business']] as co
     const text = (await lines.innerText()).replace(/\s+/g, ' ')
     if (display === 'GROSS') {
       expect(text).toContain('171,00')
+      expect(text).toMatch(/1,5 (Std\.|h)/)
       expect(text).not.toContain('95,00')
       expect(text).not.toMatch(/brutto|gross/i)
     } else {
-      expect(text).toMatch(/1,5 × .*95,00.*(netto|net)/i)
+      expect(text).toMatch(/1,5 (Std\.|h) × .*95,00.*(netto|net)/i)
       expect(text).toContain('142,50')
     }
     expect(errors).toEqual([])

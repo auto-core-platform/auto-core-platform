@@ -5,6 +5,7 @@ import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIn
 import { Button } from '@/components/ui/button'
 import { AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { formatCurrency } from '@/lib/utils'
+import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
 import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBillPostControls'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { PurchaseBillFormModel } from '../form-model'
@@ -39,14 +40,14 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
               <Package className="h-3.5 w-3.5" />
               <span>{t('purchaseBills.form.summaryItems')}</span>
             </div>
-            <div className="mt-1 text-sm font-medium">{formatCurrency(totals.subtotal)}</div>
+            <div className="mt-1 text-sm font-medium">{totals ? formatCurrency(totals.subtotal) : '–'}</div>
           </div>
           <div className="rounded-xl border bg-muted/40 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ReceiptText className="h-3.5 w-3.5" />
               <span>{t('purchaseBills.form.summaryTax')}</span>
             </div>
-            <div className="mt-1 text-sm font-medium">{formatCurrency(totals.taxTotal)}</div>
+            <div className="mt-1 text-sm font-medium">{totals ? formatCurrency(totals.taxTotal) : '–'}</div>
           </div>
           <div className="rounded-xl border border-primary/20 bg-primary/10 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs text-primary/80">
@@ -54,7 +55,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
               <span>{t('purchaseBills.form.summaryTotal')}</span>
             </div>
             <div className="mt-1 text-sm font-semibold text-primary">
-              {formatCurrency(totals.grandTotal)}
+              {totals ? formatCurrency(totals.grandTotal) : '–'}
             </div>
           </div>
           <PurchaseBillDifferenceTile difference={totalDifference} />
@@ -62,7 +63,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
         <div className="flex items-center gap-4">
           {isEdit ? (
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <DocumentSaveIndicator status={saveStatus} />
 
               <PurchaseBillPostDialog form={form}>
@@ -73,6 +74,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
                   </Button>
                 </AlertDialogTrigger>
               </PurchaseBillPostDialog>
+              <PurchaseBillDraftMenu form={form} />
             </div>
           ) : (
             <div className="flex gap-2">

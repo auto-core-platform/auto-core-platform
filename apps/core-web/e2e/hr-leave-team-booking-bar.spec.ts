@@ -13,7 +13,7 @@ test('AUT-1281: WHEN the team month shows a multi-day booking THEN one readable 
   const label = page.getByTestId(new RegExp(`^leave-bar-label-${OTHER_ID}-`))
   await expect(label).toHaveCount(1)
   await label.scrollIntoViewIfNeeded()
-  await expect(label).toHaveText('Gebucht')
+  await expect(label).toHaveText('Urlaub')
   const fits = await label.evaluate((el) => el.scrollWidth <= el.clientWidth)
   expect(fits).toBe(true)
   const bars = page.locator(`[data-booking-bar="true"][data-testid^="leave-cell-${OTHER_ID}-"]`)
@@ -37,10 +37,10 @@ for (const [label, width, height] of [['tablet', 768, 1024], ['phone', 390, 844]
     await expect(page.getByTestId('team-leave-month-grid')).toHaveCount(0)
     const booked = page.getByTestId(new RegExp(`^leave-cell-${OTHER_ID}-`))
     const previousWeek = page.getByRole('button', { name: 'Vorherige Woche' })
-    while (!(await week.getByText('Gebucht').count()) && (await previousWeek.isEnabled())) {
+    while (!(await week.getByText('Urlaub').count()) && (await previousWeek.isEnabled())) {
       await previousWeek.click()
     }
-    await expect(week.getByText('Gebucht').first()).toBeVisible()
+    await expect(week.getByText('Urlaub').first()).toBeVisible()
     await expect(booked.first()).toBeVisible()
 
     expect(await week.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { partRequestLabel } from './part-request-label'
 import { PART_REQUESTS_SECTION_ID } from './PickQueueHeaderActions'
 
 const AssignDialog = lazy(() =>
@@ -74,7 +75,7 @@ export function WorkshopPartRequestsPanel() {
     const entries = allowed
       ? requests.map((request) => ({
           lineItemId: request.lineItemId,
-          label: `${request.itemNo} · ${request.description} (${request.orderNumber})`,
+          label: `${partRequestLabel(request.itemNo, request.description)} (${request.orderNumber})`,
         }))
       : []
     const actions = [
@@ -112,7 +113,7 @@ export function WorkshopPartRequestsPanel() {
           <li key={request.lineItemId} className='flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:gap-3'>
             <div className='min-w-0 flex-1'>
               <p className='font-medium'>
-                {request.itemNo} · {request.description} × {request.qty}
+                {partRequestLabel(request.itemNo, request.description)} × {request.qty}
               </p>
               <p className='text-sm text-muted-foreground'>
                 {request.orderNumber} · {request.mechanicName ?? t('common:placeholders.unknown')} ·{' '}

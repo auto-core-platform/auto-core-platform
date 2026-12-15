@@ -1,3 +1,4 @@
+import { deductsLeave, leaveTypeLabelKey, type LeaveTypeValue } from '@/components/hr/leave-type'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
@@ -46,6 +47,8 @@ export type HrLeaveCancelSummary = {
   minutesCharged: number
   /** Unknown (0) keeps the charged minutes instead of days. */
   avgMinutesPerWorkday: number
+  /** Absent for own vacation bookings; other types are not credited back. */
+  leaveType?: LeaveTypeValue
 }
 
 export type HrLeaveCancelRecord = {
@@ -63,6 +66,7 @@ type CancelableLeaveBooking = {
   startOn: string
   endOn: string
   minutesCharged: number
+  leaveType?: LeaveTypeValue
   employee?: { name: string }
 }
 
@@ -80,6 +84,7 @@ function toCancelSummary(
     endOn: booking.endOn,
     minutesCharged: booking.minutesCharged,
     avgMinutesPerWorkday: owner?.averageWorkdayMinutes ?? 0,
+    leaveType: booking.leaveType,
   }
 }
 
@@ -98,8 +103,21 @@ function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
   return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
 }
 
+/** Dialog title: type-neutral for bookings that never reduced the balance. */
+export function leaveCancelTitle(t: TFunction<'hr'>, summary: Pick<HrLeaveCancelSummary, 'leaveType'>): string {
+  return t(summary.leaveType && !deductsLeave(summary.leaveType) ? 'leave.cancelConfirmTitleOther' : 'leave.cancelConfirmTitle')
+}
+
 /** The cancel question naming employee, period and days (registry dialog and mechanic dialog). */
 export function leaveCancelDescription(t: TFunction<'hr'>, summary: HrLeaveCancelSummary): string {
+  if (summary.leaveType && !deductsLeave(summary.leaveType)) {
+    return t('leave.cancelConfirmDescriptionOther', {
+      type: t(leaveTypeLabelKey(summary.leaveType)),
+      employee: summary.employeeName,
+      from: formatIsoDateOnly(summary.startOn),
+      to: formatIsoDateOnly(summary.endOn),
+    })
+  }
   return t('leave.cancelConfirmDescription', {
     employee: summary.employeeName,
     from: formatIsoDateOnly(summary.startOn),
@@ -310,7 +328,7 @@ export function createHrLeaveCancelAction(
     label: t('leave.cancel'),
     destructive: true,
     confirm: ({ summary }) => ({
-      title: t('leave.cancelConfirmTitle'),
+      title: leaveCancelTitle(t, summary),
       description: leaveCancelDescription(t, summary),
       confirmLabel: t('leave.cancel'),
       reason: { label: t('leave.cancelReasonLabel'), placeholder: t('leave.cancelReasonPlaceholder'), maxLength: 500 },

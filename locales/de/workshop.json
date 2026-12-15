@@ -943,6 +943,10 @@
     "requests": {
       "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
+      "requestedText": "Angefordert: {{text}}",
+      "stockLine": "Bestand: {{count}}",
+      "noStock": "Kein Bestand",
+      "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",
@@ -1266,6 +1270,8 @@
     "soldHours": "Fakturierte Stunden",
     "closedOrders": "Abgerechnete Aufträge",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "asOfYesterday": "Stand: bis gestern ({{date}})",
+    "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
     "reportLink": "Zum Werkstatt-Bericht"
@@ -1932,7 +1938,8 @@
       "busyRange": "Belegt: {{customer}} {{from}} – {{to}}",
       "freeVehicles": "Freie Wagen in diesem Zeitraum",
       "noneFree": "Kein Wagen frei in diesem Zeitraum",
-      "switchTo": "Auf {{name}} wechseln"
+      "switchTo": "Auf {{name}} wechseln",
+      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht"
     },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
@@ -2133,7 +2140,7 @@
     "internalNotesAria": "Interne Werkstattnotizen",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
-    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}}h · Ist {{actualHours}}h",
+    "taskSummary": "{{parts}} · {{fees}} · {{labor}} · Teile {{partsTotal}}{{feesSegment}} · Arbeit {{laborTotal}} · Soll {{stdHours}} Std. · Ist {{actualHours}} Std.",
     "parts_one": "{{count}} Teil",
     "parts_other": "{{count}} Teile",
     "fees_one": "{{count}} Gebühr",
@@ -2180,7 +2187,8 @@
       "LABOR": "Arbeit",
       "FEE": "Gebühr"
     },
-    "standardAw": "Standard-AW {{hours}}",
+    "standardAw": "Soll {{hours}} Std.",
+    "laborHours": "{{hours}} Std.",
     "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
@@ -2663,7 +2671,6 @@
       "signatureSectionAria": "Kundenunterschrift",
       "signatureTitle": "Kundenunterschrift",
       "signatureSimpleEsignNotice": "Einfache elektronische Signatur nur als Nachweis — keine qualifizierte elektronische Signatur (QES).",
-      "signatureAcknowledgementLegal": "TODO(legal-review): Platzhalter-Bestätigungstext. Vor Kundenfreigabe durch Rechtsberatung freigeben.",
       "signatureAcknowledgementLabel": "Ich bestätige, dass die oben dokumentierten Angaben zum Fahrzeugzustand und zu den übergebenen Gegenständen gemeinsam aufgenommen wurden. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
       "signatureAcknowledgementAria": "Bestätigungsfeld",
       "signedByName": "Name der unterzeichnenden Person",
@@ -2727,6 +2734,7 @@
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
     "net": "(netto)",
+    "hoursUnit": "Std.",
     "totalNet": "Summe netto",
     "tax": "USt.",
     "rounding": "Rundung",
@@ -2945,9 +2953,16 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "codeSpamHint": "Keine Mail? Spam-Ordner prüfen.",
+    "resendCode": "Code erneut senden",
+    "resending": "Wird gesendet …",
+    "resendDone": "Neuer Code gesendet.",
+    "changeEmail": "E-Mail-Adresse ändern",
+    "callAria": "{{phone}} anrufen",
     "emailUnavailable": {
       "title": "Online-Buchung derzeit nicht möglich",
-      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+      "body": "Bestätigungscodes können gerade nicht versendet werden.",
+      "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
@@ -3127,6 +3142,8 @@
       "workshopReady": "Fertig zur Abholung",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
+      "invoicesOverdue": "Überfällige Rechnungen",
+      "invoicesOpen": "Offene Rechnungen",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
       "gewaehrleistungDue": "Gewährleistung endet bald"
     }

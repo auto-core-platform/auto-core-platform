@@ -9,6 +9,9 @@ import { DE_FINANCE } from './helpers/de-finance';
 import { deErrorCode } from './helpers/de-errors';
 import { DE_STATUS } from './helpers/de-enums';
 import { trackErrors } from './utils/track-errors';
+import { createMockInventoryItem } from './utils/mock-factories';
+import { inventoryHistoryPage } from './helpers/inventory-history-page';
+import { DE_INVENTORY } from './helpers/de-inventory';
 import { pageOverflow } from './utils/phone-layout';
 import {
   createMockCreditNote,
@@ -1301,6 +1304,74 @@ test.describe('Credit notes UI', () => {
       expect(problems).toEqual([]);
     });
   }
+
+  async function mockStockItemLedger(page: Page) {
+    const item = createMockInventoryItem({ id: 'catalog-item-1', sku: 'OF-1454', name: 'Oil Filter' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1'), (route) => route.fulfill({ json: item }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/catalog-item-1/history'), (route) =>
+      route.fulfill({ json: inventoryHistoryPage([]) }),
+    );
+    for (const path of ['/api/inventory/catalog-item-1/stock-by-location', '/api/inventory/catalog-item-1/stock-other-sites', '/api/inventory/locations']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+  }
+
+  const receiveQuantity = (page: Page) => page.getByRole('dialog').getByLabel(DE_INVENTORY.dialogs.receiveStock.quantity);
+
+  test('AUT-2293 WHEN the stock hint link is clicked in the app THEN the receive dialog opens prefilled with the credited quantity', async ({ page }, testInfo) => {
+    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    await mockStockItemLedger(page);
+
+    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(receiveQuantity(page)).toHaveValue('1');
+    await testInfo.attach('credit-note-receive-dialog-prefilled-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-2293 WHEN the prefilled ledger URL is loaded directly THEN the receive dialog opens with the quantity', async ({ page }, testInfo) => {
+    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    await mockStockItemLedger(page);
+
+    await page.goto('/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(receiveQuantity(page)).toHaveValue('1');
+    await testInfo.attach('ledger-direct-url-receive-dialog-prefilled-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-2293 WHEN the receive dialog was closed THEN going back and forward does not reopen it', async ({ page }, testInfo) => {
+    const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+    await mockStockItemLedger(page);
+    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/receive=|quantity=/);
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
+    await page.goForward();
+
+    await expect(page).toHaveURL(/\/inventory\/catalog-item-1\/ledger/);
+    await expect(page.getByText('OF-1454').first()).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/receive=|quantity=/);
+    await testInfo.attach('credit-note-receive-dialog-closed-back-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
 
   test('AUT-1350 WHEN the credited lines are labour or goodwill THEN no stock hint is shown', async ({ page }, testInfo) => {
     const problems = await openFinalizedCreditNote(page, null);

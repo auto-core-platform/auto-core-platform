@@ -180,7 +180,7 @@ export async function executeCreatePurchaseOrder(
   tenantId: string,
   siteId: string,
   vendorId: string,
-  items: { catalogItemId: string; quantity: number; unitCost: number }[],
+  items: { catalogItemId: string; quantity: number; unitCost?: number }[],
 ) {
   assertPurchaseOrderItemsWithinLimits(items);
   const vendor = await prisma.vendor.findFirst({
@@ -226,7 +226,7 @@ export async function executeAddItemsToPurchaseOrder(
   tenantId: string,
   siteId: string,
   orderId: string,
-  items: { catalogItemId: string; quantity: number; unitCost: number }[],
+  items: { catalogItemId: string; quantity: number; unitCost?: number }[],
 ) {
   assertPurchaseOrderItemsWithinLimits(items);
   const po = await prisma.purchaseOrder.findFirst({

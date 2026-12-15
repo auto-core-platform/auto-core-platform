@@ -1095,6 +1095,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     const noShow = page.getByRole('button', { name: 'Nicht erschienen' })
     await expect(noShow).toBeVisible()
+    await noShow.scrollIntoViewIfNeeded()
     const box = await noShow.boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('not-picked-up-card-de-375', {
@@ -1150,6 +1151,65 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(toast).toBeInViewport({ ratio: 1 })
     expect(errors).toEqual([])
     await testInfo.attach('no-show-recorded-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2350: a reservation for tomorrow offers cancel but no no-show in the timeline (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const plannedFrom = new Date(Date.now() + 24 * 3_600_000).toISOString()
+    const plannedTo = new Date(Date.now() + 34 * 3_600_000).toISOString()
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [{ ...mockBookings.data[0], plannedFrom, plannedTo }] }),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+
+    await expect(page.getByRole('button', { name: 'Stornieren' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Übergabe' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Nicht erschienen' })).toHaveCount(0)
+    expect(errors).toEqual([])
+    await page.getByRole('button', { name: 'Stornieren' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('future-reservation-no-no-show-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2350: a reservation from yesterday keeps no-show in the timeline (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const plannedFrom = new Date(Date.now() - 30 * 3_600_000).toISOString()
+    const plannedTo = new Date(Date.now() - 20 * 3_600_000).toISOString()
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [{ ...mockBookings.data[0], plannedFrom, plannedTo }] }),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+
+    const noShow = page.getByRole('button', { name: 'Nicht erschienen' })
+    await expect(noShow).toBeVisible()
+    await noShow.scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await testInfo.attach('past-reservation-no-show-timeline-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -1997,11 +2057,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
             statusCode: 409,
             code: 'LOANER_BOOKING_OVERLAP',
             message: 'overlap',
-            conflict: {
-              customerLabel: 'Next Customer',
-              plannedFrom: '2026-10-13T08:00:00.000Z',
-              plannedTo: '2026-10-15T18:00:00.000Z',
-            },
+            // Shape of the real client-safe 409 (the global filter drops `conflict`).
+            bookedFrom: '13.10.2026 10:00',
+            bookedTo: '15.10.2026 20:00',
+            bookedBy: 'Next Customer',
+            params: { bookedFrom: '13.10.2026 10:00', bookedTo: '15.10.2026 20:00', bookedBy: 'Next Customer' },
           }),
         })
       })
@@ -2011,7 +2071,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByRole('button', { name: '+1 Tag' }).click()
       await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
 
-      await expect(page.getByRole('alert').filter({ hasText: 'Überschneidung mit Next Customer' })).toBeVisible()
+      await expect(page.getByRole('alert').filter({ hasText: 'für Next Customer gebucht' })).toBeVisible()
       await testInfo.attach('extend-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })

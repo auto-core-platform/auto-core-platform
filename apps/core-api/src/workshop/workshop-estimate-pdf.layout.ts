@@ -288,8 +288,13 @@ function buildLineCells(
   t: TFunction | null,
 ): LineCell[] {
   const description = `<span class="kind">${escape(lineTypeLabel(line.type, t))}</span>${escape(line.description)}`;
+  const quantityText = DECIMAL_FORMAT.format(Number(line.quantity));
   const quantity = {
-    html: escape(DECIMAL_FORMAT.format(Number(line.quantity))),
+    html: escape(
+      line.type === 'LABOR'
+        ? `${quantityText} ${t ? t('estimate.hoursUnit') : 'Std.'}`
+        : quantityText,
+    ),
     numeric: true,
   };
   const rate = {

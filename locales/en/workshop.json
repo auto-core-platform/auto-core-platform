@@ -943,6 +943,10 @@
     "requests": {
       "title": "Part requests",
       "assign": "Assign article",
+      "requestedText": "Requested: {{text}}",
+      "stockLine": "Stock: {{count}}",
+      "noStock": "Out of stock",
+      "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",
@@ -1266,6 +1270,8 @@
     "soldHours": "Billed hours",
     "closedOrders": "Billed orders",
     "previousMonth": "(prev. month 1–{{day}}: {{value}})",
+    "asOfYesterday": "As of yesterday ({{date}})",
+    "asOfToday": "As of today, {{time}}",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
@@ -1932,7 +1938,8 @@
       "busyRange": "Booked: {{customer}} {{from}} – {{to}}",
       "freeVehicles": "Free vehicles in this period",
       "noneFree": "No vehicle free in this period",
-      "switchTo": "Switch to {{name}}"
+      "switchTo": "Switch to {{name}}",
+      "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}"
     },
     "createBookingAnyway": "Create anyway",
     "period": {
@@ -2180,7 +2187,8 @@
       "LABOR": "Labor",
       "FEE": "Fee"
     },
-    "standardAw": "Standard AW {{hours}}",
+    "standardAw": "Planned {{hours}} h",
+    "laborHours": "{{hours}} h",
     "actualHours": "Actual Hours",
     "actualHoursAria": "Actual Hours",
     "efficiency": "Efficiency {{ratio}}x",
@@ -2663,7 +2671,6 @@
       "signatureSectionAria": "Customer signature",
       "signatureTitle": "Customer signature",
       "signatureSimpleEsignNotice": "Simple electronic signature for evidence only — not a qualified electronic signature (QES).",
-      "signatureAcknowledgementLegal": "TODO(legal-review): Placeholder acknowledgement text. Counsel must approve before customer-facing use.",
       "signatureAcknowledgementLabel": "I confirm the vehicle condition and handed-over items documented above were recorded together. This is not approval of repairs or a cost estimate.",
       "signatureAcknowledgementAria": "Acknowledgement checkbox",
       "signedByName": "Signer name",
@@ -2727,6 +2734,7 @@
     "freeOfCharge": "This estimate is free of charge.",
     "lineItemsAria": "Line items",
     "net": "(net)",
+    "hoursUnit": "h",
     "totalNet": "Net total",
     "tax": "VAT",
     "rounding": "Rounding",
@@ -2945,9 +2953,16 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "codeSpamHint": "No email? Check your spam folder.",
+    "resendCode": "Resend code",
+    "resending": "Sending …",
+    "resendDone": "New code sent.",
+    "changeEmail": "Change email address",
+    "callAria": "Call {{phone}}",
     "emailUnavailable": {
       "title": "Online booking unavailable",
-      "body": "Confirmation codes cannot be sent right now. Please call us."
+      "body": "Confirmation codes cannot be sent right now.",
+      "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",
@@ -3127,6 +3142,8 @@
       "workshopReady": "Ready for pickup",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
+      "invoicesOverdue": "Overdue invoices",
+      "invoicesOpen": "Open invoices",
       "purchaseBillsOpen": "Open vendor bills",
       "gewaehrleistungDue": "Warranty ending soon"
     }

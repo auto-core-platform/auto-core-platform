@@ -2345,7 +2345,7 @@ model ScannerReceipt {
   /// Where the stock went: the default bin, the General Bin or the job tote of a reserved line.
   target_location_id      String
   /// The line's `unit_cost` at receipt time, the value a reversal removes.
-  unit_cost               Decimal                  @db.Decimal(10, 2)
+  unit_cost               Decimal?                 @db.Decimal(10, 2)
   ledger_transaction_id   String
   created_at              DateTime                 @default(now())
 
@@ -2512,7 +2512,7 @@ model PurchaseOrderItem {
   quantity               Decimal @db.Decimal(10, 3)
   quantity_received      Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
-  unit_cost              Decimal @db.Decimal(10, 2)
+  unit_cost              Decimal? @db.Decimal(10, 2)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
   quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
   quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
@@ -4992,6 +4992,15 @@ model EmployeeLeaveBalance {
   @@map("employee_leave_balances")
 }
 
+enum LeaveType {
+  VACATION
+  TIME_OFF_IN_LIEU
+  SICK
+  SPECIAL
+  VOCATIONAL_SCHOOL
+  OTHER
+}
+
 model LeaveRequest {
   id                 String             @id @default(uuid())
   tenant_id          String
@@ -5001,6 +5010,8 @@ model LeaveRequest {
   start_on           DateTime           @db.Date
   end_on             DateTime           @db.Date
   status             LeaveRequestStatus @default(BOOKED)
+  leave_type         LeaveType          @default(VACATION)
+  /// Working minutes the absence covers. Only VACATION is deducted from the leave balance.
   minutes_charged    Int
   note               String?
   cancel_reason      String?
@@ -6251,6 +6262,8 @@ model WorkshopTaskLineItem {
   /// Generated: item_no without separators (AUT-2050); never written by the app.
   item_no_search            String?                          @default(dbgenerated())
   description               String
+  /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
+  requested_text            String?
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)

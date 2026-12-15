@@ -1797,6 +1797,7 @@ describe('MechanicExecutionService', () => {
           part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
           item_no: 'OIL-5W30',
           catalog_item_id: null,
+          requested_text: null,
         }),
       );
       expect(Number(createCall.data.unit_price)).toBe(0);
@@ -1866,6 +1867,8 @@ describe('MechanicExecutionService', () => {
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
           catalog_item_id: 'cat-1',
           item_no: 'OF-1013-CON',
+          description: 'Ölfilter Continental',
+          requested_text: 'Ölfilter',
         }),
       );
       expect(createCall.data.unit_price.toString()).toBe('12.5');

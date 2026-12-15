@@ -7,6 +7,7 @@ import {
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { joinAddress } from './online-booking-notification.service.js';
 import { renderOnlineBookingOtpEmail } from './online-booking-emails.js';
 import {
   OnlineBookingOtpDelivery,
@@ -15,8 +16,8 @@ import {
 import { OTP_VALIDITY_MS } from './online-booking.constants.js';
 
 /**
- * Mails the confirmation code through the notification outbox (AUT-1876, ADR-0041 §4.2). One row per request: the
- * occurrence is the request id, so a repeated delivery finds the first row. The code lives only in the mail text of
+ * Mails the confirmation code through the notification outbox (AUT-1876, ADR-0041 §4.2). One row per mail: the
+ * occurrence is the request id (plus the resend number from AUT-2331), so a repeated delivery finds its row. The code lives only in the mail text of
  * that row; the payload carries the request id and nothing is logged.
  */
 @Injectable()
@@ -35,7 +36,19 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
     const site = await this.prisma.site.findFirst({
       where: { id: message.siteId, tenant_id: message.tenantId },
       select: {
-        legal_entity: { select: { name: true, email: true } },
+        address_street: true,
+        address_zip: true,
+        address_city: true,
+        legal_entity: {
+          select: {
+            name: true,
+            email: true,
+            phone: true,
+            address_street: true,
+            address_zip: true,
+            address_city: true,
+          },
+        },
       },
     });
     if (!site) {
@@ -46,8 +59,18 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
       locale: message.locale === 'en' ? 'en' : 'de',
       workshop: {
         name: site.legal_entity.name,
-        address: null,
-        phone: null,
+        address:
+          joinAddress([
+            site.address_street,
+            site.address_zip,
+            site.address_city,
+          ]) ??
+          joinAddress([
+            site.legal_entity.address_street,
+            site.legal_entity.address_zip,
+            site.legal_entity.address_city,
+          ]),
+        phone: site.legal_entity.phone,
         replyToEmail: site.legal_entity.email,
       },
       code: message.code,
@@ -57,7 +80,9 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
       this.outbox.enqueueInTx(tx, {
         tenantId: message.tenantId,
         eventType: NotificationEventType.ONLINE_BOOKING_OTP,
-        occurrenceId: message.requestId,
+        occurrenceId: message.sequence
+          ? `${message.requestId}:${message.sequence}`
+          : message.requestId,
         channel: NotificationChannel.EMAIL,
         recipientKind: NotificationRecipientKind.CUSTOMER,
         recipientKey: `online-booking-request:${message.requestId}`,

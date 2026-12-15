@@ -24,7 +24,9 @@ export function VehicleSaleTitle({
   vehicleId,
   vehicle,
   sale,
+  canOpenStock,
 }: {
+  canOpenStock: boolean
   vehicleId: string
   vehicle: VehicleStockDetail | undefined
   sale: VehicleSale | undefined
@@ -38,7 +40,7 @@ export function VehicleSaleTitle({
         variant="ghost"
         size="icon"
         className="shrink-0 max-sm:min-h-11 max-sm:min-w-11"
-        aria-label={vehicleSaleBackLabel(t, vehicleId)}
+        aria-label={vehicleSaleBackLabel(t, vehicleId, canOpenStock ? undefined : { invoiceId: sale?.invoice?.id })}
         data-action-id={saleActions.back.id}
         onClick={() =>
           executeEntityAction(
@@ -51,6 +53,8 @@ export function VehicleSaleTitle({
               isFinalizing: false,
               isDownloading: false,
               isSaving: false,
+              canOpenStock,
+              invoiceId: sale?.invoice?.id,
             },
             { navigate, onDownload: () => {}, onFinalize: () => {} },
           )
@@ -72,6 +76,7 @@ export function VehicleSaleTitle({
                 })
             : t('sale.subtitleFallback')}
         </p>
+        {vehicle?.vin ? <p className="text-sm text-muted-foreground">{t('sale.vinLine', { vin: vehicle.vin })}</p> : null}
       </div>
       {sale ? <StatusBadge status={sale.status} /> : null}
       {sale?.invoice ? (

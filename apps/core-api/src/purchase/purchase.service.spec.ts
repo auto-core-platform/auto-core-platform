@@ -858,6 +858,58 @@ describe('PurchaseService', () => {
         }),
       });
     });
+
+    it('creates a line without unit cost when none is given (AUT-2327)', async () => {
+      mockPrismaService.purchaseOrder.findFirst
+        .mockResolvedValueOnce({
+          id: 'po-1',
+          status: PurchaseOrderStatus.DRAFT,
+          vendor: {
+            id: 'v-1',
+            name: 'Vendor',
+            supportedBrands: [{ id: 'brand-1', name: 'Brand 1' }],
+          },
+          items: [],
+        })
+        .mockResolvedValueOnce({
+          id: 'po-1',
+          status: PurchaseOrderStatus.DRAFT,
+          items: [{ quantity: 2, quantity_received: 0 }],
+        })
+        .mockResolvedValueOnce({
+          id: 'po-1',
+          items: [{ id: 'poi-new', catalog_item_id: 'item-1' }],
+        });
+
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        {
+          id: 'item-1',
+          brand_id: 'brand-1',
+          brand: { id: 'brand-1', name: 'Brand 1' },
+        },
+      ]);
+      mockPrismaService.purchaseOrderItem.create.mockResolvedValue({
+        id: 'poi-new',
+      });
+
+      const result = await service.addItemsToPurchaseOrder('po-1', [
+        { catalogItemId: 'item-1', quantity: 2 },
+      ]);
+
+      expect(result).toBeDefined();
+      expect(
+        mockPrismaService.purchaseOrderItem.create.mock.calls[0][0].data
+          .unit_cost,
+      ).toBeUndefined();
+      expect(mockPrismaService.purchaseOrderItem.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          purchase_order_id: 'po-1',
+          catalog_item_id: 'item-1',
+          quantity: 2,
+        }),
+      });
+    });
   });
 
   describe('updatePurchaseOrderItem', () => {

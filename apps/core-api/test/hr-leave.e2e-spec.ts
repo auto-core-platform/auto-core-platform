@@ -542,6 +542,77 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       deskBookingEnd = res.body.endOn;
     });
 
+    it('books SICK leave that SALES sees only as ABSENT while OWNER sees the type (AUT-1433)', async () => {
+      const sickStart = addDays(bookingStart, 70);
+      const sickEnd = addDays(sickStart, 1);
+      const booked = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: sickStart,
+          endOn: sickEnd,
+          note: 'Grippe',
+          leaveType: 'SICK',
+        })
+        .expect(201);
+      expect(booked.body.leaveType).toBe('SICK');
+
+      const ownerRows = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${sickStart}&to=${sickEnd}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const ownerRow = ownerRows.body.find(
+        (row: { id: string }) => row.id === booked.body.id,
+      );
+      expect(ownerRow).toMatchObject({ leaveType: 'SICK', note: 'Grippe' });
+
+      const salesRows = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${sickStart}&to=${sickEnd}`)
+        .set('Authorization', `Bearer ${salesAuthToken}`)
+        .expect(200);
+      const salesRow = salesRows.body.find(
+        (row: { id: string }) => row.id === booked.body.id,
+      );
+      expect(salesRow).toMatchObject({ leaveType: 'ABSENT', note: null });
+    });
+
+    it.each([
+      ['SALES', () => salesAuthToken],
+      ['TECH', () => techAuthToken],
+    ])('POST /api/hr/leave with leaveType SICK returns 403 for %s and books nothing (AUT-1433)', async (_role, token) => {
+      const start = addDays(bookingStart, 140);
+      await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${token()}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: start,
+          endOn: start,
+          leaveType: 'SICK',
+        })
+        .expect(403);
+
+      const rows = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${start}&to=${start}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(rows.body).toEqual([]);
+    });
+
+    it('rejects an unknown leaveType with 400 (AUT-1433)', async () => {
+      await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: bookingStart,
+          endOn: bookingStart,
+          leaveType: 'HOLIDAY',
+        })
+        .expect(400);
+    });
+
     it('OWNER gets LEAVE_OVERLAP with the booked period from POST /api/hr/leave', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/hr/leave')

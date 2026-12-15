@@ -5,6 +5,7 @@ import {
   WORKSHOP_ORDER_ID_KEYS,
   isWorkshopOrderLineAction,
 } from './agent-proposal-payload.js';
+import { agentProposalReasonCode } from './agent-proposal-reason-code.js';
 import { extractPolicyContext } from './agent-proposal-policy-context.js';
 import type {
   AgentProposalResponseDto,
@@ -44,6 +45,7 @@ export function toAgentProposalResponseDto(
     decided_by_email: decider.decided_by_email,
     decided_at: toIsoStringOrNull(proposal.decided_at),
     reason: proposal.reason,
+    reason_code: agentProposalReasonCode(proposal.reason),
     expires_at: proposal.expires_at.toISOString(),
     created_at: proposal.createdAt.toISOString(),
     updated_at: proposal.updatedAt.toISOString(),

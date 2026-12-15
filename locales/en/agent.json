@@ -29,6 +29,13 @@
     "orderNumber": "Order No.",
     "site": "Site",
     "otherSiteHint": "Approvable only in “{{site}}” – switch site",
+    "lockedHint": "Order can no longer be changed – reject only",
+    "reasons": {
+      "AGENT_PROPOSAL_ORDER_INVOICED": "Order already invoiced – add the line as a supplement",
+      "AGENT_PROPOSAL_ORDER_CANCELLED": "Order is cancelled – reject the proposal",
+      "AGENT_PROPOSAL_ORDER_LOCKED": "Stock prep completed – reject the proposal",
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal"
+    },
     "orderNumberMissing": "Order No. not set",
     "customer": "Customer",
     "customerMissing": "Customer not set",
@@ -111,10 +118,9 @@
       "groupTotal_other": "Total ({{count}} lines)",
       "result": "{{applied}} approved, {{failed}} failed",
       "failed": "Not approved: {{reason}}",
-      "unknownError": "Not possible, please review singly",
+      "unknownError": "Execution failed",
       "requestError": "Bulk approval failed",
       "reasonNotPending": "Proposal is no longer pending",
-      "reasonStale": "Order changed meanwhile – please review",
       "reasonHumanOnly": "Can only be done manually"
     },
     "history": {

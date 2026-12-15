@@ -119,7 +119,7 @@ export async function fetchAndValidateCatalogItems(
 
 export function toPurchaseOrderItemCreateData(
   tenantId: string,
-  item: { catalogItemId: string; quantity: number; unitCost: number },
+  item: { catalogItemId: string; quantity: number; unitCost?: number },
   orderId: string,
   lineNo: number,
 ): Prisma.PurchaseOrderItemUncheckedCreateInput {
@@ -136,7 +136,7 @@ export function toPurchaseOrderItemCreateData(
 
 export function toPurchaseOrderItemNestedCreateData(
   tenantId: string,
-  item: { catalogItemId: string; quantity: number; unitCost: number },
+  item: { catalogItemId: string; quantity: number; unitCost?: number },
   lineNo: number,
 ): Prisma.PurchaseOrderItemUncheckedCreateWithoutPurchase_orderInput {
   return {

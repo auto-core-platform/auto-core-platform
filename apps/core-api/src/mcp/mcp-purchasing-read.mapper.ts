@@ -8,7 +8,7 @@ export type McpPurchaseOrderItemRecord = {
   id: string;
   quantity: Prisma.Decimal;
   quantity_received: Prisma.Decimal;
-  unit_cost: Prisma.Decimal;
+  unit_cost: Prisma.Decimal | null;
   catalog_item: { id: string; sku: string; name: string };
 };
 
@@ -50,7 +50,7 @@ export function purchaseLineNet(
   item: Pick<McpPurchaseOrderItemRecord, 'quantity' | 'unit_cost'>,
 ): Prisma.Decimal {
   return item.quantity
-    .mul(item.unit_cost)
+    .mul(item.unit_cost ?? 0)
     .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
@@ -90,7 +90,7 @@ function toMcpPurchaseOrderLine(
     },
     quantity_ordered: item.quantity.toFixed(3),
     quantity_received: item.quantity_received.toFixed(3),
-    unit_cost_net: item.unit_cost.toFixed(2),
+    unit_cost_net: (item.unit_cost ?? new Prisma.Decimal(0)).toFixed(2),
     line_net: purchaseLineNet(item).toFixed(2),
   };
 }

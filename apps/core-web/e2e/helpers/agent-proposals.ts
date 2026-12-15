@@ -17,6 +17,7 @@ type OrderSummary = {
   vehicle_description: string
   site_name: string
   in_active_site: boolean
+  is_locked?: boolean
 }
 
 export const DEFAULT_ORDER: OrderSummary = {
@@ -28,6 +29,7 @@ export const DEFAULT_ORDER: OrderSummary = {
   vehicle_description: '2018 VW Golf VII',
   site_name: 'Wien',
   in_active_site: true,
+  is_locked: false,
 }
 
 /** Pending agent proposal; `order: null` means no linked workshop order. */
@@ -55,6 +57,7 @@ export function agentProposal(
     decided_by: null,
     decided_at: null,
     reason: null,
+    reason_code: null,
     expires_at: '2026-10-11T12:00:00.000Z',
     created_at: '2026-10-04T12:00:00.000Z',
     updated_at: '2026-10-04T12:00:00.000Z',

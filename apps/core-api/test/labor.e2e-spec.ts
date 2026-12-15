@@ -779,6 +779,7 @@ describe('Labor Module (e2e)', () => {
 
       expect(res.body).toEqual({
         standardAw: 2.25,
+        standardHours: 0.225,
         hourlyRate: 80,
         timeSource: 'FITMENT',
         rateSource: 'PRICE_GROUP',
@@ -825,6 +826,7 @@ describe('Labor Module (e2e)', () => {
 
       expect(res.body).toEqual({
         standardAw: 1.5,
+        standardHours: 0.15,
         hourlyRate: 100,
         timeSource: 'OPERATION',
         rateSource: 'OPERATION',
