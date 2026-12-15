@@ -46,7 +46,8 @@ export type BuiltEstimateSnapshot = {
 
 /**
  * Builds the customer-facing snapshot of a draft version. Send freezes it, and the draft preview renders it
- * without storing anything, so both show exactly the same document. `mode: 'send'` locks the order rows and
+ * without storing anything, so both show the same document, except that the preview marks incomplete customer data with placeholders
+ * while send refuses it. `mode: 'send'` locks the order rows and
  * the logo; `mode: 'preview'` only reads.
  */
 export async function buildEstimateSnapshotInTx(
