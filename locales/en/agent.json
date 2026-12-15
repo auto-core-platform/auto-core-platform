@@ -142,6 +142,13 @@
       "noResultsDesc": "Adjust search or filters.",
       "rejectionReason": "Rejection reason",
       "statusFailed": "Failed"
+    },
+    "finding": {
+      "photoAlt": "Finding photo {{index}}",
+      "photoTitle": "Finding photo",
+      "photosLoading": "Loading photos…",
+      "photosUnavailable_one": "{{count}} photo unavailable",
+      "photosUnavailable_other": "{{count}} photos unavailable"
     }
   },
   "rejectDialog": {
