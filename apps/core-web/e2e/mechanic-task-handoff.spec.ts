@@ -10,6 +10,8 @@ const NEXT_ID = '9a1b2c3d-16d5-43a0-b5f5-9ce3a5fdc96c'
 const text = deWorkshop.mechanic.taskDetail
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
+const OPEN_ID = '7a1b2c3d-16d5-43a0-b5f5-9ce3a5fdc96d'
+const openPart = { id: 'l1', type: 'PART', description: 'Ölfilter', qty: 1, partExecutionStatus: 'PENDING_PICK', blocksCompletion: true }
 const vehicle = { id: 'v1', make: 'Audi', model: 'A4', year: 2018, vin: 'VIN123', plate: 'W-12345AB' }
 
 function detail(id: string, title: string, status: string, sequence: number) {
@@ -34,7 +36,7 @@ function detail(id: string, title: string, status: string, sequence: number) {
   }
 }
 
-function queueItem(id: string, title: string, status: string, sequence: number) {
+function queueItem(id: string, title: string, status: string, sequence: number, partLines: unknown[] = []) {
   return {
     taskId: id,
     taskTitle: title,
@@ -43,7 +45,7 @@ function queueItem(id: string, title: string, status: string, sequence: number) 
     orderNumber: 'WO-2026-0003',
     vehicle,
     sequence,
-    partLines: [],
+    partLines,
     updatedAt: '2026-08-27T10:00:00.000Z',
   }
 }
@@ -113,6 +115,58 @@ for (const viewport of [
       })
       await startNext.click()
       await expect(page).toHaveURL(new RegExp(`/mechanic/tasks/${NEXT_ID}$`))
+      expect(problems, 'console, page and request errors').toEqual([])
+    })
+
+    test('a task with ready parts is offered before one with a missing part', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockApis(page, [
+        queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1),
+        queueItem(OPEN_ID, 'Ölservice', 'NOT_STARTED', 2, [openPart]),
+        queueItem(NEXT_ID, '§57a-Begutachtung', 'NOT_STARTED', 3),
+      ])
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+      await completeTask(page)
+
+      await expect(page.getByText(text.handoff.next.replace('{{title}}', '§57a-Begutachtung'))).toBeVisible()
+      await expect(page.getByRole('status').getByText('1 Teil offen')).toHaveCount(0)
+      await testInfo.attach(`mechanic-handoff-ready-parts-first-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems, 'console, page and request errors').toEqual([])
+    })
+
+    test('offered task with a missing part shows the hint; no start as primary action', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockApis(page, [
+        queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1),
+        queueItem(OPEN_ID, 'Ölservice', 'NOT_STARTED', 2, [openPart]),
+      ])
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+      await completeTask(page)
+
+      await expect(page.getByText(text.handoff.next.replace('{{title}}', 'Ölservice'))).toBeVisible()
+      await expect(page.getByRole('status').getByText('1 Teil offen')).toBeVisible()
+      await expect(page.getByRole('button', { name: text.handoff.toQueue, exact: true })).toBeVisible()
+      await testInfo.attach(`mechanic-handoff-open-part-hint-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems, 'console, page and request errors').toEqual([])
+    })
+
+    test('last task: message addresses the mechanic formally', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockApis(page, [queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1)])
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+      await completeTask(page)
+
+      await expect(page.getByText('Keine weiteren Aufgaben für Sie an diesem Fahrzeug')).toBeVisible()
+      await testInfo.attach(`mechanic-handoff-no-more-tasks-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       expect(problems, 'console, page and request errors').toEqual([])
     })
   })
