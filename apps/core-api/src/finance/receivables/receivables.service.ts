@@ -37,6 +37,7 @@ import {
 } from './receivables-keyset.js';
 import {
   aggregateByCustomer,
+  listableBalances,
   summarizeBuckets,
   type CustomerAggregate,
 } from './receivables-queries.js';
@@ -87,6 +88,7 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
     lastPaymentDate: item.lastPaymentDay,
     paymentUnderReview: item.pending.gt(0),
     overpayment: item.signedBalance.lt(0),
+    customerCredit: money(Prisma.Decimal.max(0, item.signedBalance.negated())),
   };
 }
 
@@ -139,6 +141,7 @@ function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
     customerId: query.customerId,
     bucket: query.bucket,
     overdueOnly: query.overdueOnly || undefined,
+    creditOnly: query.creditOnly || undefined,
     minOutstanding: query.minOutstanding,
     dueFrom: query.dueFrom,
     dueTo: query.dueTo,
@@ -240,7 +243,10 @@ export class ReceivablesService {
     );
     const kind = sortKind(sort);
     const after = decodeKeyset(query.cursor, binding, kind);
-    const balances = await loadOpenBalances(this.prisma, context);
+    const balances = listableBalances(
+      await loadOpenBalances(this.prisma, context),
+      context.filter.creditOnly,
+    );
     const rows = keysetPage(
       balances,
       (item) => ({ value: itemSortValue(sort, item), id: item.id }),
@@ -316,8 +322,12 @@ export class ReceivablesService {
   ): Promise<ReceivablesSummaryDto> {
     const { context } = await this.resolveContext(toFilter(query), now);
     const balances = await loadOpenBalances(this.prisma, context);
-    const { buckets: summaries, nonEurInvoiceCount: nonEur } =
-      summarizeBuckets(balances);
+    const {
+      buckets: summaries,
+      nonEurInvoiceCount: nonEur,
+      creditTotal,
+      creditInvoiceCount,
+    } = summarizeBuckets(balances);
     const buckets = summaries.map((summary) => ({
       bucket: summary.bucket,
       invoiceCount: summary.invoiceCount,
@@ -334,6 +344,8 @@ export class ReceivablesService {
       totalOverdue: money(sum(buckets.filter((b) => b.bucket !== 'NOT_DUE'))),
       invoiceCount: buckets.reduce((acc, b) => acc + b.invoiceCount, 0),
       nonEurInvoiceCount: nonEur,
+      totalCustomerCredit: money(creditTotal),
+      creditInvoiceCount,
       buckets,
       ...(context.filter.customerId
         ? {
@@ -355,7 +367,10 @@ export class ReceivablesService {
   ): Promise<string> {
     const { scope, context } = await this.resolveContext(toFilter(query), now);
     const sort = resolveReceivablesSort(undefined, undefined);
-    const balances = await loadOpenBalances(this.prisma, context);
+    const balances = listableBalances(
+      await loadOpenBalances(this.prisma, context),
+      context.filter.creditOnly,
+    );
     if (balances.length > CSV_MAX_ROWS) {
       throw new UnprocessableEntityException({
         code: 'RECEIVABLES_EXPORT_TOO_LARGE',

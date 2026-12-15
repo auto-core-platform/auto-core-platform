@@ -232,6 +232,8 @@
       "tax": "Tax",
       "gross": "Gross",
       "creditedLines": "Credited lines",
+      "remainingHintLabel": "Note on the Remaining column",
+      "remainingHint": "Quantity of this line that can still be credited: invoice minus earlier credit notes.",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
       "stockReturn": {
@@ -292,6 +294,10 @@
         "fixAmounts": "Fix invalid reductions before creating the draft."
       },
       "lineGross": "Gross",
+      "balanceHint": {
+        "paid": "Invoice is already paid: the credit note increases the customer credit.",
+        "exceedsRest": "Credit exceeds the open rest: the excess becomes customer credit."
+      },
       "previewGross": "Credit note approx. {{amount}} gross",
       "lineItem": "Line",
       "modeAmount": "Price reduction (amount or %)",
@@ -1286,6 +1292,7 @@
       "total": "Open",
       "overdue": "Of which overdue",
       "nonEur": "{{count}} in other currency, not summed",
+      "credit": "Customer credit",
       "region": "Aging"
     },
     "buckets": {
@@ -1297,6 +1304,7 @@
     },
     "filters": {
       "overdueOnly": "Overdue only",
+      "creditOnly": "Credit only",
       "minOutstanding": "Open from (€)",
       "dueFrom": "Due from",
       "dueTo": "Due until",
@@ -1325,6 +1333,7 @@
       "underReview": "Payment under review",
       "overpayment": "Overpayment"
     },
+    "creditAmount": "Credit {{amount}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "draftNumber": "No number"
@@ -1332,7 +1341,7 @@
   "customerCredit": {
     "label": "Customer credit",
     "noteLabel": "Credit info",
-    "note": "Record the refund or offset outside ACP."
+    "note": "Amount paid beyond the invoice minus credit notes. Record the refund or offset outside ACP."
   },
   "shortages": {
     "title": "Open parts requests",

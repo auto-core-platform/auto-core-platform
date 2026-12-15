@@ -7582,6 +7582,15 @@
             }
           },
           {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -7732,6 +7741,15 @@
             }
           },
           {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -7868,6 +7886,15 @@
             }
           },
           {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -7970,6 +7997,15 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/ReceivableBucket"
+            }
+          },
+          {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -38928,6 +38964,17 @@
         ],
         "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on."
       },
+      "InvoicePaymentState": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "PARTIAL",
+          "PAID",
+          "OVERPAID",
+          "CREDITED"
+        ],
+        "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
+      },
       "InvoiceTaxBucketDto": {
         "type": "object",
         "properties": {
@@ -39196,6 +39243,14 @@
             "type": "string",
             "example": "161.40",
             "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
+          "payment_state": {
+            "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentState"
+              }
+            ]
           },
           "rounding_amount": {
             "type": "string",
@@ -39551,6 +39606,14 @@
             "type": "string",
             "example": "161.40",
             "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
+          "payment_state": {
+            "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentState"
+              }
+            ]
           },
           "rounding_amount": {
             "type": "string",
@@ -42266,6 +42329,11 @@
           "overpayment": {
             "type": "boolean",
             "description": "Paid and credited exceed the gross amount."
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "82.00",
+            "description": "Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item."
           }
         },
         "required": [
@@ -42290,7 +42358,8 @@
           "bucket",
           "lastPaymentDate",
           "paymentUnderReview",
-          "overpayment"
+          "overpayment",
+          "customerCredit"
         ]
       },
       "ReceivablesListMetaDto": {
@@ -42485,11 +42554,21 @@
             "example": "0.00"
           },
           "invoiceCount": {
-            "type": "number"
+            "type": "number",
+            "description": "Open invoices only; credit rows are not counted."
           },
           "nonEurInvoiceCount": {
             "type": "number",
             "description": "Invoices in other currencies, not summed."
+          },
+          "totalCustomerCredit": {
+            "type": "string",
+            "example": "82.00",
+            "description": "Sum of the customer credit of the matching EUR invoices."
+          },
+          "creditInvoiceCount": {
+            "type": "number",
+            "description": "Matching EUR invoices with customer credit."
           },
           "buckets": {
             "type": "array",
@@ -42509,6 +42588,8 @@
           "totalOverdue",
           "invoiceCount",
           "nonEurInvoiceCount",
+          "totalCustomerCredit",
+          "creditInvoiceCount",
           "buckets"
         ]
       },
