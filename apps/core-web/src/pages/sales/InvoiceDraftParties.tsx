@@ -6,6 +6,7 @@ import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { dueBeforeInvoiceDate } from "@/lib/invoice-due-date"
 import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
@@ -84,6 +85,7 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
           label={t("invoices.draft.dueDate")}
           value={editor.dueDate}
           onChange={editor.setDueDate}
+          error={dueBeforeInvoiceDate(editor.date, editor.dueDate) ? t("invoices.draft.dueBeforeInvoiceDate") : undefined}
         />
         <DraftDateField
           id="invoice-draft-supply-date"

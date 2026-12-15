@@ -87,6 +87,8 @@ export interface CreateInvoicePayload {
     /** Supply date (period start) as yyyy-MM-dd; null clears it. */
     supplyDateFrom?: string | null
     supplyDateTo?: string | null
+    /** Due date as yyyy-MM-dd; only sent once set by hand, never before the invoice date. */
+    dueDate?: string | null
 }
 
 type UpdateInvoiceVariables = {

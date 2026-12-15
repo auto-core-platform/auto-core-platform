@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 
 import { invoiceDetailQueryOptions, useUpdateInvoice, type CreateInvoicePayload } from '@/api/sales'
@@ -12,15 +13,43 @@ import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interactio
 import { isInvoiceUpdateOptimisticEligible } from '@/features/interaction/invoice-update-eligibility'
 import { getErrorStatus } from '@/lib/error-utils'
 
+/** Customer-visible remark limit, mirrors the API (AUT-2541). */
+export const INVOICE_CUSTOMER_NOTE_MAX_LENGTH = 500
+
+function noteCopy(t: TFunction<'sales'>, isCustomer: boolean) {
+  return isCustomer
+    ? {
+        label: t('invoices.draft.customerNote'),
+        empty: t('invoices.draft.customerNoteEmpty'),
+        aria: t('invoices.draft.customerNoteAria'),
+        saved: t('invoices.draft.customerNoteSaved'),
+        failed: t('invoices.draft.customerNoteFailed'),
+      }
+    : {
+        label: t('invoices.draft.internalNotes'),
+        empty: t('invoices.draft.internalNotesEmpty'),
+        aria: t('invoices.draft.internalNotesAria'),
+        saved: t('invoices.draft.internalNotesSaved'),
+        failed: t('invoices.draft.internalNotesFailed'),
+      }
+}
+
 type Props = {
   invoiceId: string
   note: string
   buildPayload: () => CreateInvoicePayload | null
+  /** 'customer' edits `notes` (printed on the PDF); default edits the internal note. */
+  kind?: 'internal' | 'customer'
+  /** Customer kind: keeps later autosave payloads on the saved remark. */
+  draftNotesRef?: { current: string | undefined }
 }
 
-/** Internal note of a draft. Eligible on its own; a 409 shows the server note and does not replay the write. */
-export function InvoiceInternalNote({ invoiceId, note, buildPayload }: Props) {
+/** Note of a draft. Eligible on its own; a 409 shows the server note and does not replay the write. */
+export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'internal', draftNotesRef }: Props) {
+  const isCustomer = kind === 'customer'
   const { t } = useTranslation('sales')
+  const copy = noteCopy(t, isCustomer)
+  const changedField = isCustomer ? 'notes' : 'internalNotes'
   const queryClient = useQueryClient()
   const updateInvoice = useUpdateInvoice()
   const [conflictNote, setConflictNote] = useState<string | null>(null)
@@ -31,38 +60,42 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload }: Props) {
       if (!payload) throw new Error('incomplete invoice draft')
       const variables = {
         id: invoiceId,
-        payload: { ...payload, internalNotes: value },
-        changedFields: ['internalNotes'] as const,
+        payload: { ...payload, [changedField]: value },
+        changedFields: [changedField] as const,
       }
       try {
         return await updateInvoice.mutateAsync(variables)
       } catch (error) {
         if (getErrorStatus(error) !== 409) throw error
         const current = await queryClient.fetchQuery({ ...invoiceDetailQueryOptions(invoiceId), staleTime: 0 })
-        setConflictNote(current.internal_notes ?? '')
+        setConflictNote((isCustomer ? current.notes : current.internal_notes) ?? '')
         return 'conflict'
       }
     },
-    isOptimistic: () => isInvoiceUpdateOptimisticEligible({ changedFields: ['internalNotes'] }),
-    successMessage: t('invoices.draft.internalNotesSaved'),
+    isOptimistic: () => isInvoiceUpdateOptimisticEligible({ changedFields: [changedField] }),
+    successMessage: copy.saved,
     onSaved: (result) => {
       if (result === 'conflict') return
       setConflictNote(null)
-      toast.success(t('invoices.draft.internalNotesSaved'))
+      toast.success(copy.saved)
     },
-    failureMessage: t('invoices.draft.internalNotesFailed'),
+    failureMessage: copy.failed,
   })
 
   return (
     <div className="mt-8 space-y-2 border-t pt-6">
       <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
-        {t('invoices.draft.internalNotes')}
+        {copy.label}
       </Label>
       <InlineEdit
         value={note}
-        onSave={(value) => fieldSave.saveField('internalNotes', value)}
-        emptyText={t('invoices.draft.internalNotesEmpty')}
-        ariaLabel={t('invoices.draft.internalNotesAria')}
+        onSave={(value) => {
+          if (isCustomer && draftNotesRef) draftNotesRef.current = value
+          return fieldSave.saveField(changedField, value)
+        }}
+        emptyText={copy.empty}
+        ariaLabel={copy.aria}
+        maxLength={isCustomer ? INVOICE_CUSTOMER_NOTE_MAX_LENGTH : undefined}
       />
       {conflictNote !== null ? (
         <InteractionErrorMarker
@@ -72,7 +105,7 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload }: Props) {
       ) : null}
       <FieldSaveFailures
         failures={fieldSave.failures}
-        message={() => t('invoices.draft.internalNotesFailed')}
+        message={() => copy.failed}
         onRetry={fieldSave.retry}
         onDismiss={fieldSave.dismiss}
       />
@@ -82,4 +115,8 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload }: Props) {
 
 export function invoiceInternalNote(invoice: Invoice | undefined): string {
   return invoice?.internal_notes ?? ''
+}
+
+export function invoiceCustomerNote(invoice: Invoice | undefined): string {
+  return invoice?.notes ?? ''
 }

@@ -1073,10 +1073,13 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
   })
 
-  it('withholds estimate and resume actions from ACCOUNTING while keeping importMeasurement', () => {
+  it('withholds estimate, resume and importMeasurement from ACCOUNTING (AUT-2406)', () => {
     const { items } = buildOrderSection('ACCOUNTING', sentEstimate)
     const ids = items.map((item) => item.id)
-    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(buildOrderSection('SALES', sentEstimate).items.map((item) => item.id)).toContain(
+      ENTITY_ACTION_IDS.workOrderImportMeasurement,
+    )
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)

@@ -23,7 +23,7 @@ export function OnOrderLinks({ item }: { item: Partial<OnOrderItem> }) {
           <Link
             key={`${source.kind}-${source.id}`}
             to={isOrder ? `/purchase-orders/${source.id}` : `/stock-transfers/${source.id}`}
-            className="text-xs text-primary hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+            className="text-xs text-primary hover:underline max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
             onClick={(event) => event.stopPropagation()}
           >
             {t(isOrder ? 'partsList.onOrderPurchaseOrder' : 'partsList.onOrderTransfer', { number: source.number })}

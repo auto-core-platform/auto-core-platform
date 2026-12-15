@@ -535,7 +535,6 @@ export interface PersistDraftInvoiceParams {
     customer_id?: string | null;
     bill_to_customer_id?: string | null;
     vehicle_id?: string | null;
-    notes?: string | null;
   };
   itemsData: Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput[];
   totals: InvoiceTotals;
@@ -592,7 +591,6 @@ export async function persistDraftInvoice(
         total_net: totals.totalNet,
         total_tax: totals.totalTax,
         total_gross: totals.totalGross,
-        notes: order.notes,
         items: {
           create: itemsData,
         },

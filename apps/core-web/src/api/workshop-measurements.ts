@@ -11,8 +11,9 @@ export const measurementKeys = {
 export type MeasurementImportPreview =
   components['schemas']['MeasurementImportPreviewResponseDto']
 
-export function useInspectionDeviceSources() {
+export function useInspectionDeviceSources(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: measurementKeys.deviceSources(),
     queryFn: async () => {
       const response = await fetchWithAuth(
@@ -35,10 +36,10 @@ export function useInspectionDeviceSources() {
   })
 }
 
-export function useWorkshopMeasurements(orderId: string, page = 1) {
+export function useWorkshopMeasurements(orderId: string, page = 1, enabled = true) {
   return useQuery({
     queryKey: [...measurementKeys.order(orderId), page],
-    enabled: Boolean(orderId),
+    enabled: Boolean(orderId) && enabled,
     queryFn: async () => {
       const response = await fetchWithAuth(
         `/api/workshop-orders/${encodeURIComponent(orderId)}/measurements?limit=50&page=${page}`,

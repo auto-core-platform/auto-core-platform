@@ -45,4 +45,17 @@ describe('AddItemDialog blank text fields (AUT-1463)', () => {
     openAndFill({ sku: '  A-1 ', name: ' Filter ' })
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ sku: 'A-1', name: 'Filter' }))
   })
+
+  it('limits SKU to 64 and name to 200 characters in the form (AUT-2417)', () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <AddItemDialog onCreate={onCreate} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(dialog.trigger) }))
+    expect(screen.getByLabelText(dialog.sku).getAttribute('maxlength')).toBe('64')
+    expect(screen.getByLabelText(dialog.name).getAttribute('maxlength')).toBe('200')
+  })
 })

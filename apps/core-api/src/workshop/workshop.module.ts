@@ -24,6 +24,7 @@ import { PublicEstimateApprovalService } from './public-estimate-approval/public
 import { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
@@ -178,6 +179,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopPdfRenderer,
     WorkshopSettingsService,
     WorkshopHolidayService,
+    WorkshopHolidayChangeHooks,
     WorkshopSiteCopyService,
     WorkshopCalendarImpactService,
     WorkshopPlannerService,
@@ -194,6 +196,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     { provide: OPENHOLIDAYS_FETCH, useValue: fetch },
   ],
   exports: [
+    WorkshopHolidayChangeHooks,
     WorkshopSettingsService,
     WorkshopScheduleService,
     WorkshopIntakeService,

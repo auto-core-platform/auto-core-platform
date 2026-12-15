@@ -31,9 +31,9 @@ export function SkuField({ item, editable }: Pick<ItemFieldProps, 'item' | 'edit
   const { t } = useTranslation('inventory')
 
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <FieldLabel>{t('dialogs.editItem.sku')}</FieldLabel>
-      <p className="font-semibold">{item.sku}</p>
+      <p className="break-words font-semibold">{item.sku}</p>
       <Hint show={editable}>{t('itemInfoCard.skuLockedHint')}</Hint>
     </div>
   )
@@ -88,12 +88,12 @@ export function NameField({ item, editable, onChange }: ItemFieldProps) {
   const { t } = useTranslation('inventory')
 
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <FieldLabel>{t('itemInfoCard.name')}</FieldLabel>
       {editable ? (
         <Input value={item.name} onChange={(event) => onChange?.({ name: event.target.value })} className="h-8" />
       ) : (
-        <p>{item.name}</p>
+        <p className="break-words">{item.name}</p>
       )}
     </div>
   )

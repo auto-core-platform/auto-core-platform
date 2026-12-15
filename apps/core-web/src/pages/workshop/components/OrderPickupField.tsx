@@ -2,6 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { CalendarClock, Pencil } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -14,8 +16,10 @@ import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 
 /** Promised pickup time of the customer (date and time), editable while the order is open. */
-export function OrderPickupField({ order, canEdit }: { order: WorkshopOrder; canEdit: boolean }) {
+export function OrderPickupField({ order, canEdit: openForEdit }: { order: WorkshopOrder; canEdit: boolean }) {
   const { t } = useTranslation('workshop')
+  const mayUpdate = canUpdateWorkshopOrder(useAccess())
+  const canEdit = openForEdit && mayUpdate
   const updateOrder = useUpdateWorkshopOrder()
   const current = order.pickup_promised_at ? String(order.pickup_promised_at) : null
   const [open, setOpen] = React.useState(false)

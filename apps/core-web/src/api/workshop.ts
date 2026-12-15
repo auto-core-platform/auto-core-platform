@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
@@ -86,6 +86,8 @@ export const workshopKeys = {
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
     [...workshopKeys.all, 'holidays', from ?? 'year', to ?? 'year'] as const,
+  /** HR leave data re-charged by holiday changes (hrKeys.all lives in hr.ts, which imports this file). */
+  hrLeaveAll: () => ['hr'] as const,
   holidaysAll: () => [...workshopKeys.all, 'holidays'] as const,
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
@@ -151,6 +153,9 @@ export type CreateWorkshopHolidayPayload =
   components['schemas']['CreateWorkshopHolidayDto']
 export type UpdateWorkshopHolidayPayload =
   components['schemas']['UpdateWorkshopHolidayDto']
+export type HolidayLeaveRecalc = components['schemas']['HolidayLeaveRecalcDto']
+export type CreateWorkshopHolidayResponse =
+  components['schemas']['CreateWorkshopHolidayResponseDto']
 export type ImportWorkshopHolidaysPayload =
   components['schemas']['ImportWorkshopHolidaysDto']
 export type ImportWorkshopHolidaysResponse =
@@ -218,6 +223,15 @@ export function useWorkshopHolidays(from?: string, to?: string, options?: { enab
   })
 }
 
+/** Holiday changes re-charge vacation, so HR leave data is stale as well. */
+function invalidateHolidayData(queryClient: QueryClient) {
+  return () => {
+    queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
+    queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+    queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
+  }
+}
+
 export function useCreateWorkshopHoliday() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -230,12 +244,9 @@ export function useCreateWorkshopHoliday() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to create holiday')
       }
-      return response.json() as Promise<WorkshopHoliday>
+      return response.json() as Promise<CreateWorkshopHolidayResponse>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
@@ -276,11 +287,9 @@ export function useDeleteWorkshopHoliday() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to delete holiday')
       }
+      return response.json() as Promise<HolidayLeaveRecalc>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
@@ -298,10 +307,7 @@ export function useImportWorkshopHolidays() {
       }
       return response.json() as Promise<ImportWorkshopHolidaysResponse>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
