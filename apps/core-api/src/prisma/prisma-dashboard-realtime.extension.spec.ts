@@ -160,9 +160,14 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
     await expect(
       runWithTenant('tenant-1', () =>
         runWithDeferredDashboardRealtimeEmits(async () => {
-          emitRealtimeForOperation({ emitEntityUpdated }, 'Customer', 'create', {
-            id: 'cust-1',
-          });
+          emitRealtimeForOperation(
+            { emitEntityUpdated },
+            'Customer',
+            'create',
+            {
+              id: 'cust-1',
+            },
+          );
           throw new Error('tx failed');
         }),
       ),
@@ -177,9 +182,14 @@ describe('runWithDeferredDashboardRealtimeEmits', () => {
     await DryRunStorage.run({ isDryRun: true }, () =>
       runWithTenant('tenant-1', () =>
         runWithDeferredDashboardRealtimeEmits(async () => {
-          emitRealtimeForOperation({ emitEntityUpdated }, 'Customer', 'create', {
-            id: 'cust-1',
-          });
+          emitRealtimeForOperation(
+            { emitEntityUpdated },
+            'Customer',
+            'create',
+            {
+              id: 'cust-1',
+            },
+          );
         }),
       ),
     );

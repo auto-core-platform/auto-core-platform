@@ -5,6 +5,7 @@ import { TenantContextStorage } from '../common/services/tenant-context.storage.
 import type {
   DashboardEntityAction,
   DashboardEntityType,
+  EmitDashboardEntityUpdatedInput,
 } from '../dashboard-realtime/dashboard-events.types.js';
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
@@ -17,6 +18,15 @@ import {
   recordDryRunCreates,
 } from './prisma-dashboard-realtime.dry-run.js';
 import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
+import {
+  lookupSiteId,
+  preReadTargets,
+  readSiteId,
+  type RealtimeTarget,
+} from './prisma-dashboard-realtime.targets.js';
+
+/** Above this many rows a bulk write emits one summary event per site instead of one event per row. */
+export const BULK_EVENT_CAP = 200;
 
 const pendingDashboardRealtimeEmits = new AsyncLocalStorage<
   Map<string, () => void>
@@ -93,12 +103,41 @@ function getTenantIdFromContext(): string | undefined {
 
 type RealtimeEmitter = Pick<DashboardRealtimeService, 'emitEntityUpdated'>;
 
+/** Ids and sites resolved by the extension for the write, when the write result alone cannot name them. */
+type ResolvedRealtime = { targets?: RealtimeTarget[]; siteId?: string };
+
+type EmitFn = (payload: EmitDashboardEntityUpdatedInput) => void;
+
+function emitTargets(
+  emit: EmitFn,
+  type: DashboardEntityType,
+  action: DashboardEntityAction,
+  targets: RealtimeTarget[],
+) {
+  if (targets.length <= BULK_EVENT_CAP) {
+    for (const target of targets) {
+      emit({
+        type,
+        action,
+        entityId: target.id,
+        ...(target.siteId ? { siteId: target.siteId } : {}),
+      });
+    }
+    return;
+  }
+  const sites = new Set(targets.map((target) => target.siteId));
+  for (const siteId of sites) {
+    emit({ type, action, bulk: true, ...(siteId ? { siteId } : {}) });
+  }
+}
+
 export function emitRealtimeForOperation(
   dashboardRealtime: RealtimeEmitter,
   model: string,
   operation: string,
   result: unknown,
   actionOverride?: DashboardEntityAction,
+  resolved?: ResolvedRealtime,
 ) {
   const action = actionOverride ?? operationToAction(operation);
   if (DashboardRealtimeDeferStorage.isDeferred()) {
@@ -115,9 +154,26 @@ export function emitRealtimeForOperation(
     return;
   }
 
+  const pending = pendingDashboardRealtimeEmits.getStore();
+  const emit: EmitFn = (payload) => {
+    if (pending) {
+      const dedupeKey = `${tenantId}:${type}:${action}:${payload.entityId ?? `bulk:${payload.siteId ?? ''}`}`;
+      pending.set(dedupeKey, () =>
+        dashboardRealtime.emitEntityUpdated(tenantId, payload),
+      );
+      return;
+    }
+    dashboardRealtime.emitEntityUpdated(tenantId, payload);
+  };
+
+  if (resolved?.targets) {
+    emitTargets(emit, type, action, resolved.targets);
+    return;
+  }
+
   const entityId = extractEntityId(result);
-  if ((type === 'SAVED_VIEW' || type === 'TYRE_SET') && !entityId) {
-    // updateMany/deleteMany return { count }; SavedViewsService emits the slim event with id + listPath.
+  if (!entityId) {
+    // Id-less results (updateMany/deleteMany `{ count }`) cannot be addressed; the extension resolves ids beforehand.
     return;
   }
   const enriched = enrichRealtimePayload(type, result, {
@@ -125,15 +181,8 @@ export function emitRealtimeForOperation(
     action,
     entityId,
   });
-  const pending = pendingDashboardRealtimeEmits.getStore();
-  if (pending) {
-    const dedupeKey = `${tenantId}:${type}:${action}:${entityId ?? ''}`;
-    pending.set(dedupeKey, () =>
-      dashboardRealtime.emitEntityUpdated(tenantId, enriched),
-    );
-    return;
-  }
-  dashboardRealtime.emitEntityUpdated(tenantId, enriched);
+  const siteId = enriched.siteId ?? resolved?.siteId;
+  emit(siteId ? { ...enriched, siteId } : enriched);
 }
 
 function readStringField(obj: unknown, key: string): string | undefined {
@@ -150,9 +199,9 @@ function enrichRealtimePayload(
   base: {
     type: DashboardEntityType;
     action: DashboardEntityAction;
-    entityId?: string;
+    entityId: string;
   },
-) {
+): EmitDashboardEntityUpdatedInput & { entityId: string } {
   if (!result || typeof result !== 'object') {
     return base;
   }
@@ -177,7 +226,8 @@ function enrichRealtimePayload(
       status: readStringField(result, 'state'),
     };
   }
-  return base;
+  const siteId = readSiteId(type, result);
+  return siteId ? { ...base, siteId } : base;
 }
 
 type QueryParams<R> = {
@@ -186,11 +236,87 @@ type QueryParams<R> = {
   query: (args: unknown) => Promise<R>;
 };
 
-/** Builds a `$allModels` handler that runs the write first and emits its realtime event after it resolves. */
+type WriteArgs = { where?: unknown };
+
+function realtimeTypeFor(model: string): DashboardEntityType | null {
+  if (
+    DashboardRealtimeDeferStorage.isDeferred() ||
+    SideEffectGuard.isDryRun() ||
+    !getTenantIdFromContext()
+  ) {
+    return null;
+  }
+  return modelNameToEntityType(model);
+}
+
+/** Resolves the site of a single written row when the result did not load the relation path. */
+async function resolveSingleWrite(
+  ctx: unknown,
+  model: string,
+  operation: string,
+  args: WriteArgs,
+  result: unknown,
+  preSiteId: string | undefined,
+): Promise<ResolvedRealtime | undefined> {
+  const type = realtimeTypeFor(model);
+  if (!type || preSiteId) {
+    return preSiteId ? { siteId: preSiteId } : undefined;
+  }
+  const id = extractEntityId(result);
+  if (!id || readSiteId(type, result) || operation === 'delete') {
+    return undefined;
+  }
+  const siteId = await lookupSiteId(ctx, model, type, id);
+  return siteId ? { siteId } : undefined;
+}
+
+/**
+ * Builds a `$allModels` handler that runs the write first and emits its realtime event after it resolves.
+ * Bulk writes read the matching ids (and sites) beforehand, so every event names its row (AUT-2508); a delete of a
+ * row whose site lives behind a relation reads that site beforehand too.
+ */
 function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
-  return async <R>({ model, args, query }: QueryParams<R>): Promise<R> => {
+  const isBulk = operation === 'updateMany' || operation === 'deleteMany';
+  return async function (
+    this: unknown,
+    { model, args, query }: QueryParams<unknown>,
+  ) {
+    const ctx = Prisma.getExtensionContext(this);
+    const type = realtimeTypeFor(model);
+    let targets: RealtimeTarget[] | undefined;
+    let preSiteId: string | undefined;
+    if (type && isBulk) {
+      targets = await preReadTargets(
+        ctx,
+        model,
+        type,
+        (args as WriteArgs).where,
+      );
+    } else if (type && operation === 'delete') {
+      const [target] =
+        (await preReadTargets(ctx, model, type, (args as WriteArgs).where)) ??
+        [];
+      preSiteId = target?.siteId;
+    }
     const result = await query(args);
-    emitRealtimeForOperation(dashboardRealtime, model, operation, result);
+    const resolved = isBulk
+      ? targets && { targets }
+      : await resolveSingleWrite(
+          ctx,
+          model,
+          operation,
+          args as WriteArgs,
+          result,
+          preSiteId,
+        );
+    emitRealtimeForOperation(
+      dashboardRealtime,
+      model,
+      operation,
+      result,
+      undefined,
+      resolved,
+    );
     return result;
   };
 }
@@ -222,12 +348,21 @@ export function createDashboardRealtimeExtension(
           const existed = await upsertTargetExists(ctx, model, args.where);
 
           const result = await query(args);
+          const resolved = await resolveSingleWrite(
+            ctx,
+            model,
+            'upsert',
+            args,
+            result,
+            undefined,
+          );
           emitRealtimeForOperation(
             dashboardRealtime,
             model,
             'upsert',
             result,
             existed ? 'UPDATED' : 'CREATED',
+            resolved,
           );
           return result;
         },
