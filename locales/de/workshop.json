@@ -2664,7 +2664,6 @@
       "signatureSectionAria": "Kundenunterschrift",
       "signatureTitle": "Kundenunterschrift",
       "signatureSimpleEsignNotice": "Einfache elektronische Signatur nur als Nachweis — keine qualifizierte elektronische Signatur (QES).",
-      "signatureAcknowledgementLegal": "TODO(legal-review): Platzhalter-Bestätigungstext. Vor Kundenfreigabe durch Rechtsberatung freigeben.",
       "signatureAcknowledgementLabel": "Ich bestätige, dass die oben dokumentierten Angaben zum Fahrzeugzustand und zu den übergebenen Gegenständen gemeinsam aufgenommen wurden. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
       "signatureAcknowledgementAria": "Bestätigungsfeld",
       "signedByName": "Name der unterzeichnenden Person",

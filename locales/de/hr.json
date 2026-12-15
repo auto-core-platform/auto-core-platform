@@ -380,7 +380,8 @@
       "chargedDays": "Verrechnet (Tage)",
       "actions": "Aktionen",
       "status": "Status",
-      "note": "Notiz"
+      "note": "Notiz",
+      "type": "Art"
     },
     "missingEmployee": {
       "title": "Kein Mitarbeiterdatensatz verknüpft",
@@ -398,7 +399,8 @@
       "show": "Anzeigen",
       "undo": "Rückgängig",
       "undone": "Buchung storniert",
-      "undoFailed": "Stornieren fehlgeschlagen"
+      "undoFailed": "Stornieren fehlgeschlagen",
+      "messageOther": "{{type}} gebucht: {{name}}, {{range}}"
     },
     "bookingSheet": {
       "viewTitle": "Urlaubsbuchung",
@@ -433,7 +435,9 @@
         "replan": "Im Planer umplanen",
         "toast_one": "Gebucht. {{count}} geplanter Auftrag betroffen ({{orders}}).",
         "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
-      }
+      },
+      "type": "Art",
+      "typeNoDeduction": "Zieht keinen Urlaub ab."
     },
     "preview": {
       "unavailable": "Vorschau nicht verfügbar",
@@ -445,7 +449,6 @@
     },
     "grid": {
       "employee": "Mitarbeiter",
-      "bookedLeave": "Gebuchter Urlaub",
       "bookFor": "Urlaub buchen für {{name}} am {{date}}",
       "cellAria": "{{name}}, {{date}}, Status {{status}}",
       "weekRange": "Woche {{start}}.–{{end}}.",
@@ -471,6 +474,26 @@
       "cancelled": "Urlaub storniert",
       "bookingsAria": "Meine Urlaubsbuchungen",
       "keep": "Behalten"
+    },
+    "types": {
+      "VACATION": "Urlaub",
+      "TIME_OFF_IN_LIEU": "Zeitausgleich",
+      "SICK": "Krankenstand",
+      "SPECIAL": "Sonderurlaub",
+      "VOCATIONAL_SCHOOL": "Berufsschule",
+      "OTHER": "Sonstiges",
+      "ABSENT": "Abwesend"
+    },
+    "cancelConfirmTitleOther": "Abwesenheit stornieren",
+    "cancelConfirmDescriptionOther": "{{type}} von {{employee}}, {{from}}–{{to}} stornieren?",
+    "typesShort": {
+      "VACATION": "Urlaub",
+      "TIME_OFF_IN_LIEU": "ZA",
+      "SICK": "Krank",
+      "SPECIAL": "Sond.",
+      "VOCATIONAL_SCHOOL": "BS",
+      "OTHER": "Sonst.",
+      "ABSENT": "Abw."
     }
   },
   "mechanicAway": {

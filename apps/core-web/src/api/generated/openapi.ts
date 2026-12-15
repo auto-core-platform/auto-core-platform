@@ -18896,7 +18896,15 @@ export interface components {
             endOn: string;
             /** @enum {string} */
             status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
-            /** @example 2850 */
+            /**
+             * @description Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).
+             * @enum {string}
+             */
+            leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
+            /**
+             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
+             * @example 2850
+             */
             minutesCharged: number;
             note?: string | null;
             cancelReason?: string | null;
@@ -18963,6 +18971,11 @@ export interface components {
              * @example d3b07384-d113-4a0b-8d02-861036f32e92
              */
             employeeId: string;
+            /**
+             * @description Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance.
+             * @enum {string}
+             */
+            leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
         };
         LeaveSettingsDto: {
             /** @description Self-booked leave needs OWNER/ADMIN approval */

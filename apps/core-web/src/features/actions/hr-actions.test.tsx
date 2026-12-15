@@ -17,6 +17,7 @@ import {
   createHrEmployeeDeactivateAction,
   createHrLeaveCancelAction,
   createHrLeavePageActions,
+  leaveCancelDescription,
 } from './hr-actions'
 import baseline from './registry-parity.baseline.json'
 
@@ -35,6 +36,21 @@ vi.mock('@/components/hr/EmployeeTable', () => ({
 }))
 
 const hrT = ((key: string) => key) as TFunction<'hr'>
+
+describe('leaveCancelDescription (AUT-1433)', () => {
+  const t = i18n.getFixedT('de', 'hr') as TFunction<'hr'>
+  const summary = { employeeName: 'Florian Brandl', startOn: '2027-01-11', endOn: '2027-01-12', minutesCharged: 960, avgMinutesPerWorkday: 480 }
+
+  it('credits the days back for vacation', () => {
+    expect(leaveCancelDescription(t, { ...summary, leaveType: 'VACATION' })).toBe(
+      'Urlaub von Florian Brandl, 11.01.2027–12.01.2027 (2 Tage) stornieren? Die Tage werden dem Resturlaub gutgeschrieben.',
+    )
+  })
+
+  it('names the type and promises no credit for other types', () => {
+    expect(leaveCancelDescription(t, { ...summary, leaveType: 'SICK' })).toBe('Krankenstand von Florian Brandl, 11.01.2027–12.01.2027 stornieren?')
+  })
+})
 
 describe('HR registry actions (AUT-708)', () => {
   afterEach(() => {

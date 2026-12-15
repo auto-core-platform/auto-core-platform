@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { I18nextProvider } from 'react-i18next'
@@ -28,11 +28,40 @@ function renderPad() {
 }
 
 describe('CheckInSignaturePad', () => {
-  it('renders legal placeholder and signer name field', () => {
+  it('renders signer name field', () => {
     renderPad()
-    expect(screen.getByTestId('check-in-signature-legal-placeholder')).toBeInTheDocument()
     expect(screen.getByTestId('check-in-signed-by-name')).toBeInTheDocument()
     expect(screen.getByTestId('check-in-signature-clear')).toHaveClass('min-h-11')
+  })
+
+  // AUT-2438 regression: no developer placeholder in any locale; one short confirmation line.
+  describe.each(['de', 'en'] as const)('%s locale', (lng) => {
+    beforeEach(async () => {
+      await i18n.changeLanguage(lng)
+    })
+    afterEach(async () => {
+      await i18n.changeLanguage('de')
+    })
+
+    it('shows the confirmation line without placeholder text', () => {
+      renderPad()
+      const label = i18n.t('checkIn.review.signatureAcknowledgementLabel', { ns: 'workshop', lng })
+      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(document.body.textContent).not.toMatch(/TODO\(|Platzhalter|placeholder/i)
+      expect(label.split(/[.!?]\s/).length).toBeLessThanOrEqual(2)
+    })
+
+    it('gives the checkbox a short, non-empty accessible name', () => {
+      renderPad()
+      const aria = i18n.t('checkIn.review.signatureAcknowledgementAria', { ns: 'workshop', lng })
+      const label = i18n.t('checkIn.review.signatureAcknowledgementLabel', { ns: 'workshop', lng })
+      const checkbox = screen.getByRole('checkbox', { name: aria })
+      const name = checkbox.getAttribute('aria-label') ?? ''
+      expect(name).toBe(aria)
+      expect(name.length).toBeGreaterThan(0)
+      expect(name.length).toBeLessThanOrEqual(40)
+      expect(name).not.toBe(label)
+    })
   })
 
   // Regression: the pad followed the dark theme while the ink is dark, so the customer saw no ink.
