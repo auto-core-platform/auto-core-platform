@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useRemainingLeaveLabel } from '@/components/hr/useRemainingLeaveLabel'
 import { formatNumber } from '@/lib/format'
-import { approxLeaveDays, scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
+import { approxLeaveDays, displayAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
 
 type QueryState<T> = { data?: T; isLoading: boolean; isSuccess?: boolean }
 
@@ -28,7 +28,7 @@ export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule, ownAverageW
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  const averageWorkdayMinutes = ownAverageWorkdayMinutes ?? scheduleAverageWorkdayMinutes(schedule ?? { isSuccess: false })
+  const averageWorkdayMinutes = ownAverageWorkdayMinutes ?? displayAverageWorkdayMinutes(schedule ?? { isSuccess: false })
   return (
     <>
       <RemainingChip minutes={minutes} averageWorkdayMinutes={averageWorkdayMinutes} year={year} />
