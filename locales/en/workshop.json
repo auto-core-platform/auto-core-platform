@@ -2238,9 +2238,10 @@
     "actualHours": "Actual Hours",
     "actualHoursAria": "Actual Hours",
     "efficiency": "Efficiency {{ratio}}x",
-    "quantityAria": "Quantity {{itemNo}}",
-    "unitPriceAria": "Unit Price {{itemNo}}",
-    "deleteLineAria": "Delete line {{itemNo}}",
+    "quantityAria": "Quantity for item {{name}}",
+    "unitPriceAria": "Unit price for item {{name}}",
+    "deleteLineAria": "Remove item {{name}}",
+    "newQtyAria": "Quantity of the new item",
     "notAddedYet": "Not added yet: click “+ Add”",
     "addNeedsItem": "Pick an item first",
     "error": {

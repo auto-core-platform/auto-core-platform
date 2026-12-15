@@ -97,6 +97,11 @@ const SEARCH_DEBOUNCE_MS = 300
 const MERGE_FLASH_DURATION_MS = 500
 const QUANTITY_POP_DURATION_MS = 240
 
+/** Row name for accessible labels: the description, else the item number. */
+function lineName(item: TaskLineItem): string {
+  return item.description || item.itemNo
+}
+
 function lineTypeBadgeLabel(type: WorkshopLineItemType, t: TFunction<'workshop'>): string {
   return t(`taskLineEditor.type.${type}`)
 }
@@ -401,6 +406,7 @@ export function TaskLineItemEditor({
                 }}
                 onKeyDown={handleSearchKeyDown}
                 placeholder={tw('taskLineEditor.searchPlaceholder')}
+                aria-label={tw('taskLineEditor.searchPlaceholder')}
                 className='h-8 text-xs'
               />
               {showSuggestions && (
@@ -478,7 +484,7 @@ export function TaskLineItemEditor({
               ref={qtyInputRef}
               {...qtyInputProps}
               onKeyDown={handleQtyKeyDown}
-              aria-label={tw('taskLineEditor.qtyPlaceholder')}
+              aria-label={tw('taskLineEditor.newQtyAria')}
               inputMode='decimal'
               placeholder={tw('taskLineEditor.qtyPlaceholder')}
               className='h-8 text-xs text-right'
@@ -616,7 +622,7 @@ export function TaskLineItemEditor({
                             key={`${item.id}-${item.qty}`}
                             kind='qty'
                             value={item.qty}
-                            ariaLabel={tw('taskLineEditor.quantityAria', { itemNo: item.itemNo })}
+                            ariaLabel={tw('taskLineEditor.quantityAria', { name: lineName(item) })}
                             className='w-16'
                             onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
                           />
@@ -631,7 +637,7 @@ export function TaskLineItemEditor({
                           key={`${item.id}-${item.unitPrice}`}
                           kind='price'
                           value={item.unitPrice}
-                          ariaLabel={tw('taskLineEditor.unitPriceAria', { itemNo: item.itemNo })}
+                          ariaLabel={tw('taskLineEditor.unitPriceAria', { name: lineName(item) })}
                           className='w-24'
                           onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
                         />
@@ -644,7 +650,7 @@ export function TaskLineItemEditor({
                           variant='ghost'
                           size='icon'
                           className='h-7 w-7 text-destructive hover:text-destructive'
-                          aria-label={tw('taskLineEditor.deleteLineAria', { itemNo: item.itemNo })}
+                          aria-label={tw('taskLineEditor.deleteLineAria', { name: lineName(item) })}
                           onClick={() => removeLineItem(item.id)}
                         >
                           <Trash2 className='h-3.5 w-3.5' />

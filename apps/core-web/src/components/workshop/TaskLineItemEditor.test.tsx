@@ -511,10 +511,41 @@ describe('TaskLineItemEditor labor metadata', () => {
       )
       return {
         onLineItemsChange,
-        qty: screen.getByRole('textbox', { name: tle.quantityAria.replace('{{itemNo}}', 'P-1') }),
-        price: screen.getByRole('textbox', { name: tle.unitPriceAria.replace('{{itemNo}}', 'P-1') }),
+        qty: screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') }),
+        price: screen.getByRole('textbox', { name: tle.unitPriceAria.replace('{{name}}', 'Filter') }),
       }
     }
+
+    it.each(['0', 'abc', '-3'])('keeps %s in the quantity field with an error and sends nothing', (value) => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value } })
+      fireEvent.blur(qty)
+
+      expect(qty).toHaveValue(value)
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toBeVisible()
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('accepts 0,5 and 1,25 as quantities without an error and shows them with a comma', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '0,5' } })
+      fireEvent.blur(qty)
+      expect(qty).not.toHaveAttribute('aria-invalid')
+      expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 0.5 })])
+      fireEvent.change(qty, { target: { value: '1,25' } })
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 1.25 })])
+    })
+
+    it('gives every input of the line table and the quick-entry row an accessible name', () => {
+      renderLine()
+      const textboxes = screen.getAllByRole('textbox')
+      expect(textboxes.length).toBeGreaterThanOrEqual(4)
+      textboxes.forEach((box) => expect(box).toHaveAccessibleName())
+      expect(screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+    })
 
     it('keeps -3 in the quantity field with an error and sends nothing', () => {
       const { qty, onLineItemsChange } = renderLine()
@@ -551,7 +582,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       fireEvent.change(price, { target: { value: '95,50' } })
       price.focus()
       fireEvent.keyDown(price, { key: 'Enter' })
-      fireEvent.blur(price)
+      expect(price).not.toHaveFocus()
       expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ unitPrice: 95.5 })])
     })
 
@@ -592,9 +623,9 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(screen.getByText(tle.notAddedYet)).toBeVisible()
       expect(screen.queryByText(tle.addNeedsItem)).not.toBeInTheDocument()
 
-      fireEvent.change(screen.getByRole('textbox', { name: tle.qtyPlaceholder }), { target: { value: '-3' } })
+      fireEvent.change(screen.getByRole('textbox', { name: tle.newQtyAria }), { target: { value: '-3' } })
       fireEvent.click(screen.getByRole('button', { name: tle.add }))
-      expect(screen.getByRole('textbox', { name: tle.qtyPlaceholder })).toHaveValue('-3')
+      expect(screen.getByRole('textbox', { name: tle.newQtyAria })).toHaveValue('-3')
       expect(screen.getByRole('alert')).toHaveTextContent(tle.error.qtyPositive)
     })
   })

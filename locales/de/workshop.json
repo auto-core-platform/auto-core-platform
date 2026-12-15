@@ -2238,9 +2238,10 @@
     "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
-    "quantityAria": "Menge {{itemNo}}",
-    "unitPriceAria": "Einzelpreis {{itemNo}}",
-    "deleteLineAria": "Zeile löschen {{itemNo}}",
+    "quantityAria": "Menge für Position {{name}}",
+    "unitPriceAria": "Einzelpreis für Position {{name}}",
+    "deleteLineAria": "Position {{name}} entfernen",
+    "newQtyAria": "Menge der neuen Position",
     "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
     "addNeedsItem": "Erst eine Position wählen",
     "error": {

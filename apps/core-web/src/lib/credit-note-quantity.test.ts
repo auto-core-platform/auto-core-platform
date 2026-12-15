@@ -38,3 +38,9 @@ describe('validateCreditQuantity (AUT-1338)', () => {
     })
   })
 })
+
+describe('credit note quantity with decimal comma (AUT-2500)', () => {
+  it.each(['0,5', '1,25'])('accepts %s without an error', (value) => {
+    expect(validateCreditQuantity(value, '10')).toBeNull()
+  })
+})
