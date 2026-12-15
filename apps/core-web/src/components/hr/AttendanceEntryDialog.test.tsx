@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { toast } from 'sonner'
 import { AttendanceEntryDialog } from './AttendanceEntryDialog'
 
 registerGermanUiForTests()
@@ -101,6 +102,60 @@ describe('AttendanceEntryDialog', () => {
     fireEvent.change(date, { target: { value: '04.12.2026' } })
     expect(screen.queryByText(deHr.clock.entry.dateInFuture)).not.toBeInTheDocument()
     expect(submit).toBeEnabled()
+  })
+
+  it('AUT-2398 names the employee in the title and the success toast when adding an entry', () => {
+    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    render(
+      <AttendanceEntryDialog
+        target={{ mode: 'add', employeeId: 'emp-1', day: '2026-12-08' }}
+        employeeNames={new Map([['emp-1', 'Sabine Kern']])}
+        timezone='Europe/Vienna'
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Stempelung nachtragen – Sabine Kern')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.type), { target: { value: 'PAUSE' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'vergessen' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.add.submit }))
+
+    expect(toast.success).toHaveBeenCalledWith('Sabine Kern: Pause 12:00 am 08.12. nachgetragen')
+  })
+
+  it('AUT-2398 shows the original entry and the employee when correcting', () => {
+    render(
+      <AttendanceEntryDialog target={{ mode: 'correct', event }} employeeNames={new Map([['emp-1', 'Sabine Kern']])} timezone='Europe/Vienna' onClose={vi.fn()} />,
+    )
+
+    expect(screen.getByText('Stempelung korrigieren – Sabine Kern')).toBeInTheDocument()
+    expect(screen.getByTestId('attendance-entry-original')).toHaveTextContent('Original: Gehen 23:59, 04.12., Automatischer Schichtabschluss')
+  })
+
+  it('AUT-2398 shows the original entry, the employee and a named toast when cancelling', () => {
+    mocks.cancel.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    render(
+      <AttendanceEntryDialog target={{ mode: 'cancel', event }} employeeNames={new Map([['emp-1', 'Sabine Kern']])} timezone='Europe/Vienna' onClose={vi.fn()} />,
+    )
+
+    expect(screen.getByText('Stempelung stornieren – Sabine Kern')).toBeInTheDocument()
+    expect(screen.getByTestId('attendance-entry-original')).toHaveTextContent('Gehen 23:59, 04.12.')
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.reason), { target: { value: 'Irrtum' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.cancel.submit }))
+
+    expect(toast.success).toHaveBeenCalledWith('Sabine Kern: Gehen 23:59 am 04.12. storniert')
+  })
+
+  it('AUT-2398 falls back to the plain title and toast when the name is unknown', () => {
+    mocks.punch.mockImplementation((_payload: unknown, options: { onSuccess: () => void }) => options.onSuccess())
+    render(<AttendanceEntryDialog target={{ mode: 'add', employeeId: 'emp-9', day: '2026-12-08' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    expect(screen.getByText(deHr.clock.entry.add.title)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.time), { target: { value: '12:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.add.submit }))
+    expect(toast.success).toHaveBeenCalledWith(deHr.clock.entry.add.success)
   })
 
   it('adds a missing CLOCK_OUT of yesterday with tenant time and a required note', () => {
