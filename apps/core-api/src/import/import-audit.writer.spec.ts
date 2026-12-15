@@ -9,7 +9,7 @@ describe('ImportAuditWriter field policy (AUT-2667)', () => {
 
   beforeEach(() => create.mockClear());
 
-  it('writes vendor imports without names, contacts or bank data', async () => {
+  it('writes vendor imports without names or contacts', async () => {
     await writer.writeEntityAudit(
       { auditLog: { create } } as never,
       'tenant-1',
@@ -25,12 +25,12 @@ describe('ImportAuditWriter field policy (AUT-2667)', () => {
     const { data } = create.mock.calls[0][0];
     expect(data.after).toEqual({
       name: '[OMITTED]',
-      iban: '[OMITTED]',
+      iban: 'AT021100000000000001',
       is_active: false,
       importJobId: 'job-1',
     });
     expect(data.diff.is_active).toEqual({ before: true, after: false });
-    expect(JSON.stringify(data)).not.toMatch(/GmbH|AT\d{2}/);
+    expect(JSON.stringify(data)).not.toMatch(/GmbH/);
   });
 
   it('leaves models without a policy unchanged', async () => {

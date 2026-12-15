@@ -166,7 +166,6 @@ describe('audit field policy in the Prisma audit extension (AUT-2667)', () => {
       const [logged] = written();
       expect(logged.entity_label).toBeNull();
       expect(JSON.stringify(logged)).not.toContain(VENDOR_NAME);
-      expect(JSON.stringify(logged)).not.toContain('AT611904300234573201');
     },
   );
 });

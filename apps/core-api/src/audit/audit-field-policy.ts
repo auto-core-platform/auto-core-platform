@@ -30,7 +30,10 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'decided_at',
     ...TIMESTAMPS,
   ],
+  // iban and bic stay: the bank-history of a vendor (AUT-1828) reads them from the log and masks them when read.
   Vendor: [
+    'iban',
+    'bic',
     'is_active',
     'payment_term_days',
     'skonto_days',

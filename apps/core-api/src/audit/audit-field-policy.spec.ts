@@ -56,8 +56,6 @@ describe('audit field policy (AUT-2667)', () => {
           'email',
           'phone',
           'contacts',
-          'iban',
-          'bic',
           'vat_id',
           'address_street',
           'address_zip',
