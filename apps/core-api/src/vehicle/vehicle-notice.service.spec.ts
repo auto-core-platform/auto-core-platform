@@ -322,9 +322,7 @@ describe('VehicleNoticeService', () => {
           customer: {
             AND: words.map((word) => ({
               OR: [
-                { first_name: wordFilter(word) },
-                { last_name: wordFilter(word) },
-                { company_name: wordFilter(word) },
+                { search_key: { contains: word.toLowerCase() } },
                 { email: wordFilter(word) },
               ],
             })),
@@ -565,9 +563,9 @@ describe('VehicleNoticeService', () => {
 
       await service.listOpen({ action_ref: 'RUN-1' });
 
-      expect(prisma.vehicleNotice.findMany.mock.calls[0][0].where).toMatchObject(
-        { external_ref: 'RUN-1' },
-      );
+      expect(
+        prisma.vehicleNotice.findMany.mock.calls[0][0].where,
+      ).toMatchObject({ external_ref: 'RUN-1' });
       for (const call of prisma.vehicleNotice.groupBy.mock.calls) {
         expect(call[0].where).not.toHaveProperty('external_ref');
       }
