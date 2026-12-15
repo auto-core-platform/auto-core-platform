@@ -216,48 +216,63 @@ async function resolveOrderSiteIds(
     (DryRunStorage.getTransactionClient() as SiteLookupClient | undefined) ??
     (ctx as { $parent?: SiteLookupClient } | undefined)?.$parent;
   if (!parent) return [];
+  const refs = readOrderRefs(type, result, args);
+  try {
+    return await lookupSiteIds(parent, refs);
+  } catch {
+    return [];
+  }
+}
+
+type OrderRefs = { orderIds?: string[]; taskIds?: string[] };
+
+/** Order or task ids of the row, from the result or (bulk writes) from `args.where`. */
+function readOrderRefs(
+  type: DashboardEntityType,
+  result: unknown,
+  args: unknown,
+): OrderRefs {
   const where = (args as { where?: unknown } | undefined)?.where;
   const orderIds =
     readIdRefs(result, 'workshop_order_id') ??
     readIdRefs(where, 'workshop_order_id');
+  if (orderIds) return { orderIds };
   const taskIds =
     readIdRefs(result, 'workshop_task_id') ??
-    readIdRefs(where, 'workshop_task_id') ??
-    (type === 'WORKSHOP_TASK' && !orderIds
-      ? (readIdRefs(result, 'id') ?? readIdRefs(where, 'id'))
-      : undefined);
-  try {
-    if (orderIds) {
-      if (orderIds.length === 1) {
-        const order = await parent.workshopOrder?.findFirst({
-          where: { id: orderIds[0] },
-          select: { site_id: true },
-        });
-        const site = readStringField(order, 'site_id');
-        return site ? [site] : [];
-      }
-      const orders = await parent.workshopOrder?.findMany({
-        where: { id: { in: orderIds } },
-        select: { site_id: true },
-      });
-      return readSiteIds(orders, (o) => readStringField(o, 'site_id'));
-    }
-    if (taskIds) {
-      const tasks = await parent.workshopTask?.findMany({
-        where: { id: { in: taskIds } },
-        select: { workshop_order: { select: { site_id: true } } },
-      });
-      return readSiteIds(tasks, (t) =>
-        readStringField(
-          (t as { workshop_order?: unknown })?.workshop_order,
-          'site_id',
-        ),
-      );
-    }
-  } catch {
-    return [];
+    readIdRefs(where, 'workshop_task_id');
+  if (taskIds || type !== 'WORKSHOP_TASK') return { taskIds };
+  return { taskIds: readIdRefs(result, 'id') ?? readIdRefs(where, 'id') };
+}
+
+async function lookupSiteIds(
+  client: SiteLookupClient,
+  { orderIds, taskIds }: OrderRefs,
+): Promise<string[]> {
+  if (orderIds?.length === 1) {
+    const order = await client.workshopOrder?.findFirst({
+      where: { id: orderIds[0] },
+      select: { site_id: true },
+    });
+    return readSiteIds([order], (o) => readStringField(o, 'site_id'));
   }
-  return [];
+  if (orderIds) {
+    const orders = await client.workshopOrder?.findMany({
+      where: { id: { in: orderIds } },
+      select: { site_id: true },
+    });
+    return readSiteIds(orders, (o) => readStringField(o, 'site_id'));
+  }
+  if (!taskIds) return [];
+  const tasks = await client.workshopTask?.findMany({
+    where: { id: { in: taskIds } },
+    select: { workshop_order: { select: { site_id: true } } },
+  });
+  return readSiteIds(tasks, (t) =>
+    readStringField(
+      (t as { workshop_order?: unknown }).workshop_order,
+      'site_id',
+    ),
+  );
 }
 
 /** One event per resolved site; with none, a single call that falls back to the request scope (or drops). */
