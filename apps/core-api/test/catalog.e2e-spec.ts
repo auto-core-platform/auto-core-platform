@@ -9,6 +9,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedLabor } from '../src/prisma/fixtures/labor.fixture.js';
 
 type CatalogSearchLaborItem = { id: string; categoryName: string | null };
 
@@ -191,6 +192,98 @@ describe('Catalog Module (e2e)', () => {
       }
     }
   });
+
+  // AUT-2466: the seeded (German) labour catalogue answers German search terms.
+  it.each([
+    ['Brems', 'Bremsbeläge vorne wechseln'],
+    ['Ölwechsel', 'Ölwechsel inkl. Ölfilter'],
+    ['Bremsbeläge', 'Bremsbeläge hinten wechseln'],
+  ])(
+    'search for "%s" lists the seeded German labour operation "%s" (AUT-2466)',
+    async (term, expectedDescription) => {
+      const ts = Date.now();
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: `e2e-catalog-de-${ts}`,
+          make: 'Toyota',
+          model: 'Corolla',
+          year: 2020,
+        },
+      });
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Catalog',
+          last_name: 'Tester',
+          email: `e2e-catalog-de-${ts}@test.com`,
+        },
+      });
+      const mainSite = await prisma.site.findFirstOrThrow({
+        where: { code: 'MAIN' },
+      });
+      const workshopOrder = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: mainSite.id,
+          customer_id: customer.id,
+          vehicle_id: vehicle.id,
+          order_number: `WO-e2e-catalog-de-${ts}`,
+          status: 'INTAKE',
+          odometer: 0,
+          fuel_level: 50,
+        },
+      });
+      try {
+        await seedLabor(prisma, tenantId);
+
+        const res = await request(app.getHttpServer())
+          .get(
+            `/api/catalog/search?q=${encodeURIComponent(term)}&workshopOrderId=${workshopOrder.id}`,
+          )
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+
+        const labor = res.body.labor as Array<{ description: string }>;
+        expect(labor.map((op) => op.description)).toContain(
+          expectedDescription,
+        );
+
+        const categories = await request(app.getHttpServer())
+          .get('/api/labor/categories')
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        const names = (categories.body.data as Array<{ name: string }>).map(
+          (category) => category.name,
+        );
+        expect(names).toEqual(
+          expect.arrayContaining([
+            'Motor',
+            'Bremsen',
+            'Elektrik',
+            'Fahrwerk',
+            'Getriebe',
+            'Service',
+          ]),
+        );
+      } finally {
+        await prisma.laborFitment.deleteMany({
+          where: { tenant_id: tenantId },
+        });
+        await prisma.laborOperation.deleteMany({
+          where: { tenant_id: tenantId },
+        });
+        await prisma.laborCategory.deleteMany({
+          where: { tenant_id: tenantId },
+        });
+        await prisma.workshopOrder.deleteMany({
+          where: { id: workshopOrder.id },
+        });
+        await prisma.vehicle.deleteMany({ where: { id: vehicle.id } });
+        await prisma.customer.deleteMany({ where: { id: customer.id } });
+      }
+    },
+  );
 
   it('search sums stock only for the active site and skips staging totes and transit', async () => {
     const ts = Date.now();

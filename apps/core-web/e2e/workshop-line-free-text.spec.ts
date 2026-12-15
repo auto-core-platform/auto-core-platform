@@ -5,7 +5,7 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
-const order = createMockWorkshopOrder({
+const baseOrder = createMockWorkshopOrder({
   id: 'wo-aut-2466',
   order_number: 'WO-2026-2466',
   status: 'IN_PROGRESS',
@@ -32,10 +32,11 @@ const cases = [
 for (const { lang, copy, text, option, width } of cases) {
   test(`WHEN the line search has no match THEN the typed text is added as free-text labor without stock link (${lang}, ${width}px)`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     let replaceBody: { items: Array<Record<string, unknown>> } | null = null
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) =>
+    let order = baseOrder
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${baseOrder.id}`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
     )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${baseOrder.id}/estimates`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
@@ -45,9 +46,16 @@ for (const { lang, copy, text, option, width } of cases) {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emptySearch) }),
     )
     await page.route(
-      AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/tasks/TASK-2466/line-items`),
+      AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${baseOrder.id}/tasks/TASK-2466/line-items`),
       async (route) => {
         replaceBody = route.request().postDataJSON()
+        order = {
+          ...baseOrder,
+          tasks: baseOrder.tasks.map((task) => ({
+            ...task,
+            lineItems: (replaceBody?.items ?? []).map((item, index) => ({ id: `line-free-${index}`, catalogItemId: null, ...item })),
+          })),
+        }
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
       },
     )
@@ -56,12 +64,16 @@ for (const { lang, copy, text, option, width } of cases) {
       ([key, value]) => window.localStorage.setItem(key, value),
       [UI_LANGUAGE_STORAGE_KEY, lang],
     )
-    await new AutoCorePage(page, order.order_number).navigate(`/workshop/orders/${order.id}`)
+    await new AutoCorePage(page, baseOrder.order_number).navigate(`/workshop/orders/${baseOrder.id}`)
     await page.getByText('Ölwechsel und Inspektion').first().click()
 
     await page.getByPlaceholder(copy.taskLineEditor.searchPlaceholder).fill(text)
     await expect(page.getByText(copy.taskLineEditor.noResults)).toBeVisible()
     await expect(page.getByRole('option', { name: option })).toBeVisible()
+    // Center the suggestion list so neither the sticky total bar nor the bottom nav covers the options.
+    await page.getByRole('option', { name: option }).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await expect(page.getByText(copy.taskLineEditor.freeTextGroup)).toBeVisible()
+    await expect(page.getByRole('option', { name: option })).toBeInViewport({ ratio: 1 })
     await testInfo.attach(`aut-2466-free-text-options-${lang}-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -74,6 +86,9 @@ for (const { lang, copy, text, option, width } of cases) {
     expect(replaceBody?.items[0]).toMatchObject({ type: 'LABOR', description: text, qty: 1 })
     expect(replaceBody?.items[0].catalogItemId).toBeFalsy()
     expect(replaceBody?.items[0].laborOperationId).toBeFalsy()
+    const row = page.getByRole('row').filter({ hasText: text })
+    await expect(row.getByText(copy.taskLineEditor.freeText)).toBeVisible()
+    await row.scrollIntoViewIfNeeded()
     await testInfo.attach(`aut-2466-free-text-added-${lang}-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
