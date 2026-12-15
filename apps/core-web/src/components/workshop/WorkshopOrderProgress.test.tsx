@@ -31,6 +31,15 @@ describe('WorkshopOrderProgress', () => {
     expect(screen.getByTestId('order-card-paused-o1').textContent).toBe('Pausiert: wartet auf Teile')
   })
 
+  it.each([
+    ['ATTENDANCE_PUNCH', 'Pausiert: ausgestempelt'],
+    ['AUTO_SHIFT_CLOSE', 'Pausiert: Schichtende'],
+    ['OTHER', 'Pausiert: Sonstiges'],
+  ] as const)('tells a punch close from the nightly close and a manual pause: %s (AUT-2319)', (pauseReason, text) => {
+    render(<WorkshopOrderProgress order={order([task({ status: 'PAUSED', pauseReason })])} />)
+    expect(screen.getByTestId('order-card-paused-o1').textContent).toBe(text)
+  })
+
   it('shows the note of an OTHER pause', () => {
     render(
       <WorkshopOrderProgress

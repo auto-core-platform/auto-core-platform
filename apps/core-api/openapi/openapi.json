@@ -47770,7 +47770,8 @@
               "WAITING_CUSTOMER",
               "AUTO_SHIFT_CLOSE",
               "SWITCHED_TO_HIGHER_PRIORITY",
-              "OTHER"
+              "OTHER",
+              "ATTENDANCE_PUNCH"
             ],
             "nullable": true,
             "description": "Reason of the latest pause while the task is paused or waiting."

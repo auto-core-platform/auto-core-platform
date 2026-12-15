@@ -173,8 +173,9 @@ export class HrAttendanceService {
    * AUT-1478: attendance and order time must not diverge. Leaving, pausing or
    * going to the doctor closes the employee's open labor entries at the punch
    * time; the task becomes PAUSED and stays resumable. AUT-2319: the entry
-   * gets `AUTO_SHIFT_CLOSE` (shown as "clocked out" in the office), so it is
-   * distinguishable from a manual pause with `OTHER`; unlike the manual pause
+   * gets the dedicated `ATTENDANCE_PUNCH` reason (shown as "clocked out" in the
+   * office), distinguishable from a manual `OTHER` pause and from the nightly
+   * `AUTO_SHIFT_CLOSE`; unlike the manual pause
    * mapping, the task is deliberately set to PAUSED here.
    */
   private async closeOpenLaborEntries(
@@ -202,7 +203,7 @@ export class HrAttendanceService {
         where: { id: entry.id, tenant_id: tenantId, ended_at: null },
         data: {
           ended_at: endedAt,
-          pause_reason: LaborPauseReason.AUTO_SHIFT_CLOSE,
+          pause_reason: LaborPauseReason.ATTENDANCE_PUNCH,
         },
       });
       await tx.workshopTask.updateMany({
@@ -621,6 +622,7 @@ export class HrAttendanceService {
     return {
       state: clock.state,
       event: mapAttendanceEvent(event),
+      pausedTasks,
     };
   }
 }

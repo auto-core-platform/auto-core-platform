@@ -154,7 +154,7 @@ describe('HrAttendanceService', () => {
         ]);
         expect(
           prisma.laborEntry.updateMany.mock.calls[0][0].data.pause_reason,
-        ).toBe('AUTO_SHIFT_CLOSE');
+        ).toBe('ATTENDANCE_PUNCH');
 
         expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
           expect.objectContaining({

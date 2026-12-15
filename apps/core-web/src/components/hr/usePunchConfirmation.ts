@@ -19,7 +19,7 @@ export function usePunchConfirmation(timezone: string | undefined) {
       const message = paused.length
         ? t('punchConfirm.withPausedTasks', {
             message: base,
-            tasks: paused.map((task) => task.title).join(', '),
+            title: paused[0].title,
             count: paused.length,
           })
         : base

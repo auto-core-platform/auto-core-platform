@@ -37,6 +37,8 @@ export function pauseReasonToTaskStatus(
       return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.OTHER:
       return WorkshopTaskStatus.PAUSED;
+    case LaborPauseReason.ATTENDANCE_PUNCH:
+      return WorkshopTaskStatus.PAUSED;
     case LaborPauseReason.AUTO_SHIFT_CLOSE:
       return null; // scheduler-only: no task status change
   }

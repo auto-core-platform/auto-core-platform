@@ -295,6 +295,7 @@ test.describe('Mechanic queue card navigation', () => {
     await expect(page.getByText('Batterie testen')).toBeVisible()
     await expect(page.getByText('Pausiert').first()).toBeVisible()
     await expect(page.getByText('Läuft seit')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Fortsetzen' })).toBeVisible()
     expect(writes).toEqual([])
     await testInfo.attach('mechanic-queue-after-kommen-still-paused-de', {
       body: await page.screenshot(),

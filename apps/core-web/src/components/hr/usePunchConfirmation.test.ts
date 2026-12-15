@@ -47,7 +47,7 @@ describe('usePunchConfirmation', () => {
     await changeUiLanguage('en')
     try {
       result.current({ ...response('PAUSE'), pausedTasks: [{ id: 't-1', title: 'Brakes' }, { id: 't-2', title: 'Oil' }] })
-      expect(toast.success).toHaveBeenLastCalledWith('Pause from 12:01 · tasks Brakes, Oil paused')
+      expect(toast.success).toHaveBeenLastCalledWith('Pause from 12:01 · 2 tasks paused')
     } finally {
       await changeUiLanguage('de')
     }
