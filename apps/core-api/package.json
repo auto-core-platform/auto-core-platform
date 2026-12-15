@@ -56,7 +56,7 @@
   "dependencies": {
     "@google-cloud/speech": "^8.2.1",
     "@google-cloud/storage": "^8.0.0",
-    "@google-cloud/tasks": "^7.3.0",
+    "@google-cloud/tasks": "^7.4.0",
     "@google-cloud/translate": "^10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@napi-rs/canvas": "^1.0.11",
