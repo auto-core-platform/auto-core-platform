@@ -82,10 +82,6 @@ const SYSTEM_WIRE_CODES = {
     en: 'This operation cannot be completed because of a related record.',
     de: 'Dieser Vorgang ist nicht möglich, weil noch verknüpfte Einträge bestehen.',
   },
-  PRISMA_P2020: {
-    en: 'A number is outside the range the column can hold.',
-    de: 'Eine eingegebene Zahl ist zu groß oder zu klein.',
-  },
   PRISMA_P2025: {
     en: 'The requested record was not found.',
     de: 'Der Eintrag wurde nicht gefunden.',

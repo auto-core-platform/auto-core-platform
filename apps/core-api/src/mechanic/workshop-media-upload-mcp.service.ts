@@ -1,11 +1,12 @@
-import {
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
-import { WorkshopMediaUrlStrategy } from '@prisma/client';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { EmployeeRole, WorkshopMediaUrlStrategy } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../site/site-context.service.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
+import {
+  assertTaskAccessibleAndNotDone,
+  assertTaskAtMemberSite,
+  assertTaskNotDone,
+} from './mechanic-task-access.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import {
@@ -41,7 +42,7 @@ export class WorkshopMediaUploadMcpService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-    private readonly siteContext: SiteContextService,
+    private readonly siteAccess: MechanicSiteAccessService,
     private readonly mediaStorage: MechanicMediaStorage,
   ) {}
 
@@ -114,7 +115,6 @@ export class WorkshopMediaUploadMcpService {
     assertMcpWorkshopMediaUploadDeclared(input.mime_type, input.size_bytes);
 
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
     const authUser = this.tenantContext.getAuthenticatedUser();
     if (!authUser?.userId) {
       throw new UnprocessableEntityException('Authenticated user is required');
@@ -132,7 +132,7 @@ export class WorkshopMediaUploadMcpService {
           ],
         },
       },
-      select: { id: true },
+      select: { id: true, role: true },
     });
     if (!employee) {
       throw new UnprocessableEntityException(
@@ -146,20 +146,32 @@ export class WorkshopMediaUploadMcpService {
         id: true,
         status: true,
         workshop_order_id: true,
+        mechanic_id: true,
+        bay_id: true,
         workshop_order: {
-          select: { id: true, site_id: true, status: true, purpose: true },
+          select: {
+            id: true,
+            site_id: true,
+            status: true,
+            purpose: true,
+            mechanic_id: true,
+            bay_id: true,
+          },
         },
       },
     });
-    if (!task || task.workshop_order.site_id !== siteId) {
-      throw new NotFoundException(
-        `Workshop task ${input.workshop_task_id} not found`,
+    const memberSiteIds = await this.siteAccess.memberSiteIds();
+    if (employee.role === EmployeeRole.MECHANIC) {
+      // A mechanic (employee profile) needs the assignment as well (AUT-2705); back-office callers only the site membership.
+      assertTaskAccessibleAndNotDone(
+        task,
+        input.workshop_task_id,
+        employee.id,
+        memberSiteIds,
       );
-    }
-    if (task.status === 'DONE') {
-      throw new UnprocessableEntityException(
-        `Cannot upload media for completed task ${input.workshop_task_id}.`,
-      );
+    } else {
+      assertTaskAtMemberSite(task, input.workshop_task_id, memberSiteIds);
+      assertTaskNotDone(task.status);
     }
     assertOrderEditable(task.workshop_order);
     return { tenantId, employee, task };

@@ -53157,7 +53157,8 @@
             ]
           },
           "dailyRateCents": {
-            "type": "number"
+            "type": "number",
+            "maximum": 100000
           },
           "insuranceNote": {
             "type": "string"
@@ -53189,7 +53190,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "maximum": 100000
           },
           "insuranceNote": {
             "type": "string",
@@ -53652,7 +53654,8 @@
             }
           },
           "odometerOut": {
-            "type": "number"
+            "type": "number",
+            "maximum": 9999999
           },
           "confirmOdometerJump": {
             "type": "boolean",
@@ -53740,7 +53743,8 @@
             }
           },
           "odometerIn": {
-            "type": "number"
+            "type": "number",
+            "maximum": 9999999
           },
           "fuelIn": {
             "type": "number",
@@ -53762,6 +53766,7 @@
           "feeCents": {
             "type": "number",
             "minimum": 0,
+            "maximum": 10000000,
             "description": "Loaner cost in cents; defaults to the proposal (actual days x daily rate)."
           },
           "feeReason": {

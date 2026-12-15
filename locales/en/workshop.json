@@ -405,7 +405,8 @@
         },
         "receiveToast": {
           "success": "Parts booked as issued.",
-          "failed": "Could not issue the parts."
+          "failed": "Could not issue the parts.",
+          "notFound": "No reservation for this part. Ask the parts desk."
         },
         "status": {
           "REQUESTED": "Requested",

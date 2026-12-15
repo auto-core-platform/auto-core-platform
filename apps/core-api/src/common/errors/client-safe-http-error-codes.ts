@@ -228,7 +228,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2000',
   'PRISMA_P2002',
   'PRISMA_P2003',
-  'PRISMA_P2020',
+  'NUMERIC_VALUE_OUT_OF_RANGE',
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
@@ -385,6 +385,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-2495 R8: inventory price decimals/range. The item form shows the message at the price field.
   'PRICE_TOO_PRECISE',
   'PRICE_OUT_OF_RANGE',
+  'LOANER_DAILY_RATE_TOO_LARGE',
+  'LOANER_FEE_TOO_LARGE',
+  'LOANER_ODOMETER_TOO_LARGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
@@ -461,6 +464,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_NAME_REQUIRED',
   'ATTENDANCE_SEQUENCE_INVALID',
   'MECHANIC_ATTENDANCE_REQUIRED',
+  'LABOR_ENTRY_ALREADY_OPEN',
+  'LABOR_ENTRY_NOT_FOUND',
+  'TASK_ALREADY_COMPLETED',
+  'TASK_LINE_NOT_FOUND',
+  'PART_NOT_STAGED',
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
@@ -1282,6 +1290,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  // The task the mechanic is already clocked in on, so the client can offer to switch.
+  LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
   WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],

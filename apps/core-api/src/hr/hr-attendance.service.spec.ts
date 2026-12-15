@@ -141,7 +141,10 @@ describe('HrAttendanceService', () => {
           {
             id: 'le-1',
             workshop_task_id: 'task-1',
-            workshop_task: { title: 'Bremsbeläge vorne' },
+            workshop_task: {
+              title: 'Bremsbeläge vorne',
+              workshop_order: { site_id: 'site-B' },
+            },
           },
         ]);
 
@@ -189,6 +192,7 @@ describe('HrAttendanceService', () => {
           type: 'WORKSHOP_TASK',
           action: 'UPDATED',
           entityId: 'task-1',
+          siteId: 'site-B',
         });
       },
     );
@@ -432,7 +436,10 @@ describe('HrAttendanceService', () => {
             {
               id: 'le-1',
               workshop_task_id: 'task-1',
-              workshop_task: { title: 'Bremsbeläge vorne' },
+              workshop_task: {
+                title: 'Bremsbeläge vorne',
+                workshop_order: { site_id: 'site-B' },
+              },
             },
           ]);
 
@@ -475,6 +482,7 @@ describe('HrAttendanceService', () => {
             type: 'WORKSHOP_TASK',
             action: 'UPDATED',
             entityId: 'task-1',
+            siteId: 'site-B',
           });
         },
       );
@@ -849,6 +857,27 @@ describe('HrAttendanceService', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(3);
     });
 
+    it('does not emit a paused-task event for an order without a site (no tenant-wide fallback)', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_OUT),
+      );
+      prisma.laborEntry.findMany.mockResolvedValue([
+        {
+          id: 'le-a',
+          workshop_task_id: 'task-a',
+          workshop_task: { title: 'A', workshop_order: { site_id: null } },
+        },
+      ]);
+
+      const result = await service.punchMe(AttendanceEventType.CLOCK_OUT);
+
+      expect(result.pausedTasks).toEqual([{ id: 'task-a', title: 'A' }]);
+      expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
     it('punchMe emits realtime events only for the successful attempt', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_IN,
@@ -861,14 +890,20 @@ describe('HrAttendanceService', () => {
           {
             id: 'le-a',
             workshop_task_id: 'task-a',
-            workshop_task: { title: 'A' },
+            workshop_task: {
+              title: 'A',
+              workshop_order: { site_id: 'site-B' },
+            },
           },
         ])
         .mockResolvedValueOnce([
           {
             id: 'le-b',
             workshop_task_id: 'task-b',
-            workshop_task: { title: 'B' },
+            workshop_task: {
+              title: 'B',
+              workshop_order: { site_id: 'site-B' },
+            },
           },
         ]);
       failTransaction(1);
@@ -880,6 +915,7 @@ describe('HrAttendanceService', () => {
         type: 'WORKSHOP_TASK',
         action: 'UPDATED',
         entityId: 'task-b',
+        siteId: 'site-B',
       });
     });
 

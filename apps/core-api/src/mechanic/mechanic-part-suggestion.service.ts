@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { MechanicPartSuggestionDto } from './dto/request-part.dto.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { assertTaskAccessible } from './mechanic-task-access.js';
 
 const MIN_QUERY_LENGTH = 2;
@@ -17,6 +18,7 @@ export class MechanicPartSuggestionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteAccess: MechanicSiteAccessService,
   ) {}
 
   async search(
@@ -36,7 +38,12 @@ export class MechanicPartSuggestionService {
         },
       },
     });
-    assertTaskAccessible(task, taskId, mechanicId);
+    assertTaskAccessible(
+      task,
+      taskId,
+      mechanicId,
+      await this.siteAccess.memberSiteIds(),
+    );
 
     const query = rawQuery.trim();
     if (query.length < MIN_QUERY_LENGTH) {
