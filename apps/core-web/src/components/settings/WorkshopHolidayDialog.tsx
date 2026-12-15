@@ -2,6 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { toastLeaveRecalc } from '@/components/settings/holiday-leave-recalc-toast'
+
 import {
   type CreateWorkshopHolidayPayload,
   type WorkshopHoliday,
@@ -143,8 +145,9 @@ export function WorkshopHolidayDialog({
           await updateMutation.mutateAsync({ id: holiday.id, payload })
           toast.success(t('workshopHours.holidayDialog.toast.updated'))
         } else {
-          await createMutation.mutateAsync(payload)
+          const created = await createMutation.mutateAsync(payload)
           toast.success(t('workshopHours.holidayDialog.toast.created'))
+          toastLeaveRecalc(t, created.leaveRecalc)
         }
         onOpenChange(false)
       } catch (error: unknown) {

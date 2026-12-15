@@ -11637,6 +11637,7 @@ export interface components {
             customerId: string;
             /** Format: uuid */
             vehicleId?: string;
+            /** @description Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes. */
             notes?: string;
             internalNotes?: string;
             /**
@@ -13671,6 +13672,27 @@ export interface components {
             openTime?: string;
             closeTime?: string;
         };
+        HolidayLeaveRecalcDto: {
+            /** @description Active vacation bookings re-charged after the change */
+            recalculatedLeaves: number;
+            /** @description Net minutes given back to leave balances (negative: charged) */
+            refundedMinutes: number;
+            /** @description Bookings that could not be re-charged */
+            skippedLeaves: number;
+        };
+        CreateWorkshopHolidayResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @example 2026-12-24 */
+            observedOn: string;
+            repeatsAnnually: boolean;
+            isClosed: boolean;
+            openTime?: string | null;
+            closeTime?: string | null;
+            source: components["schemas"]["WorkshopHolidaySource"];
+            leaveRecalc: components["schemas"]["HolidayLeaveRecalcDto"];
+        };
         CalendarImpactHolidayDto: {
             /**
              * Format: uuid
@@ -13727,6 +13749,12 @@ export interface components {
             subdivisionCode?: string | null;
         };
         ImportWorkshopHolidaysResponseDto: {
+            /** @description Active vacation bookings re-charged after the change */
+            recalculatedLeaves: number;
+            /** @description Net minutes given back to leave balances (negative: charged) */
+            refundedMinutes: number;
+            /** @description Bookings that could not be re-charged */
+            skippedLeaves: number;
             imported: number;
             skipped: number;
             yearFrom: number;
@@ -18778,7 +18806,7 @@ export interface components {
             clockState: components["schemas"]["AttendanceState"];
             remainingLeaveMinutes: number;
             /**
-             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @description Average working minutes per workday of the applicable work schedule, 0 without one (leave is then shown in minutes); basis for showing leave minutes as days.
              * @example 480
              */
             averageWorkdayMinutes: number;
@@ -19488,6 +19516,8 @@ export interface components {
             onHandAtCount?: string | null;
             /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
             bookingDifference?: string | null;
+            /** @description Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again. */
+            alreadyBookedByCountNumber?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -19572,6 +19602,13 @@ export interface components {
             /** @description Count lines to count again. */
             lineIds: string[];
         };
+        InventoryCountPostingBlockedLineDto: {
+            lineId: string;
+            sku: string;
+            locationCode: string;
+            /** @description Other stocktake that already booked this bin. */
+            bookedByCountNumber: string;
+        };
         InventoryCountPostingDeviationDto: {
             /** @description Count line the posting books a difference for. */
             lineId: string;
@@ -19597,6 +19634,8 @@ export interface components {
             shortageCount: number;
             /** @description Value of all shortages (negative). */
             shortageValue: string;
+            /** @description Lines another stocktake already booked after they were counted; posting is refused until they are counted again. */
+            alreadyBooked: components["schemas"]["InventoryCountPostingBlockedLineDto"][];
             /** @description Up to five lines with the largest absolute value. */
             topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };
@@ -28482,7 +28521,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkshopHolidayDto"];
+                    "application/json": components["schemas"]["CreateWorkshopHolidayResponseDto"];
                 };
             };
         };
@@ -28567,11 +28606,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HolidayLeaveRecalcDto"];
+                };
             };
         };
     };

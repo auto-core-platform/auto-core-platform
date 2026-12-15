@@ -405,6 +405,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_INSUFFICIENT_BALANCE',
   'LEAVE_NOT_PENDING',
   'LEAVE_REJECT_REASON_REQUIRED',
+  'LEAVE_NO_WORK_SCHEDULE',
+  'LEAVE_CANCELLED_NOT_EDITABLE',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -1171,6 +1173,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'candidateCustomerId',
     'candidateName',
     'candidatePhone',
+    'candidateEmailMatch',
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
@@ -1251,6 +1254,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
   LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
+  LEAVE_NO_WORK_SCHEDULE: ['date'],
   // Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],

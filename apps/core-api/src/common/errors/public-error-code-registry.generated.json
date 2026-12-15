@@ -2005,6 +2005,10 @@
         "hiredOn"
       ]
     },
+    "LEAVE_CANCELLED_NOT_EDITABLE": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_END_BEFORE_START": {
       "public": true,
       "params": []
@@ -2023,6 +2027,12 @@
     "LEAVE_NO_WORKDAYS": {
       "public": true,
       "params": []
+    },
+    "LEAVE_NO_WORK_SCHEDULE": {
+      "public": true,
+      "params": [
+        "date"
+      ]
     },
     "LEAVE_OVERLAP": {
       "public": true,
@@ -4213,7 +4223,8 @@
       "params": [
         "candidateCustomerId",
         "candidateName",
-        "candidatePhone"
+        "candidatePhone",
+        "candidateEmailMatch"
       ]
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {

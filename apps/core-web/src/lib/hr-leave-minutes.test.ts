@@ -6,6 +6,7 @@ import {
   daysToMinutes,
   FALLBACK_AVG_WORKDAY_MINUTES,
   approxLeaveDays,
+  displayAverageWorkdayMinutes,
   scheduleAverageWorkdayMinutes,
   workdayMinutesFromTimes,
 } from './hr-leave-minutes'
@@ -40,7 +41,7 @@ describe('hr-leave-minutes', () => {
     ).toBe(FALLBACK_AVG_WORKDAY_MINUTES)
   })
 
-  it('uses the earliest future version when no current schedule exists, 480 only without any', () => {
+  it('uses the earliest future version when no current schedule exists, 480 conversion basis without any', () => {
     const later = standardWeek.map((day) => ({ ...day, endTime: day.isWorking ? '12:00' : null }))
     const history = [
       { days: later, effectiveFrom: '2027-06-01' },
@@ -50,6 +51,13 @@ describe('hr-leave-minutes', () => {
     expect(scheduleAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history: [] } })).toBe(
       FALLBACK_AVG_WORKDAY_MINUTES,
     )
+    expect(displayAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history: [] } })).toBe(0)
+    expect(displayAverageWorkdayMinutes({ isSuccess: true, data: { current: null, history } })).toBe(570)
+  })
+
+  it('AUT-2391: typed-in allowance days of an employee without any schedule still convert with 480, never 0', () => {
+    const noSchedule = { isSuccess: true, data: { current: null, history: [] } }
+    expect(daysToMinutes(25, scheduleAverageWorkdayMinutes(noSchedule))).toBe(12000)
   })
 
   it('converts days to minutes using the average workday', () => {

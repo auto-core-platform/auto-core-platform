@@ -1,7 +1,7 @@
 import { normalizeApiError } from '@/api/api-error'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format/display'
 
-const DATE_PARAMS = ['startOn', 'endOn'] as const
+const DATE_PARAMS = ['startOn', 'endOn', 'date'] as const
 const HOUR_PARAMS = ['requestedHours', 'remainingHours'] as const
 
 /** Locale-formatted values for the leave error copy: dates as the app shows them, hours with the locale's decimal sign. */

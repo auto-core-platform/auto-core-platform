@@ -489,6 +489,7 @@
           "taskPauseFailed": "Failed to pause task",
           "taskCompleted": "Task marked as complete",
           "taskCompleteFailed": "Failed to complete task",
+          "estimateNotApproved": "Estimate not approved yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
           "taskAlreadyInProgress": "This task is already being worked on. Please refresh."
@@ -657,6 +658,7 @@
       "filterAffected": "Affected only",
       "filterAll": "Show all",
       "awayRegion": "Absences",
+      "dayOf": "Day {{index}}/{{count}}",
       "conflict": "Outside hours",
       "overdueSince": "Overdue since {{date}}",
       "customerNotInformed": "Not informed",
@@ -675,6 +677,7 @@
       "today": "Today",
       "jumpToDate": "Jump to date",
       "createOrder": "+ Workshop Order",
+      "loadError": "Planner could not be loaded",
       "noBaysTitle": "No bays configured",
       "noBaysDescription": "Add bays in Settings to start scheduling workshop orders.",
       "goToSettings": "Go to Settings",
@@ -1292,8 +1295,19 @@
     "match": {
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
-      "createNew": "Create new anyway"
-    }
+      "createNew": "Create new anyway",
+      "emailNotSaved": "The email {{email}} already belongs to {{name}} and is not saved for the new customer.",
+      "otherEmail": "Other email (optional)",
+      "otherEmailInvalid": "Enter a valid email",
+      "createWithoutEmail": "Create without email",
+      "createWithEmail": "Create with new email",
+      "phoneReplace": "{{name}} has {{old}}. Save {{phone}} as phone?",
+      "phoneAdd": "Save phone {{phone}} for {{name}}?",
+      "phoneSave": "Save phone",
+      "phoneKeep": "Use customer only",
+      "back": "Back"
+    },
+    "phoneSaveFailed": "Could not save the phone number"
   },
   "startService": {
     "pickup": {

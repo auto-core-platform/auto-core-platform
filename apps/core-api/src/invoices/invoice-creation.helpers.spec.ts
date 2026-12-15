@@ -863,7 +863,7 @@ describe('invoice-creation.helpers', () => {
         customer_id: 'cust-1',
         vehicle_id: 'veh-1',
         site_id: 'site-1',
-        notes: 'Test notes',
+        notes: 'INTERNAL-ONLY-order-note',
         tasks: [
           {
             id: 'task-1',
@@ -918,6 +918,9 @@ describe('invoice-creation.helpers', () => {
         }),
       );
       expect(result.id).toBe('inv-created');
+      const createArg = mockTx.invoice.create.mock.calls[0][0];
+      expect(JSON.stringify(createArg.data)).not.toContain('INTERNAL-ONLY');
+      expect(createArg.data.notes).toBeUndefined();
     });
   });
 
@@ -1021,6 +1024,42 @@ describe('invoice-creation.helpers', () => {
           orderSiteId: 'site-missing',
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('AUT-2541: split invoice to a third party never carries the order note', async () => {
+      mockTx.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        legal_entity_id: 'le-1',
+      });
+      mockTx.invoice.create.mockResolvedValue({ id: 'inv-split' });
+
+      await persistDraftInvoice(mockTx as any, {
+        order: {
+          id: 'wo-1',
+          customer_id: 'cust-1',
+          notes: 'INTERNAL-ONLY-online-booking-text',
+        } as any,
+        itemsData: [],
+        totals: {
+          subtotal: new Prisma.Decimal(0),
+          taxTotal: new Prisma.Decimal(0),
+          total: new Prisma.Decimal(0),
+          totalNet: new Prisma.Decimal(0),
+          totalTax: new Prisma.Decimal(0),
+          totalGross: new Prisma.Decimal(0),
+        },
+        tenantId: 'tenant-1',
+        orderSiteId: 'site-1',
+        split: {
+          costBearer: 'WARRANTY',
+          payerCustomerId: 'payer-1',
+          warrantyClaimId: null,
+        },
+      });
+
+      const data = mockTx.invoice.create.mock.calls[0][0].data;
+      expect(JSON.stringify(data)).not.toContain('INTERNAL-ONLY');
+      expect(data.notes).toBeUndefined();
     });
 
     it('maps Prisma P2002 to BadRequestException workshop order is already invoiced', async () => {
