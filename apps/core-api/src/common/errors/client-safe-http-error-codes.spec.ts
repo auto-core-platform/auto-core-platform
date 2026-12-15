@@ -517,6 +517,24 @@ describe('client-safe HTTP error codes', () => {
       field_issues: [{ field: 'price_gross_eur', code: 'LISTING_PRICE_REQUIRED' }],
     });
   });
+
+  it.each([
+    ['SALES_ORDER_ITEM_QUANTITY_INVALID', 'quantity'],
+    ['SALES_ORDER_ITEM_PRICE_NEGATIVE', 'unit_price'],
+    ['SALES_ORDER_ITEM_DESCRIPTION_REQUIRED', 'description'],
+  ])('forwards line position and field_issues for %s (AUT-2377)', (code, field) => {
+    const body = {
+      code,
+      line: '2',
+      field_issues: [{ field: `items.1.${field}`, code }],
+      message: [`items.1.${field} is invalid`],
+    };
+
+    expect(pickClientSafeHttpErrorParams(body)).toEqual({ line: '2' });
+    expect(pickClientSafeHttpErrorStructuredDetails(body)).toEqual({
+      field_issues: [{ field: `items.1.${field}`, code }],
+    });
+  });
 });
 
 describe('client-safe allowlist parity', () => {
