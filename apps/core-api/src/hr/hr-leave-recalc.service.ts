@@ -1,6 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { AuditLogAction, LeaveType } from '@prisma/client';
-import { AuditService } from '../audit/audit.service.js';
+import { LeaveType } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -31,7 +30,6 @@ export class HrLeaveRecalcService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly workdayService: HrWorkdayService,
-    private readonly audit: AuditService,
     private readonly holidayHooks: WorkshopHolidayChangeHooks,
   ) {}
 
@@ -45,8 +43,9 @@ export class HrLeaveRecalcService implements OnModuleInit {
    * Recalculates minutes_charged of REQUESTED/BOOKED vacation overlapping
    * [from, to] (YYYY-MM-DD; open-ended when omitted). Cancelled and rejected
    * bookings stay untouched. A booking that now contains only holidays is
-   * charged 0 minutes. Every change is audited in the same transaction as
-   * the update; a failing booking is counted as skipped, not fatal.
+   * charged 0 minutes. The tenant Prisma extension audits every update
+   * (before/after diff, actor, request id); a failing booking is counted as
+   * skipped, not fatal.
    */
   async recalculateActiveLeaves(
     from?: string,
@@ -93,7 +92,7 @@ export class HrLeaveRecalcService implements OnModuleInit {
           calendar.holidays,
         ).minutes;
         if (next === leave.minutes_charged) continue;
-        await this.persist(tenantId, leave.id, leave.minutes_charged, next);
+        await this.persist(tenantId, leave.id, next);
       } catch {
         result.skippedLeaves += 1;
         continue;
@@ -107,25 +106,11 @@ export class HrLeaveRecalcService implements OnModuleInit {
   private async persist(
     tenantId: string,
     leaveId: string,
-    before: number,
     after: number,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.leaveRequest.updateMany({
-        where: { id: leaveId, tenant_id: tenantId },
-        data: { minutes_charged: after },
-      });
-      await this.audit.recordTenantMutation(
-        {
-          entityType: 'LeaveRequest',
-          entityId: leaveId,
-          action: AuditLogAction.UPDATE,
-          source: 'HOLIDAY_RECALC',
-          before: { minutes_charged: before },
-          after: { minutes_charged: after },
-        },
-        tx,
-      );
+    await this.prisma.leaveRequest.updateMany({
+      where: { id: leaveId, tenant_id: tenantId },
+      data: { minutes_charged: after },
     });
   }
 }

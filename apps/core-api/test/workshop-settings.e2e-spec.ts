@@ -527,8 +527,12 @@ describe('Workshop settings and holidays (e2e)', () => {
         },
       });
       expect(audit).toHaveLength(1);
-      expect(audit[0].source).toBe('HOLIDAY_RECALC');
-      expect(audit[0].after).toEqual({ minutes_charged: 4 * workdayMinutes });
+      expect(audit[0].before).toMatchObject({
+        minutes_charged: 5 * workdayMinutes,
+      });
+      expect(audit[0].after).toMatchObject({
+        minutes_charged: 4 * workdayMinutes,
+      });
     });
 
     await cleanupTestTenantGraph(basePrisma, leaveTenant.tenantId);

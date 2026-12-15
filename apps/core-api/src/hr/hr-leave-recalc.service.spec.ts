@@ -14,10 +14,8 @@ function leave(id: string, start: string, end: string, minutes: number) {
 }
 
 describe('HrLeaveRecalcService', () => {
-  const tx = { leaveRequest: { updateMany: jest.fn() } };
   const prisma = {
-    leaveRequest: { findMany: jest.fn() },
-    $transaction: jest.fn(),
+    leaveRequest: { findMany: jest.fn(), updateMany: jest.fn() },
   };
   const tenantContext = { getTenantId: jest.fn() };
   const workday = {
@@ -25,7 +23,6 @@ describe('HrLeaveRecalcService', () => {
     loadSchedulesByEmployee: jest.fn(),
     sumChargeable: jest.fn(),
   };
-  const audit = { recordTenantMutation: jest.fn() };
   const hooks = { register: jest.fn() };
   let service: HrLeaveRecalcService;
 
@@ -34,14 +31,10 @@ describe('HrLeaveRecalcService', () => {
     tenantContext.getTenantId.mockResolvedValue(TENANT_ID);
     workday.loadTenantCalendar.mockResolvedValue(calendar);
     workday.loadSchedulesByEmployee.mockResolvedValue(new Map());
-    prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) =>
-      fn(tx),
-    );
     service = new HrLeaveRecalcService(
       prisma as never,
       tenantContext as never,
       workday as never,
-      audit as never,
       hooks as never,
     );
   });
@@ -51,7 +44,7 @@ describe('HrLeaveRecalcService', () => {
     expect(hooks.register).toHaveBeenCalledTimes(1);
   });
 
-  it('re-charges changed bookings, audits them in the transaction and sums the refund', async () => {
+  it('re-charges changed bookings and sums the refund', async () => {
     prisma.leaveRequest.findMany.mockResolvedValue([
       leave('a', '2027-01-01', '2027-01-08', 3060),
       leave('b', '2026-12-23', '2026-12-28', 2040),
@@ -78,20 +71,10 @@ describe('HrLeaveRecalcService', () => {
         leave_type: 'VACATION',
       }),
     });
-    expect(tx.leaveRequest.updateMany).toHaveBeenCalledWith({
+    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledWith({
       where: { id: 'a', tenant_id: TENANT_ID },
       data: { minutes_charged: 2040 },
     });
-    expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
-    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entityId: 'a',
-        source: 'HOLIDAY_RECALC',
-        before: { minutes_charged: 3060 },
-        after: { minutes_charged: 2040 },
-      }),
-      tx,
-    );
   });
 
   it('returns zero counts when no booking is affected', async () => {
@@ -102,10 +85,10 @@ describe('HrLeaveRecalcService', () => {
       refundedMinutes: 0,
       skippedLeaves: 0,
     });
-    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+    expect(prisma.leaveRequest.updateMany).not.toHaveBeenCalled();
   });
 
-  it('charges a holiday-only booking 0 minutes with an audit entry', async () => {
+  it('charges a holiday-only booking 0 minutes', async () => {
     prisma.leaveRequest.findMany.mockResolvedValue([
       leave('c', '2026-12-25', '2026-12-25', 510),
     ]);
@@ -118,14 +101,10 @@ describe('HrLeaveRecalcService', () => {
       refundedMinutes: 510,
       skippedLeaves: 0,
     });
-    expect(tx.leaveRequest.updateMany).toHaveBeenCalledWith({
+    expect(prisma.leaveRequest.updateMany).toHaveBeenCalledWith({
       where: { id: 'c', tenant_id: TENANT_ID },
       data: { minutes_charged: 0 },
     });
-    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
-      expect.objectContaining({ after: { minutes_charged: 0 } }),
-      tx,
-    );
   });
 
   it('counts a booking without work schedule as skipped and continues', async () => {
