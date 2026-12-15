@@ -120,7 +120,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
   const write = useWriteInventoryCountEntry(count.id)
   const recount = useRequestInventoryRecount(count.id)
   const { mutateAsync: requestRecount } = recount
-  const onRequestRecount = useCallback((lineId: string) => requestRecount([lineId]), [requestRecount])
+  const onRequestRecount = useCallback((lineIds: string[]) => requestRecount(lineIds), [requestRecount])
   const stableCount = useMemo(
     () => ({ id: count.id, status: count.status, countNumber: count.countNumber }),
     [count.id, count.status, count.countNumber],

@@ -381,7 +381,7 @@ function ManagerAttendanceSection({
         {...tableState}
       />
 
-      <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
+      <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} employeeNames={employeeNames} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
     </section>
   )
 }

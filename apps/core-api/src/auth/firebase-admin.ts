@@ -5,7 +5,11 @@ import {
   getApps,
   initializeApp,
 } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { getAuth, type Auth } from 'firebase-admin/auth';
+import {
+  createInMemoryFirebaseAdminAuth,
+  isFirebaseAdminStubEnabled,
+} from './firebase-admin-stub.js';
 
 export function getFirebaseAdminApp() {
   if (getApps().length > 0) {
@@ -41,6 +45,12 @@ export function getFirebaseAdminApp() {
   });
 }
 
-export function getFirebaseAdminAuth() {
+let stubAuth: Auth | undefined;
+
+export function getFirebaseAdminAuth(): Auth {
+  if (isFirebaseAdminStubEnabled()) {
+    stubAuth ??= createInMemoryFirebaseAdminAuth();
+    return stubAuth;
+  }
   return getAuth(getFirebaseAdminApp());
 }

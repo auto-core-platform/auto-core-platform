@@ -1,9 +1,16 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
 vi.mock('@/components/shell/AuthSessionRevokedRedirect', () => ({
   AuthSessionRevokedRedirect: () => <div data-testid="session-revoked-redirect" />,
+}))
+
+const platformSessionMock = vi.hoisted(() => ({ data: undefined as { platformRole: string } | undefined }))
+vi.mock('@/api/platform-tenants', () => ({
+  usePlatformSession: () => platformSessionMock,
 }))
 
 import type { AuthSession } from '@/api/auth-session'
@@ -11,6 +18,19 @@ import { resolveAuthenticatedSessionGate } from '@/components/shell/authenticate
 import { createHttpError } from '@/lib/error-utils'
 
 registerGermanUiForTests()
+
+afterEach(() => {
+  platformSessionMock.data = undefined
+})
+
+function renderGate(gate: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{gate}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
 
 const sessionFixture: AuthSession = {
   userId: 'user-1',
@@ -74,7 +94,11 @@ describe('resolveAuthenticatedSessionGate', () => {
     expect(screen.getByRole('heading', { name: 'Demo-Zugang nicht verfügbar' })).toBeInTheDocument()
   })
 
-  it('shows the tenant-inactive notice for a TENANT_INACTIVE 401 instead of revoking the session', () => {
+  it.each([
+    { platformRole: undefined, expectLink: false },
+    { platformRole: 'SUPER_ADMIN', expectLink: true },
+  ])('shows the tenant-inactive notice for a TENANT_INACTIVE 401 (platformRole $platformRole)', async ({ platformRole, expectLink }) => {
+    platformSessionMock.data = platformRole ? { platformRole } : undefined
     const signOutUser = vi.fn()
     const gate = resolveAuthenticatedSessionGate(
       {
@@ -87,12 +111,18 @@ describe('resolveAuthenticatedSessionGate', () => {
       signOutUser,
     )
 
-    render(<>{gate}</>)
+    renderGate(gate)
 
     expect(screen.getByRole('heading', { name: 'Zugang deaktiviert' })).toBeInTheDocument()
     expect(screen.queryByTestId('session-revoked-redirect')).not.toBeInTheDocument()
     screen.getByRole('button', { name: 'Abmelden' }).click()
     expect(signOutUser).toHaveBeenCalledTimes(1)
+    const link = screen.queryByRole('link', { name: 'Zur Mandantenverwaltung' })
+    if (expectLink) {
+      expect(link).toHaveAttribute('href', '/platform/tenants')
+    } else {
+      expect(link).not.toBeInTheDocument()
+    }
   })
 
   it('routes a plain 401 to session revocation instead of the demo rejection screen', () => {

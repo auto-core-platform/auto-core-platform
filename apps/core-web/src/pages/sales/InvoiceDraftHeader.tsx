@@ -8,10 +8,10 @@ import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIn
 import { StatusBadge } from "@/components/status/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { formatInvoiceNumber } from "@/lib/format/display"
-import { RegistryActionButton } from "@/features/actions/RegistryActionButton"
 import { invoiceFinalizeAction } from "@/features/actions/invoice-actions"
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions"
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave"
+import { InvoiceFinalizeButton } from "./InvoiceFinalizeButton"
 
 interface InvoiceDraftHeaderProps {
   invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "draft_number" | "sales_order_id">
@@ -21,6 +21,8 @@ interface InvoiceDraftHeaderProps {
   salesOrderStatus: SalesOrderStatus | undefined
   salesOrderBlocksFinalize: boolean
   isValid: boolean
+  /** Why issuing is blocked by the draft content; shown under the button while it is disabled. */
+  blockReason?: string | null
   isFinalizeBusy: boolean
   onFinalize: () => void
 }
@@ -34,6 +36,7 @@ export function InvoiceDraftHeader({
   salesOrderStatus,
   salesOrderBlocksFinalize,
   isValid,
+  blockReason = null,
   isFinalizeBusy,
   onFinalize,
 }: InvoiceDraftHeaderProps) {
@@ -79,16 +82,14 @@ export function InvoiceDraftHeader({
             {t("finalize.salesOrderBlocked")}
           </p>
         )}
-        <RegistryActionButton
+        <InvoiceFinalizeButton
           action={action}
-          record={invoice}
+          invoice={invoice}
           access={access}
           runContext={runContext}
-          variant="destructive"
-          className="max-sm:min-h-11"
           disabled={disabled}
-          loading={isFinalizeBusy}
-          aria-busy={isFinalizeBusy}
+          busy={isFinalizeBusy}
+          reason={blockReason}
           title={salesOrderStatus === "INVOICED" ? t("finalize.salesOrderBlocked") : undefined}
         />
       </div>

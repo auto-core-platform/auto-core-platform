@@ -340,6 +340,8 @@ function resolveViteBin() {
 const LOCAL_STORAGE_ENV = {
   E2E_FULLSTACK_IN_MEMORY_PDF: 'true',
   IMPORT_UPLOAD_STORAGE: 'local',
+  // In-memory Firebase Admin (invites work without credentials); core-api honours it only with NODE_ENV=test.
+  FIREBASE_ADMIN_STUB: 'true',
 }
 
 /**
@@ -398,7 +400,7 @@ async function startServers(args, apiEnv, token) {
 function printSummary({ args, email, startedAt, tokenFile, servers, seedState }) {
   const startPath = ROLE_START_PATHS[args.role] ?? '/'
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
-  const flags = Object.entries({ ...servers.backendFlags, ...servers.featureFlags }).map(([key, value]) => `${key}=${value}`)
+  const flags = Object.entries({ ...LOCAL_STORAGE_ENV, ...servers.backendFlags, ...servers.featureFlags }).map(([key, value]) => `${key}=${value}`)
   const seed =
     seedState.status === 'partial' ? `partial (stopped in ${seedState.failedStep})` : seedState.status
   console.log(`

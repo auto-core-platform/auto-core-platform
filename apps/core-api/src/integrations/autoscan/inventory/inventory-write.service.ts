@@ -7,6 +7,10 @@ import {
   recordCountEntry,
 } from '../../../inventory-count/inventory-count-entry.js';
 import {
+  assertNoOverlappingCount,
+  lockSiteCounts,
+} from '../../../inventory-count/inventory-count-overlap.js';
+import {
   invalidCountState,
   transitionInventoryCount,
   type CountAccess,
@@ -60,7 +64,11 @@ export class ScannerInventoryWriteService {
     const access = { tenantId, siteId: target.siteId };
     const { itemId, locationId } = await this.findPlace(place, target);
     return this.prisma.$transaction(async (tx) => {
+      await lockSiteCounts(tx, access);
       await this.requireWorking(tx, access, count.id);
+      await assertNoOverlappingCount(tx, access, count.id, [
+        { catalogItemId: itemId, locationId },
+      ]);
       await tx.inventoryCountLine.createMany({
         skipDuplicates: true,
         data: [

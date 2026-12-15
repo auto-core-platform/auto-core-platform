@@ -16,6 +16,7 @@ import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
+import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
 
 type LineActions = {
   canEnter: boolean
@@ -23,7 +24,7 @@ type LineActions = {
   onEnter: (lineId: string, quantity: number) => Promise<unknown>
   count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'>
   canRequestRecount: boolean
-  onRequestRecount: (lineId: string) => Promise<unknown>
+  onRequestRecount: (lineIds: string[]) => Promise<unknown>
 }
 
 function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -125,7 +126,7 @@ function useRecountContext(onRequestRecount: LineActions['onRequestRecount']) {
   return useMemo(
     () => ({
       requestRecount: (lineId: string) => {
-        onRequestRecount(lineId).catch((error: unknown) => {
+        onRequestRecount([lineId]).catch((error: unknown) => {
           toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
         })
       },
@@ -251,7 +252,7 @@ function TrailToggle({ entries }: { entries: InventoryCountEntry[] }) {
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
-function LineCard({ line, actions, valued, active, onEntered }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void }) {
+function LineCard({ line, actions, valued, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
   const { t } = useTranslation('inventory')
   const moved = movedSinceOpen(line)
   return (
@@ -282,7 +283,12 @@ function LineCard({ line, actions, valued, active, onEntered }: { line: Inventor
         </p>
       ) : null}
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
-      {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
+      {actions.canRequestRecount ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <RecountCheckbox line={line} selection={selection} />
+          <RecountButton line={line} actions={actions} />
+        </div>
+      ) : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} onEntered={onEntered} /> : null}
       <TrailToggle entries={line.entries} />
     </li>
@@ -321,6 +327,24 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
 const SORTS: readonly LineSort[] = ['default', 'value']
 const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount', 'implausible']
 
+function PageNav({ view, onPage }: { view: { page: number; pageCount: number }; onPage: (page: number) => void }) {
+  const { t } = useTranslation('inventory')
+  if (view.pageCount <= 1) return null
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page === 0} onClick={() => onPage(view.page - 1)}>
+        {t('inventoryCounts.detail.previous')}
+      </button>
+      <span className="text-sm text-muted-foreground" data-testid="inventory-count-page">
+        {t('inventoryCounts.detail.pageOf', { page: view.page + 1, total: view.pageCount })}
+      </span>
+      <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page >= view.pageCount - 1} onClick={() => onPage(view.page + 1)}>
+        {t('inventoryCounts.detail.next')}
+      </button>
+    </div>
+  )
+}
+
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({
   lines,
@@ -346,6 +370,7 @@ export function InventoryCountLines({
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const scan = useScanSearch(view.rows, listRef)
+  const selection = useRecountSelection(lines, status)
   const backToSearch = (lineId: string) => {
     if (!scan.consumeScan(lineId)) return
     setSearch('')
@@ -356,6 +381,7 @@ export function InventoryCountLines({
   return (
     <div className="space-y-3">
       {valued ? <InventoryCountDifferenceSummary lines={lines} /> : null}
+      <RecountSelectionBar lines={lines} count={actions.count} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <div className="flex flex-wrap gap-2">
         <Input
           ref={searchRef}
@@ -414,23 +440,11 @@ export function InventoryCountLines({
       ) : (
         <ul ref={listRef} className="space-y-3">
           {view.rows.map((line) => (
-            <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} />
+            <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === scan.activeId} onEntered={backToSearch} selection={selection} />
           ))}
         </ul>
       )}
-      {view.pageCount > 1 ? (
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>
-            {t('inventoryCounts.detail.previous')}
-          </button>
-          <span className="text-sm text-muted-foreground" data-testid="inventory-count-page">
-            {t('inventoryCounts.detail.pageOf', { page: view.page + 1, total: view.pageCount })}
-          </span>
-          <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page >= view.pageCount - 1} onClick={() => setPage(view.page + 1)}>
-            {t('inventoryCounts.detail.next')}
-          </button>
-        </div>
-      ) : null}
+      <PageNav view={view} onPage={setPage} />
     </div>
   )
 }

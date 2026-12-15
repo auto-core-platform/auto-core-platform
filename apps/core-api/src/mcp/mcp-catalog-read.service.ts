@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Injectable,
@@ -114,7 +115,7 @@ const MARGIN_RULE_SELECT = {
 } as const;
 
 function containsInsensitive(value: string) {
-  return { contains: value, mode: 'insensitive' as const };
+  return { contains: escapeLike(value), mode: 'insensitive' as const };
 }
 
 function parsePositionOrThrow<T>(cursor: string, schema: z.ZodType<T>): T {

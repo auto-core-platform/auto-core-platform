@@ -107,3 +107,16 @@ describe('purchase order list cursor helpers', () => {
     });
   });
 });
+
+describe('buildPurchaseOrderCursorWhere search wildcards', () => {
+  it.each([
+    ['%', '\\%'],
+    ['_', '\\_'],
+  ])('matches %s literally', (search, escaped) => {
+    const where = buildPurchaseOrderCursorWhere('t1', 's1', { search });
+    expect(where.tenant_id).toBe('t1');
+    expect(JSON.stringify(where.OR)).toContain(
+      JSON.stringify({ contains: escaped, mode: 'insensitive' }),
+    );
+  });
+});

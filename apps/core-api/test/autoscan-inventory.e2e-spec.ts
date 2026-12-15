@@ -436,6 +436,24 @@ describe('autoscan inventory acquisition (e2e, AUT-1198)', () => {
     expect(counted['LineItem']['ActualQuantity']).toBe('4.000');
   });
 
+  it('AUT-2365: a scanner add-line for a pair another live count holds is refused as a conflict and writes nothing', async () => {
+    const holder = await openCount();
+    const other = await openCount();
+
+    const refused = await call(counterA, 'AddInventoryAcquisitionLineItem', {
+      InventoryAcquisitionId: other.countId,
+      StorageCode: holder.binCode,
+      ArticleNumber: holder.sku,
+    });
+
+    expect(refused['StatusCode']).toBe('A20501');
+    expect(
+      await tp().inventoryCountLine.count({
+        where: { count_id: other.countId },
+      }),
+    ).toBe(1);
+  });
+
   it('3b: an unknown article or bin is not found (type 4)', async () => {
     const f = await openCount();
 

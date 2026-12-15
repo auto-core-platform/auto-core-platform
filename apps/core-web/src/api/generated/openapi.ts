@@ -21199,6 +21199,8 @@ export interface components {
             currency: string;
             externalReceiptNumber?: string | null;
             externalReceiptDate?: string | null;
+            /** @description Display name of the user who recorded the payment (GET only). */
+            recordedByName?: string | null;
             fiscalReceipts: components["schemas"]["FiscalReceiptSummaryDto"][];
         };
         BankPaymentHistoryItemDto: {

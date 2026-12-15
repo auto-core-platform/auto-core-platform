@@ -219,18 +219,21 @@
       "add": {
         "title": "Stempelung nachtragen",
         "submit": "Nachtragen",
-        "success": "Stempelung nachgetragen"
+        "success": "Stempelung nachgetragen",
+        "successFor": "{{name}}: {{entry}} am {{date}} nachgetragen"
       },
       "correct": {
         "title": "Stempelung korrigieren",
         "submit": "Korrigieren",
-        "success": "Stempelung korrigiert"
+        "success": "Stempelung korrigiert",
+        "successFor": "{{name}}: {{entry}} am {{date}} korrigiert"
       },
       "cancel": {
         "title": "Stempelung stornieren",
         "submit": "Stornieren",
         "success": "Stempelung storniert",
-        "withPartner": "{{first}} + {{second}} zusammen stornieren"
+        "withPartner": "{{first}} + {{second}} zusammen stornieren",
+        "successFor": "{{name}}: {{entry}} am {{date}} storniert"
       },
       "openReplacement": "Neuen Eintrag öffnen",
       "shift": {
@@ -244,7 +247,9 @@
           "order": "Gehen muss nach Kommen liegen.",
           "future": "Gehen liegt in der Zukunft."
         }
-      }
+      },
+      "titleFor": "{{title}} – {{name}}",
+      "original": "Original: {{entry}}, {{date}}, {{source}}"
     },
     "addEntry": "Nachtragen",
     "correctEntry": "Korrigieren",

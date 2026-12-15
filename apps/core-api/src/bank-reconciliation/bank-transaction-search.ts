@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import { Prisma } from '@prisma/client';
 
 const MAX_TERMS = 5;
@@ -29,9 +30,9 @@ export function bankTransactionSearchWhere(
     const amount = parseSearchAmount(term);
     return {
       OR: [
-        { remitter_name: { contains: term, mode: 'insensitive' } },
-        { reference_text: { contains: term, mode: 'insensitive' } },
-        { bank_ref: { contains: term, mode: 'insensitive' } },
+        { remitter_name: { contains: escapeLike(term), mode: 'insensitive' } },
+        { reference_text: { contains: escapeLike(term), mode: 'insensitive' } },
+        { bank_ref: { contains: escapeLike(term), mode: 'insensitive' } },
         ...(amount ? [{ amount: new Prisma.Decimal(amount) }] : []),
       ],
     };

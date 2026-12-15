@@ -144,6 +144,40 @@ for (const viewport of [
       expect(problems).toEqual([])
     })
 
+    test('AUT-2398 WHEN the manager adds, corrects and cancels an entry THEN dialogs name the employee, show the original entry and the toast names person, type and time', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const yesterday = isoOffset(-1)
+      const dayMonth = `${yesterday.slice(8, 10)}.${yesterday.slice(5, 7)}.`
+      const events: Row[] = [row({ id: 'auto', type: 'CLOCK_OUT', source: 'AUTO_SHIFT_CLOSE', occurredAt: atVienna(isoOffset(0), '05:59') })]
+      await mockHr(page, events, { onPunch: () => undefined })
+      await openClock(page)
+
+      await page.getByTestId('attendance-add-entry').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await expect(dialog.getByRole('heading', { name: 'Stempelung nachtragen – Werkstattleiter' })).toBeVisible()
+      await attach(page, testInfo, `attendance-add-dialog-names-employee-de-${w}`)
+      await dialog.getByLabel('Art').selectOption('PAUSE')
+      await dialog.getByLabel('Datum').fill(yesterday)
+      await dialog.getByLabel('Uhrzeit').fill('12:00')
+      await dialog.getByLabel('Notiz').fill('vergessen')
+      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+      await expect(page.getByText(`Werkstattleiter: Pause 12:00 am ${dayMonth} nachgetragen`)).toBeVisible()
+      await attach(page, testInfo, `attendance-add-toast-names-employee-de-${w}`)
+
+      await page.getByRole('button', { name: 'Korrigieren' }).first().click()
+      await expect(dialog.getByRole('heading', { name: 'Stempelung korrigieren – Werkstattleiter' })).toBeVisible()
+      await expect(dialog.getByTestId('attendance-entry-original')).toContainText('Original: Gehen 05:59')
+      await expect(dialog.getByTestId('attendance-entry-original')).toContainText('Automatischer Schichtabschluss')
+      await attach(page, testInfo, `attendance-correct-dialog-original-de-${w}`)
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+
+      await page.getByRole('button', { name: 'Stornieren' }).first().click()
+      await expect(dialog.getByRole('heading', { name: 'Stempelung stornieren – Werkstattleiter' })).toBeVisible()
+      await expect(dialog.getByTestId('attendance-entry-original')).toContainText('Original: Gehen 05:59')
+      await attach(page, testInfo, `attendance-cancel-dialog-original-de-${w}`)
+      expect(problems).toEqual([])
+    })
+
     test('AUT-2397 WHEN the manager corrects an entry to a time later today THEN the time field shows the error and nothing is sent', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const today = isoOffset(0)

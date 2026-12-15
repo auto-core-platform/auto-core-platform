@@ -23,6 +23,14 @@ describe('candidateSearch', () => {
     expect(matches(invoice('RE-1', '10'))).toBe(true);
   });
 
+  it.each([
+    ['%', '\\\\%'],
+    ['_', '\\\\_'],
+  ])('escapes %s so it is searched literally', (q, escaped) => {
+    const { filter } = candidateSearch(q);
+    expect(JSON.stringify(filter)).toContain(`"contains":"${escaped}"`);
+  });
+
   it('matches amount queries on outstanding balance, gross total and number', () => {
     const { filter, matches } = candidateSearch('47,40');
     expect(filter).toBeUndefined();

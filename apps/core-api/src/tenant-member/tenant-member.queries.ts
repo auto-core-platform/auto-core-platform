@@ -1,3 +1,4 @@
+import { escapeLike } from '../common/utils/like-escape.util.js';
 import type { Prisma } from '@prisma/client';
 import type { ListTenantMembersQueryDto } from './dto/tenant-member.dto.js';
 
@@ -44,8 +45,22 @@ export function buildTenantMemberListMeta(
 
 function buildSearchClauses(search: string): Prisma.TenantMemberWhereInput[] {
   return [
-    { user: { is: { email: { contains: search, mode: 'insensitive' } } } },
-    { user: { is: { firstName: { contains: search, mode: 'insensitive' } } } },
-    { user: { is: { lastName: { contains: search, mode: 'insensitive' } } } },
+    {
+      user: {
+        is: { email: { contains: escapeLike(search), mode: 'insensitive' } },
+      },
+    },
+    {
+      user: {
+        is: {
+          firstName: { contains: escapeLike(search), mode: 'insensitive' },
+        },
+      },
+    },
+    {
+      user: {
+        is: { lastName: { contains: escapeLike(search), mode: 'insensitive' } },
+      },
+    },
   ];
 }
