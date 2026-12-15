@@ -290,7 +290,13 @@ export function buildUnassignedCells(input: {
       date,
       capacity: ZERO,
       orders: input.orders
-        .filter((order) => order[resource] === null && order.localDate === date)
+        .filter(
+          (order) =>
+            order[resource] === null &&
+            order.localDate === date &&
+            // A hold needs no mechanic (AUT-2515): it must not read like an order still to staff.
+            !(input.by === 'mechanic' && order.occupancyKind === 'ONLINE_HOLD'),
+        )
         .sort(compareOrders),
     }),
     isOverbooked: false,

@@ -1036,6 +1036,12 @@ describe('workshop-capacity.helpers', () => {
       })[0].days;
       expect(cell.bookedHours).toBe(2);
       expect(cell.orders[0].occupancyKind).toBe('ONLINE_HOLD');
+      const noMechanic = buildUnassignedCells({
+        days: [monday],
+        orders: rows,
+        by: 'mechanic',
+      });
+      expect(noMechanic[0].orders).toEqual([]);
     });
   });
 });

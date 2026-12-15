@@ -29,7 +29,7 @@ function CapacityHoldChip({ order, timezone }: { order: WorkshopCapacityOrder; t
   return (
     <div title={startsAt ? t('capacity.chip.starts', { time: startsAt }) : undefined} className="rounded-md border border-border bg-card shadow-sm">
       <div className="flex flex-col gap-1 px-1.5 py-1.5 text-xs">
-        <span data-testid="capacity-chip-online-hold" className="break-all font-medium text-foreground">
+        <span data-testid="capacity-chip-online-hold" className="break-words font-medium text-foreground">
           {t('capacity.chip.onlineHold')}
         </span>
         <ChipWhen startsAt={startsAt} customerName={order.customerName} />
