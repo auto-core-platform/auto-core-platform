@@ -1134,7 +1134,7 @@ describe('WorkshopIntakeService', () => {
     expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith({
       where: {
         tenant_id: '00000000-0000-0000-0000-000000000001',
-        email: 'john@example.com',
+        email: { equals: 'john@example.com', mode: 'insensitive' },
       },
     });
     expect(mockPrisma.vehicleParty.create).toHaveBeenCalledWith({
