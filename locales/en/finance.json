@@ -330,6 +330,12 @@
   },
   "settlement": {
     "title": "Settlement",
+    "payments": {
+      "title": "Payments",
+      "sourceBank": "Bank reconciliation",
+      "booked": "Booked",
+      "reversed": "Reversed"
+    },
     "fiscalOff": "Payment can't be recorded (fiscal off)",
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",

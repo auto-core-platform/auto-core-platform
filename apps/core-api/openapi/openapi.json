@@ -69848,6 +69848,17 @@
           },
           "currency": {
             "type": "string"
+          },
+          "bookingDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-14",
+            "description": "Booking date of the bank transaction (YYYY-MM-DD)."
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
           }
         },
         "required": [
@@ -69855,7 +69866,9 @@
           "method",
           "status",
           "amount",
-          "currency"
+          "currency",
+          "bookingDate",
+          "reference"
         ]
       },
       "SettlementResponseDto": {

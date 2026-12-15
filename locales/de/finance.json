@@ -330,6 +330,12 @@
   },
   "settlement": {
     "title": "Abrechnung",
+    "payments": {
+      "title": "Zahlungen",
+      "sourceBank": "Bankabgleich",
+      "booked": "Verbucht",
+      "reversed": "Storniert"
+    },
     "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",

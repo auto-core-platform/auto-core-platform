@@ -8,6 +8,7 @@ import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-dialog-content'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
+import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import type { SettlementResponse } from '@/api/useInvoiceSettlement'
@@ -175,12 +176,15 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
       <CustomerCreditNotice amount={invoice.customer_credit_amount} />
 
       {showSettlement ? (
-        <InvoiceSettlementPanel
-          outstanding={toNumber(resolveSettlementOutstanding(settlement?.outstanding, invoice))}
-          payment={settlement?.payment}
-          rksvMode={settlement?.rksvMode}
-          siteTimezone={settlement?.siteTimezone}
-        />
+        <>
+          <InvoiceSettlementPanel
+            outstanding={toNumber(resolveSettlementOutstanding(settlement?.outstanding, invoice))}
+            payment={settlement?.payment}
+            rksvMode={settlement?.rksvMode}
+            siteTimezone={settlement?.siteTimezone}
+          />
+          <InvoicePaymentsCard settlement={settlement} />
+        </>
       ) : null}
 
       <RelatedCreditNotesCard creditContext={creditNotes.context} />
