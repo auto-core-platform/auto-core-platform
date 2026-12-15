@@ -134,7 +134,8 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByText('Urlaubsbuchung ändern.')).toBeVisible()
     await testInfo.attach(`hr-leave-edit-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-    const newEnd = isoDaysFromNow(17)
+    // Stays within the booking's calendar year: a range over New Year is split (AUT-2390, hr-leave-edit-helpers.spec.ts).
+    const newEnd = [isoDaysFromNow(17), `${isoDaysFromNow(14).slice(0, 4)}-12-31`].sort()[0]
     await page.locator('#leave-edit-end').fill(newEnd)
     await page.locator('#leave-edit-note').fill('Verlängert')
     await page.getByRole('button', { name: 'Speichern' }).click()

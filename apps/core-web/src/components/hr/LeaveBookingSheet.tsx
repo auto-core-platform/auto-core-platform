@@ -18,7 +18,6 @@ import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { LeaveStatusBadge } from '@/components/hr/LeaveStatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -31,6 +30,7 @@ import {
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveBookingPreview, useLeaveBookingPreview } from '@/components/hr/LeaveBookingPreview'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
+import { LeaveDateRangeFields } from '@/components/hr/LeaveDateRangeFields'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { useLeavePlannedOrders } from './useLeavePlannedOrders'
@@ -255,6 +255,7 @@ function LeaveBookingView({
   employeeName,
   avgMinutesPerWorkday,
   cancel,
+  timezone,
   onClose,
   t,
 }: {
@@ -262,6 +263,7 @@ function LeaveBookingView({
   employeeName: string
   avgMinutesPerWorkday: number
   cancel?: HrLeaveSheetCancel
+  timezone: string
   onClose: () => void
   t: TFunction<'hr'>
 }) {
@@ -273,7 +275,7 @@ function LeaveBookingView({
         <LeaveSheetTitles scope={editing ? 'edit' : 'view'} t={t} />
       </SheetHeader>
       {editing ? (
-        <LeaveBookingEditForm key={booking.id} booking={booking} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
+        <LeaveBookingEditForm key={booking.id} booking={booking} timezone={timezone} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
       ) : (
         <>
           <div className='mb-6'>
@@ -316,50 +318,6 @@ function LeaveTypeField({
           {t('leave.bookingSheet.typeNoDeduction')}
         </p>
       )}
-    </div>
-  )
-}
-
-function LeaveDateRangeFields({
-  startOn,
-  minStartOn,
-  endOn,
-  invalid,
-  onStartChange,
-  onEndChange,
-  t,
-}: {
-  startOn: string
-  minStartOn?: string
-  endOn: string
-  invalid: boolean
-  onStartChange: (value: string) => void
-  onEndChange: (value: string) => void
-  t: TFunction<'hr'>
-}) {
-  return (
-    <div className='grid gap-4 sm:grid-cols-2'>
-      <div className='space-y-2'>
-        <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
-        <DateField id='leave-start' minDate={minStartOn} value={startOn} onChange={onStartChange} required />
-      </div>
-      <div className='space-y-2'>
-        <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
-        <DateField
-          id='leave-end'
-          minDate={startOn || undefined}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? 'leave-end-error' : undefined}
-          value={endOn}
-          onChange={onEndChange}
-          required
-        />
-        {invalid ? (
-          <p id='leave-end-error' role='alert' className='text-sm text-destructive'>
-            {t('leave.bookingSheet.endBeforeStart')}
-          </p>
-        ) : null}
-      </div>
     </div>
   )
 }
@@ -467,6 +425,7 @@ function LeaveBookingForm({
       ) : null}
 
       <LeaveDateRangeFields
+        idPrefix='leave'
         startOn={formState.startOn}
         minStartOn={minStartOn}
         endOn={formState.endOn}
@@ -567,6 +526,7 @@ export function LeaveBookingSheet({
             employeeName={getBookingEmployeeName(booking, employees)}
             avgMinutesPerWorkday={getBookingAverageWorkday(booking, employee, employees)}
             cancel={cancel}
+            timezone={timezone}
             onClose={() => onOpenChange(false)}
             t={t}
           />
