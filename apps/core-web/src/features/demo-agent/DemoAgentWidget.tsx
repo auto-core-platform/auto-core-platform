@@ -139,6 +139,7 @@ function DemoAgentPanel() {
       <div
         className="fixed right-5 bottom-[calc(var(--phone-nav-h,0px)+1.25rem)] z-50 flex max-w-[calc(100vw-2.5rem)] flex-col items-end gap-2 print:hidden"
         data-testid="demo-agent-widget"
+        data-demo-agent-widget=""
       >
         {error ? (
           <div

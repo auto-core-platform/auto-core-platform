@@ -1,6 +1,7 @@
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { collectVisibleTourIds, waitForTourElement, type TourHighlighter } from './demo-agent-highlight'
 import { clickTourAnchor, fillTourAnchor } from './demo-agent-interact'
+import { clickControl, fillControl, listControlsText, readScreenText, selectOption } from './demo-agent-controls'
 import { demoBookingUrl, DEMO_OTP_CODE } from './demo-agent-booking'
 import { DEMO_TOUR_STATIONS, opensInMechanicTab, resolveDemoRoute, type DemoIds } from './demo-agent-routes'
 
@@ -160,6 +161,38 @@ export function createDemoAgentClientTools({
         .trim()
       return text ? text.slice(0, READ_TEXT_MAX_CHARS) : `${targetId} shows no text.`
     },
+
+    // Generic control by visible label: anything a presenter could click, also without a data-tour anchor.
+    listControls: (parameters: Record<string, unknown>): string =>
+      `Route ${currentRoute()}.\n${listControlsText(readString(parameters, 'filter'))}`,
+
+    clickControl: async (parameters: Record<string, unknown>): Promise<string> => {
+      const control = readString(parameters, 'control')
+      if (!control) return 'No control was given. Call listControls to see the controls.'
+      const result = await clickControl(control, highlighter)
+      await wait(CLICK_SETTLE_MS)
+      return `${result} Current route: ${currentRoute()}.`
+    },
+
+    fillControl: async (parameters: Record<string, unknown>): Promise<string> => {
+      const control = readString(parameters, 'control')
+      if (!control) return 'No field was given. Call listControls to see the fields.'
+      const result = await fillControl(control, readString(parameters, 'value'), highlighter)
+      await wait(FILL_SETTLE_MS)
+      return result
+    },
+
+    selectOption: async (parameters: Record<string, unknown>): Promise<string> => {
+      const result = await selectOption(
+        readString(parameters, 'control'),
+        readString(parameters, 'option'),
+        highlighter,
+      )
+      await wait(CLICK_SETTLE_MS)
+      return result
+    },
+
+    readScreen: (): string => readScreenText(),
 
     showBookingQr: (): string => {
       const slug = getDemoIds()?.bookingSlug
