@@ -44,6 +44,7 @@ import {
   calendarDateInTimeZone,
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../sales/helpers/invoice-number.helpers.js';
+import { assertDueNotBeforeInvoiceDate } from '../sales/helpers/invoice-due-date.helpers.js';
 
 export { halfUpTax };
 
@@ -904,7 +905,8 @@ export async function resolveInvoiceLineAllocations(
 }
 
 export function computeInvoiceDates(
-  invoice: Pick<Invoice, 'date' | 'supply_date_from' | 'supply_date_to'>,
+  invoice: Pick<Invoice, 'date' | 'supply_date_from' | 'supply_date_to'> &
+    Partial<Pick<Invoice, 'due_date' | 'due_date_manual'>>,
   paymentDays: number,
   timeZone = DEFAULT_INVOICE_TIME_ZONE,
 ): {
@@ -930,7 +932,12 @@ export function computeInvoiceDates(
   const defaultSupplyDate = new Date(`${invoiceDay}T12:00:00.000Z`);
   const supplyFrom = invoice.supply_date_from ?? defaultSupplyDate;
   const supplyTo = invoice.supply_date_to ?? supplyFrom;
-  const dueDay = addCalendarDays(invoiceDay, paymentDays);
+  // A due date set by hand on the draft is kept; it still must not precede the invoice day.
+  const manualDue = invoice.due_date_manual ? invoice.due_date : null;
+  const dueDay = manualDue
+    ? calendarDateInTimeZone(manualDue, 'UTC')
+    : addCalendarDays(invoiceDay, paymentDays);
+  assertDueNotBeforeInvoiceDate(dueDay, invoiceDay);
   const dueDate = new Date(`${dueDay}T12:00:00.000Z`);
   return { supplyFrom, supplyTo, dueDate };
 }

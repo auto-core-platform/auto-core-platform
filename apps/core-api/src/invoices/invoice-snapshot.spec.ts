@@ -17,6 +17,7 @@ describe('Invoice Snapshot Integrity', () => {
     date: new Date('2023-01-01T10:00:00Z'),
     date_day: new Date('2023-01-01T00:00:00.000Z'),
     due_date: new Date('2023-01-15T10:00:00Z'),
+    due_date_manual: false,
     notes: 'Thank you for your business',
     customer: customerRow({
       id: 'cust-1',

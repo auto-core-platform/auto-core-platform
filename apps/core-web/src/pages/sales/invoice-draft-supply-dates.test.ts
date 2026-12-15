@@ -41,6 +41,10 @@ describe("supplyDatePayload", () => {
     })
     expect(supplyDatePayload(null, new Date(2026, 8, 9))).toEqual({ supplyDateFrom: null, supplyDateTo: null })
   })
+
+  it("sends no supply dates for an end before the start", () => {
+    expect(supplyDatePayload(new Date(2026, 10, 3), new Date(2026, 10, 1))).toEqual({})
+  })
 })
 
 describe("supplyDateRangeError", () => {

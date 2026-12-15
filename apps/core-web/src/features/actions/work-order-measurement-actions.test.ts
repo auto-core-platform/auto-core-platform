@@ -16,8 +16,8 @@ describe('work order measurement registry actions', () => {
     ['OWNER', true],
     ['ADMIN', true],
     ['SALES', true],
-    ['ACCOUNTING', true],
-    ['DEMO', true],
+    ['ACCOUNTING', false],
+    ['DEMO', false],
     ['TECH', false],
     [null, false],
   ] as const)('gates import measurement for role %s -> %s', (role, allowed) => {

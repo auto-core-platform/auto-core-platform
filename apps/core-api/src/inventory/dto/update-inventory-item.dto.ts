@@ -1,29 +1,28 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import {
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
-import { trimSku } from '../catalog-item-sku.js';
-import { TrimText } from '../../common/validation/trimmed-text.js';
+  CATALOG_ITEM_NAME_ERROR_CODES,
+  CATALOG_ITEM_NAME_MAX_LENGTH,
+  CATALOG_ITEM_SKU_ERROR_CODES,
+  CATALOG_ITEM_SKU_MAX_LENGTH,
+} from './inventory-item-text.js';
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
 
 export class UpdateInventoryItemDto {
   @ApiProperty()
-  @Transform(({ value }: { value: unknown }) => trimSku(value))
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(
+    CATALOG_ITEM_SKU_MAX_LENGTH,
+    CATALOG_ITEM_SKU_ERROR_CODES,
+  )
   sku!: string;
 
   @ApiProperty()
-  @TrimText()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(
+    CATALOG_ITEM_NAME_MAX_LENGTH,
+    CATALOG_ITEM_NAME_ERROR_CODES,
+  )
   name!: string;
 
   @ApiProperty()

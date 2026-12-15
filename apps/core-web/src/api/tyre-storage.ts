@@ -110,10 +110,10 @@ export function useTyreSet(id: string | undefined) {
   })
 }
 
-export function useTyreSetsByVehicle(vehicleId: string | undefined) {
+export function useTyreSetsByVehicle(vehicleId: string | undefined, enabled = true) {
   return useQuery<{ data: TyreSet[] }>({
     queryKey: tyreStorageKeys.byVehicle(vehicleId ?? ''),
-    enabled: Boolean(vehicleId),
+    enabled: Boolean(vehicleId) && enabled,
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/tyre-sets/by-vehicle/${vehicleId}`)
       if (!response.ok) throw new Error('Failed to load tyre sets')

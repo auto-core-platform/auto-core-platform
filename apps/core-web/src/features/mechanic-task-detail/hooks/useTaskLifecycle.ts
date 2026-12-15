@@ -16,6 +16,7 @@ export type UseTaskLifecycleOptions = {
   onCompleted?: () => void
 }
 
+const ESTIMATE_NOT_APPROVED = 'WORKSHOP_ESTIMATE_NOT_APPROVED'
 export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
 
 export interface ExecuteTaskStartParams {
@@ -109,7 +110,7 @@ export interface ExecuteTaskCompleteParams {
   onSuccess: () => void
   /** Reloads the task after a refused completion so the open parts show up. */
   refetch?: () => Promise<unknown>
-  /** Runs when the server refused because parts are open. */
+  /** Runs when a retry cannot succeed: parts are open or the order's estimate is not approved. */
   onFailure?: () => void
 }
 
@@ -127,14 +128,18 @@ export async function executeTaskComplete({
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleted', { ns: 'workshop' }))
     onSuccess()
   } catch (error: unknown) {
+    const code = getErrorCode(error)
+    // A mechanic cannot approve or override: the generic advisor copy would send them nowhere.
     toast.error(
-      getErrorMessage(
-        error,
-        i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleteFailed', { ns: 'workshop' }),
-      ),
+      code === ESTIMATE_NOT_APPROVED
+        ? i18n.t('mechanic.taskDetail.lifecycle.toast.estimateNotApproved', { ns: 'workshop' })
+        : getErrorMessage(
+            error,
+            i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleteFailed', { ns: 'workshop' }),
+          ),
     )
-    // A retry cannot succeed while parts are open: close the dialog so the blocked state shows.
-    if (getErrorCode(error) === 'MECHANIC_TASK_PARTS_OPEN') onFailure?.()
+    // A retry cannot succeed while parts are open or the estimate is not approved: close the dialog so the hint shows.
+    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED) onFailure?.()
     await refetch?.()
   }
 }

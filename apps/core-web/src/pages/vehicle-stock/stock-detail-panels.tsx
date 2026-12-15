@@ -44,6 +44,7 @@ function RegistrationCertificateField({
       </div>
       <InlineEdit
         value={value}
+        emptyText={t('placeholders.missing', { ns: 'common' })}
         placeholder={t('stockDetail.certificatePlaceholder')}
         onSave={onSave}
       />
@@ -73,6 +74,7 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
         <div className="text-xs text-muted-foreground">{t('stockDetail.mileage')}</div>
         <InlineEdit
           value={vehicle.mileage != null ? String(vehicle.mileage) : ''}
+          emptyText={t('placeholders.missing', { ns: 'common' })}
           placeholder={t('stockDetail.mileage')}
           formatDisplay={(raw) => formatOdometerKm(Number(raw))}
           onSave={(next) => descriptiveSave.saveField('mileage', next)}
@@ -82,6 +84,7 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
         <div className="text-xs text-muted-foreground">{t('stockDetail.color')}</div>
         <InlineEdit
           value={vehicle.color}
+          emptyText={t('placeholders.missing', { ns: 'common' })}
           placeholder={t('stockDetail.color')}
           onSave={(next) => descriptiveSave.saveField('color', next)}
         />
@@ -90,6 +93,7 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
         <div className="text-xs text-muted-foreground">{t('stockDetail.keyNumber')}</div>
         <InlineEdit
           value={vehicle.key_number}
+          emptyText={t('placeholders.missing', { ns: 'common' })}
           placeholder={t('stockDetail.keyNumber')}
           onSave={(next) => descriptiveSave.saveField('key_number', next)}
         />
@@ -117,6 +121,7 @@ export function StockDetailsPanel({ vehicle, vehicleId }: { vehicle: VehicleStoc
             <div className="text-xs text-muted-foreground">{label}</div>
             <InlineEdit
               value={value}
+              emptyText={t('placeholders.missing', { ns: 'common' })}
               onSave={onSave}
               ariaLabel={label}
               formatDisplay={field === 'first_registration_date' ? (raw) => formatIsoDateOnly(raw) : undefined}
