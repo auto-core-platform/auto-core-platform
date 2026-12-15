@@ -6,7 +6,7 @@ test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
 
   test('cards show number, type, date, status and reasons; KPIs use two rows; no overflow or errors', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, [
-      { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02', status: 'BLOCKED', blockerCode: 'LEGACY_DOCUMENT_UNSUPPORTED' },
+      { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02', partyName: 'Johanna Huber', grossTotal: '114.00', status: 'BLOCKED', blockerCode: 'LEGACY_DOCUMENT_UNSUPPORTED' },
       { id: 'inv-2', number: 'RE-2026-0002', date: '2026-12-03' },
     ]);
 
@@ -19,6 +19,9 @@ test.describe('Accounting export readiness on a phone (AUT-1301)', () => {
     await expect(card).toContainText('Blockiert');
     await expect(card).toContainText('Älterer Beleg (nicht exportierbar)');
     await expect(card).toContainText(/02\. Dez\. 2026/);
+    await expect(card).toContainText('Johanna Huber');
+    await expect(card).toContainText(/114,00/);
+    await expect(page.locator('[data-table-list] li', { hasText: 'RE-2026-0002' })).not.toContainText('–');
 
     const tops = await page
       .getByRole('region', { name: 'Zusammenfassung Bereitschaft' })
