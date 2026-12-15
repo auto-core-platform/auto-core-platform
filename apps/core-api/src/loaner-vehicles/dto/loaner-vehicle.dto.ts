@@ -12,6 +12,10 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { LoanerVehicleStatus } from '@prisma/client';
+import {
+  MAX_LOANER_DAILY_RATE_CENTS,
+  MaxLoanerDailyRate,
+} from '../loaner-limits.js';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -39,10 +43,11 @@ export class CreateLoanerVehicleDto {
   @IsEnum(LoanerVehicleStatus)
   status?: LoanerVehicleStatus;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maximum: MAX_LOANER_DAILY_RATE_CENTS })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @MaxLoanerDailyRate()
   dailyRateCents?: number;
 
   @ApiPropertyOptional()
@@ -69,10 +74,15 @@ export class UpdateLoanerVehicleDto {
   @IsEnum(LoanerVehicleStatus)
   status?: LoanerVehicleStatus;
 
-  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    maximum: MAX_LOANER_DAILY_RATE_CENTS,
+  })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @MaxLoanerDailyRate()
   dailyRateCents?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })

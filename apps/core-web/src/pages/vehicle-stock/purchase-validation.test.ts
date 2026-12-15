@@ -18,9 +18,9 @@ describe('validatePurchaseIdentity', () => {
   })
 
   it('flags short, whitespace-only and I/O/Q VINs', () => {
-    expect(validatePurchaseIdentity({ ...valid, vin: '123' }, now).vin).toBe('vinInvalid')
-    expect(validatePurchaseIdentity({ ...valid, vin: '   ' }, now).vin).toBe('vinInvalid')
-    expect(validatePurchaseIdentity({ ...valid, vin: 'WVWZZZ1JZXW00000O' }, now).vin).toBe('vinInvalid')
+    expect(validatePurchaseIdentity({ ...valid, vin: '123' }, now).vin).toBe('vinLength')
+    expect(validatePurchaseIdentity({ ...valid, vin: '   ' }, now).vin).toBe('vinLength')
+    expect(validatePurchaseIdentity({ ...valid, vin: 'WVWZZZ1JZXW00000O' }, now).vin).toBe('vinCharset')
   })
 
   it('accepts a VIN with spaces or lower case after normalizing', () => {
@@ -54,7 +54,7 @@ describe('toPurchaseIdentity and purchaseFieldA11y', () => {
   })
 
   it('links an invalid field to its error element', () => {
-    expect(purchaseFieldA11y({ vin: 'vinInvalid' }, 'vin')).toEqual({
+    expect(purchaseFieldA11y({ vin: 'vinLength' }, 'vin')).toEqual({
       'aria-invalid': true,
       'aria-describedby': 'purchase-vin-invalid',
     })

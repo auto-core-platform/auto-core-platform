@@ -1,3 +1,4 @@
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -18,10 +19,10 @@ function PeekRow({ label, value }: { label: string; value: string }) {
 export function PlannerBookingPeek({ booking, timezone }: { booking: PlannerBooking; timezone: string }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
-  const vehicle = `${booking.vehicle.make} ${booking.vehicle.model}`
+  const vehicle = formatVehicleLabel({ make: booking.vehicle.make, model: booking.vehicle.model })
   const rows = [
     { key: 'customer', label: t('planner.peek.customer'), value: booking.customer?.displayName },
-    { key: 'vehicle', label: t('planner.peek.vehicle'), value: booking.vehicle.plate ? `${vehicle} · ${booking.vehicle.plate}` : vehicle },
+    { key: 'vehicle', label: t('planner.peek.vehicle'), value: joinLabelParts([vehicle, booking.vehicle.plate]) },
     { key: 'issue', label: t('planner.peek.issue'), value: booking.reportedIssue },
     {
       key: 'time',

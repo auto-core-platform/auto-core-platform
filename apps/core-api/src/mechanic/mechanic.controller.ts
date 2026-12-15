@@ -121,7 +121,7 @@ export class MechanicController {
   async getTaskChecklist(@Param('taskId', ParseUUIDPipe) taskId: string) {
     const mechanicId = await this.identity.resolveMechanic();
     const task = await this.execution.getMechanicTaskDetail(mechanicId, taskId);
-    return this.inspections.getTaskChecklist(task.orderId, taskId);
+    return this.inspections.getTaskChecklistForMechanic(task.orderId, taskId);
   }
 
   @Patch('tasks/:taskId/checklist')

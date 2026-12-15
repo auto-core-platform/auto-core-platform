@@ -647,6 +647,11 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   INVENTORY_COUNT_POSTING_NO_VALUATION:
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
+  LABOR_ENTRY_ALREADY_OPEN: 'You are already working on a task.',
+  LABOR_ENTRY_NOT_FOUND: 'No running time entry for this task.',
+  TASK_ALREADY_COMPLETED: 'This task is already completed.',
+  TASK_LINE_NOT_FOUND: 'This part line was not found on the task.',
+  PART_NOT_STAGED: 'Nothing staged yet. Wait for the parts desk.',
   MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',

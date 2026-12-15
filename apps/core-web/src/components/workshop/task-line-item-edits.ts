@@ -69,3 +69,18 @@ export function buildLaborMetadata(
     internalCostRate,
   };
 }
+
+/** Draft of a line typed into the search without catalogue or stock reference. */
+export function buildFreeTextDraft(
+  type: WorkshopLineItemType,
+  text: string,
+  laborRate: number | null | undefined,
+) {
+  return {
+    type,
+    itemNo: text,
+    description: text,
+    unitPrice: type === "LABOR" ? (laborRate ?? 0) : 0,
+    label: text,
+  };
+}
