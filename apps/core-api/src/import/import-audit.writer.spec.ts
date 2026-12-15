@@ -33,7 +33,7 @@ describe('ImportAuditWriter field policy (AUT-2667)', () => {
     expect(JSON.stringify(data)).not.toMatch(/GmbH|AT021100000000000001/);
   });
 
-  it('leaves models without a policy unchanged', async () => {
+  it('keeps explicit full-row models unchanged', async () => {
     await writer.writeEntityAudit(
       { auditLog: { create } } as never,
       'tenant-1',

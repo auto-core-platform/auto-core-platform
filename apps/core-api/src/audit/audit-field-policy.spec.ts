@@ -160,7 +160,7 @@ describe('audit field policy (AUT-2667)', () => {
       customer_name: PII_TEXT,
       reserved_until: '2026-12-12',
       deposit: '500.00',
-      note: AUDIT_OMITTED_MARKER,
+      note: PII_TEXT,
       free_text: PII_TEXT,
     });
     expect(journal).toEqual({

@@ -63,21 +63,17 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
   /** Reservation journal of a stock vehicle: IDs and structured values; the note is only a marker. */
-  VehicleReservation: [
-    'reserved_until',
-    'deposit',
-    'note',
-    'event',
-    'note_changed',
-  ],
+  VehicleReservation: ['reserved_until', 'deposit', 'event', 'note_changed'],
 };
 
 /** The vendor bank history (AUT-1828) needs a change trail; the log keeps only the masked form. */
 export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
   Vendor: { iban: maskIban, bic: maskBic },
+  // Free text of the reservation note never reaches the log: a set note shows as the marker, null stays null.
+  VehicleReservation: { note: () => AUDIT_OMITTED_MARKER },
 };
 
-/** Entity types whose rows carry no personal data and keep full rows. Everything else is IDs only. */
+/** Explicit opt-in to full rows (unchanged behaviour, not a statement that the rows are free of personal data). Everything else is IDs only. */
 export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   // Prisma models audited by the extension
   'Customer',
