@@ -30,19 +30,28 @@ describe('in-memory Firebase Admin stub', () => {
     await expect(auth.getUserByEmail('x@auto.core.at')).rejects.toMatchObject({
       code: 'auth/user-not-found',
     });
+    delete process.env[FIREBASE_ADMIN_STUB_ENV];
+    expect(isFirebaseAdminStubEnabled()).toBe(false);
   });
 
-  it('is off without the flag and outside NODE_ENV=test', () => {
-    expect(isFirebaseAdminStubEnabled()).toBe(false);
-    process.env[FIREBASE_ADMIN_STUB_ENV] = 'true';
-    expect(isFirebaseAdminStubEnabled()).toBe(true);
-    const env = process.env as Record<string, string | undefined>;
-    const previous = env.NODE_ENV;
-    env.NODE_ENV = 'production';
-    try {
-      expect(isFirebaseAdminStubEnabled()).toBe(false);
-    } finally {
-      env.NODE_ENV = previous;
-    }
-  });
+  it.each([
+    { nodeEnv: 'test', flag: 'true', expected: true },
+    { nodeEnv: 'test', flag: undefined, expected: false },
+    { nodeEnv: 'test', flag: 'false', expected: false },
+    { nodeEnv: 'production', flag: 'true', expected: false },
+  ])(
+    'NODE_ENV=$nodeEnv with flag $flag enables the stub: $expected',
+    ({ nodeEnv, flag, expected }) => {
+      const env = process.env as Record<string, string | undefined>;
+      const previous = env.NODE_ENV;
+      env.NODE_ENV = nodeEnv;
+      if (flag === undefined) delete env[FIREBASE_ADMIN_STUB_ENV];
+      else env[FIREBASE_ADMIN_STUB_ENV] = flag;
+      try {
+        expect(isFirebaseAdminStubEnabled()).toBe(expected);
+      } finally {
+        env.NODE_ENV = previous;
+      }
+    },
+  );
 });

@@ -219,3 +219,86 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     expect(response.body.code).toBe('PLATFORM_TENANT_INACTIVE');
   });
 });
+
+describe('invites with the ui-audit in-memory Firebase stub (AUT-2385)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let authService: AuthService;
+  let target: TestTenantResult;
+  let platformAdmin: Awaited<ReturnType<typeof createTestPlatformAdmin>>;
+  const invitedUserIds: string[] = [];
+
+  beforeAll(async () => {
+    process.env.FIREBASE_ADMIN_STUB = 'true';
+    app = await createE2eApp();
+    prisma = app.get(PrismaService);
+    authService = app.get(AuthService);
+  });
+
+  beforeEach(async () => {
+    target = await createTestTenant(prisma, 'stub-invite');
+    platformAdmin = await createTestPlatformAdmin(prisma);
+  });
+
+  afterEach(async () => {
+    await cleanupTestUsers(prisma, [platformAdmin.userId]);
+    await cleanupE2eTenantGraph(prisma, target.tenantId);
+    await prisma.user.deleteMany({
+      where: { id: { in: invitedUserIds.splice(0) } },
+    });
+  });
+
+  afterAll(async () => {
+    delete process.env.FIREBASE_ADMIN_STUB;
+    await teardownTestApp(app, prisma);
+  });
+
+  it.each([
+    {
+      name: 'platform',
+      invitePath: () => `/api/platform/tenants/${target.tenantId}/members/invite`,
+      listPath: () => `/api/platform/tenants/${target.tenantId}/members`,
+      token: () =>
+        authService.createTestToken({
+          sub: platformAdmin.firebaseUid,
+          email: platformAdmin.email,
+          platformRole: 'SUPER_ADMIN',
+        }),
+      listed: (body: unknown) => body as { email: string }[],
+      expectedStatus: undefined,
+    },
+    {
+      name: 'team',
+      invitePath: () => '/api/tenant-members/invite',
+      listPath: () => '/api/tenant-members',
+      token: () => createTestAuthToken(authService, target),
+      listed: (body: unknown) => (body as { data: { email: string }[] }).data,
+      expectedStatus: 'INVITED',
+    },
+  ])(
+    'returns 201 for a $name invite without credentials and lists the new member',
+    async ({ invitePath, listPath, token, listed, expectedStatus }) => {
+      const email = `stub-invite-${Date.now()}@example.com`;
+
+      const response = await request(app.getHttpServer())
+        .post(invitePath())
+        .set('Authorization', `Bearer ${token()}`)
+        .send({ email, role: TenantMemberRole.SALES })
+        .expect(201);
+      invitedUserIds.push(response.body.userId as string);
+
+      const list = await request(app.getHttpServer())
+        .get(listPath())
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+      const member = listed(list.body).find((row) => row.email === email);
+      expect(member).toEqual(
+        expect.objectContaining(
+          expectedStatus
+            ? { email, invitationStatus: expectedStatus }
+            : { email },
+        ),
+      );
+    },
+  );
+});
