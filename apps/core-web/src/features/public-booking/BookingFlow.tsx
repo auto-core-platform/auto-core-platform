@@ -23,15 +23,23 @@ function PinnedAction({
   busy,
   label,
   busyLabel,
+  summary,
   onClick,
 }: {
   busy: boolean
   label: string
   busyLabel: string
+  /** Short line above the button, e.g. the chosen slot. */
+  summary?: string | null
   onClick: () => void
 }) {
   return (
     <div className='sticky bottom-0 -mx-4 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+      {summary && (
+        <p role='status' aria-live='polite' className='mb-2 text-sm font-medium' data-testid='booking-slot-chosen'>
+          {summary}
+        </p>
+      )}
       <button type='button' className={cn(buttonVariants(), 'w-full')} disabled={busy} onClick={onClick}>
         {busy ? busyLabel : label}
       </button>
@@ -183,6 +191,9 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
         busy={flow.busy}
         label={t('publicBooking.submit')}
         busyLabel={t('publicBooking.submitting')}
+        summary={
+          flow.slotStart ? t('publicBooking.chosen', { slot: formatSlotStart(flow.slotStart, profile.timezone) }) : null
+        }
         onClick={() => void flow.submit()}
       />
     </>
