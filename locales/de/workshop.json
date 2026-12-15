@@ -405,7 +405,8 @@
         },
         "receiveToast": {
           "success": "Teile als ausgegeben gebucht.",
-          "failed": "Teile konnten nicht ausgegeben werden."
+          "failed": "Teile konnten nicht ausgegeben werden.",
+          "notFound": "Keine Reservierung für dieses Teil. Bitte Teilelager fragen."
         },
         "status": {
           "REQUESTED": "Angefordert",

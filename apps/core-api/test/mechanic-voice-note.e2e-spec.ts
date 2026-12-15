@@ -18,6 +18,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   runWithTenantContext,
+  resolveTestMainSiteId,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -30,7 +31,7 @@ import { teardownTestApp } from './test-lifecycle.js';
  * Covers ADR-0014 §5.3 acceptance criteria:
  *   - Happy path: valid audio → 201 with translated draft
  *   - Wrong tenant: mechanic not found in caller's tenant → 404
- *   - Unassigned task: task not assigned to mechanic → 403
+ *   - Unassigned task: task not assigned to mechanic → 404 (AUT-2705)
  *   - Invalid MIME type → 422
  *   - File too large → 422
  *   - Empty/silent audio → 422
@@ -125,6 +126,15 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
           userId: user.id,
           role: 'TECH',
         });
+        // AUT-2705: a mechanic only works on sites with an active membership.
+        await basePrisma.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: user.id,
+            site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+            is_active: true,
+          },
+        });
 
         authToken = authService.createTestToken({
           sub: firebaseUid,
@@ -172,6 +182,7 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
         const order = await basePrisma.workshopOrder.create({
           data: {
             tenant_id: tenantId,
+            site_id: await resolveTestMainSiteId(basePrisma, tenantId),
             order_number: `WO-VOICE-${Date.now()}`,
             customer_id: customer.id,
             vehicle_id: vehicle.id,
@@ -197,6 +208,7 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
         const otherOrder = await basePrisma.workshopOrder.create({
           data: {
             tenant_id: tenantId,
+            site_id: await resolveTestMainSiteId(basePrisma, tenantId),
             order_number: `WO-VOICE-OTHER-${Date.now()}`,
             customer_id: customer.id,
             vehicle_id: vehicle.id,
@@ -372,7 +384,7 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
 
   // ─── Unassigned task ──────────────────────────────────────────────────────
 
-  it('returns 403 when the task is not assigned to the authenticated mechanic', async () => {
+  it('returns 404 when the task is not assigned to the authenticated mechanic', async () => {
     await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${unassignedTaskId}/voice-notes`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -380,7 +392,7 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
         filename: 'note.webm',
         contentType: 'audio/webm',
       })
-      .expect(403);
+      .expect(404);
   });
 
   // ─── Unsupported MIME type ────────────────────────────────────────────────
@@ -673,6 +685,15 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
           userId: limitUser.id,
           role: 'TECH',
         });
+        // AUT-2705: a mechanic only works on sites with an active membership.
+        await basePrisma.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: limitUser.id,
+            site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+            is_active: true,
+          },
+        });
 
         limitToken = app.get(AuthService).createTestToken({
           sub: limitFirebaseUid,
@@ -695,6 +716,7 @@ describe('Mechanic Voice Note Upload (e2e)', () => {
         const rlOrder = await basePrisma.workshopOrder.create({
           data: {
             tenant_id: tenantId,
+            site_id: await resolveTestMainSiteId(basePrisma, tenantId),
             order_number: `WO-RL-${Date.now()}`,
             customer_id: customerId,
             vehicle_id: vehicleId,
