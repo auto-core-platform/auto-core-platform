@@ -20,7 +20,7 @@ function collectProblems(page: Page): string[] {
   return problems
 }
 
-async function openDialog(page: Page, rates: number[], posted: unknown[] = [], beforeOpen?: () => Promise<void>) {
+async function openDialog(page: Page, rates: number[], posted: unknown[] = [], beforeOpen?: () => Promise<void>, openDialogButton = true) {
   const groups = [createMockRevenueGroup({ id: 1, name: 'Tippfehler', tax_rate: 205, is_default: false }), createMockRevenueGroup({ id: 2, name: 'Teile', tax_rate: 20, is_default: true }), createMockRevenueGroup({ id: 4, name: 'Halb', tax_rate: 20.5, is_default: false }), createMockRevenueGroup({ id: 5, name: 'Null', tax_rate: 0, is_default: false })]
   for (const path of ['/api/me/sites', '/api/saved-views', '/api/legal-entities']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
@@ -37,7 +37,7 @@ async function openDialog(page: Page, rates: number[], posted: unknown[] = [], b
   })
   await new AutoCorePage(page, '').navigate('/settings/revenue-groups')
   await beforeOpen?.()
-  await page.getByRole('button', { name: dlg.trigger, exact: true }).click()
+  if (openDialogButton) await page.getByRole('button', { name: dlg.trigger, exact: true }).click()
 }
 
 for (const width of [375, 1280] as const) {
@@ -73,7 +73,7 @@ for (const width of [375, 1280] as const) {
     test('EN UI: list shows rates as "20.5%" and keeps the invalid-rate marker', async ({ page }, testInfo) => {
       await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
       const problems = collectProblems(page)
-      await openDialog(page, [0, 10, 13, 20])
+      await openDialog(page, [0, 10, 13, 20], [], undefined, false)
       await expect(page.getByText(enSettings.revenueGroups.table.invalidRate)).toBeVisible()
       await expect(page.getByText('205%')).toBeVisible()
       await expect(page.getByText('20.5%')).toBeVisible()
