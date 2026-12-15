@@ -264,7 +264,7 @@
       "operationId": "customer.create",
       "owningHook": "useCreateCustomer",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Customer creation assigns the server identity and runs duplicate and field validation; no deduplication contract exists, so the list shows a pending row until the server answers."
+      "serverConfirmedReason": "Customer creation assigns the server identity and runs duplicate and field validation; no deduplication contract exists, so the dialog waits for the server answer and stays open with all input on a refusal."
     },
     {
       "operationId": "customer.update",

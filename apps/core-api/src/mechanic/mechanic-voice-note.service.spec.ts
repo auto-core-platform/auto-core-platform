@@ -20,6 +20,7 @@ import {
   mockPrisma,
   mockTenantContext,
   mockVoiceTranslationService,
+  mockSiteAccess,
 } from './mechanic.spec.support.js';
 
 class FakeClock implements Clock {
@@ -42,6 +43,7 @@ function createVoiceNoteService(
     mockTenantContext,
     mockVoiceTranslationService,
     store,
+    mockSiteAccess,
   );
 }
 
@@ -100,7 +102,11 @@ describe('MechanicVoiceNoteService', () => {
       mechanic_id: MECHANIC_ID,
       bay_id: null,
       workshop_order_id: ORDER_ID,
-      workshop_order: { mechanic_id: MECHANIC_ID, bay_id: null },
+      workshop_order: {
+        site_id: 'site-1',
+        mechanic_id: MECHANIC_ID,
+        bay_id: null,
+      },
       ...overrides,
     });
 
@@ -156,17 +162,21 @@ describe('MechanicVoiceNoteService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws ForbiddenException when task is not assigned to the mechanic', async () => {
+    it('throws NotFoundException (404) when task is not assigned to the mechanic', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
         makeTask({
           mechanic_id: 'other-mechanic',
-          workshop_order: { mechanic_id: 'other-mechanic', bay_id: null },
+          workshop_order: {
+            site_id: 'site-1',
+            mechanic_id: 'other-mechanic',
+            bay_id: null,
+          },
         }),
       );
 
       await expect(
         service.uploadVoiceNote(MECHANIC_ID, TASK_ID, makeFile()),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('throws UnprocessableEntityException for an empty buffer', async () => {

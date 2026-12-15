@@ -1,9 +1,9 @@
 import {
-  ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 
 export const TASK_ALREADY_COMPLETED = 'TASK_ALREADY_COMPLETED';
 
@@ -14,49 +14,55 @@ export type MechanicAssignedTask = {
   workshop_order: {
     mechanic_id: string | null;
     bay_id: string | null;
+    site_id: string | null;
   };
 };
 
-/**
- * Checks whether a task is reachable by the given mechanic per
- * ADR-0014 §2.2 assignment-inheritance rules. Throws ForbiddenException
- * when the task is not accessible.
- */
-export function assertTaskAssignedToMechanic(
-  task: MechanicAssignedTask,
-  mechanicId: string,
-): void {
-  // Rule 1: task directly assigned to this mechanic
-  if (task.mechanic_id === mechanicId) {
-    return;
-  }
-
-  // Rule 2/3: no task-level mechanic override — fall back to order assignment
-  if (
-    task.mechanic_id === null &&
-    task.workshop_order.mechanic_id === mechanicId
-  ) {
-    return;
-  }
-
-  throw new ForbiddenException(
-    `Task ${task.id} is not assigned to mechanic ${mechanicId}.`,
-  );
+/** Prisma filter for the central site boundary: orders at a site where the mechanic holds an active membership. */
+export function mechanicSiteWhere(memberSiteIds: readonly string[]): {
+  site_id: { in: string[] };
+} {
+  return { site_id: { in: [...memberSiteIds] } };
 }
 
 /**
- * Asserts that a loaded task exists and is assigned to the given mechanic.
- * Throws NotFoundException if null or ForbiddenException if not assigned.
+ * The one guard of the mechanic endpoints (AUT-2705). A task is reachable only when its order's site is one of the
+ * mechanic's member sites (ADR-0022) AND it is assigned to the mechanic per ADR-0014 §2.2. Everything else is a 404,
+ * the same as an unknown id, so the answer is no existence oracle.
  */
 export function assertTaskAccessible<T extends MechanicAssignedTask>(
   task: T | null,
   taskId: string,
   mechanicId: string,
-): asserts task is T {
-  if (!task) {
+  memberSiteIds: readonly string[],
+): asserts task is T & { workshop_order: { site_id: string } } {
+  assertTaskAtMemberSite(task, taskId, memberSiteIds);
+  const assigned =
+    task.mechanic_id === mechanicId ||
+    (task.mechanic_id === null &&
+      task.workshop_order.mechanic_id === mechanicId);
+  if (!assigned) {
     throw new NotFoundException(`Task ${taskId} not found.`);
   }
-  assertTaskAssignedToMechanic(task, mechanicId);
+}
+
+/**
+ * The site half of the guard, for callers that are not assigned mechanics (back-office use of a mechanic-facing tool):
+ * the order's site must be a member site, otherwise 404.
+ */
+export function assertTaskAtMemberSite<
+  T extends { workshop_order: { site_id: string | null } },
+>(
+  task: T | null,
+  taskId: string,
+  memberSiteIds: readonly string[],
+): asserts task is T & { workshop_order: { site_id: string } } {
+  const siteId = task?.workshop_order.site_id;
+  if (!task || !siteId || !memberSiteIds.includes(siteId)) {
+    throw new NotFoundException(`Task ${taskId} not found.`);
+  }
+  // Realtime events of the writes that follow go to this site's room only (AUT-2705).
+  DashboardRealtimeSiteStorage.enter(siteId);
 }
 
 /**
@@ -77,7 +83,12 @@ export function assertTaskNotDone(status: WorkshopTaskStatus): void {
  */
 export function assertTaskAccessibleAndNotDone<
   T extends MechanicAssignedTask & { status: WorkshopTaskStatus },
->(task: T | null, taskId: string, mechanicId: string): asserts task is T {
-  assertTaskAccessible(task, taskId, mechanicId);
+>(
+  task: T | null,
+  taskId: string,
+  mechanicId: string,
+  memberSiteIds: readonly string[],
+): asserts task is T & { workshop_order: { site_id: string } } {
+  assertTaskAccessible(task, taskId, mechanicId, memberSiteIds);
   assertTaskNotDone(task.status);
 }

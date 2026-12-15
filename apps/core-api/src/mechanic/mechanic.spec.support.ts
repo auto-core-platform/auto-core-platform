@@ -4,6 +4,15 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { MechanicMediaStorage } from './mechanic-media.storage.js';
 
+import type { MechanicSiteAccessService } from './mechanic-site-access.service.js';
+
+export const MEMBER_SITE_ID = 'site-1';
+
+/** Plain object (not jest.fn), so `jest.resetAllMocks()` cannot wipe it. */
+export const mockSiteAccess = {
+  memberSiteIds: () => Promise.resolve([MEMBER_SITE_ID]),
+} as unknown as MechanicSiteAccessService;
+
 export const TENANT_ID = 'tenant-1';
 export const MECHANIC_ID = 'mechanic-employee-1';
 export const TASK_ID = 'task-1';
