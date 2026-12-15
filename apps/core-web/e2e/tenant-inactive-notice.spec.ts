@@ -34,6 +34,7 @@ for (const viewport of [
     await expect(page.getByText(deCommon.tenantInactive.message)).toBeVisible();
     const signOut = page.getByRole("button", { name: deCommon.tenantInactive.signOut });
     await expect(signOut).toBeVisible();
+    await expect(page.getByRole("link", { name: deCommon.tenantInactive.platformTenants })).toHaveCount(0);
     expect((await signOut.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await expect(page).toHaveURL(/\/customers/);
     await testInfo.attach(`tenant-inactive-notice-de-${viewport.name}`, {
@@ -45,3 +46,27 @@ for (const viewport of [
     expect(failedRequests).toEqual([]);
   });
 }
+
+test("super admin of inactive tenant gets a link to the tenant management (375)", { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("e2e-no-membership", "tenant-inactive");
+    window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN");
+  });
+  for (const path of ["/api/auth/scope-context", "/api/me/sites", "/api/saved-views"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: path === "/api/auth/scope-context" ? "{}" : "[]" }),
+    );
+  }
+  await page.goto("/dashboard");
+
+  const link = page.getByRole("link", { name: deCommon.tenantInactive.platformTenants });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await testInfo.attach("tenant-inactive-notice-super-admin-link-de-375", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+  await link.click();
+  await expect(page).toHaveURL(/\/platform\/tenants$/);
+});
