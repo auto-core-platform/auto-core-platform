@@ -10,7 +10,7 @@ type ExtraDetailFields = {
     emission_class?: string | null
 }
 
-/** True when a vehicle (or a refused create draft) already carries a value in the fields hidden under "Weitere Angaben". */
+/** True when a vehicle already carries a value in the fields hidden under "Weitere Angaben". */
 export function hasVehicleExtraDetails(vehicle?: ExtraDetailFields): boolean {
     if (!vehicle) return false
     return [
