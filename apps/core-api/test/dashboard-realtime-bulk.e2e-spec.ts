@@ -8,6 +8,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
+  resolveTestMainSiteId,
   runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -95,5 +96,85 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect(updatedIds()).toEqual(expected);
+  });
+
+  async function bulkUpdateWorkshopRow(
+    type: 'WORKSHOP_ORDER' | 'WORKSHOP_TASK',
+    kind: 'order' | 'task',
+  ) {
+    const customer = await createCustomer('Workshop');
+    const vehicle = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Audi',
+          model: 'A4',
+          year: 2020,
+          vin: `VIN-RT-${kind}-${Date.now()}`,
+          customer_id: customer.id,
+        },
+      }),
+    );
+    const siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
+    const order = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          order_number: `WO-RT-${kind}-${Date.now()}`,
+          customer_id: customer.id,
+          vehicle_id: vehicle.id,
+          site_id: siteId,
+          odometer: 1,
+          fuel_level: 1,
+          status: 'INTAKE',
+        },
+      }),
+    );
+    const task = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.workshopTask.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: order.id,
+          title: 'Realtime task',
+          status: 'NOT_STARTED',
+        },
+      }),
+    );
+    const expectedId = kind === 'order' ? order.id : task.id;
+    received.length = 0;
+
+    await runWithTenantContext(tenant.tenantId, () =>
+      prisma.$transaction(async (tx) => {
+        if (kind === 'order') {
+          await tx.workshopOrder.updateMany({
+            where: { id: order.id },
+            data: { odometer: 2 },
+          });
+        } else {
+          await tx.workshopTask.updateMany({
+            where: { id: task.id },
+            data: { title: 'Realtime task renamed' },
+          });
+        }
+      }),
+    );
+
+    const deadline = Date.now() + 10_000;
+    const ids = () =>
+      received
+        .filter((item) => item.type === type && item.action === 'UPDATED')
+        .map((item) => item.entityId);
+    while (ids().length === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(ids()).toEqual([expectedId]);
+  }
+
+  it('WHEN a workshop order is changed by a bulk update THEN the WORKSHOP_ORDER event carries the order id', async () => {
+    await bulkUpdateWorkshopRow('WORKSHOP_ORDER', 'order');
+  });
+
+  it('WHEN a workshop task is changed by a bulk update THEN the WORKSHOP_TASK event carries the task id', async () => {
+    await bulkUpdateWorkshopRow('WORKSHOP_TASK', 'task');
   });
 });

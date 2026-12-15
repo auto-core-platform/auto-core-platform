@@ -280,6 +280,12 @@ async function resolveSingleWrite(
   return siteId ? { siteId } : undefined;
 }
 
+/** Their services emit the slim event (listPath, site) for bulk writes themselves; an extension event would duplicate it. */
+const EXPLICIT_BULK_EMIT_TYPES: ReadonlySet<DashboardEntityType> = new Set([
+  'SAVED_VIEW',
+  'TYRE_SET',
+]);
+
 type PreWrite = { preRead?: PreReadResult; preSiteId?: string };
 
 /** Reads what the write will destroy or change: bulk ids and sites, or the site behind a relation before a delete. */
@@ -294,6 +300,9 @@ async function preReadForWrite(
     return {};
   }
   if (operation === 'updateMany' || operation === 'deleteMany') {
+    if (EXPLICIT_BULK_EMIT_TYPES.has(type)) {
+      return {};
+    }
     return { preRead: await preReadTargets(ctx, model, type, args.where) };
   }
   if (operation === 'delete' && needsSiteLookup(type)) {

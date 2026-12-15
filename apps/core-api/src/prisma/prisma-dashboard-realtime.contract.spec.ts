@@ -53,7 +53,11 @@ function delegateWith(rows: unknown[]) {
 }
 
 describe('entity_updated contract (AUT-2508)', () => {
-  describe.each(Object.entries(MODEL_BY_TYPE))('%s', (type, model) => {
+  describe.each(
+    Object.entries(MODEL_BY_TYPE).filter(
+      ([type]) => type !== 'SAVED_VIEW' && type !== 'TYRE_SET',
+    ),
+  )('%s', (type, model) => {
     it.each(BULK_OPS)(
       '%s emits one event per matched row with entityId',
       async (operation, action) => {
@@ -87,7 +91,8 @@ describe('entity_updated contract (AUT-2508)', () => {
 
   describe.each(
     Object.entries(MODEL_BY_TYPE).filter(
-      ([type]) => REALTIME_SITE_PATHS[type as DashboardEntityType],
+      ([type]) =>
+        REALTIME_SITE_PATHS[type as DashboardEntityType] && type !== 'TYRE_SET',
     ),
   )('%s site routing', (type, model) => {
     it('emits siteId on bulk events', async () => {
@@ -123,7 +128,7 @@ describe('entity_updated contract (AUT-2508)', () => {
     const order: string[] = [];
     const findMany = jest.fn().mockImplementation(() => {
       order.push('read');
-      return Promise.resolve([{ id: 'ts-1', site_id: 'site-a' }]);
+      return Promise.resolve([{ id: 'pay-1', site_id: 'site-a' }]);
     });
     const query = jest.fn().mockImplementation(() => {
       order.push('write');
@@ -132,21 +137,21 @@ describe('entity_updated contract (AUT-2508)', () => {
 
     await runWithTenant(() =>
       handlers.deleteMany.call(
-        { tyreSet: { findMany } },
-        { model: 'TyreSet', args: { where: { id: 'ts-1' } }, query },
+        { payment: { findMany } },
+        { model: 'Payment', args: { where: { id: 'pay-1' } }, query },
       ),
     );
 
     expect(order).toEqual(['read', 'write']);
     expect(findMany).toHaveBeenCalledWith({
-      where: { id: 'ts-1' },
+      where: { id: 'pay-1' },
       select: { id: true, site_id: true },
       take: BULK_EVENT_CAP + 1,
     });
     expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
-      type: 'TYRE_SET',
+      type: 'PAYMENT',
       action: 'DELETED',
-      entityId: 'ts-1',
+      entityId: 'pay-1',
       siteId: 'site-a',
     });
   });
@@ -199,7 +204,7 @@ describe('entity_updated contract (AUT-2508)', () => {
   it('bounds the read and collapses a bulk write above the cap into one summary event per site', async () => {
     const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
     const rows = Array.from({ length: BULK_EVENT_CAP + 1 }, (_, index) => ({
-      id: `ts-${index}`,
+      id: `pay-${index}`,
       site_id: 'site-a',
     }));
     const delegate = {
@@ -211,9 +216,9 @@ describe('entity_updated contract (AUT-2508)', () => {
 
     await runWithTenant(() =>
       handlers.updateMany.call(
-        { tyreSet: delegate },
+        { payment: delegate },
         {
-          model: 'TyreSet',
+          model: 'Payment',
           args: { where: {} },
           query: jest.fn().mockResolvedValue({ count: 500 }),
         },
@@ -226,11 +231,11 @@ describe('entity_updated contract (AUT-2508)', () => {
     expect(emitEntityUpdated.mock.calls).toEqual([
       [
         TENANT_ID,
-        { type: 'TYRE_SET', action: 'UPDATED', bulk: true, siteId: 'site-a' },
+        { type: 'PAYMENT', action: 'UPDATED', bulk: true, siteId: 'site-a' },
       ],
       [
         TENANT_ID,
-        { type: 'TYRE_SET', action: 'UPDATED', bulk: true, siteId: 'site-b' },
+        { type: 'PAYMENT', action: 'UPDATED', bulk: true, siteId: 'site-b' },
       ],
     ]);
   });
@@ -311,6 +316,29 @@ describe('entity_updated contract (AUT-2508)', () => {
     expect(customer.findMany).not.toHaveBeenCalled();
     expect(customer.findFirst).not.toHaveBeenCalled();
   });
+
+  it.each(['SavedView', 'TyreSet'])(
+    '%s bulk writes emit nothing and read nothing: the service emits the single slim event (no duplicate)',
+    async (model) => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const delegate = delegateWith([{ id: 'row-1' }]);
+      const key = model.charAt(0).toLowerCase() + model.slice(1);
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(
+          { [key]: delegate },
+          {
+            model,
+            args: { where: {} },
+            query: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+        ),
+      );
+
+      expect(delegate.findMany).not.toHaveBeenCalled();
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    },
+  );
 
   it('never emits an id-less event for a single write result', () => {
     const emitEntityUpdated = jest.fn();
