@@ -5265,6 +5265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/parts-receive-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm receipt of all staged parts of the task (books them out of the job tote) */
+        post: operations["MechanicController_receiveAllParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/cancel": {
         parameters: {
             query?: never;
@@ -32679,6 +32696,27 @@ export interface operations {
             header?: never;
             path: {
                 lineItemId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_receiveAllParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 taskId: string;
             };
             cookie?: never;

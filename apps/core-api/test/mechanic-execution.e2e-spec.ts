@@ -1009,6 +1009,32 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(ledger).toBe(0);
   });
 
+  it('POST /tasks/:taskId/parts-receive-all (AUT-2308) books all staged lines of the task; non-TECH token gets 403 and consumes nothing', async () => {
+    const { task } = await seedStagedPartLine(1);
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const path = `/api/mechanic/tasks/${task.id}/parts-receive-all`;
+
+    await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${task.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200)
+      .expect((r) => expect(r.body.blockedByParts).toBe(true));
+
+    const res = await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(res.body.blockedByParts).toBe(false);
+    await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(422);
+  });
+
   it('POST /tasks/:taskId/parts rejects missing required fields with 400', async () => {
     await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)

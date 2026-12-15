@@ -17285,6 +17285,37 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/parts-receive-all": {
+      "post": {
+        "operationId": "MechanicController_receiveAllParts",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm receipt of all staged parts of the task (books them out of the job tote)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/cancel": {
       "post": {
         "operationId": "MechanicController_cancelPartRequest",

@@ -16,6 +16,7 @@ function makeState(overrides: Partial<TaskHeaderActionState> = {}): TaskHeaderAc
     pausePending: false,
     completePending: false,
     completeBlocked: false,
+    completeBlockedStaged: false,
     ...overrides,
   }
 }
@@ -82,15 +83,19 @@ describe('TaskHeaderActions', () => {
     expect(screen.getByRole('button', { name: header.complete })).toBeDisabled()
   })
 
-  it('disables Complete with a reason while open parts block it', () => {
+  it.each([
+    ['parts desk still has to act', false, header.completeBlocked],
+    ['staged: mechanic taps "Parts received"', true, header.completeBlockedStaged],
+  ])('disables Complete with a reason while open parts block it: %s', (_name, completeBlockedStaged, reason) => {
     const handlers = makeHandlers()
-    render(<TaskHeaderActions state={makeState({ completeBlocked: true })} handlers={handlers} />)
+    render(<TaskHeaderActions state={makeState({ completeBlocked: true, completeBlockedStaged })} handlers={handlers} />)
 
     const complete = screen.getByRole('button', { name: header.complete })
     expect(complete).toBeDisabled()
     expect(complete).not.toHaveAttribute('title')
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(header.completeBlocked)
-    expect(complete).toHaveAccessibleDescription(header.completeBlocked)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+    expect(complete).toHaveAccessibleDescription(reason)
+    expect(reason.includes('Teile erhalten')).toBe(completeBlockedStaged)
     fireEvent.click(complete)
     expect(handlers.onComplete).not.toHaveBeenCalled()
   })

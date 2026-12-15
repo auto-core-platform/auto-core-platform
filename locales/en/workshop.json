@@ -375,7 +375,8 @@
         "resume": "Resume",
         "pause": "Pause",
         "complete": "Complete",
-        "completeBlocked": "Parts must be issued first"
+        "completeBlocked": "Parts must be issued first",
+        "completeBlockedStaged": "Tap “Parts received” first"
       },
       "vehicle": {
         "title": "Vehicle",
@@ -398,6 +399,10 @@
         "tote": "Tote {{code}}",
         "receive": "Parts received",
         "receiveAria": "Parts received: {{description}}",
+        "receiveAll": "Receive all parts ({{count}})",
+        "receiveAllToast": {
+          "success": "All parts booked as issued."
+        },
         "receiveToast": {
           "success": "Parts booked as issued.",
           "failed": "Could not issue the parts."

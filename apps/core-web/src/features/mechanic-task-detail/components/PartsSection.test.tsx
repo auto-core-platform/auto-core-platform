@@ -63,6 +63,36 @@ describe('PartsSection status', () => {
     expect(onReceivePart).toHaveBeenCalledWith('l3')
   })
 
+  describe('receive all (AUT-2308)', () => {
+    const staged = (ids: string[]) =>
+      ids.map((id) => ({ id, type: 'PART', description: `Part ${id}`, qty: 1, partExecutionStatus: 'STAGED', blocksCompletion: true })) as React.ComponentProps<typeof PartsSection>['partItems']
+    const renderStaged = (ids: string[], onReceiveAll = vi.fn(), receivingAll = false) =>
+      render(
+        <PartsSection partItems={staged(ids)} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onReceiveAll={onReceiveAll} receivingAll={receivingAll} onCancelRequest={vi.fn()} cancelingLineId={null} />,
+      )
+
+    it('two or more staged lines: one 44px button books all in one tap', () => {
+      const onReceiveAll = vi.fn()
+      renderStaged(['a', 'b', 'c'], onReceiveAll)
+      const button = screen.getByRole('button', { name: /^Receive all parts/ })
+      expect(button).toHaveTextContent('Receive all parts (3)')
+      expect(button.className).toContain('min-h-11')
+      fireEvent.click(button)
+      expect(onReceiveAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('a single staged line keeps only the per-line button', () => {
+      renderStaged(['a'])
+      expect(screen.queryByRole('button', { name: /^Receive all parts/ })).not.toBeInTheDocument()
+    })
+
+    it('is disabled while the request runs', () => {
+      renderStaged(['a', 'b'], vi.fn(), true)
+      expect(screen.getByRole('button', { name: /^Receive all parts/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Parts received: Part a' })).toBeDisabled()
+    })
+  })
+
   it('pending line keeps "Open" and offers no receive button; issued line shows Issued', () => {
     const mixed = [
       { id: 'l1', type: 'PART', description: 'Oil filter', qty: 1, partExecutionStatus: 'PENDING_PICK', blocksCompletion: true },

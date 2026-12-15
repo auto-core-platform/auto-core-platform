@@ -17,6 +17,8 @@ type PartsSectionProps = {
   onRequestPart: () => void;
   onReceivePart: (lineItemId: string) => void;
   receivingLineId: string | null;
+  onReceiveAll?: () => void;
+  receivingAll?: boolean;
   onCancelRequest: (lineItemId: string) => void;
   cancelingLineId: string | null;
 };
@@ -44,7 +46,10 @@ function PartLineName({
   return (
     <div className="flex min-w-0 flex-col">
       <span className="text-sm font-medium">{description}</span>
-      <RequestedTextNote requestedText={requestedText} description={description} />
+      <RequestedTextNote
+        requestedText={requestedText}
+        description={description}
+      />
       {toteCode ? (
         <span className="text-sm font-medium text-success">
           {t("mechanic.taskDetail.parts.tote", { code: toteCode })}
@@ -145,6 +150,39 @@ function PartLineStatus({
   );
 }
 
+/** AUT-2308: one tap books every staged line; only offered when more than one line is staged. */
+function ReceiveAllButton({
+  partItems,
+  isDone,
+  onReceiveAll,
+  disabled,
+}: {
+  partItems: PartLine[];
+  isDone: boolean;
+  onReceiveAll?: () => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation("workshop");
+  const count = partItems.filter(
+    (lineItem) =>
+      lineItem.blocksCompletion && lineItem.partExecutionStatus === "STAGED",
+  ).length;
+  if (!onReceiveAll || isDone || count < 2) {
+    return null;
+  }
+  return (
+    <div className="pb-3">
+      <Button
+        className="min-h-11 w-full sm:w-auto"
+        disabled={disabled}
+        onClick={onReceiveAll}
+      >
+        {t("mechanic.taskDetail.parts.receiveAll", { count })}
+      </Button>
+    </div>
+  );
+}
+
 function PartLineRow({
   lineItem,
   stagingToteCode,
@@ -167,6 +205,51 @@ function PartLineRow({
   );
 }
 
+function PartsList({
+  partItems,
+  stagingToteCode,
+  isDone,
+  onReceivePart,
+  receivingLineId,
+  onReceiveAll,
+  receivingAll,
+  onCancelRequest,
+  cancelingLineId,
+}: Omit<PartsSectionProps, "blockedByParts" | "onRequestPart">) {
+  const { t } = useTranslation("workshop");
+  if (partItems.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("mechanic.taskDetail.parts.empty")}
+      </p>
+    );
+  }
+  return (
+    <>
+      <ReceiveAllButton
+        partItems={partItems}
+        isDone={isDone}
+        onReceiveAll={onReceiveAll}
+        disabled={receivingAll || receivingLineId !== null}
+      />
+      <ul className="divide-y divide-border">
+        {partItems.map((lineItem) => (
+          <PartLineRow
+            key={lineItem.id}
+            lineItem={lineItem}
+            stagingToteCode={stagingToteCode}
+            isDone={isDone}
+            onReceivePart={onReceivePart}
+            receivingLineId={receivingAll ? "all" : receivingLineId}
+            onCancelRequest={onCancelRequest}
+            cancelingLineId={cancelingLineId}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function PartsSection({
   partItems,
   stagingToteCode,
@@ -175,6 +258,8 @@ export function PartsSection({
   onRequestPart,
   onReceivePart,
   receivingLineId,
+  onReceiveAll,
+  receivingAll,
   onCancelRequest,
   cancelingLineId,
 }: PartsSectionProps) {
@@ -216,26 +301,17 @@ export function PartsSection({
         </div>
       </CardHeader>
       <CardContent>
-        {partItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("mechanic.taskDetail.parts.empty")}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {partItems.map((lineItem) => (
-              <PartLineRow
-                key={lineItem.id}
-                lineItem={lineItem}
-                stagingToteCode={stagingToteCode}
-                isDone={isDone}
-                onReceivePart={onReceivePart}
-                receivingLineId={receivingLineId}
-                onCancelRequest={onCancelRequest}
-                cancelingLineId={cancelingLineId}
-              />
-            ))}
-          </ul>
-        )}
+        <PartsList
+          partItems={partItems}
+          stagingToteCode={stagingToteCode}
+          isDone={isDone}
+          onReceivePart={onReceivePart}
+          receivingLineId={receivingLineId}
+          onReceiveAll={onReceiveAll}
+          receivingAll={receivingAll}
+          onCancelRequest={onCancelRequest}
+          cancelingLineId={cancelingLineId}
+        />
       </CardContent>
     </Card>
   );
