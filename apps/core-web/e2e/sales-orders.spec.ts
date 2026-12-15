@@ -397,7 +397,8 @@ test.describe('Sales order editor save (AUT-1202)', () => {
     )
 
     await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders')
-    await page.goto('/sales-orders/new')
+    await page.getByRole('link', { name: deSales.orders.list.newOrder }).click()
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
     await expect(page.locator('input[type="number"]')).toHaveCount(3)
