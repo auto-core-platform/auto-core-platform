@@ -26,8 +26,8 @@ export type NewPartLine = {
 
 /**
  * Reserves free stock at the active site for each catalog part line that was just created and waits for picking,
- * so the line carries an OPEN ON_HAND reservation from the start. All or nothing per line: a line without enough
- * stock stays unreserved (a Fehlmenge) and the pick-time reservation remains the fallback.
+ * so the line carries an OPEN ON_HAND reservation from the start. Partial per line: only the free stock is
+ * reserved, the rest stays a Fehlmenge.
  */
 export async function reserveNewPartLines(
   tx: Prisma.TransactionClient,
@@ -157,7 +157,8 @@ async function shrinkOpenReservation(
 
 /**
  * Keeps the ON_HAND reservation of an existing part line in step with an edited quantity. A line without any
- * reservation is left to the pick-time fallback. Growing reserves the delta all or nothing; shrinking gives back the
+ * reservation that still waits for picking is reserved like a new line. Growing reserves the delta up to the free
+ * stock (partial); shrinking gives back the
  * newest open, not yet staged reservations first and never touches quantity that is already staged or consumed.
  */
 export async function syncLineReservationQuantity(
@@ -171,6 +172,7 @@ export async function syncLineReservationQuantity(
       id: string;
       catalog_item_id: string | null;
       quantity: Decimal;
+      part_execution_status?: WorkshopPartLineExecutionStatus | null;
     };
     newQuantity: Decimal;
   },
@@ -185,7 +187,10 @@ export async function syncLineReservationQuantity(
       reservation.kind === PartsReservationKind.ON_HAND &&
       ACTIVE_ON_HAND.includes(reservation.status),
   );
-  if (onHand.length === 0) {
+  if (
+    onHand.length === 0 &&
+    line.part_execution_status !== WorkshopPartLineExecutionStatus.PENDING_PICK
+  ) {
     return;
   }
   // Same basis as assertLineAllocationFits: consumed plus the active commitment of every kind (also requisitions).
