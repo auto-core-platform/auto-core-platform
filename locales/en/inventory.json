@@ -474,7 +474,6 @@
       "recountSelected_other": "Request recount for {{count}} lines",
       "recountSelectedNone": "Request recount",
       "recountSelectHint": "Select lines first",
-      "recountSelectedCount": "{{count}} selected",
       "recountBadge": "Recount requested",
       "implausibleBadge": "Conspicuous: please recount",
       "implausibleConfirm": "Entering the same quantity again confirms it.",

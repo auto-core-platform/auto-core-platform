@@ -474,7 +474,6 @@
       "recountSelected_other": "{{count}} Positionen nachzählen lassen",
       "recountSelectedNone": "Nachzählen lassen",
       "recountSelectHint": "Erst Positionen auswählen",
-      "recountSelectedCount": "{{count}} ausgewählt",
       "recountBadge": "Nachzählung angefordert",
       "implausibleBadge": "Auffällig: bitte nachzählen",
       "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
