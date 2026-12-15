@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -18,6 +19,12 @@ import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import type { Customer } from '@/api/types'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import {
+  getMissingCustomerFields,
+  isAddressField,
+  missingCustomerFieldLabels,
+  type MissingCustomerField,
+} from '@/lib/customer-identity-error'
 
 /** How the version reaches the customer: an emailed link, or printed and handed over at the counter. */
 export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON'
@@ -55,6 +62,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
   const updateCustomer = useUpdateCustomer()
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
   const [working, setWorking] = useState<EstimateSendChannel | null>(null)
 
   const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
@@ -67,6 +75,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
 
   const handleSend = async (channel: EstimateSendChannel) => {
     setError(null)
+    setMissingFields([])
     setWorking(channel)
     try {
       if (channel === 'EMAIL' && needsConfirmation && customer) {
@@ -74,7 +83,13 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
       }
       await onSend(version, channel)
     } catch (sendError: unknown) {
-      setError(describeSendError(sendError))
+      const missing = getMissingCustomerFields(sendError)
+      setMissingFields(missing)
+      setError(
+        missing.length > 0
+          ? t('issueConfirm.customerIncomplete', { fields: missingCustomerFieldLabels(missing, (key) => String(i18n.t(key))) })
+          : describeSendError(sendError),
+      )
     } finally {
       setWorking(null)
     }
@@ -118,6 +133,14 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         {error && (
           <Alert variant='destructive'>
             <AlertDescription>{error}</AlertDescription>
+            {missingFields.length > 0 && customer && (
+              <Link
+                to={`/customers/${encodeURIComponent(customer.id)}`}
+                className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
+              >
+                {missingFields.some(isAddressField) ? t('issueConfirm.addAddress') : t('issueConfirm.openCustomer')}
+              </Link>
+            )}
           </Alert>
         )}
       </div>
