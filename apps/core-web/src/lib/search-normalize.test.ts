@@ -34,6 +34,19 @@ describe('matchesSearchFields', () => {
     expect(matchesSearchFields(rows, 'Audi Bmw')).toBe(false)
   })
 
+  it('stems plural words but keeps numbers and IDs exact (AUT-2320)', () => {
+    expect(matchesSearchFields(['Bremsbeläge vorne'], 'Bremsen')).toBe(true)
+  })
+
+  it.each([
+    [['WO-2026-0042'], 'WO-2026-0043'],
+    [['W-7741UA'], 'W-7741UB'],
+    [['06641234567'], '06641234568'],
+    [['WBA12345678901234'], 'WBA12345678901235'],
+  ])('does not match neighbouring ids: %j vs "%s"', (rows, q) => {
+    expect(matchesSearchFields(rows, q)).toBe(false)
+  })
+
   it('returns true for a blank query and false for no match', () => {
     expect(matchesSearchFields(fields, '  ')).toBe(true)
     expect(matchesSearchFields(fields, 'W 9999 XX')).toBe(false)
