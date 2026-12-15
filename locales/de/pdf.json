@@ -43,6 +43,7 @@
     "htmlLang": "de",
     "title": "Rechnung",
     "creditTitle": "Rechnungskorrektur",
+    "creditAgainst": "zu Rechnung {{number}}",
     "legacyTitle": "Invoice",
     "recipientLabel": "Rechnungsempfänger",
     "orderedByLabel": "Auftraggeber",

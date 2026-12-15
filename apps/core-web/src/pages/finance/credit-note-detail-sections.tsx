@@ -16,6 +16,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreditNoteLineQuantityInput } from '@/components/finance/credit-note-line-quantity-input'
 import { DateField } from '@/components/ui/date-field'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -36,6 +37,7 @@ export function useCreditNoteTitleText(creditNote: CreditNoteResponseDto | undef
     creditNumber: creditNote.creditNumber,
     invoiceNumber: originalInvoice?.invoice_number ?? creditNote.originalInvoiceNumber,
     customerName: originalInvoice?.customer ? formatInvoiceCustomerName(originalInvoice) : creditNote.customerName,
+    status: creditNote.status,
   })
 }
 
@@ -275,7 +277,14 @@ export function CreditedLinesCard({
             <TableRow>
               <TableHead>{t('columns.description')}</TableHead>
               <TableHead className="text-right">{t('columns.qty')}</TableHead>
-              <TableHead className="text-right">{t('columns.remaining')}</TableHead>
+              <TableHead className="text-right">
+                <span className="inline-flex items-center justify-end gap-1">
+                  {t('columns.remaining')}
+                  <InfoHint label={t('creditNotes.detail.remainingHintLabel')} data-testid="credit-note-remaining-hint">
+                    {t('creditNotes.detail.remainingHint')}
+                  </InfoHint>
+                </span>
+              </TableHead>
               <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>
               <TableHead className="text-right">{t('columns.taxPercent')}</TableHead>
               <TableHead className="text-right">{t('creditNotes.detail.lineNet')}</TableHead>

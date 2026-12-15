@@ -521,6 +521,29 @@ describe('AuditService', () => {
       });
     });
 
+    it('keeps free text and names of personal-data models out of the row (AUT-2667)', async () => {
+      const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
+
+      await service.recordTenantMutation(
+        {
+          entityType: 'LeaveRequest',
+          entityId: 'lr-1',
+          action: AuditLogAction.UPDATE,
+          before: { id: 'lr-1', note: 'Chemotherapie' },
+          after: { id: 'lr-1', note: 'Operation' },
+          diff: { note: { before: 'Chemotherapie', after: 'Operation' } },
+        },
+        client as never,
+      );
+
+      const data = client.auditLog.create.mock.calls[0][0].data;
+      expect(data.after).toEqual({ id: 'lr-1', note: '[OMITTED]' });
+      expect(data.diff).toEqual({
+        note: { before: '[OMITTED]', after: '[OMITTED]' },
+      });
+      expect(JSON.stringify(data)).not.toMatch(/Chemo|Operation/);
+    });
+
     it('falls back to the request ID outside an agent action', async () => {
       const client = { auditLog: { create: jest.fn().mockResolvedValue({}) } };
 

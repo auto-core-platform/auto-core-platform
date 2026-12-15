@@ -126,6 +126,8 @@ export class SettlementService {
           method: true,
           amount: true,
           currency: true,
+          // Internal references only: never remitter name, IBAN or reference text (third-party payers, AUT-2633).
+          bank_transaction: { select: { booking_date: true, bank_ref: true } },
         },
       }),
     ]);
@@ -139,9 +141,12 @@ export class SettlementService {
     if (!bankPayments.length) return settlement;
     return {
       ...settlement,
-      bankPayments: bankPayments.map((allocation) => ({
+      bankPayments: bankPayments.map(({ bank_transaction, ...allocation }) => ({
         ...allocation,
         amount: allocation.amount.toFixed(2),
+        bookingDate:
+          bank_transaction?.booking_date.toISOString().slice(0, 10) ?? null,
+        reference: bank_transaction?.bank_ref ?? null,
       })),
     };
   }

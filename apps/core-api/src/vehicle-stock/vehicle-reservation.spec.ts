@@ -13,6 +13,7 @@ describe('mapReservationHistory (AUT-2669)', () => {
   it('names the actor from the id resolved at read time, not from the row', () => {
     const [line] = mapReservationHistory(
       [row],
+      new Map(),
       new Map([['u1', 'Anna Huber']]),
     );
     expect(line.actor_name).toBe('Anna Huber');

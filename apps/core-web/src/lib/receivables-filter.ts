@@ -16,6 +16,8 @@ export type ReceivablesTab = 'invoices' | 'customers'
 export type ReceivablesFilter = {
   bucket?: ReceivableBucket
   overdueOnly?: boolean
+  /** Only invoices with customer credit (Guthaben). */
+  creditOnly?: boolean
   minOutstanding?: string
   dueFrom?: string
   dueTo?: string
@@ -38,6 +40,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   return {
     bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
     overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
+    creditOnly: params.get('creditOnly') === 'true' ? true : undefined,
     minOutstanding: minOutstanding && AMOUNT.test(minOutstanding) ? minOutstanding : undefined,
     dueFrom: dueFrom && DAY.test(dueFrom) ? dueFrom : undefined,
     dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
@@ -46,7 +49,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -72,6 +75,7 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   const search = new URLSearchParams()
   if (filter.bucket) search.set('bucket', filter.bucket)
   if (filter.overdueOnly) search.set('overdueOnly', 'true')
+  if (filter.creditOnly) search.set('creditOnly', 'true')
   if (filter.minOutstanding) search.set('minOutstanding', filter.minOutstanding)
   if (filter.dueFrom) search.set('dueFrom', filter.dueFrom)
   if (filter.dueTo) search.set('dueTo', filter.dueTo)

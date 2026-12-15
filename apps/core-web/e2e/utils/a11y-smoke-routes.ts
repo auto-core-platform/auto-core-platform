@@ -599,6 +599,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         totalOutstanding: '700.00',
         totalOverdue: '700.00',
         invoiceCount: 1,
+        totalCustomerCredit: '0.00',
+        creditInvoiceCount: 0,
         nonEurInvoiceCount: 0,
         buckets: [{ bucket: 'DAYS_1_30', invoiceCount: 1, outstanding: '700.00' }],
       });
@@ -627,6 +629,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
             lastPaymentDate: null,
             paymentUnderReview: false,
             overpayment: false,
+            customerCredit: '0.00',
           },
         ],
         meta: { nextCursor: null, hasNextPage: false, limit: 50, totalCount: 1 },

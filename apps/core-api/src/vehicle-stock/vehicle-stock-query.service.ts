@@ -55,6 +55,7 @@ import {
   customerDisplayName,
   expiredReservationWhere,
   mapReservationHistory,
+  reservationHistoryCustomerIds,
   reservationAuditParams,
   reservationColumns,
   reservationEvent,
@@ -703,10 +704,28 @@ export class VehicleStockQueryService {
         diff: true,
       },
     });
+    const customerIds = reservationHistoryCustomerIds(reservationHistory);
+    const customers = customerIds.length
+      ? await this.prisma.customer.findMany({
+          where: { tenant_id: tenantId, id: { in: customerIds } },
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            company_name: true,
+          },
+        })
+      : [];
+    const customerNames = new Map<string, string>();
+    for (const customer of customers) {
+      const name = customerDisplayName(customer);
+      if (name) customerNames.set(customer.id, name);
+    }
     return {
       ...stripVehicleIdentityResolutionState(vehicle),
       reservation_history: mapReservationHistory(
         reservationHistory,
+        customerNames,
         await this.resolveActorLabels(tenantId, reservationHistory),
       ),
       sales: vehicle.sales.map((sale) => ({
@@ -753,13 +772,6 @@ export class VehicleStockQueryService {
         dto.reserved_for_customer_id,
       );
     }
-    const newCustomer = dto.reserved_for_customer_id
-      ? await this.prisma.customer.findFirst({
-          where: { id: dto.reserved_for_customer_id, tenant_id: tenantId },
-          select: { first_name: true, last_name: true, company_name: true },
-        })
-      : null;
-
     const { where, data } = buildPatchUpdateData(
       vehicleId,
       tenantId,
@@ -793,16 +805,14 @@ export class VehicleStockQueryService {
       actorUserId: string | undefined,
     ) => {
       if (!event) return;
-      const after = reservationSnapshot(
-        {
-          reserved_for_customer_id: dto.reserved_for_customer_id ?? null,
-          reserved_until: (data.reserved_until as Date | null) ?? null,
-          reservation_note: (data.reservation_note as string | null) ?? null,
-          reservation_deposit:
-            (data.reservation_deposit as number | null) ?? null,
-        },
-        customerDisplayName(newCustomer),
-      );
+      const newNote = (data.reservation_note as string | null) ?? null;
+      const after = reservationSnapshot({
+        reserved_for_customer_id: dto.reserved_for_customer_id ?? null,
+        reserved_until: (data.reserved_until as Date | null) ?? null,
+        reservation_note: newNote,
+        reservation_deposit:
+          (data.reservation_deposit as number | null) ?? null,
+      });
       await this.auditService.recordTenantMutation(
         reservationAuditParams(
           vehicleId,
@@ -810,6 +820,7 @@ export class VehicleStockQueryService {
           reservationSnapshot(vehicle),
           after,
           actorUserId,
+          newNote !== (vehicle.reservation_note ?? null),
         ),
         tx,
       );
