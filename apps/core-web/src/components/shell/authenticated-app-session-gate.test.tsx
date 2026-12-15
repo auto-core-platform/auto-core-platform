@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
 vi.mock('@/components/shell/AuthSessionRevokedRedirect', () => ({
@@ -18,6 +18,10 @@ import { resolveAuthenticatedSessionGate } from '@/components/shell/authenticate
 import { createHttpError } from '@/lib/error-utils'
 
 registerGermanUiForTests()
+
+afterEach(() => {
+  platformSessionMock.data = undefined
+})
 
 function renderGate(gate: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -90,7 +94,11 @@ describe('resolveAuthenticatedSessionGate', () => {
     expect(screen.getByRole('heading', { name: 'Demo-Zugang nicht verfügbar' })).toBeInTheDocument()
   })
 
-  it('shows the tenant-inactive notice for a TENANT_INACTIVE 401 instead of revoking the session', () => {
+  it.each([
+    { platformRole: undefined, expectLink: false },
+    { platformRole: 'SUPER_ADMIN', expectLink: true },
+  ])('shows the tenant-inactive notice for a TENANT_INACTIVE 401 (platformRole $platformRole)', async ({ platformRole, expectLink }) => {
+    platformSessionMock.data = platformRole ? { platformRole } : undefined
     const signOutUser = vi.fn()
     const gate = resolveAuthenticatedSessionGate(
       {
@@ -109,25 +117,12 @@ describe('resolveAuthenticatedSessionGate', () => {
     expect(screen.queryByTestId('session-revoked-redirect')).not.toBeInTheDocument()
     screen.getByRole('button', { name: 'Abmelden' }).click()
     expect(signOutUser).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('link', { name: 'Zur Mandantenverwaltung' })).not.toBeInTheDocument()
-  })
-
-  it('offers the tenant management link on the tenant-inactive notice for a super admin', async () => {
-    platformSessionMock.data = { platformRole: 'SUPER_ADMIN' }
-    const gate = resolveAuthenticatedSessionGate(
-      {
-        isError: true,
-        error: createHttpError('The tenant of this account is deactivated.', 401, {
-          code: 'TENANT_INACTIVE',
-        }),
-        data: undefined,
-      },
-      vi.fn(),
-    )
-    renderGate(gate)
-    const link = await screen.findByRole('link', { name: 'Zur Mandantenverwaltung' })
-    expect(link).toHaveAttribute('href', '/platform/tenants')
-    platformSessionMock.data = undefined
+    const link = screen.queryByRole('link', { name: 'Zur Mandantenverwaltung' })
+    if (expectLink) {
+      expect(link).toHaveAttribute('href', '/platform/tenants')
+    } else {
+      expect(link).not.toBeInTheDocument()
+    }
   })
 
   it('routes a plain 401 to session revocation instead of the demo rejection screen', () => {
