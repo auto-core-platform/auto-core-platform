@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -86,6 +86,19 @@ function watchForErrors(page: Page) {
   return problems
 }
 
+/** Attaches the page once the field error sits fully above the fixed phone navigation (it covers the page end at 375px). */
+async function attachFieldState(page: Page, testInfo: TestInfo, name: string, alertText: string | RegExp) {
+  const alert = page.getByRole('alert').filter({ hasText: alertText })
+  await expect(alert).toBeInViewport({ ratio: 1 })
+  const nav = page.locator('nav[data-phone-nav]')
+  if (await nav.isVisible()) {
+    const alertBox = await alert.boundingBox()
+    const navBox = await nav.boundingBox()
+    expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(navBox!.y)
+  }
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 async function submitGolf(page: Page, counter: { n: number }) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
@@ -162,7 +175,7 @@ for (const viewport of [
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       expect(patches.n).toBe(1)
       expect(problems).toEqual([])
-      await testInfo.attach(`vehicle-vin-taken-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await attachFieldState(page, testInfo, `vehicle-vin-taken-inline-de-${viewport.width}`, TAKEN_TEXT)
     })
 
     test('WHEN the VIN is changed inline to 123 THEN the field names the length, keeps the input and sends nothing', async ({ page }, testInfo) => {
@@ -180,7 +193,7 @@ for (const viewport of [
       await expect(input).toHaveValue('123')
       expect(patches.n).toBe(0)
       expect(problems).toEqual([])
-      await testInfo.attach(`vehicle-vin-short-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await attachFieldState(page, testInfo, `vehicle-vin-short-inline-de-${viewport.width}`, deVehicles.dialog.vinLength)
     })
 
     test('WHEN the inline VIN has 17 characters with I, O or Q THEN the field names the letters, not the length', async ({ page }, testInfo) => {
@@ -196,7 +209,7 @@ for (const viewport of [
       await expect(page.getByText(deVehicles.dialog.vinLength)).toHaveCount(0)
       await expect(input).toHaveValue('WVWZZZ1KZAWOIQ001')
       expect(patches.n).toBe(0)
-      await testInfo.attach(`vehicle-vin-ioq-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await attachFieldState(page, testInfo, `vehicle-vin-ioq-inline-de-${viewport.width}`, deVehicles.dialog.vinCharset)
     })
 
     test('WHEN the server refuses the inline VIN as invalid THEN one PATCH is sent, the field stays open with the text', async ({ page }, testInfo) => {
@@ -215,7 +228,7 @@ for (const viewport of [
       await expect(page.getByText(deErrors.codes.HTTP_400)).toHaveCount(0)
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       expect(patches.n).toBe(1)
-      await testInfo.attach(`vehicle-vin-invalid-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await attachFieldState(page, testInfo, `vehicle-vin-invalid-inline-de-${viewport.width}`, deErrors.codes.VEHICLE_VIN_INVALID)
     })
   })
 }

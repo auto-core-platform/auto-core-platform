@@ -307,7 +307,12 @@ interface InlineEditorBaseProps {
 }
 
 function InlineEditError({ errorId, message }: { errorId: string; message: React.ReactNode }) {
-  return <p id={errorId} className='mt-1 text-xs text-destructive' role='alert'>{message}</p>
+  const ref = React.useRef<HTMLParagraphElement>(null)
+  // A phone keeps the fixed bottom navigation over the page end: bring the new error above it.
+  React.useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [message])
+  return <p ref={ref} id={errorId} className='mt-1 scroll-mb-24 text-xs text-destructive' role='alert'>{message}</p>
 }
 
 type InlineTextInputProps = InlineEditorBaseProps & {
