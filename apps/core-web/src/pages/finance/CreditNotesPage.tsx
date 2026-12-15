@@ -44,6 +44,25 @@ function prefetchDetail(queryClient: QueryClient, access: ReturnType<typeof useA
   scheduleDetailPrefetch(queryClient, creditNoteDetailQueryOptions(id))
 }
 
+/** The number, or a dash with the draft title (wrapping) below it while the note has no number yet. */
+function CreditNoteNumberCell({
+  t,
+  creditNumber,
+  title,
+}: {
+  t: TFunction<'finance'>
+  creditNumber: string | null | undefined
+  title: string
+}) {
+  if (creditNumber) return <div className="font-medium">{creditNumber}</div>
+  return (
+    <div>
+      <div className="font-medium">{t('placeholders.missing', { ns: 'common' })}</div>
+      <div className="whitespace-normal break-words text-xs text-muted-foreground">{title}</div>
+    </div>
+  )
+}
+
 function useCreditNoteColumns(t: TFunction<'finance'>) {
   return useMemo<ColumnDef<CreditNoteResponseDto>[]>(
     () => [
@@ -54,13 +73,16 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
           <DataTableColumnHeader column={column} title={t('columns.creditNumber')} />
         ),
         cell: ({ row }) => (
-          <div className="font-medium">
-            {creditNoteDisplayTitle(t, {
+          <CreditNoteNumberCell
+            t={t}
+            creditNumber={row.original.creditNumber}
+            title={creditNoteDisplayTitle(t, {
               creditNumber: row.original.creditNumber,
               invoiceNumber: row.original.originalInvoiceNumber,
               customerName: row.original.customerName,
+              status: row.original.status,
             })}
-          </div>
+          />
         ),
       },
       {

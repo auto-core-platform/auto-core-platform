@@ -602,7 +602,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByRole('button', { name: DE_FINANCE.actions.finalize }).click();
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }).click();
     await page
       .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
       .click();
@@ -812,7 +812,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByRole('button', { name: DE_FINANCE.actions.finalize }).click();
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }).click();
     await page
       .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
       .click();
@@ -820,8 +820,8 @@ test.describe('Credit notes UI', () => {
       page.getByText(DE_FINANCE.creditNotes.detail.toast.finalized),
     ).toBeVisible();
 
-    await expect(page.getByRole('button', { name: DE_FINANCE.actions.print })).toBeVisible();
-    await page.getByRole('button', { name: DE_FINANCE.actions.print }).click();
+    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf })).toBeVisible();
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf }).click();
     await expect(
       page.getByText(DE_FINANCE.creditNotes.detail.toast.pdfSuccess),
     ).toBeVisible();
@@ -863,7 +863,7 @@ test.describe('Credit notes UI', () => {
       );
 
       await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-      const print = page.getByRole('button', { name: DE_FINANCE.actions.print });
+      const print = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf });
       if (scenario.pdfGeneratedAt) {
         await expect(print).toBeVisible();
       } else if (scenario.role === 'SALES') {
@@ -953,7 +953,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByRole('button', { name: DE_FINANCE.actions.print }).click();
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf }).click();
     await expect(
       page.getByText(DE_FINANCE.creditNotes.detail.toast.pdfSuccess),
     ).toBeVisible({
@@ -1048,7 +1048,7 @@ test.describe('Credit notes UI', () => {
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
-    const printButton = page.getByRole('button', { name: DE_FINANCE.actions.print });
+    const printButton = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf });
     await expect(printButton).toBeVisible();
     await expect(printButton).toBeEnabled();
 
@@ -1125,7 +1125,7 @@ test.describe('Credit notes UI', () => {
       page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.documentSave.error }).first(),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: DE_FINANCE.actions.finalize }),
+      page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }),
     ).toBeDisabled();
   });
 
@@ -1213,9 +1213,9 @@ test.describe('Credit notes UI', () => {
       page.getByText(DE_FINANCE.creditNotes.detail.draftEditHint),
     ).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: DE_FINANCE.actions.finalize }),
+      page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }),
     ).toHaveCount(0);
-    await expect(page.getByRole('button', { name: DE_FINANCE.actions.void })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.void })).toHaveCount(0);
     await expect(page.getByLabel(DE_FINANCE.columns.reason)).toHaveCount(0);
     await page.getByText('Wrong quantity billed').click();
     await page.waitForTimeout(1000);
@@ -1692,7 +1692,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
 
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.detail.toast.reasonRequired })).toBeVisible();
-    await expect(page.getByRole('button', { name: DE_FINANCE.actions.finalize })).toBeDisabled();
+    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize })).toBeDisabled();
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-reason-empty-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
@@ -1714,7 +1714,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
 
     await expect(quantity).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.validation.exceedsRemaining.split('{{')[0].trim() })).toBeVisible();
-    await expect(page.getByRole('button', { name: DE_FINANCE.actions.finalize })).toBeDisabled();
+    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize })).toBeDisabled();
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-quantity-invalid-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });

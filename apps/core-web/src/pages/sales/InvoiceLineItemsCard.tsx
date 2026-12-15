@@ -4,6 +4,7 @@ import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { useWorkshopOrder } from '@/api/workshop'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency, formatQuantity } from '@/lib/format'
 import { hasInvoiceBalance } from './invoice-balance-display'
@@ -275,7 +276,14 @@ export function InvoiceLineItemsCard({
             <TableRow>
               <TableHead>{t('invoices.detail.columns.description')}</TableHead>
               <TableHead className="text-right">{t('invoices.detail.columns.qty')}</TableHead>
-              <TableHead className="text-right">{t('invoices.detail.columns.remaining')}</TableHead>
+              <TableHead className="text-right">
+                <span className="inline-flex items-center justify-end gap-1">
+                  {t('invoices.detail.columns.remaining')}
+                  <InfoHint label={t('invoices.detail.columns.remainingHintLabel')}>
+                    {t('invoices.detail.columns.remainingHint')}
+                  </InfoHint>
+                </span>
+              </TableHead>
               <TableHead className="text-right">{t('invoices.detail.columns.unitPrice')}</TableHead>
               <TableHead className="text-right">{t('invoices.detail.columns.discount')}</TableHead>
               {showLineTaxRate(invoice) ? (
