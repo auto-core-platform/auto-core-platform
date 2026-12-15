@@ -498,6 +498,7 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Teil oder Beschreibung angeben.",
+          "descriptionTooLong": "Beschreibung ist zu lang (max. 500 Zeichen).",
           "quantityMin": "Menge muss mindestens 0,01 sein.",
           "quantityMax": "Menge zu groß (max. {{max}}).",
           "quantityDecimals": "Menge: max. 3 Nachkommastellen."

@@ -498,6 +498,7 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Enter a part or description.",
+          "descriptionTooLong": "Description is too long (max. 500 characters).",
           "quantityMin": "Quantity must be at least 0.01.",
           "quantityMax": "Quantity too large (max. {{max}}).",
           "quantityDecimals": "Quantity: max. 3 decimal places."
