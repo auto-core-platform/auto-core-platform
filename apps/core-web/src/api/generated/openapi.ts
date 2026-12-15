@@ -19488,6 +19488,8 @@ export interface components {
             onHandAtCount?: string | null;
             /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
             bookingDifference?: string | null;
+            /** @description Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again. */
+            alreadyBookedByCountNumber?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -19572,6 +19574,13 @@ export interface components {
             /** @description Count lines to count again. */
             lineIds: string[];
         };
+        InventoryCountPostingBlockedLineDto: {
+            lineId: string;
+            sku: string;
+            locationCode: string;
+            /** @description Other stocktake that already booked this bin. */
+            bookedByCountNumber: string;
+        };
         InventoryCountPostingDeviationDto: {
             /** @description Count line the posting books a difference for. */
             lineId: string;
@@ -19597,6 +19606,8 @@ export interface components {
             shortageCount: number;
             /** @description Value of all shortages (negative). */
             shortageValue: string;
+            /** @description Lines another stocktake already booked after they were counted; posting is refused until they are counted again. */
+            alreadyBooked: components["schemas"]["InventoryCountPostingBlockedLineDto"][];
             /** @description Up to five lines with the largest absolute value. */
             topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };

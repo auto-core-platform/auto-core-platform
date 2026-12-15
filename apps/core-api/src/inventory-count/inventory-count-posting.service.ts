@@ -37,6 +37,8 @@ import {
 export interface CountLineState {
   onHandAtCount: Decimal;
   difference: Decimal;
+  /** Number of another stocktake that already booked this bin after the entry (completed counts only). */
+  alreadyBookedBy?: string;
 }
 
 import Decimal = Prisma.Decimal;
@@ -277,6 +279,7 @@ export class InventoryCountPostingService {
       positionCount: number;
       effectiveDate: string;
       movementsSinceEffectiveDate: number;
+      alreadyBooked: CountPostingBlockedLine[];
     }
   > {
     const { tenantId, siteId } = access;
@@ -297,7 +300,7 @@ export class InventoryCountPostingService {
       siteId,
       false,
     );
-    const { rows } = planInventoryCountPosting(inputs);
+    const { rows, alreadyBooked } = planInventoryCountPosting(inputs);
     const costs = await this.costs.resolve(
       this.prisma,
       tenantId,
@@ -324,6 +327,7 @@ export class InventoryCountPostingService {
       positionCount: rows.length,
       effectiveDate: count.effective_date.toISOString().slice(0, 10),
       movementsSinceEffectiveDate,
+      alreadyBooked,
     };
   }
 
@@ -358,6 +362,7 @@ export class InventoryCountPostingService {
       states.set(input.lineId, {
         onHandAtCount: input.onHandAtCount,
         difference: input.countedQty.sub(input.onHandAtCount),
+        alreadyBookedBy: input.countPostedSinceEntry ?? undefined,
       });
     }
     return states;
@@ -574,12 +579,13 @@ export class InventoryCountPostingService {
           moves,
           latest.ledger_seq_at_count,
         ),
-        countPostedSinceEntry: moves.some(
-          (move) =>
-            move.seq > latest.ledger_seq_at_count &&
-            move.reason === INVENTORY_COUNT_REASON &&
-            otherCountNumbers.has(move.reference_id ?? ''),
-        ),
+        countPostedSinceEntry:
+          moves.find(
+            (move) =>
+              move.seq > latest.ledger_seq_at_count &&
+              move.reason === INVENTORY_COUNT_REASON &&
+              otherCountNumbers.has(move.reference_id ?? ''),
+          )?.reference_id ?? null,
         currentOnHand,
         currentReserved: stock?.quantity_reserved ?? new Decimal(0),
       };

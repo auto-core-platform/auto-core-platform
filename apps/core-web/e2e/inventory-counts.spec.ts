@@ -51,7 +51,7 @@ type Mock = {
   completeBodies: unknown[]
   blockPost: boolean
   forceUncounted: boolean
-  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[] } | 'fail'
+  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[] } | 'fail'
   recounts: string[][]
   cancelBodies: unknown[]
 }
@@ -122,7 +122,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `GET /${COUNT_ID}/posting-preview`) {
-      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], ...mock.preview }))
+      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], ...mock.preview }))
     }
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) {
@@ -456,6 +456,36 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
     expect(mock.calls).not.toContain(`POST /${COUNT_ID}/post`)
     await attach(page, testInfo, 'inventory-count-post-no-valuation-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-2366: a line another count already posted is marked, the dialog names it, Buchen is gone and the line goes back to counting', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const count = countIn('COMPLETED')
+    count.lines = count.lines.map((line) => (line.id === 'count-line-1' ? { ...line, onHandAtCount: '8', bookingDifference: '1', alreadyBookedByCountNumber: 'IV-2026-0018' } : line))
+    const mock = await mockCounts(page, count, {
+      preview: { positionCount: 0, totalValue: '0', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0, alreadyBooked: [{ lineId: 'count-line-1', sku: 'FILTER-01', locationCode: 'BIN-A1', bookedByCountNumber: 'IV-2026-0018' }] },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const line = page.getByTestId('inventory-count-line').first()
+    await expect(line.getByTestId('inventory-count-already-booked')).toContainText('IV-2026-0018')
+    await expect(line.getByTestId('inventory-count-difference')).not.toHaveText('+1')
+    await line.getByTestId('inventory-count-already-booked').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await attach(page, testInfo, 'inventory-count-already-booked-line-de-375')
+
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    const block = page.getByTestId('inventory-count-already-booked-block')
+    await expect(block).toContainText(T.post.blockedAlreadyBooked)
+    await expect(block).toContainText('FILTER-01 @ BIN-A1 · IV-2026-0018')
+    await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/post`)
+    await attach(page, testInfo, 'inventory-count-post-already-booked-de-375')
+
+    await page.getByTestId('inventory-count-recount-blocked').click()
+    await expect.poll(() => mock.recounts).toEqual([['count-line-1']])
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(errors).toEqual([])
   })
 
