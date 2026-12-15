@@ -140,9 +140,10 @@ test.describe('AUT-2483: workshop sidebar auto-collapse', () => {
     expect(unnamed).toBe(0)
   })
 
-  test('WHEN /inventory opens at 1024 px THEN the sidebar is expanded as before', async ({ page }) => {
+  test('WHEN /inventory opens at 1024 px THEN the sidebar is expanded as before', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1024, height: 800 })
     await page.goto('/inventory')
     await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+    await attach(page, testInfo, 'inventory-sidebar-expanded-de-1024')
   })
 })
