@@ -244,6 +244,11 @@ test.describe('Pickerl due list and dashboard widgets', () => {
       const link = reason.getByRole('link', { name: DE_VEHICLES.recordPickerlDialog.firstRegistrationLink })
       await expect(link).toHaveAttribute('href', '/vehicles/v-pknone')
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await reason.scrollIntoViewIfNeeded()
+      await expect(reason).toBeVisible()
+      const reasonBox = (await reason.boundingBox())!
+      expect(reasonBox.x).toBeGreaterThanOrEqual(0)
+      expect(reasonBox.x + reasonBox.width).toBeLessThanOrEqual(viewport.width)
       expect(browserErrors).toEqual([])
       await testInfo.attach(`pickerl-due-unknown-reason-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

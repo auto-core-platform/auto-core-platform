@@ -143,12 +143,14 @@ describe('Pickerl status reason (AUT-2361)', () => {
     expect(screen.getByRole('link', { name: 'Erstzulassung nachtragen' }).getAttribute('href')).toBe('/vehicles/v1')
   })
 
-  it('shows the no-inspection reason without a link, and nothing extra for known statuses', () => {
+  it('shows the no-inspection reason without a link', () => {
     renderStatusCell(rowWith({ status: 'UNKNOWN', due_month: null, warnings: [{ code: 'NO_INSPECTION_RECORDS', message: 'x' }] }))
     expect(screen.getByTestId('pickerl-unknown-reason').textContent).toContain('Keine Begutachtung erfasst')
     expect(screen.queryByRole('link')).toBeNull()
-    cleanup()
-    renderStatusCell(rowWith({ status: 'OVERDUE', due_month: '2026-07' }))
+  })
+
+  it.each(['OVERDUE', 'OK', 'IN_GRACE'])('adds no reason for status %s', (status) => {
+    renderStatusCell(rowWith({ status, due_month: '2026-07' }))
     expect(screen.queryByTestId('pickerl-unknown-reason')).toBeNull()
   })
 })
