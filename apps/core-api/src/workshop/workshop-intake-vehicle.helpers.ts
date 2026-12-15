@@ -256,12 +256,17 @@ function isSameCustomerName(
 }
 
 /** An existing customer matches by email (AUT-1943), phone or name (AUT-1945): the client must pick explicitly. */
-function matchConflict(customer: EmailMatchCandidate): ConflictException {
+function matchConflict(
+  customer: EmailMatchCandidate,
+  emailMatch = false,
+): ConflictException {
   return new ConflictException({
     code: EMAIL_MATCH_CODE,
     message: 'A matching customer already exists.',
     candidateCustomerId: customer.id,
     candidateName: `${customer.first_name} ${customer.last_name}`.trim(),
+    // Only set when the typed email belongs to the candidate (AUT-2403): phone and name matches leave it out.
+    ...(emailMatch ? { candidateEmailMatch: true } : {}),
     ...(customer.phone ? { candidatePhone: customer.phone } : {}),
   });
 }
@@ -291,7 +296,7 @@ async function resolveEmailOwner(
   if (isSameCustomerName(owner, dto)) {
     return { existingId: owner.id, email: dto.email };
   }
-  throw matchConflict(owner);
+  throw matchConflict(owner, true);
 }
 
 export async function computeCustomerId(

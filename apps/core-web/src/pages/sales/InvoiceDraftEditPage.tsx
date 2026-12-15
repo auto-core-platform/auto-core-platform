@@ -23,7 +23,7 @@ import { useAuthSession } from "@/api/auth-session"
 import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
-import { InvoiceInternalNote, invoiceInternalNote } from "./InvoiceInternalNote"
+import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from "./InvoiceInternalNote"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
@@ -201,6 +201,14 @@ export default function InvoiceDraftEditPage() {
           onOpenPartSearch={partSearch.openPartSearch}
           onAddItem={editor.addItem}
           readOnly={readOnly}
+        />
+
+        <InvoiceInternalNote
+          kind="customer"
+          invoiceId={draft.invoice.id}
+          note={invoiceCustomerNote(draft.invoice)}
+          buildPayload={buildPayload}
+          draftNotesRef={draftNotesRef}
         />
 
         <InvoiceInternalNote

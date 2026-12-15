@@ -37914,7 +37914,9 @@
             "format": "uuid"
           },
           "notes": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 500,
+            "description": "Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes."
           },
           "internalNotes": {
             "type": "string"
@@ -62381,7 +62383,7 @@
           },
           "averageWorkdayMinutes": {
             "type": "number",
-            "description": "Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.",
+            "description": "Average working minutes per workday of the applicable work schedule, 0 without one (leave is then shown in minutes); basis for showing leave minutes as days.",
             "example": 480
           },
           "timezone": {
@@ -64500,6 +64502,11 @@
             "nullable": true,
             "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
           },
+          "alreadyBookedByCountNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Completed counts: number of another stocktake that already booked this bin after it was counted. Posting is blocked until the line is counted again."
+          },
           "entries": {
             "type": "array",
             "items": {
@@ -64800,6 +64807,30 @@
           "lineIds"
         ]
       },
+      "InventoryCountPostingBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "bookedByCountNumber": {
+            "type": "string",
+            "description": "Other stocktake that already booked this bin."
+          }
+        },
+        "required": [
+          "lineId",
+          "sku",
+          "locationCode",
+          "bookedByCountNumber"
+        ]
+      },
       "InventoryCountPostingDeviationDto": {
         "type": "object",
         "properties": {
@@ -64857,6 +64888,13 @@
             "type": "string",
             "description": "Value of all shortages (negative)."
           },
+          "alreadyBooked": {
+            "description": "Lines another stocktake already booked after they were counted; posting is refused until they are counted again.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountPostingBlockedLineDto"
+            }
+          },
           "topDeviations": {
             "description": "Up to five lines with the largest absolute value.",
             "type": "array",
@@ -64874,6 +64912,7 @@
           "surplusValue",
           "shortageCount",
           "shortageValue",
+          "alreadyBooked",
           "topDeviations"
         ]
       },

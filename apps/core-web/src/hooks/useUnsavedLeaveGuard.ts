@@ -1,0 +1,88 @@
+import { useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { internalLinkTarget, registerNavigationInterceptor, registerPopStateInterceptor } from '@/lib/navigation-guard'
+
+type Ask = (proceed: () => void) => void
+
+function historyIndex(state: unknown): number | null {
+  const idx = (state as { idx?: unknown } | null)?.idx
+  return typeof idx === 'number' ? idx : null
+}
+
+/**
+ * Asks (through `ask`) before entries that are not saved get lost: reload/tab close via the browser prompt, in-app links,
+ * sidebar and browser back/forward. `hasUnsaved` is read when the event happens. The app uses a non-data router
+ * (no `useBlocker`), so back/forward is held by restoring the history position until the dialog is answered.
+ */
+export function useUnsavedLeaveGuard(hasUnsaved: () => boolean, ask: Ask) {
+  const navigate = useNavigate()
+  const latest = useRef({ hasUnsaved, ask })
+  useEffect(() => {
+    latest.current = { hasUnsaved, ask }
+  })
+  const bypass = useRef(false)
+  const restoring = useRef(false)
+
+  useEffect(() => {
+    const handler = (event: BeforeUnloadEvent) => {
+      if (!latest.current.hasUnsaved()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [])
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (!latest.current.hasUnsaved()) return
+      const target = internalLinkTarget(event)
+      if (!target) return
+      // preventDefault only: the Link skips navigation, and item handlers (closing the mobile sheet) still run.
+      event.preventDefault()
+      latest.current.ask(() => navigate(target))
+    }
+    document.addEventListener('click', onClick, true)
+    const release = registerNavigationInterceptor((proceed) => {
+      if (latest.current.hasUnsaved()) latest.current.ask(proceed)
+      else proceed()
+    })
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      release()
+    }
+  }, [navigate])
+
+  useEffect(() => {
+    let currentIdx = historyIndex(window.history.state)
+    const onPop = (event: PopStateEvent) => {
+      if (restoring.current) {
+        restoring.current = false
+        event.stopImmediatePropagation()
+        return
+      }
+      const nextIdx = historyIndex(event.state)
+      if (bypass.current || !latest.current.hasUnsaved()) {
+        bypass.current = false
+        currentIdx = nextIdx
+        return
+      }
+      event.stopImmediatePropagation()
+      const delta = currentIdx !== null && nextIdx !== null ? nextIdx - currentIdx : -1
+      restoring.current = true
+      window.history.go(-delta)
+      latest.current.ask(() => {
+        bypass.current = true
+        window.history.go(delta)
+      })
+    }
+    return registerPopStateInterceptor(onPop)
+  }, [])
+
+  /** Call before a confirmed history jump (`navigate(-1)`): the next popstate is the page's own and must not ask again. */
+  return {
+    allowNextPop: () => {
+      bypass.current = true
+    },
+  }
+}

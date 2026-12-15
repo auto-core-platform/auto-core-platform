@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview } from '@/api/inventory-counts'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
@@ -16,6 +17,7 @@ type PostDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPost: () => Promise<unknown>
+  onRequestRecount: (lineIds: string[]) => Promise<unknown>
 }
 
 type BlockedCode = 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' | 'INVENTORY_COUNT_POSTING_NO_VALUATION'
@@ -57,6 +59,26 @@ function PostBalance({ data, count }: { data: InventoryCountPostingPreview; coun
   )
 }
 
+/** Lines another stocktake already posted: named before Buchen, which is not offered; the lines can go straight back to counting. */
+function AlreadyBookedBlock({ lines, onRecount, pending }: { lines: InventoryCountPostingPreview['alreadyBooked']; onRecount: () => void; pending: boolean }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div role="alert" className="space-y-2" data-testid="inventory-count-already-booked-block">
+      <p className="text-sm font-medium text-destructive">{t('inventoryCounts.post.blockedAlreadyBooked')}</p>
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        {lines.map((line) => (
+          <li key={line.lineId}>
+            {line.sku} @ {line.locationCode} · {line.bookedByCountNumber}
+          </li>
+        ))}
+      </ul>
+      <Button variant="secondary" className="min-h-11" disabled={pending} onClick={onRecount} data-action-id={ENTITY_ACTION_IDS.inventoryCountLineRecount} data-testid="inventory-count-recount-blocked">
+        {t('inventoryCounts.detail.requestRecount')}
+      </Button>
+    </div>
+  )
+}
+
 function PostSummary({ preview, count }: { preview: UseQueryResult<InventoryCountPostingPreview>; count: InventoryCount }) {
   const { t } = useTranslation(['inventory', 'common'])
   if (preview.data) {
@@ -91,14 +113,53 @@ function PostSummary({ preview, count }: { preview: UseQueryResult<InventoryCoun
   )
 }
 
-/** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
-export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: PostDialogProps) {
-  const { t } = useTranslation(['inventory', 'common'])
+type PostBodyProps = {
+  alreadyBooked: InventoryCountPostingPreview['alreadyBooked']
+  recount: { run: () => void; pending: boolean }
+  shownBlocked: string[]
+  shownCode: BlockedCode
+  preview: UseQueryResult<InventoryCountPostingPreview>
+  count: InventoryCount
+}
+
+/** Already posted by another count, blocked server-side, or the summary; in that order. */
+function PostBody({ alreadyBooked, recount, shownBlocked, shownCode, preview, count }: PostBodyProps) {
+  const { t } = useTranslation('inventory')
+  if (alreadyBooked.length > 0) return <AlreadyBookedBlock lines={alreadyBooked} onRecount={recount.run} pending={recount.pending} />
+  if (shownBlocked.length === 0) return <PostSummary preview={preview} count={count} />
+  return (
+    <div role="alert" className="space-y-2" data-testid="inventory-count-blocked">
+      <p className="text-sm font-medium text-destructive">
+        {shownCode === 'INVENTORY_COUNT_POSTING_NO_VALUATION' ? t('inventoryCounts.post.blockedNoValuation') : t('inventoryCounts.post.blocked')}
+      </p>
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        {shownBlocked.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Gives the already-posted lines back to counting, then closes the dialog; a failure stays a toast. */
+function useRecountAlreadyBooked(lines: InventoryCountPostingPreview['alreadyBooked'], onRequestRecount: (lineIds: string[]) => Promise<unknown>, onDone: () => void) {
+  const { t } = useTranslation('inventory')
+  const [pending, setPending] = useState(false)
+  const run = () => {
+    setPending(true)
+    onRequestRecount(lines.map((line) => line.lineId))
+      .then(onDone, (error: unknown) => toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed'))))
+      .finally(() => setPending(false))
+  }
+  return { pending, run }
+}
+
+/** Posts the count; when the server names blocked lines they replace the summary and nothing is posted. */
+function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onPost: () => Promise<unknown>, onOpenChange: (open: boolean) => void) {
+  const { t } = useTranslation('inventory')
   const [blocked, setBlocked] = useState<string[]>([])
   const [blockedCode, setBlockedCode] = useState<BlockedCode>('INVENTORY_COUNT_POSTING_BELOW_RESERVED')
-  const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
   const [pending, setPending] = useState(false)
-  const preview = useInventoryCountPostingPreview(count.id, open)
 
   const close = (next: boolean) => {
     if (!next) setBlocked([])
@@ -111,7 +172,7 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
       const booked = preview.data?.positionCount ?? 0
       await onPost()
       close(false)
-      toast.success(t('inventory:inventoryCounts.post.success', { count: booked }))
+      toast.success(t('inventoryCounts.post.success', { count: booked }))
     } catch (error: unknown) {
       const code = getErrorCode(error)
       const blockedLines = code === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' || code === 'INVENTORY_COUNT_POSTING_NO_VALUATION'
@@ -119,13 +180,28 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
       if (blockedLines && lines.length > 0) {
         setBlockedCode(code)
         setBlocked(lines)
-      } else toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.postFailed')))
+      } else toast.error(getErrorMessage(error, t('inventoryCounts.errors.postFailed')))
     } finally {
       setPending(false)
     }
   }
+  return { blocked, blockedCode, pending, post, close }
+}
+
+/** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
+export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRequestRecount }: PostDialogProps) {
+  const { t } = useTranslation(['inventory', 'common'])
+  const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
+  const preview = useInventoryCountPostingPreview(count.id, open)
+  const posting = usePostCount(preview, onPost, onOpenChange)
+  const { blocked, blockedCode, pending, post } = posting
+  const close = posting.close
+
+  const alreadyBooked = preview.data?.alreadyBooked ?? []
+  const recount = useRecountAlreadyBooked(alreadyBooked, onRequestRecount, () => close(false))
 
   const shownBlocked = blocked.length > 0 ? blocked : unvalued
+  const hasBlock = shownBlocked.length > 0 || alreadyBooked.length > 0
   const shownCode: BlockedCode = blocked.length > 0 ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
   return (
@@ -134,30 +210,24 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
         <DialogHeader>
           <DialogTitle>{t('inventory:inventoryCounts.post.title')}</DialogTitle>
         </DialogHeader>
-        {shownBlocked.length > 0 ? (
-          <div role="alert" className="space-y-2" data-testid="inventory-count-blocked">
-            <p className="text-sm font-medium text-destructive">
-              {shownCode === 'INVENTORY_COUNT_POSTING_NO_VALUATION' ? t('inventory:inventoryCounts.post.blockedNoValuation') : t('inventory:inventoryCounts.post.blocked')}
-            </p>
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              {shownBlocked.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <PostSummary preview={preview} count={count} />
-        )}
-        {shownBlocked.length === 0 && uncountedLineCount(count.lines) > 0 ? (
+        <PostBody
+          alreadyBooked={alreadyBooked}
+          recount={recount}
+          shownBlocked={shownBlocked}
+          shownCode={shownCode}
+          preview={preview}
+          count={count}
+        />
+        {!hasBlock && uncountedLineCount(count.lines) > 0 ? (
           <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
             {t('inventory:inventoryCounts.post.uncounted', { count: uncountedLineCount(count.lines) })}
           </p>
         ) : null}
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => close(false)}>
-            {shownBlocked.length > 0 ? t('common:actions.close') : t('common:actions.cancel')}
+            {hasBlock ? t('common:actions.close') : t('common:actions.cancel')}
           </Button>
-          {shownBlocked.length === 0 ? (
+          {!hasBlock ? (
             <Button className="max-sm:min-h-11" disabled={pending || !preview.data} onClick={() => void post()}>
               {t('inventory:inventoryCounts.actions.post')}
             </Button>

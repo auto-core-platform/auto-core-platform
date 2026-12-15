@@ -50,7 +50,6 @@ const UNGATED_ROUTES = [
   '/sales/invoices',
   '/workshop/intake',
   '/workshop/orders',
-  '/workshop/planner',
   '/workshop/tyre-storage',
   '/inventory',
   '/stock-transfers',
@@ -101,7 +100,7 @@ const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 /** `/vendors` follows `vendor.read`: ACCOUNTING holds it (AUT-1826), TECH does not (AUT-1827). */
 const VENDOR_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 
-/** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
+/** Board, capacity and planner follow `workshop.board.read` / `workshop.capacity.read` / `workshop.planner.read`: ACCOUNTING and TECH lack them (AUT-1854, AUT-2412). */
 const WORKSHOP_BOARD_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 
 const ROLE_CASES: RoleCase[] = [
@@ -246,7 +245,7 @@ describe('nav config: visibility per role (ticket table)', () => {
 
     const loaner = LOANER_ROLES.includes(roleCase.role) ? [LOANER_ROUTE] : []
     const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
-    const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
+    const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity', '/workshop/planner'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []

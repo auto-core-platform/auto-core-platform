@@ -11,6 +11,7 @@ const messages = {
   pickerlOpened: 'pickerl',
   orderCreated: 'created',
   createFailed: 'failed',
+  phoneSaveFailed: 'phone-failed',
 }
 
 function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]> = {}) {
@@ -27,6 +28,7 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
     formSignature: 'sig',
     messages,
     registerVehicle: vi.fn(),
+    updateCustomerPhone: vi.fn().mockResolvedValue({}),
     createOrder: vi.fn().mockResolvedValue({ id: 'order-1' }),
     pendingCallbacks: { listPendingMode: false, closeDialog: vi.fn() },
     notify: {
@@ -207,7 +209,7 @@ describe('submitWorkshopIntakeOrder', () => {
     it('hands the candidate to the prompt instead of a dead-end toast, creating no order', async () => {
       const input = newCustomerDeps({ registerVehicle: vi.fn().mockRejectedValue(matchError) })
       await submitWorkshopIntakeOrder(input)
-      expect(input.notify.onCustomerMatch).toHaveBeenCalledWith({ id: 'c-max', name: 'Max Mustermann', phone: undefined })
+      expect(input.notify.onCustomerMatch).toHaveBeenCalledWith({ id: 'c-max', name: 'Max Mustermann', phone: undefined, emailMatch: false })
       expect(input.notify.toastError).not.toHaveBeenCalled()
       expect(input.createOrder).not.toHaveBeenCalled()
     })
@@ -218,6 +220,40 @@ describe('submitWorkshopIntakeOrder', () => {
       expect(registerVehicle).toHaveBeenCalledWith(expect.objectContaining({ createNewCustomer: true, firstName: 'Susanne' }))
       await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max' } }))
       expect(registerVehicle).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'c-max' }))
+    })
+
+    it('sends another email with createNewCustomer', async () => {
+      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-new' } })
+      await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { createNewCustomer: true, email: 'susanne@example.at' } }))
+      expect(registerVehicle).toHaveBeenCalledWith(expect.objectContaining({ createNewCustomer: true, email: 'susanne@example.at' }))
+    })
+
+    it('saves the confirmed phone on the existing customer, never sends it to register', async () => {
+      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-max' } })
+      const input = newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max', updatePhone: '0699 1111111' } })
+      await submitWorkshopIntakeOrder(input)
+      expect(registerVehicle.mock.calls[0][0]).not.toHaveProperty('updatePhone')
+      expect(input.updateCustomerPhone).toHaveBeenCalledWith('c-max', '0699 1111111')
+      expect(input.createOrder).toHaveBeenCalledWith(expect.objectContaining({ vehicleId: 'v-1', customerId: 'c-max' }))
+    })
+
+    it('reports a failed phone save but still creates the order', async () => {
+      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-max' } })
+      const input = newCustomerDeps({
+        registerVehicle,
+        updateCustomerPhone: vi.fn().mockRejectedValue(new Error('nope')),
+        customerChoice: { customerId: 'c-max', updatePhone: '0699 1111111' },
+      })
+      await submitWorkshopIntakeOrder(input)
+      expect(input.notify.toastError).toHaveBeenCalledWith('phone-failed')
+      expect(input.createOrder).toHaveBeenCalledWith(expect.objectContaining({ vehicleId: 'v-1', customerId: 'c-max' }))
+    })
+
+    it('does not touch the phone when the advisor keeps the existing one', async () => {
+      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-max' } })
+      const input = newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max' } })
+      await submitWorkshopIntakeOrder(input)
+      expect(input.updateCustomerPhone).not.toHaveBeenCalled()
     })
   })
   describe('§57a order open at another site', () => {

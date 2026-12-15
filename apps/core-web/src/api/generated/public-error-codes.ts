@@ -982,7 +982,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   WORKSHOP_BAY_OCCUPIED: ["orderNumber","startAt","endAt"],
   WORKSHOP_ESTIMATE_NOT_APPROVED: ["estimateNumber","estimateStatus"],
   WORKSHOP_HOLIDAY_DATE_TAKEN: ["existingName","existingDate"],
-  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: ["candidateCustomerId","candidateName","candidatePhone"],
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: ["candidateCustomerId","candidateName","candidatePhone","candidateEmailMatch"],
   WORKSHOP_PICK_INSUFFICIENT_STOCK: ["itemNo","requested","available"],
   WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE: ["lineId","itemNo","requested","open"],
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: ["lineId","itemNo","requested","available"],

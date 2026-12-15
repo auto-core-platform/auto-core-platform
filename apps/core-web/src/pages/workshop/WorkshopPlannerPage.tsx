@@ -22,6 +22,7 @@ import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/Pla
 import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
+import { PlannerLoadError } from '@/components/workshop/planner/PlannerLoadError'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
@@ -86,6 +87,8 @@ type WorkshopPlannerPageViewProps = {
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   isLoading: boolean
+  hasLoadError: boolean
+  retryLoad: () => void
   bays: PlannerBayLike[]
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
@@ -129,6 +132,8 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     pendingMoves,
     extendBooking,
     isLoading,
+    hasLoadError,
+    retryLoad,
     bays,
     openings,
     holidays,
@@ -196,6 +201,8 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
 
       {isLoading ? (
         <WorkshopPlannerPageSkeleton />
+      ) : hasLoadError ? (
+        <PlannerLoadError onRetry={retryLoad} />
       ) : bays.length === 0 ? (
         <PlannerEmptyState
           icon={<Wrench aria-hidden />}
@@ -372,7 +379,7 @@ function WorkshopPlannerBoard({
     <PlannerBoardProviders
       pendingMoves={pendingMoves}
       extendBooking={extendBooking}
-      awayOrderIds={away.affectedIds}
+      awayOrderIds={away.affectedDayKeys}
     >
       <PlannerMechanicContext.Provider
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}

@@ -40,6 +40,7 @@ type CountBody = {
     expectedQtySnapshot: string | null;
     onHandAtCount: string | null;
     bookingDifference: string | null;
+    alreadyBookedByCountNumber?: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
     addedOnWeb: boolean;
@@ -393,6 +394,7 @@ describe('Inventory count (e2e)', () => {
       surplusValue: '0',
       shortageCount: 0,
       shortageValue: '0',
+      alreadyBooked: [],
       topDeviations: [],
     });
 
@@ -425,6 +427,7 @@ describe('Inventory count (e2e)', () => {
       surplusValue: '0',
       shortageCount: 1,
       shortageValue: '-18',
+      alreadyBooked: [],
       topDeviations: [
         { lineId: opened.lines[0].id, difference: '-4', value: '-18' },
       ],
@@ -832,6 +835,24 @@ describe('Inventory count (e2e)', () => {
     await act(second.id, 'complete', 200);
 
     await act(first.id, 'post', 200);
+    const preview = await http()
+      .get(`/api/inventory-counts/${second.id}/posting-preview`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(preview.body.positionCount).toBe(0);
+    expect(preview.body.alreadyBooked).toEqual([
+      expect.objectContaining({
+        lineId: openedSecond.lines[0].id,
+        bookedByCountNumber: first.countNumber,
+      }),
+    ]);
+    const detail = await http()
+      .get(`/api/inventory-counts/${second.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(detail.body.lines[0].alreadyBookedByCountNumber).toBe(
+      first.countNumber,
+    );
     const res = await http()
       .post(`/api/inventory-counts/${second.id}/post`)
       .set('Authorization', `Bearer ${adminToken}`)

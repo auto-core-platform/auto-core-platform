@@ -4187,7 +4187,8 @@
       "params": [
         "candidateCustomerId",
         "candidateName",
-        "candidatePhone"
+        "candidatePhone",
+        "candidateEmailMatch"
       ]
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {

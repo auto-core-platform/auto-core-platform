@@ -46,14 +46,16 @@ export async function openIntakeNewVehicleDialog(
   page: Page,
   openButtonName: string,
   values: Record<string, string>,
+  options: { path?: string; afterOpen?: (page: Page) => Promise<void> } = {},
 ) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
   // The intake page lists today's appointments (AUT-1956).
   await mockJson(page, '/api/workshop/settings', { timezone: 'Europe/Vienna' })
   await mockJson(page, '/api/workshop/planner', { timezone: 'Europe/Vienna', bookings: [] })
-  await new AutoCorePage(page, '').navigate('/workshop/intake')
+  await new AutoCorePage(page, '').navigate(options.path ?? '/workshop/intake')
   await page.getByRole('button', { name: openButtonName }).click()
+  await options.afterOpen?.(page)
   const dialog = page.getByRole('dialog')
   for (const [name, value] of Object.entries(values)) {
     // Required customer fields (AUT-2479) carry a visible label; the other fields a placeholder.
