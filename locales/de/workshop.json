@@ -1534,11 +1534,9 @@
     },
     "fitmentModal": {
       "title": "Ersatzteil-Katalogsuche",
-      "description": "Katalogsuche für dieses Fahrzeug",
       "searchOtherSource": "Andere Quelle suchen",
       "identityStale": "Fahrzeugidentität fehlt oder veraltet.",
       "reResolve": "Jetzt neu auflösen",
-      "footer": "Aufgabe {{taskId}} · Fahrzeug {{vehicleId}} · Kein Hinzufügen zum Auftrag in M1",
       "searchAftermarket": "Aftermarket suchen",
       "assemblyGroups": "Baugruppen",
       "loadingGroups": "Gruppen werden geladen…",

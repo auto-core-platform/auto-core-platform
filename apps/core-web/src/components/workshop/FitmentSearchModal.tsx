@@ -31,7 +31,6 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -56,7 +55,6 @@ export interface FitmentSearchModalProps {
   onOpenChange: (open: boolean) => void
   workshopOrderId: string
   taskId: string
-  vehicleId: string
   oemConcernCode?: CatalogProviderOemConcern['code'] | null
   isIdentityStale: boolean
   onSearchSessionUpdate: (metadata: CatalogSourceMetadata) => void
@@ -90,7 +88,6 @@ export function FitmentSearchModal({
   onOpenChange,
   workshopOrderId,
   taskId,
-  vehicleId,
   oemConcernCode,
   isIdentityStale,
   onSearchSessionUpdate,
@@ -271,12 +268,11 @@ export function FitmentSearchModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className='flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl'>
+        <DialogContent aria-describedby={undefined} className='flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl'>
           <DialogHeader className='space-y-3 border-b px-6 py-4'>
             <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
               <div className='space-y-1 pr-8'>
                 <DialogTitle>{t('catalog.fitmentModal.title')}</DialogTitle>
-                <DialogDescription className='sr-only'>{t('catalog.fitmentModal.description')}</DialogDescription>
               </div>
               <div className='flex shrink-0 items-center gap-2'>
                 {canSearchOtherSource && (
@@ -352,12 +348,6 @@ export function FitmentSearchModal({
             </TabsContent>
           </Tabs>
 
-          <div className='border-t px-6 py-3 text-xs text-muted-foreground'>
-            {t('catalog.fitmentModal.footer', {
-              taskId: taskId.slice(0, 8),
-              vehicleId: vehicleId.slice(0, 8),
-            })}
-          </div>
         </DialogContent>
       </Dialog>
 

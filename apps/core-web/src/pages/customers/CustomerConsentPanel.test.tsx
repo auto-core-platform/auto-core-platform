@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as consentApi from '@/api/customer-consent'
@@ -147,6 +147,47 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
   })
 
   // Regression guard (AUT-1111): explanatory paragraph under Kontaktpräferenzen violates Kompakte Texte.
+  it('WHEN the tenant has a single legal entity THEN neither Rechtsträger nor Version is shown', async () => {
+    mockSiteContext([LE_1])
+    mockQueries(
+      { data: { preferences: [], controller_legal_entity_id: 'le-1', controller_legal_entity_name: 'Default Workshop', revision: 0 }, isLoading: false },
+      { data: [], isLoading: false },
+    )
+
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    expect(await screen.findByText('Kontaktpräferenzen')).toBeInTheDocument()
+    expect(screen.queryByText(/Rechtsträger/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Default Workshop/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Version/)).not.toBeInTheDocument()
+  })
+
+  it('WHEN preferences exist THEN labels appear once, Nein is never repeated and a reason replaces a bare Nein', async () => {
+    mockSiteContext([LE_1])
+    const preferences = ['PICKERL_REMINDER', 'NEWSLETTER'].flatMap((purpose) =>
+      ['EMAIL', 'SMS', 'PHONE'].map((channel) => ({
+        channel,
+        purpose,
+        effective_status: null,
+        allowed: purpose === 'NEWSLETTER' && channel === 'EMAIL',
+        reason: purpose === 'NEWSLETTER' && channel === 'EMAIL' ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
+      })),
+    )
+    mockQueries(
+      { data: { preferences, controller_legal_entity_id: 'le-1', controller_legal_entity_name: LE_1.legalEntityName, revision: 3 }, isLoading: false },
+      { data: [], isLoading: false },
+    )
+
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    const matrix = await screen.findByTestId('consent-preferences-matrix')
+    expect(within(matrix).getAllByText('E-Mail')).toHaveLength(1)
+    expect(within(matrix).getAllByText('Newsletter')).toHaveLength(1)
+    expect(within(matrix).queryAllByText('Nein')).toHaveLength(0)
+    expect(within(matrix).getAllByText('Keine Einwilligung').length).toBeGreaterThan(0)
+    expect(within(matrix).getByRole('img', { name: 'Ja' })).toBeInTheDocument()
+  })
+
   it('omits the explanatory description paragraph while keeping the panel title', async () => {
     mockSiteContext([LE_1])
     mockQueries(

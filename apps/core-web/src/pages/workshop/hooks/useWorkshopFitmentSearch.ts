@@ -61,7 +61,6 @@ export function useWorkshopFitmentSearch(order: WorkshopOrder) {
         },
         workshopOrderId: order.id,
         taskId: fitmentSearchTaskId,
-        vehicleId: order.vehicle.id,
         oemConcernCode,
         isIdentityStale: isVehicleIdentityStale(vehicleIdentity),
         onSearchSessionUpdate: handleCatalogSearchSessionUpdate,

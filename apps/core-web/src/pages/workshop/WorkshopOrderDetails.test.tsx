@@ -3242,7 +3242,6 @@ describe("WorkshopOrderDetails Characterization", () => {
           open: true,
           workshopOrderId: "order-1",
           taskId: "task-1",
-          vehicleId: "veh-1",
           oemConcernCode: null,
           isIdentityStale: true,
         });

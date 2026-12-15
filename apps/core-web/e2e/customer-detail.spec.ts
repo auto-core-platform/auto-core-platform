@@ -745,8 +745,18 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
             revision: 2,
             processing_status: 'ACTIVE',
             preferences: [
-              { channel: 'EMAIL', purpose: 'PICKERL_REMINDER', effective_status: 'GRANTED', allowed: true, reason: 'CONSENT' },
-              { channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: 'REVOKED', allowed: false, reason: 'CONSENT' },
+              ...['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER'].flatMap((purpose) =>
+                ['EMAIL', 'SMS', 'PHONE'].map((channel) => {
+                  const granted = purpose === 'PICKERL_REMINDER' && channel === 'EMAIL';
+                  return {
+                    channel,
+                    purpose,
+                    effective_status: granted ? 'GRANTED' : null,
+                    allowed: granted,
+                    reason: granted ? 'ALLOWED' : 'MARKETING_PERMISSION_MISSING',
+                  };
+                }),
+              ),
             ],
           }),
         }),
@@ -797,20 +807,36 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     expect(box!.y + box!.height).toBeLessThanOrEqual(height);
   }
 
-  for (const [language, copy] of [['de', DE_CUSTOMERS], ['en', enCustomers]] as const) {
-    test(`WHEN Kontaktpräferenzen is opened at 375 (${language}) THEN status labels appear once per list, not on every card (AUT-2260)`, async ({ page }, testInfo) => {
+  for (const [language, copy, width] of [['de', DE_CUSTOMERS, 375], ['en', enCustomers, 375], ['de', DE_CUSTOMERS, 1280]] as const) {
+    test(`WHEN Kontaktpräferenzen is opened at ${width} (${language}) THEN labels and states appear once, no Nein/Version/Rechtsträger repeats (AUT-2260, AUT-2447)`, async ({ page }, testInfo) => {
       await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
       await mockCustomerDetailForPhone(page);
-      await page.setViewportSize({ width: 375, height: 812 });
+      await page.setViewportSize({ width, height: 812 });
       await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
 
-      const preferences = page.getByTestId('consent-preferences-mobile-list');
-      await expect(preferences.getByRole('listitem')).toHaveCount(2);
-      await expect(preferences.getByText(copy.consent.status, { exact: true })).toHaveCount(1);
-      await expect(preferences.getByText(copy.consent.allowed, { exact: true })).toHaveCount(1);
-      // The value stays visible on each row: allowed yes/no.
-      await expect(preferences.getByText(copy.consent.yes, { exact: true })).toHaveCount(1);
-      await expect(preferences.getByText(copy.consent.no, { exact: true })).toHaveCount(1);
+      const preferences = page.getByTestId('consent-preferences-matrix');
+      await expect(preferences).toBeVisible();
+      // 5 purposes x 3 channels: every label once, as header/row label.
+      await expect(preferences.getByRole('row')).toHaveCount(6);
+      await expect(preferences.getByRole('columnheader')).toHaveCount(4);
+      await expect(preferences.getByRole('cell')).toHaveCount(15);
+      await expect(preferences.getByText(copy.consent.purpose, { exact: true })).toHaveCount(1);
+      await expect(preferences.getByText(copy.consent.no, { exact: true })).toHaveCount(0);
+      await expect(preferences.getByRole('img', { name: copy.consent.yes })).toHaveCount(1);
+      // The API reason replaces a bare "Nein" and is the same readable state in every blocked cell.
+      await expect(preferences.getByText(copy.consent.reasons.MARKETING_PERMISSION_MISSING, { exact: true })).toHaveCount(14);
+      // Anti-criterion: no developer text on the tab.
+      const panel = page.getByRole('tabpanel');
+      await expect(panel.getByText(/Version/)).toHaveCount(0);
+      await expect(panel.getByText(new RegExp(`${copy.consent.controller}:`))).toHaveCount(0);
+      await expectWithinWidth(preferences, width);
+
+      await preferences.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-consent-matrix-${language}-${width}`, {
+        body: await preferences.screenshot(),
+        contentType: 'image/png',
+      });
+      if (width !== 375) return;
 
       const history = page.getByTestId('consent-history-mobile-list');
       await expect(history.getByRole('listitem')).toHaveCount(2);
@@ -844,12 +870,10 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         await expectNoInnerHorizontalScroll(panel);
         await expectNoPageScroll(page);
 
-        const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
-        await expectWithinWidth(statusLabel, width);
-        await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
-        await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
+        const grantedLabel = panel.getByText(DE_STATUS.GRANTED).first();
+        await expectWithinWidth(grantedLabel, width);
 
-        await statusLabel.scrollIntoViewIfNeeded();
+        await grantedLabel.scrollIntoViewIfNeeded();
         await testInfo.attach(`customer-consent-phone-de-${width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -858,10 +882,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
 
       await page.setViewportSize({ width: 1280, height: 800 });
       const panel = page.getByRole('tabpanel');
-      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.channel }).first()).toBeVisible();
       await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.purpose }).first()).toBeVisible();
-      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.status }).first()).toBeVisible();
-      await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.allowed })).toBeVisible();
       await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded })).toBeVisible();
       await expectNoPageScroll(page);
 

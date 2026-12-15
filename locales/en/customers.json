@@ -17,7 +17,14 @@
     "saved": "Consent recorded",
     "failed": "Could not record consent",
     "emptyHistory": "No consent events yet.",
-    "revision": "State revision",
+    "legend": "Check mark: contact allowed. Otherwise the reason is shown.",
+    "reasons": {
+      "MARKETING_PERMISSION_MISSING": "No consent",
+      "CONTACT_WITHDRAWN": "Withdrawn",
+      "PROCESSING_RESTRICTED": "Restricted",
+      "NO_CONTACT_POINT": "No contact point",
+      "SOFT_OPT_IN_INCOMPLETE": "Opt-in incomplete"
+    },
     "textRequired": "Enter the consent wording shown to the customer.",
     "textVersion": "Text version",
     "textShown": "Consent wording shown to the customer",
