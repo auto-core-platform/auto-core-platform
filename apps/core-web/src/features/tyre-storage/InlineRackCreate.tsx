@@ -1,6 +1,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useCreateLocation, useLocations, type StorageLocation } from '@/api/locations'
 import { buttonVariants } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -22,7 +24,9 @@ type Props = { fallback: ReactNode; onCreated: (locationId: string) => void }
 
 /** Creates a `customer_storage` rack inside the Einlagern dialog, so the draft stays and the new rack gets selected. */
 export function InlineRackCreate({ fallback, onCreated }: Props) {
+  const canManage = can(useAccess(), 'stock.location.manage')
   const warehouses = (useLocations().data ?? []).filter((l) => l.type === 'warehouse' && l.is_active !== false)
+  if (!canManage) return null
   if (warehouses.length === 0) return <>{fallback}</>
   return <RackCreateForm warehouses={warehouses} onCreated={onCreated} />
 }

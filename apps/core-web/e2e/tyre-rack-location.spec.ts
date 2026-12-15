@@ -5,11 +5,14 @@ import { DE_SETTINGS } from './helpers/de-settings'
 import { trackFlowErrors } from './helpers/flow-errors'
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
-import { createMockListResponse } from './utils/mock-factories'
+import { createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 const EINLAGERN = DE_INVENTORY.tyreStorage.einlagern
 const ACTION = DE_INVENTORY.tyreStorage.actionDialog
+const TREAD_LABEL = deWorkshop.tyreReport.positions
+const TREAD_FIELD = 'Geringste Profiltiefe (mm)'
 const FORM = DE_SETTINGS.storageLocations.form
 
 type Created = Record<string, unknown>
@@ -85,7 +88,7 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     expect(flowErrors.failedResponses).toEqual([])
   })
 
-  test('AUT-2315: WHEN only a tyre hotel warehouse exists THEN the rack is created inline, preselected as Kundenlager under it, and chosen in the open dialog (de, 375)', async ({ page }, testInfo) => {
+  test('AUT-2315: WHEN several warehouses exist incl. a tyre hotel THEN the rack is created inline under it and chosen, and the Satz and Messung inputs are kept (de, 375)', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     const { created } = await mockLocations(page, [
@@ -93,7 +96,29 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
       { id: 'loc-hotel', name: 'Tire Hotel (Basement)', code: 'WH-TIRE-01', type: 'warehouse', parent_id: null, children: [] },
     ])
     await mockTyreStorageList(page)
-    const dialog = await openEinlagernStorageStep(page)
+    const customer = createMockCustomerDetailResponse({
+      id: 'cust-2315', first_name: 'Anna', last_name: 'Berger', email: 'anna.berger@example.com',
+      vehicles: [{ id: 'veh-2315', make: 'VW', model: 'Golf', year: 2019, plate: 'W-2315R' }],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => route.fulfill({ json: createMockListResponse([customer]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-2315'), (route) => route.fulfill({ json: customer }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-2315'), (route) => route.fulfill({ json: { data: [] } }))
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.tyreSet, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: EINLAGERN.title })
+    await expect(dialog).toBeVisible()
+    const step = (name: string) => page.getByRole('navigation', { name: EINLAGERN.stepsAria }).getByRole('button', { name })
+
+    await dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) }).click()
+    await page.getByRole('option', { name: /Anna Berger/ }).click()
+    await dialog.getByLabel(EINLAGERN.season).selectOption('WINTER')
+    await expect(dialog.getByLabel(EINLAGERN.label)).toHaveValue('Winter W-2315R')
+    await step(EINLAGERN.steps.measurement).click()
+    for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
+      await page.getByLabel(`${TREAD_LABEL[position]} ${TREAD_FIELD}`).fill('4,5')
+    }
+    await step(EINLAGERN.steps.storage).click()
 
     await dialog.getByTestId('rack-create-open').click()
     await expect(dialog.getByRole('button', { name: ACTION.rackCreateSubmit })).toBeDisabled()
@@ -109,6 +134,15 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     await expect(dialog.getByRole('combobox', { name: EINLAGERN.rack })).toContainText('Reifenregal A')
     await expect(dialog.getByTestId('no-rack-hint')).toHaveCount(0)
     await testInfo.attach('aut-2315-einlagern-rack-created-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await step(EINLAGERN.steps.measurement).click()
+    await expect(page.getByLabel(`${TREAD_LABEL.FL} ${TREAD_FIELD}`)).toHaveValue('4,5')
+    await expect(page.getByLabel(`${TREAD_LABEL.RR} ${TREAD_FIELD}`)).toHaveValue('4,5')
+    await step(EINLAGERN.steps.set).click()
+    await expect(dialog.getByLabel(EINLAGERN.vehicle)).toHaveValue('veh-2315')
+    await expect(dialog.getByLabel(EINLAGERN.season)).toHaveValue('WINTER')
+    await expect(dialog.getByLabel(EINLAGERN.label)).toHaveValue('Winter W-2315R')
+    await testInfo.attach('aut-2315-einlagern-draft-kept-after-rack-created-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(flowErrors.consoleErrors).toEqual([])
     expect(flowErrors.failedResponses).toEqual([])
   })

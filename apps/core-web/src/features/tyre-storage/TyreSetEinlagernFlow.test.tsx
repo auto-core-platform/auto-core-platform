@@ -50,6 +50,10 @@ vi.mock('@/api/tyre-measurements', async (importOriginal) => ({
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: mocks.locations }),
   useCreateLocation: () => ({ mutate: mocks.createLocation, isPending: false, isError: false }),
@@ -156,30 +160,6 @@ describe('TyreSetEinlagernFlow', () => {
     await screen.findByRole('combobox', { name: e.rack })
     expect(screen.getByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink })).toHaveAttribute('href', '/settings/locations')
     expect(screen.queryByTestId('rack-create-open')).toBeNull()
-  })
-
-  it('creates a Kundenlager under the tyre hotel inline, keeps the draft and selects the new rack', async () => {
-    const a = deInventory.tyreStorage.actionDialog
-    mocks.locations = [{ id: 'wh-0', code: 'WH-1', name: 'Hauptlager', type: 'warehouse' }, { id: 'wh-1', code: 'WH-TIRE-01', name: 'Tire Hotel (Basement)', type: 'warehouse' }]
-    mocks.createLocation.mockImplementation((_data, opts) => {
-      mocks.locations = [...mocks.locations, { id: 'rack-new', code: 'RL-A', name: 'Reifenregal A', type: 'customer_storage' }]
-      opts.onSuccess({ id: 'rack-new' })
-    })
-    renderFlow({ customerId: 'cust-1' })
-    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
-    chooseSeason('WINTER')
-    await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
-    fireEvent.click(screen.getByTestId('rack-create-open'))
-    expect(screen.getByRole('button', { name: a.rackCreateSubmit })).toBeDisabled()
-    expect(screen.getByText(a.rackNeedsFields)).toBeVisible()
-    fireEvent.change(screen.getByLabelText(a.rackName), { target: { value: 'Reifenregal A' } })
-    fireEvent.change(screen.getByLabelText(a.rackCode), { target: { value: 'RL-A' } })
-    fireEvent.click(screen.getByRole('button', { name: a.rackCreateSubmit }))
-    expect(mocks.createLocation).toHaveBeenCalledWith(
-      { name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage', parentId: 'wh-1' }, expect.any(Object))
-    await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('Reifenregal A'))
-    expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R')
-    expect(screen.getByLabelText(e.season)).toHaveValue('WINTER')
   })
 
   it('creates, measures and stores the set with one request and opens the detail', async () => {
