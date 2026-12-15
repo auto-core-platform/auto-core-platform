@@ -5265,6 +5265,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/parts-receive-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm receipt of all staged parts of the task (books them out of the job tote) */
+        post: operations["MechanicController_receiveAllParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/cancel": {
         parameters: {
             query?: never;
@@ -8840,6 +8857,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_offerDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard-widgets/swap": {
         parameters: {
             query?: never;
@@ -10263,6 +10296,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -10355,6 +10392,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -10391,8 +10432,8 @@ export interface components {
             action: "CREATE" | "UPDATE" | "DELETE";
             /** @description User ID of the actor who performed the mutation */
             actorUserId?: string | null;
-            /** @description Email of the actor who performed the mutation */
-            actorEmail?: string | null;
+            /** @description Name of the actor, resolved at read time from actorUserId within the tenant (no email is stored on audit rows) */
+            actorName?: string | null;
             /** @description Role of the actor at mutation time */
             actorRole?: string | null;
             /**
@@ -10902,6 +10943,7 @@ export interface components {
             note?: string;
         };
         CancelPurchaseInvoicePaymentDto: {
+            /** @description Blank values are rejected with a specific error code. */
             reason: string;
         };
         UnbilledReceiptItemDto: {
@@ -11937,6 +11979,11 @@ export interface components {
          * @enum {string}
          */
         CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /**
+         * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
+         * @enum {string}
+         */
+        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
         InvoiceTaxBucketDto: {
             /** @example 20.00 */
             rate: string;
@@ -12044,6 +12091,8 @@ export interface components {
              * @example 161.40
              */
             customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -12171,6 +12220,8 @@ export interface components {
              * @example 161.40
              */
             customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -12900,6 +12951,11 @@ export interface components {
             paymentUnderReview: boolean;
             /** @description Paid and credited exceed the gross amount. */
             overpayment: boolean;
+            /**
+             * @description Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.
+             * @example 82.00
+             */
+            customerCredit: string;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -12963,9 +13019,17 @@ export interface components {
             totalOutstanding: string;
             /** @example 0.00 */
             totalOverdue: string;
+            /** @description Open invoices only; credit rows are not counted. */
             invoiceCount: number;
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
+            /**
+             * @description Sum of the customer credit of the matching EUR invoices.
+             * @example 82.00
+             */
+            totalCustomerCredit: string;
+            /** @description Matching EUR invoices with customer credit. */
+            creditInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
             /**
              * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
@@ -14496,7 +14560,7 @@ export interface components {
              * @description Reason of the latest pause while the task is paused or waiting.
              * @enum {string|null}
              */
-            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
+            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH" | null;
             /** @description Short note the mechanic gave for an OTHER pause. */
             pauseNote?: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
@@ -17124,6 +17188,8 @@ export interface components {
             vehicle_description: string | null;
             /** @description Name of the site that owns the order. */
             site_name: string | null;
+            /** @description Id of the site that owns the order. */
+            site_id: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
@@ -18879,9 +18945,16 @@ export interface components {
             type: components["schemas"]["AttendanceEventType"];
             note?: string;
         };
+        PausedTaskDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         PunchResponseDto: {
             state: components["schemas"]["AttendanceState"];
             event: components["schemas"]["AttendanceEventResponseDto"];
+            /** @description Tasks paused because this punch closed the open labor entries. */
+            pausedTasks?: components["schemas"]["PausedTaskDto"][];
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -21271,6 +21344,13 @@ export interface components {
             status: "SETTLED" | "REVERSED";
             amount: string;
             currency: string;
+            /**
+             * @description Booking date of the bank transaction (YYYY-MM-DD).
+             * @example 2026-12-14
+             */
+            bookingDate: string | null;
+            /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
+            reference: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -21325,6 +21405,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: number of further bins with available stock. */
+            binLocationMore?: number;
             /** @description Parts only: open quantity on order or in transit to the active site. */
             onOrderQuantity?: number;
         };
@@ -21433,6 +21515,8 @@ export interface components {
         };
         DashboardWidgetsListResponseDto: {
             data: components["schemas"]["DashboardWidgetDto"][];
+            /** @description True once the role templates were offered to this user in this tenant (on any device). */
+            defaultsOffered: boolean;
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -21458,6 +21542,14 @@ export interface components {
         ImportDashboardWidgetsResponseDto: {
             imported: number;
             skipped: number;
+        };
+        OfferDashboardWidgetDefaultsDto: {
+            /** @description Role templates in display order; an empty list only records the offer. */
+            widgets: components["schemas"]["ImportDashboardWidgetItemDto"][];
+        };
+        OfferDashboardWidgetDefaultsResponseDto: {
+            /** @description Templates created now; 0 when they were offered before. */
+            created: number;
         };
         CreateDashboardWidgetDto: {
             /** @example Offene Aufträge */
@@ -23674,7 +23766,7 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, entityLabel, actor name, and requestId */
                 search?: string;
                 /** @description Sort direction (default: desc) */
                 sortDirection?: "asc" | "desc";
@@ -27229,6 +27321,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 cursor?: string;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
@@ -27263,6 +27357,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 cursor?: string;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
@@ -27296,6 +27392,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
@@ -27326,6 +27424,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
@@ -32625,6 +32725,27 @@ export interface operations {
             header?: never;
             path: {
                 lineItemId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_receiveAllParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 taskId: string;
             };
             cookie?: never;
@@ -39643,6 +39764,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportDashboardWidgetsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_offerDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferDashboardWidgetDefaultsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferDashboardWidgetDefaultsResponseDto"];
                 };
             };
         };

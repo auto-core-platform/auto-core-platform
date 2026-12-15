@@ -298,6 +298,8 @@
       "punchError": "Stempeln fehlgeschlagen",
       "runningSection": "Läuft gerade",
       "runningSince": "Läuft seit {{time}}",
+      "resume": "Fortsetzen",
+      "resumeFailed": "Fortsetzen fehlgeschlagen",
       "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
@@ -357,7 +359,7 @@
         "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
         "startNext": "Jetzt starten",
         "toQueue": "Zur Warteschlange",
-        "noMoreTasks": "Keine weiteren Aufgaben für dich an diesem Fahrzeug"
+        "noMoreTasks": "Keine weiteren Aufgaben für Sie an diesem Fahrzeug"
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
@@ -373,7 +375,8 @@
         "resume": "Fortsetzen",
         "pause": "Pausieren",
         "complete": "Abschließen",
-        "completeBlocked": "Erst Teile ausgeben lassen"
+        "completeBlocked": "Erst Teile ausgeben lassen",
+        "completeBlockedStaged": "Erst „Teile erhalten“ tippen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -396,9 +399,14 @@
         "tote": "Behälter {{code}}",
         "receive": "Teile erhalten",
         "receiveAria": "Teile erhalten: {{description}}",
+        "receiveAll": "Alle Teile erhalten ({{count}})",
+        "receiveAllToast": {
+          "success": "Alle Teile als ausgegeben gebucht."
+        },
         "receiveToast": {
           "success": "Teile als ausgegeben gebucht.",
-          "failed": "Teile konnten nicht ausgegeben werden."
+          "failed": "Teile konnten nicht ausgegeben werden.",
+          "notFound": "Keine Reservierung für dieses Teil. Bitte Teilelager fragen."
         },
         "status": {
           "REQUESTED": "Angefordert",
@@ -498,6 +506,7 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Teil oder Beschreibung angeben.",
+          "descriptionTooLong": "Beschreibung ist zu lang (max. 500 Zeichen).",
           "quantityMin": "Menge muss mindestens 0,01 sein.",
           "quantityMax": "Menge zu groß (max. {{max}}).",
           "quantityDecimals": "Menge: max. 3 Nachkommastellen."
@@ -591,6 +600,7 @@
       "WAITING_PARTS": "wartet auf Teile",
       "WAITING_CUSTOMER": "wartet auf Kunde",
       "AUTO_SHIFT_CLOSE": "Schichtende",
+      "ATTENDANCE_PUNCH": "ausgestempelt",
       "SWITCHED_TO_HIGHER_PRIORITY": "Wechsel auf höhere Priorität",
       "OTHER": "Sonstiges"
     },
@@ -2194,6 +2204,12 @@
     "noResults": "Keine passenden Katalogpositionen gefunden.",
     "laborGroup": "Arbeit",
     "partsGroup": "Teile",
+    "freeTextGroup": "Als Freitext hinzufügen",
+    "addFreeText": {
+      "LABOR": "„{{text}}“ als Arbeit hinzufügen",
+      "PART": "„{{text}}“ als Teil hinzufügen",
+      "FEE": "„{{text}}“ als Gebühr hinzufügen"
+    },
     "freeText": "Freitext, nicht im Lager",
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
@@ -2396,7 +2412,8 @@
       "names": "Vor- und Nachname ergänzen",
       "odometer": "Kilometerstand eingeben",
       "fuel": "Tankfüllung (%) eingeben",
-      "override": "Kundensperre: Begründung eingeben"
+      "override": "Kundensperre: Begründung eingeben",
+      "creating": "Wird angelegt…"
     },
     "notesPlaceholder": "Hinweise zum Problem…",
     "internalNote": "Interne Notiz (optional)",
@@ -2439,6 +2456,10 @@
     },
     "blocked": {
       "customerFields": "Pflichtfelder fehlen: {{fields}}"
+    },
+    "retryCreate": "Erneut versuchen",
+    "errors": {
+      "fuelLevel": "Tankfüllung max. 100 %"
     }
   },
   "registrationIntake": {
@@ -2656,7 +2677,8 @@
       "review": {
         "nav": "3 · Prüfen",
         "title": "Zusammenfassung",
-        "subtitle": "Auftrag {{orderNumber}} · {{vehicle}}"
+        "subtitle": "Auftrag {{orderNumber}} · {{vehicle}}",
+        "subtitleNoVehicle": "Auftrag {{orderNumber}}"
       }
     },
     "actions": {

@@ -564,6 +564,7 @@ describe('WorkshopTaskService', () => {
       where: {
         id: 't-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
+        workshop_order_id: 'wo-1',
         workshop_order: { site_id: 'site-1' },
       },
     });

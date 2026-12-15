@@ -61,6 +61,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'Import local dashboard widgets (additive, duplicates skipped, limit 30).',
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
+  'DashboardWidgetsController.offerDefaults': classified(
+    'session',
+    'Offer the role-template widgets once per user and tenant, in template order (tenant and user scoped).',
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'DashboardWidgetsController.create': classified(
     'session',
     "Create one of the caller's own dashboard widgets (tenant and user scoped).",

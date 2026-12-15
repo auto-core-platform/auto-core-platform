@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
 import { LoanerPrepareField } from './LoanerPrepareField'
 import { buildLoanerVehicleEdit, loanerVehicleEditFields } from './loaner-vehicle-edit'
 
@@ -20,6 +21,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   const [rate, setRate] = useState('')
   const [insurance, setInsurance] = useState('')
   const [prepare, setPrepare] = useState(false)
+  const [rateError, setRateError] = useState<string | undefined>()
 
   // Fill the fields once per opened vehicle; a background refetch of the same vehicle must not overwrite typing.
   const [loadedId, setLoadedId] = useState<string | null>(null)
@@ -36,6 +38,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
 
   async function save() {
     if (!vehicle) return
+    setRateError(undefined)
     const edit = buildLoanerVehicleEdit({ name, rate, insurance, prepare })
     if (!edit.ok) {
       toast.error(t(`loaner.toast.${edit.error}`))
@@ -46,6 +49,11 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
       toast.success(t('loaner.toast.vehicleSaved'))
       onClose()
     } catch (error) {
+      const code = loanerLimitIssues(error).dailyRateCents
+      if (code) {
+        setRateError(loanerLimitMessage(code))
+        return
+      }
       toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
     }
   }
@@ -69,8 +77,18 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
               inputMode='decimal'
               value={rate}
               placeholder={t('loaner.cost.noRate')}
-              onChange={(event) => setRate(event.target.value)}
+              aria-invalid={Boolean(rateError)}
+              aria-describedby={rateError ? 'loaner-edit-rate-error' : undefined}
+              onChange={(event) => {
+                setRate(event.target.value)
+                setRateError(undefined)
+              }}
             />
+            {rateError ? (
+              <p id='loaner-edit-rate-error' role='alert' className='text-sm text-destructive'>
+                {rateError}
+              </p>
+            ) : null}
           </div>
           <div className='space-y-2'>
             <Label htmlFor='loaner-edit-insurance'>{t('loaner.manage.insuranceNote')}</Label>

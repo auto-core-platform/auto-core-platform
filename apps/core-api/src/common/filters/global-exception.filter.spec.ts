@@ -234,6 +234,20 @@ describe('GlobalExceptionFilter', () => {
     });
   });
 
+  it('maps Prisma P2020 (value out of range) to 400 without database details', () => {
+    const prismaError = new Prisma.PrismaClientKnownRequestError(
+      "Value out of range for the type. The column 'daily_rate_cents' is too large",
+      { code: 'P2020', clientVersion: '7.0.0', meta: { driverAdapterError: 'daily_rate_cents' } },
+    );
+
+    filter.catch(prismaError, mockHost);
+
+    expect(mockStatus).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
+    const body = mockJson.mock.calls[0][0] as { code: string; message: string };
+    expect(body.code).toBe('NUMERIC_VALUE_OUT_OF_RANGE');
+    expect(JSON.stringify(body)).not.toMatch(/daily_rate_cents|column|P2020/);
+  });
+
   it('handles Domain ApplicationErrors properly', () => {
     const exception = new ConflictError('Order conflict');
     filter.catch(exception, mockHost);

@@ -450,6 +450,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
             'This operation cannot be completed because of a related record.',
           code: PRISMA_REQUEST_ERROR_CODES.P2003,
         };
+      case 'P2020':
+        return {
+          status: HttpStatus.BAD_REQUEST,
+          message: 'A number is outside the allowed range.',
+          code: PRISMA_REQUEST_ERROR_CODES.P2020,
+        };
       case 'P2025':
         return {
           status: HttpStatus.NOT_FOUND,

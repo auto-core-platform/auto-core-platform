@@ -83,6 +83,7 @@ describe('buildTaskHeaderActionState', () => {
       pausePending: true,
       completePending: false,
       completeBlocked: false,
+      completeBlockedStaged: false,
     })
   })
 

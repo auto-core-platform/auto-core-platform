@@ -104,6 +104,8 @@
         "description": "Beschreibung",
         "qty": "Menge",
         "remaining": "Rest",
+        "remainingHint": "Noch gutschreibbare Menge",
+        "remainingHintLabel": "Erklärung zu Rest",
         "unitPrice": "Einzelpreis",
         "discount": "Rabatt",
         "tax": "USt.",

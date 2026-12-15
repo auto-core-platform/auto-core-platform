@@ -7,6 +7,7 @@ import {
   formatWithIntlDateTimeInLocale,
   formatWithIntlDateTimeInZone,
   formatWithIntlNumber,
+  formatWithIntlNumberInLocale,
 } from './intl-private'
 import { parseFiniteNumber, parseIsoDateOnly, toDate } from './parse'
 
@@ -34,6 +35,17 @@ export function formatNumber(
 /** API decimal strings ("1.000", "0.250") as de-AT quantity: "1", "0,25". */
 export function formatQuantity(value: number | string | null | undefined): string {
   return formatNumber(value, { maximumFractionDigits: 3 })
+}
+
+/** Quantity in the UI language, no needless decimals by default: DE "4,5", EN "4.5", whole numbers "2". */
+export function formatQuantityLocalized(
+  value: number | string | null | undefined,
+  language: string = 'de',
+  options: Intl.NumberFormatOptions = { maximumFractionDigits: 3 },
+): string {
+  const parsed = parseFiniteNumber(value)
+  if (parsed == null || !language.startsWith('en')) return formatNumber(value, options)
+  return formatWithIntlNumberInLocale(parsed, 'en-GB', options)
 }
 
 /** Editable quantity input value: de-AT decimal comma, no thousand grouping ("1.000" -> "1", never "1.000" for 1000). */
@@ -65,6 +77,20 @@ export function formatPercent(
     maximumFractionDigits: options?.maximumFractionDigits ?? 1,
   })
   return `${formatted} %`
+}
+
+/**
+ * Stored tax rate (percent points) in the UI language, all stored decimals kept: DE "20,5 %", EN "20.5%".
+ * Values that are not numbers are shown as stored.
+ */
+export function formatTaxRatePercent(rate: number | string, language: string = 'de'): string {
+  const parsed = Number(rate)
+  if (typeof rate === 'string' && (rate.trim() === '' || !Number.isFinite(parsed))) return rate
+  if (!Number.isFinite(parsed)) return String(rate)
+  if (language.startsWith('en')) {
+    return `${formatWithIntlNumberInLocale(parsed, 'en-GB', { maximumFractionDigits: 20 })}%`
+  }
+  return `${formatWithIntlNumberInLocale(parsed, FORMAT_LOCALE, { maximumFractionDigits: 20 })} %`
 }
 
 /** Calendar ISO date (`YYYY-MM-DD`) without local timezone day shift. */

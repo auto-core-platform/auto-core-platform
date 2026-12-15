@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { transformInventoryListItem } from '../inventory/inventory-item.transform.js';
 import { Prisma } from '@prisma/client';
 import ts from 'typescript';
 import { MAX_CUSTOM_FIELDS_PER_ENTITY } from '../custom-fields/custom-fields.constants.js';
@@ -1596,20 +1597,23 @@ describe('invoice and part providers', () => {
           catalog_item_id: 'p1',
           quantity_on_hand: dec(10),
           quantity_reserved: dec(2),
-          location: { name: 'Regal A, Fach 01' },
+          location_id: 'l1',
+          location: { code: 'WH-A01', name: 'Regal A, Fach 01' },
         },
         {
           catalog_item_id: 'p1',
           quantity_on_hand: dec(6),
           quantity_reserved: dec(0),
-          location: { name: 'Regal B, Fach 02' },
+          location_id: 'l2',
+          location: { code: 'WH-A02', name: 'Regal B, Fach 02' },
         },
       ]);
       const results = await part.search(ctx('oil filter'));
 
       expect(results.find((r) => r.id === 'p1')).toMatchObject({
         availableQuantity: 14,
-        binLocation: 'Regal A, Fach 01',
+        binLocation: 'WH-A01 — Regal A, Fach 01',
+        binLocationMore: 1,
       });
       expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-a',
@@ -1617,6 +1621,54 @@ describe('invoice and part providers', () => {
         location: { type: { notIn: ['staging_tote', 'in_transit'] } },
       });
     });
+
+    it.each([
+      ['two bins', [['b', 10, 0], ['a', 4, 0]]],
+      ['tie on available stock', [['b', 5, 0], ['a', 5, 0], ['c', 5, 0]]],
+      ['no bin has available stock', [['b', 2, 2], ['a', 0, 0]]],
+      ['single bin', [['a', 3, 1]]],
+    ] as const)(
+      'AUT-2292: list and Ctrl+K show the same Lagerort and +N (%s)',
+      async (_name, bins) => {
+        const rows = bins.map(([id, onHand, reserved]) => ({
+          location_id: id,
+          quantity_on_hand: dec(onHand),
+          quantity_reserved: dec(reserved),
+          location: { code: `WH-${id}`, name: 'Standardplatz' },
+        }));
+        const { part } = partProvider(
+          rows.map((row) => ({ ...row, catalog_item_id: 'p1' })),
+        );
+        const hit = (await part.search(ctx('oil filter'))).find(
+          (r) => r.id === 'p1',
+        );
+        const listRow = transformInventoryListItem(
+          {
+            id: 'p1',
+            sku: 'OF-1007',
+            name: 'Oil Filter',
+            tenant_id: 'tenant-a',
+            brand: null,
+            retail_price: dec(1),
+            cost_price: null,
+            revision: 1n,
+            stocks: rows.map((row) => ({
+              ...row,
+              id: row.location_id,
+              location: { ...row.location, site_id: 'site-a', type: 'bin' },
+            })),
+            superseded_by: null,
+            defaultLocations: [],
+            vendorArticles: [],
+          } as never,
+          { sumAtp: () => ({ quantityAvailable: dec(1) }) } as never,
+          'site-a',
+        );
+
+        expect(hit?.binLocation).toBe(listRow.warehouse_location);
+        expect(hit?.binLocationMore).toBe(listRow.warehouse_location_more);
+      },
+    );
 
     it('reports the open on-order quantity of the part, zero otherwise', async () => {
       const { part } = partProvider(

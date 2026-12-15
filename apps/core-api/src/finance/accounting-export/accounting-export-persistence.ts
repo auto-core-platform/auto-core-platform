@@ -133,7 +133,6 @@ async function createGeneratedAuditLog(
       entity_id: rowId,
       action: AuditLogAction.CREATE,
       actor_user_id: input.currentUserId,
-      actor_email: tenantContext.getAuthenticatedUser()?.email ?? null,
       actor_role: tenantContext.getAuthenticatedUser()?.role ?? null,
       actor_type: AuditActorType.USER,
       after: {

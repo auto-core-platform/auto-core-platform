@@ -12,7 +12,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { AgentProposalService } from '../agent-proposal/agent-proposal.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
+import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import { assertTaskAccessibleAndNotDone } from './mechanic-task-access.js';
@@ -170,7 +170,7 @@ export class MechanicFindingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-    private readonly siteContext: SiteContextService,
+    private readonly siteAccess: MechanicSiteAccessService,
     private readonly agentProposals: AgentProposalService,
   ) {}
 
@@ -180,14 +180,10 @@ export class MechanicFindingService {
     dto: SubmitMechanicFindingDto,
   ): Promise<SubmitMechanicFindingResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
 
-    const task = await this.loadAccessibleTask(
-      tenantId,
-      siteId,
-      mechanicId,
-      taskId,
-    );
+    const task = await this.loadAccessibleTask(tenantId, mechanicId, taskId);
+    // The site of the order, not the session's active site (AUT-2705, ADR-0022).
+    const siteId = task.workshop_order.site_id;
 
     const findingText = await this.resolveFindingText(
       tenantId,
@@ -297,7 +293,6 @@ export class MechanicFindingService {
 
   private async loadAccessibleTask(
     tenantId: string,
-    siteId: string,
     mechanicId: string,
     taskId: string,
   ) {
@@ -327,12 +322,8 @@ export class MechanicFindingService {
       task,
       taskId,
       mechanicId,
-      `Cannot submit findings for completed task ${taskId}.`,
+      await this.siteAccess.memberSiteIds(),
     );
-
-    if (!task || task.workshop_order.site_id !== siteId) {
-      throw new NotFoundException(`Task ${taskId} not found`);
-    }
 
     assertOrderEditable(task.workshop_order);
     return task;

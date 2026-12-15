@@ -121,7 +121,7 @@ export class MechanicController {
   async getTaskChecklist(@Param('taskId', ParseUUIDPipe) taskId: string) {
     const mechanicId = await this.identity.resolveMechanic();
     const task = await this.execution.getMechanicTaskDetail(mechanicId, taskId);
-    return this.inspections.getTaskChecklist(task.orderId, taskId);
+    return this.inspections.getTaskChecklistForMechanic(task.orderId, taskId);
   }
 
   @Patch('tasks/:taskId/checklist')
@@ -308,6 +308,21 @@ export class MechanicController {
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
     await this.partHandover.receiveStagedPart(mechanicId, taskId, lineItemId);
+    return this.execution.getMechanicTaskDetail(mechanicId, taskId);
+  }
+
+  @Post('tasks/:taskId/parts-receive-all')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Confirm receipt of all staged parts of the task (books them out of the job tote)',
+  })
+  @ApiOkResponse({ type: MechanicTaskDetailDto })
+  async receiveAllParts(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+  ): Promise<MechanicTaskDetailDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    await this.partHandover.receiveAllStagedParts(mechanicId, taskId);
     return this.execution.getMechanicTaskDetail(mechanicId, taskId);
   }
 

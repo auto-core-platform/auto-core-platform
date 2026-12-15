@@ -7,6 +7,7 @@ import type {
   DashboardEntityType,
   EmitDashboardEntityUpdatedInput,
 } from '../dashboard-realtime/dashboard-events.types.js';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { operationToAction } from './prisma-dashboard-realtime.mapper.js';
@@ -120,6 +121,26 @@ type ResolvedRealtime = {
   recipients?: string[];
 };
 
+/** Workshop entities whose events follow the site of the request's order (set by the mechanic site guard). */
+const REQUEST_SITE_SCOPED_TYPES: ReadonlySet<DashboardEntityType> = new Set([
+  'WORKSHOP_TASK',
+  'WORKSHOP_TASK_LINE_ITEM',
+  'WORKSHOP_MEDIA',
+  'LABOR_ENTRY',
+]);
+
+/** The site of the row's order wins; the request scope of the mechanic guard is the fallback; with none, drop. */
+function withRequestSiteScope(
+  type: DashboardEntityType,
+  payload: EmitDashboardEntityUpdatedInput,
+): EmitDashboardEntityUpdatedInput | undefined {
+  if (!REQUEST_SITE_SCOPED_TYPES.has(type) || payload.siteId) {
+    return payload;
+  }
+  const siteId = DashboardRealtimeSiteStorage.current();
+  return siteId ? { ...payload, siteId } : undefined;
+}
+
 type EmitFn = (payload: EmitDashboardEntityUpdatedInput) => void;
 
 function emitTargets(
@@ -170,7 +191,12 @@ export function emitRealtimeForOperation(
   }
 
   const pending = pendingDashboardRealtimeEmits.getStore();
-  const emit: EmitFn = (payload) => {
+  const emit: EmitFn = (scoped) => {
+    const payload = withRequestSiteScope(type, scoped);
+    if (!payload) {
+      // Site-scoped workshop event without a resolvable site: never sent tenant-wide (AUT-2705).
+      return;
+    }
     if (pending) {
       const dedupeKey = `${tenantId}:${type}:${action}:${payload.siteId ?? ''}:${payload.entityId ?? 'bulk'}`;
       pending.set(dedupeKey, () =>

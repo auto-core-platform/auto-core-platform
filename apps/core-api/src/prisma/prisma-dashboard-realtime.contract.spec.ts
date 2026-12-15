@@ -54,6 +54,15 @@ const BULK_OPS = [
   ['deleteMany', 'DELETED'],
 ] as const;
 
+/** A row carrying its site along the type's site path (workshop rows without a site are dropped, AUT-2705). */
+function siteRowOf(type: DashboardEntityType): object {
+  const path = REALTIME_SITE_PATHS[type] ?? [];
+  return path.reduceRight<unknown>(
+    (inner, key) => ({ [key]: inner }),
+    'site-a',
+  ) as object;
+}
+
 function delegateWith(rows: unknown[]) {
   const findMany = jest.fn().mockResolvedValue(rows);
   const findFirst = jest.fn().mockResolvedValue(null);
@@ -70,9 +79,10 @@ describe('entity_updated contract (AUT-2508)', () => {
       '%s emits one event per matched row with entityId',
       async (operation, action) => {
         const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+        const siteRow = siteRowOf(type as DashboardEntityType);
         const delegate = delegateWith([
-          { id: 'row-1', catalog_item_id: 'row-1' },
-          { id: 'row-2', catalog_item_id: 'row-2' },
+          { id: 'row-1', catalog_item_id: 'row-1', ...siteRow },
+          { id: 'row-2', catalog_item_id: 'row-2', ...siteRow },
         ]);
         const key = model.charAt(0).toLowerCase() + model.slice(1);
         const query = jest.fn().mockResolvedValue({ count: 2 });

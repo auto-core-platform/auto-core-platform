@@ -25,6 +25,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
+import { isValidCustomerEmail, isValidCustomerPhone } from './customer-field-rules'
 import { requiredIdentityRule } from './customer-name-rules'
 import { customerBlockedReason, isPersonNameRequired, missingCustomerIdentity } from './customer-identity'
 import { useAuthSession } from '@/api/auth-session'
@@ -47,12 +48,9 @@ interface CustomerDialogProps {
     trigger?: React.ReactNode
     open?: boolean
     onOpenChange?: (open: boolean) => void
-    /**
-     * List create: the caller sends the create behind a pending row. The dialog closes at once and
-     * submits only once per opening, so a double click cannot create the customer twice.
-     */
-    onCreate?: (payload: Partial<Customer>) => void
-    /** Create mode only: values the form starts with, such as the entries of a refused create. */
+    /** List create: offers "Anlegen und öffnen" next to "Anlegen"; both wait for the server and keep the dialog on a refusal. */
+    withOpen?: boolean
+    /** Create mode only: values the form starts with. */
     initialValues?: Partial<Customer>
 }
 
@@ -77,12 +75,12 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     payment_terms_text: '',
 }
 
-/** Edit starts from the customer; create from the defaults, overlaid with the entries of a refused create. */
+/** Edit starts from the customer; create from the defaults, overlaid with `initialValues`. */
 function formValues(customer?: Customer, initialValues?: Partial<Customer>): Partial<Customer> {
     return customer ?? { ...DEFAULT_CUSTOMER, ...initialValues }
 }
 
-export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, onCreate, initialValues }: CustomerDialogProps) {
+export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, withOpen, initialValues }: CustomerDialogProps) {
     const { t } = useTranslation('customers')
     useEffect(() => {
         void ensureNamespaceLoaded('customers')
@@ -95,10 +93,9 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, onSubmitDefault, isPending, existingCustomer } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, isPending, existingCustomer, failure, reset } = useCustomerDialogSubmit({
         customer,
-        isOpen,
-        onCreate,
+        withOpen,
         fieldNames: Object.keys(DEFAULT_CUSTOMER),
         setError: form.setError,
         finish: () => {
@@ -113,6 +110,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
+        if (!newOpen) reset()
         onOpenChange?.(newOpen)
         if (!newOpen && !isEdit) {
             form.reset()
@@ -143,7 +141,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                     <DialogTitle>{isEdit ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
-                    <form id="customer-dialog-form" onSubmit={form.handleSubmit(onSubmitDefault)} className="space-y-4">
+                    <form id="customer-dialog-form" noValidate onSubmit={form.handleSubmit(onSubmitDefault)} className="space-y-4">
                         <FormField
                             control={form.control}
                             name="type"
@@ -221,6 +219,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <FormField
                                 control={form.control}
                                 name="phone"
+                                rules={{ validate: (value) => isValidCustomerPhone(value) || t('dialog.errors.phone') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('dialog.phone')}</FormLabel>
@@ -234,6 +233,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <FormField
                                 control={form.control}
                                 name="email"
+                                rules={{ validate: (value) => isValidCustomerEmail(value) || t('dialog.errors.email') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('dialog.email')}</FormLabel>
@@ -297,10 +297,15 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                 </Form>
                 <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
                 <DialogFooter className="flex-col max-sm:gap-2 sm:flex-col sm:space-x-0">
+                {failure ? (
+                    <p role="alert" className="text-sm text-destructive">
+                        {failure}
+                    </p>
+                ) : null}
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <CustomerDialogActions
                             isEdit={isEdit}
-                            withOpen={!!onCreate}
+                            withOpen={!!withOpen}
                             isPending={isPending}
                             blocked={missing.length > 0}
                             onCancel={() => handleOpenChange(false)}

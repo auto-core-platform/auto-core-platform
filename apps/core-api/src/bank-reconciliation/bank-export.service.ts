@@ -307,7 +307,6 @@ export class BankExportService {
         entity_id: batch.id,
         action: AuditLogAction.CREATE,
         actor_user_id: userId,
-        actor_email: actor?.email ?? null,
         actor_role: actor?.role ?? null,
         actor_type: AuditActorType.USER,
         after: {

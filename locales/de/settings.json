@@ -365,6 +365,8 @@
       "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
+      "preview": "Codes: {{codes}}",
+      "backToPicking": "Zurück zur Kommissionierung",
       "toggle": "Als Serie anlegen",
       "from": "Von",
       "to": "Bis",
@@ -827,7 +829,7 @@
       "targetId": "Ziel-ID: {{id}}",
       "occurredAt": "Zeitpunkt",
       "actorType": "Akteurtyp",
-      "actorEmail": "E-Mail des Akteurs",
+      "actorName": "Akteur",
       "actorRole": "Rolle des Akteurs",
       "requestId": "Request-ID",
       "sourceIp": "Quelle / IP",
@@ -2718,7 +2720,11 @@
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, der Arbeitsplatz wird frei.",
     "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Arbeitsplätze werden frei.",
     "disableConfirm": "Ausschalten und absagen",
-    "disableConfirmPlain": "Ausschalten"
+    "disableConfirmPlain": "Ausschalten",
+    "turnedOn": "Online-Buchung eingeschaltet.",
+    "turnedOff": "Online-Buchung ausgeschaltet.",
+    "turnedOffCancelled_one": "Online-Buchung ausgeschaltet. {{count}} Anfrage abgesagt.",
+    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt."
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",

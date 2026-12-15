@@ -155,6 +155,27 @@ function buildLocationSubtreeFilter(
   return filters;
 }
 
+/** Bins of the filtered warehouse subtree: one query per request, no per-row lookups. */
+async function loadLocationScopeIds(
+  client: {
+    storageLocation: Pick<PrismaService['storageLocation'], 'findMany'>;
+  },
+  tenantId: string,
+  siteId: string,
+  location: string | undefined,
+): Promise<ReadonlySet<string> | undefined> {
+  if (!location) return undefined;
+  const rows = await client.storageLocation.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      OR: buildLocationSubtreeFilter(location),
+    },
+    select: { id: true },
+  });
+  return new Set(rows.map((row) => row.id));
+}
+
 function buildLegacyInventoryWhere(
   tenantId: string,
   siteId: string,
@@ -328,9 +349,20 @@ export class InventoryService {
       context.siteId,
       items.map((item) => item.id),
     );
+    const scopeIds = await loadLocationScopeIds(
+      this.prisma,
+      context.tenantId,
+      context.siteId,
+      params.location,
+    );
     const transformedItems = items.map((item) =>
       withOnOrder(
-        transformInventoryListItem(item, this.atpService, context.siteId),
+        transformInventoryListItem(
+          item,
+          this.atpService,
+          context.siteId,
+          scopeIds,
+        ),
         onOrder,
       ),
     );
@@ -359,6 +391,12 @@ export class InventoryService {
           params.sortDirection,
         );
         const limit = parseInventoryCursorLimit(params);
+        const scopeIds = await loadLocationScopeIds(
+          tx,
+          tenantId,
+          siteId,
+          params.location,
+        );
         const baseWhere = buildLegacyInventoryWhere(tenantId, siteId, params);
         const page = await fetchKeysetListPage(
           {
@@ -387,7 +425,12 @@ export class InventoryService {
                 take,
               }),
             mapRow: (item) =>
-              transformInventoryListItem(item, this.atpService, siteId),
+              transformInventoryListItem(
+                item,
+                this.atpService,
+                siteId,
+                scopeIds,
+              ),
             readSortValue: (item, prismaField) =>
               item[prismaField as keyof typeof item],
           },

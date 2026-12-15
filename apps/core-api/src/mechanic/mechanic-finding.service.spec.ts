@@ -12,6 +12,7 @@ import {
   TENANT_ID,
   mockPrisma,
   mockTenantContext,
+  mockSiteAccess,
 } from './mechanic.spec.support.js';
 
 const OPEN_TASK = {
@@ -32,9 +33,6 @@ const OPEN_TASK = {
 };
 
 describe('MechanicFindingService', () => {
-  const mockSiteContext = {
-    getSiteId: jest.fn().mockResolvedValue('site-1'),
-  };
   const mockAgentProposals = {
     persistPendingAction: jest.fn(),
   };
@@ -46,7 +44,7 @@ describe('MechanicFindingService', () => {
     service = new MechanicFindingService(
       mockPrisma,
       mockTenantContext,
-      mockSiteContext as never,
+      mockSiteAccess,
       mockAgentProposals as never,
     );
   });
@@ -181,7 +179,9 @@ describe('MechanicFindingService', () => {
   });
 
   it('includes only the requested media_ids in the proposal payload', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      OPEN_TASK,
+    );
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
       { id: 'media-1', mime_type: 'image/jpeg', caption: null },
       { id: 'media-2', mime_type: 'image/png', caption: null },
@@ -211,7 +211,9 @@ describe('MechanicFindingService', () => {
   });
 
   it('attaches no media for an explicit empty media_ids list', async () => {
-    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+      OPEN_TASK,
+    );
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
       { id: 'media-1', mime_type: 'image/jpeg', caption: null },
     ]);

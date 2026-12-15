@@ -887,6 +887,7 @@ describe('invoice-pdf.layout', () => {
       const header = buildInvoiceHeader('CN-2026-0002', escapeHtml, snapshot);
 
       expect(header).toContain('<h1>Rechnungskorrektur</h1>');
+      expect(header).toContain('CN-2026-0002 · zu Rechnung RE-2026-0042');
       expect(header).not.toContain('Gutschrift');
       expect(header).not.toContain('Stornorechnung');
     });

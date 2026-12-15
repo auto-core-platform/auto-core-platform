@@ -8,7 +8,6 @@ function auditRow(id: string, at: string, over: Record<string, unknown> = {}) {
     entity_id: 'line-1',
     action: 'UPDATE',
     actor_user_id: 'u1',
-    actor_email: 'lead@example.test',
     actor_type: 'USER',
     occurred_at: new Date(at),
     before: null,
@@ -23,6 +22,7 @@ describe('PurchaseOrderHistoryService', () => {
     purchaseOrder: { findFirst: jest.fn() },
     auditLog: { findMany: jest.fn() },
     catalogItem: { findMany: jest.fn() },
+    tenantMember: { findMany: jest.fn() },
   };
   const tenantContext = { getTenantId: jest.fn() };
   const siteContext = { getSiteId: jest.fn() };
@@ -36,6 +36,17 @@ describe('PurchaseOrderHistoryService', () => {
     jest.resetAllMocks();
     tenantContext.getTenantId.mockResolvedValue('t1');
     siteContext.getSiteId.mockResolvedValue('s1');
+    prisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user: {
+          id: 'u1',
+          firebaseUid: null,
+          email: 'lead@example.test',
+          firstName: null,
+          lastName: null,
+        },
+      },
+    ]);
     prisma.catalogItem.findMany.mockResolvedValue([
       { id: 'cat-1', sku: 'OF-1', name: 'Ölfilter' },
     ]);

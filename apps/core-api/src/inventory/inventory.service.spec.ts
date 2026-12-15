@@ -42,6 +42,7 @@ describe('InventoryService', () => {
     brand: { findFirst: jest.fn() },
     revenueGroup: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
+    storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
     siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
     purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
@@ -629,7 +630,7 @@ describe('InventoryService', () => {
             {
               quantity_on_hand: 10,
               quantity_reserved: 2,
-              location: { name: 'Loc 1', site_id: 'site-1', type: 'bin' },
+              location: { code: 'L-1', name: 'Loc 1', site_id: 'site-1', type: 'bin' },
             },
           ],
           superseded_by: null,
@@ -666,7 +667,9 @@ describe('InventoryService', () => {
             vendor_costs: [],
             status: 'IN_STOCK',
             quantity_available: 8,
-            warehouse_location: 'Loc 1',
+            warehouse_location: 'L-1 — Loc 1',
+            warehouse_location_quantity: 8,
+            warehouse_location_more: 0,
             revision: 10,
             quantity_on_order: 0,
             on_order_sources: [],
@@ -686,6 +689,8 @@ describe('InventoryService', () => {
             status: 'SUPERSEDED',
             quantity_available: 0,
             warehouse_location: null,
+            warehouse_location_quantity: null,
+            warehouse_location_more: 0,
             revision: 20,
             quantity_on_order: 0,
             on_order_sources: [],
@@ -882,6 +887,18 @@ describe('InventoryService', () => {
     it('should filter by location', async () => {
       const location = '11111111-1111-4111-8111-111111111111';
       await service.findAll({ page: 1, limit: 10, location });
+
+      expect(mockPrismaService.storageLocation.findMany).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(mockPrismaService.storageLocation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            site_id: 'site-1',
+          }),
+        }),
+      );
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({

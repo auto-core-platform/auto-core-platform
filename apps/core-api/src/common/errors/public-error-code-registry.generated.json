@@ -1941,6 +1941,16 @@
       "public": false,
       "params": []
     },
+    "LABOR_ENTRY_ALREADY_OPEN": {
+      "public": true,
+      "params": [
+        "runningTaskId"
+      ]
+    },
+    "LABOR_ENTRY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "LABOR_FITMENT_KEY_CONFLICT": {
       "public": false,
       "params": []
@@ -2277,6 +2287,10 @@
         "bookedBy"
       ]
     },
+    "LOANER_DAILY_RATE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
       "public": true,
       "params": [
@@ -2284,6 +2298,10 @@
       ]
     },
     "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FEE_TOO_LARGE": {
       "public": true,
       "params": []
     },
@@ -2328,6 +2346,10 @@
       "params": [
         "minOdometer"
       ]
+    },
+    "LOANER_ODOMETER_TOO_LARGE": {
+      "public": true,
+      "params": []
     },
     "LOANER_ORDER_CUSTOMER_MISMATCH": {
       "public": true,
@@ -2559,6 +2581,10 @@
       "public": false,
       "params": []
     },
+    "NUMERIC_VALUE_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": {
       "public": true,
       "params": []
@@ -2698,11 +2724,27 @@
       "public": false,
       "params": []
     },
+    "PART_NOT_STAGED": {
+      "public": true,
+      "params": []
+    },
+    "PART_REQUEST_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_REQUEST_DESCRIPTION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "PART_REQUEST_QTY_TOO_LARGE": {
       "public": true,
       "params": [
         "max"
       ]
+    },
+    "PART_REQUEST_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
     },
     "PICKERL_57A_PREP": {
       "public": false,
@@ -2953,6 +2995,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -3409,6 +3455,10 @@
       "public": false,
       "params": []
     },
+    "STOCK_ADJUST_BOTH_GIVEN": {
+      "public": true,
+      "params": []
+    },
     "STOCK_ADJUST_COUNT_CONFLICT": {
       "public": true,
       "params": [
@@ -3416,12 +3466,20 @@
         "available"
       ]
     },
+    "STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [
         "locationName",
         "available"
       ]
+    },
+    "STOCK_ADJUST_QUANTITY_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "STOCK_ADJUST_ZERO_QUANTITY": {
       "public": true,
@@ -3576,11 +3634,19 @@
       "public": true,
       "params": []
     },
+    "TASK_ALREADY_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "TASK_HAS_OPEN_PART_REQUEST": {
       "public": true,
       "params": [
         "parts"
       ]
+    },
+    "TASK_LINE_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "TENANT_INACTIVE": {
       "public": true,
@@ -3916,7 +3982,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MAKE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MILEAGE_DECREASE_REQUIRES_REASON": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MODEL_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4047,6 +4121,10 @@
     },
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_VALIDATION_FAILED": {
+      "public": true,
       "params": []
     },
     "VEHICLE_VIN_DUPLICATE": {

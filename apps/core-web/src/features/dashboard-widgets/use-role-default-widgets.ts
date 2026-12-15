@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Access } from '@/access/access'
-import { defaultsMarkerKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsMarkerKey, defaultsRejectedKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { hasLegacyWidgets } from '@/features/dashboard-widgets/use-dashboard-widgets'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
+
+type TemplateInput = Omit<DashboardWidget, 'id' | 'createdAt'>
 
 type RoleDefaultWidgetsInput = {
   access: Access
@@ -10,25 +12,49 @@ type RoleDefaultWidgetsInput = {
   isLoading?: boolean
   isError?: boolean
   storageKey: string
-  addWidget: (input: Omit<DashboardWidget, 'id' | 'createdAt'>) => void
+  addWidget: (input: TemplateInput) => void
+  /** Server mode: the server remembers per user and tenant that the templates were offered. */
+  defaultsOffered?: boolean
+  offerDefaults?: (templates: TemplateInput[]) => void
+}
+
+/** Templates to create now; empty when the dashboard is configured or this browser already offered them. */
+function templatesToCreate(access: Access, configured: boolean, markedOnDevice: boolean): TemplateInput[] {
+  return configured || markedOnDevice ? [] : defaultWidgetsForAccess(access)
 }
 
 /**
- * First visit (no marker yet): role defaults for an empty dashboard, once the permissions and the server list are
- * known. Existing users with an empty list get them once too; whoever then removes every widget keeps an empty
- * dashboard. A browser whose pre-server widgets are still waiting for the import is not "unconfigured" either.
+ * First visit (offer not recorded yet): role defaults for an empty dashboard, once the permissions and the server
+ * list are known. The server records the offer per user and tenant (AUT-2339), so whoever then removes every widget
+ * keeps an empty dashboard on every device; the templates are created there in one step, in template order. A
+ * browser whose pre-server widgets are still waiting for the import is not "unconfigured" either, and a device
+ * that already offered them before the server remembered it only records the offer. Without an active tenant the
+ * browser marker does the same job locally.
  */
-export function useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget }: RoleDefaultWidgetsInput) {
+export function useRoleDefaultWidgets({
+  access,
+  widgets,
+  isLoading,
+  isError,
+  storageKey,
+  addWidget,
+  defaultsOffered,
+  offerDefaults,
+}: RoleDefaultWidgetsInput) {
   const markerKey = defaultsMarkerKey(storageKey)
-  const [defaultsPending] = useState(() => window.localStorage.getItem(markerKey) === null)
-  const seeded = useRef(false)
+  const [markedOnDevice] = useState(() => window.localStorage.getItem(markerKey) !== null)
+  const [rejected] = useState(() => window.localStorage.getItem(defaultsRejectedKey(storageKey)) !== null)
+  const handled = useRef(false)
+  const pending = offerDefaults ? defaultsOffered === false && !rejected : !markedOnDevice
+  const ready = pending && access.ready && !isLoading && !isError
 
   useEffect(() => {
-    if (!defaultsPending || !access.ready || seeded.current || isLoading || isError) return
-    seeded.current = true
+    if (!ready || handled.current) return
+    handled.current = true
+    const templates = templatesToCreate(access, widgets.length > 0 || hasLegacyWidgets(storageKey), markedOnDevice)
+    if (offerDefaults) return offerDefaults(templates)
     window.localStorage.setItem(markerKey, '1')
-    if (widgets.length > 0 || hasLegacyWidgets(storageKey)) return
     // `addWidget` appends, so the defaults go in in template order.
-    defaultWidgetsForAccess(access).forEach(addWidget)
-  }, [defaultsPending, isLoading, isError, widgets.length, markerKey, storageKey, access, addWidget])
+    templates.forEach(addWidget)
+  }, [ready, widgets.length, markerKey, markedOnDevice, storageKey, access, addWidget, offerDefaults])
 }

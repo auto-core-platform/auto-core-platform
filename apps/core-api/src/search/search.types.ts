@@ -58,6 +58,8 @@ export interface SearchResult {
   availableQuantity?: number;
   /** Parts only: bin with the most available stock at the active site. */
   binLocation?: string | null;
+  /** Parts only: number of further bins with available stock. */
+  binLocationMore?: number;
   /** Parts only: open quantity on order or in transit to the active site. */
   onOrderQuantity?: number;
 }

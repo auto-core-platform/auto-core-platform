@@ -12,3 +12,11 @@ export function formatVehicleLabel(vehicle?: VehicleIdentity | null): string {
     .filter(Boolean)
     .join(' ')
 }
+
+/** Joins non-empty parts with " · " so an unknown vehicle label leaves no dangling separators. */
+export function joinLabelParts(parts: ReadonlyArray<string | null | undefined>): string {
+  return parts
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' · ')
+}

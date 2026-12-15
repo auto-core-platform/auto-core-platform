@@ -191,7 +191,7 @@ describe('Labor operation import (e2e)', () => {
       action: 'CREATE',
       source: 'import',
       actor_user_id: job.created_by,
-      actor_email: suite.tenant.email,
+      actor_email: null,
       actor_role: 'ADMIN',
       actor_type: 'USER',
       before: null,

@@ -274,8 +274,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       returnBody = body
       return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
     })
-    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117.00')
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117,00')
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
+    await page.getByLabel('Betrag (€)').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -285,6 +286,49 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 0)
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const amount = page.getByLabel('Betrag (€)')
+    await amount.fill('1.2.50')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toBeVisible()
+    await page.locator('#return-cost-amount-error').scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-amount-invalid-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await amount.fill('1.250')
+    await page.getByLabel('Grund').fill('Pauschale')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(125000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2352: a return km below the hand-over reading shows 15.000 at the km field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: { statusCode: 400, code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } },
+    }))
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 15.000')
+    await expect(page.getByLabel('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-km-server-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
   })
 
   test('AUT-2018: return names the next reservation and the preparation step (de, 375px)', async ({ page }, testInfo) => {
@@ -724,10 +768,22 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: mockFleet.map((vehicle) => ({ ...vehicle, dailyRateCents: 3900 })) }),
+      })
+    })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
-    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveValue('39,00')
+    await page.getByRole('textbox', { name: 'Tagessatz' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-sales-write-actions-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1402,6 +1458,28 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   }
 
+  test.describe('Availability quick range on a touch tablet (AUT-2353)', () => {
+    test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+    test('WHEN Heute/Morgen are measured on a 768×1024 touch tablet THEN both are at least 44px high', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await setupLoanerRoutes(page)
+      await page.goto('/workshop/loaner-vehicles')
+      expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), 'coarse pointer').toBe(true)
+      for (const name of ['Heute', 'Morgen']) {
+        const radio = page.getByRole('radio', { name })
+        await expect(radio).toBeVisible()
+        expect((await radio.boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
+      }
+      await expect(page.getByTestId('availability-row-loaner-1')).toBeVisible()
+      await testInfo.attach('loaner-availability-quick-range-de-768-touch', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  })
+
   /** Two vehicles: the first is blocked by `blocking` (any day), the second is free. Opens the table booking for the first one for tomorrow. */
   async function openBlockedBookingDialog(page: Page, blocking: Record<string, unknown>) {
     const second = {
@@ -1630,7 +1708,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-    const toast = await expectMountedToast(page, 'mindestens 18712 sein')
+    const toast = await expectMountedToast(page, 'mindestens 18.712 sein')
     await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
     expect(problems).toEqual([])
   })
@@ -1679,8 +1757,13 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
 
-    const toast = await expectMountedToast(page, 'mindestens 18450 sein')
-    await attachToastShots(page, testInfo, toast, 'loaner-return-odometer-minimum-de')
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 18.450 sein')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-odometer-minimum-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     expect(problems).toEqual([])
   })
 
@@ -2450,6 +2533,40 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
 
+    test('AUT-2513: edit dialog shows the daily-rate limit at the field, keeps the dialog and input, no toast (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackBrowserErrors(page, 400)
+      await mockManagedFleet(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            code: 'LOANER_DAILY_RATE_TOO_LARGE',
+            message: ['dailyRateCents is too large'],
+            field_issues: [{ field: 'dailyRateCents', code: 'LOANER_DAILY_RATE_TOO_LARGE' }],
+          }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Bearbeiten' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Ersatzfahrzeug bearbeiten' })
+      await dialog.getByLabel('Tagessatz').fill('999999999')
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect(dialog.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })).toBeVisible()
+      await expect(dialog.getByLabel('Tagessatz')).toHaveValue('999999999')
+      await expect(dialog.getByLabel('Tagessatz')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+      await testInfo.attach('aut2513-edit-dialog-rate-too-large-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
     test('AUT-2018: a vehicle in preparation shows its status and "Wieder verfügbar" sets it ready (de, desktop)', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width: 1280, height: 800 })
@@ -2989,4 +3106,84 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
     })
   })
+  const tooLargeBody = (field: string, code: string) => ({
+    statusCode: 400,
+    code,
+    message: [`${field} is too large`],
+    field_issues: [{ field, code }],
+  })
+
+  test('AUT-2513: daily rate above the limit shows the field error, keeps the input, no toast (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify(tooLargeBody('dailyRateCents', 'LOANER_DAILY_RATE_TOO_LARGE')),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    const rate = page.getByLabel('Tagessatz')
+    await rate.fill('999999999')
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: 'Tagessatz zu hoch (max. 1.000,00 €)' })
+    await expect(alert).toBeVisible()
+    await expect(rate).toHaveValue('999999999')
+    await expect(rate).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await testInfo.attach('aut2513-daily-rate-too-large-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2513: return amount above the limit shows the field error, keeps the input, no toast (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: tooLargeBody('feeCents', 'LOANER_FEE_TOO_LARGE'),
+    }))
+    await page.getByLabel('Betrag (€)').fill('999999999')
+    await page.getByLabel('Grund').fill('Synthetischer Test')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: 'Betrag zu hoch (max. 100.000,00 €)' })
+    await expect(alert).toBeVisible()
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('999999999')
+    await expect(page.getByLabel('Betrag (€)')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByLabel('Kilometerstand')).toHaveValue('15100')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await alert.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut2513-return-fee-too-large-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2513: return amount exactly on the limit is sent and saved (de, 1280px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    await page.getByLabel('Betrag (€)').fill('100000')
+    await page.getByLabel('Grund').fill('Synthetischer Test')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(10_000_000)
+    await expect(page.getByRole('alert').filter({ hasText: 'zu hoch' })).toHaveCount(0)
+    await testInfo.attach('aut2513-return-fee-at-limit-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
 })

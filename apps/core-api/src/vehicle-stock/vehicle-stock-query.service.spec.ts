@@ -39,7 +39,7 @@ describe('VehicleStockQueryService', () => {
     };
     vehicleListing: { findFirst: jest.Mock };
     storageLocation: { findFirst: jest.Mock };
-    customer: { findFirst: jest.Mock };
+    customer: { findFirst: jest.Mock; findMany: jest.Mock };
     auditLog: { findMany: jest.Mock };
     user: { findFirst: jest.Mock };
   };
@@ -78,6 +78,7 @@ describe('VehicleStockQueryService', () => {
       },
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
@@ -244,6 +245,48 @@ describe('VehicleStockQueryService', () => {
           }),
         }),
       );
+    });
+
+    it('resolves reservation history names from the current customer, tenant-scoped (AUT-2667)', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', ledger_entries: [], sales: [] });
+      prisma.auditLog.findMany.mockResolvedValue([
+        {
+          id: 'a-1',
+          occurred_at: new Date('2026-12-01T10:00:00.000Z'),
+          actor_email: 'seller@example.com',
+          before: { customer_id: 'cust-0', customer_name: 'Alt Gespeichert' },
+          after: { customer_id: 'cust-1', customer_name: 'Alt Gespeichert' },
+          diff: { event: 'RESERVATION_CHANGED' },
+        },
+        {
+          id: 'a-2',
+          occurred_at: new Date('2026-11-01T10:00:00.000Z'),
+          actor_email: null,
+          before: { customer_id: null },
+          after: { customer_id: 'cust-other-tenant' },
+          diff: { event: 'RESERVED' },
+        },
+      ]);
+      prisma.customer.findMany.mockResolvedValue([
+        { id: 'cust-0', first_name: 'Max', last_name: 'Muster', company_name: null },
+        { id: 'cust-1', first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+      ]);
+
+      const result = await service.detail('vehicle-1');
+
+      expect(prisma.customer.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: tenantId,
+            id: { in: expect.arrayContaining(['cust-0', 'cust-1', 'cust-other-tenant']) },
+          },
+        }),
+      );
+      expect(result.reservation_history).toEqual([
+        expect.objectContaining({ customer_name: 'Susi Sorglos', previous_customer_name: 'Max Muster' }),
+        expect.objectContaining({ customer_name: null, previous_customer_name: null }),
+      ]);
+      expect(JSON.stringify(result.reservation_history)).not.toContain('Alt Gespeichert');
     });
 
     it('does not expose Kaufvertrag archive internals of nested sales', async () => {
@@ -712,15 +755,19 @@ describe('VehicleStockQueryService', () => {
             entityType: 'VehicleReservation',
             entityId: 'v-1',
             actorUserId: 'user-1',
-            diff: { event: 'RESERVED' },
-            after: expect.objectContaining({
-              customer_name: 'Susi Sorglos',
+            diff: { event: 'RESERVED', note_changed: true },
+            after: {
+              customer_id: 'cust-1',
               reserved_until: '2026-12-12',
+              note: '[OMITTED]',
               deposit: '500.00',
-            }),
+            },
           }),
           expect.anything(),
         );
+        const journal = JSON.stringify(audit.recordTenantMutation.mock.calls[0][0]);
+        expect(journal).not.toContain('Susi');
+        expect(journal).not.toContain('Finanzierung');
       });
 
       it('journals a change of customer with the previous reservation', async () => {
@@ -747,12 +794,15 @@ describe('VehicleStockQueryService', () => {
 
         expect(audit.recordTenantMutation).toHaveBeenCalledWith(
           expect.objectContaining({
-            diff: { event: 'RESERVATION_CHANGED' },
-            before: expect.objectContaining({ customer_name: 'Max Muster' }),
-            after: expect.objectContaining({ customer_name: 'Susi Sorglos' }),
+            diff: { event: 'RESERVATION_CHANGED', note_changed: false },
+            before: expect.objectContaining({ customer_id: 'cust-0' }),
+            after: expect.objectContaining({ customer_id: 'cust-1' }),
           }),
           expect.anything(),
         );
+        const journal = JSON.stringify(audit.recordTenantMutation.mock.calls[0][0]);
+        expect(journal).not.toContain('Max');
+        expect(journal).not.toContain('Susi');
       });
 
       it('clears all reservation columns and journals the release', async () => {
@@ -786,7 +836,9 @@ describe('VehicleStockQueryService', () => {
           }),
         );
         expect(audit.recordTenantMutation).toHaveBeenCalledWith(
-          expect.objectContaining({ diff: { event: 'RESERVATION_RELEASED' } }),
+          expect.objectContaining({
+            diff: { event: 'RESERVATION_RELEASED', note_changed: false },
+          }),
           expect.anything(),
         );
       });

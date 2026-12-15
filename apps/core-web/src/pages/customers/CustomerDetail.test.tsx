@@ -766,6 +766,16 @@ describe('CustomerDetail characterization', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/vehicles/veh-1')
     })
 
+    it('shows vehicle rows as plain display without vehicle.read (ACCOUNTING)', () => {
+      mockRole = 'ACCOUNTING'
+      renderDetail(baseCustomer({ vehicle_parties: [audiOwner] }))
+      openTab(detail.tabs.vehicles)
+
+      const panel = within(screen.getByRole('tabpanel'))
+      expect(panel.queryByRole('button', { name: fill(detail.aria.openVehicle, { make: 'Audi', model: 'A3' }) })).not.toBeInTheDocument()
+      expect(panel.getByText('Audi A3')).toBeInTheDocument()
+    })
+
     it('shows the empty state without vehicles', () => {
       renderDetail(baseCustomer())
       openTab(detail.tabs.vehicles)
@@ -982,7 +992,7 @@ describe('CustomerDetail characterization', () => {
                   title: 'UPDATE',
                   ref_id: 'aud-1',
                   ref_link: null,
-                  summary: { action: 'UPDATE', actor_email: 'admin@example.com' },
+                  summary: { action: 'UPDATE' },
                 },
                 {
                   id: 'mail-1',

@@ -277,7 +277,8 @@ test.describe('Blueprint: Vehicles Module', () => {
     await vin.fill('123');
     await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('3/17 Zeichen');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
-    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinLength)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinCharset)).toHaveCount(0);
     await testInfo.attach('aut1746-vin-too-short-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -286,7 +287,8 @@ test.describe('Blueprint: Vehicles Module', () => {
 
     await vin.fill('WVWZZZ1KZIOQ12345');
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
-    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinCharset)).toBeVisible();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinLength)).toHaveCount(0);
     await testInfo.attach('aut1746-vin-ioq-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -363,7 +365,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByRole('button', { name: /Änderungen speichern/ }).click();
 
     await expect.poll(() => patchBody?.plate).toBe('W-LEGACY-1');
-    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toHaveCount(0);
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinLength)).toHaveCount(0);
     await testInfo.attach('aut1746-legacy-vin-edit-saved-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

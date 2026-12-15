@@ -1,8 +1,5 @@
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { WorkshopOrder } from '@/api/types'
 import { customerMatchFromError, type CustomerMatchCandidate, type CustomerMatchChoice } from './QuickRegisterCustomerMatch'
-import type { DataTablePendingRowMeta } from '@/components/data-table/data-table-states'
-import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 import {
   buildRegisterPayload,
   conflictFromError,
@@ -12,9 +9,7 @@ import {
   type OtherSitePickerlOrder,
   type NewVehicleForm,
 } from '@/features/workshop/intake-form'
-import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { getErrorMessage } from '@/lib/error-utils'
-import { generateId } from '@/lib/id'
 import { parseExistingVehicle } from './parse-existing-vehicle'
 
 type ExistingVehicle = {
@@ -23,18 +18,6 @@ type ExistingVehicle = {
   make: string
   model: string
   customer: WorkshopOrder['customer']
-}
-
-/** Why a list-pending create failed. `conflict` keeps the live order of a VEHICLE_HAS_ACTIVE_ORDER 409 reachable. */
-export type PendingOrderFailure = {
-  message: string
-  conflict?: { orderId: string; orderNumber?: string }
-}
-
-export type WorkshopOrderListPendingRow = WorkshopOrderListRow & DataTablePendingRowMeta & {
-  /** The submitted payload, so Retry re-sends exactly this create on the same row. */
-  createPayload: CreateOrderPayload
-  pendingFailure?: PendingOrderFailure
 }
 
 export type CreateOrderPayload = {
@@ -56,75 +39,6 @@ export type CreateOrderPayload = {
 }
 
 type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string; order_number?: string }>
-
-export function buildWorkshopOrderPendingListRow(
-  localId: string,
-  vehicle: ExistingVehicle,
-  createPayload: CreateOrderPayload,
-): WorkshopOrderListPendingRow {
-  return {
-    id: localId,
-    __dataTablePending: true,
-    createPayload,
-    orderNo: '',
-    customer: getWorkshopCustomerDisplayName({ customer: vehicle.customer } as WorkshopOrder),
-    vehicle: `${formatVehicleLabel(vehicle)}`,
-    openedAt: '',
-    status: 'SCHEDULED',
-  }
-}
-
-type PendingCallbacks = {
-  listPendingMode: boolean
-  onPendingOrder?: (row: WorkshopOrderListPendingRow, meta: { localId: string }) => void
-  onPendingOrderSettled?: (localId: string, serverOrderId: string) => void
-  closeDialog: () => void
-}
-
-export function startPendingWorkshopOrder(
-  vehicle: ExistingVehicle,
-  payload: CreateOrderPayload,
-  callbacks: PendingCallbacks,
-): string | undefined {
-  if (!callbacks.listPendingMode || !callbacks.onPendingOrder) return undefined
-  const localId = generateId()
-  callbacks.onPendingOrder(buildWorkshopOrderPendingListRow(localId, vehicle, payload), { localId })
-  callbacks.closeDialog()
-  return localId
-}
-
-/**
- * Runs (or re-runs) the create behind a pending row. The row stays until the orders refetch that
- * `useCreateWorkshopOrder` triggers, so a failure only marks it and a retry reuses the same row id.
- */
-export async function createPendingWorkshopOrder(
-  localId: string,
-  payload: CreateOrderPayload,
-  createOrder: CreateOrderFn,
-  outcome: {
-    createFailedMessage: string
-    onSettled: (localId: string, serverOrderId: string) => void
-    onFailed: (localId: string, failure: PendingOrderFailure) => void
-  },
-): Promise<void> {
-  let order: { id: string }
-  try {
-    order = await createOrder(payload)
-  } catch (error) {
-    outcome.onFailed(localId, pendingOrderFailureFromError(error, payload.vehicleId, outcome.createFailedMessage))
-    return
-  }
-  // Outside the try: a throwing success handler must not turn a created order into a retryable failure.
-  outcome.onSettled(localId, order.id)
-}
-
-function pendingOrderFailureFromError(error: unknown, vehicleId: string, fallback: string): PendingOrderFailure {
-  const conflict = conflictFromError(error, { vehicleId, tab: 'existing', formSignature: '' })
-  if (conflict) {
-    return { message: conflict.message, conflict: { orderId: conflict.orderId, orderNumber: conflict.orderNumber } }
-  }
-  return { message: getErrorMessage(error, fallback) }
-}
 
 export type IntakeCreateMessages = {
   selectVehicle: string
@@ -158,7 +72,6 @@ type IntakeCreateDeps = {
   /** Saves the phone the advisor confirmed for the customer picked in the email-match prompt (AUT-2403). */
   updateCustomerPhone: (customerId: string, phone: string) => Promise<unknown>
   createOrder: CreateOrderFn
-  pendingCallbacks: PendingCallbacks
   notify: {
     toastSuccess: (message: string) => void
     onNavigateCreated: (orderId: string, message: string, orderNumber?: string) => void
@@ -168,7 +81,8 @@ type IntakeCreateDeps = {
     onConflict: (conflict: ExistingOrderConflict) => void
     onOtherSitePickerlOrder: (order: OtherSitePickerlOrder) => void
     onCustomerMatch: (candidate: CustomerMatchCandidate) => void
-    onPendingFailed: (localId: string, failure: PendingOrderFailure) => void
+    /** A refused create: the dialog stays open with its inputs and shows the reason. */
+    onCreateFailed: (error: unknown) => void
   }
 }
 
@@ -246,19 +160,6 @@ async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeC
   const payload = intakeOrderPayload(vehicle, deps)
   const successMessage =
     deps.pickerlMode && deps.activeTab === 'existing' ? deps.messages.pickerlOpened : deps.messages.orderCreated
-  const pendingLocalId = startPendingWorkshopOrder(vehicle, payload, deps.pendingCallbacks)
-  if (pendingLocalId) {
-    // List create stays on the list; the pending row remains until the orders refetch includes the order.
-    await createPendingWorkshopOrder(pendingLocalId, payload, deps.createOrder, {
-      createFailedMessage: deps.messages.createFailed,
-      onSettled: (localId, serverOrderId) => {
-        deps.pendingCallbacks.onPendingOrderSettled?.(localId, serverOrderId)
-        deps.notify.toastSuccess(successMessage)
-      },
-      onFailed: deps.notify.onPendingFailed,
-    })
-    return
-  }
   try {
     const order = await deps.createOrder(payload)
     const accepted = order.order_number ? deps.acceptedOrderMessage?.(order.order_number) : undefined
@@ -283,5 +184,5 @@ function reportIntakeCreateFailure(vehicle: ExistingVehicle, error: unknown, dep
     deps.notify.onConflict(conflict)
     return
   }
-  deps.notify.toastError(getErrorMessage(error, deps.messages.createFailed))
+  deps.notify.onCreateFailed(error)
 }

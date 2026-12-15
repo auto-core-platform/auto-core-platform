@@ -42,8 +42,14 @@ export function useUpdateOnlineBookingSettings() {
         i18n.t('settings:onlineBooking.saveFailed'),
         { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(payload) },
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: onlineBookingKeys.all })
+    onSuccess: (settings) => {
+      void queryClient.invalidateQueries({ queryKey: onlineBookingKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+      // While online booking is off the type list answers 403: mark it stale without refetching it.
+      void queryClient.invalidateQueries({
+        queryKey: onlineBookingKeys.types(),
+        refetchType: settings.enabled ? 'active' : 'none',
+      })
       void queryClient.invalidateQueries({ queryKey: authSessionKeys.all })
     },
   })

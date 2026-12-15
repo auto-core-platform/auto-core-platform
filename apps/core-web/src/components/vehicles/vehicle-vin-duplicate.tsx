@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getErrorMessage, normalizeApiError } from '@/api/api-error'
 
 const VEHICLE_VIN_DUPLICATE_CODE = 'VEHICLE_VIN_DUPLICATE'
+const VEHICLE_VIN_INVALID_CODE = 'VEHICLE_VIN_INVALID'
 
 export type ExistingVehicleRef = { id: string; label: string }
 
@@ -41,7 +42,13 @@ export function VinDuplicateNotice({ error }: { error: unknown }) {
   )
 }
 
-/** InlineEdit hook: the VIN field shows the notice for a taken VIN; any other refusal stays with the toast. */
+/** True for a refusal the VIN field itself names: a taken VIN or a VIN the server finds invalid. */
+export function isVinShownAtField(error: unknown): boolean {
+  return parseVinDuplicate(error) !== null || normalizeApiError(error)?.code === VEHICLE_VIN_INVALID_CODE
+}
+
+/** InlineEdit hook: the VIN field names a taken or invalid VIN (the editor stays open); any other refusal stays with the toast. */
 export function describeVinSaveError(error: unknown) {
-  return parseVinDuplicate(error) ? <VinDuplicateNotice error={error} /> : null
+  if (parseVinDuplicate(error)) return <VinDuplicateNotice error={error} />
+  return isVinShownAtField(error) ? getErrorMessage(error) : null
 }

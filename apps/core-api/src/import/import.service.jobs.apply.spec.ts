@@ -14,7 +14,6 @@ import {
 import {
   ACTOR_AUTH_UID,
   ACTOR_DB_ID,
-  ACTOR_EMAIL,
   CREATED_AT,
   JOB_ID,
   SOURCE_SYSTEM,
@@ -433,7 +432,6 @@ describe('ImportService job lifecycle — applyJob request guards and state mach
           entity_id: JOB_ID,
           action: AuditLogAction.UPDATE,
           actor_user_id: ACTOR_DB_ID,
-          actor_email: ACTOR_EMAIL,
           actor_role: 'ADMIN',
           actor_type: AuditActorType.USER,
           source: 'import',

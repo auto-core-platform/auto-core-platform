@@ -35,6 +35,7 @@ import {
   useFormatMoneyWithTaxBasis,
   useProposedLineTitle,
 } from './ApprovalsTab.proposedLines'
+import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
 type Payload = Record<string, unknown>
@@ -356,6 +357,13 @@ function ProposalActions({
         </Button>
       )}
       {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
+      {isHumanOnly || !isOtherSiteProposal(proposal) ? null : (
+        <SwitchSiteButton
+          siteId={proposal.workshop_order_summary?.site_id}
+          siteName={proposal.workshop_order_summary?.site_name}
+          proposalId={proposal.id}
+        />
+      )}
       <Button
         type="button"
         variant="outline"

@@ -55,6 +55,19 @@ describe('filterMechanicQueue', () => {
     }
   })
 
+  it('finds a task by vehicle and task words together (AUT-2320)', () => {
+    const audi = { ...baseItem.vehicle, make: 'Audi', model: 'A4', plate: 'W-7741UA' }
+    const clio = { ...baseItem.vehicle, make: 'Renault', model: 'Clio', plate: 'W-57A' }
+    const rows = [
+      { ...baseItem, taskTitle: 'Bremsbeläge vorne erneuern', vehicle: audi },
+      { ...baseItem, taskId: 'x2', taskTitle: 'Klimaservice', orderNumber: 'WO-2026-0051', vehicle: clio },
+    ]
+    expect(filterMechanicQueue(rows, 'Audi Bremse')).toEqual([rows[0]])
+    expect(filterMechanicQueue(rows, 'Clio Klima')).toEqual([rows[1]])
+    expect(filterMechanicQueue(rows, '0051 57a')).toEqual([rows[1]])
+    expect(filterMechanicQueue(rows, 'Audi Klima')).toEqual([])
+  })
+
   it('handles a null plate safely', () => {
     expect(filterMechanicQueue(items, 'audi')).toEqual([items[1]])
   })

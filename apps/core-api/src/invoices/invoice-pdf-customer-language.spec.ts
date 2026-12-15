@@ -298,6 +298,7 @@ describe('AUT-728 credit-note footer label matches the heading', () => {
     );
 
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.creditTitle'));
+    expect(text).toContain('CN-2026-0002 · for invoice');
     expect(footerText).toContain(pdfLocaleString(enPdf, 'invoice.creditTitle'));
     expect(footerText).not.toContain('Stornorechnung');
     expect(footerText).not.toContain('Rechnungskorrektur');
@@ -313,6 +314,7 @@ describe('AUT-728 credit-note footer label matches the heading', () => {
     );
 
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.creditTitle'));
+    expect(text).toContain('CN-2026-0002 · zu Rechnung');
     expect(footerText).toContain(pdfLocaleString(dePdf, 'invoice.creditTitle'));
     // The frozen full-credit title must not leak into the localized footer.
     expect(footerText).not.toContain('Stornorechnung');

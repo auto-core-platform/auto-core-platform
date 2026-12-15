@@ -298,6 +298,8 @@
       "punchError": "Failed to punch attendance clock",
       "runningSection": "Running now",
       "runningSince": "Running since {{time}}",
+      "resume": "Resume",
+      "resumeFailed": "Resume failed",
       "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
@@ -373,7 +375,8 @@
         "resume": "Resume",
         "pause": "Pause",
         "complete": "Complete",
-        "completeBlocked": "Parts must be issued first"
+        "completeBlocked": "Parts must be issued first",
+        "completeBlockedStaged": "Tap “Parts received” first"
       },
       "vehicle": {
         "title": "Vehicle",
@@ -396,9 +399,14 @@
         "tote": "Tote {{code}}",
         "receive": "Parts received",
         "receiveAria": "Parts received: {{description}}",
+        "receiveAll": "Receive all parts ({{count}})",
+        "receiveAllToast": {
+          "success": "All parts booked as issued."
+        },
         "receiveToast": {
           "success": "Parts booked as issued.",
-          "failed": "Could not issue the parts."
+          "failed": "Could not issue the parts.",
+          "notFound": "No reservation for this part. Ask the parts desk."
         },
         "status": {
           "REQUESTED": "Requested",
@@ -498,6 +506,7 @@
       "partRequest": {
         "validation": {
           "descriptionRequired": "Enter a part or description.",
+          "descriptionTooLong": "Description is too long (max. 500 characters).",
           "quantityMin": "Quantity must be at least 0.01.",
           "quantityMax": "Quantity too large (max. {{max}}).",
           "quantityDecimals": "Quantity: max. 3 decimal places."
@@ -591,6 +600,7 @@
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
       "AUTO_SHIFT_CLOSE": "shift end",
+      "ATTENDANCE_PUNCH": "clocked out",
       "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
       "OTHER": "other"
     },
@@ -2194,6 +2204,12 @@
     "noResults": "No compatible catalog items found.",
     "laborGroup": "Labor",
     "partsGroup": "Parts",
+    "freeTextGroup": "Add as free text",
+    "addFreeText": {
+      "LABOR": "Add “{{text}}” as labor",
+      "PART": "Add “{{text}}” as part",
+      "FEE": "Add “{{text}}” as fee"
+    },
     "freeText": "Free text, not in stock",
     "stock": "Stock: {{qty}}",
     "searching": "Searching...",
@@ -2396,7 +2412,8 @@
       "names": "Enter first and last name",
       "odometer": "Enter the odometer",
       "fuel": "Enter the fuel level (%)",
-      "override": "Customer block: enter a reason"
+      "override": "Customer block: enter a reason",
+      "creating": "Creating…"
     },
     "notesPlaceholder": "Issue notes...",
     "internalNote": "Internal note (optional)",
@@ -2439,6 +2456,10 @@
     },
     "blocked": {
       "customerFields": "Required fields missing: {{fields}}"
+    },
+    "retryCreate": "Try again",
+    "errors": {
+      "fuelLevel": "Fuel level max. 100 %"
     }
   },
   "registrationIntake": {
@@ -2656,7 +2677,8 @@
       "review": {
         "nav": "3 · Review",
         "title": "Summary",
-        "subtitle": "Order {{orderNumber}} · {{vehicle}}"
+        "subtitle": "Order {{orderNumber}} · {{vehicle}}",
+        "subtitleNoVehicle": "Order {{orderNumber}}"
       }
     },
     "actions": {

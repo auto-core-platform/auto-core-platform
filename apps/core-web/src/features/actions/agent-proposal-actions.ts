@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { CheckCheck, X } from 'lucide-react'
+import { ArrowLeftRight, CheckCheck, X } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionChild, type EntityActionDefinition } from './entity-action'
@@ -73,4 +73,24 @@ export function createAgentProposalBatchActions(
       run: (_record, context) => context.clearSelection(),
     },
   ]
+}
+
+export type AgentProposalSwitchSiteRecord = { id: string; siteId: string; siteName: string | null }
+
+export type AgentProposalSwitchSiteContext = { switchSite: (siteId: string) => void }
+
+/** `agentProposal.switchSite`: switches the active site to the one that owns the proposal's order (AUT-2324). */
+export function createAgentProposalSwitchSiteAction(
+  t: TFunction<'agent'>,
+  siteName: string | null,
+): EntityActionDefinition<AgentProposalSwitchSiteRecord, AgentProposalSwitchSiteContext> {
+  return {
+    id: ENTITY_ACTION_IDS.agentProposalSwitchSite,
+    kind: 'run',
+    label: t('approvals.switchSite', { site: siteName ?? '' }),
+    icon: ArrowLeftRight,
+    isAllowed: (access) => can(access, 'agent.proposal.apply'),
+    isEnabled: () => true,
+    run: (record, { switchSite }) => switchSite(record.siteId),
+  }
 }

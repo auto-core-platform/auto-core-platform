@@ -149,6 +149,21 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: String, nullable: true })
   warehouse_location!: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    description:
+      'Available quantity on the shown bin (warehouse filter aware).',
+  })
+  warehouse_location_quantity?: number | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'Further bins with available stock.',
+  })
+  warehouse_location_more?: number;
+
   @ApiProperty({ type: String, nullable: true, required: false })
   default_location?: string | null;
 

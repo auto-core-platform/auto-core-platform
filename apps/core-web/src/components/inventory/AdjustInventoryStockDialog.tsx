@@ -275,6 +275,9 @@ function buildAdjustmentPayload(params: {
 const QUANTITY_FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_ADJUST_BOTH_GIVEN',
+  'STOCK_ADJUST_QUANTITY_REQUIRED',
+  'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_ADJUST_COUNT_CONFLICT',
 ])
@@ -300,11 +303,12 @@ type AdjustInventoryStockDialogProps = {
 /** Locations of the active site plus the current on-hand quantity of the chosen bin (0 when it holds none). */
 function useAdjustBinData(itemId: string, open: boolean, locationId: string) {
   const { data: locations } = useLocations({ enabled: open })
-  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
+  const { data: stockRows, refetch: refetchStock } = useInventoryStockByLocation(open ? itemId : '')
   const onHand = stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0
   return {
     locations: locations ?? [],
     currentOnHand: locationId && stockRows ? onHand : null,
+    refetchStock,
   }
 }
 
@@ -316,7 +320,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
 
   const adjustMutation = useAdjustInventoryStock(itemId)
   const [locationId, setLocationId] = React.useState('')
-  const { locations, currentOnHand } = useAdjustBinData(itemId, open, locationId)
+  const { locations, currentOnHand, refetchStock } = useAdjustBinData(itemId, open, locationId)
   const [quantityText, setQuantityText] = React.useState('')
   const [reason, setReason] = React.useState<StockAdjustmentReason | ''>('')
   const [note, setNote] = React.useState('')
@@ -394,7 +398,10 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
     } catch (error: unknown) {
       const failure = resolveAdjustmentFailure(error, t('dialogs.adjustStock.failed'))
       setQuantityError(failure.field)
-      if (getErrorCode(error) === 'STOCK_ADJUST_COUNT_CONFLICT') void refetchValuation()
+      if (getErrorCode(error) === 'STOCK_ADJUST_COUNT_CONFLICT') {
+        void refetchValuation()
+        void refetchStock()
+      }
       if (failure.toast) toast.error(failure.toast)
     }
   }

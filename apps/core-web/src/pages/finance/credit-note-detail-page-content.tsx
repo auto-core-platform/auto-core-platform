@@ -1,11 +1,14 @@
 import type { Access } from '@/access/access'
 import * as React from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useInvoice } from '@/api/sales'
+import type { Invoice } from '@/api/types'
 import { useCreditNote, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -156,6 +159,38 @@ function CreditNoteHeaderActions({
   )
 }
 
+/** Document title and breadcrumb (credit notes list > this note). */
+function useCreditNoteHeadTitles(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
+  const { t } = useTranslation('finance')
+  const titleText = useCreditNoteTitleText(creditNote, originalInvoice)
+  useDocumentTitle(titleText)
+  usePageBreadcrumbs({
+    listPath: APP_ROUTE_PATHS.creditNotes,
+    currentLabel: titleText ?? t('creditNotes.detail.loading'),
+  })
+}
+
+/** The way back to the origin invoice, so no credit note page is a dead end. */
+function BackToInvoiceLink({
+  creditNote,
+  originalInvoice,
+}: {
+  creditNote: CreditNoteResponseDto
+  originalInvoice: Invoice | undefined
+}) {
+  const { t } = useTranslation('finance')
+  const invoiceNumber = originalInvoice?.invoice_number ?? creditNote.originalInvoiceNumber
+  return (
+    <Link
+      to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', creditNote.originalInvoiceId)}
+      className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
+      data-testid="credit-note-back-to-invoice"
+    >
+      {t('creditNotes.detail.backToInvoice', { invoice: invoiceNumber ?? t('creditNotes.detail.originalInvoice') })}
+    </Link>
+  )
+}
+
 export default function CreditNoteDetailPage() {
   const { t } = useTranslation('finance')
   React.useEffect(() => {
@@ -165,7 +200,7 @@ export default function CreditNoteDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
   const { data: creditNote, isLoading, isError, error } = useCreditNote(id)
   const { data: originalInvoice } = useInvoice(creditNote?.originalInvoiceId ?? '')
-  useDocumentTitle(useCreditNoteTitleText(creditNote, originalInvoice))
+  useCreditNoteHeadTitles(creditNote, originalInvoice)
   const { access, canEditDraft } = useCreditNoteAccess(creditNote)
   const draft = useCreditNoteDraft({
     id,
@@ -177,10 +212,10 @@ export default function CreditNoteDetailPage() {
 
   const stockReturnLines = React.useMemo(
     () =>
-      creditNote?.status === 'FINALIZED' && canManageInventoryItems(access)
+      creditNote?.status === 'FINALIZED'
         ? getStockReturnLines(creditNote, originalInvoice)
         : [],
-    [creditNote, originalInvoice, access],
+    [creditNote, originalInvoice],
   )
 
   if (isLoading) {
@@ -197,6 +232,7 @@ export default function CreditNoteDetailPage() {
 
   return (
     <div className="space-y-6">
+      <BackToInvoiceLink creditNote={creditNote} originalInvoice={originalInvoice} />
       <PageHeader
         className="mb-0"
         title={<CreditNoteTitle creditNote={creditNote} originalInvoice={originalInvoice} />}
@@ -227,7 +263,7 @@ export default function CreditNoteDetailPage() {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
-          <CreditNoteStockReturnHint lines={stockReturnLines} />
+          <CreditNoteStockReturnHint lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
           <CreditedLinesCard
             creditNote={creditNote}
             originalInvoice={originalInvoice}

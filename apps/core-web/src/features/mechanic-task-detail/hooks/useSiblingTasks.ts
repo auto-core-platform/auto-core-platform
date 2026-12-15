@@ -1,4 +1,5 @@
 import { useMechanicQueue, type MechanicQueueItem } from '@/api/mechanic'
+import { getMechanicQueuePartsReadiness } from '@/pages/mechanic/mechanic-queue-view'
 
 type SiblingScope = { taskId: string; orderId: string }
 
@@ -9,9 +10,18 @@ export function selectOpenSiblingTasks(items: MechanicQueueItem[], { taskId, ord
     .sort((a, b) => a.sequence - b.sequence)
 }
 
-/** The task to offer first: one the mechanic can start right away, before tasks that wait for parts or the customer. */
+const isStartable = (s: MechanicQueueItem) => s.taskStatus === 'NOT_STARTED' || s.taskStatus === 'PAUSED'
+
+/** Number of parts still missing for a task (0 = nothing open). Same rule as the queue card. */
+export function openPartsCount(item: MechanicQueueItem): number {
+  const readiness = getMechanicQueuePartsReadiness(item)
+  return readiness.kind === 'open' ? readiness.count : 0
+}
+
+/** The task to offer first: parts ready before parts missing, then startable before tasks waiting for the customer. */
 export function pickNextTask(siblings: MechanicQueueItem[]): MechanicQueueItem | undefined {
-  return siblings.find((s) => s.taskStatus === 'NOT_STARTED' || s.taskStatus === 'PAUSED') ?? siblings[0]
+  const rank = (s: MechanicQueueItem) => (openPartsCount(s) > 0 ? 2 : 0) + (isStartable(s) ? 0 : 1)
+  return siblings.reduce<MechanicQueueItem | undefined>((best, s) => (!best || rank(s) < rank(best) ? s : best), undefined)
 }
 
 /** `ready` is false until the queue has loaded: an empty list must not be read as "no more tasks" before that. */

@@ -37,17 +37,37 @@ export function settlementState(
   }
 }
 
+type SettlementVisibilityInput = {
+  canManage: boolean
+  rksvMode: string | undefined
+  invoiceStatus: string
+  canIssue?: boolean
+  /** Open amount; undefined while unknown (not loaded or no read right). */
+  outstanding?: string
+  /** Bank reconciliation enabled and readable: the role may follow the link. */
+  canOpenBank?: boolean
+}
+
 /**
  * Whether the actions show at all: hidden, only the "fiscal off" hint, the "payment by admin" hint
- * (issuing role without the record permission, AUT-1602) or the actions themselves.
+ * (issuing role without the record permission, AUT-1602), the bank link (AUT-2633) or the actions themselves.
+ * Hints and the bank link only show for an open, issued invoice: never for PAID, DRAFT, cancelled
+ * or fully paid/credited invoices.
  */
-export function settlementVisibility(
-  canManage: boolean,
-  rksvMode: string | undefined,
-  invoiceStatus: string,
+export function settlementVisibility({
+  canManage,
+  rksvMode,
+  invoiceStatus,
   canIssue = false,
-): 'hidden' | 'fiscalOff' | 'adminOnly' | 'actions' {
-  if (!canManage) return canIssue && isSettleableStatus(invoiceStatus) ? 'adminOnly' : 'hidden'
-  if (rksvMode === 'OFF' || rksvMode === 'UNKNOWN') return 'fiscalOff'
+  outstanding,
+  canOpenBank = false,
+}: SettlementVisibilityInput): 'hidden' | 'fiscalOff' | 'adminOnly' | 'bankLink' | 'actions' {
+  const open = isSettleableStatus(invoiceStatus) && !(outstanding !== undefined && Number(outstanding) <= 0)
+  if (!canManage) {
+    if (!open) return 'hidden'
+    if (canOpenBank) return 'bankLink'
+    return canIssue ? 'adminOnly' : 'hidden'
+  }
+  if (rksvMode === 'OFF' || rksvMode === 'UNKNOWN') return open ? 'fiscalOff' : 'hidden'
   return isSettleableStatus(invoiceStatus) || invoiceStatus === 'PAID' ? 'actions' : 'hidden'
 }

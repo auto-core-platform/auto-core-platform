@@ -1,3 +1,4 @@
+import { resolveAuditActors } from '../audit/audit-actor.resolver.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -77,7 +78,7 @@ export class PurchaseOrderHistoryService {
       ],
     };
 
-    const page = await this.readPage(scope, decodeCursor(cursor));
+    const page = await this.readPage(tenantId, scope, decodeCursor(cursor));
     const lineLabels = await this.loadLineLabels(
       tenantId,
       page.rows,
@@ -92,8 +93,22 @@ export class PurchaseOrderHistoryService {
     };
   }
 
+  /** Actor emails of the rows, read per tenant at read time (the audit row stores only the user id). */
+  private async resolveActorEmails(
+    tenantId: string,
+    rows: { actor_user_id: string | null }[],
+  ): Promise<Map<string, string>> {
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      rows.map((row) => row.actor_user_id),
+    );
+    return new Map([...actors].map(([id, actor]) => [id, actor.email]));
+  }
+
   /** Reads audit rows newest first until the page holds enough events or the batch budget is spent. */
   private async readPage(
+    tenantId: string,
     scope: Prisma.AuditLogWhereInput,
     after: Cursor | null,
   ) {
@@ -107,7 +122,8 @@ export class PurchaseOrderHistoryService {
         take: BATCH_ROWS,
       })) as PurchaseOrderAuditRow[];
       rows.push(...fetched);
-      events.push(...mapPurchaseOrderHistory(fetched, new Map()));
+      const actorEmails = await this.resolveActorEmails(tenantId, fetched);
+      events.push(...mapPurchaseOrderHistory(fetched, new Map(), actorEmails));
       const last = fetched.at(-1);
       if (!last || fetched.length < BATCH_ROWS) {
         return { rows, events, nextCursor: null };

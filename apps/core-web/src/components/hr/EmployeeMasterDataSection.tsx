@@ -216,6 +216,7 @@ export function EmployeeMasterDataSection({
           membersLoading={accounts.isLoading}
           membersFailed={accounts.isError}
           accountLabels={accounts.labels}
+          linked={accounts.linked}
           canEdit={canEdit && accounts.canRead}
           disabled={saving}
           error={accountError}

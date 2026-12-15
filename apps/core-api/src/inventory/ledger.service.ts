@@ -385,13 +385,10 @@ export class LedgerService {
         throw new BadRequestException(`Location ${locationId} not found`);
       }
       if (!enabledTypes.has(location.type)) {
-        throw new BadRequestException(
-          `Stock can only be stored in ${[...enabledTypes]
-            .map((type) => type.toUpperCase())
-            .join(' or ')} locations. Current type: ${location.type} (${
-            location.name
-          })`,
-        );
+        throw new BadRequestException({
+          code: 'STOCK_LOCATION_NOT_STOCKABLE',
+          message: 'Stock can only be stored in a storage bin.',
+        });
       }
     }
 

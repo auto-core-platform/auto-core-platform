@@ -153,6 +153,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_DOCUMENT_LOCKED',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
   'PURCHASE_PAYMENT_DATE_INVALID',
   'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
@@ -227,6 +228,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2000',
   'PRISMA_P2002',
   'PRISMA_P2003',
+  'NUMERIC_VALUE_OUT_OF_RANGE',
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
@@ -351,6 +353,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field.
+  'STOCK_ADJUST_BOTH_GIVEN',
+  'STOCK_ADJUST_QUANTITY_REQUIRED',
+  'STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
@@ -360,10 +366,21 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  // AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED).
+  'PART_REQUEST_VALIDATION_FAILED',
+  'PART_REQUEST_DESCRIPTION_REQUIRED',
+  'PART_REQUEST_DESCRIPTION_TOO_LONG',
+  // AUT-2359: blank vehicle make/model (field_issues of VEHICLE_VALIDATION_FAILED).
+  'VEHICLE_VALIDATION_FAILED',
+  'VEHICLE_MAKE_REQUIRED',
+  'VEHICLE_MODEL_REQUIRED',
   // AUT-1686: stock transfer quantity cap (Decimal(10,3)). The create dialog shows the message at the field.
   'STOCK_TRANSFER_QTY_TOO_LARGE',
   // AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field.
   'VEHICLE_PRICE_TOO_LARGE',
+  'LOANER_DAILY_RATE_TOO_LARGE',
+  'LOANER_FEE_TOO_LARGE',
+  'LOANER_ODOMETER_TOO_LARGE',
   'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
@@ -440,6 +457,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_NAME_REQUIRED',
   'ATTENDANCE_SEQUENCE_INVALID',
   'MECHANIC_ATTENDANCE_REQUIRED',
+  'LABOR_ENTRY_ALREADY_OPEN',
+  'LABOR_ENTRY_NOT_FOUND',
+  'TASK_ALREADY_COMPLETED',
+  'TASK_LINE_NOT_FOUND',
+  'PART_NOT_STAGED',
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
@@ -1101,6 +1123,8 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
   REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
+  PART_REQUEST_VALIDATION_FAILED: ['field_issues'],
+  VEHICLE_VALIDATION_FAILED: ['field_issues'],
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['field_issues'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['field_issues'],
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
@@ -1259,6 +1283,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  // The task the mechanic is already clocked in on, so the client can offer to switch.
+  LABOR_ENTRY_ALREADY_OPEN: ['runningTaskId'],
   // Comma-joined part lines (number, description, quantity) that block completing a workshop task.
   WORKSHOP_TASK_PARTS_INCOMPLETE: ['parts'],
   TASK_HAS_OPEN_PART_REQUEST: ['parts'],

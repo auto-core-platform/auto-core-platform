@@ -15,7 +15,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
-let mockActiveRole: 'OWNER' | 'SALES' = 'OWNER'
+let mockActiveRole: 'OWNER' | 'SALES' | 'ACCOUNTING' = 'OWNER'
 
 vi.mock('@/api/useCreditNotes')
 vi.mock('@/api/sales')
@@ -281,13 +281,13 @@ describe('CreditNoteDetailPage', () => {
   ])('AUT-1346: WHEN the draft has $name THEN the field is aria-invalid, shows an alert and Finalize is disabled', ({ field, value, message }) => {
     renderPage()
     expect(screen.getByLabelText(deFinance.columns.reason)).toHaveAttribute('aria-required', 'true')
-    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeEnabled()
+    expect(screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.finalize })).toBeEnabled()
 
     fireEvent.change(field(), { target: { value } })
 
     expect(field()).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent(message)
-    expect(screen.getByRole('button', { name: deFinance.actions.finalize })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.finalize })).toBeDisabled()
   })
 
   it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {
@@ -365,7 +365,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.print }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }))
 
     await waitFor(() =>
       expect(creditNotesApi.downloadCreditNotePdf).toHaveBeenCalledWith('cn-1', {
@@ -389,7 +389,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     )
 
     expect(
-      screen.queryByRole('button', { name: deFinance.actions.print }),
+      screen.queryByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByText(deFinance.creditNotes.detail.pdfNotGeneratedHint),
@@ -436,7 +436,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       screen.getByText(deFinance.creditNotes.detail.pdfFailedHint),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: deFinance.actions.print }),
+      screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }),
     ).toBeInTheDocument()
   })
 
@@ -444,10 +444,10 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     renderPage(makeCreditNote({ status: 'DRAFT' }))
 
     expect(
-      screen.queryByRole('button', { name: deFinance.actions.finalize }),
+      screen.queryByRole('button', { name: deFinance.creditNotes.detail.actions.finalize }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: deFinance.actions.void }),
+      screen.queryByRole('button', { name: deFinance.creditNotes.detail.actions.void }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByText(deFinance.creditNotes.detail.draftEditHint),
@@ -480,12 +480,23 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     })
 
     it.each([
-      ['the note is still a draft', 'OWNER', () => makeCreditNote({ status: 'DRAFT' })],
-      ['the role cannot manage stock', 'SALES', finalized],
-    ] as const)('WHEN %s THEN no hint is shown', (_name, role, makeNote) => {
-      mockActiveRole = role
-      renderPage(makeNote(), undefined, stockInvoice('cat-1'))
+      ['the note is still a draft', () => makeCreditNote({ status: 'DRAFT' }), 'cat-1'],
+      ['the credited lines are labour or goodwill', finalized, null],
+    ] as const)('WHEN %s THEN no hint is shown', (_name, makeNote, catalogItemId) => {
+      renderPage(makeNote(), undefined, stockInvoice(catalogItemId))
       expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
     })
+
+    it.each(['ACCOUNTING', 'SALES'] as const)(
+      'WHEN the %s role cannot manage stock THEN the hint names item and quantity without a booking link',
+      (role) => {
+        mockActiveRole = role
+        renderPage(finalized(), undefined, stockInvoice('cat-1'))
+        const hint = screen.getByTestId('credit-note-stock-return-hint')
+        expect(hint).toHaveTextContent(deFinance.creditNotes.detail.stockReturn.readOnlyTitle)
+        expect(hint).toHaveTextContent(`1 × ${lineDescription}`)
+        expect(screen.queryByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).not.toBeInTheDocument()
+      },
+    )
   })
 })

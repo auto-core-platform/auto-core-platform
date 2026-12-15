@@ -138,10 +138,26 @@ describe('HrAttendanceService', () => {
         });
         prisma.attendanceEvent.create.mockResolvedValue(created(type));
         prisma.laborEntry.findMany.mockResolvedValue([
-          { id: 'le-1', workshop_task_id: 'task-1' },
+          {
+            id: 'le-1',
+            workshop_task_id: 'task-1',
+            workshop_task: {
+              title: 'Bremsbeläge vorne',
+              workshop_order: { site_id: 'site-B' },
+            },
+          },
         ]);
 
-        await service.punchMe(type);
+        const result = await service.punchMe(type);
+
+        // AUT-2319: the receipt names the paused task; the office sees a
+        // dedicated reason instead of a manual-pause "OTHER".
+        expect(result.pausedTasks).toEqual([
+          { id: 'task-1', title: 'Bremsbeläge vorne' },
+        ]);
+        expect(
+          prisma.laborEntry.updateMany.mock.calls[0][0].data.pause_reason,
+        ).toBe('ATTENDANCE_PUNCH');
 
         expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -176,6 +192,7 @@ describe('HrAttendanceService', () => {
           type: 'WORKSHOP_TASK',
           action: 'UPDATED',
           entityId: 'task-1',
+          siteId: 'site-B',
         });
       },
     );
@@ -419,6 +436,10 @@ describe('HrAttendanceService', () => {
             {
               id: 'le-1',
               workshop_task_id: 'task-1',
+              workshop_task: {
+                title: 'Bremsbeläge vorne',
+                workshop_order: { site_id: 'site-B' },
+              },
             },
           ]);
 
@@ -461,6 +482,7 @@ describe('HrAttendanceService', () => {
             type: 'WORKSHOP_TASK',
             action: 'UPDATED',
             entityId: 'task-1',
+            siteId: 'site-B',
           });
         },
       );
@@ -835,6 +857,27 @@ describe('HrAttendanceService', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(3);
     });
 
+    it('does not emit a paused-task event for an order without a site (no tenant-wide fallback)', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        row(AttendanceEventType.CLOCK_OUT),
+      );
+      prisma.laborEntry.findMany.mockResolvedValue([
+        {
+          id: 'le-a',
+          workshop_task_id: 'task-a',
+          workshop_task: { title: 'A', workshop_order: { site_id: null } },
+        },
+      ]);
+
+      const result = await service.punchMe(AttendanceEventType.CLOCK_OUT);
+
+      expect(result.pausedTasks).toEqual([{ id: 'task-a', title: 'A' }]);
+      expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
     it('punchMe emits realtime events only for the successful attempt', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_IN,
@@ -843,8 +886,26 @@ describe('HrAttendanceService', () => {
         row(AttendanceEventType.CLOCK_OUT),
       );
       prisma.laborEntry.findMany
-        .mockResolvedValueOnce([{ id: 'le-a', workshop_task_id: 'task-a' }])
-        .mockResolvedValueOnce([{ id: 'le-b', workshop_task_id: 'task-b' }]);
+        .mockResolvedValueOnce([
+          {
+            id: 'le-a',
+            workshop_task_id: 'task-a',
+            workshop_task: {
+              title: 'A',
+              workshop_order: { site_id: 'site-B' },
+            },
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'le-b',
+            workshop_task_id: 'task-b',
+            workshop_task: {
+              title: 'B',
+              workshop_order: { site_id: 'site-B' },
+            },
+          },
+        ]);
       failTransaction(1);
 
       await service.punchMe(AttendanceEventType.CLOCK_OUT);
@@ -854,6 +915,7 @@ describe('HrAttendanceService', () => {
         type: 'WORKSHOP_TASK',
         action: 'UPDATED',
         entityId: 'task-b',
+        siteId: 'site-B',
       });
     });
 

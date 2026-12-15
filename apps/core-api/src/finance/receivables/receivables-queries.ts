@@ -23,6 +23,24 @@ export type BucketSummary = {
 
 const isEur = (item: OpenBalance): boolean => item.currency === 'EUR';
 
+/**
+ * Rows of the list and the CSV: credit rows only appear under the credit filter, so the hit count is the
+ * number of open items and never includes a credit row.
+ */
+export function listableBalances(
+  balances: readonly OpenBalance[],
+  creditOnly: boolean | undefined,
+): OpenBalance[] {
+  return creditOnly
+    ? [...balances]
+    : balances.filter((item) => !isCreditItem(item));
+}
+
+/** Customer credit rows (paid beyond gross minus credit notes) are never open items. */
+export const isCreditItem = (
+  item: Pick<OpenBalance, 'signedBalance'>,
+): boolean => item.signedBalance.lt(0);
+
 function emptyBuckets(): Record<ReceivableBucket, Prisma.Decimal> {
   return Object.fromEntries(
     RECEIVABLE_BUCKETS.map((bucket) => [bucket, new Prisma.Decimal(0)]),
@@ -57,6 +75,7 @@ export function aggregateByCustomer(
 ): CustomerAggregate[] {
   const byCustomer = new Map<string, CustomerAggregate>();
   for (const item of items) {
+    if (isCreditItem(item)) continue;
     let aggregate = byCustomer.get(item.customerId);
     if (!aggregate) {
       aggregate = {
@@ -79,10 +98,15 @@ export function aggregateByCustomer(
   return [...byCustomer.values()];
 }
 
-/** EUR count and outstanding per aging bucket, plus the number of non-EUR items. */
+/**
+ * EUR count and outstanding per aging bucket, plus the number of non-EUR items. Credit rows are left out of the
+ * open figures and summed apart (EUR only).
+ */
 export function summarizeBuckets(items: readonly OpenBalance[]): {
   buckets: BucketSummary[];
   nonEurInvoiceCount: number;
+  creditTotal: Prisma.Decimal;
+  creditInvoiceCount: number;
 } {
   const buckets = new Map<ReceivableBucket, BucketSummary>(
     RECEIVABLE_BUCKETS.map((bucket) => [
@@ -91,7 +115,18 @@ export function summarizeBuckets(items: readonly OpenBalance[]): {
     ]),
   );
   let nonEurInvoiceCount = 0;
+  let creditTotal = new Prisma.Decimal(0);
+  let creditInvoiceCount = 0;
   for (const item of items) {
+    if (isCreditItem(item)) {
+      if (isEur(item)) {
+        creditTotal = creditTotal.plus(item.signedBalance.negated());
+        creditInvoiceCount += 1;
+      } else {
+        nonEurInvoiceCount += 1;
+      }
+      continue;
+    }
     if (!isEur(item)) {
       nonEurInvoiceCount += 1;
       continue;
@@ -100,5 +135,10 @@ export function summarizeBuckets(items: readonly OpenBalance[]): {
     summary.invoiceCount += 1;
     summary.outstanding = summary.outstanding.plus(item.outstanding);
   }
-  return { buckets: [...buckets.values()], nonEurInvoiceCount };
+  return {
+    buckets: [...buckets.values()],
+    nonEurInvoiceCount,
+    creditTotal,
+    creditInvoiceCount,
+  };
 }

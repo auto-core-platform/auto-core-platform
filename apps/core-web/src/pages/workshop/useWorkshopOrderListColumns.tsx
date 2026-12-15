@@ -4,24 +4,16 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import { Badge } from '@/components/ui/badge'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { DataTablePendingIcon, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import type { WorkshopOrderListPendingRow } from '@/components/workshop/workshop-order-intake-create'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { isWorkshopOrderOverdue } from './workshop-order-list-fields'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 
-export type PendingColumnActions = {
-  onDismissPending: (localId: string) => void
-  onRetryPending: (row: WorkshopOrderListPendingRow) => void
-  onOpenOrder: (orderId: string) => void
-}
-
 export function useWorkshopOrderListColumns(
   t: TFunction<'workshop'>,
   tCommon: TFunction<'common'>,
-  pendingActions: PendingColumnActions,
   mechanicNameById: ReadonlyMap<string, string> | null,
 ): ColumnDef<WorkshopOrderListRow>[] {
   const estimateText = useEstimateStateText()
@@ -58,33 +50,6 @@ export function useWorkshopOrderListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} />
         ),
-        cell: ({ row }) => {
-          const pending = row.original as WorkshopOrderListPendingRow
-          const failure = isDataTablePendingRow(pending) ? pending.pendingFailure : undefined
-          if (!failure) return pending.customer
-          const { conflict } = failure
-          return (
-            <div className="space-y-2">
-              <div>{pending.customer}</div>
-              <InteractionErrorMarker
-                message={failure.message}
-                // A conflict means the vehicle already has a live order, so re-sending would fail the same way.
-                onRetry={conflict ? undefined : () => pendingActions.onRetryPending(pending)}
-                action={
-                  conflict
-                    ? {
-                        label: conflict.orderNumber
-                          ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
-                          : t('orderIntake.openExistingOrder'),
-                        onClick: () => pendingActions.onOpenOrder(conflict.orderId),
-                      }
-                    : undefined
-                }
-                onDismiss={() => pendingActions.onDismissPending(pending.id)}
-              />
-            </div>
-          )
-        },
       },
       {
         accessorKey: 'vehicle',
@@ -180,6 +145,6 @@ export function useWorkshopOrderListColumns(
           isDataTablePendingRow(row.original) || row.original.total == null ? '–' : formatCurrency(row.original.total),
       },
     ],
-    [pendingActions, t, tCommon, estimateText, mechanicNameById],
+    [t, tCommon, estimateText, mechanicNameById],
   )
 }

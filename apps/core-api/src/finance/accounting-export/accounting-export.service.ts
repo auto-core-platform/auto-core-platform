@@ -206,7 +206,6 @@ export class AccountingExportService {
         entity_id: exportRun.id,
         action: AuditLogAction.UPDATE,
         actor_user_id: currentUser.id,
-        actor_email: this.tenantContext.getAuthenticatedUser()?.email ?? null,
         actor_role: this.tenantContext.getAuthenticatedUser()?.role ?? null,
         actor_type: AuditActorType.USER,
         after: {

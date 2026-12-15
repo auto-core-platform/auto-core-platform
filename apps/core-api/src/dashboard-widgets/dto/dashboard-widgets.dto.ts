@@ -131,6 +131,27 @@ export class ImportDashboardWidgetsDto {
   widgets!: ImportDashboardWidgetItemDto[];
 }
 
+export class OfferDashboardWidgetDefaultsDto {
+  @ApiProperty({
+    type: [ImportDashboardWidgetItemDto],
+    maxItems: DASHBOARD_WIDGET_LIMIT,
+    description:
+      'Role templates in display order; an empty list only records the offer.',
+  })
+  @IsArray()
+  @ArrayMaxSize(DASHBOARD_WIDGET_LIMIT)
+  @ValidateNested({ each: true })
+  @Type(() => ImportDashboardWidgetItemDto)
+  widgets!: ImportDashboardWidgetItemDto[];
+}
+
+export class OfferDashboardWidgetDefaultsResponseDto {
+  @ApiProperty({
+    description: 'Templates created now; 0 when they were offered before.',
+  })
+  created!: number;
+}
+
 export class DashboardWidgetDto {
   @ApiProperty()
   id!: string;
@@ -166,6 +187,12 @@ export class DashboardWidgetDto {
 export class DashboardWidgetsListResponseDto {
   @ApiProperty({ type: [DashboardWidgetDto] })
   data!: DashboardWidgetDto[];
+
+  @ApiProperty({
+    description:
+      'True once the role templates were offered to this user in this tenant (on any device).',
+  })
+  defaultsOffered!: boolean;
 }
 
 export class ImportDashboardWidgetsResponseDto {

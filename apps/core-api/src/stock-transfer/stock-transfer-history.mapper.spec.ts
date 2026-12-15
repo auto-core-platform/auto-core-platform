@@ -18,7 +18,6 @@ const ben: HistoryUser = {
   lastName: null,
 };
 const usersById = new Map([anna, ben].map((u) => [u.id, u]));
-const usersByEmail = new Map([anna, ben].map((u) => [u.email, u]));
 
 const transfer: HistoryTransfer = {
   createdAt: new Date('2026-12-01T08:00:00Z'),
@@ -61,7 +60,7 @@ describe('buildStockTransferHistory', () => {
         {
           id: 'a1',
           occurred_at: new Date('2026-12-01T09:00:00Z'),
-          actor_email: 'Anna@Example.com',
+          actor_user_id: 'u-anna',
           before: { status: 'REQUESTED' },
           after: { status: 'APPROVED' },
         },
@@ -110,7 +109,6 @@ describe('buildStockTransferHistory', () => {
         ),
       ],
       usersById,
-      usersByEmail,
     });
     expect(
       events.map((e) => [e.kind, e.actorName, e.occurredAt?.toISOString()]),
@@ -139,7 +137,6 @@ describe('buildStockTransferHistory', () => {
       audit: [],
       ledger: [],
       usersById,
-      usersByEmail,
     });
     expect(
       events.map((e) => [e.kind, e.actorName, e.occurredAt, e.reason]),
@@ -161,7 +158,6 @@ describe('buildStockTransferHistory', () => {
       audit: [],
       ledger: [],
       usersById,
-      usersByEmail,
     });
     expect(events.map((e) => e.kind)).toEqual(['REQUESTED']);
   });
@@ -175,7 +171,7 @@ describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
         {
           id: 'a1',
           occurred_at: new Date('2026-12-01T09:00:00Z'),
-          actor_email: 'old-address@example.com',
+          actor_user_id: null,
           before: { status: 'REQUESTED' },
           after: { status: 'APPROVED' },
         },
@@ -194,7 +190,6 @@ describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
         },
       ],
       usersById,
-      usersByEmail,
     });
     expect(events.find((e) => e.kind === 'APPROVED')?.actorName).toBe(
       'Anna Huber',

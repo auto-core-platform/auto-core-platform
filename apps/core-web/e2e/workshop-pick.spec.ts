@@ -1100,7 +1100,10 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(page.getByText(PICK.drawer.noTote)).toBeVisible();
     await expect(page.getByText(PICK.drawer.noToteHint)).toBeVisible();
     const link = page.getByRole('link', { name: PICK.drawer.createTote });
-    await expect(link).toHaveAttribute('href', '/settings/locations');
+    await expect(link).toHaveAttribute(
+      'href',
+      `/settings/locations?type=staging_tote&returnTo=${encodeURIComponent('/workshop/pick-list')}`,
+    );
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await testInfo.attach('pick-drawer-no-tote-de-375', {
       body: await page.screenshot(),
@@ -1156,6 +1159,62 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  // AUT-2310: drawer link preselects tote type + warehouse, series shows a preview, link leads back to picking.
+  test('creates a tote series from the drawer link with preview and returns to picking at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await mockSettingsBootstrap(page);
+    const locations: Array<Record<string, unknown>> = [
+      createMockStorageLocation({ id: 'wh-vie-01', code: 'WH-VIE-01', name: 'Lager Wien', type: 'warehouse' }),
+      createMockStorageLocation({ id: 'loc-bin-009', code: 'BIN-009', name: 'Fach Neun', type: 'bin' }),
+    ];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations/tree'), (route) =>
+      route.fulfill({ json: locations }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      if (route.request().method() === 'POST') {
+        const created = { id: `loc-${locations.length + 1}`, ...(route.request().postDataJSON() as object) };
+        locations.push(created);
+        return route.fulfill({ status: 201, json: created });
+      }
+      return route.fulfill({ json: locations.filter((entry) => entry.type !== 'staging_tote') });
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    const treeLoaded = page.waitForResponse((response) => response.url().includes('/api/inventory/locations/tree'));
+    await page.getByRole('link', { name: PICK.drawer.createTote }).click();
+    await treeLoaded;
+
+    const form = DE_SETTINGS.storageLocations.form;
+    await expect(page.getByRole('combobox', { name: form.type })).toContainText(DE_SETTINGS.storageLocations.types.staging_tote);
+    await expect(page.getByRole('combobox', { name: form.parent })).toContainText('Lager Wien');
+    await page.getByRole('combobox', { name: form.parent }).click();
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await expect(page.getByRole('option', { name: /Lager Wien/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByLabel(form.name, { exact: true }).fill('ZS-TOTE-');
+    await page.getByLabel(form.code, { exact: true }).fill('ZS-TOTE-');
+    await page.getByLabel(DE_SETTINGS.storageLocations.series.toggle).check();
+    await page.getByLabel(DE_SETTINGS.storageLocations.series.to, { exact: true }).fill('5');
+    await expect(page.getByTestId('location-series-preview')).toHaveText('Codes: ZS-TOTE-001 … ZS-TOTE-005');
+    await testInfo.attach('locations-series-preview-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: DE_SETTINGS.storageLocations.series.submit }).click();
+    await expect.poll(() => locations.filter((entry) => entry.type === 'staging_tote').length).toBe(5);
+    expect(locations.map((entry) => entry.code)).toContain('ZS-TOTE-005');
+    await expect(page.getByText(/Behälter angelegt: 5/)).toBeVisible();
+
+    // The success toast may overlay the link at 375px; dispatch the click so the test does not depend on toast timing.
+    await page.getByRole('link', { name: DE_SETTINGS.storageLocations.series.backToPicking }).dispatchEvent('click');
+    await expect(page).toHaveURL(/\/workshop\/pick-list/);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+    await testInfo.attach('pick-list-after-tote-series-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   // AUT-2057: litre/metre articles take decimal quantities with a comma; piece articles stay whole.

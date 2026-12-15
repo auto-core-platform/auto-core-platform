@@ -287,11 +287,17 @@ export const buildInvoiceHeader = (
   snapshot: InvoiceSnapshot,
 ): string => {
   const title = resolveLegacyDocumentTitle(snapshot);
+  const original = isCreditNoteSnapshot(snapshot)
+    ? snapshot.original_document?.number
+    : undefined;
+  const subline = original
+    ? `${invoiceNumber} · ${createPdfTranslator(DEFAULT_DISPLAY_LANGUAGE)('invoice.creditAgainst', { number: original })}`
+    : invoiceNumber;
 
   return `
   <div class="header">
     <h1>${escapeHtml(title)}</h1>
-    <div class="muted">${escapeHtml(invoiceNumber)}</div>
+    <div class="muted">${escapeHtml(subline)}</div>
   </div>
 `;
 };

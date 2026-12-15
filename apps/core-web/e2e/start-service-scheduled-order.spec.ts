@@ -182,7 +182,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     })
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     const message = deErrors.codes.SCHEDULED_ORDER_DECISION_REQUIRED.replace('{{orderNumber}}', 'WO-2026-0001')
-    await settledToast(page, message)
+    await expect(dialog.getByTestId('intake-create-error')).toContainText(message)
     await expect(dialog).toBeVisible()
     await testInfo.attach('aut1955-scheduled-409-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])

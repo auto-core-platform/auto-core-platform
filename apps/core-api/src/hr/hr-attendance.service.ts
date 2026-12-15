@@ -32,6 +32,7 @@ import {
   AttendanceState,
   ClockResponseDto,
   HrMeResponseDto,
+  PausedTaskDto,
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
 import {
@@ -90,6 +91,14 @@ export function mapAttendanceEvent(
       !voidMarker &&
       corrections.length === 0,
   };
+}
+
+type PausedTaskWithSite = PausedTaskDto & { siteId: string | null };
+
+function toPausedTaskDtos(
+  tasks: readonly PausedTaskWithSite[],
+): PausedTaskDto[] {
+  return tasks.map(({ id, title }) => ({ id, title }));
 }
 
 @Injectable()
@@ -171,16 +180,35 @@ export class HrAttendanceService {
   /**
    * AUT-1478: attendance and order time must not diverge. Leaving, pausing or
    * going to the doctor closes the employee's open labor entries at the punch
-   * time; the task becomes PAUSED and stays resumable. `OTHER` is used as the
-   * pause reason (no dedicated enum value, to avoid a migration); unlike the
-   * manual pause mapping, the task is deliberately set to PAUSED here.
+   * time; the task becomes PAUSED and stays resumable. AUT-2319: the entry
+   * gets the dedicated `ATTENDANCE_PUNCH` reason (shown as "clocked out" in the
+   * office), distinguishable from a manual `OTHER` pause and from the nightly
+   * `AUTO_SHIFT_CLOSE`; unlike the manual pause
+   * mapping, the task is deliberately set to PAUSED here.
    */
+  /** Each paused task goes to the site room of its order (AUT-2705, ADR-0022), not to the whole tenant. */
+  private emitPausedTasks(
+    tenantId: string,
+    pausedTasks: readonly PausedTaskWithSite[],
+  ): void {
+    for (const { id, siteId } of pausedTasks) {
+      // An order without a site has no room to go to; never fall back to the tenant room.
+      if (!siteId) continue;
+      this.realtime.emitEntityUpdated(tenantId, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: id,
+        siteId,
+      });
+    }
+  }
+
   private async closeOpenLaborEntries(
     tx: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
     endedAt: Date,
-  ): Promise<string[]> {
+  ): Promise<PausedTaskWithSite[]> {
     const openEntries = await tx.laborEntry.findMany({
       where: {
         tenant_id: tenantId,
@@ -189,14 +217,23 @@ export class HrAttendanceService {
         // a backdated punch must not stop entries that started after it
         started_at: { lte: endedAt },
       },
-      select: { id: true, workshop_task_id: true },
+      select: {
+        id: true,
+        workshop_task_id: true,
+        workshop_task: {
+          select: {
+            title: true,
+            workshop_order: { select: { site_id: true } },
+          },
+        },
+      },
     });
     for (const entry of openEntries) {
       await tx.laborEntry.updateMany({
         where: { id: entry.id, tenant_id: tenantId, ended_at: null },
         data: {
           ended_at: endedAt,
-          pause_reason: LaborPauseReason.OTHER,
+          pause_reason: LaborPauseReason.ATTENDANCE_PUNCH,
         },
       });
       await tx.workshopTask.updateMany({
@@ -208,7 +245,11 @@ export class HrAttendanceService {
         data: { status: WorkshopTaskStatus.PAUSED },
       });
     }
-    return openEntries.map((entry) => entry.workshop_task_id);
+    return openEntries.map((entry) => ({
+      id: entry.workshop_task_id,
+      title: entry.workshop_task.title,
+      siteId: entry.workshop_task.workshop_order.site_id,
+    }));
   }
 
   async punchMe(
@@ -218,11 +259,11 @@ export class HrAttendanceService {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
 
-    let stoppedTaskIds: string[] = [];
+    let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          stoppedTaskIds = [];
+          pausedTasks = [];
           const lastEvent = await tx.attendanceEvent.findFirst({
             where: {
               tenant_id: tenantId,
@@ -247,7 +288,7 @@ export class HrAttendanceService {
           }
 
           if (STOPS_LABOR_TIME.includes(type)) {
-            stoppedTaskIds = await this.closeOpenLaborEntries(
+            pausedTasks = await this.closeOpenLaborEntries(
               tx,
               tenantId,
               me.id,
@@ -270,19 +311,14 @@ export class HrAttendanceService {
       ),
     );
 
-    for (const taskId of stoppedTaskIds) {
-      this.realtime.emitEntityUpdated(tenantId, {
-        type: 'WORKSHOP_TASK',
-        action: 'UPDATED',
-        entityId: taskId,
-      });
-    }
+    this.emitPausedTasks(tenantId, pausedTasks);
 
     const newState = deriveAttendanceState(type);
 
     return {
       state: newState,
       event: mapAttendanceEvent(event),
+      pausedTasks: toPausedTaskDtos(pausedTasks),
     };
   }
 
@@ -525,11 +561,11 @@ export class HrAttendanceService {
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
 
-    let stoppedTaskIds: string[] = [];
+    let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          stoppedTaskIds = [];
+          pausedTasks = [];
           if (!dto.occurredAt) {
             const lastEvent = await tx.attendanceEvent.findFirst({
               where: {
@@ -571,7 +607,7 @@ export class HrAttendanceService {
           // the current state, so running labor time must stay untouched.
           const isLatest = !window.some((e) => e.occurredAt > occurredAt);
           if (isLatest && STOPS_LABOR_TIME.includes(dto.type)) {
-            stoppedTaskIds = await this.closeOpenLaborEntries(
+            pausedTasks = await this.closeOpenLaborEntries(
               tx,
               tenantId,
               dto.employeeId,
@@ -594,13 +630,7 @@ export class HrAttendanceService {
       ),
     );
 
-    for (const taskId of stoppedTaskIds) {
-      this.realtime.emitEntityUpdated(tenantId, {
-        type: 'WORKSHOP_TASK',
-        action: 'UPDATED',
-        entityId: taskId,
-      });
-    }
+    this.emitPausedTasks(tenantId, pausedTasks);
 
     const clock = await this.getClockForEmployee(
       dto.employeeId,
@@ -611,6 +641,7 @@ export class HrAttendanceService {
     return {
       state: clock.state,
       event: mapAttendanceEvent(event),
+      pausedTasks: toPausedTaskDtos(pausedTasks),
     };
   }
 }

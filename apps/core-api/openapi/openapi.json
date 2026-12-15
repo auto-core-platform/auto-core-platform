@@ -1535,7 +1535,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityType, entityId, entityLabel, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, entityLabel, actor name, and requestId",
             "schema": {
               "type": "string"
             }
@@ -7582,6 +7582,15 @@
             }
           },
           {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -7732,6 +7741,15 @@
             }
           },
           {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -7868,6 +7886,15 @@
             }
           },
           {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -7970,6 +7997,15 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/ReceivableBucket"
+            }
+          },
+          {
+            "name": "creditOnly",
+            "required": false,
+            "in": "query",
+            "description": "Only invoices with customer credit (Guthaben).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -17244,6 +17280,37 @@
           }
         },
         "summary": "Confirm receipt of staged parts of a line (books them out of the job tote)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/parts-receive-all": {
+      "post": {
+        "operationId": "MechanicController_receiveAllParts",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm receipt of all staged parts of the task (books them out of the job tote)",
         "tags": [
           "mechanic"
         ]
@@ -29080,6 +29147,37 @@
         ]
       }
     },
+    "/api/dashboard-widgets/defaults": {
+      "post": {
+        "operationId": "DashboardWidgetsController_offerDefaults",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferDashboardWidgetDefaultsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDashboardWidgetDefaultsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/dashboard-widgets/swap": {
       "post": {
         "operationId": "DashboardWidgetsController_swap",
@@ -33395,6 +33493,15 @@
             "type": "string",
             "nullable": true
           },
+          "warehouse_location_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Available quantity on the shown bin (warehouse filter aware)."
+          },
+          "warehouse_location_more": {
+            "type": "number",
+            "description": "Further bins with available stock."
+          },
           "default_location": {
             "type": "string",
             "nullable": true
@@ -33745,6 +33852,15 @@
             "type": "string",
             "nullable": true
           },
+          "warehouse_location_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Available quantity on the shown bin (warehouse filter aware)."
+          },
+          "warehouse_location_more": {
+            "type": "number",
+            "description": "Further bins with available stock."
+          },
           "default_location": {
             "type": "string",
             "nullable": true
@@ -33848,10 +33964,10 @@
             "nullable": true,
             "description": "User ID of the actor who performed the mutation"
           },
-          "actorEmail": {
+          "actorName": {
             "type": "string",
             "nullable": true,
-            "description": "Email of the actor who performed the mutation"
+            "description": "Name of the actor, resolved at read time from actorUserId within the tenant (no email is stored on audit rows)"
           },
           "actorRole": {
             "type": "string",
@@ -35357,7 +35473,8 @@
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "description": "Blank values are rejected with a specific error code."
           }
         },
         "required": [
@@ -38910,6 +39027,17 @@
         ],
         "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on."
       },
+      "InvoicePaymentState": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "PARTIAL",
+          "PAID",
+          "OVERPAID",
+          "CREDITED"
+        ],
+        "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
+      },
       "InvoiceTaxBucketDto": {
         "type": "object",
         "properties": {
@@ -39178,6 +39306,14 @@
             "type": "string",
             "example": "161.40",
             "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
+          "payment_state": {
+            "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentState"
+              }
+            ]
           },
           "rounding_amount": {
             "type": "string",
@@ -39533,6 +39669,14 @@
             "type": "string",
             "example": "161.40",
             "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
+          "payment_state": {
+            "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentState"
+              }
+            ]
           },
           "rounding_amount": {
             "type": "string",
@@ -42248,6 +42392,11 @@
           "overpayment": {
             "type": "boolean",
             "description": "Paid and credited exceed the gross amount."
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "82.00",
+            "description": "Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item."
           }
         },
         "required": [
@@ -42272,7 +42421,8 @@
           "bucket",
           "lastPaymentDate",
           "paymentUnderReview",
-          "overpayment"
+          "overpayment",
+          "customerCredit"
         ]
       },
       "ReceivablesListMetaDto": {
@@ -42467,11 +42617,21 @@
             "example": "0.00"
           },
           "invoiceCount": {
-            "type": "number"
+            "type": "number",
+            "description": "Open invoices only; credit rows are not counted."
           },
           "nonEurInvoiceCount": {
             "type": "number",
             "description": "Invoices in other currencies, not summed."
+          },
+          "totalCustomerCredit": {
+            "type": "string",
+            "example": "82.00",
+            "description": "Sum of the customer credit of the matching EUR invoices."
+          },
+          "creditInvoiceCount": {
+            "type": "number",
+            "description": "Matching EUR invoices with customer credit."
           },
           "buckets": {
             "type": "array",
@@ -42491,6 +42651,8 @@
           "totalOverdue",
           "invoiceCount",
           "nonEurInvoiceCount",
+          "totalCustomerCredit",
+          "creditInvoiceCount",
           "buckets"
         ]
       },
@@ -47671,7 +47833,8 @@
               "WAITING_CUSTOMER",
               "AUTO_SHIFT_CLOSE",
               "SWITCHED_TO_HIGHER_PRIORITY",
-              "OTHER"
+              "OTHER",
+              "ATTENDANCE_PUNCH"
             ],
             "nullable": true,
             "description": "Reason of the latest pause while the task is paused or waiting."
@@ -52988,7 +53151,8 @@
             ]
           },
           "dailyRateCents": {
-            "type": "number"
+            "type": "number",
+            "maximum": 100000
           },
           "insuranceNote": {
             "type": "string"
@@ -53020,7 +53184,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "maximum": 100000
           },
           "insuranceNote": {
             "type": "string",
@@ -53483,7 +53648,8 @@
             }
           },
           "odometerOut": {
-            "type": "number"
+            "type": "number",
+            "maximum": 9999999
           },
           "confirmOdometerJump": {
             "type": "boolean",
@@ -53571,7 +53737,8 @@
             }
           },
           "odometerIn": {
-            "type": "number"
+            "type": "number",
+            "maximum": 9999999
           },
           "fuelIn": {
             "type": "number",
@@ -53593,6 +53760,7 @@
           "feeCents": {
             "type": "number",
             "minimum": 0,
+            "maximum": 10000000,
             "description": "Loaner cost in cents; defaults to the proposal (actual days x daily rate)."
           },
           "feeReason": {
@@ -56687,6 +56855,11 @@
             "nullable": true,
             "description": "Name of the site that owns the order."
           },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Id of the site that owns the order."
+          },
           "in_active_site": {
             "type": "boolean",
             "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
@@ -56705,6 +56878,7 @@
           "vehicle_registration",
           "vehicle_description",
           "site_name",
+          "site_id",
           "in_active_site",
           "is_locked"
         ]
@@ -62705,6 +62879,22 @@
           "type"
         ]
       },
+      "PausedTaskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
       "PunchResponseDto": {
         "type": "object",
         "properties": {
@@ -62717,6 +62907,13 @@
           },
           "event": {
             "$ref": "#/components/schemas/AttendanceEventResponseDto"
+          },
+          "pausedTasks": {
+            "description": "Tasks paused because this punch closed the open labor entries.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PausedTaskDto"
+            }
           }
         },
         "required": [
@@ -69749,6 +69946,17 @@
           },
           "currency": {
             "type": "string"
+          },
+          "bookingDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-14",
+            "description": "Booking date of the bank transaction (YYYY-MM-DD)."
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
           }
         },
         "required": [
@@ -69756,7 +69964,9 @@
           "method",
           "status",
           "amount",
-          "currency"
+          "currency",
+          "bookingDate",
+          "reference"
         ]
       },
       "SettlementResponseDto": {
@@ -69932,6 +70142,10 @@
             "type": "string",
             "nullable": true,
             "description": "Parts only: bin with the most available stock at the active site."
+          },
+          "binLocationMore": {
+            "type": "number",
+            "description": "Parts only: number of further bins with available stock."
           },
           "onOrderQuantity": {
             "type": "number",
@@ -70300,10 +70514,15 @@
             "items": {
               "$ref": "#/components/schemas/DashboardWidgetDto"
             }
+          },
+          "defaultsOffered": {
+            "type": "boolean",
+            "description": "True once the role templates were offered to this user in this tenant (on any device)."
           }
         },
         "required": [
-          "data"
+          "data",
+          "defaultsOffered"
         ]
       },
       "ImportDashboardWidgetItemDto": {
@@ -70387,6 +70606,34 @@
         "required": [
           "imported",
           "skipped"
+        ]
+      },
+      "OfferDashboardWidgetDefaultsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "description": "Role templates in display order; an empty list only records the offer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDashboardWidgetItemDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
+        ]
+      },
+      "OfferDashboardWidgetDefaultsResponseDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "number",
+            "description": "Templates created now; 0 when they were offered before."
+          }
+        },
+        "required": [
+          "created"
         ]
       },
       "CreateDashboardWidgetDto": {
