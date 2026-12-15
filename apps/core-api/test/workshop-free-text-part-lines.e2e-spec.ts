@@ -499,6 +499,72 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
     }
   });
 
+  // AUT-2466: the line search adds typed text as free-text labor, part or fee.
+  it('saves free-text LABOR, PART and FEE lines without stock reference, reservation or stock movement (AUT-2466)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    const movementsBefore = await prisma.inventoryTransaction.count({
+      where: { tenant_id: tenantId },
+    });
+    const reservationsBefore = await prisma.partsReservation.count({
+      where: { tenant_id: tenantId },
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expectedLineItemsVersion: 0,
+        items: [
+          {
+            type: 'LABOR',
+            itemNo: 'Ölwechsel',
+            description: 'Ölwechsel',
+            qty: 1.5,
+            unitPrice: 96.33,
+          },
+          {
+            type: 'PART',
+            itemNo: 'Dichtring',
+            description: 'Dichtring',
+            qty: 1,
+            unitPrice: 3,
+          },
+          {
+            type: 'FEE',
+            itemNo: 'Entsorgung',
+            description: 'Entsorgung',
+            qty: 1,
+            unitPrice: 8,
+          },
+        ],
+      })
+      .expect(200);
+
+    const lines = await prisma.workshopTaskLineItem.findMany({
+      where: { workshop_task_id: taskId },
+      select: {
+        type: true,
+        catalog_item_id: true,
+        labor_operation_id: true,
+        part_execution_status: true,
+      },
+    });
+    expect(lines).toHaveLength(3);
+    for (const line of lines) {
+      expect(line.catalog_item_id).toBeNull();
+      expect(line.labor_operation_id).toBeNull();
+      expect(line.part_execution_status).toBeNull();
+    }
+    expect(
+      await prisma.inventoryTransaction.count({
+        where: { tenant_id: tenantId },
+      }),
+    ).toBe(movementsBefore);
+    expect(
+      await prisma.partsReservation.count({ where: { tenant_id: tenantId } }),
+    ).toBe(reservationsBefore);
+  });
+
   it('returns 403 for TECH on task status PATCH and parts reservation POST', async () => {
     const isolatedTenant = await createTestTenant(basePrisma, 'aut972-tech');
     try {

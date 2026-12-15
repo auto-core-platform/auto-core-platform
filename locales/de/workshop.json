@@ -2203,6 +2203,12 @@
     "noResults": "Keine passenden Katalogpositionen gefunden.",
     "laborGroup": "Arbeit",
     "partsGroup": "Teile",
+    "freeTextGroup": "Als Freitext hinzufügen",
+    "addFreeText": {
+      "LABOR": "„{{text}}“ als Arbeit hinzufügen",
+      "PART": "„{{text}}“ als Teil hinzufügen",
+      "FEE": "„{{text}}“ als Gebühr hinzufügen"
+    },
     "freeText": "Freitext, nicht im Lager",
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
