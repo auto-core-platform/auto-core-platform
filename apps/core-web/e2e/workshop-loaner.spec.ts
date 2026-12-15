@@ -274,7 +274,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       returnBody = body
       return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
     })
-    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117.00')
+    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117,00')
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
@@ -285,6 +285,45 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  test('AUT-2352: return amount 1.250 is sent as 1.250,00 EUR and a malformed amount is flagged at the field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const amount = page.getByLabel('Betrag (€)')
+    await amount.fill('1.2.50')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toBeVisible()
+    await amount.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-amount-invalid-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await amount.fill('1.250')
+    await page.getByLabel('Grund').fill('Pauschale')
+    await expect(page.getByRole('alert').filter({ hasText: 'Ungültiger Kostenbetrag' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.feeCents).toBe(125000)
+  })
+
+  test('AUT-2352: a return km below the hand-over reading shows 15.000 at the km field (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupReturnRoutes(page, costPreview, () => ({
+      status: 400,
+      body: { statusCode: 400, code: 'LOANER_ODOMETER_IN_INVALID', params: { minOdometer: '15000' } },
+    }))
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    const error = page.locator('#return-odometer-error')
+    await expect(error).toContainText('mindestens 15.000')
+    await expect(page.getByLabel('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
+    await error.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-km-server-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('AUT-2018: return names the next reservation and the preparation step (de, 375px)', async ({ page }, testInfo) => {
