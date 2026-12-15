@@ -21,6 +21,7 @@ import { PlannerTyreChip } from './PlannerTyreChip'
 import { isPlannerDragReschedulable } from '@/features/workshop/planner/planner-drag-reschedule'
 import { awayDayKey } from '@/features/workshop/planner/planner-away'
 import { bookingDayPart } from '@/features/workshop/planner/planner-multiday'
+import { type HoursConflict } from '@/features/workshop/planner/planner-hours'
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 
 interface PlannerBookingBlockProps {
@@ -28,7 +29,7 @@ interface PlannerBookingBlockProps {
   style?: React.CSSProperties
   isDragging?: boolean
   /** Booked on a closed day or outside opening hours (AUT-2137). */
-  isConflict?: boolean
+  conflict?: HoursConflict | null
   targetLabel?: string | null
   /** Planner timezone, used for the peek times. */
   timezone: string
@@ -75,13 +76,19 @@ function BookingStatus({
   )
 }
 
-function ConflictNote({ show }: { show: boolean }) {
+function ConflictNote({ conflict }: { conflict: HoursConflict | null }) {
   const { t } = useTranslation('workshop')
-  if (!show) return null
+  if (!conflict) return null
+  const label =
+    conflict.kind === 'OUTSIDE_HOURS'
+      ? t('planner.grid.conflict')
+      : conflict.holidayName
+        ? t('planner.grid.conflictHoliday', { name: conflict.holidayName })
+        : t('planner.grid.conflictClosed')
   return (
     <p data-testid="planner-booking-conflict" className="flex max-w-full items-center gap-1 truncate font-medium text-destructive">
       <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
-      <span className="truncate">{t('planner.grid.conflict')}</span>
+      <span className="truncate">{label}</span>
     </p>
   )
 }
@@ -236,7 +243,7 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
 function BookingHeader({
   booking,
   isMoving,
-  isConflict,
+  conflict,
   reserveTrigger,
   showInitials,
   children,
@@ -244,7 +251,7 @@ function BookingHeader({
   booking: PlannerBooking
   showInitials: boolean
   isMoving: boolean
-  isConflict: boolean
+  conflict: HoursConflict | null
   /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
   reserveTrigger: boolean
   children: React.ReactNode
@@ -271,7 +278,7 @@ function BookingHeader({
           model
         )}
       </p>
-      <ConflictNote show={isConflict} />
+      <ConflictNote conflict={conflict} />
       <CustomerNotInformedMarker show={booking.customerNotInformed === true} />
       {children}
     </div>
@@ -282,7 +289,7 @@ function BookingDetails({
   booking,
   isMoving,
   isMechanicAway,
-  isConflict,
+  conflict,
   week,
   date,
   reserveTrigger,
@@ -293,14 +300,14 @@ function BookingDetails({
   timezone: string
   isMoving: boolean
   isMechanicAway: boolean
-  isConflict: boolean
+  conflict: HoursConflict | null
   week: PlannerBookingBlockProps['week']
   date?: string
   reserveTrigger: boolean
   showMenu: boolean
 }) {
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const header = { booking, isMoving, isConflict, reserveTrigger, showInitials: !!week }
+  const header = { booking, isMoving, conflict, reserveTrigger, showInitials: !!week }
 
   if (week) {
     return (
@@ -339,18 +346,18 @@ function blockClassName(opts: {
   isDraggable: boolean
   isActive: boolean
   isMechanicAway: boolean
-  isConflict: boolean
+  conflict: HoursConflict | null
   isHighlighted: boolean
   week: PlannerBookingBlockProps['week']
 }) {
-  const { booking, isDragging, isDraggable, isActive, isMechanicAway, isConflict, isHighlighted, week } = opts
+  const { booking, isDragging, isDraggable, isActive, isMechanicAway, conflict, isHighlighted, week } = opts
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-26'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
     isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',
-    cardTone(booking, isMechanicAway, isConflict),
+    cardTone(booking, isMechanicAway, !!conflict),
     isHighlighted && 'ring-2 ring-primary',
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
@@ -451,7 +458,7 @@ export function PlannerBookingBlock({
   booking,
   style,
   isDragging = false,
-  isConflict = false,
+  conflict = null,
   targetLabel,
   timezone,
   blockedLabel,
@@ -484,14 +491,14 @@ export function PlannerBookingBlock({
       style={{ ...style, ...dragStyle }}
       data-testid={`planner-booking-${booking.orderId}`}
       data-order-id={booking.orderId}
-      data-conflict={isConflict ? 'true' : undefined}
+      data-conflict={conflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
       title={lockedReason.title}
       onPointerDown={lockedReason.onPointerDown}
-      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, conflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} date={date} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
+      <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} conflict={conflict} week={week} date={date} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel isDragging={isDragging} label={targetLabel} blockedLabel={blockedLabel} />
     </button>
   )
