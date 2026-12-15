@@ -972,7 +972,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
   });
 
   it('POST /tasks/:taskId/parts-receive-all (AUT-2308) books all staged lines of the task; non-TECH token gets 403 and consumes nothing', async () => {
-    const { task, reservation } = await seedStagedPartLine(1);
+    const { task } = await seedStagedPartLine(1);
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
     const path = `/api/mechanic/tasks/${task.id}/parts-receive-all`;
 
@@ -980,10 +980,11 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .post(path)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(403);
-    const unchanged = await prisma.partsReservation.findFirstOrThrow({
-      where: { id: reservation.id, tenant_id: tenantId },
-    });
-    expect(unchanged.quantity_staged).toEqual(new Prisma.Decimal(1));
+    await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${task.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200)
+      .expect((r) => expect(r.body.blockedByParts).toBe(true));
 
     const res = await request(app.getHttpServer())
       .post(path)
