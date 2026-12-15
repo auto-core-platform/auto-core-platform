@@ -520,6 +520,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
       'editTimes',
       'plus30',
       'plus60',
+      'plusDay',
     ])
   })
 })
