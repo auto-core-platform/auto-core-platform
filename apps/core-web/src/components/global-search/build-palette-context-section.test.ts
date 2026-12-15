@@ -589,14 +589,14 @@ describe('credit note print page and palette parity', () => {
     const action = section!.items[0]
     expect(action.id).toBe('creditNote.print')
     expect(isRegisteredEntityActionId(action.id)).toBe(true)
-    expect(action.label).toBe('Drucken')
+    expect(action.label).toBe('PDF herunterladen')
     render(createElement(RegistryActionButton<CreditNoteActionRecord, CreditNoteRowActionContext>, {
       action: definition,
       record: creditNoteToActionRecord(makeCreditNote({ pdfGeneratedAt }), accessForRole(role)),
       runContext: { t: translations.finance, generateAndDownload: vi.fn() },
       access: accessForRole(role),
     }))
-    expect(screen.getByRole('button', { name: 'Drucken' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toHaveAttribute(
       'data-action-id',
       'creditNote.print',
     )
