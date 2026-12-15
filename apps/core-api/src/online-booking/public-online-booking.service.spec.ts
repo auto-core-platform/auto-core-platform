@@ -25,10 +25,12 @@ describe('PublicOnlineBookingService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    jest.useFakeTimers({ now: new Date('2026-12-13T00:00:00.000Z') });
     lookup.findBySlug.mockResolvedValue({
       tenantId: TENANT_ID,
       siteId: SITE_ID,
       onlineBookingEnabled: true,
+      limits: { minLeadHours: 24, maxDaysAhead: 42 },
     });
     prisma.workshopAppointmentType.findFirst.mockResolvedValue({
       id: TYPE_ID,
@@ -64,6 +66,54 @@ describe('PublicOnlineBookingService', () => {
       settings as never,
       planner as never,
     );
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe('booking window (AUT-2516)', () => {
+    const NOW = Date.parse('2026-12-13T00:00:00.000Z');
+    const H = 3_600_000;
+    const slotAt = (ms: number) => ({
+      bayId: 'bay-1',
+      startAt: new Date(ms),
+      endAt: new Date(ms + H),
+    });
+    const starts = async () =>
+      (await service.listSlots('my-shop', QUERY)).slots.map((s) => s.startAt);
+
+    it('drops past slots, slots inside minLeadHours and slots beyond maxDaysAhead; keeps the exact boundaries', async () => {
+      planner.listAvailableSlots.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        slots: [
+          slotAt(NOW - 7 * 24 * H),
+          slotAt(NOW - H),
+          slotAt(NOW + 24 * H - 1),
+          slotAt(NOW + 24 * H),
+          slotAt(NOW + 42 * 24 * H),
+          slotAt(NOW + 42 * 24 * H + 1),
+        ],
+      });
+      expect(await starts()).toEqual([
+        new Date(NOW + 24 * H).toISOString(),
+        new Date(NOW + 42 * 24 * H).toISOString(),
+      ]);
+    });
+
+    it('returns no slots when lead time exceeds the horizon', async () => {
+      lookup.findBySlug.mockResolvedValue({
+        tenantId: TENANT_ID,
+        siteId: SITE_ID,
+        onlineBookingEnabled: true,
+        limits: { minLeadHours: 720, maxDaysAhead: 7 },
+      });
+      planner.listAvailableSlots.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        slots: [slotAt(NOW + 48 * H), slotAt(NOW + 800 * H)],
+      });
+      expect(await starts()).toEqual([]);
+    });
   });
 
   it('limits slots to the bay kind the appointment type requires', async () => {
