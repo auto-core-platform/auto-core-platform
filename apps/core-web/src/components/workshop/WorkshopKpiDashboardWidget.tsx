@@ -43,7 +43,7 @@ function count(value: number | null | undefined) {
 type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
 type KpiLinks = { current: string; previous: string }
 
-const VALUE_LINK = 'underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+const VALUE_LINK = 'inline-flex min-h-6 min-w-6 items-center underline-offset-4 hover:underline max-sm:min-h-11 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
 
 function KpiMetric({
   label,
