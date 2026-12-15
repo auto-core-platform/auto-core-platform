@@ -6,6 +6,10 @@ import {
 } from '../audit/audit-diff.util.js';
 import { redactAuditSecrets } from '../audit/audit-redaction.util.js';
 import {
+  applyAuditFieldPolicy,
+  applyAuditFieldPolicyToDiff,
+} from '../audit/audit-field-policy.js';
+import {
   PUBLIC_ESTIMATE_APPROVAL_ROLE,
   PUBLIC_ONLINE_BOOKING_ROLE,
   TenantContextStorage,
@@ -629,9 +633,9 @@ function createUpdateRecord(
     entityId,
     entityLabel: deriveAuditEntityLabel(model, afterRaw, beforeRaw),
     action: 'UPDATE',
-    before: changeSet.before,
-    after: changeSet.after,
-    diff: changeSet.diff,
+    before: applyAuditFieldPolicy(model, changeSet.before),
+    after: applyAuditFieldPolicy(model, changeSet.after),
+    diff: applyAuditFieldPolicyToDiff(model, changeSet.diff),
     changedFields: changeSet.changedFields,
     redactedFields: changeSet.redactedFields,
   };
@@ -649,7 +653,7 @@ function createDeleteRecord(
     entityId,
     entityLabel: deriveAuditEntityLabel(model, beforeRaw),
     action: 'DELETE',
-    before: redactedBefore.value,
+    before: applyAuditFieldPolicy(model, redactedBefore.value),
     after: null,
     diff: null,
     changedFields: [],
@@ -742,7 +746,7 @@ function createCreateRecord(
     entityLabel: deriveAuditEntityLabel(model, afterRaw),
     action: 'CREATE',
     before: null,
-    after: redactedAfter.value,
+    after: applyAuditFieldPolicy(model, redactedAfter.value),
     diff: null,
     changedFields: [],
     redactedFields: redactedAfter.redactedPaths,

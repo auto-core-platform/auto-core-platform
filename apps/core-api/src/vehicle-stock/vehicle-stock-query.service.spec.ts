@@ -712,15 +712,19 @@ describe('VehicleStockQueryService', () => {
             entityType: 'VehicleReservation',
             entityId: 'v-1',
             actorUserId: 'user-1',
-            diff: { event: 'RESERVED' },
-            after: expect.objectContaining({
-              customer_name: 'Susi Sorglos',
+            diff: { event: 'RESERVED', note_changed: true },
+            after: {
+              customer_id: 'cust-1',
               reserved_until: '2026-12-12',
+              note: '[OMITTED]',
               deposit: '500.00',
-            }),
+            },
           }),
           expect.anything(),
         );
+        const journal = JSON.stringify(audit.recordTenantMutation.mock.calls[0][0]);
+        expect(journal).not.toContain('Susi');
+        expect(journal).not.toContain('Finanzierung');
       });
 
       it('journals a change of customer with the previous reservation', async () => {
@@ -747,10 +751,17 @@ describe('VehicleStockQueryService', () => {
 
         expect(audit.recordTenantMutation).toHaveBeenCalledWith(
           expect.objectContaining({
-            diff: { event: 'RESERVATION_CHANGED' },
-            before: expect.objectContaining({ customer_name: 'Max Muster' }),
-            after: expect.objectContaining({ customer_name: 'Susi Sorglos' }),
+            diff: { event: 'RESERVATION_CHANGED', note_changed: false },
+            before: expect.objectContaining({ customer_id: 'cust-0' }),
+            after: expect.objectContaining({ customer_id: 'cust-1' }),
           }),
+          expect.anything(),
+        );
+        const journal = JSON.stringify(audit.recordTenantMutation.mock.calls[0][0]);
+        expect(journal).not.toContain('Max');
+        expect(journal).not.toContain('Susi');
+        expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+          expect.anything(),
           expect.anything(),
         );
       });
@@ -786,7 +797,9 @@ describe('VehicleStockQueryService', () => {
           }),
         );
         expect(audit.recordTenantMutation).toHaveBeenCalledWith(
-          expect.objectContaining({ diff: { event: 'RESERVATION_RELEASED' } }),
+          expect.objectContaining({
+            diff: { event: 'RESERVATION_RELEASED', note_changed: false },
+          }),
           expect.anything(),
         );
       });

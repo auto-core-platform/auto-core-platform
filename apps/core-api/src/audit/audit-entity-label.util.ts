@@ -1,11 +1,16 @@
+import { isAuditLabelSuppressed } from './audit-field-policy.js';
+
 type LabelRecord = Record<string, unknown>;
 
 const MAX_LABEL_LENGTH = 200;
 
+/**
+ * Vendor and Employee are not listed: the audit field policy keeps names out of audit rows (AUT-2667), so their
+ * labels are resolved when the log is read.
+ */
 /** Model -> columns whose values (space-joined) name a record for people: customer name, document number, plate. */
 const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   Customer: [['company_name'], ['first_name', 'last_name']],
-  Vendor: [['name']],
   Vehicle: [['plate'], ['make', 'model']],
   CatalogItem: [['sku', 'name']],
   PurchaseOrder: [['order_number']],
@@ -13,7 +18,6 @@ const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   SalesOrder: [['order_number']],
   Invoice: [['invoice_number']],
   WorkshopOrder: [['order_number']],
-  Employee: [['name']],
   LegalEntity: [['name']],
   Site: [['name']],
   Brand: [['name']],
@@ -51,7 +55,9 @@ export function deriveAuditEntityLabel(
   model: string,
   ...records: unknown[]
 ): string | null {
-  const fieldSets = LABEL_FIELDS[model];
+  const fieldSets = isAuditLabelSuppressed(model)
+    ? undefined
+    : LABEL_FIELDS[model];
   if (!fieldSets) return null;
   for (const raw of records) {
     const record = asRecord(raw);
