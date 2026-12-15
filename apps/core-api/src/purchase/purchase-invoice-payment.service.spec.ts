@@ -94,6 +94,21 @@ describe('PurchaseInvoicePaymentService', () => {
       ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
     });
 
+    it('rejects a negative amount, also when Skonto would make the sum positive', async () => {
+      await expect(
+        service.record('t-1', 'u-1', 'inv-1', { amount: -5 }, NOW),
+      ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
+      await expect(
+        service.record('t-1', 'u-1', 'inv-1', { amount: -5, discountAmount: 10 }, NOW),
+      ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
+    });
+
+    it.each(['abc', '2026-12-06abc', '2026-12-06T99:99', '2026-02-31', '', '+2026-12-06', '2026-W49-1', '2026-340', '20261206', '2026-12'])('rejects an invalid payment date %j', async (paidAt) => {
+      await expect(
+        service.record('t-1', 'u-1', 'inv-1', { amount: 10, paidAt }, NOW),
+      ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_DATE_INVALID' } });
+    });
+
     it('rejects a payment date in the future', async () => {
       await expect(
         service.record('t-1', 'u-1', 'inv-1', { amount: 10, paidAt: '2026-12-08' }, NOW),
@@ -144,6 +159,13 @@ describe('PurchaseInvoicePaymentService', () => {
       expect(prisma.purchaseInvoicePayment.findFirst).toHaveBeenCalledWith({
         where: { id: 'p-9', purchase_invoice_id: 'inv-1', tenant_id: 't-1' },
       });
+    });
+
+    it.each(['', '   ', undefined])('rejects a blank reason %j and keeps the payment active', async (reason) => {
+      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'p-1', reason, NOW)).rejects.toMatchObject({
+        response: { code: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED' },
+      });
+      expect(prisma.purchaseInvoicePayment.updateMany).not.toHaveBeenCalled();
     });
 
     it('rejects an already cancelled payment', async () => {

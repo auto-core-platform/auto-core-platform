@@ -10943,6 +10943,7 @@ export interface components {
             note?: string;
         };
         CancelPurchaseInvoicePaymentDto: {
+            /** @description Blank values are rejected with a specific error code. */
             reason: string;
         };
         UnbilledReceiptItemDto: {

@@ -35473,7 +35473,8 @@
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "description": "Blank values are rejected with a specific error code."
           }
         },
         "required": [
