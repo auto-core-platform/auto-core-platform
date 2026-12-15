@@ -97,10 +97,11 @@ test('AUT-2390: WHEN the start moves onto a day with a planned order THEN the wa
   await testInfo.attach('hr-leave-edit-planned-orders-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('AUT-2390: WHEN the edited range has no planned order THEN no warning shows', async ({ page }) => {
+test('AUT-2390: WHEN the edited range has no planned order THEN no warning shows', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openEdit(page, { cancelled: false, cancelStatus: 200, from: '' })
   await expect(page.getByTestId('leave-planned-orders')).toHaveCount(0)
+  await testInfo.attach('hr-leave-edit-no-planned-orders-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('AUT-2390: WHEN the holiday list is empty THEN the edit form announces the missing holidays', async ({ page }, testInfo) => {
