@@ -88,6 +88,15 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty()
   description!: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      "The mechanic's own request text kept after linking a catalog article.",
+  })
+  requestedText?: string | null;
+
   @ApiProperty()
   qty!: number;
 

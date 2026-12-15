@@ -472,7 +472,7 @@ describe('PurchaseOrderDetail behavior', () => {
       const button = screen.getByRole('button', { name: 'Eingangsrechnung anlegen (1 Position)' })
       expect(button).toBeEnabled()
       fireEvent.click(button)
-      expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
     })
   })
 
@@ -518,7 +518,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
       const row = within(rowFor(deFinance.shared.notAvailable))
       expect(row.getByText(deFinance.shared.unknownItem)).toBeInTheDocument()
-      expect(row.getByText(deCommon.placeholders.missing)).toBeInTheDocument()
+      expect(row.getByText(detail.unitCostMissing)).toBeInTheDocument()
       expect(
         row.getByRole('button', {
           name: `${detail.deleteItem} ${deFinance.shared.notAvailable} ${deFinance.shared.unknownItem}`,
@@ -1057,15 +1057,19 @@ describe('PurchaseOrderDetail behavior', () => {
       )
     })
 
-    it('marks a part without any purchase cost and does not add it at retail price', async () => {
+    it('adds a part without any purchase cost as an unpriced line, never at retail price', async () => {
       setInventory([{ ...boschPart, cost_price: null }])
+      succeedWith(addMutate)
       renderPage()
       await typeSearch('brk')
       expect(screen.getByText(detail.unitCostMissing)).toBeInTheDocument()
       fireEvent.keyDown(searchInput(), { key: 'Enter' })
       fireEvent.click(addButton())
-      expect(toast.error).toHaveBeenCalledWith(detail.toast.unitCostMissing)
-      expect(addMutate).not.toHaveBeenCalled()
+      expect(addMutate).toHaveBeenCalledWith(
+        { orderId: 'po-1', items: [{ catalogItemId: 'catalog-2', quantity: 1 }] },
+        expect.any(Object),
+      )
+      expect(toast.error).not.toHaveBeenCalled()
     })
 
     it('confirms on Enter in the quantity field', async () => {
@@ -1205,7 +1209,7 @@ describe('PurchaseOrderDetail behavior', () => {
       )
       const { action } = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
       action.onClick()
-      expect(navigateMock).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
@@ -1297,22 +1301,51 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     describe('two warehouses at the site', () => {
-      beforeEach(() =>
+      beforeEach(() => {
+        window.localStorage.clear()
         setLocations([
           warehouse('wh-tire', 'WH-TIRE-01', 'Reifenhotel'),
           warehouse('wh-parts', 'WH-VIE-01', 'Teilelager'),
           { id: 'bin-1', code: 'WH-VIE-01-A01', name: 'Bin', type: 'bin' },
-        ]),
-      )
+        ])
+      })
 
-      it('shows an unselected warehouse picker and blocks the receipt until one is chosen', () => {
+      it('ignores a remembered tire hotel and still preselects the general warehouse', () => {
+        window.localStorage.setItem('receive-warehouse:last', 'wh-tire')
+        const dialog = openDialog()
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-VIE-01/)
+      })
+
+      it('preselects the general warehouse, not the tire hotel, and sends it', () => {
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-VIE-01/)
+        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+        expect(receiveMutate.mock.calls[0][0]).toMatchObject({ warehouseRootId: 'wh-parts' })
+      })
+
+      it('blocks the receipt with a reason while several general warehouses stay unchosen', () => {
+        setLocations([
+          warehouse('wh-a', 'WH-VIE-01', 'Teilelager'),
+          warehouse('wh-b', 'WH-VIE-02', 'Zentrallager'),
+        ])
         const dialog = openDialog()
         expect(dialog.getByText(detail.receiveDialog.warehousePlaceholder)).toBeInTheDocument()
         fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
         const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
         expect(confirm).toBeDisabled()
+        expect(dialog.getByText(detail.receiveDialog.warehouseRequired)).toBeInTheDocument()
         fireEvent.click(confirm)
         expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('marks the tire hotel as special warehouse and keeps it selectable', async () => {
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        fireEvent.click(dialog.getByRole('combobox'))
+        fireEvent.click(await screen.findByRole('option', { name: /WH-TIRE-01.*Spezial-Lager/ }))
+        expect(dialog.getByRole('combobox')).toHaveTextContent(/WH-TIRE-01/)
       })
 
       it('sends the chosen warehouse with the receipt', async () => {

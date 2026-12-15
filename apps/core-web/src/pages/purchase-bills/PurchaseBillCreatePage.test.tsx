@@ -6,8 +6,11 @@ import * as vendorApi from '@/api/vendors'
 
 vi.mock('@/api/vendors')
 vi.mock('@/components/purchase-bills/PurchaseBillForm', () => ({
-  PurchaseBillForm: ({ initialVendorId }: { initialVendorId?: string }) => (
-    <p data-testid="form-vendor">{initialVendorId || 'empty'}</p>
+  PurchaseBillForm: ({ initialVendorId, initialReceiptId }: { initialVendorId?: string; initialReceiptId?: string }) => (
+    <>
+      <p data-testid="form-vendor">{initialVendorId || 'empty'}</p>
+      <p data-testid="form-receipt">{initialReceiptId || 'none'}</p>
+    </>
   ),
 }))
 
@@ -49,5 +52,15 @@ describe('PurchaseBillCreatePage vendor preset (AUT-1843)', () => {
     asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isLoading: true })
     renderPage('/purchase-bills/new?vendorId=vendor-1')
     expect(screen.queryByTestId('form-vendor')).not.toBeInTheDocument()
+  })
+
+  it('preselects the order receipt from ?poId= (AUT-2431)', () => {
+    renderPage('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
+    expect(screen.getByTestId('form-receipt')).toHaveTextContent('po-1')
+  })
+
+  it('ignores ?poId= without a valid vendor (AUT-2431)', () => {
+    renderPage('/purchase-bills/new?vendorId=foreign&poId=po-1')
+    expect(screen.getByTestId('form-receipt')).toHaveTextContent('none')
   })
 })

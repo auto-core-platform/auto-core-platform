@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_WORKSHOP } from './helpers/de-workshop';
+import { trackErrors } from './utils/track-errors';
 
 const WORKSHOP_ORDER_ID = 'WS-LABOR-RESOLVE-001';
 const LABOR_ID = '6f1c1f0e-3f5a-4c1e-9d63-5a3c1f0e3f5a';
@@ -16,9 +17,8 @@ for (const viewport of viewports) {
   test.describe(`Labor line: resolved time and rate (${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({
-      page,
-    }, testInfo) => {
+    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
       const workshop = new WorkshopPOM(page);
       const vehicle = { make: 'Skoda', model: 'Octavia' };
       const savedLineItems: unknown[] = [];
@@ -59,8 +59,7 @@ for (const viewport of viewports) {
                 id: LABOR_ID,
                 code: 'BRK-001',
                 description: 'Brake pad replacement',
-                standardAw: 1,
-                hourlyRate: 100,
+                standardAw: 10, standardHours: 1, hourlyRate: 100,
                 categoryName: null,
               },
             ],
@@ -78,8 +77,7 @@ for (const viewport of viewports) {
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify({
-              standardAw: 1.5,
-              hourlyRate: 80,
+              standardAw: 15, standardHours: 1.5, hourlyRate: 80,
               timeSource: 'FITMENT',
               rateSource: 'PRICE_GROUP',
             }),
@@ -100,15 +98,23 @@ for (const viewport of viewports) {
       await workshop.gotoOrder(WORKSHOP_ORDER_ID);
       await workshop.openTask('General Inspection');
       await workshop.searchCatalog('brake');
-      await page.getByRole('option', { name: /BRK-001/ }).click();
-
+      const laborOption = page.getByRole('option', { name: /BRK-001/ });
+      await expect(laborOption).toContainText('1,00 Std.');
+      await expect(laborOption).not.toContainText(/\bAW\b/);
+      await page.getByPlaceholder(tle.searchPlaceholder).evaluate((el) => {
+        document.body.style.paddingBottom = '800px'; el.scrollIntoView({ block: 'start' });
+      });
+      await testInfo.attach(`labor-line-search-de-${viewport.name}`, {
+        body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),
+        contentType: 'image/png',
+      });
+      await laborOption.click();
       await expect(page.getByText(tle.resolvedHint.both)).toBeVisible();
       await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('1.5');
       await testInfo.attach(`labor-line-resolved-hint-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-
       const addButton = page.getByRole('button', { name: tle.add });
       await expect(addButton).toBeEnabled();
       await addButton.click();
@@ -123,6 +129,15 @@ for (const viewport of viewports) {
         }),
       ]);
       await expect(page.getByText(tle.resolvedHint.both)).toHaveCount(0);
+      await expect(page.getByText(/Soll 1,50 Std\./).first()).toBeVisible();
+      // No backend in smoke: unmocked page-load endpoints answer 502; every other console, page and flow network error counts.
+      expect(
+        errors.filter((entry) =>
+          entry.startsWith('console:')
+            ? !/status of 502/.test(entry)
+            : entry.startsWith('pageerror') || /catalog\/search|\/api\/labor\/|line-items/.test(entry),
+        ),
+      ).toEqual([]);
       await testInfo.attach(`labor-line-resolved-added-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

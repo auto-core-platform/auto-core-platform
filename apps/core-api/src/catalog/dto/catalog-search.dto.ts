@@ -13,6 +13,12 @@ export class CatalogLaborSearchItemDto {
   @ApiProperty()
   standardAw!: number;
 
+  @ApiProperty({
+    description:
+      'Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines',
+  })
+  standardHours!: number;
+
   @ApiProperty()
   hourlyRate!: number;
 

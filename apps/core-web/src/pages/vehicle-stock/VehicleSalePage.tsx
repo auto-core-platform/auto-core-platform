@@ -12,10 +12,11 @@ import {
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
-import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
+import { useVehicleSale } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
+import { useSaleVehicle } from './sale-vehicle'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
@@ -42,23 +43,24 @@ function useVehicleSaleRecord() {
   const [searchParams] = useSearchParams()
   const { data: existing } = useVehicleSale(id)
   const vehicleId = existing?.vehicle_id || (searchParams.get('vehicleId') ?? '')
-  const { data: vehicle } = useVehicleStockDetail(vehicleId)
+  const { vehicle, stockVehicleId, canUpdateSale, canOpenStock } = useSaleVehicle(existing, id, vehicleId)
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
   const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
-  const { listingPrice, prefillPrice } = useListingPrices(vehicleId, id)
-  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice }
+  const { listingPrice, prefillPrice } = useListingPrices(stockVehicleId, id)
+  return { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock }
 }
 
 function getSaleStatusFlags(
   existing: ReturnType<typeof useVehicleSale>['data'],
   isFinalizing: boolean,
+  canUpdate: boolean,
 ) {
   const isDraft = !existing || existing.status === 'DRAFT'
   return {
     isDraft,
     isCancelled: existing?.status === 'CANCELLED',
-    locked: !isDraft || isFinalizing,
+    locked: !isDraft || isFinalizing || !canUpdate,
     tradeInPurchase: existing?.trade_in_purchase ?? null,
   }
 }
@@ -67,6 +69,8 @@ function useVehicleSaleRegistryActions({
   t,
   saleId,
   vehicleId,
+  canOpenStock,
+  invoiceId,
   isDraft,
   isCancelled,
   isFinalizing,
@@ -76,6 +80,8 @@ function useVehicleSaleRegistryActions({
   onDownload,
   onFinalize,
 }: {
+  canOpenStock: boolean
+  invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
   saleId: string
   vehicleId: string
@@ -101,9 +107,11 @@ function useVehicleSaleRegistryActions({
       isFinalizing,
       isDownloading,
       isSaving: saveStatus === 'saving',
+      canOpenStock,
+      invoiceId,
       confirmSummary,
     }),
-    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -129,12 +137,14 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice } = useVehicleSaleRecord()
+  const { id, existing, vehicleId, vehicle, hasOpenRecall, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
+    useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
     invoicing.isFinalizing,
+    canUpdateSale,
   )
   const draft = useVehicleSaleAutosave({
     routeSaleId: id,
@@ -168,6 +178,8 @@ export default function VehicleSalePage() {
     t,
     saleId: draft.saleId,
     vehicleId,
+    canOpenStock,
+    invoiceId: existing?.invoice?.id,
     isDraft,
     isCancelled,
     isFinalizing: invoicing.isFinalizing,
@@ -186,7 +198,7 @@ export default function VehicleSalePage() {
   return (
     <div className="space-y-6">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <VehicleSaleTitle vehicleId={vehicleId} vehicle={vehicle} sale={existing} />
+        <VehicleSaleTitle vehicleId={stockVehicleId} canOpenStock={canOpenStock} vehicle={vehicle} sale={existing} />
         <VehicleSaleActions
           saleId={draft.saleId}
           saveStatus={draft.saveStatus}
@@ -207,7 +219,9 @@ export default function VehicleSalePage() {
         <div className="space-y-4">
           <div className="space-y-1 text-sm">
             <span id={buyerLabelId} className="text-muted-foreground">{t('sale.buyer')}</span>
-            <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
+            <fieldset disabled={locked} className="contents">
+              <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
+            </fieldset>
             <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
           </div>
           <label className="block space-y-1 text-sm">

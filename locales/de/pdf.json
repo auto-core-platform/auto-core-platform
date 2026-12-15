@@ -97,6 +97,7 @@
     "phoneLine": "Tel.: {{phone}}",
     "uidLine": "UID: {{value}}",
     "taxNumberLine": "Steuernummer: {{value}}",
+    "hoursUnit": "Std.",
     "lineTypeLabor": "Arbeitsleistung",
     "lineTypePart": "Ersatzteil",
     "lineTypeFee": "Nebenleistung",

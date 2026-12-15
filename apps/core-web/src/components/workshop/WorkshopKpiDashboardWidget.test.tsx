@@ -92,9 +92,11 @@ describe('WorkshopKpiDashboardWidget', () => {
     })
 
     it.each([
-      ['mid-month', new Date(2026, 11, 6, 8), ['2026-12-01', '2026-12-06'], ['2026-11-01', '2026-11-06']],
-      ['31.03. caps at the end of February', new Date(2027, 2, 31, 8), ['2027-03-01', '2027-03-31'], ['2027-02-01', '2027-02-28']],
-    ])('%s: current month to today, previous month to the same day', (_name, now, current, previous) => {
+      ['mid-month', new Date(2026, 11, 6, 8), ['2026-12-01', '2026-12-05'], ['2026-11-01', '2026-11-05']],
+      ['early morning counts like yesterday evening', new Date(2026, 11, 9, 4, 30), ['2026-12-01', '2026-12-08'], ['2026-11-01', '2026-11-08']],
+      ['1st of the month has no completed day: today only', new Date(2026, 11, 1, 10), ['2026-12-01', '2026-12-01'], ['2026-11-01', '2026-11-01']],
+      ['31.03. caps at the end of February', new Date(2027, 2, 31, 8), ['2027-03-01', '2027-03-30'], ['2027-02-01', '2027-02-28']],
+    ])('%s: current month to yesterday, previous month to the same day', (_name, now, current, previous) => {
       vi.useFakeTimers({ now, toFake: ['Date'] })
 
       render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
@@ -102,6 +104,21 @@ describe('WorkshopKpiDashboardWidget', () => {
       expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ from: current[0], to: current[1] }), true, { cardTimeout: true })
       expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ from: previous[0], to: previous[1] }), true, { cardTimeout: true })
     })
+  })
+
+  it('WHEN it is the 1st THEN the card labels the cutoff time of the running day', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 1, 10), toFake: ['Date'] })
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { totals: { utilisation_percent: '80', productivity_percent: '90' }, meta: { effective_at: '2026-12-01T10:00' } },
+    } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-as-of')).toHaveTextContent('Stand: heute, 10:00')
   })
 
   it('WHEN only the previous month fails THEN a hint with a retry for just that query is shown', () => {
@@ -177,7 +194,8 @@ describe('WorkshopKpiDashboardWidget', () => {
       expect(screen.getByText(/92,2 h/)).toBeInTheDocument()
       expect(screen.getByText('Abgerechnete Aufträge')).toBeInTheDocument()
       expect(screen.getByText('8')).toBeInTheDocument()
-      expect(screen.getByText(/Vormonat 1\.–6\.: 27/)).toBeInTheDocument()
+      expect(screen.getByText(/Vormonat 1\.–5\.: 27/)).toBeInTheDocument()
+      expect(screen.getByTestId('kpi-as-of')).toHaveTextContent('Stand: bis gestern (05.12.)')
     })
 
     it('WHEN the role may read KPIs but not revenue THEN no amounts are shown', () => {

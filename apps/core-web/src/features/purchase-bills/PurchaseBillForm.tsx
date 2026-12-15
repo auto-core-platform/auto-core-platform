@@ -1,4 +1,5 @@
 import { PurchaseBillDocumentPanel } from './components/PurchaseBillDocumentPanel'
+import { PurchaseBillStagedDocument } from './components/PurchaseBillStagedDocument'
 import { PurchaseBillHeaderFields } from './components/PurchaseBillHeaderFields'
 import { PurchaseBillLineItemEditor } from './components/PurchaseBillLineItemEditor'
 import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
@@ -18,11 +19,13 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
           <PurchaseBillReceiptPicker form={form} />
           <PurchaseBillLineItemEditor form={form} />
         </div>
-        {form.initialData && (
-          <aside className="xl:sticky xl:top-4 xl:self-start">
+        <aside className="xl:sticky xl:top-4 xl:self-start">
+          {form.initialData ? (
             <PurchaseBillDocumentPanel invoice={form.initialData} editable />
-          </aside>
-        )}
+          ) : (
+            <PurchaseBillStagedDocument file={form.documentFile} onChange={form.setDocumentFile} />
+          )}
+        </aside>
       </div>
     </div>
   )

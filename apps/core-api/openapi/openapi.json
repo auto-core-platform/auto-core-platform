@@ -29769,6 +29769,48 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}/requests/{requestId}/resend-code": {
+      "post": {
+        "description": "The old code stops working. At most once per minute and 3 times per request.",
+        "operationId": "OnlineBookingPublicController_resendCode",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "A new code was sent."
+          },
+          "404": {
+            "description": "Unknown slug or online booking off."
+          },
+          "410": {
+            "description": "Request expired."
+          },
+          "429": {
+            "description": "Too soon, or the resend limit is reached."
+          }
+        },
+        "summary": "Send a new confirmation code",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -34003,15 +34045,14 @@
           },
           "unitCost": {
             "type": "number",
-            "description": "Unit cost",
+            "description": "Unit cost. Omit (or null) when no purchase price is known yet: the line is created without a price and can be priced later.",
             "example": 10.5,
             "minimum": 0
           }
         },
         "required": [
           "catalogItemId",
-          "quantity",
-          "unitCost"
+          "quantity"
         ]
       },
       "CreatePurchaseOrderDto": {
@@ -34299,7 +34340,9 @@
           },
           "unit_cost": {
             "type": "string",
-            "example": "12.50"
+            "nullable": true,
+            "example": "12.50",
+            "description": "Purchase price per unit; null while no price is known."
           },
           "job_reservation": {
             "nullable": true,
@@ -34863,6 +34906,7 @@
           },
           "unit_cost": {
             "type": "string",
+            "nullable": true,
             "example": "17.00"
           },
           "purchase_order": {
@@ -35327,7 +35371,9 @@
             "type": "number"
           },
           "lastUnitCost": {
-            "type": "number"
+            "type": "number",
+            "nullable": true,
+            "description": "Order unit cost; null while the order line has no price."
           },
           "unit": {
             "type": "string",
@@ -48010,6 +48056,11 @@
           "description": {
             "type": "string"
           },
+          "requestedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mechanic's own request text kept after linking a catalog article."
+          },
           "qty": {
             "type": "number"
           },
@@ -49710,6 +49761,10 @@
             "format": "date",
             "description": "Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future."
           },
+          "effective_at": {
+            "type": "string",
+            "description": "Site-local \"now\" (YYYY-MM-DDTHH:mm). On this date available hours count only the part of the workday that has passed, so before work starts today adds nothing. Approximation: the elapsed share of the start-to-end span scales net hours, breaks and leave are spread evenly."
+          },
           "timezone": {
             "type": "string"
           },
@@ -49751,6 +49806,7 @@
           "from",
           "to",
           "effective_to",
+          "effective_at",
           "timezone",
           "groupBy",
           "unassigned_mechanic_count",
@@ -55588,6 +55644,11 @@
           "description": {
             "type": "string"
           },
+          "requestedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mechanic's own request text when it differs from the linked article name."
+          },
           "qty": {
             "type": "number"
           },
@@ -56503,6 +56564,10 @@
           "in_active_site": {
             "type": "boolean",
             "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
+          },
+          "is_locked": {
+            "type": "boolean",
+            "description": "True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected."
           }
         },
         "required": [
@@ -56514,7 +56579,8 @@
           "vehicle_registration",
           "vehicle_description",
           "site_name",
-          "in_active_site"
+          "in_active_site",
+          "is_locked"
         ]
       },
       "AgentProposalResponseDto": {
@@ -56599,6 +56665,11 @@
             "type": "string",
             "nullable": true
           },
+          "reason_code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stable code of a known failure or conflict reason (e.g. AGENT_PROPOSAL_ORDER_INVOICED); the client localizes it."
+          },
           "expires_at": {
             "type": "string"
           },
@@ -56626,6 +56697,7 @@
           "decided_by_email",
           "decided_at",
           "reason",
+          "reason_code",
           "expires_at",
           "created_at",
           "updated_at"
@@ -56677,6 +56749,10 @@
           },
           "error": {
             "type": "string"
+          },
+          "error_code": {
+            "type": "string",
+            "description": "Stable code of the failure when it is a known one."
           },
           "proposal": {
             "type": "object"
@@ -57434,6 +57510,10 @@
           "standardAw": {
             "type": "number"
           },
+          "standardHours": {
+            "type": "number",
+            "description": "Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines"
+          },
           "hourlyRate": {
             "type": "number"
           },
@@ -57447,6 +57527,7 @@
           "code",
           "description",
           "standardAw",
+          "standardHours",
           "hourlyRate",
           "categoryName"
         ]
@@ -57646,6 +57727,9 @@
           "standardAw": {
             "type": "number"
           },
+          "standardHours": {
+            "type": "number"
+          },
           "hourlyRate": {
             "type": "number"
           },
@@ -57666,6 +57750,7 @@
         },
         "required": [
           "standardAw",
+          "standardHours",
           "hourlyRate",
           "timeSource",
           "rateSource"
@@ -58779,6 +58864,10 @@
           "standardAw": {
             "type": "number"
           },
+          "standardHours": {
+            "type": "number",
+            "description": "Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines"
+          },
           "hourlyRate": {
             "type": "number"
           },
@@ -58792,6 +58881,7 @@
           "code",
           "description",
           "standardAw",
+          "standardHours",
           "hourlyRate",
           "categoryName"
         ]
@@ -62680,9 +62770,23 @@
               "REJECTED"
             ]
           },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER",
+              "ABSENT"
+            ],
+            "description": "Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy)."
+          },
           "minutesCharged": {
             "type": "number",
-            "example": 2850
+            "example": 2850,
+            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
           },
           "note": {
             "type": "string",
@@ -62718,6 +62822,7 @@
           "startOn",
           "endOn",
           "status",
+          "leaveType",
           "minutesCharged",
           "createdAt",
           "updatedAt"
@@ -62819,6 +62924,18 @@
             "format": "uuid",
             "example": "d3b07384-d113-4a0b-8d02-861036f32e92",
             "description": "Employee ID to book leave for (OWNER/ADMIN only)"
+          },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER"
+            ],
+            "description": "Kind of absence (OWNER/ADMIN only). Only VACATION reduces the leave balance."
           }
         },
         "required": [
@@ -70925,6 +71042,11 @@
             "type": "string",
             "nullable": true
           },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public workshop phone (legal entity); null when none is maintained"
+          },
           "timezone": {
             "type": "string"
           },
@@ -70956,6 +71078,7 @@
           "addressStreet",
           "addressZip",
           "addressCity",
+          "phone",
           "timezone",
           "maxDaysAhead",
           "minLeadHours",

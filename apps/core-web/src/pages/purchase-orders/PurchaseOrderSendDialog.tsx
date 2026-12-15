@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MissingCostNotice } from "./MissingCostNotice";
 import { getErrorMessage } from "@/lib/error-utils";
 import { triggerBlobDownload } from "@/lib/download";
 
@@ -85,6 +86,7 @@ export function PurchaseOrderSendDialog({
             onChange={(event) => setRecipient(event.target.value)}
           />
         </div>
+        <MissingCostNotice items={po.items} context="send" />
         <DialogFooter className="gap-2 max-sm:flex-col">
           <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={preview} disabled={isPreviewing}>
             {t("purchaseOrders.detail.send.preview")}

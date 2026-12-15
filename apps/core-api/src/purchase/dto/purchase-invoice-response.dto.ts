@@ -19,8 +19,8 @@ export class PurchaseInvoiceLinePurchaseOrderItemDto {
   @ApiProperty()
   purchase_order_id!: string;
 
-  @ApiProperty({ type: String, example: '17.00' })
-  unit_cost!: string;
+  @ApiProperty({ type: String, nullable: true, example: '17.00' })
+  unit_cost!: string | null;
 
   @ApiProperty({ type: () => PurchaseInvoiceLinePurchaseOrderDto })
   purchase_order!: PurchaseInvoiceLinePurchaseOrderDto;
@@ -269,8 +269,12 @@ export class UnbilledReceiptItemDto {
   @ApiProperty()
   quantityPending!: number;
 
-  @ApiProperty()
-  lastUnitCost!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Order unit cost; null while the order line has no price.',
+  })
+  lastUnitCost!: number | null;
 
   @ApiProperty({ description: 'Catalog unit of the item (pcs, l, m, kg, set)' })
   unit!: string;

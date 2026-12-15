@@ -18,6 +18,12 @@ import { can } from '@/access/access'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 
+/** Old `/purchase-invoices/new` (PO "create bill" links): the bill form now lives at `/purchase-bills/new`. */
+function PurchaseInvoiceNewRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`${APP_ROUTE_PATHS.purchaseBillNew}${search}`} replace />
+}
+
 /** The prepare list exists only while the site setting is on and the member may read tyre sets. */
 function TyrePrepareGate({ children }: { children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
@@ -123,14 +129,14 @@ export function AppRoutes() {
                 />
                 <Route path={APP_ROUTE_PATHS.vehicleDetail} element={<RequirePermission anyOf={['vehicle.read']}><Lazy.VehicleDetail /></RequirePermission>} />
               </Route>
-              <Route element={<LazyNamespaceLayout namespaces={['vehicleStock']} />}>
+              <Route element={<LazyNamespaceLayout namespaces={['vehicleStock', 'vehicles']} />}>
                 <Route path={APP_ROUTE_PATHS.vehicleStock} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockReports} element={<RequirePermission anyOf={['vehicle_stock.report.read']}><Lazy.VehicleStockReportsPage /></RequirePermission>} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseNew} element={<Lazy.VehiclePurchasePage />} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<Lazy.VehiclePurchasePage />} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockSaleNew} element={<Lazy.VehicleSalePage />} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockSaleDetail} element={<Lazy.VehicleSalePage />} />
-                <Route path={APP_ROUTE_PATHS.vehicleStockListing} element={<Lazy.VehicleListingEditorPage />} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseNew} element={<RequirePermission anyOf={['vehicle_purchase.create']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<RequirePermission anyOf={['vehicle_purchase.read']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockSaleNew} element={<RequirePermission anyOf={['vehicle_sale.create']}><Lazy.VehicleSalePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockSaleDetail} element={<RequirePermission anyOf={['vehicle_sale.read']}><Lazy.VehicleSalePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockListing} element={<RequirePermission anyOf={['vehicle_stock.listing.read']}><Lazy.VehicleListingEditorPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockDetail} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockDetail /></RequirePermission>} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['reports']} />}>
@@ -188,7 +194,7 @@ export function AppRoutes() {
                     </BankReconciliationGate>
                   }
                 />
-                <Route path={APP_ROUTE_PATHS.purchaseInvoiceNew} element={<RequirePermission anyOf={['purchase.invoice.create']}><Lazy.PurchaseInvoiceCreatePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseInvoiceNew} element={<PurchaseInvoiceNewRedirect />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['settings']} />}>
                 <Route path={APP_ROUTE_PATHS.settings} element={<Lazy.SettingsPage />} />

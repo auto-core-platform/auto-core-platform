@@ -1,3 +1,5 @@
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency } from '@/lib/utils'
@@ -66,7 +68,9 @@ export function VehicleSaleTradeInSummary({ sale }: { sale: VehicleSale | undefi
 
 /** NoVA preview for the stock vehicle; the panel needs explicit nulls for unknown vehicle data. */
 export function VehicleSaleNovaPreview({ vehicle }: { vehicle: VehicleStockDetail | undefined }) {
-  if (!vehicle) return null
+  const access = useAccess()
+  // The calculation is refused (403) without `vehicle.nova.calculate`.
+  if (!vehicle || !can(access, 'vehicle.nova.calculate')) return null
   return (
     <NovaPreviewPanel
       vehicleId={vehicle.id}

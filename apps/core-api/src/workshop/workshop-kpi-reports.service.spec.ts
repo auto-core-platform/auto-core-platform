@@ -1251,6 +1251,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         from: '2026-01-29',
         to: '2026-02-03',
         effective_to: '2026-02-03',
+        effective_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
         timezone: 'Europe/Vienna',
         groupBy: 'week',
         unassigned_mechanic_count: 2,
@@ -1844,6 +1845,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         from: '2026-03-02',
         to: '2026-03-02',
         effective_to: '2026-03-02',
+        effective_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
         timezone: 'UTC',
         groupBy: 'mechanic',
         unassigned_mechanic_count: 2,
@@ -2202,6 +2204,28 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       expect(report.totals.available_hours).toBe('32.00');
       expect(report.meta.to).toBe('2026-12-31');
       expect(report.meta.effective_to).toBe('2026-12-06');
+    });
+
+    const monthReport = async (now: string, from = '2026-12-01') => {
+      jest.useFakeTimers({ now: new Date(now) });
+      const { service } = oneMechanic();
+      return service.getReport(
+        { siteId: 'site-1', from, to: '2026-12-31', groupBy: 'mechanic' },
+        { mechanicDetail: true },
+      );
+    };
+
+    it.each([
+      ['early morning: today adds nothing (= up to yesterday)', '2026-12-09T04:30:00Z', '48.00', '2026-12-09T04:30'],
+      ['midday: today counts the elapsed part of the workday', '2026-12-09T12:00:00Z', '52.00', '2026-12-09T12:00'],
+      ['after work end: today counts fully', '2026-12-09T18:00:00Z', '56.00', '2026-12-09T18:00'],
+      ['start of month: the first day is prorated, not full', '2026-12-01T10:00:00Z', '2.00', '2026-12-01T10:00'],
+    ])('%s', async (_name, now, availableHours, effectiveAt) => {
+      const report = await monthReport(now);
+
+      // Tue 01.12. - Tue 08.12. = 6 working days x 8h (08:00-16:00); Wed 09.12. is prorated
+      expect(report.totals.available_hours).toBe(availableHours);
+      expect(report.meta.effective_at).toBe(effectiveAt);
     });
 
     it('has no availability when the whole range is in the future', async () => {

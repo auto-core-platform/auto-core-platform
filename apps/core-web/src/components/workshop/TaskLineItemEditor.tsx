@@ -5,7 +5,7 @@ import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { isStagedLaborLoading, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
+import { isStagedLaborLoading, laborStandardHours, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
 import {
   buildLaborMetadata,
   mergeLineItem,
@@ -33,6 +33,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
+import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -48,6 +49,8 @@ export interface TaskLineItem {
   type: WorkshopLineItemType
   itemNo: string
   description: string
+  /** The mechanic's own request text (AUT-2309). */
+  requestedText?: string | null
   qty: number
   unitPrice: number
   laborOperationId?: string | null
@@ -232,12 +235,12 @@ export function TaskLineItemEditor({
       unitPrice: operation.hourlyRate,
       label: `${operation.code} · ${operation.description}`,
       laborOperationId: operation.id,
-      standardAw: operation.standardAw,
+      standardAw: operation.standardHours,
     })
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    setNewQty(String(operation.standardAw))
+    setNewQty(String(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -375,7 +378,7 @@ export function TaskLineItemEditor({
                 className='h-8 text-xs'
               />
               {showSuggestions && (
-                <div className='absolute left-0 right-0 top-full z-20 mt-1 rounded-md border bg-popover shadow-md'>
+                <div className='absolute left-0 top-full z-20 mt-1 w-max min-w-64 max-w-[calc(100vw-3rem)] rounded-md sm:w-full sm:max-w-none border bg-popover shadow-md'>
                   <Command shouldFilter={false}>
                     <CommandList className='max-h-64' aria-label={tw('taskLineEditor.suggestionsAria')}>
                       {!isSearchingCatalog && !hasResults && (
@@ -396,7 +399,7 @@ export function TaskLineItemEditor({
                                   </div>
                                 </div>
                                 <div className='shrink-0 text-xs text-muted-foreground'>
-                                  {operation.standardAw} AW
+                                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
                                 </div>
                               </div>
                             </CommandItem>
@@ -493,8 +496,9 @@ export function TaskLineItemEditor({
                 </TableRow>
               )}
               {lineItems.map((item) => {
+                const standardHours = laborStandardHours(item)
                 const efficiencyRatio = calculateEfficiencyRatio(
-                  item.standardAw,
+                  standardHours,
                   item.actualHours,
                 )
 
@@ -518,12 +522,13 @@ export function TaskLineItemEditor({
                     <TableCell>
                       <div className='space-y-1'>
                         <div className='text-muted-foreground'>{item.description}</div>
+                        <RequestedTextNote requestedText={item.requestedText} description={item.description} />
                         <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
                         <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>
                             <Badge variant='outline' className='text-xs'>
-                              {tw('taskLineEditor.standardAw', { hours: formatHours(item.standardAw) })}
+                              {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
                             </Badge>
                             {readOnly ? (
                               <Badge variant='outline' className='text-xs'>

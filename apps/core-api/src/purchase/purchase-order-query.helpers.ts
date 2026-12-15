@@ -202,10 +202,11 @@ export async function executeFindAllPurchaseOrdersByTotal(
 }
 
 function purchaseOrderTotal(
-  items: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal }[],
+  items: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal | null }[],
 ): Prisma.Decimal {
   return items.reduce(
-    (sum, item) => sum.plus(item.quantity.mul(item.unit_cost)),
+    (sum, item) =>
+      item.unit_cost ? sum.plus(item.quantity.mul(item.unit_cost)) : sum,
     new Prisma.Decimal(0),
   );
 }

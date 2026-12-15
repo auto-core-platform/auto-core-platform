@@ -9,7 +9,7 @@ import {
   CreatePurchaseInvoiceDto,
   PostPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
-import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
+import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -118,7 +118,7 @@ export class PurchaseInvoiceService {
         quantityInvoiced: Number(item.quantity_invoiced),
         quantityPending:
           Number(item.quantity_received) - Number(item.quantity_invoiced),
-        lastUnitCost: Number(item.unit_cost),
+        lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
         unit: item.catalog_item.unit,
       }));
   }
@@ -504,7 +504,12 @@ export class PurchaseInvoiceService {
         description: line.description,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unit_price),
-        taxRate: Number(line.tax_rate),
+        // Legacy IG/RC lines may still carry a rate; the draft must satisfy the 0 % rule.
+        taxRate:
+          line.tax_code === PurchaseTaxCode.DOMESTIC
+            ? Number(line.tax_rate)
+            : 0,
+        taxCode: line.tax_code,
       })),
     });
   }

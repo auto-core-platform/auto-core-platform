@@ -26,6 +26,11 @@ describe('CatalogService Search (Mocked)', () => {
     partFitment: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    catalogProviderSettings: {
+      findFirst: jest.fn().mockResolvedValue({ aw_minutes: 6 }),
+    },
+    vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+    catalogOemConcernMake: { findFirst: jest.fn().mockResolvedValue(null) },
   };
 
   const mockTenantContext = {
@@ -145,7 +150,11 @@ describe('CatalogService Search (Mocked)', () => {
     const result = await service.search('BRK-001', 'mock-order-id');
 
     expect(result.labor).toEqual([
-      expect.objectContaining({ code: 'BRK-001', standardAw: 1.5 }),
+      expect.objectContaining({
+        code: 'BRK-001',
+        standardAw: 1.5,
+        standardHours: 0.15,
+      }),
     ]);
     const where = mockPrisma.laborOperation.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('test-tenant-id');

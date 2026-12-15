@@ -147,7 +147,7 @@ export function usePurchaseOrderQuickAdd({
   function addNewLine(
     orderId: string,
     item: StagedPOItem,
-    unitCost: number,
+    unitCost: number | null,
     qty: number,
   ) {
     addItems.mutate(
@@ -157,7 +157,8 @@ export function usePurchaseOrderQuickAdd({
           {
             catalogItemId: item.id,
             quantity: qty,
-            unitCost,
+            // No known purchase price: the line is created unpriced (marked "EK fehlt"), never at retail price.
+            ...(unitCost === null ? {} : { unitCost }),
           },
         ],
       },
@@ -190,8 +191,6 @@ export function usePurchaseOrderQuickAdd({
 
     if (existingItem) {
       mergeIntoExisting(id, existingItem, qty);
-    } else if (stagedItem.unitCost === null) {
-      toast.error(t("purchaseOrders.detail.toast.unitCostMissing"));
     } else {
       addNewLine(id, stagedItem, stagedItem.unitCost, qty);
     }

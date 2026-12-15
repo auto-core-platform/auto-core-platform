@@ -11,6 +11,7 @@ import {
   LOANER_FLEET_NOT_BOOKABLE,
   LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
+  LOANER_NO_SHOW_TOO_EARLY,
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED,
   LOANER_ODOMETER_IN_INVALID,
   LOANER_PERIOD_END_IN_PAST,
@@ -143,6 +144,15 @@ export function loanerEarlyHandoverConfirmRequiredException(
     message:
       'Booking starts later; confirm to hand over now and move the start to now.',
     plannedFrom: formatLoanerPeriodBound(plannedFrom),
+  });
+}
+
+/** A reservation cannot be a no-show before its planned pickup time. */
+export function loanerNoShowTooEarlyException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_NO_SHOW_TOO_EARLY,
+    message:
+      'A reservation can only be marked as no-show after its planned start.',
   });
 }
 

@@ -46,7 +46,8 @@ describe('TaskLineItemEditor labor metadata', () => {
                 id: 'labor-eng-001',
                 code: 'ENG-001',
                 description: 'Engine Oil & Filter Change',
-                standardAw: 0.5,
+                standardAw: 5,
+                standardHours: 0.5,
                 hourlyRate: 95,
                 categoryName: 'Engine',
               },
@@ -82,6 +83,12 @@ describe('TaskLineItemEditor labor metadata', () => {
     })
 
     expect(screen.getByText('ENG-001')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        i18n.t('taskLineEditor.laborHours', { ns: 'workshop', hours: formatNumber(0.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/\bAW\b/)).toBeNull()
     expect(screen.getByText('Engine Oil & Filter Change')).toBeInTheDocument()
   })
 
@@ -130,6 +137,34 @@ describe('TaskLineItemEditor labor metadata', () => {
       screen.getByText(
         i18n.t('taskLineEditor.efficiency', { ns: 'workshop', ratio: ratioFormatted }),
       ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows catalog labor lines (12 AW, 1.2 h) as hours, not raw AW', () => {
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          {
+            id: 'li-cat',
+            type: 'LABOR',
+            itemNo: 'CAT-1',
+            description: 'Catalog labor',
+            qty: 1.2,
+            unitPrice: 100,
+            laborOperationId: null,
+            standardAw: 12,
+            actualHours: null,
+          },
+        ]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    const hours = formatNumber(1.2, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    expect(
+      screen.getByText(i18n.t('taskLineEditor.standardAw', { ns: 'workshop', hours })),
     ).toBeInTheDocument()
   })
 
@@ -265,7 +300,8 @@ describe('TaskLineItemEditor labor metadata', () => {
       id: 'labor-eng-001',
       code: 'ENG-001',
       description: 'Engine Oil & Filter Change',
-      standardAw: 0.5,
+      standardAw: 5,
+      standardHours: 0.5,
       hourlyRate: 95,
       categoryName: 'Engine',
     }
@@ -307,7 +343,8 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     it('adds the line with the resolved quantity and rate and shows one hint', async () => {
       ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-        standardAw: 0.75,
+        standardAw: 7.5,
+        standardHours: 0.75,
         hourlyRate: 80,
         timeSource: 'FITMENT',
         rateSource: 'PRICE_GROUP',
@@ -351,7 +388,8 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     it('shows no hint and keeps the operation values when nothing resolved from fitment or group', async () => {
       ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-        standardAw: 0.5,
+        standardAw: 5,
+        standardHours: 0.5,
         hourlyRate: 95,
         timeSource: 'OPERATION',
         rateSource: 'OPERATION',

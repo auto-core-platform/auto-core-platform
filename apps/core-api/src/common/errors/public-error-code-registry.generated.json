@@ -32,6 +32,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ORDER_INVOICED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_ORDER_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_TARGET_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "AIR_CONDITIONING": {
       "public": false,
       "params": []
@@ -2224,6 +2240,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_NO_SHOW_TOO_EARLY": {
+      "public": true,
+      "params": []
+    },
     "LOANER_ODOMETER_IN_INVALID": {
       "public": true,
       "params": [
@@ -2512,6 +2532,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_OTP_RESEND_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_RESEND_THROTTLED": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": {
       "public": true,
       "params": []
@@ -2778,6 +2806,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,
       "params": []
     },

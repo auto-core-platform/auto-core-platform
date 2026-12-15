@@ -1,4 +1,4 @@
-import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
@@ -21,6 +21,7 @@ type PurchaseInvoiceLineFacts = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
+  tax_code: PurchaseTaxCode;
   line_total: Prisma.Decimal;
   purchase_order_item: {
     purchase_order: {
@@ -103,6 +104,7 @@ export async function loadOwnedPurchaseInvoices(
             quantity: true,
             unit_price: true,
             tax_rate: true,
+            tax_code: true,
             line_total: true,
             purchase_order_item: {
               select: {
@@ -197,7 +199,26 @@ export function collectBlockersForPurchaseInvoice(
   return blockers;
 }
 
-/** One credit row per VAT rate: creditor (Konto) against the expense account. */
+/** Marker appended to the booking text so the tax code reaches every serializer (DATEV, BMD, RZL). */
+const PURCHASE_TAX_CODE_MARKER: Record<PurchaseTaxCode, string> = {
+  [PurchaseTaxCode.DOMESTIC]: '',
+  [PurchaseTaxCode.INTRA_COMMUNITY]: ' IG',
+  [PurchaseTaxCode.REVERSE_CHARGE]: ' RC',
+  [PurchaseTaxCode.THIRD_COUNTRY]: ' DL',
+};
+const PURCHASE_BOOKING_TEXT_MAX_LENGTH = 60;
+
+function purchaseBookingText(
+  invoiceNumber: string,
+  taxCode: PurchaseTaxCode,
+): string {
+  const marker = PURCHASE_TAX_CODE_MARKER[taxCode];
+  return `ER ${invoiceNumber}`
+    .slice(0, PURCHASE_BOOKING_TEXT_MAX_LENGTH - marker.length)
+    .concat(marker);
+}
+
+/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
@@ -206,24 +227,33 @@ export function buildPurchaseInvoiceRows(
   const expenseAccount = rules.purchaseExpenseAccount ?? '';
   const buckets = new Map<
     string,
-    { net: Prisma.Decimal; gross: Prisma.Decimal; lineId: string }
+    {
+      rate: string;
+      taxCode: PurchaseTaxCode;
+      net: Prisma.Decimal;
+      gross: Prisma.Decimal;
+      lineId: string;
+    }
   >();
   for (const line of invoice.lines) {
     const rate = line.tax_rate.toFixed(2);
-    const bucket = buckets.get(rate) ?? {
+    const key = `${rate}|${line.tax_code}`;
+    const bucket = buckets.get(key) ?? {
+      rate,
+      taxCode: line.tax_code,
       net: new Prisma.Decimal(0),
       gross: new Prisma.Decimal(0),
       lineId: line.id,
     };
-    buckets.set(rate, {
+    buckets.set(key, {
       ...bucket,
       net: bucket.net.plus(netOf(line)),
       gross: bucket.gross.plus(line.line_total),
     });
   }
-  return [...buckets.entries()]
-    .sort(([left], [right]) => Number(left) - Number(right))
-    .map(([rate, bucket]) => ({
+  return [...buckets.values()]
+    .sort((left, right) => Number(left.rate) - Number(right.rate))
+    .map((bucket) => ({
       documentId: invoice.id,
       documentKind: 'PURCHASE_INVOICE' as const,
       documentNumber: invoice.vendor_invoice_number,
@@ -232,16 +262,20 @@ export function buildPurchaseInvoiceRows(
       polarity: 'H' as const,
       net: bucket.net.toFixed(2),
       tax: bucket.gross.minus(bucket.net).toFixed(2),
-      taxRate: rate,
+      taxRate: bucket.rate,
+      taxCode: bucket.taxCode,
       gross: bucket.gross.toFixed(2),
       debtorAccount: (invoice.vendor.account_number ?? '').trim(),
       revenueAccount: expenseAccount,
       // Only DATEV carries Vorsteuer keys; AT profiles resolve a Steuercode from the rate.
       buKey:
         rules.countryIso === 'DE'
-          ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(rate) ?? null)
+          ? (DATEV_INPUT_TAX_KEY_BY_RATE.get(bucket.rate) ?? null)
           : null,
-      bookingText: `ER ${invoice.vendor_invoice_number}`.slice(0, 60),
+      bookingText: purchaseBookingText(
+        invoice.vendor_invoice_number,
+        bucket.taxCode,
+      ),
     }));
 }
 
