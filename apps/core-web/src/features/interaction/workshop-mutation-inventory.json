@@ -259,6 +259,12 @@
       "serverConfirmedReason": "Receiving books staged stock out of the job tote on the ledger; the server decides what was staged."
     },
     {
+      "operationId": "mechanic.task.part.receive-all",
+      "owningHook": "useReceiveAllParts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Receiving all staged lines books stock out of the job tote on the ledger in one transaction; the server decides what was staged."
+    },
+    {
       "operationId": "mechanic.task.part.cancel",
       "owningHook": "useCancelPartRequest",
       "classification": "server-confirmed",
