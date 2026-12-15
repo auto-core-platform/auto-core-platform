@@ -133,6 +133,6 @@ describe('PostLoginRedirect (AUT-2460)', () => {
   it('goes to the root without a tenant and without a stored target', () => {
     sessionState.value = { isPending: false, isError: false, data: { activeTenant: null } }
     renderPostLogin()
-    expect(screen.getByTestId('landing')).toHaveTextContent('/')
+    expect(screen.getByTestId('landing').textContent).toBe('/')
   })
 })

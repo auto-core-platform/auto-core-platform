@@ -3,6 +3,8 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
+import { DE_CUSTOMERS } from './helpers/de-customers'
+import { createMockListResponse } from './utils/mock-factories'
 import { mockPlatformTenantHistory } from './utils/platform-tenant-history-mock'
 
 /**
@@ -34,6 +36,12 @@ async function mockBackground(page: Page) {
   )
   await page.route('**/api/me/sites*', (route) => route.fulfill(json([])))
   await page.route('**/api/saved-views*', (route) => route.fulfill(json({ data: [] })))
+}
+
+async function mockEmptyCustomers(page: Page) {
+  await page.route('**/api/customers/capped-count*', (route) => route.fulfill(json({ count: 0, isCapped: false })))
+  await page.route('**/api/labor/price-groups*', (route) => route.fulfill(json({ data: [] })))
+  await page.route(/\/api\/customers(\?.*)?$/, (route) => route.fulfill(json(createMockListResponse([]))))
 }
 
 const cases = [
@@ -100,6 +108,7 @@ test.describe('Post-login landing by role (AUT-2460)', () => {
       await page.setViewportSize(PHONE)
       await asRole(page, c.role)
       await mockBackground(page)
+      if (c.target === '/customers') await mockEmptyCustomers(page)
       await withStoredTarget(page, c.from)
       await page.goto('/login')
       await expect(page).toHaveURL(new RegExp(`${c.target}$`))
@@ -107,8 +116,11 @@ test.describe('Post-login landing by role (AUT-2460)', () => {
         await expect(page.getByRole('heading', { name: deHr.leave.mechanic.title })).toBeVisible()
       } else if (c.target === '/mechanic/queue') {
         await expect(page.getByRole('heading', { name: deWorkshop.mechanic.queue.title })).toBeVisible()
+      } else if (c.target === '/customers') {
+        await expect(page.getByRole('heading', { level: 1, name: DE_CUSTOMERS.list.title })).toBeVisible()
+        await expect(page.getByText(DE_CUSTOMERS.list.empty)).toBeVisible()
       } else {
-        await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible()
+        await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
       }
       await testInfo.attach(`${c.name}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
     })
