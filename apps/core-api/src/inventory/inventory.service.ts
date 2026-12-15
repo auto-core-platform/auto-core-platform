@@ -1,4 +1,7 @@
-import { escapeLike } from '../common/utils/like-escape.util.js';
+import {
+  assertInventorySearchLength,
+  inventoryTermWhere,
+} from './inventory-search-where.js';
 import { assertInventoryUnit } from './inventory-unit.js';
 import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
@@ -8,7 +11,6 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { LocationType, Prisma } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -153,52 +155,18 @@ function buildLocationSubtreeFilter(
   return filters;
 }
 
-const MAX_SEARCH_LENGTH = 100;
-
 function buildLegacyInventoryWhere(
   tenantId: string,
   siteId: string,
   params: InventoryQueryParams,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
-  if ((params.search ?? '').length > MAX_SEARCH_LENGTH) {
-    throw new BadRequestException(
-      `search must be at most ${MAX_SEARCH_LENGTH} characters`,
-    );
-  }
+  assertInventorySearchLength(params.search);
   const terms = splitSearchTerms(params.search ?? '');
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
     // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
-    const termMatch = terms.map((term) => {
-      const normalized = normalizeIdentifier(term);
-      return {
-        OR: [
-          {
-            name: { contains: escapeLike(term), mode: 'insensitive' as const },
-          },
-          { sku: { contains: escapeLike(term), mode: 'insensitive' as const } },
-          ...(normalized
-            ? [
-                {
-                  sku_search: {
-                    contains: normalized,
-                    mode: 'insensitive' as const,
-                  },
-                },
-              ]
-            : []),
-          {
-            brand: {
-              name: {
-                contains: escapeLike(term),
-                mode: 'insensitive' as const,
-              },
-            },
-          },
-        ],
-      };
-    });
+    const termMatch = terms.map(inventoryTermWhere);
     // A scanned EAN or an OEM number matches the whole input instead of word by word.
     const codeMatch = catalogCodeWhere(params.search);
     if (codeMatch.length) where.OR = [{ AND: termMatch }, ...codeMatch];

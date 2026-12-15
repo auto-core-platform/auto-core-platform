@@ -128,11 +128,12 @@ export function buildVendorCursorWhere(
   const visibility: Prisma.VendorWhereInput = query.includeInactive
     ? { tenant_id: tenantId }
     : { tenant_id: tenantId, is_active: true };
-  const search: Prisma.VendorWhereInput | undefined = query.search
+  const term = query.search;
+  const search: Prisma.VendorWhereInput | undefined = term
     ? {
         OR: (['name', 'email', 'account_number'] as const).map((field) => ({
           [field]: {
-            contains: escapeLike(query.search),
+            contains: escapeLike(term),
             mode: 'insensitive' as const,
           },
         })),

@@ -75,6 +75,48 @@ function invoicesOlderThan(cursor: McpKeysetCursor): Prisma.InvoiceWhereInput {
  * Amounts, lines, and the seller block come from the committed snapshot when
  * one exists, the same source the PDF renders.
  */
+/** Tenant and site scoped filter of `list_invoices`; the invoice number matches literally (AUT-2386). */
+export function buildInvoiceListWhere(
+  tenantId: string,
+  siteId: string,
+  input: ListInvoicesInput,
+): Prisma.InvoiceWhereInput {
+  const where: Prisma.InvoiceWhereInput = {
+    tenant_id: tenantId,
+    site_id: siteId,
+  };
+  if (input.status) {
+    where.status = input.status;
+  }
+  if (input.customer_id) {
+    where.customer_id = input.customer_id;
+  }
+  if (input.order_id) {
+    where.OR = [
+      { workshop_order_id: input.order_id },
+      { sales_order_id: input.order_id },
+    ];
+  }
+  if (input.number) {
+    where.invoice_number = {
+      contains: escapeLike(input.number),
+      mode: 'insensitive',
+    };
+  }
+  if (input.from || input.to) {
+    where.date = {
+      ...(input.from
+        ? { gte: new Date(normalizeMcpRangeStart(input.from)) }
+        : {}),
+      ...(input.to ? { lte: new Date(normalizeMcpRangeEnd(input.to)) } : {}),
+    };
+  }
+  if (input.cursor) {
+    where.AND = [invoicesOlderThan(decodeCursorOrThrow(input.cursor))];
+  }
+  return where;
+}
+
 @Injectable()
 export class McpInvoiceReadService {
   constructor(
@@ -87,39 +129,7 @@ export class McpInvoiceReadService {
     const { tenantId, siteId } = await this.scope();
     const pageSize = input.pageSize ?? MCP_DEFAULT_PAGE_SIZE;
 
-    const where: Prisma.InvoiceWhereInput = {
-      tenant_id: tenantId,
-      site_id: siteId,
-    };
-    if (input.status) {
-      where.status = input.status;
-    }
-    if (input.customer_id) {
-      where.customer_id = input.customer_id;
-    }
-    if (input.order_id) {
-      where.OR = [
-        { workshop_order_id: input.order_id },
-        { sales_order_id: input.order_id },
-      ];
-    }
-    if (input.number) {
-      where.invoice_number = {
-        contains: escapeLike(input.number),
-        mode: 'insensitive',
-      };
-    }
-    if (input.from || input.to) {
-      where.date = {
-        ...(input.from
-          ? { gte: new Date(normalizeMcpRangeStart(input.from)) }
-          : {}),
-        ...(input.to ? { lte: new Date(normalizeMcpRangeEnd(input.to)) } : {}),
-      };
-    }
-    if (input.cursor) {
-      where.AND = [invoicesOlderThan(decodeCursorOrThrow(input.cursor))];
-    }
+    const where = buildInvoiceListWhere(tenantId, siteId, input);
 
     const records = await this.prisma.invoice.findMany({
       where,
