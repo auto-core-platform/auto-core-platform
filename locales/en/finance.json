@@ -236,7 +236,8 @@
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
       "stockReturn": {
         "title": "Book items back into stock?",
-        "action": "Book into stock"
+        "action": "Book into stock",
+        "readOnlyTitle": "Parts team must restock"
       },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
       "pdfFailedHint": "PDF generation failed – try again.",
