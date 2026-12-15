@@ -844,18 +844,29 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     });
     const sequenceBefore = await tenantPrisma.invoiceSequence.findMany();
 
-    const response = await request(app.getHttpServer())
-      .patch(`/api/invoices/${invoice.id}/issue`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(422);
+    // AUT-2461: the response clients receive goes through the production error filter.
+    const filteredApp = await createE2eApp(undefined, {
+      productionErrorFilter: true,
+    });
+    let response: request.Response;
+    try {
+      response = await request(filteredApp.getHttpServer())
+        .patch(`/api/invoices/${invoice.id}/issue`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(422);
+    } finally {
+      await filteredApp.close();
+    }
 
     expect(response.body.code).toBe('CUSTOMER_IDENTITY_INCOMPLETE');
     expect(response.body.missingFields).toContain('address_street');
-    // AUT-2461: only stable field keys are exposed, no customer id or internals.
+    // Only stable field keys are exposed, no customer id or internals.
     expect(Object.keys(response.body).sort()).toEqual([
       'code',
+      'error',
       'message',
       'missingFields',
+      'statusCode',
     ]);
     expect(JSON.stringify(response.body)).not.toContain(customerId);
 
@@ -871,6 +882,14 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       where: { id: customerId },
       data: { address_street: 'Kundenstraße 2' },
     });
+
+    // AUT-2461: the same draft issues once the address is fixed, no regeneration needed.
+    const reissued = await request(app.getHttpServer())
+      .patch(`/api/invoices/${invoice.id}/issue`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(reissued.body.status).toBe('ISSUED');
+    expect(reissued.body.invoice_number).toMatch(/^RE-/);
   });
 
   it('AUT-299: blocks sales finalize when fiscal period is locked', async () => {
