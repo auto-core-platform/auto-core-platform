@@ -110,7 +110,7 @@ export class RegisterIntakeDto {
   // A form sends an empty field as ""; blank text means "not provided".
   @ApiPropertyOptional()
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || undefined : value,
+    typeof value === 'string' ? value.trim().toLowerCase() || undefined : value,
   )
   @IsEmail()
   @IsOptional()

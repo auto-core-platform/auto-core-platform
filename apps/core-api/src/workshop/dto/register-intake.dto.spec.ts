@@ -30,10 +30,10 @@ describe('RegisterIntakeDto optional contact fields', () => {
     expect(dto.phone ?? undefined).toBeUndefined();
   });
 
-  it('keeps a valid email (trimmed)', async () => {
+  it('keeps a valid email (trimmed, lower-cased)', async () => {
     const dto = plainToInstance(RegisterIntakeDto, {
       ...base,
-      email: ' max@example.com ',
+      email: ' MAX@Example.COM ',
     });
 
     await expect(validate(dto)).resolves.toEqual([]);

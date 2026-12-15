@@ -584,7 +584,34 @@ describe('CustomerService', () => {
         expect.objectContaining({
           where: {
             tenant_id: 'tenant-1',
-            email: 'petra.pendler@example.at',
+            email: { equals: 'petra.pendler@example.at', mode: 'insensitive' },
+          },
+        }),
+      );
+    });
+
+    it('rejects a different spelling of a taken email with the existing customer (AUT-2370)', async () => {
+      mockPrisma.customer.create.mockRejectedValueOnce(uniqueViolation);
+      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
+
+      await expect(
+        service.create({
+          first_name: 'Petra',
+          last_name: 'Pendler',
+          email: 'MAX@Example.at',
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'CUSTOMER_EMAIL_TAKEN',
+          existingCustomerName: 'Petra Pendler',
+        },
+      });
+      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            email: { equals: 'MAX@Example.at', mode: 'insensitive' },
           },
         }),
       );
@@ -613,7 +640,7 @@ describe('CustomerService', () => {
         expect.objectContaining({
           where: {
             tenant_id: 'tenant-1',
-            email: 'petra.pendler@example.at',
+            email: { equals: 'petra.pendler@example.at', mode: 'insensitive' },
             id: { not: 'c-1' },
           },
         }),

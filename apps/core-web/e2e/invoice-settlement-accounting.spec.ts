@@ -37,7 +37,7 @@ async function mockJson(page: Page, path: string, body: unknown) {
 }
 
 /** Opens the invoice detail with the given role and permissions; returns the flow errors and settlement requests. */
-async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE') {
+async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE', payment: unknown = null) {
   const errors: string[] = []
   const settlementRequests: string[] = []
   page.on('console', (message) => {
@@ -81,8 +81,8 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
     rksvMode,
-    outstanding: '80.00',
-    payment: null,
+    outstanding: payment ? '0.00' : '80.00',
+    payment,
   })
   await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
     originalInvoiceId: INVOICE_ID,
@@ -152,6 +152,42 @@ test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
       expect(errors, 'console errors and failed API responses').toEqual([])
 
       await testInfo.attach(`aut-1601-fiscal-off-admin-notice-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
+const settledCardPayment = {
+  id: 'pay-1',
+  idempotencyKey: 'idem-1',
+  status: 'SETTLED',
+  method: 'CARD',
+  amount: '120.00',
+  currency: 'EUR',
+  externalReceiptNumber: 'K-4711',
+  externalReceiptDate: '2026-12-09',
+  recordedByName: 'Anna Berger',
+  fiscalReceipts: [],
+}
+
+test.describe('Settled payment details (AUT-2381)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN an externally settled invoice is opened at ${width}px THEN method, receipt number, date and recorder show`, async ({ page }, testInfo) => {
+      const { errors } = await openInvoice(
+        page, 'ACCOUNTING',
+        ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read'],
+        width, 'REQUIRED_EXTERNAL_KASSE', settledCardPayment,
+      )
+      await expect(page.getByTestId('settlement-payment-details')).toHaveText(
+        'Karte · Kassenbeleg K-4711 vom 09.12.2026 · erfasst von Anna Berger',
+      )
+      await expect(page.getByText(/Erfassen Sie bei der Bestätigung/)).toHaveCount(0)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'console errors and failed API responses').toEqual([])
+
+      await testInfo.attach(`aut-2381-settled-payment-details-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

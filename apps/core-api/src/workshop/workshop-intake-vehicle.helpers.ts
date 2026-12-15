@@ -276,7 +276,10 @@ async function resolveEmailOwner(
     return { email: dto.email };
   }
   const owner = await prisma.customer.findFirst({
-    where: { tenant_id: tenantId, email: dto.email },
+    where: {
+      tenant_id: tenantId,
+      email: { equals: dto.email, mode: 'insensitive' },
+    },
   });
   if (!owner) {
     return { email: dto.email };

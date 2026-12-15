@@ -60,40 +60,73 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN the created vehicle is not in the reloaded list THEN the real row stays on top and opens (AUT-2289, de, 375)', async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    // The list never returns the new vehicle (it sorts beyond the loaded block); only the detail does.
-    const rows: Vehicle[] = [createMockVehicleListItem({ id: 'veh-old', make: 'Audi', model: 'A4' })]
-    const created = createMockVehicleListItem({ id: 'veh-zzz', make: 'Zastava', model: 'Yugo', year: 2020, plate: 'W-2289' })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
-    await mockCursorList(page, { path: '/api/vehicles', rows })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback()
-      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+  const PINNED_CASES = [
+    {
+      title: 'WHEN the created vehicle is not in the reloaded list THEN the real row stays on top and opens (AUT-2289, de, 375)',
+      url: '/vehicles',
+      id: 'veh-zzz',
+      make: 'Zastava',
+      model: 'Yugo',
+      plate: 'W-2289',
+      sort: null,
+      ticket: '2289',
+    },
+    {
+      title: 'WHEN the list is sorted by plate and the new plate sorts last THEN the real row is on top, clickable, and the toast offers Öffnen (AUT-2358, de, 375)',
+      url: '/vehicles?sortField=plate&sortDirection=asc',
+      id: 'veh-zz',
+      make: 'Zastava',
+      model: 'Test',
+      plate: 'ZZ-999UIA',
+      sort: { sortField: 'plate', sortDirection: 'asc' },
+      ticket: '2358',
+    },
+  ]
+
+  for (const c of PINNED_CASES) {
+    test(c.title, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      // The list never returns the new vehicle (it sorts beyond the loaded block); only the detail does.
+      const rows: Vehicle[] = [createMockVehicleListItem({ id: 'veh-old', make: 'Audi', model: 'A4', plate: 'W-1' })]
+      const created = createMockVehicleListItem({ id: c.id, make: c.make, model: c.model, year: 2020, plate: c.plate })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      const requests = await mockCursorList(page, { path: '/api/vehicles', rows })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${c.id}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(created) }),
+      )
+
+      await new AutoCorePage(page, '').navigate(c.url)
+      await page.getByRole('button', { name: DE_VEHICLES.list.addVehicle, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.make }).fill(c.make)
+      await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.model }).fill(c.model)
+      await dialog.getByRole('spinbutton', { name: DE_VEHICLES.dialog.year }).fill('2020')
+      await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.plate }).fill(c.plate)
+      await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
+
+      const row = page.locator('[data-table-row="true"]', { hasText: `${c.make} ${c.model}` })
+      await expect(row).toBeVisible({ timeout: 1000 })
+      await expect(row).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(page.locator('[data-table-row="true"]').first()).toContainText(`${c.make} ${c.model}`)
+      const toast = page.locator('[data-sonner-toast]', { hasText: DE_VEHICLES.dialog.created })
+      await expect(toast.getByRole('button', { name: DE_COMMON.actions.open })).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
+      if (c.sort) {
+        // The list really asked for the plate sort (the mock does not sort itself).
+        expect(requests.list.some((url) => url.searchParams.get('sortField') === c.sort.sortField && url.searchParams.get('sortDirection') === c.sort.sortDirection)).toBe(true)
+      }
+      await testInfo.attach(`aut-${c.ticket}-vehicle-pinned-row-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await row.click()
+      await expectListPeekForRecord(page, c.id, new RegExp(`${c.make} ${c.model}`))
+      expect(errors).toEqual([])
     })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-zzz'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(created) }),
-    )
-
-    await new AutoCorePage(page, '').navigate('/vehicles')
-    await page.getByRole('button', { name: DE_VEHICLES.list.addVehicle, exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.make }).fill('Zastava')
-    await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.model }).fill('Yugo')
-    await dialog.getByRole('spinbutton', { name: DE_VEHICLES.dialog.year }).fill('2020')
-    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
-
-    const row = page.locator('[data-table-row="true"]', { hasText: 'Zastava Yugo' })
-    await expect(row).toBeVisible({ timeout: 2000 })
-    await expect(row).not.toHaveAttribute('aria-disabled', 'true')
-    await expect(page.locator('[data-table-row="true"]').first()).toContainText('Zastava Yugo')
-    await testInfo.attach('aut-2289-vehicle-pinned-row-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-
-    await row.click()
-    await expectListPeekForRecord(page, 'veh-zzz', /Zastava Yugo/)
-    expect(errors).toEqual([])
-  })
+  }
 
   /** AUT-1751: the toast after "Fahrzeug anlegen" offers the next step on the new record. */
   async function mockCreateFlow(

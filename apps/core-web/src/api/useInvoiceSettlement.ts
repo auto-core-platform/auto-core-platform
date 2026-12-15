@@ -72,6 +72,7 @@ export type SettlementPaymentSummary = {
   currency: string
   externalReceiptNumber: string | null
   externalReceiptDate: string | null
+  recordedByName?: string | null
   fiscalReceipts: FiscalReceiptSummary[]
 }
 
