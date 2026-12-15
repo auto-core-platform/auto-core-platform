@@ -657,6 +657,7 @@
       "filterAffected": "Nur betroffene",
       "filterAll": "Alle anzeigen",
       "awayRegion": "Abwesenheiten",
+      "dayOf": "Tag {{index}}/{{count}}",
       "conflict": "Außerhalb der Zeiten",
       "overdueSince": "Überfällig seit {{date}}",
       "customerNotInformed": "Nicht informiert",

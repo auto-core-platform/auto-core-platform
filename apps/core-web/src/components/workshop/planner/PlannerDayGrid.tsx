@@ -106,8 +106,10 @@ function DayBookingLanes({
   dayEnd,
   isConflict,
   timezone,
+  date,
 }: {
   bookings: PositionedBooking[]
+  date: string
   dayEnd: Date | null
   timezone: string
   isConflict: (booking: PlannerBooking) => boolean
@@ -131,7 +133,7 @@ function DayBookingLanes({
         const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
         return (
           <React.Fragment key={booking.orderId}>
-            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} timezone={timezone} />
+            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} timezone={timezone} date={date} />
             <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
           </React.Fragment>
         )
@@ -217,7 +219,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} />
+                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} date={date} />
               </div>
             </div>
           </div>
@@ -265,7 +267,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} />
+              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} date={date} />
             </div>
           </React.Fragment>
         ))}
