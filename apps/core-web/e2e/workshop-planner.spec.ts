@@ -944,6 +944,18 @@ test.describe('Blueprint: Workshop Planner', () => {
       scheduledStartAt: `${monday}T06:00:00.000Z`,
       scheduledEndAt: new Date(Date.parse(`${monday}T07:30:00.000Z`) + 24 * 3_600_000).toISOString(),
     })
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /verschoben/i })
+    await expect(toast).toContainText(`${new Date(Date.parse(`${monday}T07:30:00.000Z`) + 24 * 3_600_000).getUTCDate()}. Aug`)
+    // Sonner fades and slides the toast in: wait until it is fully opaque and nothing covers it.
+    await expect
+      .poll(() =>
+        toast.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          return getComputedStyle(el).opacity === '1' && !!top && el.contains(top)
+        }),
+      )
+      .toBe(true)
     expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2410-extend-plus-day-done-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })

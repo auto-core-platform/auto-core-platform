@@ -54,6 +54,17 @@ describe('usePlannerPendingReschedule', () => {
     })
   })
 
+  it('AUT-2410: names the end day in the success toast when the end moves to the next day', async () => {
+    const tTarget = ((key: string, options?: { target?: string }) => `${key} ${options?.target ?? ''}`) as never
+    const { result } = renderHook(() => usePlannerPendingReschedule(tTarget, context))
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-20T08:00:00.000Z', 25 * 3_600_000)
+    })
+
+    expect(vi.mocked(toast.success).mock.calls[0]?.[0]).toMatch(/Bay 1, .*20\. Aug\. 2026 10:00 – .*21\. Aug\. 2026 11:00/)
+  })
+
   it('AUT-2409: extends an overdue order from its stored start and undoes to its stored window', async () => {
     const overdue = {
       ...booking,
