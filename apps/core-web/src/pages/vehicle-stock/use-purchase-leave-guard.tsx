@@ -25,7 +25,7 @@ function sameTabAnchor(event: MouseEvent): HTMLAnchorElement | null {
 }
 
 /** In-app path (with search and hash) of a plain click on a same-tab link to another page of this app, else null. */
-function internalLinkTarget(event: MouseEvent): string | null {
+export function internalLinkTarget(event: MouseEvent): string | null {
   const anchor = isPlainLeftClick(event) ? sameTabAnchor(event) : null
   const url = anchor ? new URL(anchor.href, window.location.href) : null
   if (!url || url.origin !== window.location.origin) return null

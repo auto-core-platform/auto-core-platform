@@ -377,6 +377,55 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
   })
+  test('sidebar, browser back and reload ask before unsaved lines without customer are lost', async ({ page }, testInfo) => {
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Oil Filter', price: 10 })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders')
+    await page.goto('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
+    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+
+    await page.goBack()
+    await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+    await testInfo.attach('sales-order-browser-back-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
+    await expect(page.locator('input[type="number"]')).toHaveCount(3)
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+
+    const reloadPrompted = await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(reloadPrompted).toBe(true)
+
+    await page.goBack()
+    await page.getByRole('button', { name: deSales.orders.create.leave.discard }).click()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    expect(errors).toEqual([])
+  })
+
   test('Done without customer keeps the lines and flags the customer at 375px', async ({ page }, testInfo) => {
     const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Oil Filter', price: 10 })
     const writes: string[] = []
