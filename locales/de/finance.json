@@ -8,9 +8,6 @@
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
     "createExport": "Export erstellen",
-    "print": "Drucken",
-    "finalize": "Abschließen",
-    "void": "Ungültig stellen",
     "createDraft": "Entwurf anlegen",
     "postBill": "Rechnung buchen",
     "markAsPaid": "Als bezahlt markieren",
@@ -27,9 +24,6 @@
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
-    "draftForInvoiceCustomer": "Entwurf zu {{invoice}} · {{customer}}",
-    "draftForInvoice": "Entwurf zu {{invoice}}",
-    "draftPlain": "Entwurf",
     "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",
@@ -268,7 +262,13 @@
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
       },
       "customer": "Kunde",
-      "lineNet": "Netto-Betrag"
+      "lineNet": "Netto-Betrag",
+      "actions": {
+        "finalize": "Gutschrift abschließen",
+        "void": "Entwurf ungültig stellen",
+        "downloadPdf": "PDF herunterladen"
+      },
+      "backToInvoice": "Zurück zu {{invoice}}"
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -326,7 +326,13 @@
       "fullyCredited": "Vollständig gutgeschrieben",
       "loadFailed": "Rechnung konnte nicht geladen werden"
     },
-    "amountInputAria": "Nachlass für {{description}}"
+    "amountInputAria": "Nachlass für {{description}}",
+    "title": {
+      "draftForInvoiceCustomer": "Gutschrift-Entwurf zu {{invoice}} · {{customer}}",
+      "draftForInvoice": "Gutschrift-Entwurf zu {{invoice}}",
+      "draftPlain": "Gutschrift-Entwurf",
+      "voided": "{{title}} (ungültig)"
+    }
   },
   "settlement": {
     "title": "Abrechnung",

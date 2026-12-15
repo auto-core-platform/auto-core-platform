@@ -22,9 +22,9 @@ export const DE_FULLSTACK_SALES = {
 export const DE_FULLSTACK_FINANCE = {
   creditReasonPlaceholder: financeDe.creditNotes.createDialog.reasonPlaceholder,
   createDraft: financeDe.actions.createDraft,
-  finalizeAction: financeDe.actions.finalize,
+  finalizeAction: financeDe.creditNotes.detail.actions.finalize,
   finalizeCredit: financeDe.creditNotes.detail.finalizeDialog.confirm,
-  print: financeDe.actions.print,
+  print: financeDe.creditNotes.detail.actions.downloadPdf,
   creditNotePdfSuccess: financeDe.creditNotes.detail.toast.pdfSuccess,
   finalizedToast: financeDe.creditNotes.detail.toast.finalized,
   vendorsTitle: financeDe.vendors.list.title,

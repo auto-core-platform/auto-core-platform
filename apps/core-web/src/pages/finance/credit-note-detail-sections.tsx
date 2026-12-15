@@ -37,6 +37,7 @@ export function useCreditNoteTitleText(creditNote: CreditNoteResponseDto | undef
     creditNumber: creditNote.creditNumber,
     invoiceNumber: originalInvoice?.invoice_number ?? creditNote.originalInvoiceNumber,
     customerName: originalInvoice?.customer ? formatInvoiceCustomerName(originalInvoice) : creditNote.customerName,
+    status: creditNote.status,
   })
 }
 

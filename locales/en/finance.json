@@ -8,9 +8,6 @@
     "backToVendors": "Back to vendors",
     "openSettings": "Open settings",
     "createExport": "Create export",
-    "print": "Print",
-    "finalize": "Finalize",
-    "void": "Void",
     "createDraft": "Create draft",
     "postBill": "Post bill",
     "markAsPaid": "Mark as paid",
@@ -27,9 +24,6 @@
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
-    "draftForInvoiceCustomer": "Draft for {{invoice}} · {{customer}}",
-    "draftForInvoice": "Draft for {{invoice}}",
-    "draftPlain": "Draft",
     "vendorLabel": "Vendor: {{name}}",
     "itemsCount": "{{count}} items",
     "itemsCount_one": "{{count}} item",
@@ -268,7 +262,13 @@
         "pdfFailed": "Failed to generate credit note PDF"
       },
       "customer": "Customer",
-      "lineNet": "Net amount"
+      "lineNet": "Net amount",
+      "actions": {
+        "finalize": "Finalize credit note",
+        "void": "Void draft",
+        "downloadPdf": "Download PDF"
+      },
+      "backToInvoice": "Back to {{invoice}}"
     },
     "createDialog": {
       "title": "Credit note",
@@ -326,7 +326,13 @@
       "fullyCredited": "Fully credited",
       "loadFailed": "Invoice could not be loaded"
     },
-    "amountInputAria": "Reduction for {{description}}"
+    "amountInputAria": "Reduction for {{description}}",
+    "title": {
+      "draftForInvoiceCustomer": "Credit note draft for {{invoice}} · {{customer}}",
+      "draftForInvoice": "Credit note draft for {{invoice}}",
+      "draftPlain": "Credit note draft",
+      "voided": "{{title}} (void)"
+    }
   },
   "settlement": {
     "title": "Settlement",

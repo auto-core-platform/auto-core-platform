@@ -31,11 +31,17 @@ function localizedHeader(
   const title = isCreditNoteSnapshot(snapshot)
     ? t('invoice.creditTitle')
     : t('invoice.title');
+  const original = isCreditNoteSnapshot(snapshot)
+    ? snapshot.original_document?.number
+    : undefined;
+  const subline = original
+    ? `${invoiceNumber} · ${t('invoice.creditAgainst', { number: original })}`
+    : invoiceNumber;
 
   return `
   <div class="header">
     <h1>${escapeHtml(title)}</h1>
-    <div class="muted">${escapeHtml(invoiceNumber)}</div>
+    <div class="muted">${escapeHtml(subline)}</div>
   </div>
 `;
 }

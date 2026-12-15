@@ -43,6 +43,7 @@
     "htmlLang": "en",
     "title": "Invoice",
     "creditTitle": "Credit note",
+    "creditAgainst": "for invoice {{number}}",
     "legacyTitle": "Invoice",
     "recipientLabel": "Invoice recipient",
     "orderedByLabel": "Ordered by",
