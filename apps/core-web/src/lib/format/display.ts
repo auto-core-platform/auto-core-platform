@@ -263,6 +263,23 @@ export function formatWeekdayShort(isoDate: string): string {
   return formatWithIntlDateTimeInZone(new Date(Date.UTC(year, month - 1, day, 12, 0, 0)), 'UTC', { weekday: 'short' })
 }
 
+/**
+ * Parts of a calendar ISO date in the UI language (en-GB for English, Austrian German otherwise), e.g. only the
+ * weekday or the month. Formatted at noon UTC, so the date never shifts.
+ */
+export function formatIsoDatePartsLocalized(
+  isoDate: string,
+  language: string,
+  options: Pick<Intl.DateTimeFormatOptions, 'weekday' | 'day' | 'month' | 'year'>,
+): string {
+  const { year, month, day } = parseIsoDateOnly(isoDate)
+  return formatWithIntlDateTimeInLocale(
+    new Date(Date.UTC(year, month - 1, day, 12, 0, 0)),
+    language.startsWith('en') ? 'en-GB' : FORMAT_LOCALE,
+    { ...options, timeZone: 'UTC' },
+  )
+}
+
 /** Long weekday date of a calendar ISO date in the UI language, e.g. "Montag, 14. Dezember 2026". */
 export function formatIsoDateLong(isoDate: string, language: string = 'de'): string {
   const { year, month, day } = parseIsoDateOnly(isoDate)
