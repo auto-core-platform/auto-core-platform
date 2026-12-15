@@ -19,7 +19,7 @@ function line(id: string, sku: string, quantity: number, received: number) {
   };
 }
 
-async function openDialog(page: import("@playwright/test").Page, receiveBodies: unknown[]) {
+async function openDialog(page: import("@playwright/test").Page, receiveBodies: unknown[], locations: unknown[] = []) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
   const po = createMockPurchaseOrder({
     id: PO_ID,
@@ -43,7 +43,7 @@ async function openDialog(page: import("@playwright/test").Page, receiveBodies: 
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) }),
   );
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory/locations"), (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) }),
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(locations) }),
   );
   const corePage = new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create);
   await corePage.navigate(`/purchase-orders/${PO_ID}`);
@@ -54,6 +54,7 @@ async function openDialog(page: import("@playwright/test").Page, receiveBodies: 
 }
 
 const VIEWPORTS = [
+  { width: 1280, height: 900 },
   { width: 768, height: 1024 },
   { width: 375, height: 812 },
 ];
@@ -77,9 +78,37 @@ for (const { width, height } of VIEWPORTS) {
 
     test("WHEN no quantity is entered THEN confirm is disabled and the hint explains why", async ({ page }, testInfo) => {
       const dialog = await openDialog(page, []);
-      await expect(dialog.getByText(D.quantityRequired)).toBeVisible();
-      await expect(dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt })).toBeDisabled();
+      const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
+      await expect(confirm).toBeDisabled();
+      await expect(dialog.getByTestId("disabled-reason")).toHaveText(D.quantityRequired);
+      await expect(confirm).not.toHaveAttribute("title");
+      await expect(confirm).toHaveAttribute("aria-describedby", /.+/);
       await testInfo.attach(`po-receive-no-quantity-disabled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+
+    test("WHEN no target warehouse is chosen THEN Ziellager is starred and the reason sits under Bestätigen; repeated texts appear once", async ({ page }, testInfo) => {
+      const dialog = await openDialog(page, [], [
+        { id: "wh-1", code: "WH-1", name: "Teilelager", type: "warehouse" },
+        { id: "wh-2", code: "WH-2", name: "Hauptlager", type: "warehouse" },
+      ]);
+      await expect(dialog.locator("label[for=receive-warehouse]")).toHaveClass(/after:content/);
+      await expect(dialog.getByRole("combobox")).toHaveAttribute("aria-required", "true");
+      await dialog.getByRole("spinbutton").first().fill("1");
+      const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
+      await expect(confirm).toBeDisabled();
+      await expect(dialog.getByTestId("disabled-reason")).toHaveText(D.warehouseRequired);
+      await expect(dialog.getByText("→ Lager")).toHaveCount(0);
+      await expect(dialog.locator("thead").getByText(D.takeRest, { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await confirm.scrollIntoViewIfNeeded();
+      await testInfo.attach(`po-receive-no-warehouse-disabled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+
+    test("WHEN a quantity is entered and no reason remains THEN no reason line is shown", async ({ page }, testInfo) => {
+      const dialog = await openDialog(page, []);
+      await dialog.getByRole("spinbutton").first().fill("1");
+      await expect(dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt })).toBeEnabled();
+      await expect(dialog.getByTestId("disabled-reason")).toHaveCount(0);
+      await testInfo.attach(`po-receive-enabled-no-reason-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
     test("WHEN Alles erhalten is clicked THEN every open remainder is filled and receipt posts them", { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {

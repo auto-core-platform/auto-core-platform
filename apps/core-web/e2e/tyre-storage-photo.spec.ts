@@ -89,7 +89,8 @@ test.describe('Reifenlager: Reifenfoto beim Einlagern (AUT-2102)', () => {
     await preview.scrollIntoViewIfNeeded()
     await testInfo.attach('aut-2102-einlagern-photo-attached-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.storage)
     await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
     await page.getByRole('option', { name: /RACK-A/ }).click()
     await dialog.getByRole('button', { name: EINLAGERN.submit }).click()

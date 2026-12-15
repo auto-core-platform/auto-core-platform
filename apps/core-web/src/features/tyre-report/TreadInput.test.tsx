@@ -108,4 +108,16 @@ describe('TreadInput', () => {
     await waitFor(() => expect(screen.getByLabelText('Vorne links Außen')).toHaveAttribute('aria-invalid', 'true'))
     expect(onSave).not.toHaveBeenCalled()
   })
+
+  it('marks the tread as required and names empty and not-a-number differently, never the vague text', async () => {
+    render(<Harness season="SUMMER" onSave={vi.fn()} />)
+    expect(input()).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByText(TREAD_LABEL)).toHaveClass("after:content-['*']")
+    fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    expect(await screen.findByText('Profiltiefe angeben')).toBeVisible()
+    fireEvent.change(input(), { target: { value: 'abc' } })
+    fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    expect(await screen.findByText('Zahl eingeben, z. B. 6,5')).toBeVisible()
+    expect(screen.queryByText('Bitte prüfen Sie diesen Wert.')).toBeNull()
+  })
 })

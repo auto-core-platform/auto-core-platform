@@ -88,9 +88,17 @@ describe('TaskHeaderActions', () => {
 
     const complete = screen.getByRole('button', { name: header.complete })
     expect(complete).toBeDisabled()
-    expect(complete).toHaveAttribute('title', header.completeBlocked)
+    expect(complete).not.toHaveAttribute('title')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(header.completeBlocked)
+    expect(complete).toHaveAccessibleDescription(header.completeBlocked)
     fireEvent.click(complete)
     expect(handlers.onComplete).not.toHaveBeenCalled()
+  })
+
+  it('shows no reason line while Complete is enabled', () => {
+    render(<TaskHeaderActions state={makeState()} handlers={makeHandlers()} />)
+    expect(screen.getByRole('button', { name: header.complete })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 
   it('calls each handler when its button is clicked', () => {

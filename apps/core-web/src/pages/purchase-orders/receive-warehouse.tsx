@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useLocations } from "@/api/locations";
 import type { StorageLocation } from "@/api/locations";
 
@@ -58,23 +57,4 @@ export function useReceiveWarehouse(open: boolean) {
     warehouseId,
     setWarehouseId,
   };
-}
-
-/** Why the confirm button is locked. */
-export function ReceiveBlockedReason({
-  hasQuantity,
-  missingWarehouse,
-}: {
-  hasQuantity: boolean;
-  missingWarehouse: boolean;
-}) {
-  const { t } = useTranslation("finance");
-  if (hasQuantity && !missingWarehouse) return null;
-  return (
-    <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
-      {hasQuantity
-        ? t("purchaseOrders.detail.receiveDialog.warehouseRequired")
-        : t("purchaseOrders.detail.receiveDialog.quantityRequired")}
-    </p>
-  );
 }

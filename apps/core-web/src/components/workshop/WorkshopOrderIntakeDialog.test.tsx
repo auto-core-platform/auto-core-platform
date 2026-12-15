@@ -26,6 +26,11 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+// The assign dialog needs access and query providers; its own flow is covered in the intake dashboard tests.
+vi.mock('@/pages/workshop/IntakeAssignOwner', () => ({
+  useCanAssignIntakeOwner: () => true,
+  useIntakeAssignOwner: () => ({ openAssign: vi.fn(), assignDialog: null }),
+}))
 vi.mock('@/features/workshop/intake-loaner', () => ({
   useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
 }))
@@ -290,8 +295,71 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.getByRole('tablist').className).toContain('grid-cols-1')
 
     const create = screen.getByRole('button', { name: oi.createOrder })
-    expect(create.parentElement?.className).toContain('shrink-0')
+    expect(create.closest('.shrink-0')).not.toBeNull()
     expect(dialog.querySelector('.dialog-body')?.contains(create)).toBe(false)
+  })
+
+  it('marks km and fuel as required and shows the reason under a disabled create button until both are filled', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} initialVehicleId='vehicle-1' />)
+
+    const create = await screen.findByRole('button', { name: oi.createOrder })
+    await waitFor(() => expect(screen.getAllByText(/2018 Volkswagen Golf VII/i).length).toBeGreaterThan(1))
+    const odometer = document.getElementById('order-intake-odometer') as HTMLInputElement
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    expect(odometer).toHaveAttribute('aria-required', 'true')
+    expect(fuel).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByText(oi.fuelPlaceholder).className).toContain("after:content-['*']")
+
+    expect(create).toBeDisabled()
+    expect(create).not.toHaveAttribute('title')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometer)
+    expect(create).toHaveAccessibleDescription(oi.reason.odometer)
+
+    fireEvent.change(odometer, { target: { value: '12000' } })
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuel)
+
+    fireEvent.change(fuel, { target: { value: '50' } })
+    expect(create).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('asks for first and last name of a new private customer and names the missing field', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByLabelText(oi.firstName), { target: { value: 'Pilot' } })
+
+    expect(screen.getByLabelText(oi.firstName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByLabelText(oi.lastName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(/Nachname/)
+
+    fillNewCustomer({ firstName: 'Pilot', lastName: 'Customer' })
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('names the missing customer under the button and offers "Kunde zuordnen" for a vehicle without owner (AUT-2480)', async () => {
+    const search = vi.mocked(workshopApi.useWorkshopSearch) as unknown as ReturnType<typeof vi.fn>
+    const data = (search as unknown as () => { data: { data: { vehicles: Array<Record<string, unknown>> } } })().data
+    search.mockReturnValue({
+      data: { ...data, data: { ...data.data, vehicles: [{ ...data.data.vehicles[0], customer: null }] } },
+      isLoading: false,
+    })
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Golf VII/ }))
+    const create = screen.getByRole('button', { name: 'Auftrag anlegen' })
+    expect(create).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.noCustomer)
+    expect(screen.queryByText(oi.reason.vehicle)).toBeNull()
+    expect(screen.getByTestId('intake-assign-owner')).toHaveTextContent(deWorkshop.intakeDashboard.assignOwner)
+    expect(screen.getAllByText(oi.noCustomer).length).toBeGreaterThan(0)
   })
 
   it('prefills the existing vehicle and requests a §57a task', async () => {
@@ -808,11 +876,11 @@ describe('WorkshopOrderIntakeDialog', () => {
         expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true')
       }
       expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-      expect(screen.getByTestId('intake-blocked-reason')).toHaveTextContent(`${oi.street}, ${oi.zip}, ${oi.city}`)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(`${oi.street}, ${oi.zip}, ${oi.city}`)
 
       fillNewCustomer()
       expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled()
-      expect(screen.queryByTestId('intake-blocked-reason')).toBeNull()
+      expect(screen.queryByTestId('disabled-reason')).toBeNull()
     })
 
     it.each([
@@ -823,7 +891,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       fillNewCustomer(blank)
 
       expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-      expect(screen.getByTestId('intake-blocked-reason')).toHaveTextContent(field)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(field)
     })
 
     it('asks an existing customer without address for it inline and creates the order after it is saved', async () => {
@@ -841,7 +909,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
       expect(await screen.findByText(oi.completeCustomer.title)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-      expect(screen.getByTestId('intake-blocked-reason')).toBeInTheDocument()
+      expect(screen.getByTestId('disabled-reason')).toBeInTheDocument()
 
       fireEvent.change(screen.getByLabelText(deCustomers.dialog.street), { target: { value: 'Hauptstraße 1' } })
       fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: '1010' } })

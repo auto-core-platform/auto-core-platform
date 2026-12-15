@@ -4,16 +4,18 @@ import { toast } from 'sonner'
 import { useRegisterIntake } from '@/api/workshop'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import { RequiredField } from '@/components/workshop/IntakeRequiredField'
 import { QuickRegisterCustomerMatch, customerMatchFromError, type CustomerMatchCandidate, type CustomerMatchChoice } from '@/components/workshop/QuickRegisterCustomerMatch'
+import { intakeReasonText } from '@/components/workshop/intake-reason-text'
 import { parseExistingVehicle } from '@/components/workshop/parse-existing-vehicle'
 import { NEW_CUSTOMER_LABEL_KEY } from '@/components/workshop/use-intake-customer-identity'
 import { buildRegisterPayload, missingNewCustomerFields, type NewCustomerForm, type NewVehicleForm } from '@/features/workshop/intake-form'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import {
-  canSubmitQuickRegister,
+  quickRegisterReason,
   quickRegisterDuplicateQueries,
   quickRegisterPrefill,
 } from '@/features/workshop/planner/planner-quick-register'
@@ -49,6 +51,8 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
   const blockedLabels = missingNewCustomerFields(customer)
     .map((field) => tc(NEW_CUSTOMER_LABEL_KEY[field]))
     .join(', ')
+  const reason = quickRegisterReason(form)
+  const reasonText = intakeReasonText(t, reason, blockedLabels ? t('orderIntake.blocked.customerFields', { fields: blockedLabels }) : undefined)
 
   if (!open) {
     return (
@@ -107,19 +111,17 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
         </Alert>
       )}
       <QuickRegisterCustomerMatch candidate={match} disabled={register.isPending} onChoose={submit} />
-      <div className="flex gap-2">
-        <Button type="button" className="min-h-11" aria-describedby={blockedLabels ? 'planner-quick-register-blocked' : undefined} disabled={!canSubmitQuickRegister(form) || register.isPending} onClick={() => submit()}>
-          {t('planner.quickRegister.save')}
-        </Button>
+      <div className="flex items-start gap-2">
+        <div className="flex flex-col gap-1">
+          <Button type="button" className="min-h-11" disabled={reason !== null || register.isPending} aria-describedby={disabledReasonDescribedBy('quick-register-reason', reasonText)} onClick={() => submit()}>
+            {t('planner.quickRegister.save')}
+          </Button>
+          <DisabledReason id="quick-register-reason" reason={reasonText} />
+        </div>
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)}>
           {t('planner.quickRegister.cancel')}
         </Button>
       </div>
-      {blockedLabels ? (
-        <p id="planner-quick-register-blocked" role="status" className="text-xs text-destructive">
-          {t('orderIntake.blocked.customerFields', { fields: blockedLabels })}
-        </p>
-      ) : null}
     </div>
   )
 }

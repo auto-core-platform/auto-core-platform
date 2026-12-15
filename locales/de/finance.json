@@ -483,11 +483,10 @@
         "warehouseRequired": "Ziellager wählen",
         "warehouseSpecial": "Spezial-Lager",
         "toTote": "→ Auftragskiste {{code}}",
-        "toStock": "→ Lager",
         "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
         "receiveAll": "Alles erhalten",
         "takeRest": "Rest übernehmen",
-        "quantityRequired": "Mindestens eine Menge eintragen",
+        "quantityRequired": "Menge eingeben",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -1346,15 +1345,15 @@
     "selectLine": "{{item}} auswählen",
     "missing": "Fehlt: {{quantity}}",
     "assign": "Artikel zuordnen",
-    "blocked": {
-      "noLines": "Keine bestellbare Zeile ausgewählt.",
-      "noVendor": "Lieferant wählen, dann bestellen.",
-      "unitCost": "Einstandspreis für alle gewählten Zeilen eingeben."
-    },
     "noBrand": "Marke des Fahrzeugs unbekannt.",
     "noVendors": "Kein Lieferant für diese Marke.",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",
+    "reason": {
+      "vendor": "Lieferant wählen",
+      "cost": "Stückpreis eingeben",
+      "lines": "Position wählen"
+    },
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
     "orderFailed": "Bestellung konnte nicht angelegt werden.",

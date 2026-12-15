@@ -118,6 +118,24 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('TyreSetEinlagernFlow', () => {
+  it('marks Saison, Bezeichnung and Regal as required and shows the concrete error at the field once the user edits', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    for (const name of [e.season, e.label]) {
+      expect(screen.getByLabelText(name)).toHaveAttribute('aria-required', 'true')
+      expect(screen.getByText(name, { selector: 'label' })).toHaveClass("after:content-['*']")
+    }
+    expect(screen.getByRole('combobox', { name: e.rack })).toHaveAttribute('aria-required', 'true')
+    expect(document.getElementById('einlagern-season-error')).toBeNull()
+    chooseSeason('WINTER')
+    await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
+    fireEvent.change(screen.getByLabelText(e.label), { target: { value: '' } })
+    expect(screen.getByText(e.errors.label)).toHaveAttribute('id', 'einlagern-label-error')
+    expect(screen.getByText(e.errors.rack)).toBeVisible()
+    expect(screen.getByRole('button', { name: e.submit })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.set)
+  })
+
   it.each([
     ['no customer_storage location', [{ id: 'wh-1', code: 'WH', type: 'warehouse' }], true],
     ['one customer_storage location', [{ id: 'rack-1', code: 'R1', type: 'customer_storage' }], false],
@@ -285,11 +303,14 @@ describe('TyreSetEinlagernFlow', () => {
     fillTreads('4,5')
     await chooseRack(/R2/)
 
-    fireEvent.click(screen.getByRole('button', { name: e.submit }))
-    expect(await screen.findByText(e.required)).toBeVisible()
+    const submit = screen.getByRole('button', { name: e.submit })
+    expect(submit).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.set)
+    fireEvent.click(submit)
     expect(mocks.create).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByLabelText(e.sameSeason.confirmDuplicate))
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: e.submit }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
   })
@@ -434,14 +455,16 @@ describe('TyreSetEinlagernFlow', () => {
     expect(mocks.create.mock.calls[1][0].idempotencyKey).toBe(mocks.create.mock.calls[0][0].idempotencyKey)
   })
 
-  it('jumps to the first missing required field and does not send anything', async () => {
+  it('disables save with the reason of the first incomplete step and does not send anything', async () => {
     renderFlow({ customerId: 'cust-1' })
     await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
     fillTreads('4,5')
-    fireEvent.click(screen.getByRole('button', { name: e.submit }))
-    await waitFor(() => expect(screen.getByLabelText(e.season)).toHaveFocus())
-    expect(screen.getByLabelText(e.season)).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('button', { name: e.steps.set })).toHaveAttribute('aria-current', 'step')
+    const submit = screen.getByRole('button', { name: e.submit })
+    fireEvent.click(submit)
+    expect(submit).toBeDisabled()
+    expect(submit).not.toHaveAttribute('title')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(e.reason.set)
+    expect(submit).toHaveAccessibleDescription(e.reason.set)
     expect(mocks.create).not.toHaveBeenCalled()
   })
 

@@ -483,11 +483,10 @@
         "warehouseRequired": "Select a target warehouse",
         "warehouseSpecial": "Special warehouse",
         "toTote": "→ Job tote {{code}}",
-        "toStock": "→ Stock",
         "noTote": "No job tote – receipt not possible",
         "receiveAll": "Receive all",
         "takeRest": "Take remaining",
-        "quantityRequired": "Enter at least one quantity",
+        "quantityRequired": "Enter a quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -1346,15 +1345,15 @@
     "selectLine": "Select {{item}}",
     "missing": "Missing: {{quantity}}",
     "assign": "Assign article",
-    "blocked": {
-      "noLines": "No orderable line selected.",
-      "noVendor": "Choose a vendor to order.",
-      "unitCost": "Enter a unit cost for every selected line."
-    },
     "noBrand": "Vehicle make unknown.",
     "noVendors": "No vendor for this make.",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
+    "reason": {
+      "vendor": "Select a vendor",
+      "cost": "Enter unit cost",
+      "lines": "Select a line"
+    },
     "ordered": "Purchase order {{orderNumber}} created",
     "requisitionFailed": "Parts request could not be created.",
     "orderFailed": "Purchase order could not be created.",

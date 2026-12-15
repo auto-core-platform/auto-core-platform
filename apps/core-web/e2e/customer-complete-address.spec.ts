@@ -80,7 +80,7 @@ for (const viewport of VIEWPORTS) {
         await expect(dialog.getByLabel(label, { exact: true })).toHaveAttribute('aria-required', 'true')
       }
       await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-      const reason = dialog.getByTestId('intake-blocked-reason')
+      const reason = dialog.getByTestId('disabled-reason')
       await expect(reason).toHaveText(`Pflichtfelder fehlen: ${oi.street}, ${oi.zip}, ${oi.city}`)
       await reason.scrollIntoViewIfNeeded()
       await expect(reason).toBeInViewport()
@@ -93,7 +93,7 @@ for (const viewport of VIEWPORTS) {
       const dialog = await openIntakeNewVehicleDialog(page, deWorkshop.intakeDashboard.quickRegister, values)
 
       await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-      const reason = dialog.getByTestId('intake-blocked-reason')
+      const reason = dialog.getByTestId('disabled-reason')
       await expect(reason).toHaveText(`Pflichtfelder fehlen: ${D.lastName}`)
       await reason.scrollIntoViewIfNeeded()
       await expect(reason).toBeInViewport()
@@ -110,7 +110,7 @@ for (const viewport of VIEWPORTS) {
       await expect(prompt.getByText(oi.completeCustomer.title)).toBeVisible()
       const create = dialog.getByRole('button', { name: oi.createOrder })
       await expect(create).toBeDisabled()
-      await expect(dialog.getByTestId('intake-blocked-reason')).toHaveText(`Pflichtfelder fehlen: ${D.street}, ${D.zip}, ${D.city}`)
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(`Pflichtfelder fehlen: ${D.street}, ${D.zip}, ${D.city}`)
       await testInfo.attach(`intake-existing-customer-address-prompt-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await prompt.getByLabel(D.street).fill('Hauptstraße 1')

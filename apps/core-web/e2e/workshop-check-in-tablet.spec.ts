@@ -9,13 +9,10 @@ const ORDER_ID = 'ws-check-in-tablet-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000000557'
 const E2E_SITE_ID = 'e2e-site-1'
 
-test.use({
-  viewport: { width: 834, height: 1194 },
-  isMobile: true,
-  hasTouch: true,
-})
+for (const width of [375, 834, 1280]) {
+test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
+  test.use({ viewport: { width, height: width === 375 ? 812 : 1194 }, isMobile: width < 1000, hasTouch: true })
 
-test.describe('AUT-557: workshop check-in tablet flow', () => {
   test('three-screen flow with autosave, upload, and conflict recovery', { tag: ['@golden-workshop'] }, async ({
     page,
   }, testInfo) => {
@@ -213,7 +210,7 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     // AUT-2438: step 3 shows the confirmation line, never a developer placeholder.
     await expect(page.getByText(deWorkshop.checkIn.review.signatureAcknowledgementLabel)).toBeVisible()
     await expect(page.getByTestId('check-in-step-review')).not.toContainText(/TODO\(|Platzhalter/)
-    await testInfo.attach('aut-2438-check-in-step3-confirmation-de-834', {
+    await testInfo.attach(`aut-2438-check-in-step3-confirmation-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -261,6 +258,11 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await expect(page.getByTestId('check-in-acknowledged-error')).toBeVisible()
     await expect(page.getByTestId('check-in-signature-error')).toHaveText(deWorkshop.checkIn.review.errors.signature)
     await expect(page.getByTestId('check-in-footer-reason')).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await testInfo.attach(`check-in-complete-disabled-reason-de-${width}`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
 
     await page.getByTestId('check-in-signed-by-name').fill('Signer Example')
     await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
@@ -271,6 +273,13 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     await page.mouse.move(canvasBox!.x + 140, canvasBox!.y + 90, { steps: 6 })
     await page.mouse.up()
     await expect(page.getByTestId('check-in-signature-error')).toHaveCount(0)
+    await expect(page.getByTestId('check-in-complete')).toBeEnabled()
+    await expect(page.getByTestId('check-in-footer-reason')).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await testInfo.attach(`check-in-complete-enabled-de-${width}`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
 
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`),
@@ -352,6 +361,7 @@ test.describe('AUT-557: workshop check-in tablet flow', () => {
     })
   })
 })
+}
 
 test.describe('AUT-2438: workshop check-in step 3 in English at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } })

@@ -1274,6 +1274,20 @@ describe('PurchaseOrderDetail behavior', () => {
       )
     })
 
+    it('names the open over-delivery decision under the disabled confirm button until one is picked', () => {
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '3' } })
+      const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+      const reason = dialog.getByTestId('disabled-reason')
+      expect(confirm).toBeDisabled()
+      expect(reason).toHaveTextContent(detail.receiveDialog.overDelivery.pickDecision)
+      expect(confirm).toHaveAttribute('aria-describedby', reason.id)
+      expect(confirm).not.toHaveAttribute('title')
+      fireEvent.click(dialog.getByRole('radio', { name: detail.receiveDialog.overDelivery.accept }))
+      expect(confirm).toBeEnabled()
+      expect(dialog.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+    })
+
     it('sends no decision and asks for none when the quantity fits the rest', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()
@@ -1282,6 +1296,20 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.queryByTestId('over-delivery-item-1')).not.toBeInTheDocument()
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
       expect(receiveMutate.mock.calls[0][0].items[0]).not.toHaveProperty('overDelivery')
+    })
+
+    it('says "Menge eingeben" under the disabled confirm button and shows no reason once a quantity is entered', () => {
+      const dialog = openDialog()
+      expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
+      expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeEnabled()
+      expect(dialog.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+    })
+
+    it('shows "Rest übernehmen" once as column header, not as text in every row', () => {
+      const dialog = openDialog()
+      expect(dialog.getAllByText(detail.receiveDialog.takeRest, { selector: ':not(.sr-only)' })).toHaveLength(1)
     })
 
     it('blocks the receipt while the warehouses are still loading', () => {
@@ -1338,6 +1366,23 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(dialog.getByText(detail.receiveDialog.warehouseRequired)).toBeInTheDocument()
         fireEvent.click(confirm)
         expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('marks the target warehouse as required and says "Ziellager wählen" under the confirm button', () => {
+        setLocations([
+          warehouse('wh-a', 'WH-VIE-01', 'Teilelager'),
+          warehouse('wh-b', 'WH-VIE-02', 'Zentrallager'),
+        ])
+        const dialog = openDialog()
+        const label = dialog.getByText(detail.receiveDialog.warehouse)
+        expect(label.className).toContain("after:content-['*']")
+        expect(dialog.getByRole('combobox')).toHaveAttribute('aria-required', 'true')
+        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+        const reason = dialog.getByTestId('disabled-reason')
+        expect(reason).toHaveTextContent(detail.receiveDialog.warehouseRequired)
+        expect(confirm).toHaveAttribute('aria-describedby', reason.id)
+        expect(confirm).not.toHaveAttribute('title')
       })
 
       it('marks the tire hotel as special warehouse and keeps it selectable', async () => {

@@ -1059,6 +1059,17 @@
       }
     },
     "einlagern": {
+      "errors": {
+        "customer": "Kunde wählen",
+        "vehicle": "Fahrzeug wählen",
+        "season": "Saison angeben",
+        "label": "Bezeichnung angeben",
+        "rack": "Regal angeben"
+      },
+      "reason": {
+        "set": "Satz-Angaben ergänzen",
+        "storage": "Lagerort und Fach prüfen"
+      },
       "title": "Reifensatz einlagern",
       "titleExisting": "Einlagern",
       "stepsAria": "Schritte",

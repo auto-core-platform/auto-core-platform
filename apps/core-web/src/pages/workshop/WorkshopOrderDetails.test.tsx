@@ -986,7 +986,12 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.getByLabelText("Beginn")).toBeDisabled();
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "07:00" } });
       expect(screen.getByTestId("order-times-save")).toBeDisabled();
+      // AUT-2480: the blocked save says why as a visible line under the button, and both times are required.
+      expect(screen.getByTestId("disabled-reason")).toHaveTextContent("Ende muss nach dem Start liegen");
+      expect(screen.getByTestId("order-times-save")).toHaveAttribute("aria-describedby", screen.getByTestId("disabled-reason").id);
+      expect(screen.getByLabelText("Ende")).toHaveAttribute("aria-required", "true");
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "11:00" } });
+      expect(screen.queryByTestId("disabled-reason")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("order-times-save"));
 
       await waitFor(() => {

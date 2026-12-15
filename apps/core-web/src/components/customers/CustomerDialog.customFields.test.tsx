@@ -30,6 +30,7 @@ describe('CustomerDialog custom fields', () => {
       </MemoryRouter>,
     )
     fireEvent.change(await screen.findByLabelText('Ansprechpartner'), { target: { value: 'Hr. Huber' } })
+    fireEvent.change(screen.getByLabelText(/Vorname/), { target: { value: 'Max' } })
     fireEvent.change(screen.getByLabelText(/Nachname/), { target: { value: 'Muster' } })
     fillRequiredCustomerFields()
     fireEvent.click(screen.getByRole('button', { name: /anlegen/i }))

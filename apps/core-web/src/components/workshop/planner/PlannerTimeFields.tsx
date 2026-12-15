@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Label } from '@/components/ui/label'
 import { formatIsoDateTimeInZone, zonedWallClockToUtc } from '@/lib/format'
 
@@ -19,9 +20,10 @@ export function PlannerTimeFields({ timezone, startAt, endAt, disabled, onStartC
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div className="space-y-2">
-        <Label htmlFor="planner-start">{t('planner.createSheet.start')}</Label>
+        <Label htmlFor="planner-start" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.start')}</Label>
         <Input
           id="planner-start"
+          aria-required
           type="datetime-local"
           disabled={disabled}
           value={toLocalInputValue(startAt, timezone)}
@@ -29,9 +31,10 @@ export function PlannerTimeFields({ timezone, startAt, endAt, disabled, onStartC
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="planner-end">{t('planner.createSheet.end')}</Label>
+        <Label htmlFor="planner-end" className={REQUIRED_LABEL_CLASS}>{t('planner.createSheet.end')}</Label>
         <Input
           id="planner-end"
+          aria-required
           type="datetime-local"
           disabled={disabled}
           value={toLocalInputValue(endAt, timezone)}

@@ -1,3 +1,5 @@
+import { DisabledReason } from '@/components/ui/disabled-reason'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useWatch, type Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
@@ -8,7 +10,6 @@ import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 type TextName = 'address_street' | 'address_zip' | 'address_city' | 'address_country' | 'vat_id'
 
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
-export const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 /** The required marker class when the field is required, else nothing. */
 export function requiredLabelClass(required: boolean): string | undefined {
@@ -18,11 +19,7 @@ export function requiredLabelClass(required: boolean): string | undefined {
 /** Reason line under the disabled create/save button of the customer dialog. */
 export function CustomerBlockedReason({ reason }: { reason?: string }) {
   if (!reason) return null
-  return (
-    <p id="customer-dialog-blocked-reason" className="text-xs text-destructive sm:text-right">
-      {reason}
-    </p>
-  )
+  return <DisabledReason id="customer-dialog-blocked-reason" reason={reason} className="sm:text-right" />
 }
 
 function TextField({

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { expectReasonUnderButton } from './utils/reason-under-button'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'wo-times-2073'
@@ -79,7 +81,7 @@ test.describe('AUT-2073: order detail times', () => {
     const body = await openOrder(page, 200)
     await page.getByTestId('order-times-trigger').click()
     await expect(page.getByLabel('Beginn')).toBeDisabled()
-    await page.getByLabel('Ende').fill('11:00')
+    await page.locator('#order-times-end').fill('11:00')
     await expect(page.getByTestId('order-times-editor')).toBeVisible()
     await testInfo.attach('aut-2073-order-times-running-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -97,7 +99,7 @@ test.describe('AUT-2073: order detail times', () => {
     const consoleErrors = collectBrowserErrors(page)
     await openOrder(page, 409)
     await page.getByTestId('order-times-trigger').click()
-    await page.getByLabel('Ende').fill('11:00')
+    await page.locator('#order-times-end').fill('11:00')
     await page.getByTestId('order-times-save').click()
 
     const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /konnte nicht verschoben/i })
@@ -117,4 +119,23 @@ test.describe('AUT-2073: order detail times', () => {
     expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2073-order-times-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+  // AUT-2480: a disabled "Speichern" says why directly under the button, at 375 and 1280 px.
+  for (const width of [375, 1280]) {
+    test(`WHEN the end is not after the start THEN Speichern is disabled with the reason below it at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const consoleErrors = collectBrowserErrors(page)
+      await openOrder(page, 200)
+      await page.getByTestId('order-times-trigger').click()
+      const save = page.getByTestId('order-times-save')
+      const reason = page.getByTestId('order-times-editor').getByTestId('disabled-reason')
+      await expect(page.locator('#order-times-end')).toHaveAttribute('aria-required', 'true')
+      await page.locator('#order-times-end').fill('06:00')
+      await expectReasonUnderButton(save, reason, deWorkshop.orderHeader.times.invalid)
+      await testInfo.attach(`aut-2480-order-times-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.locator('#order-times-end').fill('11:00')
+      await expect(save).toBeEnabled()
+      await expect(reason).toHaveCount(0)
+      expect(consoleErrors).toEqual([])
+    })
+  }
 })

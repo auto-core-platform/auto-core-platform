@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { RequisitionOrderError, useOrderShortages } from '@/api/parts-requisitions'
 import type { PartsShortage, Vendor } from '@/api/types'
@@ -8,6 +9,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -135,6 +137,12 @@ export function VendorPicker({
   )
 }
 
+function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean }) {
+  if (!state.vendorId) return t('shortages.reason.vendor')
+  if (state.lineCount === 0) return t('shortages.reason.lines')
+  return state.costsValid ? null : t('shortages.reason.cost')
+}
+
 function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisition) => void) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
@@ -148,13 +156,7 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
   const selected = orderable.filter((shortage) => !deselected.has(shortage.workshopTaskLineItemId))
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
   const ready = Boolean(vendorId) && parsed.length > 0 && parsed.every((line) => line.unitCost !== null)
-  const blockedReason = ready
-    ? null
-    : parsed.length === 0
-      ? t('shortages.blocked.noLines')
-      : !vendorId
-        ? t('shortages.blocked.noVendor')
-        : t('shortages.blocked.unitCost')
+  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null) })
 
   const submit = () => {
     if (!ready || group.brandId === null) return
@@ -180,7 +182,7 @@ function useGroupOrder(group: ShortageGroup, onPending: (entry: PendingRequisiti
     vendorId,
     setVendorId,
     ready,
-    blockedReason,
+    reason,
     submit,
     isPending: order.isPending,
     isSelected: (shortage: PartsShortage) => !deselected.has(shortage.workshopTaskLineItemId),
@@ -230,22 +232,19 @@ export function ShortageGroupCard({
           ))}
         </ul>
         {group.brandId === null ? null : (
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <VendorPicker vendors={brandVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <VendorPicker vendors={brandVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} />
+            <div className="grid gap-1 max-sm:w-full">
               <SubmitButtonPending
                 pending={state.isPending}
                 label={t('shortages.order')}
                 onClick={state.submit}
                 disabled={!state.ready}
+                describedBy={disabledReasonDescribedBy(`${groupId}-reason`, state.reason)}
                 className="max-sm:min-h-11 max-sm:w-full"
               />
+              <DisabledReason id={`${groupId}-reason`} reason={state.reason} />
             </div>
-            {state.blockedReason ? (
-              <p data-testid="order-blocked-reason" className="text-sm text-muted-foreground sm:text-right">
-                {state.blockedReason}
-              </p>
-            ) : null}
           </div>
         )}
       </CardContent>

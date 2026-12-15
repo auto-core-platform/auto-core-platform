@@ -1,10 +1,8 @@
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useId } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
-
-/** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
-const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 /** A labelled required input of the intake dialog: asterisk plus label and `aria-required`. */
 export function RequiredField({

@@ -477,8 +477,9 @@ test.describe('Reifenlager', () => {
     }
     await odometer.fill('45.3')
     await expect(dialog.getByText(DE_INVENTORY.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
-    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
-    await expect(dialog).toBeVisible()
+    // AUT-2480: the invalid km keeps the save disabled and the reason stays visible under the button.
+    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toBeVisible()
     expect(bodies).toHaveLength(0)
     await testInfo.attach('aut-2311-einlagern-odometer-invalid-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await odometer.fill('45.300')
@@ -541,9 +542,8 @@ test.describe('Reifenlager', () => {
     const dialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
     await expect(einlagernStep(page, 'measurement')).toHaveAttribute('aria-current', 'step')
     await fillEinlagernTreads(page)
-    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
-    await expect(einlagernStep(page, 'storage')).toHaveAttribute('aria-current', 'step')
-    await expect(dialog.getByText(EINLAGERN.required)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.storage)
     await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
     await page.getByRole('option', { name: /RACK-A/ }).click()
     await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
@@ -1380,6 +1380,70 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     })
   }
 
+  /** True when the label shows the CSS asterisk (the marker adds no DOM text, so the accessible name stays unchanged). */
+  async function hasRequiredStar(label: Locator) {
+    return label.evaluate((element) => getComputedStyle(element, '::after').content === '"*"')
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2480: WHEN the Reifensatz einlagern dialog opens THEN Saison, Bezeichnung, Regal and all four tread fields carry the star (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 })
+      await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      expect(await hasRequiredStar(dialog.locator('label[for="einlagern-season"]'))).toBe(true)
+      expect(await hasRequiredStar(dialog.locator('label[for="einlagern-label"]'))).toBe(true)
+      await expect(dialog.getByLabel(EINLAGERN.season)).toHaveAttribute('aria-required', 'true')
+      await expect(dialog.getByLabel(EINLAGERN.label)).toHaveAttribute('aria-required', 'true')
+      if (width < 768) await einlagernStep(page, 'measurement').click()
+      for (let wheel = 0; wheel < 4; wheel += 1) {
+        expect(await hasRequiredStar(dialog.locator(`label[for="wheels.${wheel}.treadMiddleMm"]`))).toBe(true)
+        await expect(dialog.locator(`[id="wheels.${wheel}.treadMiddleMm"]`)).toHaveAttribute('aria-required', 'true')
+      }
+      await testInfo.attach(`aut-2480-einlagern-required-tread-stars-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      if (width < 768) await einlagernStep(page, 'storage').click()
+      expect(await hasRequiredStar(dialog.locator('label[for="einlagern-rack"]'))).toBe(true)
+      await expect(dialog.getByRole('combobox', { name: EINLAGERN.rack })).toHaveAttribute('aria-required', 'true')
+      await testInfo.attach(`aut-2480-einlagern-required-rack-star-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      if (width < 768) await einlagernStep(page, 'set').click()
+      await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.set)
+      await testInfo.attach(`aut-2480-einlagern-required-set-stars-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test(`AUT-2480: WHEN a required field is missing THEN the concrete error stands at the field, never a list or the vague text (${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 })
+      await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      await pickCustomerAndSeason(page, dialog)
+      await dialog.getByLabel(EINLAGERN.label).fill('')
+      const labelError = dialog.locator('#einlagern-label-error')
+      await expect(labelError).toHaveText(EINLAGERN.errors.label)
+      await expect(dialog.getByLabel(EINLAGERN.label)).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.set)
+      await expect(dialog.getByRole('list').filter({ hasText: EINLAGERN.errors.label })).toHaveCount(0)
+      await testInfo.attach(`aut-2480-einlagern-label-error-at-field-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByLabel(EINLAGERN.label).fill('Winter W-1130R')
+      if (width < 768) await einlagernStep(page, 'storage').click()
+      await dialog.getByRole('combobox', { name: EINLAGERN.rack }).click()
+      await page.getByRole('option', { name: /QA1130R-R01/ }).click()
+      if (width < 768) await einlagernStep(page, 'measurement').click()
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      const missing = deWorkshop.tyreReport.treadRequired
+      await expect(dialog.getByText(missing, { exact: true })).toHaveCount(4)
+      await expect(dialog.locator('[id="wheels.0.treadMiddleMm-error"]')).toHaveText(missing)
+      await expect(dialog.getByText(deWorkshop.tyreReport.invalidField, { exact: true })).toHaveCount(0)
+      await testInfo.attach(`aut-2480-einlagern-tread-missing-at-field-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.locator('[id="wheels.0.treadMiddleMm"]').fill('abc')
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      await expect(dialog.locator('[id="wheels.0.treadMiddleMm-error"]')).toHaveText(deWorkshop.tyreReport.treadNotNumber)
+      await expect(dialog.getByText(deWorkshop.tyreReport.invalidField, { exact: true })).toHaveCount(0)
+      await testInfo.attach(`aut-2480-einlagern-tread-not-a-number-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   for (const width of [1280, 375]) {
     test(`AUT-2258: WHEN the new set dialog opens and the user types THEN Kunde has the focus and the text is not applied to Saison (${width})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
@@ -1439,8 +1503,8 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       await expectNoPageScroll(page)
       await testInfo.attach(`aut-2096-stored-set-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
-      await expect(hint.getByText(EINLAGERN.required)).toBeVisible()
+      await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(EINLAGERN.reason.set)
       expect(created).toHaveLength(0)
       await testInfo.attach(`aut-2096-duplicate-unconfirmed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])

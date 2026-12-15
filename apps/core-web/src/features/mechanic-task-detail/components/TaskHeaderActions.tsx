@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { CheckCircle, Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import type { TaskHeaderActionHandlers, TaskHeaderActionState } from '../task-capabilities'
 
 type TaskHeaderActionsProps = {
@@ -21,6 +22,7 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
     completeBlocked,
   } = state
   const { onStart, onOpenPause, onComplete } = handlers
+  const completeReason = completeBlocked ? t('mechanic.taskDetail.header.completeBlocked') : null
 
   return (
     <div className="flex shrink-0 items-center gap-4 flex-wrap justify-start sm:justify-end sm:flex-nowrap">
@@ -46,16 +48,19 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
         </Button>
       ) : null}
       {canComplete ? (
-        <Button
-          variant="outline"
-          onClick={onComplete}
-          disabled={completePending || completeBlocked}
-          title={completeBlocked ? t('mechanic.taskDetail.header.completeBlocked') : undefined}
-          className="min-h-11 gap-2 border-success/30 text-success hover:bg-success/10"
-        >
-          <CheckCircle className="h-4 w-4" />
-          {t('mechanic.taskDetail.header.complete')}
-        </Button>
+        <div className="flex flex-col gap-1">
+          <Button
+            variant="outline"
+            onClick={onComplete}
+            disabled={completePending || completeBlocked}
+            aria-describedby={disabledReasonDescribedBy('task-complete-reason', completeReason)}
+            className="min-h-11 gap-2 border-success/30 text-success hover:bg-success/10"
+          >
+            <CheckCircle className="h-4 w-4" />
+            {t('mechanic.taskDetail.header.complete')}
+          </Button>
+          <DisabledReason id="task-complete-reason" reason={completeReason} />
+        </div>
       ) : null}
     </div>
   )

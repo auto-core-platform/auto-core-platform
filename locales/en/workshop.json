@@ -91,6 +91,8 @@
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
+    "treadRequired": "Enter tread depth",
+    "treadNotNumber": "Enter a number, e.g. 6.5",
     "seasonRequired": "Choose season",
     "treadMin": "Tread depth min. 0 mm",
     "treadMax": "Tread depth max. 20 mm",
@@ -728,7 +730,14 @@
       "mechanicDoubleBookedDescription": "This mechanic already has {{orderNumber}} in this window. You can still schedule.",
       "bayOccupiedTitle": "Bay occupied",
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
-      "vehicleNoCustomer": "No customer linked.",
+      "vehicleNoCustomer": "No customer.",
+      "reason": {
+        "vehicle": "Choose a vehicle",
+        "noCustomer": "Customer missing",
+        "bay": "Choose a bay",
+        "window": "End must be after the start",
+        "collision": "Bay is taken: choose another time"
+      },
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
@@ -742,7 +751,7 @@
           "consentBlocked": "Appointment confirmation not sent: customer cannot be contacted."
         },
         "unavailable": {
-          "noCustomer": "No customer selected.",
+          "noCustomer": "No customer.",
           "noEmail": "No email address on file.",
           "emailNotConfirmed": "Email address not confirmed."
         }
@@ -1148,6 +1157,8 @@
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
+      "reasonFormat": "Enter the time as HH:mm",
+      "reasonLater": "End must be later than before",
       "endOnly": "Running order: only the end can be extended"
     },
     "loanerBook": "Book loaner",
@@ -2323,9 +2334,8 @@
     "noVehicles": "No vehicles found.",
     "vehicleMeta": "VIN: {{vin}} · Plate: {{plate}}",
     "customerLabel": "Customer: {{name}}",
-    "unassigned": "Unassigned",
     "selectedVehicle": "Selected Vehicle",
-    "noLinkedCustomer": "No linked customer",
+    "noCustomer": "No customer",
     "pickVehicle": "Pick a vehicle from the list.",
     "vinPlaceholder": "VIN",
     "platePlaceholder": "Plate",
@@ -2355,6 +2365,17 @@
     "odometerConfirmed": "Confirmed.",
     "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
+    "reason": {
+      "registration": "Confirm the registration above",
+      "vehicle": "Select a vehicle",
+      "vehicleData": "Complete the vehicle data",
+      "customer": "Select a customer",
+      "noCustomer": "Customer missing",
+      "names": "Enter first and last name",
+      "odometer": "Enter the odometer",
+      "fuel": "Enter the fuel level (%)",
+      "override": "Customer block: enter a reason"
+    },
     "notesPlaceholder": "Issue notes...",
     "internalNote": "Internal note (optional)",
     "internalNotePlaceholder": "Internal only",
@@ -3163,6 +3184,9 @@
     "title": "Book loaner",
     "summary": "{{customer}} · Order {{order}}",
     "freeVehicles": "Free cars",
+    "reason": {
+      "select": "Choose a free car"
+    },
     "noneFree": "No car free in this period.",
     "book": "Book"
   },
