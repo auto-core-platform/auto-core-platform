@@ -30,7 +30,7 @@ import { ownAverageWorkday } from '@/pages/hr/leave-employees'
 import { RemainingLeaveBadge } from '@/pages/hr/RemainingLeaveBadge'
 import { canCancelOwnLeave, mergeLeaveBookings, sortLeaveNewestFirst } from './mechanic-leave'
 
-/** Mechanics have no access to the work schedule: the badge falls back to its default workday. */
+/** Mechanics cannot read the work schedule: the workday length comes from /hr/me instead. */
 const NO_SCHEDULE = { isLoading: false, isSuccess: true, data: { current: null } } as const
 
 function BookingCard({
@@ -116,14 +116,22 @@ function YearBalance({
   year,
   hrMe,
   myLeave,
+  averageWorkdayMinutes,
 }: {
   year: number
+  averageWorkdayMinutes: number
   hrMe: ComponentProps<typeof RemainingLeaveBadge>['hrMe']
   myLeave: ComponentProps<typeof RemainingLeaveBadge>['myLeave']
 }) {
   return (
     <span className='inline-flex items-center gap-1.5' data-testid={`mechanic-leave-balance-${year}`}>
-      <RemainingLeaveBadge year={year} hrMe={hrMe} myLeave={myLeave} schedule={NO_SCHEDULE} />
+      <RemainingLeaveBadge
+        year={year}
+        hrMe={hrMe}
+        myLeave={myLeave}
+        schedule={NO_SCHEDULE}
+        ownAverageWorkdayMinutes={averageWorkdayMinutes}
+      />
     </span>
   )
 }
@@ -230,8 +238,8 @@ function MechanicLeaveContent() {
           <h1 className='text-2xl font-semibold tracking-tight'>{t('leave.mechanic.title')}</h1>
         </div>
         <div className='flex flex-wrap items-center gap-3'>
-          <YearBalance year={leave.year} hrMe={hrMe} myLeave={myLeave} />
-          <YearBalance year={leave.year + 1} hrMe={hrMe} myLeave={leave.nextYearLeave} />
+          <YearBalance year={leave.year} hrMe={hrMe} myLeave={myLeave} averageWorkdayMinutes={ownAverageWorkday(hrMe.data)} />
+          <YearBalance year={leave.year + 1} hrMe={hrMe} myLeave={leave.nextYearLeave} averageWorkdayMinutes={ownAverageWorkday(hrMe.data)} />
           <Button className='min-h-11 gap-2' disabled={!hrMe.data} onClick={() => setSheetOpen(true)}>
             <Plus className='h-4 w-4' aria-hidden='true' />
             {t('leave.mechanic.book')}
