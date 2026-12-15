@@ -125,15 +125,6 @@ test.describe('Leave booking errors (AUT-1415)', () => {
     endOn: '2026-12-29',
     text: 'Überschneidet sich mit Urlaub 21.12.2026 – 31.12.2026.',
   },
-  {
-    name: 'no-work-schedule',
-    status: 400,
-    code: 'LEAVE_NO_WORK_SCHEDULE',
-    params: { date: '2026-12-01' },
-    startOn: '2026-12-01',
-    endOn: '2026-12-02',
-    text: 'Für 01.12.2026 ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.',
-  },
 ]) {
     test(`WHEN the booking is refused (${refused.code}) THEN the dialog shows the cause at 1280px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 800 })
@@ -144,6 +135,24 @@ test.describe('Leave booking errors (AUT-1415)', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('WHEN no work schedule covers the day (AUT-2392) THEN the dialog names the date at 1280px', async ({ page }, testInfo) => {
+    const refused: RefusedCase = {
+      name: 'no-work-schedule',
+      status: 400,
+      code: 'LEAVE_NO_WORK_SCHEDULE',
+      params: { date: '2026-12-01' },
+      startOn: '2026-12-01',
+      endOn: '2026-12-02',
+      text: 'Für 01.12.2026 ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.',
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const problems = watchForErrors(page)
+    await mockLeavePage(page, refused)
+    await bookRefused(page, refused)
+    await testInfo.attach('hr-leave-error-no-work-schedule-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 })
 
 /**
