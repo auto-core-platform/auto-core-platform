@@ -954,7 +954,7 @@ describe('HrAttendanceService', () => {
       );
     });
 
-    it('returns the average workday of the current schedule, 480 without one', async () => {
+    it('returns the average workday of the current schedule, 0 (unknown) without any schedule', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue(null);
       prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
       prisma.leaveRequest.aggregate.mockResolvedValue({
@@ -972,7 +972,30 @@ describe('HrAttendanceService', () => {
       });
 
       expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(240);
-      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(480);
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(null);
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(0);
+    });
+
+    it('uses the earliest future schedule when no version is effective yet', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      prisma.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          days: [
+            {
+              is_working: true,
+              start_time: '07:30',
+              end_time: '16:30',
+              break_minutes: 30,
+            },
+          ],
+        });
+
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(510);
     });
   });
 

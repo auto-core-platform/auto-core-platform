@@ -134,6 +134,44 @@ export function canActOnReadyEmail(access: Access | null | undefined): boolean {
   return can(access, 'workshop.ready_email.resend')
 }
 
+/** Mirrors backend `workshop.order.update`: changing an order's date or times (AUT-2406). */
+export function canUpdateWorkshopOrder(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.order.update')
+}
+
+/** Mirrors backend `workshop.order.invoice`: creating the invoice draft from a work order (AUT-2406). */
+export function canInvoiceWorkshopOrder(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.order.invoice')
+}
+
+/** Mirrors backend `inspection.measurement.import`: importing a brake measurement (AUT-2406). */
+export function canImportWorkshopMeasurement(access: Access | null | undefined): boolean {
+  return can(access, 'inspection.measurement.import')
+}
+
+/**
+ * Brake measurements and device sources are read by roles the catalogue knows
+ * (`inspection.measurement.read`) and by the mechanic profile, which the API admits by role (AUT-2406).
+ */
+export function canReadWorkshopMeasurements(access: Access | null | undefined): boolean {
+  return can(access, 'inspection.measurement.read') || isMechanicProfile(access)
+}
+
+/** Mirrors backend `GET /tyre-sets/by-vehicle` (`tyre.set.read`, also open to the mechanic profile) (AUT-2406). */
+export function canReadTyreSetsByVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.read') || isMechanicProfile(access)
+}
+
+/** Mirrors backend `vehicle.read` (`GET /vehicles/:id`) (AUT-2406). */
+export function canReadVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.read')
+}
+
+/** Mirrors backend `settings.catalog_provider.read` (AUT-2406). */
+export function canReadCatalogProviderSettings(access: Access | null | undefined): boolean {
+  return can(access, 'settings.catalog_provider.read')
+}
+
 /** Mirrors the backend `workshop.order.update` permission, which guards the reschedule notice decision (AUT-2078). */
 export function canInformRescheduledCustomer(access: Access | null | undefined): boolean {
   return can(access, 'workshop.order.update')

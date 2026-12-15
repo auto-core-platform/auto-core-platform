@@ -7,6 +7,10 @@ import { deWorkshop } from '@/test/de-workshop'
 import type { WorkshopOrder } from '@/api/types'
 
 vi.mock('@/api/workshop')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('SALES') }
+})
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const op = deWorkshop.orderHeader.pickup

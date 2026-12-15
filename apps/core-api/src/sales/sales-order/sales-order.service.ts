@@ -509,7 +509,6 @@ export class SalesOrderService {
             total_net: totalNet,
             total_tax: totalTax,
             total_gross: totalGross,
-            notes: order.notes,
             items: {
               create: invoiceItemsData,
             },

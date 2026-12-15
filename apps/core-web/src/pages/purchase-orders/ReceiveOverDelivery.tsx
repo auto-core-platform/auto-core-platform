@@ -88,8 +88,9 @@ export function OverDeliveryHint({ undecided }: { undecided: boolean }) {
 /** Line note for the invoice check: units accepted into the order or returned to the vendor. */
 export function OverDeliveryNote({ item }: { item: PurchaseOrderItem }) {
   const { t } = useTranslation("finance");
-  const accepted = item.quantity_over_accepted ?? 0;
-  const rejected = item.quantity_rejected ?? 0;
+  // The API sends Prisma decimals as strings; i18next only pluralizes a numeric count.
+  const accepted = Number(item.quantity_over_accepted ?? 0) || 0;
+  const rejected = Number(item.quantity_rejected ?? 0) || 0;
   if (accepted <= 0 && rejected <= 0) return null;
   return (
     <div className="mt-1 text-xs text-warning" data-testid={`over-delivery-note-${item.id}`}>

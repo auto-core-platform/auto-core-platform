@@ -181,6 +181,17 @@ function AddedMark({ line }: { line: Pick<InventoryCountLine, 'addedOnWeb' | 'ad
   )
 }
 
+/** Another stocktake already booked this bin after it was counted: posting is blocked until the line is counted again. */
+function AlreadyBookedMark({ line }: { line: InventoryCountLine }) {
+  const { t } = useTranslation('inventory')
+  if (!line.alreadyBookedByCountNumber) return null
+  return (
+    <p className="text-sm font-medium text-destructive" data-testid="inventory-count-already-booked">
+      {t('inventoryCounts.detail.alreadyBooked', { number: line.alreadyBookedByCountNumber })}
+    </p>
+  )
+}
+
 /** Posted lines with a booked difference link to the item's stock ledger, where the posting is referenced by the count number. */
 function LedgerLink({ line, status }: { line: InventoryCountLine; status: InventoryCountStatus }) {
   const { t } = useTranslation('inventory')
@@ -258,6 +269,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
       <AddedMark line={line} />
+      <AlreadyBookedMark line={line} />
       <LineStats line={line} valued={valued} />
       <LedgerLink line={line} status={actions.count.status} />
       {moved == null ? null : (

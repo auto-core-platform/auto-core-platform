@@ -28,17 +28,22 @@ async function fetchMechanicFindings(orderId: string): Promise<WorkshopMechanicF
   return body.data
 }
 
+/** Findings of one order incl. signed photo URLs (tenant and site scoped by the API). */
+export function useOrderMechanicFindings(orderId: string | null | undefined) {
+  return useQuery({
+    queryKey: [...workshopKeys.detail(orderId ?? ''), 'mechanic-findings'],
+    queryFn: () => fetchMechanicFindings(orderId as string),
+    enabled: Boolean(orderId),
+  })
+}
+
 type MechanicFindingAdvisorPanelProps = {
   orderId: string
 }
 
 export function MechanicFindingAdvisorPanel({ orderId }: MechanicFindingAdvisorPanelProps) {
   const { t } = useTranslation('workshop')
-  const query = useQuery({
-    queryKey: [...workshopKeys.detail(orderId), 'mechanic-findings'],
-    queryFn: () => fetchMechanicFindings(orderId),
-    enabled: Boolean(orderId),
-  })
+  const query = useOrderMechanicFindings(orderId)
 
   const findings = query.data ?? []
   if (findings.length === 0) {

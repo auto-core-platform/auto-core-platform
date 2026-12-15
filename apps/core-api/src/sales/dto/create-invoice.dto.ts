@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsUUID,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -56,8 +57,13 @@ export class CreateInvoiceDto {
   @IsOptional()
   vehicleId?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes.',
+  })
   @IsString()
+  @MaxLength(500)
   @IsOptional()
   notes?: string;
 
@@ -87,6 +93,17 @@ export class CreateInvoiceDto {
   @IsOptional()
   @Matches(SUPPLY_DATE_PATTERN)
   supplyDateTo?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-12-31',
+    description:
+      'Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default.',
+  })
+  @IsOptional()
+  @Matches(SUPPLY_DATE_PATTERN)
+  dueDate?: string | null;
 
   @ApiProperty({ type: [CreateInvoiceItemDto] })
   @IsArray()
