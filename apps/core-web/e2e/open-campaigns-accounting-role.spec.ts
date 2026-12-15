@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 
 async function openAs(page: import('@playwright/test').Page, role: 'ACCOUNTING' | 'SALES', requests: string[]) {
@@ -39,10 +40,12 @@ async function openAs(page: import('@playwright/test').Page, role: 'ACCOUNTING' 
 
 test.describe('Open campaigns route access (AUT-2363)', () => {
   test('ACCOUNTING sees no access and sends no notice request', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     const requests: string[] = [];
     await openAs(page, 'ACCOUNTING', requests);
     await expect(page.getByRole('status')).toBeVisible();
     expect(requests).toHaveLength(0);
+    expect(errors).toEqual([]);
     await testInfo.attach('open-campaigns-accounting-no-access-de', {
       body: await page.screenshot(),
       contentType: 'image/png',

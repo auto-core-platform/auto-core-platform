@@ -47,28 +47,3 @@ describe('pickerl-due route (AUT-1805)', () => {
     expect(mocks.pickerlRequest).toHaveBeenCalledTimes(1)
   })
 })
-
-describe('open-campaigns route (AUT-2363)', () => {
-  function renderCampaignsRoute() {
-    return render(
-      <RequirePermission anyOf={['vehicle.notice.plan']}>
-        <PickerlListStub />
-      </RequirePermission>,
-    )
-  }
-
-  it('never requests open campaigns for ACCOUNTING', () => {
-    mocks.pickerlRequest.mockClear()
-    mocks.access = accessForRole('ACCOUNTING')
-    renderCampaignsRoute()
-    expect(screen.getByRole('status')).toHaveTextContent('access.none')
-    expect(mocks.pickerlRequest).not.toHaveBeenCalled()
-  })
-
-  it('still renders for SALES', () => {
-    mocks.pickerlRequest.mockClear()
-    mocks.access = accessForRole('SALES')
-    renderCampaignsRoute()
-    expect(screen.getByText('pickerl list')).toBeInTheDocument()
-  })
-})
