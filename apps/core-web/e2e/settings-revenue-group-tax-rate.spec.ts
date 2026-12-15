@@ -8,7 +8,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 const dlg = deSettings.revenueGroups.addDialog
 
 async function openDialog(page: Page, rates: number[], posted: unknown[] = [], beforeOpen?: () => Promise<void>) {
-  const groups = [createMockRevenueGroup({ id: 1, name: 'Tippfehler', tax_rate: 205 }), createMockRevenueGroup({ id: 2, name: 'Teile', tax_rate: 20 })]
+  const groups = [createMockRevenueGroup({ id: 1, name: 'Tippfehler', tax_rate: 205 }), createMockRevenueGroup({ id: 2, name: 'Teile', tax_rate: 20 }), createMockRevenueGroup({ id: 4, name: 'Halb', tax_rate: 20.5 }), createMockRevenueGroup({ id: 5, name: 'Null', tax_rate: 0 })]
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups/tax-rates'), (route) =>
     route.fulfill(json({ allowed_tax_rates: rates })),
   )
@@ -32,7 +32,11 @@ for (const width of [375, 1280] as const) {
       const posted: unknown[] = []
       await openDialog(page, [0, 10, 13, 20], posted, async () => {
         await expect(page.getByText(deSettings.revenueGroups.table.invalidRate)).toBeVisible()
-        await testInfo.attach(`revenue-group-invalid-rate-flagged-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        await expect(page.getByText('205 %')).toBeVisible()
+        await expect(page.getByText('20,5 %')).toBeVisible()
+        await expect(page.getByText('20 %', { exact: true })).toBeVisible()
+        await expect(page.getByText('0 %', { exact: true })).toBeVisible()
+        await testInfo.attach(`revenue-group-rates-de-format-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
 
       await page.getByLabel(dlg.name).fill('Reifen 13')

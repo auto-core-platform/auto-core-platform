@@ -14,6 +14,7 @@ import { isInvalidTaxRate } from "@/components/revenue-group-tax-rate"
 import { RevenueGroupRowActions } from "@/components/RevenueGroupRowActions"
 import { Link } from "react-router-dom"
 import { Check } from "lucide-react"
+import { formatPercent } from "@/lib/format"
 import {
     accountingProfilePath,
     type RevenueGroupAssignment,
@@ -60,10 +61,11 @@ function InactiveBadge({ group }: { group: RevenueGroup }) {
 
 function TaxRate({ rate }: { rate: number | string }) {
     const { t } = useTranslation('settings')
-    if (!isInvalidTaxRate(rate)) return <>{rate}%</>
+    const formatted = formatPercent(Number(rate), { maximumFractionDigits: 2 })
+    if (!isInvalidTaxRate(rate)) return <>{formatted}</>
     return (
         <span className="text-destructive">
-            {rate}% <Badge variant="destructive">{t('revenueGroups.table.invalidRate')}</Badge>
+            {formatted} <Badge variant="destructive">{t('revenueGroups.table.invalidRate')}</Badge>
         </span>
     )
 }
