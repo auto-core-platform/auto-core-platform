@@ -5,15 +5,20 @@ import type { components } from '@/api/generated/openapi'
 
 export type PickerlNextSuggestion = components['schemas']['PickerlNextSuggestionDto']
 
-type VehicleWithPickerlDue = { pickerl_due?: components['schemas']['PickerlDueDto'] }
+type VehicleWithPickerlDue = {
+  first_registration_date?: string | null
+  pickerl_due?: components['schemas']['PickerlDueDto']
+}
 
-/** Suggested plaque month computed by the API (rule set, vehicle age, tolerance). */
-export function useNextPickerlSuggestion(vehicleId: string, enabled: boolean) {
+/** Suggestion plus whether it is missing because the vehicle has no first registration (Erstzulassung). */
+export function usePickerlSuggestionState(vehicleId: string, enabled: boolean) {
   const query = useQuery({
     ...vehicleDetailQueryOptions<VehicleWithPickerlDue>(vehicleId),
     enabled: enabled && Boolean(vehicleId),
   })
-  return query.data?.pickerl_due?.next_suggestion ?? null
+  const suggestion = query.data?.pickerl_due?.next_suggestion ?? null
+  const firstRegistrationMissing = Boolean(query.data) && !suggestion && !query.data?.first_registration_date
+  return { suggestion, firstRegistrationMissing }
 }
 
 export function pickerlSuggestionReason(

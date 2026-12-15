@@ -17,7 +17,7 @@ vi.mock('@/api/workshop', () => ({
 }))
 
 vi.mock('./pickerl-suggestion', () => ({
-  useNextPickerlSuggestion: () => null,
+  usePickerlSuggestionState: () => ({ suggestion: null, firstRegistrationMissing: false }),
   pickerlSuggestionReason: () => '',
 }))
 
