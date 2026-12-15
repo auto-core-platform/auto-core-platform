@@ -120,6 +120,27 @@ function issueOf(field: string, code: string): FieldIssue {
   return { field, code };
 }
 
+/** Records the issues that carry an own code; returns whether the field had one. */
+function collectCoded(
+  error: ValidationError,
+  here: string[],
+  state: CollectState,
+): boolean {
+  const field = here.join('.');
+  let found = false;
+  for (const type of Object.keys(error.contexts ?? {})) {
+    const context = codedContext(error, type);
+    if (!context) continue;
+    found = true;
+    state.summary ??= context.summary;
+    state.line ??= lineOf(here);
+    if (type === 'isNotEmpty' || !state.byField.has(field)) {
+      state.byField.set(field, issueOf(field, context.code));
+    }
+  }
+  return found;
+}
+
 function collectIssues(
   errors: ValidationError[],
   path: string[],
@@ -128,18 +149,9 @@ function collectIssues(
   for (const error of errors) {
     const here = [...path, error.property];
     const field = here.join('.');
-    let coded = false;
-    for (const type of Object.keys(error.contexts ?? {})) {
-      const context = codedContext(error, type);
-      if (!context) continue;
-      coded = true;
-      state.summary ??= context.summary;
-      state.line ??= lineOf(here);
-      if (type === 'isNotEmpty' || !state.byField.has(field)) {
-        state.byField.set(field, issueOf(field, context.code));
-      }
-    }
-    const generic = coded ? null : genericIssue(error);
+    const generic = collectCoded(error, here, state)
+      ? null
+      : genericIssue(error);
     if (generic && !state.byField.has(field)) {
       state.byField.set(field, issueOf(field, generic));
     }

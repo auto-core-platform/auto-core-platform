@@ -1,16 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import {
-  cleanupTestTenantGraph,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
+import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
+import { cleanupTestTenantGraph } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(30000);
@@ -18,38 +10,26 @@ jest.setTimeout(30000);
 /** AUT-2477: DTO validation answers with a code and `field_issues`, never with raw validator text. */
 describe('API validation field issues (e2e)', () => {
   let app: INestApplication;
-  let prisma: PrismaService;
-  let tenantId: string;
-  let authToken: string;
+  let tenant: Awaited<ReturnType<typeof createE2eTenant>>;
 
   beforeAll(async () => {
-    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
-
-    const basePrisma = app.get<PrismaService>(PrismaService);
-    const tenant = await createTestTenant(basePrisma, 'aut2477');
-    tenantId = tenant.tenantId;
-    authToken = createTestAuthToken(app.get<AuthService>(AuthService), tenant);
-    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    tenant = await createE2eTenant(
+      app,
+      app.get<PrismaService>(PrismaService),
+      'aut2477',
+    );
   });
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(prisma, tenantId);
+    await cleanupTestTenantGraph(tenant.prisma, tenant.tenantId);
     await teardownTestApp(app);
   });
 
   const send = (path: string, body: Record<string, unknown>) =>
     request(app.getHttpServer())
       .post(path)
-      .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${tenant.authToken}`)
       .send(body);
 
   it('WHEN a customer has no name THEN CUSTOMER_NAME_REQUIRED, not a "too long" issue', async () => {
