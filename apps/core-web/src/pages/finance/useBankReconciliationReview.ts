@@ -96,7 +96,6 @@ function shouldSkipEnterShortcut(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.closest('[data-action-id]') !== null) return true
   if (target.closest('[data-row-id], [data-suggestion-index]') !== null) return false
-  if (target.matches('input[data-suggestion-check]')) return false
   return target.closest('button, a, [role="menuitem"]') !== null
 }
 
