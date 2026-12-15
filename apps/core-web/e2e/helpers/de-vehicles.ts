@@ -55,6 +55,9 @@ export const DE_VEHICLES = {
   gewaehrleistungDue: {
     title: vehiclesDe.gewaehrleistungDue.title,
   },
+  recordPickerlDialog: {
+    firstRegistrationLink: vehiclesDe.recordPickerlDialog.firstRegistrationLink,
+  },
   pickerlSection: {
     warningsInfoAria: vehiclesDe.pickerlSection.warningsInfoAria,
     unknownMonth: vehiclesDe.pickerlSection.unknownMonth,
