@@ -187,11 +187,12 @@ describe('LedgerService', () => {
         },
       ];
 
-      await expect(service.recordTransactions(params)).rejects.toThrow(
-        new BadRequestException(
-          `Stock can only be stored in BIN or STAGING_TOTE locations. Current type: aisle (Aisle 1)`,
-        ),
-      );
+      const error = await service
+        .recordTransactions(params)
+        .catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'STOCK_LOCATION_NOT_STOCKABLE',
+      });
     });
 
     it('should accept bin and staging_tote locations', async () => {

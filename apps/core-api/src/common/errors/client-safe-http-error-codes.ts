@@ -345,6 +345,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_TRANSFER_REJECT_REASON_REQUIRED',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-2291: exactly one of quantity / countedQuantity. The correction dialog shows both at the quantity field.
+  'STOCK_ADJUST_BOTH_GIVEN',
+  'STOCK_ADJUST_QUANTITY_REQUIRED',
   // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
   'INVENTORY_UNIT_INVALID',
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.

@@ -619,6 +619,29 @@ describe('InventoryItemMutationsService', () => {
         service.adjustStock('item-1', { ...base, countedQuantity: 6 }),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
+
+    it('answers both quantity fields with STOCK_ADJUST_BOTH_GIVEN, not HTTP_400', async () => {
+      const error = await service
+        .adjustStock('item-1', {
+          ...base,
+          quantity: -1,
+          countedQuantity: 3,
+          expectedQuantity: 8,
+        })
+        .catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_BOTH_GIVEN',
+      });
+    });
+
+    it('answers no quantity field with STOCK_ADJUST_QUANTITY_REQUIRED, not HTTP_400', async () => {
+      const error = await service
+        .adjustStock('item-1', { ...base })
+        .catch((e: unknown) => e);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code: 'STOCK_ADJUST_QUANTITY_REQUIRED',
+      });
+    });
   });
 
   it('rejects OTHER adjustment reason when note is blank after trim', async () => {

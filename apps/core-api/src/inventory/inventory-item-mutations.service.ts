@@ -707,10 +707,18 @@ export class InventoryItemMutationsService {
       if (value !== undefined) assertStockQuantityWithinLimit(value);
     }
     const isCount = dto.countedQuantity !== undefined;
-    if (isCount === (dto.quantity !== undefined)) {
-      throw new BadRequestException(
-        'Send either quantity or countedQuantity, not both.',
-      );
+    const isDelta = dto.quantity !== undefined;
+    if (isCount && isDelta) {
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_BOTH_GIVEN',
+        message: 'Send either quantity or countedQuantity, not both.',
+      });
+    }
+    if (!isCount && !isDelta) {
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_QUANTITY_REQUIRED',
+        message: 'Send quantity or countedQuantity.',
+      });
     }
     if (isCount && dto.expectedQuantity === undefined) {
       throw new BadRequestException(
