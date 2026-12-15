@@ -125,6 +125,15 @@ test.describe('Leave booking errors (AUT-1415)', () => {
     endOn: '2026-12-29',
     text: 'Überschneidet sich mit Urlaub 21.12.2026 – 31.12.2026.',
   },
+  {
+    name: 'no-work-schedule',
+    status: 400,
+    code: 'LEAVE_NO_WORK_SCHEDULE',
+    params: { date: '2026-12-01' },
+    startOn: '2026-12-01',
+    endOn: '2026-12-02',
+    text: 'Für 01.12.2026 ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.',
+  },
 ]) {
     test(`WHEN the booking is refused (${refused.code}) THEN the dialog shows the cause at 1280px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 800 })

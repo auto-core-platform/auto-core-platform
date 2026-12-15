@@ -676,6 +676,8 @@ describe('LeaveBookingSheet', () => {
     [400, 'LEAVE_END_BEFORE_START', {}, 'Ende liegt vor Beginn.'],
     [400, 'LEAVE_NO_WORKDAYS', {}, 'Keine Arbeitstage im Zeitraum.'],
     [400, 'LEAVE_START_IN_PAST', {}, 'Beginn frühestens heute.'],
+    [400, 'LEAVE_NO_WORK_SCHEDULE', { date: '2026-12-01' }, 'Für 01.12.2026 ist kein Arbeitszeitmodell hinterlegt. Modell anlegen oder Eintrittsdatum setzen.'],
+    [400, 'LEAVE_CANCELLED_NOT_EDITABLE', {}, 'Stornierter Urlaub kann nicht bearbeitet werden.'],
     [400, 'LEAVE_BEFORE_HIRE_DATE', { hiredOn: '2027-01-04' }, 'Urlaub kann nicht vor dem Eintrittsdatum (2027-01-04) beginnen.'],
   ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
     const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })

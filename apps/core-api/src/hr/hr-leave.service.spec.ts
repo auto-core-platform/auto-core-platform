@@ -1156,7 +1156,9 @@ describe('HrLeaveService', () => {
           startOn: '2026-09-01',
           endOn: '2026-09-05',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toMatchObject({
+        response: { code: 'LEAVE_CANCELLED_NOT_EDITABLE' },
+      });
     });
 
     it('throws 400 when updated range spans two calendar years', async () => {

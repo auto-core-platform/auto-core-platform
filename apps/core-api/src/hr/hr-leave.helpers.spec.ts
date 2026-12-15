@@ -156,6 +156,13 @@ describe('hr-leave.helpers', () => {
       expect(() =>
         validateLeaveTransition(LeaveRequestStatus.CANCELLED, 'update'),
       ).toThrow(BadRequestException);
+      try {
+        validateLeaveTransition(LeaveRequestStatus.CANCELLED, 'update');
+      } catch (error) {
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'LEAVE_CANCELLED_NOT_EDITABLE',
+        });
+      }
     });
 
     it('allows cancel action on CANCELLED leave request (idempotent)', () => {

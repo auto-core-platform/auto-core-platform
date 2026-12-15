@@ -10,6 +10,7 @@ import {
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import { expectedMinutesForScheduleDay } from './hr-work-schedule.time.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
+import { LEAVE_ERROR_CODES } from './hr-leave.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 
 export interface TenantCalendarData {
@@ -164,9 +165,11 @@ export class HrWorkdayService {
   ): number {
     const schedule = this.resolveScheduleForDate(dateStr, schedules);
     if (!schedule) {
-      throw new BadRequestException(
-        `No work schedule found for employee on ${dateStr}`,
-      );
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORK_SCHEDULE,
+        message: `No work schedule found for employee on ${dateStr}`,
+        date: dateStr,
+      });
     }
 
     const { year, month, day } = parseLocalDate(dateStr);
