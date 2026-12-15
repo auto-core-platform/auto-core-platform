@@ -99,8 +99,8 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
   });
 
   async function bulkUpdateWorkshopRow(
-    type: 'WORKSHOP_ORDER' | 'WORKSHOP_TASK',
-    kind: 'order' | 'task',
+    type: 'WORKSHOP_ORDER' | 'WORKSHOP_TASK' | 'WORKSHOP_TASK_LINE_ITEM',
+    kind: 'order' | 'task' | 'line-item',
   ) {
     const customer = await createCustomer('Workshop');
     const vehicle = await runWithTenantContext(tenant.tenantId, () =>
@@ -140,7 +140,21 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
         },
       }),
     );
-    const expectedId = kind === 'order' ? order.id : task.id;
+    const lineItem = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_task_id: task.id,
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+          item_no: 'RT-PART',
+          description: 'Realtime part',
+          quantity: 1,
+          unit_price: 1,
+        },
+      }),
+    );
+    const expectedId = { order, task, 'line-item': lineItem }[kind].id;
     received.length = 0;
 
     await runWithTenantContext(tenant.tenantId, () =>
@@ -149,6 +163,11 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
           await tx.workshopOrder.updateMany({
             where: { id: order.id },
             data: { odometer: 2 },
+          });
+        } else if (kind === 'line-item') {
+          await tx.workshopTaskLineItem.updateMany({
+            where: { id: lineItem.id },
+            data: { description: 'Realtime part renamed' },
           });
         } else {
           await tx.workshopTask.updateMany({
@@ -176,5 +195,9 @@ describe('Dashboard realtime bulk writes carry entityId (AUT-2508 e2e)', () => {
 
   it('WHEN a workshop task is changed by a bulk update THEN the WORKSHOP_TASK event carries the task id', async () => {
     await bulkUpdateWorkshopRow('WORKSHOP_TASK', 'task');
+  });
+
+  it('WHEN a task line item is changed by a bulk update THEN the WORKSHOP_TASK_LINE_ITEM event carries the line item id', async () => {
+    await bulkUpdateWorkshopRow('WORKSHOP_TASK_LINE_ITEM', 'line-item');
   });
 });
