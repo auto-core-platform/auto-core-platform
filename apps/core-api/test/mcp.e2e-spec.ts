@@ -6648,8 +6648,6 @@ describe('MCP server (e2e)', () => {
           tenant_id: tenantA,
           workshop_order_id: order.id,
           title: 'MCP finding task',
-          // AUT-2705: the media upload requires the task to be assigned to the caller.
-          mechanic_id: advisorEmployeeId,
           status: 'IN_PROGRESS',
         },
       });

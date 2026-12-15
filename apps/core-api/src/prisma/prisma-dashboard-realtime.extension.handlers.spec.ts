@@ -1,3 +1,4 @@
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {
@@ -166,6 +167,29 @@ describe('createDashboardRealtimeExtension handlers', () => {
         type: 'WORKSHOP_ORDER',
         action: 'UPDATED',
         entityId: 'order-1',
+        siteId: 'site-A',
+      });
+    });
+  });
+
+  describe('request site scope (AUT-2705)', () => {
+    it('sends a task write of a guarded mechanic request to the site room of the order', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+
+      await runWithTenant(() => {
+        DashboardRealtimeSiteStorage.enter('site-A');
+        return handlers.update.call(undefined, {
+          model: 'WorkshopTask',
+          args: { where: { id: 'task-1' }, data: { status: 'DONE' } },
+          query,
+        });
+      });
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'task-1',
         siteId: 'site-A',
       });
     });

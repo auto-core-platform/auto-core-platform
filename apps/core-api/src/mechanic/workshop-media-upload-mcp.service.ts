@@ -2,7 +2,11 @@ import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { WorkshopMediaUrlStrategy } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
-import { assertTaskAccessibleAndNotDone } from './mechanic-task-access.js';
+import {
+  assertTaskAccessibleAndNotDone,
+  assertTaskAtMemberSite,
+  assertTaskNotDone,
+} from './mechanic-task-access.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import {
@@ -156,13 +160,21 @@ export class WorkshopMediaUploadMcpService {
         },
       },
     });
-    assertTaskAccessibleAndNotDone(
-      task,
-      input.workshop_task_id,
-      employee.id,
-      await this.siteAccess.memberSiteIds(),
-      `Cannot upload media for completed task ${input.workshop_task_id}.`,
-    );
+    const memberSiteIds = await this.siteAccess.memberSiteIds();
+    const doneMessage = `Cannot upload media for completed task ${input.workshop_task_id}.`;
+    if (authUser.role === 'TECH') {
+      // A mechanic needs the assignment as well (AUT-2705); back-office callers only the site membership.
+      assertTaskAccessibleAndNotDone(
+        task,
+        input.workshop_task_id,
+        employee.id,
+        memberSiteIds,
+        doneMessage,
+      );
+    } else {
+      assertTaskAtMemberSite(task, input.workshop_task_id, memberSiteIds);
+      assertTaskNotDone(input.workshop_task_id, task.status, doneMessage);
+    }
     assertOrderEditable(task.workshop_order);
     return { tenantId, employee, task };
   }

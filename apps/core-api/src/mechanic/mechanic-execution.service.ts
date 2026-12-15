@@ -573,7 +573,11 @@ export class MechanicExecutionService {
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
 
     // Emit realtime for both the previous task and the target task.
-    this.emitTaskUpdated(tenantId, previousTaskId);
+    this.emitTaskUpdated(
+      tenantId,
+      previousTaskId,
+      openEntry.workshop_task.workshop_order.site_id ?? undefined,
+    );
     this.emitTaskUpdated(tenantId, taskId, targetTask.workshop_order.site_id);
 
     return this.getMechanicTaskDetail(mechanicId, taskId);
@@ -997,9 +1001,11 @@ export class MechanicExecutionService {
     // automatically for this create; no manual emit is needed.
 
     // The new part line changes the estimate lines, so an overrun is recorded now (AUT-355).
+    // Read in the order's site, which can differ from the active site (AUT-2705).
+    const orderSiteId = task.workshop_order.site_id;
     await syncWorkshopEstimateOverrunAfterWrite(
       this.prisma,
-      this.siteContext,
+      { getSiteId: () => Promise.resolve(orderSiteId) },
       tenantId,
       task.workshop_order_id,
     );

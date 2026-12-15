@@ -6,6 +6,7 @@ import type {
   DashboardEntityAction,
   DashboardEntityType,
 } from '../dashboard-realtime/dashboard-events.types.js';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import {
@@ -144,6 +145,14 @@ function readStringField(obj: unknown, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** Workshop entities whose events follow the site of the request's order (set by the mechanic site guard). */
+const REQUEST_SITE_SCOPED_TYPES: ReadonlySet<DashboardEntityType> = new Set([
+  'WORKSHOP_TASK',
+  'WORKSHOP_TASK_LINE_ITEM',
+  'WORKSHOP_MEDIA',
+  'LABOR_ENTRY',
+]);
+
 function enrichRealtimePayload(
   type: DashboardEntityType,
   result: unknown,
@@ -153,6 +162,10 @@ function enrichRealtimePayload(
     entityId?: string;
   },
 ) {
+  if (REQUEST_SITE_SCOPED_TYPES.has(type)) {
+    const siteId = DashboardRealtimeSiteStorage.current();
+    return siteId ? { ...base, siteId } : base;
+  }
   if (!result || typeof result !== 'object') {
     return base;
   }

@@ -3,9 +3,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import {
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
+  assertTaskAtMemberSite,
   assertTaskNotDone,
   mechanicSiteWhere,
 } from './mechanic-task-access.js';
@@ -50,6 +52,16 @@ describe('mechanic-task-access (AUT-2705, ADR-0022)', () => {
           memberSiteIds,
         ),
       ).not.toThrow();
+    });
+
+    it('scopes the realtime events of the request to the site of the order', () => {
+      assertTaskAccessible(
+        taskAt('site-b'),
+        'task-1',
+        mechanicId,
+        memberSiteIds,
+      );
+      expect(DashboardRealtimeSiteStorage.current()).toBe('site-b');
     });
 
     it('answers 404 for an unknown task', () => {
@@ -100,6 +112,24 @@ describe('mechanic-task-access (AUT-2705, ADR-0022)', () => {
     it('answers 404 for an order without a site', () => {
       expect(() =>
         assertTaskAccessible(taskAt(null), 'task-1', mechanicId, memberSiteIds),
+      ).toThrow(NotFoundException);
+    });
+  });
+
+  describe('assertTaskAtMemberSite (back-office use of mechanic tools)', () => {
+    it('does not need an assignment at a member site', () => {
+      expect(() =>
+        assertTaskAtMemberSite(
+          taskAt('site-a', { task: 'tech-2', order: null }),
+          'task-1',
+          memberSiteIds,
+        ),
+      ).not.toThrow();
+    });
+
+    it('answers 404 at a site without membership', () => {
+      expect(() =>
+        assertTaskAtMemberSite(taskAt('site-other'), 'task-1', memberSiteIds),
       ).toThrow(NotFoundException);
     });
   });

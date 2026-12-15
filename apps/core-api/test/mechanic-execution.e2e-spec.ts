@@ -840,7 +840,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
   // ─── Parts handover (AUT-2039) ────────────────────────────────────────────
 
   /** A task of the assigned mechanic with one catalog part line, fully STAGED in the order's job tote. */
-  async function seedStagedPartLine(qty: number) {
+  async function seedStagedPartLine(qty: number, siteId = mainSiteId) {
     return runWithTenantContext(tenantId, async () => {
       const stamp = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
       const order0 = await basePrisma.workshopOrder.findFirstOrThrow({
@@ -850,7 +850,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
       const tote = await basePrisma.storageLocation.create({
         data: {
           tenant_id: tenantId,
-          site_id: mainSiteId,
+          site_id: siteId,
           code: `TOTE-${stamp}`,
           name: 'Job tote',
           type: 'staging_tote',
@@ -868,7 +868,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
       const order = await basePrisma.workshopOrder.create({
         data: {
           tenant_id: tenantId,
-          site_id: mainSiteId,
+          site_id: siteId,
           order_number: `WO-HANDOVER-${stamp}`,
           customer_id: order0.customer_id,
           vehicle_id: order0.vehicle_id,
@@ -905,7 +905,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
         data: {
           tenant_id: tenantId,
           catalog_item_id: article.id,
-          site_id: mainSiteId,
+          site_id: siteId,
           location_id: tote.id,
           quantity_on_hand: qty,
         },
@@ -1527,6 +1527,47 @@ describe('Mechanic Execution Engine (e2e)', () => {
         });
       });
       await get(otherSiteTaskId).expect(404);
+    });
+
+    it('receives a staged part at a member site that is not the active site and then completes the task (AUT-2705)', async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.siteMembership.upsert({
+          where: {
+            tenant_id_user_id_site_id: {
+              tenant_id: tenantId,
+              user_id: mechanicUserId,
+              site_id: otherSiteId,
+            },
+          },
+          update: { is_active: true },
+          create: {
+            tenant_id: tenantId,
+            user_id: mechanicUserId,
+            site_id: otherSiteId,
+            is_active: true,
+          },
+        });
+      });
+      const { task, line, reservation } = await seedStagedPartLine(
+        2,
+        otherSiteId,
+      );
+
+      const res = await request(app.getHttpServer())
+        .post(receivePath(task.id, line.id))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body.blockedByParts).toBe(false);
+      const updated = await prisma.partsReservation.findFirstOrThrow({
+        where: { id: reservation.id, tenant_id: tenantId },
+      });
+      expect(updated.status).toBe('FULFILLED');
+
+      const complete = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${task.id}/complete`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(complete.body.taskStatus).toBe('DONE');
     });
 
     it('answers 404 for a task at a member site that is assigned to another technician', async () => {

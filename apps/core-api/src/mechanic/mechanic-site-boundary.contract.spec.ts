@@ -53,6 +53,18 @@ function buildController(scenario: Scenario) {
       mechanic_id: null,
       bay_id: null,
       tasks: [],
+      vehicle: {
+        id: 'v1',
+        make: 'VW',
+        model: 'Golf',
+        year: 2018,
+        vin: 'VIN',
+        plate: 'W-1',
+      },
+      stagingLocation: null,
+      bay: null,
+      odometer: 1,
+      reported_issue: null,
     },
     line_items: [],
   };
@@ -137,7 +149,12 @@ function buildController(scenario: Scenario) {
       new InMemoryRateLimitStore(),
       siteAccess,
     ),
-    deepFake(),
+    {
+      getTaskChecklistForMechanic: () =>
+        Promise.resolve({ id: 'inspection-1' }),
+      updateTaskChecklistForMechanic: () =>
+        Promise.resolve({ id: 'inspection-1' }),
+    } as never,
     new MechanicFindingService(prisma, tenantContext, siteAccess, deepFake()),
     new MechanicPartHandoverService(
       prisma,
@@ -168,8 +185,7 @@ const CALLS: Record<string, (c: MechanicController) => Promise<unknown>> = {
   saveDiagnostics: (c) => c.saveDiagnostics(TASK_ID, {}),
   submitFinding: (c) => c.submitFinding(TASK_ID, {}),
   suggestParts: (c) => c.suggestParts(TASK_ID, 'brake pad'),
-  requestPart: (c) =>
-    c.requestPart(TASK_ID, { description: 'Pad', qty: 1 }),
+  requestPart: (c) => c.requestPart(TASK_ID, { description: 'Pad', qty: 1 }),
   receivePart: (c) => c.receivePart(TASK_ID, LINE_ID),
   receiveAllParts: (c) => c.receiveAllParts(TASK_ID),
   cancelPartRequest: (c) => c.cancelPartRequest(TASK_ID, LINE_ID),
@@ -250,11 +266,22 @@ describe('mechanic endpoints site boundary (AUT-2705)', () => {
     it('lets the call through the guard at a member site that is not the active site', async () => {
       const { controller } = buildController({ orderSite: MEMBER_SITE });
       const error = await outcome(() => CALLS[name](controller));
+      // Never the guard's 404 (the order's site is a member site); the checklist handlers are asserted to answer 200 below.
       expect(
         error instanceof NotFoundException && error.message === GUARD_MESSAGE,
       ).toBe(false);
     });
   });
+
+  it.each(['getTaskChecklist', 'updateTaskChecklist'])(
+    '%s answers 200 at a member site that is not the active site (AUT-2705)',
+    async (name) => {
+      const { controller } = buildController({ orderSite: MEMBER_SITE });
+      await expect(CALLS[name](controller)).resolves.toEqual({
+        id: 'inspection-1',
+      });
+    },
+  );
 
   it('limits the queue to the sites with an active membership', async () => {
     const { controller, queueWheres } = buildController({

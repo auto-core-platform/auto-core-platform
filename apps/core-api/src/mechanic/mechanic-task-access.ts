@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 
 export type MechanicAssignedTask = {
   id: string;
@@ -33,16 +34,33 @@ export function assertTaskAccessible<T extends MechanicAssignedTask>(
   mechanicId: string,
   memberSiteIds: readonly string[],
 ): asserts task is T & { workshop_order: { site_id: string } } {
-  const siteId = task?.workshop_order.site_id;
-  const inMemberSite = !!siteId && memberSiteIds.includes(siteId);
+  assertTaskAtMemberSite(task, taskId, memberSiteIds);
   const assigned =
-    !!task &&
-    (task.mechanic_id === mechanicId ||
-      (task.mechanic_id === null &&
-        task.workshop_order.mechanic_id === mechanicId));
-  if (!task || !inMemberSite || !assigned) {
+    task.mechanic_id === mechanicId ||
+    (task.mechanic_id === null &&
+      task.workshop_order.mechanic_id === mechanicId);
+  if (!assigned) {
     throw new NotFoundException(`Task ${taskId} not found.`);
   }
+}
+
+/**
+ * The site half of the guard, for callers that are not assigned mechanics (back-office use of a mechanic-facing tool):
+ * the order's site must be a member site, otherwise 404.
+ */
+export function assertTaskAtMemberSite<
+  T extends { workshop_order: { site_id: string | null } },
+>(
+  task: T | null,
+  taskId: string,
+  memberSiteIds: readonly string[],
+): asserts task is T & { workshop_order: { site_id: string } } {
+  const siteId = task?.workshop_order.site_id;
+  if (!task || !siteId || !memberSiteIds.includes(siteId)) {
+    throw new NotFoundException(`Task ${taskId} not found.`);
+  }
+  // Realtime events of the writes that follow go to this site's room only (AUT-2705).
+  DashboardRealtimeSiteStorage.enter(siteId);
 }
 
 /**
