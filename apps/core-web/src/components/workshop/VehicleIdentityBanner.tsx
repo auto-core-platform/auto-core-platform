@@ -23,14 +23,20 @@ export interface VehicleIdentityBannerProps {
   onIdentityResolved?: (vehicle: Vehicle) => void
 }
 
+/** Vehicle and catalog settings are requested only when the member may read them (AUT-2406). */
+function usePermittedIdentityData(vehicleId: string) {
+  const access = useAccess()
+  const { data: vehicle, isLoading: isVehicleLoading } = useVehicle(vehicleId, { enabled: canReadVehicle(access) })
+  const { data: catalogSettings } = useCatalogProviderSettings({ enabled: canReadCatalogProviderSettings(access) })
+  return { vehicle, isVehicleLoading, catalogSettings }
+}
+
 export function VehicleIdentityBanner({
   vehicleId,
   onIdentityResolved,
 }: VehicleIdentityBannerProps) {
   const { t } = useTranslation('workshop')
-  const access = useAccess()
-  const { data: vehicle, isLoading: isVehicleLoading } = useVehicle(vehicleId, { enabled: canReadVehicle(access) })
-  const { data: catalogSettings } = useCatalogProviderSettings({ enabled: canReadCatalogProviderSettings(access) })
+  const { vehicle, isVehicleLoading, catalogSettings } = usePermittedIdentityData(vehicleId)
   const resolveIdentity = useResolveVehicleIdentity()
 
   const oemConcern = findOemConcernForMakeBrandId(

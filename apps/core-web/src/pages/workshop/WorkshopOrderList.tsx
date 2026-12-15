@@ -21,12 +21,22 @@ import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
 import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './WorkshopOrderQuickFilters'
 import { useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
 
+/** Only members who may create work orders get an entry point (AUT-2406). */
+function CreateOrderButton({ label, onCreate }: { label: string; onCreate: () => void }) {
+  if (!canCreateWorkshopEntry(useAccess())) return null
+  return (
+    <Button onClick={onCreate}>
+      <Plus className='h-4 w-4 mr-2' />
+      {label}
+    </Button>
+  )
+}
+
 export default function WorkshopOrderList() {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const canCreate = canCreateWorkshopEntry(useAccess())
   const [createOpen, setCreateOpen] = useState(false)
   const presentationLatencyRef = useRef<number | null>(null)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -55,12 +65,7 @@ export default function WorkshopOrderList() {
                 {t('orders.list.partsPickQueue')}
               </Button>
             </TooltipHint>
-            {canCreate ? (
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus className='h-4 w-4 mr-2' />
-                {t('orders.list.newOrder')}
-              </Button>
-            ) : null}
+            <CreateOrderButton label={t('orders.list.newOrder')} onCreate={() => setCreateOpen(true)} />
           </>
         }
       />
@@ -76,12 +81,7 @@ export default function WorkshopOrderList() {
         toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
         emptyState={quick.emptyState(
           list.isError,
-          canCreate ? (
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className='h-4 w-4 mr-2' />
-              {t('orders.list.emptyAction')}
-            </Button>
-          ) : null,
+          <CreateOrderButton label={t('orders.list.emptyAction')} onCreate={() => setCreateOpen(true)} />,
         )}
         rowBehaviour={rowBehaviour}
         {...tableState}

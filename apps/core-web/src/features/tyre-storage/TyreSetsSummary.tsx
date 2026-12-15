@@ -91,23 +91,30 @@ function SummaryDialogs({ createOpen, setCreateOpen, editSet, setEditSet, custom
   )
 }
 
+/** Vehicle mode reads /tyre-sets/by-vehicle, customer mode /tyre-sets/by-customer: no request (and no card) without the read right. */
+function usePermittedTyreSets(vehicleId: string | undefined, customerId: string | undefined) {
+  const access = useAccess()
+  const customerMode = !vehicleId
+  const canReadCustomerSets = canReadTyreSetsByCustomer(access)
+  const canReadVehicleSets = canReadTyreSetsByVehicle(access)
+  const byVehicle = useTyreSetsByVehicle(vehicleId, canReadVehicleSets)
+  const byCustomer = useTyreSetsByCustomer(customerId, customerMode && canReadCustomerSets)
+  const { data, isLoading } = vehicleId ? byVehicle : byCustomer
+  return {
+    sets: data?.data ?? [],
+    isLoading,
+    hiddenWithoutRead: customerMode ? !canReadCustomerSets : !canReadVehicleSets,
+  }
+}
+
 export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3', swapOrder }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const access = useAccess()
-  const canCreate = canCreateTyreSet(access)
-  // Customer mode reads /tyre-sets/by-customer: no request (and no card) without the read right.
-  const customerMode = !vehicleId
-  const canReadCustomerSets = canReadTyreSetsByCustomer(access)
-  const canReadVehicleSets = canReadTyreSetsByVehicle(access)
-  const byVehicle = useTyreSetsByVehicle(vehicleId, canReadVehicleSets)
-  const hiddenWithoutRead = customerMode ? !canReadCustomerSets : !canReadVehicleSets
-  const byCustomer = useTyreSetsByCustomer(customerId, customerMode && canReadCustomerSets)
-  const { data, isLoading } = vehicleId ? byVehicle : byCustomer
-  const sets = data?.data ?? []
+  const canCreate = canCreateTyreSet(useAccess())
+  const { sets, isLoading, hiddenWithoutRead } = usePermittedTyreSets(vehicleId, customerId)
   const [createOpen, setCreateOpen] = useState(false)
   const [editSet, setEditSet] = useState<TyreSet | null>(null)
 
