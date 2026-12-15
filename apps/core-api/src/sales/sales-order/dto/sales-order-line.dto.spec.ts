@@ -51,4 +51,69 @@ describe('sales order line validation', () => {
       BadRequestException,
     );
   });
+
+  describe('coded errors (AUT-2377)', () => {
+    const codeOf = async (run: Promise<unknown>) =>
+      (
+        (await run.catch((e: unknown) => e)) as BadRequestException
+      ).getResponse();
+
+    it.each([
+      [
+        'quantity 0',
+        { quantity: 0 },
+        'SALES_ORDER_ITEM_QUANTITY_INVALID',
+        'quantity',
+      ],
+      [
+        'negative quantity',
+        { quantity: -2 },
+        'SALES_ORDER_ITEM_QUANTITY_INVALID',
+        'quantity',
+      ],
+      [
+        'negative unit price',
+        { unit_price: -50 },
+        'SALES_ORDER_ITEM_PRICE_NEGATIVE',
+        'unit_price',
+      ],
+      [
+        'empty description',
+        { description: '' },
+        'SALES_ORDER_ITEM_DESCRIPTION_REQUIRED',
+        'description',
+      ],
+      [
+        'whitespace description',
+        { description: '   ' },
+        'SALES_ORDER_ITEM_DESCRIPTION_REQUIRED',
+        'description',
+      ],
+    ])(
+      'create: %s names code, field and 1-based line',
+      async (_n, patch, code, field) => {
+        expect(
+          await codeOf(create([line, { ...line, ...patch }])),
+        ).toMatchObject({
+          code,
+          line: '2',
+          field_issues: [{ field: `items.1.${field}`, code }],
+        });
+      },
+    );
+
+    it('update: quantity 0 names the code and the line', async () => {
+      expect(await codeOf(update([{ ...line, quantity: 0 }]))).toMatchObject({
+        code: 'SALES_ORDER_ITEM_QUANTITY_INVALID',
+        line: '1',
+      });
+    });
+
+    it('keeps the valid boundaries: quantity 0.5 and price 0', async () => {
+      const dto = (await create([
+        { ...line, quantity: 0.5, unit_price: 0 },
+      ])) as CreateSalesOrderDto;
+      expect(dto.items[0]).toMatchObject({ quantity: 0.5, unit_price: 0 });
+    });
+  });
 });

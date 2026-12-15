@@ -14,31 +14,70 @@ const PIPE_OPTIONS = {
 
 type CodedContext = { summary?: string; code?: string };
 
-/**
- * Constraints that carry a `context` with `summary` and `code` (see `TrimmedNonEmptyString`) become a 400 whose
- * `code` is the summary and whose `field_issues` name the field and the issue code, so the client can show a
- * localized message per field. A blank field reports `blank` only, never `tooLong` as well.
- */
-function codedFieldIssues(errors: ValidationError[]) {
-  const byField = new Map<string, string>();
-  let summary: string | undefined;
+type CodedIssues = {
+  summary: string;
+  issues: { field: string; code: string }[];
+  line?: string;
+};
+
+type CollectState = {
+  byField: Map<string, string>;
+  summary?: string;
+  line?: string;
+};
+
+function codedContext(
+  error: ValidationError,
+  type: string,
+): Required<CodedContext> | null {
+  const context = error.contexts?.[type] as CodedContext | undefined;
+  if (!error.constraints?.[type] || !context?.code || !context.summary) {
+    return null;
+  }
+  return { code: context.code, summary: context.summary };
+}
+
+/** 1-based position of the first array element on the path (`items.0.quantity` -> "1"). */
+function lineOf(path: string[]): string | undefined {
+  const index = path.find((segment) => /^\d+$/.test(segment));
+  return index === undefined ? undefined : String(Number(index) + 1);
+}
+
+function collectCodedIssues(
+  errors: ValidationError[],
+  path: string[],
+  state: CollectState,
+): void {
   for (const error of errors) {
-    for (const [type, raw] of Object.entries(error.contexts ?? {})) {
-      const context = raw as CodedContext | undefined;
-      if (!error.constraints?.[type] || !context?.code || !context.summary) {
-        continue;
-      }
-      summary ??= context.summary;
-      const isBlank = type === 'isNotEmpty';
-      if (isBlank || !byField.has(error.property)) {
-        byField.set(error.property, context.code);
+    const here = [...path, error.property];
+    const field = here.join('.');
+    for (const type of Object.keys(error.contexts ?? {})) {
+      const context = codedContext(error, type);
+      if (!context) continue;
+      state.summary ??= context.summary;
+      state.line ??= lineOf(here);
+      if (type === 'isNotEmpty' || !state.byField.has(field)) {
+        state.byField.set(field, context.code);
       }
     }
+    collectCodedIssues(error.children ?? [], here, state);
   }
-  if (!summary) return null;
+}
+
+/**
+ * Constraints that carry a `context` with `summary` and `code` (see `TrimmedNonEmptyString`) become a 400 whose
+ * `code` is the summary and whose `field_issues` name the field (dotted path for nested items) and the issue code,
+ * so the client can show a localized message per field. A blank field reports `blank` only, never `tooLong` as
+ * well. Issues inside an array carry the 1-based position as `line`.
+ */
+function codedFieldIssues(errors: ValidationError[]): CodedIssues | null {
+  const state: CollectState = { byField: new Map() };
+  collectCodedIssues(errors, [], state);
+  if (!state.summary) return null;
   return {
-    summary,
-    issues: [...byField].map(([field, code]) => ({ field, code })),
+    summary: state.summary,
+    issues: [...state.byField].map(([field, code]) => ({ field, code })),
+    line: state.line,
   };
 }
 
@@ -56,6 +95,7 @@ export function createGlobalValidationPipe(): ValidationPipe {
         code: coded.summary,
         message: (fallback.getResponse() as { message?: unknown }).message,
         field_issues: coded.issues,
+        ...(coded.line ? { line: coded.line } : {}),
       });
     },
   });
