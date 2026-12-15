@@ -411,6 +411,7 @@ for (const { language, qty, hours, decimal } of quantityCases) {
         await expect(page.getByText(qty.replace('{{qty}}', `4${decimal}5`), { exact: true })).toBeVisible()
         await expect(page.getByText(qty.replace('{{qty}}', '2'), { exact: true })).toBeVisible()
         await expect(page.getByText(hours.replace('{{hours}}', `0${decimal}6`), { exact: true })).toBeVisible()
+        await expect(page.getByTestId('task-labor-time')).toContainText(`0${decimal}6`)
         await expect(page.getByText(qty.replace('{{qty}}', `4${decimal === ',' ? '.' : ','}5`), { exact: true })).toHaveCount(0)
         expect(problems, 'console, page and request errors').toEqual([])
         await testInfo.attach(`mechanic-quantities-${language}-${width}`, {
