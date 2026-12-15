@@ -2148,6 +2148,7 @@
     "internalNotes": "Interne Notizen",
     "internalNotesPlaceholder": "Notizen für Serviceberater und Mechaniker…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
+    "internalNotesNone": "Keine internen Notizen",
     "internalNotesAria": "Interne Werkstattnotizen",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",

@@ -936,6 +936,8 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(screen.queryByRole("button", { name: checkoutSummaryCopy.createDraft })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: checkoutSummaryCopy.reopenTask })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: deWorkshop.measurementsSection.import })).not.toBeInTheDocument();
+        expect(screen.queryByTestId("order-pickup-trigger")).not.toBeInTheDocument();
+        expect(screen.queryByText(deWorkshop.taskList.internalNotesEmpty)).not.toBeInTheDocument();
         await act(async () => {
           await Promise.resolve();
         });
@@ -952,6 +954,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(screen.getByRole("button", { name: checkoutSummaryCopy.createDraft })).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: checkoutSummaryCopy.reopenTask }).length).toBeGreaterThan(0);
         expect(screen.getByRole("button", { name: deWorkshop.measurementsSection.import, hidden: true })).toBeInTheDocument();
+        expect(screen.getByTestId("order-pickup-trigger")).toBeInTheDocument();
         await waitFor(() => expect(requestedReadUrls().length).toBeGreaterThan(0));
       });
 
