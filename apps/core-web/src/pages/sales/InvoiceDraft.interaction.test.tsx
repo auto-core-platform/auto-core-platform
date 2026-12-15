@@ -124,6 +124,19 @@ describe('Invoice draft interaction (AUT-896)', () => {
     expect(held.filter((request) => request.method === 'PUT')).toHaveLength(1)
   })
 
+  it('AUT-2541: edits the customer-visible remark separately from the internal note, capped at 500 chars', async () => {
+    renderDraft()
+    fireEvent.click(await screen.findByText(deSales.invoices.draft.customerNoteEmpty))
+    const field = screen.getByRole('textbox', { name: deSales.invoices.draft.customerNoteAria })
+    expect(field).toHaveAttribute('maxlength', '500')
+    fireEvent.change(field, { target: { value: 'Bitte Rechnung beachten' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await settle()
+    expect(screen.getByText('Bitte Rechnung beachten')).toBeInTheDocument()
+    expect(screen.getByText('Alt')).toBeInTheDocument()
+    expect(patches[0]).toMatchObject({ notes: 'Bitte Rechnung beachten' })
+  })
+
   it('shows the new note before the server responds and restores it with an error marker', async () => {
     await openNote()
     expect(screen.getByText('Neu')).toBeInTheDocument()
