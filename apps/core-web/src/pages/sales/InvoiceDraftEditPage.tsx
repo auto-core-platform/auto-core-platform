@@ -16,7 +16,7 @@ import { formatInvoiceNumber } from "@/lib/format/display"
 import { isSalesOrderFinalizeBlocked } from "@/lib/sales-order-invoice-eligibility"
 import { formatCurrency } from "@/lib/utils"
 import { getInvoiceDraftView } from "./invoice-draft-view"
-import { canOpenBackOfficeDetail } from "@/features/actions/action-role-predicates"
+import { canEditInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from "@/features/actions/action-role-predicates"
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
 import { useAuthSession } from "@/api/auth-session"
@@ -114,6 +114,8 @@ export default function InvoiceDraftEditPage() {
   const record = useInvoiceDraftRecord(invoiceId)
   useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
   const { editor, updateInvoiceMutation } = record
+  const access = useAccess()
+  const readOnly = !canEditInvoiceDraft(access)
   const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
   const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
@@ -124,6 +126,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     draftNotesRef,
     paused: hasPendingUndo,
+    readOnly,
   })
   const finalize = useInvoiceFinalize({
     invoiceId,
@@ -140,13 +143,12 @@ export default function InvoiceDraftEditPage() {
     isLoading: record.isLoading,
     error: record.error,
   })
-  const access = useAccess()
   const finalizeParam = useFinalizeParamOpen({
     isEditable: draft.view === "editable",
     isValid: editor.isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
-    canOpenDetail: canOpenBackOfficeDetail(access),
+    canOpenDetail: canOpenBackOfficeDetail(access) && canIssueInvoice(access),
   }, finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
@@ -166,7 +168,16 @@ export default function InvoiceDraftEditPage() {
         onFinalize={() => finalizeParam.onOpenChange(true)}
       />
 
-      <div className="@container max-w-5xl mx-auto bg-card shadow-sm border rounded-lg p-4 sm:p-8">
+      {readOnly && (
+        <p role="status" data-testid="invoice-draft-read-only" className="mb-4 text-sm text-muted-foreground">
+          {t("invoices.draft.readOnlyNotice")}
+        </p>
+      )}
+
+      <fieldset
+        disabled={readOnly}
+        className="@container max-w-5xl mx-auto min-w-0 bg-card shadow-sm border rounded-lg p-4 sm:p-8"
+      >
         <InvoiceDraftParties editor={editor} />
 
         <InvoiceLineItemsTable
@@ -176,6 +187,7 @@ export default function InvoiceDraftEditPage() {
           onRemoveItem={removeItemWithUndo}
           onOpenPartSearch={partSearch.openPartSearch}
           onAddItem={editor.addItem}
+          readOnly={readOnly}
         />
 
         <InvoiceInternalNote
@@ -200,7 +212,7 @@ export default function InvoiceDraftEditPage() {
             </div>
           </div>
         </div>
-      </div>
+      </fieldset>
 
       <InvoiceFinalizeDialog
         open={finalize.open}

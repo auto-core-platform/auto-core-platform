@@ -50,7 +50,8 @@ function DescriptionCell({
   id,
   onUpdateItem,
   onOpenPartSearch,
-}: LineCellProps & { onOpenPartSearch: (index: number) => void }) {
+  readOnly,
+}: LineCellProps & { onOpenPartSearch: (index: number) => void; readOnly: boolean }) {
   const { t } = useTranslation('sales')
   const hasError = invoiceLineErrors(item).description
   return (
@@ -66,7 +67,7 @@ function DescriptionCell({
           aria-invalid={hasError || undefined}
           aria-describedby={hasError ? `${id}-description-error` : undefined}
         />
-        <Button
+        {!readOnly && <Button
           variant="ghost"
           size="icon"
           className="absolute right-0 top-0 h-full min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
@@ -74,7 +75,7 @@ function DescriptionCell({
           onClick={() => onOpenPartSearch(index)}
         >
           <Search className="h-4 w-4" />
-        </Button>
+        </Button>}
       </div>
       {item.sku ? (
         <p className="mt-1 text-xs text-muted-foreground" data-testid={`invoice-line-sku-${index}`}>
@@ -182,9 +183,10 @@ interface InvoiceLineRowProps {
   onUpdateItem: UpdateItem
   onRemoveItem: (index: number) => void
   onOpenPartSearch: (index: number) => void
+  readOnly: boolean
 }
 
-function InvoiceLineRow({ item, index, allowedTaxRates, isLastLine, onUpdateItem, onRemoveItem, onOpenPartSearch }: InvoiceLineRowProps) {
+function InvoiceLineRow({ item, index, allowedTaxRates, isLastLine, onUpdateItem, onRemoveItem, onOpenPartSearch, readOnly }: InvoiceLineRowProps) {
   const { t } = useTranslation('sales')
   const cell = { item, index, id: `line-${index}`, onUpdateItem }
   return (
@@ -192,13 +194,13 @@ function InvoiceLineRow({ item, index, allowedTaxRates, isLastLine, onUpdateItem
       <span role="cell" className="col-span-2 row-start-1 text-sm font-medium text-muted-foreground @2xl:col-span-1 @2xl:row-start-auto @2xl:text-center @2xl:font-normal">
         {index + 1}
       </span>
-      <DescriptionCell {...cell} onOpenPartSearch={onOpenPartSearch} />
+      <DescriptionCell {...cell} onOpenPartSearch={onOpenPartSearch} readOnly={readOnly} />
       <QuantityCell {...cell} />
       <PriceCell {...cell} />
       <TaxCell {...cell} allowedTaxRates={allowedTaxRates} />
       <TotalCell item={item} index={index} />
       <div role="cell" className="col-start-3 row-start-1 justify-self-end @2xl:col-start-auto @2xl:row-start-auto">
-        <Button
+        {!readOnly && <Button
           variant="ghost"
           size="icon"
           className="min-h-11 min-w-11"
@@ -207,7 +209,7 @@ function InvoiceLineRow({ item, index, allowedTaxRates, isLastLine, onUpdateItem
           onClick={() => onRemoveItem(index)}
         >
           <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
+        </Button>}
       </div>
     </div>
   )
@@ -220,6 +222,8 @@ interface InvoiceLineItemsTableProps {
   onRemoveItem: (index: number) => void
   onOpenPartSearch: (index: number) => void
   onAddItem: () => void
+  /** Shows the lines without remove, part search and add controls (AUT-2380). */
+  readOnly?: boolean
 }
 
 export function InvoiceLineItemsTable({
@@ -229,6 +233,7 @@ export function InvoiceLineItemsTable({
   onRemoveItem,
   onOpenPartSearch,
   onAddItem,
+  readOnly = false,
 }: InvoiceLineItemsTableProps) {
   const { t } = useTranslation('sales')
   const isLastLine = items.length <= 1
@@ -255,6 +260,7 @@ export function InvoiceLineItemsTable({
             onUpdateItem={onUpdateItem}
             onRemoveItem={onRemoveItem}
             onOpenPartSearch={onOpenPartSearch}
+            readOnly={readOnly}
           />
         ))}
       </div>
@@ -265,15 +271,17 @@ export function InvoiceLineItemsTable({
         </p>
       )}
 
-      {isLastLine && (
+      {isLastLine && !readOnly && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="invoice-last-line-hint">
           {t('invoiceEditor.lineItemsTable.lastLineHint')}
         </p>
       )}
 
-      <Button variant="outline" className="mt-4" onClick={onAddItem}>
-        <Plus className="mr-2 h-4 w-4" /> {t('invoiceEditor.lineItemsTable.addLine')}
-      </Button>
+      {!readOnly && (
+        <Button variant="outline" className="mt-4" onClick={onAddItem}>
+          <Plus className="mr-2 h-4 w-4" /> {t('invoiceEditor.lineItemsTable.addLine')}
+        </Button>
+      )}
     </div>
   )
 }

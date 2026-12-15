@@ -9,7 +9,7 @@ import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { canCreateInvoiceDraft, canIssueInvoice, canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
@@ -113,7 +113,7 @@ export function createInvoiceListActions(t: TFunction<'sales'>) {
     kind: 'dialog',
     label: t('invoices.picker.title'),
     icon: Plus,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canCreateInvoiceDraft,
     isEnabled: () => true,
     run: (_record, { onOpenPicker }) => onOpenPicker(),
   }
@@ -128,7 +128,7 @@ export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefini
     id: ENTITY_ACTION_IDS.invoiceFinalize,
     kind: 'dialog',
     label: t('invoices.draft.finalize'),
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: (access) => canOpenBackOfficeDetail(access) && canIssueInvoice(access),
     isEnabled: (invoice) => invoice.status === 'DRAFT',
     run: (_invoice, { openFinalize }) => openFinalize(),
   }
