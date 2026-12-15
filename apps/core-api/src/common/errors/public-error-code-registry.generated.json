@@ -476,7 +476,27 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_NAME_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_NAME_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_SKU_BLANK": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_SKU_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },

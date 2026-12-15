@@ -309,6 +309,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_ITEM_SKU_EXISTS',
   // AUT-1461: part number already used (case-insensitive, per tenant).
   'CATALOG_ITEM_SKU_TAKEN',
+  // AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED).
+  'CATALOG_ITEM_VALIDATION_FAILED',
+  'CATALOG_ITEM_SKU_BLANK',
+  'CATALOG_ITEM_SKU_TOO_LONG',
+  'CATALOG_ITEM_NAME_BLANK',
+  'CATALOG_ITEM_NAME_TOO_LONG',
   'OPERATION_FENCED',
   'OPERATION_UNRESOLVED',
   'OUTCOME_UNAVAILABLE',

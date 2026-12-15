@@ -32,6 +32,11 @@ export const CANONICAL_EN_MESSAGES = {
     "This bay is held by an online request.",
   WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
+  CATALOG_ITEM_VALIDATION_FAILED: "Some fields are invalid.",
+  CATALOG_ITEM_SKU_BLANK: "The part number is required.",
+  CATALOG_ITEM_SKU_TOO_LONG: "The part number is too long (max. 64 characters).",
+  CATALOG_ITEM_NAME_BLANK: "The name is required.",
+  CATALOG_ITEM_NAME_TOO_LONG: "The name is too long (max. 200 characters).",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
