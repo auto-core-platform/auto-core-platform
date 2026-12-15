@@ -3,7 +3,7 @@ import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } fro
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction } from './workshop-part-request-actions'
-import { createAgentProposalBatchActions } from './agent-proposal-actions'
+import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
@@ -313,6 +313,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
+      createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
       ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
       createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),

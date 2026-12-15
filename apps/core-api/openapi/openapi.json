@@ -56818,6 +56818,11 @@
             "nullable": true,
             "description": "Name of the site that owns the order."
           },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Id of the site that owns the order."
+          },
           "in_active_site": {
             "type": "boolean",
             "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
@@ -56836,6 +56841,7 @@
           "vehicle_registration",
           "vehicle_description",
           "site_name",
+          "site_id",
           "in_active_site",
           "is_locked"
         ]

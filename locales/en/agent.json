@@ -29,6 +29,7 @@
     "orderNumber": "Order No.",
     "site": "Site",
     "otherSiteHint": "Approvable only in “{{site}}” – switch site",
+    "switchSite": "Switch to “{{site}}”",
     "lockedHint": "Order can no longer be changed – reject only",
     "reasons": {
       "AGENT_PROPOSAL_ORDER_INVOICED": "Order already invoiced – add the line as a supplement",

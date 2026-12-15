@@ -17171,6 +17171,8 @@ export interface components {
             vehicle_description: string | null;
             /** @description Name of the site that owns the order. */
             site_name: string | null;
+            /** @description Id of the site that owns the order. */
+            site_id: string | null;
             /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
             in_active_site: boolean;
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
