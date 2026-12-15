@@ -83,16 +83,14 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
     prisma.purchaseInvoice.findFirst.mockResolvedValue({
       status: PurchaseInvoiceStatus.POSTED,
     });
-    await expect(
-      service.upload('inv-1', { originalname: 'a.pdf', buffer: PDF }),
-    ).rejects.toThrow(ConflictException);
-    await expect(
-      service.upload('inv-1', { originalname: 'a.pdf', buffer: PDF }),
-    ).rejects.toEqual(
-      expect.objectContaining({
-        response: expect.objectContaining({ code: 'PURCHASE_DOCUMENT_LOCKED' }),
-      }),
-    );
+    const rejected = service.upload('inv-1', {
+      originalname: 'a.pdf',
+      buffer: PDF,
+    });
+    await expect(rejected).rejects.toBeInstanceOf(ConflictException);
+    await expect(rejected).rejects.toMatchObject({
+      response: { code: 'PURCHASE_DOCUMENT_LOCKED' },
+    });
     expect(storage.publishImmutableObject).not.toHaveBeenCalled();
   });
 
@@ -131,10 +129,9 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
       'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
     ],
   ])('rejects a %s file', async (_name, file, error, code) => {
-    await expect(service.upload('inv-1', file)).rejects.toThrow(error);
-    await expect(service.upload('inv-1', file)).rejects.toEqual(
-      expect.objectContaining({ response: expect.objectContaining({ code }) }),
-    );
+    const rejected = service.upload('inv-1', file);
+    await expect(rejected).rejects.toBeInstanceOf(error);
+    await expect(rejected).rejects.toMatchObject({ response: { code } });
     expect(storage.publishImmutableObject).not.toHaveBeenCalled();
   });
 
