@@ -236,7 +236,9 @@
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
-        "action": "Ins Lager buchen"
+        "action": "Ins Lager buchen",
+        "readOnlyTitle": "Lager-Rücklauf durch Teiledienst",
+        "readOnlyLine": "{{item}} muss vom Teiledienst zurück ins Lager gebucht werden."
       },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",

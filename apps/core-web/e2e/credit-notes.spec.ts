@@ -1385,15 +1385,16 @@ test.describe('Credit notes UI', () => {
     expect(problems).toEqual([]);
   });
 
-  test('AUT-1350 WHEN a sales user opens a finalized stock credit note THEN no stock hint is shown', async ({ page }, testInfo) => {
+  test('AUT-2295 WHEN a sales user opens a finalized stock credit note THEN the hint is shown without a booking link', async ({ page }, testInfo) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('e2e-active-role', 'SALES');
     });
     await openFinalizedCreditNote(page, 'catalog-item-1');
 
-    await expect(page.getByText('Oil Filter')).toBeVisible();
-    await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
-    await testInfo.attach('credit-note-no-stock-hint-sales-de-desktop', {
+    const hint = page.getByTestId('credit-note-stock-return-hint');
+    await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.readOnlyTitle);
+    await expect(hint.getByRole('link')).toHaveCount(0);
+    await testInfo.attach('credit-note-stock-hint-readonly-sales-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

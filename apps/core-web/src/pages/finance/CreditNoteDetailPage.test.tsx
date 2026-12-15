@@ -15,7 +15,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
-let mockActiveRole: 'OWNER' | 'SALES' = 'OWNER'
+let mockActiveRole: 'OWNER' | 'SALES' | 'ACCOUNTING' = 'OWNER'
 
 vi.mock('@/api/useCreditNotes')
 vi.mock('@/api/sales')
@@ -481,11 +481,27 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
 
     it.each([
       ['the note is still a draft', 'OWNER', () => makeCreditNote({ status: 'DRAFT' })],
-      ['the role cannot manage stock', 'SALES', finalized],
     ] as const)('WHEN %s THEN no hint is shown', (_name, role, makeNote) => {
       mockActiveRole = role
       renderPage(makeNote(), undefined, stockInvoice('cat-1'))
       expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
     })
+
+    it('WHEN the credited lines are labour or goodwill THEN no hint is shown', () => {
+      renderPage(finalized(), undefined, stockInvoice(null))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
+
+    it.each(['ACCOUNTING', 'SALES'] as const)(
+      'WHEN the %s role cannot manage stock THEN the hint names item and quantity without a booking link',
+      (role) => {
+        mockActiveRole = role
+        renderPage(finalized(), undefined, stockInvoice('cat-1'))
+        const hint = screen.getByTestId('credit-note-stock-return-hint')
+        expect(hint).toHaveTextContent(deFinance.creditNotes.detail.stockReturn.readOnlyTitle)
+        expect(hint).toHaveTextContent(lineDescription)
+        expect(screen.queryByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).not.toBeInTheDocument()
+      },
+    )
   })
 })
