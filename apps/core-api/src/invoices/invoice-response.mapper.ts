@@ -7,9 +7,11 @@ import {
 import {
   computeInvoiceBalance,
   computeInvoiceCredit,
+  derivePaymentState,
   type DecimalInput,
   type InvoiceBalanceCreditNote,
   type InvoiceBalancePayment,
+  type InvoicePaymentState,
 } from '../finance/receivables/invoice-balance.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import {
@@ -161,6 +163,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   outstanding_amount?: string;
   credited_amount?: string;
   customer_credit_amount?: string;
+  payment_state?: InvoicePaymentState;
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
 } {
@@ -236,6 +239,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
           outstanding_amount: balance.outstanding.toFixed(2),
           credited_amount: balance.credited.toFixed(2),
           customer_credit_amount: computeInvoiceCredit(balance).toFixed(2),
+          payment_state: derivePaymentState(balance),
         }
       : {}),
     ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),

@@ -91,12 +91,12 @@ for (const lang of ['de', 'en'] as const) {
       await expect(page.getByRole('button', { name: l.fin.creditNotes.detail.actions.void })).toBeVisible()
       await expect(page.getByRole('button', { name: l.fin.creditNotes.detail.actions.finalize })).toBeVisible()
       // "Rest" is explained once, in the column header.
-      await expect(page.getByRole('button', { name: l.fin.columns.remainingHintLabel })).toHaveCount(1)
+      await expect(page.getByRole('button', { name: l.fin.creditNotes.detail.remainingHintLabel })).toHaveCount(1)
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`credit-note-draft-title-back-actions-${lang}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('button', { name: l.fin.columns.remainingHintLabel }).click()
-      await expect(page.getByText(l.fin.columns.remainingHint).first()).toBeVisible()
+      await page.getByRole('button', { name: l.fin.creditNotes.detail.remainingHintLabel }).click()
+      await expect(page.getByText(l.fin.creditNotes.detail.remainingHint).first()).toBeVisible()
       await testInfo.attach(`credit-note-rest-explained-${lang}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       // "Guthaben Kunde" is explained by its own hint on the same page.

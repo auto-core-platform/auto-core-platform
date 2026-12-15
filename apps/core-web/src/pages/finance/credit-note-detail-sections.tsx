@@ -280,7 +280,9 @@ export function CreditedLinesCard({
               <TableHead className="text-right">
                 <span className="inline-flex items-center justify-end gap-1">
                   {t('columns.remaining')}
-                  <InfoHint label={t('columns.remainingHintLabel')}>{t('columns.remainingHint')}</InfoHint>
+                  <InfoHint label={t('creditNotes.detail.remainingHintLabel')} data-testid="credit-note-remaining-hint">
+                    {t('creditNotes.detail.remainingHint')}
+                  </InfoHint>
                 </span>
               </TableHead>
               <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>

@@ -3409,6 +3409,10 @@
       "public": false,
       "params": []
     },
+    "STOCK_ADJUST_BOTH_GIVEN": {
+      "public": true,
+      "params": []
+    },
     "STOCK_ADJUST_COUNT_CONFLICT": {
       "public": true,
       "params": [
@@ -3416,12 +3420,20 @@
         "available"
       ]
     },
+    "STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [
         "locationName",
         "available"
       ]
+    },
+    "STOCK_ADJUST_QUANTITY_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "STOCK_ADJUST_ZERO_QUANTITY": {
       "public": true,

@@ -393,6 +393,7 @@ describe('MCP tool output schemas (AUT-427)', () => {
         global_discount_type: null,
         snapshot: null,
         workshop_order_id: null,
+        payments: [],
         sales_order_id: null,
         customer: {
           id: 'c-1',

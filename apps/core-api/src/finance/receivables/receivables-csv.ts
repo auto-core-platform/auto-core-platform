@@ -20,6 +20,7 @@ export const RECEIVABLES_CSV_HEADER = [
   'Letzte Zahlung',
   'Zahlung in Prüfung',
   'Überzahlung',
+  'Guthaben',
 ] as const;
 
 /** `2026-12-02` to `02.12.2026` (de-AT). */
@@ -64,6 +65,7 @@ export function receivablesCsv(rows: readonly ReceivableRowDto[]): string {
       formatDay(row.lastPaymentDate),
       row.paymentUnderReview ? 'ja' : 'nein',
       row.overpayment ? 'ja' : 'nein',
+      formatAmount(row.customerCredit),
     ]),
   );
   return `${BOM}${[csvLine(RECEIVABLES_CSV_HEADER), ...lines].join('\r\n')}\r\n`;

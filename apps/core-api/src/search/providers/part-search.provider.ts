@@ -4,6 +4,10 @@ import {
   describeCodeMatch,
 } from '../../inventory/catalog-code-match.js';
 import { normalizeIdentifier } from '../../common/utils/identifier-search.util.js';
+import {
+  pickPrimaryStockLocation,
+  type PrimaryLocationStock,
+} from '../../inventory/primary-stock-location.js';
 import { loadOnOrder } from '../../inventory/inventory-on-order.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -81,14 +85,14 @@ function matchWhere(
 type PartStock = {
   availableQuantity: number;
   binLocation: string | null;
+  binLocationMore?: number;
   onOrderQuantity?: number;
 };
 
-type StockRow = {
+type StockRow = PrimaryLocationStock & {
   catalog_item_id: string;
   quantity_on_hand: Prisma.Decimal;
   quantity_reserved: Prisma.Decimal;
-  location: { name: string };
 };
 
 /** Same eligibility as `filterAtpStocks`: active site only, no staging totes and no transit. */
@@ -97,33 +101,32 @@ const EXCLUDED_LOCATION_TYPES = [
   LocationType.in_transit,
 ];
 
-/** Available quantity at the site and the bin holding the most of it; stocks must already be eligible. */
+/** Available quantity at the site and the primary bin (same rule as the parts list); stocks must already be eligible. */
 function summarizeStocks(rows: readonly StockRow[]): Map<string, PartStock> {
-  const byItem = new Map<
-    string,
-    { total: number; best: number; bin: string | null }
-  >();
+  const byItem = new Map<string, StockRow[]>();
   for (const row of rows) {
-    const available = row.quantity_on_hand
-      .sub(row.quantity_reserved)
-      .toNumber();
-    const entry = byItem.get(row.catalog_item_id) ?? {
-      total: 0,
-      best: 0,
-      bin: null,
-    };
-    entry.total += available;
-    if (available > entry.best) {
-      entry.best = available;
-      entry.bin = row.location.name;
-    }
-    byItem.set(row.catalog_item_id, entry);
+    byItem.set(row.catalog_item_id, [
+      ...(byItem.get(row.catalog_item_id) ?? []),
+      row,
+    ]);
   }
   return new Map(
-    [...byItem].map(([id, { total, bin }]) => [
-      id,
-      { availableQuantity: Math.max(total, 0), binLocation: bin },
-    ]),
+    [...byItem].map(([id, stocks]) => {
+      const total = stocks.reduce(
+        (sum, row) =>
+          sum + row.quantity_on_hand.sub(row.quantity_reserved).toNumber(),
+        0,
+      );
+      const primary = pickPrimaryStockLocation(stocks);
+      return [
+        id,
+        {
+          availableQuantity: Math.max(total, 0),
+          binLocation: primary?.label ?? null,
+          binLocationMore: primary?.more ?? 0,
+        },
+      ];
+    }),
   );
 }
 
@@ -206,7 +209,8 @@ export class PartSearchProvider implements SearchProvider {
         catalog_item_id: true,
         quantity_on_hand: true,
         quantity_reserved: true,
-        location: { select: { name: true } },
+        location_id: true,
+        location: { select: { code: true, name: true } },
       },
     });
     const summary = summarizeStocks(stocks);

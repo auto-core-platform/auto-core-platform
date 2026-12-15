@@ -1,6 +1,7 @@
 import { CreditNoteStatus, PaymentStatus, Prisma } from '@prisma/client';
 import {
   computeInvoiceBalance,
+  derivePaymentState,
   invoiceBalanceSelect,
   mapInvoiceBalanceSqlRow,
 } from './invoice-balance.js';
@@ -94,7 +95,9 @@ describe('computeInvoiceBalance', () => {
     {
       name: 'overpayment yields negative signedBalance and zero outstanding',
       gross: '100.00',
-      creditNotes: [{ status: CreditNoteStatus.FINALIZED, total_gross: '10.00' }],
+      creditNotes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '10.00' },
+      ],
       payments: [{ status: PaymentStatus.SETTLED, amount: '115.00' }],
       expected: {
         gross: '100.00',
@@ -188,4 +191,52 @@ describe('computeInvoiceBalance', () => {
     expect(mapped.outstanding.toFixed(2)).toBe('70.00');
     expect(mapped.signedBalance.toFixed(2)).toBe('70.00');
   });
+});
+
+describe('derivePaymentState (AUT-2660)', () => {
+  const state = (
+    gross: string,
+    credits: string[],
+    payments: string[],
+    pending: string[] = [],
+  ) =>
+    derivePaymentState(
+      computeInvoiceBalance({
+        total_gross: gross,
+        credit_notes: credits.map((total_gross) => ({
+          status: CreditNoteStatus.FINALIZED,
+          total_gross,
+        })),
+        payments: [
+          ...payments.map((amount) => ({
+            status: PaymentStatus.SETTLED,
+            amount,
+          })),
+          ...pending.map((amount) => ({
+            status: PaymentStatus.PENDING,
+            amount,
+          })),
+        ],
+      }),
+    );
+
+  it.each([
+    ['OPEN', '288.00', [], [], []],
+    ['OPEN', '288.00', [], [], ['288.00']],
+    ['PARTIAL', '288.00', [], ['100.00'], []],
+    ['PARTIAL', '288.00', ['50.00'], [], []],
+    ['PAID', '288.00', [], ['288.00'], []],
+    ['PAID', '288.00', ['38.00'], ['250.00'], []],
+    ['CREDITED', '288.00', ['288.00'], [], []],
+    ['OVERPAID', '288.00', ['120.00'], ['250.00'], []],
+    ['OVERPAID', '288.00', [], ['300.00'], []],
+    ['OVERPAID', '288.00', ['288.00'], ['10.00'], []],
+  ] as const)(
+    'is %s for gross %s, credits %j, payments %j, pending %j',
+    (expected, gross, credits, payments, pending) => {
+      expect(state(gross, [...credits], [...payments], [...pending])).toBe(
+        expected,
+      );
+    },
+  );
 });

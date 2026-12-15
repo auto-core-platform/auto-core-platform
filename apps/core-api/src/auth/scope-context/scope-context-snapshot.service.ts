@@ -39,6 +39,7 @@ type CursorListTable =
   | 'purchaseOrder'
   | 'purchaseOrderItem'
   | 'salesOrder'
+  | 'storageLocation'
   | 'stockTransferLine'
   | 'tyreSet'
   | 'vehicleSale'

@@ -20,6 +20,7 @@ export {
   formatQuantityInput,
   formatOdometerKm,
   formatPercent,
+  formatTaxRatePercent,
   formatTimeInZone,
 } from './display'
 

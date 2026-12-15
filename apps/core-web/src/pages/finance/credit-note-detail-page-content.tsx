@@ -212,10 +212,10 @@ export default function CreditNoteDetailPage() {
 
   const stockReturnLines = React.useMemo(
     () =>
-      creditNote?.status === 'FINALIZED' && canManageInventoryItems(access)
+      creditNote?.status === 'FINALIZED'
         ? getStockReturnLines(creditNote, originalInvoice)
         : [],
-    [creditNote, originalInvoice, access],
+    [creditNote, originalInvoice],
   )
 
   if (isLoading) {
@@ -263,7 +263,7 @@ export default function CreditNoteDetailPage() {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
-          <CreditNoteStockReturnHint lines={stockReturnLines} />
+          <CreditNoteStockReturnHint lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
           <CreditedLinesCard
             creditNote={creditNote}
             originalInvoice={originalInvoice}

@@ -39,6 +39,14 @@ export function ReceivablesSummaryHeader({ summary, isPending, isError, activeBu
             {isPending || !summary ? <Skeleton className='h-8 w-28' /> : formatCurrency(Number(summary.totalOverdue))}
           </dd>
         </div>
+        {summary && summary.creditInvoiceCount > 0 ? (
+          <div>
+            <dt className='text-sm text-muted-foreground'>{t('receivables.summary.credit')}</dt>
+            <dd className='text-2xl font-semibold tabular-nums' data-testid='receivables-total-credit'>
+              {formatCurrency(Number(summary.totalCustomerCredit))}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       {summary && summary.nonEurInvoiceCount > 0 ? (
         <p className='text-xs text-muted-foreground'>{t('receivables.summary.nonEur', { count: summary.nonEurInvoiceCount })}</p>

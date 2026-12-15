@@ -13,6 +13,8 @@ const defaultItem: InventoryItem = {
   quantity_available: 4,
   unit: 'pcs',
   warehouse_location: 'A-1',
+  warehouse_location_quantity: 10,
+  warehouse_location_more: 0,
   revision: 0,
 }
 

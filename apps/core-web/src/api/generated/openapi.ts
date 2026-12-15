@@ -10263,6 +10263,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -10355,6 +10359,10 @@ export interface components {
             /** @description Unit of measure (pcs, l, m, kg, set) */
             unit: string;
             warehouse_location: string | null;
+            /** @description Available quantity on the shown bin (warehouse filter aware). */
+            warehouse_location_quantity?: number | null;
+            /** @description Further bins with available stock. */
+            warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
             /** Format: int64 */
@@ -11937,6 +11945,11 @@ export interface components {
          * @enum {string}
          */
         CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /**
+         * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
+         * @enum {string}
+         */
+        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
         InvoiceTaxBucketDto: {
             /** @example 20.00 */
             rate: string;
@@ -12044,6 +12057,8 @@ export interface components {
              * @example 161.40
              */
             customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -12171,6 +12186,8 @@ export interface components {
              * @example 161.40
              */
             customer_credit_amount?: string;
+            /** @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices). */
+            payment_state?: components["schemas"]["InvoicePaymentState"];
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -12900,6 +12917,11 @@ export interface components {
             paymentUnderReview: boolean;
             /** @description Paid and credited exceed the gross amount. */
             overpayment: boolean;
+            /**
+             * @description Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.
+             * @example 82.00
+             */
+            customerCredit: string;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -12963,9 +12985,17 @@ export interface components {
             totalOutstanding: string;
             /** @example 0.00 */
             totalOverdue: string;
+            /** @description Open invoices only; credit rows are not counted. */
             invoiceCount: number;
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
+            /**
+             * @description Sum of the customer credit of the matching EUR invoices.
+             * @example 82.00
+             */
+            totalCustomerCredit: string;
+            /** @description Matching EUR invoices with customer credit. */
+            creditInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
             /**
              * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
@@ -21271,6 +21301,13 @@ export interface components {
             status: "SETTLED" | "REVERSED";
             amount: string;
             currency: string;
+            /**
+             * @description Booking date of the bank transaction (YYYY-MM-DD).
+             * @example 2026-12-14
+             */
+            bookingDate: string | null;
+            /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
+            reference: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -21325,6 +21362,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
+            /** @description Parts only: number of further bins with available stock. */
+            binLocationMore?: number;
             /** @description Parts only: open quantity on order or in transit to the active site. */
             onOrderQuantity?: number;
         };
@@ -27229,6 +27268,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 cursor?: string;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
@@ -27263,6 +27304,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 cursor?: string;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
@@ -27296,6 +27339,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
@@ -27326,6 +27371,8 @@ export interface operations {
         parameters: {
             query?: {
                 bucket?: components["schemas"]["ReceivableBucket"];
+                /** @description Only invoices with customer credit (Guthaben). */
+                creditOnly?: boolean;
                 customerId?: string;
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;

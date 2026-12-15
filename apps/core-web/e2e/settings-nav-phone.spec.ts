@@ -165,7 +165,7 @@ test.describe('Empty states and tables on a phone (AUT-754)', () => {
 
       const row = page.getByRole('listitem').filter({ hasText: 'Werkstattleistungen Arbeit' })
       await expect(row).toBeVisible()
-      await expect(row).toContainText('20%')
+      await expect(row).toContainText('20 %')
       await expect(row).toContainText('4000')
       await expect(row).toContainText(deSettings.revenueGroups.table.defaultBadge)
       const box = (await row.boundingBox())!

@@ -101,9 +101,7 @@
     "taxCode": "Steuerkennz.",
     "deliveryDate": "Liefertermin",
     "openAmount": "Offen",
-    "overdueAmount": "Überfällig",
-    "remainingHint": "Noch gutschreibbare Menge",
-    "remainingHintLabel": "Erklärung zu Rest"
+    "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
@@ -228,11 +226,14 @@
       "tax": "USt",
       "gross": "Brutto",
       "creditedLines": "Gutgeschriebene Positionen",
+      "remainingHintLabel": "Hinweis zur Spalte Rest",
+      "remainingHint": "Noch gutschreibbare Menge dieser Position: Rechnung minus bisherige Gutschriften.",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
-        "action": "Ins Lager buchen"
+        "action": "Ins Lager buchen",
+        "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen"
       },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
@@ -293,6 +294,10 @@
         "fixAmounts": "Korrigieren Sie ungültige Nachlässe, bevor Sie den Entwurf anlegen."
       },
       "lineGross": "Brutto",
+      "balanceHint": {
+        "paid": "Rechnung ist bereits bezahlt: Die Gutschrift erhöht das Kundenguthaben.",
+        "exceedsRest": "Gutschrift übersteigt den offenen Rest: Der Mehrbetrag wird Kundenguthaben."
+      },
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
       "modeAmount": "Preisnachlass (Betrag oder %)",
@@ -331,6 +336,12 @@
   },
   "settlement": {
     "title": "Abrechnung",
+    "payments": {
+      "title": "Zahlungen",
+      "sourceBank": "Bankabgleich",
+      "booked": "Verbucht",
+      "reversed": "Storniert"
+    },
     "fiscalOff": "Zahlung hier nicht erfassbar (Fiskalisierung aus)",
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
@@ -1293,6 +1304,7 @@
       "total": "Offen",
       "overdue": "Davon überfällig",
       "nonEur": "{{count}} in Fremdwährung, nicht summiert",
+      "credit": "Guthaben Kunden",
       "region": "Altersstruktur"
     },
     "buckets": {
@@ -1304,6 +1316,7 @@
     },
     "filters": {
       "overdueOnly": "Nur überfällig",
+      "creditOnly": "Nur Guthaben",
       "minOutstanding": "Offen ab (€)",
       "dueFrom": "Fällig ab",
       "dueTo": "Fällig bis",
@@ -1332,6 +1345,7 @@
       "underReview": "Zahlung in Prüfung",
       "overpayment": "Überzahlung"
     },
+    "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
@@ -1339,7 +1353,7 @@
   "customerCredit": {
     "label": "Guthaben Kunde",
     "noteLabel": "Hinweis zum Guthaben",
-    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+    "note": "Betrag, der über Rechnung minus Gutschriften hinaus bezahlt wurde. Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   },
   "shortages": {
     "title": "Offene Teileanforderungen",
