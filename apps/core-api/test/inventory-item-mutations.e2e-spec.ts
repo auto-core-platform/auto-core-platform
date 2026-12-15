@@ -455,6 +455,65 @@ describe('Inventory item mutations (e2e)', () => {
     },
   );
 
+  // AUT-1474: Verkauf (SALES) neither creates items nor looks up part numbers for creation.
+  describe('plain create and sku-lookup role matrix (AUT-1474)', () => {
+    const SKU = 'AUT1474-PLAIN-0001';
+    const tokenFor = async (role: TenantMemberRole) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      return createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
+    };
+
+    it.each<{ role: TenantMemberRole; status: number }>([
+      { role: 'TECH', status: 403 },
+      { role: 'SALES', status: 403 },
+      { role: 'ADMIN', status: 201 },
+      { role: 'OWNER', status: 201 },
+    ])(
+      'answers $status for POST /inventory without initial_stock for role $role',
+      async ({ role, status }) => {
+        const token = await tokenFor(role);
+
+        await request(app.getHttpServer())
+          .post('/api/inventory')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ sku: SKU, name: 'Tresenartikel', cost_price: 1, retail_price: 2 })
+          .expect(status);
+
+        const stored = await createTenantAwarePrisma(
+          prisma,
+          tenantId,
+        ).catalogItem.findMany({ where: { sku: SKU } });
+        expect(stored).toHaveLength(status === 201 ? 1 : 0);
+      },
+    );
+
+    it.each<{ role: TenantMemberRole; status: number }>([
+      { role: 'TECH', status: 403 },
+      { role: 'SALES', status: 403 },
+      { role: 'ADMIN', status: 200 },
+      { role: 'OWNER', status: 200 },
+    ])(
+      'answers $status for GET /inventory/sku-lookup/:sku for role $role',
+      async ({ role, status }) => {
+        const token = await tokenFor(role);
+
+        await request(app.getHttpServer())
+          .get('/api/inventory/sku-lookup/AUT1474-LOOKUP')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(status);
+      },
+    );
+  });
+
   // AUT-1464: "+ Artikel" books opening stock with the create; the role gate and the all-or-nothing rule are HTTP-level.
   describe('POST /inventory with initial_stock (AUT-1464)', () => {
     const SKU = 'UIA-INV-0001';

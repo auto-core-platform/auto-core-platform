@@ -103,6 +103,7 @@ export class InventoryController {
   }
 
   @Get('sku-lookup/:sku')
+  @UseGuards(PermissionGuard)
   @ApiOperation({
     summary:
       'Find the item that already holds a part number (trimmed, case-insensitive)',
@@ -456,6 +457,7 @@ export class InventoryController {
   }
 
   @Post()
+  @UseGuards(PermissionGuard)
   @ApiCreatedResponse({ type: CatalogItemResponseDto })
   async createItem(@Body() createInventoryItemDto: CreateInventoryItemDto) {
     const { initial_stock: initialStock, ...itemData } = createInventoryItemDto;

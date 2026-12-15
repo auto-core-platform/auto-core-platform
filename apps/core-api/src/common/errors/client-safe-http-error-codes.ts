@@ -311,6 +311,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IDEMPOTENCY_KEY_REUSED',
   'INVENTORY_REVISION_CONFLICT',
   'INVENTORY_ITEM_SKU_EXISTS',
+  // AUT-1474: role may not receive, adjust or edit items.
+  'INVENTORY_MUTATION_FORBIDDEN',
   // AUT-1461: part number already used (case-insensitive, per tenant).
   'CATALOG_ITEM_SKU_TAKEN',
   // AUT-2417: blank or over-long part number / name (field_issues of CATALOG_ITEM_VALIDATION_FAILED).

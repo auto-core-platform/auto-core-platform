@@ -1832,6 +1832,10 @@
         "itemId"
       ]
     },
+    "INVENTORY_MUTATION_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []

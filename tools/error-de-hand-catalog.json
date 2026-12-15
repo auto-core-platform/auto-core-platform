@@ -928,6 +928,7 @@
   "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
   "ZERO_UNIT_PRICE": "Stückpreis null.",
   "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
+  "INVENTORY_MUTATION_FORBIDDEN": "Dafür fehlt Ihnen die Berechtigung.",
   "CATALOG_ITEM_SKU_TAKEN": "Diese Teilenummer ist bereits vergeben.",
   "CATALOG_ITEM_VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "CATALOG_ITEM_SKU_BLANK": "Die Teilenummer ist ein Pflichtfeld.",
