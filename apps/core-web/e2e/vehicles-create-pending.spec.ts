@@ -69,7 +69,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       model: 'Yugo',
       plate: 'W-2289',
       sort: null,
-      attachment: 'aut-2289-vehicle-pinned-row-de-375',
+      ticket: '2289',
     },
     {
       title: 'WHEN the list is sorted by plate and the new plate sorts last THEN the real row is on top, clickable, and the toast offers Öffnen (AUT-2358, de, 375)',
@@ -79,7 +79,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       model: 'Test',
       plate: 'ZZ-999UIA',
       sort: { sortField: 'plate', sortDirection: 'asc' },
-      attachment: 'aut-2358-vehicle-sorted-plate-pinned-row-de-375',
+      ticket: '2358',
     },
   ]
 
@@ -120,7 +120,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
         // The list really asked for the plate sort (the mock does not sort itself).
         expect(requests.list.some((url) => url.searchParams.get('sortField') === c.sort.sortField && url.searchParams.get('sortDirection') === c.sort.sortDirection)).toBe(true)
       }
-      await testInfo.attach(c.attachment, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-${c.ticket}-vehicle-pinned-row-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await row.click()
       await expectListPeekForRecord(page, c.id, new RegExp(`${c.make} ${c.model}`))
