@@ -745,6 +745,62 @@ describe('Inventory count (e2e)', () => {
     expect((await act(second.id, 'cancel', 200)).status).toBe('CANCELLED');
   });
 
+  it('AUT-2365: opening two overlapping counts at the same time lets exactly one through (10 of 10 runs)', async () => {
+    await receive(2);
+    for (let run = 0; run < 10; run += 1) {
+      const first = await createCount();
+      const second = await createCount();
+      const results = await Promise.all(
+        [first, second].map((count) =>
+          http()
+            .post(`/api/inventory-counts/${count.id}/open`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send(),
+        ),
+      );
+      const statuses = results.map((res) => res.status).sort();
+      expect(statuses).toEqual([200, 409]);
+      const refused = results.find((res) => res.status === 409);
+      const winner = results.find((res) => res.status === 200);
+      expect(refused?.body).toMatchObject({
+        code: 'INVENTORY_COUNT_OVERLAP',
+        countId: (winner?.body as CountBody).id,
+      });
+      await act((winner?.body as CountBody).id, 'cancel', 200);
+      const loserId = results[0].status === 409 ? first.id : second.id;
+      await act(loserId, 'cancel', 200);
+    }
+  });
+
+  it('AUT-2365: adding a line that another live count of the site holds is refused and names that count', async () => {
+    const other = await createCount();
+    await act(other.id, 'open', 200);
+    await receive(2);
+    const holder = await createCount();
+    await act(holder.id, 'open', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${other.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        lines: [
+          { catalogItemId: itemId, locationId: binId, addedOnScanner: true },
+        ],
+      })
+      .expect(409);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_OVERLAP',
+      countNumber: holder.countNumber,
+      countId: holder.id,
+    });
+    const reloaded = await http()
+      .get(`/api/inventory-counts/${other.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((reloaded.body as CountBody).lines).toHaveLength(0);
+  });
+
   it('AUT-2111: after the other count is cancelled the same bins can be counted', async () => {
     await receive(2);
     const first = await createCount();

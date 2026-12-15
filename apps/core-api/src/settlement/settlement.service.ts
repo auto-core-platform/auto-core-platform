@@ -112,6 +112,9 @@ export class SettlementService {
             where: { tenant_id: tenantId },
             orderBy: { createdAt: 'asc' },
           },
+          recorded_by_user: {
+            select: { firstName: true, lastName: true, email: true },
+          },
         },
       }),
       this.prisma.payment.findMany({

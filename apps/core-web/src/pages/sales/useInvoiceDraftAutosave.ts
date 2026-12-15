@@ -38,6 +38,8 @@ interface UseInvoiceDraftAutosaveOptions {
   draftNotesRef: { current: string | undefined }
   /** Holds autosave back (e.g. while a removed line can still be undone); it resumes when this turns false. */
   paused?: boolean
+  /** Without edit permission the draft is only shown: no autosave request (AUT-2380). */
+  readOnly?: boolean
 }
 
 /**
@@ -52,6 +54,7 @@ export function useInvoiceDraftAutosave({
   buildPayload,
   draftNotesRef,
   paused = false,
+  readOnly = false,
 }: UseInvoiceDraftAutosaveOptions) {
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
@@ -134,7 +137,7 @@ export function useInvoiceDraftAutosave({
   )
 
   const isValid = editor.isValid
-  const enabled = Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
+  const enabled = Boolean(!readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
   const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
@@ -167,12 +170,16 @@ export function useInvoiceDraftAutosave({
     if (paused) return
     // Held-back input (bad line, empty date) must not leave the header on "saved". A draft that opens
     // already invalid has nothing pending, so it stays idle until the user edits it.
+    const serializedInputs = JSON.stringify(inputs)
     if (!isValid) {
-      if (JSON.stringify(inputs) !== loadedInputsRef.current) markInvalid()
+      if (serializedInputs !== loadedInputsRef.current) markInvalid()
+      else markIdle()
       return
     }
+    // Valid inputs are saved next, so "nothing pending" from here on means "equal to the last saved state".
+    loadedInputsRef.current = serializedInputs
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, markInvalid, isValid, paused, editor.date, editor.dueDate])
+  }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, editor.date, editor.dueDate])
 
   return { saveStatus, clearPendingSave, abortInFlightSave }
 }

@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import type { Access } from '@/access/access'
+import { canCreateInvoiceDraft } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -137,4 +139,9 @@ export function NewInvoiceButton({ submit }: { submit: (request: InvoiceDraftCre
       <InvoiceOrderPickerDialog {...picker.dialogProps} />
     </>
   )
+}
+
+/** The "+ Rechnung" entry, offered only with `invoice.draft.create` (AUT-2380). */
+export function NewInvoiceEntry({ access, submit }: { access: Access; submit: (request: InvoiceDraftCreateRequest) => void }) {
+  return canCreateInvoiceDraft(access) ? <NewInvoiceButton submit={submit} /> : null
 }

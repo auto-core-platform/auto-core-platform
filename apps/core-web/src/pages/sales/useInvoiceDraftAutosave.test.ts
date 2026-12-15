@@ -329,5 +329,43 @@ describe('useInvoiceDraftAutosave', () => {
       })
       expect(result.current.saveStatus).toBe('idle')
     })
+
+    it('shows "invalid" again when an invalid stored draft is saved valid and then edited back', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(undefined)
+      const editor = editorWith({ isValid: false })
+      const withQuantity = (quantity: number) =>
+        ({
+          customerId: 'cust-1',
+          items: [
+            {
+              catalogItemId: undefined,
+              workshopTaskLineItemId: 'wtl-workshop-1',
+              description: 'Brake pads',
+              quantity,
+              unitPrice: 1,
+              taxRate: 20,
+            },
+          ],
+          supplyDateFrom: '2026-09-21',
+          supplyDateTo: null,
+          notes: 'Danke',
+        }) as unknown as CreateInvoicePayload
+      let current = withQuantity(0)
+      const { result, rerender } = renderAutosave({ editor, mutateAsync, buildPayload: () => current })
+      expect(result.current.saveStatus).toBe('idle')
+
+      current = withQuantity(2)
+      ;(editor as { isValid: boolean }).isValid = true
+      rerender({ isPaused: false })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
+      })
+      expect(result.current.saveStatus).toBe('saved')
+
+      current = withQuantity(0)
+      ;(editor as { isValid: boolean }).isValid = false
+      rerender({ isPaused: false })
+      expect(result.current.saveStatus).toBe('invalid')
+    })
   })
 })

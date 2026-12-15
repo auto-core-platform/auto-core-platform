@@ -69506,6 +69506,11 @@
             "type": "string",
             "nullable": true
           },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the user who recorded the payment (GET only)."
+          },
           "fiscalReceipts": {
             "type": "array",
             "items": {

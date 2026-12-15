@@ -158,6 +158,7 @@
       "total": "Total",
       "internalNotes": "Internal note",
       "internalNotesEmpty": "Add internal note",
+      "readOnlyNotice": "View only – owners, admins and sales edit invoices",
       "internalNotesAria": "Internal note on the invoice",
       "internalNotesSaved": "Internal note saved",
       "internalNotesFailed": "Internal note was not saved",
