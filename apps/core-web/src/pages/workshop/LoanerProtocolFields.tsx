@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { loanerLimitMessage } from './loaner-limit-issues'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -8,12 +7,12 @@ import { Textarea } from '@/components/ui/textarea'
 
 type ErrorKey = NonNullable<LoanerProtocolErrors[keyof LoanerProtocolErrors]>
 
-function FieldError({ id, error }: { id: string; error?: ErrorKey }) {
+function FieldError({ id, error, text }: { id: string; error?: ErrorKey; text?: string }) {
   const { t } = useTranslation('workshop')
-  if (!error) return null
+  if (!error && !text) return null
   return (
     <p id={id} role='alert' className='text-sm text-destructive'>
-      {t(`loaner.fieldError.${error}`)}
+      {text ?? (error ? t(`loaner.fieldError.${error}`) : '')}
     </p>
   )
 }
@@ -23,13 +22,13 @@ export function LoanerNumberField(props: {
   label: string
   value: string
   error?: ErrorKey
-  /** Coded API error shown at the field (`errors:codes.<code>`). */
-  limitCode?: string
+  /** Ready-made message (e.g. a server rejection) shown instead of `error`. */
+  errorText?: string
   min?: number
   onChange: (value: string) => void
 }) {
   const errorId = `${props.id}-error`
-  const invalid = Boolean(props.error || props.limitCode)
+  const hasError = Boolean(props.error || props.errorText)
   return (
     <div className='space-y-2'>
       <Label htmlFor={props.id}>{props.label}</Label>
@@ -40,16 +39,11 @@ export function LoanerNumberField(props: {
         className='h-12 text-lg'
         value={props.value}
         min={props.min}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
+        aria-invalid={hasError}
+        aria-describedby={hasError ? errorId : undefined}
         onChange={(event) => props.onChange(event.target.value)}
       />
-      <FieldError id={errorId} error={props.error} />
-      {props.limitCode && !props.error ? (
-        <p id={errorId} role='alert' className='text-sm text-destructive'>
-          {loanerLimitMessage(props.limitCode)}
-        </p>
-      ) : null}
+      <FieldError id={errorId} error={props.error} text={props.errorText} />
     </div>
   )
 }

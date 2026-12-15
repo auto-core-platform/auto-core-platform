@@ -5,7 +5,6 @@ import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
 import type { LoanerDamageDraft } from './loaner-damage'
-import type { LoanerLimitIssues } from './loaner-limit-issues'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
@@ -16,8 +15,19 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [damageNotes, setDamageNotes] = useState('')
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
+  const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
+  const [serverAmountError, setServerAmountError] = useState<string | null>(null)
   const [costForm, setCostFormValue] = useState<LoanerReturnCostForm | null>(null)
-  const [limitIssues, setLimitIssues] = useState<LoanerLimitIssues>({})
+
+  function setOdometer(value: string) {
+    setServerOdometerError(null)
+    setOdometerValue(value)
+  }
+
+  function setCostForm(value: LoanerReturnCostForm | null) {
+    setServerAmountError(null)
+    setCostFormValue(value)
+  }
 
   useEffect(() => {
     setCostFormValue(preview ? initialReturnCostForm(preview) : null)
@@ -32,27 +42,20 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     damageNotes,
   })
 
-  function setOdometer(value: string) {
-    setOdometerValue(value)
-    setLimitIssues((issues) => ({ ...issues, odometerIn: undefined }))
-  }
-
-  function setCostForm(value: LoanerReturnCostForm | null) {
-    setCostFormValue(value)
-    setLimitIssues((issues) => ({ ...issues, feeCents: undefined }))
-  }
-
   function validate() {
+    setServerOdometerError(null)
+    setServerAmountError(null)
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
     if (check !== 'ok') {
-      toast.error(t(`loaner.toast.cost.${check}`))
+      // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
+      if (check !== 'amountInvalid' || costForm?.amount.trim() === '') toast.error(t(`loaner.toast.cost.${check}`))
       return false
     }
     return true
   }
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, costForm, setCostForm, limitIssues, setLimitIssues, diff, validate }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damageDrafts, setDamageDrafts, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate }
 }

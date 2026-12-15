@@ -17,29 +17,32 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
   const canUpdate = can(useAccess(), 'loaner.vehicle.update')
   const current = vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents)
   const [value, setValue] = useState(current)
-  const [limitCode, setLimitCode] = useState<string | undefined>()
+  const [error, setError] = useState<string | undefined>()
 
-  useEffect(() => setValue(current), [current, vehicle.id])
+  useEffect(() => {
+    setValue(current)
+    setError(undefined)
+  }, [current, vehicle.id])
 
   async function save(event: FormEvent) {
     event.preventDefault()
     const trimmed = value.trim()
     const cents = trimmed ? parseEuroToCents(trimmed) : null
     if (trimmed && cents == null) {
-      toast.error(t('loaner.toast.rateInvalid'))
+      setError(t('loaner.toast.rateInvalid'))
       return
     }
-    setLimitCode(undefined)
+    setError(undefined)
     try {
       await update.mutateAsync({ id: vehicle.id, data: { dailyRateCents: cents } })
       toast.success(t('loaner.toast.rateSaved'))
-    } catch (error) {
-      const code = loanerLimitIssues(error).dailyRateCents
+    } catch (failure) {
+      const code = loanerLimitIssues(failure).dailyRateCents
       if (code) {
-        setLimitCode(code)
+        setError(loanerLimitMessage(code))
         return
       }
-      toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+      toast.error(getErrorMessage(failure, t('loaner.toast.saveFailed')))
     }
   }
 
@@ -55,16 +58,16 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
           className='h-11 w-32'
           value={value}
           placeholder={t('loaner.cost.noRate')}
-          aria-invalid={Boolean(limitCode)}
-          aria-describedby={limitCode ? 'loaner-daily-rate-error' : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'loaner-daily-rate-error' : undefined}
           onChange={(event) => {
             setValue(event.target.value)
-            setLimitCode(undefined)
+            setError(undefined)
           }}
         />
-        {limitCode ? (
+        {error ? (
           <p id='loaner-daily-rate-error' role='alert' className='max-w-48 text-sm text-destructive'>
-            {loanerLimitMessage(limitCode)}
+            {error}
           </p>
         ) : null}
       </div>

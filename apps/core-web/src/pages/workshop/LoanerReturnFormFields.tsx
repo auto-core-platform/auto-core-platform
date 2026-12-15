@@ -24,7 +24,7 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
         label={t('loaner.odometer')}
         value={form.odometer}
         error={form.errors.odometer}
-        limitCode={form.limitIssues.odometerIn}
+        errorText={form.serverOdometerError ?? undefined}
         min={booking?.odometerOut ?? undefined}
         onChange={form.setOdometer}
       />
@@ -34,7 +34,7 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
           preview={preview}
           fuelIn={form.fuel}
           form={form.costForm}
-          limitCode={form.limitIssues.feeCents}
+          amountError={form.serverAmountError ?? undefined}
           onChange={form.setCostForm}
         />
       ) : null}
