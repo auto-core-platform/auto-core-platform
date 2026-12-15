@@ -73,4 +73,16 @@ describe('API validation field issues (e2e)', () => {
       expect.arrayContaining([{ field: 'sale_price', code: 'invalid_number' }]),
     );
   });
+
+  it('WHEN a list query is invalid THEN the custom-field list pipe answers with field_issues too', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/customers?pageSize=abc&nope=1')
+      .set('Authorization', `Bearer ${tenant.authToken}`)
+      .expect(400);
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+    expect(response.body.message).toBe('Validation failed');
+    expect(
+      (response.body.field_issues as { field: string }[]).map((i) => i.field),
+    ).toEqual(expect.arrayContaining(['nope']));
+  });
 });

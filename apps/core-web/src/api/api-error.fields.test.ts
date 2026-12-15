@@ -15,4 +15,20 @@ describe('getBadRequestFields', () => {
     expect(getBadRequestFields(new Error('offline'))).toEqual([])
     expect(getBadRequestFields(undefined)).toEqual([])
   })
+
+  it('AUT-2477: reads the fields from field_issues of VALIDATION_FAILED, once each', () => {
+    const error = {
+      status: 400,
+      data: {
+        code: 'VALIDATION_FAILED',
+        message: 'Validation failed',
+        field_issues: [
+          { field: 'wheels.0.treadDepth', code: 'too_small' },
+          { field: 'name', code: 'required' },
+          { field: 'name', code: 'blank' },
+        ],
+      },
+    }
+    expect(getBadRequestFields(error)).toEqual(['wheels.0.treadDepth', 'name'])
+  })
 })

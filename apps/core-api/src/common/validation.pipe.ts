@@ -175,18 +175,23 @@ function fieldIssuesOf(errors: ValidationError[]): CodedIssues {
   };
 }
 
+/** Turns class-validator errors into the coded 400 with `field_issues` (shared by every ValidationPipe). */
+export function validationExceptionFactory(
+  errors: ValidationError[],
+): BadRequestException {
+  const result = fieldIssuesOf(errors);
+  return new BadRequestException({
+    code: result.summary,
+    message: 'Validation failed',
+    field_issues: result.issues,
+    ...(result.line ? { line: result.line } : {}),
+  });
+}
+
 export function createGlobalValidationPipe(): ValidationPipe {
   return new ValidationPipe({
     ...PIPE_OPTIONS,
-    exceptionFactory: (errors) => {
-      const result = fieldIssuesOf(errors);
-      return new BadRequestException({
-        code: result.summary,
-        message: 'Validation failed',
-        field_issues: result.issues,
-        ...(result.line ? { line: result.line } : {}),
-      });
-    },
+    exceptionFactory: validationExceptionFactory,
   });
 }
 
