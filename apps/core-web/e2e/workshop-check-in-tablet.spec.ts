@@ -193,7 +193,7 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-condition')).toBeVisible()
 
-    const captureButton = page.getByRole('button', { name: deWorkshop.checkIn.media.capture })
+    const captureButton = page.getByRole('button', { name: deWorkshop.checkIn.media.capture, exact: true })
     await expect(captureButton).toHaveCSS('min-height', '44px')
     // AUT-2437: step 2 has no help sentence, only the actionable controls.
     const conditionStep = page.getByTestId('check-in-step-condition')

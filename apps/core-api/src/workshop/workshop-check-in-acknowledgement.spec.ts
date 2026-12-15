@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   CHECK_IN_ACKNOWLEDGEMENT_TEXT_DE,
   CHECK_IN_ACKNOWLEDGEMENT_TEXT_EN,
-} from './workshop-check-in-acknowledgement';
+} from './workshop-check-in-acknowledgement.js';
 
 function localeLabel(lng: 'de' | 'en'): string {
   const file = join(process.cwd(), '../../locales', lng, 'workshop.json');

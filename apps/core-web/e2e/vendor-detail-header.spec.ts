@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockVendor } from './utils/mock-factories'
+import { createMockBrand, createMockListResponse, createMockVendor } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { collectFlowErrors } from './helpers/flow-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -68,7 +68,7 @@ test.describe('Vendor detail header (AUT-1846)', () => {
       const errors = collectFlowErrors(page)
       await mockVendor(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
-        route.fulfill(json({ data: [{ id: 1, name: 'Bosch' }], meta: { page: 1, pageSize: 100, totalCount: 1, pageCount: 1, hasMore: false } })),
+        route.fulfill(json(createMockListResponse([createMockBrand({ id: 1, name: 'Bosch' })]))),
       )
       await page.goto(`/vendors/${VENDOR_ID}`)
       await page.getByRole('tab', { name: 'Marken' }).click()
