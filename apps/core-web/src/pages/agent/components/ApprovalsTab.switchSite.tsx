@@ -1,8 +1,10 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeftRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useAccess } from '@/access/use-access'
 import { useMySites, useSetActiveSite } from '@/api/sites'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createAgentProposalSwitchSiteAction } from '@/features/actions/agent-proposal-actions'
 import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
 
 /** One-click switch of the active site for a proposal of another, authorized site (AUT-2324). Stays on the page. */
@@ -16,25 +18,30 @@ export function SwitchSiteButton({
   proposalId: string
 }) {
   const { t } = useTranslation('agent')
+  const access = useAccess()
   const { data: sites } = useMySites()
   const switchSite = useSetActiveSite()
+  const mutate = switchSite.mutate
+  const action = useMemo(() => createAgentProposalSwitchSiteAction(t, siteName ?? null), [t, siteName])
+  const runContext = useMemo(
+    () => ({
+      switchSite: (id: string) =>
+        mutate(id, { onError: (error: unknown) => toast.error(shellSwitchSiteFailedMessage(error)) }),
+    }),
+    [mutate],
+  )
   if (!siteId || !sites?.some((site) => site.id === siteId)) return null
   return (
-    <Button
-      type="button"
+    <RegistryActionButton
+      action={action}
+      record={{ id: proposalId, siteId, siteName: siteName ?? null }}
+      runContext={runContext}
+      access={access}
       variant="outline"
       size="sm"
-      disabled={switchSite.isPending}
-      onClick={() =>
-        switchSite.mutate(siteId, {
-          onError: (error: unknown) => toast.error(shellSwitchSiteFailedMessage(error)),
-        })
-      }
+      loading={switchSite.isPending}
       className="pointer-coarse:min-h-11"
       data-testid={`switch-site-btn-${proposalId}`}
-    >
-      <ArrowLeftRight className="mr-1.5 h-4 w-4" aria-hidden="true" />
-      {t('approvals.switchSite', { site: siteName ?? '' })}
-    </Button>
+    />
   )
 }
