@@ -138,6 +138,19 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
     },
   );
 
+  it('rejects DELETE (soft deactivation) of a CLOCKED_IN employee with 409 EMPLOYEE_CLOCKED_IN', async () => {
+    const id = await newEmployee('Deact delete clocked in');
+    await punch(id, 'CLOCK_IN').expect(201);
+
+    const res = await request(app.getHttpServer())
+      .delete(`/api/employees/${id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(409);
+
+    expect(res.body.code).toBe('EMPLOYEE_CLOCKED_IN');
+    expect(await isActive(id)).toBe(true);
+  });
+
   it('deactivates a clocked-out employee (200)', async () => {
     const id = await newEmployee('Deact clocked out');
     await punch(id, 'CLOCK_IN').expect(201);
@@ -193,5 +206,42 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
       .get(`/api/hr/attendance/${techEmployeeId}/clock`)
       .set('Authorization', `Bearer ${techToken}`)
       .expect(403);
+  });
+
+  it('legacy: an admin can add a shift and correct an event of an inactive employee', async () => {
+    const id = await newEmployee('Deact correction');
+    await runWithTenantContext(tenantId, () =>
+      basePrisma.employee.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: { is_active: false },
+      }),
+    );
+    const at = (hour: number) => {
+      const d = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+      d.setUTCHours(hour, 0, 0, 0);
+      return d.toISOString();
+    };
+
+    const shift = await request(app.getHttpServer())
+      .post('/api/hr/attendance/shift')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        employeeId: id,
+        clockInAt: at(7),
+        clockOutAt: at(15),
+        note: 'Schicht nachgetragen',
+      })
+      .expect(201);
+    const clockOutId = shift.body.event.id as string;
+
+    const corrected = await request(app.getHttpServer())
+      .post(`/api/hr/attendance/${clockOutId}/correct`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ occurredAt: at(14), reason: 'Gegangen um 14 Uhr' })
+      .expect(200);
+
+    expect(corrected.body.event.source).toBe('CORRECTION');
+    expect(corrected.body.event.correctsEventId).toBe(clockOutId);
+    expect(corrected.body.state).toBe('CLOCKED_OUT');
   });
 });

@@ -1090,7 +1090,6 @@ describe('EmployeeService', () => {
   it('soft-disables active employees even when linked work records exist', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);
-    mockPrisma.laborEntry.count.mockResolvedValue(1);
     mockPrisma.workshopTask.count.mockResolvedValue(1);
     mockPrisma.workshopMedia.count.mockResolvedValue(1);
     mockPrisma.workshopVoiceNoteDraft.count.mockResolvedValue(1);

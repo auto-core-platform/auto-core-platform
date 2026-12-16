@@ -752,7 +752,18 @@ describe('HrAttendanceService', () => {
             where: { id: 'emp-2', tenant_id: 'tenant-1' },
           }),
         );
-        expect(prisma.attendanceEvent.create).toHaveBeenCalled();
+        expect(prisma.attendanceEvent.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              tenant_id: 'tenant-1',
+              employee_id: 'emp-2',
+              type: AttendanceEventType.CLOCK_OUT,
+              source: AttendanceEventSource.MANAGER,
+              occurred_at: new Date('2026-08-22T17:00:00Z'),
+              note: 'Altbestand schließen',
+            }),
+          }),
+        );
       });
 
       it('refuses CLOCK_IN for an inactive employee', async () => {
