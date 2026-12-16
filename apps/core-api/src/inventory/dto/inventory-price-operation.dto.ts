@@ -27,7 +27,7 @@ export class InventoryPriceOperationDto {
     type: String,
     nullable: true,
     description:
-      'Human-readable part number (manual or supplier SKU, or first OEM number for workshop catalog parts); list responses only, null elsewhere',
+      'Human-readable part number (the SKU, or the first OEM number when the SKU is a generated workshop catalog key); list responses only, null elsewhere',
   })
   partNumber!: string | null;
 

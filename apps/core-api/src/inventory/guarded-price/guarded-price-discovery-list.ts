@@ -1,4 +1,5 @@
 import type { InventoryPriceOperation, Prisma } from '@prisma/client';
+import { isCatalogHitSku } from '../../workshop/catalog-hit-sku.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { GUARDED_PRICE_DISCOVERY_PAGE_SIZE } from './guarded-price.constants.js';
 import type { PriceOperationDiscoveryCursor } from './guarded-price-discovery-cursor.js';
@@ -68,6 +69,7 @@ export async function fetchGuardedPriceDiscoveryPage(
         select: {
           id: true,
           name: true,
+          source_system: true,
           external_article_id: true,
           sku: true,
           oem_numbers: true,
@@ -76,7 +78,9 @@ export async function fetchGuardedPriceDiscoveryPage(
       })
     : [];
   const parts = new Map(
-    liveItems.map((item) => [item.id, toOperationPart(item)] as const),
+    liveItems.map(
+      (item) => [item.id, toOperationPart(tenantId, item)] as const,
+    ),
   );
   return {
     page: window.filter((row) => parts.has(row.item_id)),
@@ -87,16 +91,20 @@ export async function fetchGuardedPriceDiscoveryPage(
 }
 
 /**
- * Workshop catalog hits (the only items with an external article id) carry a generated technical SKU key:
- * show the first OEM number instead. Manual and supplier-imported SKUs are the readable part number.
+ * Only the SKU generated for a workshop catalog hit is a technical key (verified by its hash, never
+ * parsed): show the first OEM number instead. Manual, supplier and DMS-import SKUs are readable part numbers.
  */
-export function toOperationPart(item: {
-  name: string;
-  sku: string;
-  external_article_id: string | null;
-  oem_numbers: Prisma.JsonValue | null;
-  brand: { name: string } | null;
-}): GuardedPriceOperationPart {
+export function toOperationPart(
+  tenantId: string,
+  item: {
+    name: string;
+    sku: string;
+    source_system: string | null;
+    external_article_id: string | null;
+    oem_numbers: Prisma.JsonValue | null;
+    brand: { name: string } | null;
+  },
+): GuardedPriceOperationPart {
   const oem = Array.isArray(item.oem_numbers)
     ? item.oem_numbers.find(
         (value): value is string => typeof value === 'string' && value !== '',
@@ -105,6 +113,6 @@ export function toOperationPart(item: {
   return {
     partName: item.name,
     brand: item.brand?.name ?? null,
-    partNumber: item.external_article_id === null ? item.sku : (oem ?? null),
+    partNumber: isCatalogHitSku(tenantId, item) ? (oem ?? null) : item.sku,
   };
 }

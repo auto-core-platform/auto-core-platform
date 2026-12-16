@@ -10034,7 +10034,7 @@ export interface components {
             /** @description Catalog item name; list responses only, null elsewhere */
             partName: string | null;
             brand: string | null;
-            /** @description Human-readable part number (manual or supplier SKU, or first OEM number for workshop catalog parts); list responses only, null elsewhere */
+            /** @description Human-readable part number (the SKU, or the first OEM number when the SKU is a generated workshop catalog key); list responses only, null elsewhere */
             partNumber: string | null;
             /** @enum {string} */
             state: "ACCEPTED" | "APPLIED" | "CONFLICT" | "FENCED";
