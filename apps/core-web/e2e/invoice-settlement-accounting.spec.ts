@@ -207,6 +207,24 @@ test.describe('Settled payment details (AUT-2381)', () => {
   }
 })
 
+test.describe('Receipt date prefilled with today (AUT-2382)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN the external Kasse form opens at ${width}px THEN the receipt date shows today in TT.MM.JJJJ`, async ({ page }, testInfo) => {
+      const { errors } = await openInvoice(
+        page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'REQUIRED_EXTERNAL_KASSE', null,
+        { status: 'ISSUED', outstanding: '120.00' },
+      )
+      const today = new Date()
+      const pad = (n: number) => String(n).padStart(2, '0')
+      const expected = `${pad(today.getDate())}.${pad(today.getMonth() + 1)}.${today.getFullYear()}`
+      await expect(page.getByLabel('Belegdatum')).toHaveValue(expected)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'console errors and failed API responses').toEqual([])
+      await testInfo.attach(`aut-2382-receipt-date-today-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
+
 const WIDTHS = [1280, 375]
 const NOT_RECORDABLE = 'Zahlung hier nicht erfassbar (Fiskalisierung aus)'
 const BANK_LINK = 'Über Bankabgleich verbuchen'
