@@ -10931,7 +10931,7 @@ export interface components {
              */
             paidAt?: string;
             /**
-             * @description Money paid. Defaults to the open amount.
+             * @description Money paid. Required (greater than 0) for a bill with a total above 0.
              * @example 100
              */
             amount?: number;

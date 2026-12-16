@@ -98,19 +98,17 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
                             {t('actions.cancel')}
                         </Button>
-                        <div className="flex flex-col items-end gap-1">
-                            <Button
-                                type="submit"
-                                className="max-sm:min-h-11"
-                                disabled={payMutation.isPending || blocker !== null}
-                                aria-busy={payMutation.isPending}
-                                aria-describedby={disabledReasonDescribedBy('payment-save-reason', blockerReason)}
-                            >
-                                {t('purchaseBills.payment.save')}
-                            </Button>
-                            <DisabledReason id="payment-save-reason" reason={blockerReason} />
-                        </div>
+                        <Button
+                            type="submit"
+                            className="max-sm:min-h-11"
+                            disabled={payMutation.isPending || blocker !== null}
+                            aria-busy={payMutation.isPending}
+                            aria-describedby={disabledReasonDescribedBy('payment-save-reason', blockerReason)}
+                        >
+                            {t('purchaseBills.payment.save')}
+                        </Button>
                     </DialogFooter>
+                    <DisabledReason id="payment-save-reason" reason={blockerReason} className="text-right" />
                 </form>
             </DialogContent>
         </Dialog>

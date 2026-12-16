@@ -214,8 +214,18 @@ describe('PurchaseInvoicePaymentService', () => {
       });
     });
 
-    it('defaults to the full open amount and today, and marks the bill PAID', async () => {
-      await service.record('t-1', 'u-1', 'inv-1', {}, false, NOW);
+    it('rejects pay {} without an amount on a positive bill', async () => {
+      await expect(
+        service.record('t-1', 'u-1', 'inv-1', {}, false, NOW),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' },
+      });
+      expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
+      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('defaults to today and marks the bill PAID when the full amount is sent', async () => {
+      await service.record('t-1', 'u-1', 'inv-1', { amount: 100 }, false, NOW);
 
       const data = prisma.purchaseInvoicePayment.create.mock.calls[0][0].data;
       expect(data.tenant_id).toBe('t-1');
