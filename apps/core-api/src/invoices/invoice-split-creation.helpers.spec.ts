@@ -73,6 +73,7 @@ function setup(opts: {
     workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
     $queryRaw: jest.fn().mockResolvedValue([]),
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(opts.order) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     financeSettings: {
       findFirst: jest
         .fn()

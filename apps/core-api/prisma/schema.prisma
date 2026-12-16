@@ -1275,6 +1275,7 @@ model RevenueGroup {
 
   catalog_items CatalogItem[]
   marginRules   MarginRule[]
+  invoice_items InvoiceItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1312,6 +1313,11 @@ model FinanceSettings {
   inventory_count_four_eyes      Boolean   @default(false)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
+  /// AUT-2595: default revenue group per fixed source (RevenueGroup.id of the tenant; checked on save).
+  default_revenue_group_labor_id          Int?
+  default_revenue_group_fee_id            Int?
+  default_revenue_group_vehicle_margin_id Int?
+  default_revenue_group_manual_id         Int?
 
   updatedAt DateTime @updatedAt
 
@@ -4599,6 +4605,9 @@ model InvoiceItem {
   line_discount_value Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
+  /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
+  revenue_group_id    Int?
+  revenue_group       RevenueGroup? @relation(fields: [revenue_group_id], references: [id], onDelete: SetNull)
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
@@ -4613,6 +4622,7 @@ model InvoiceItem {
   @@index([tenant_id])
   @@index([catalog_item_id])
   @@index([workshop_task_line_item_id])
+  @@index([tenant_id, revenue_group_id])
   @@map("invoice_items")
 }
 

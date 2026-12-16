@@ -783,6 +783,10 @@
       "public": true,
       "params": []
     },
+    "DEFAULT_REVENUE_GROUP_INVALID": {
+      "public": true,
+      "params": []
+    },
     "DEMO_ACTION_FORBIDDEN": {
       "public": true,
       "params": []

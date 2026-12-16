@@ -15,7 +15,10 @@ describe('vehicle-trade-in', () => {
   describe('assertTradeInIsNotSoldVehicle', () => {
     it('accepts a trade-in VIN that differs from the sold vehicle', () => {
       expect(() =>
-        assertTradeInIsNotSoldVehicle('TRADEIN00000000001', 'SALE0000000000001'),
+        assertTradeInIsNotSoldVehicle(
+          'TRADEIN00000000001',
+          'SALE0000000000001',
+        ),
       ).not.toThrow();
     });
 
@@ -97,7 +100,7 @@ describe('vehicle-trade-in', () => {
       vehicleDescription: '2018 Volkswagen Golf VIN WVWSALE0000000001',
       salePrice: d('20000.00'),
       taxRate: d('20'),
-      revenueGroupName: 'Vehicle used (margin)',
+      revenueGroup: { id: 7, name: 'Fahrzeug Differenz' },
     };
 
     it('emits only the vehicle line without a trade-in', () => {
@@ -139,7 +142,8 @@ describe('vehicle-trade-in', () => {
       });
 
       for (const line of lines) {
-        expect(line.revenue_group_name).toBe('Vehicle used (margin)');
+        expect(line.revenue_group_name).toBe('Fahrzeug Differenz');
+        expect(line.revenue_group_id).toBe(7);
         expect(line.tax_rate.toFixed(2)).toBe('20.00');
       }
     });

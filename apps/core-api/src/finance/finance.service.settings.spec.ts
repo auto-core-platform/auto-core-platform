@@ -412,3 +412,24 @@ describe('migration guard', () => {
     ]);
   });
 });
+
+describe('FinanceService default revenue groups (AUT-2595)', () => {
+  it('rejects a default group that is not an active group of the tenant', async () => {
+    const { service, prisma } = build();
+    Object.assign(prisma, {
+      revenueGroup: { count: jest.fn().mockResolvedValue(0) },
+    });
+    await expect(
+      service.updateSettings({ default_revenue_group_labor_id: 999 }),
+    ).rejects.toMatchObject({
+      response: { code: 'DEFAULT_REVENUE_GROUP_INVALID' },
+    });
+  });
+
+  it('lets an admin clear a default group without any lookup', async () => {
+    const { service } = build({ role: 'ADMIN' });
+    await expect(
+      service.updateSettings({ default_revenue_group_labor_id: null }),
+    ).resolves.toBeDefined();
+  });
+});

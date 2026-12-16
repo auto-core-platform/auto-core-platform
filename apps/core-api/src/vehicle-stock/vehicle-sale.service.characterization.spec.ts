@@ -71,7 +71,10 @@ describe('VehicleSaleService characterization', () => {
       upsert: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
     },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   });

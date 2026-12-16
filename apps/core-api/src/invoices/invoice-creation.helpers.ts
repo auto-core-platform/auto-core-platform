@@ -11,6 +11,7 @@ import {
   Prisma,
   WorkshopPartLineExecutionStatus,
   WorkshopOrderStatus,
+  WorkshopLineItemType,
 } from '@prisma/client';
 import {
   isTaskBlockedByParts,
@@ -20,7 +21,10 @@ import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
-import { defaultRevenueGroupNameForWorkshopLineType } from '../workshop/workshop-line-item-type.helpers.js';
+import {
+  revenueGroupColumns,
+  type DefaultRevenueGroups,
+} from '../finance/default-revenue-groups.helpers.js';
 import { computeStandardInvoiceTotals } from './invoice-snapshot-v2.js';
 import {
   withShopSupplies,
@@ -145,10 +149,32 @@ export function buildInvoiceDueDate(
   return dueDate;
 }
 
+/** Labor and ancillary-service lines take the default group configured in the finance settings (AUT-2595). */
+function defaultGroupForLine(
+  item: { type?: string | null },
+  defaults: DefaultRevenueGroups | undefined,
+) {
+  if (item.type === WorkshopLineItemType.LABOR) return defaults?.labor;
+  if (item.type === WorkshopLineItemType.FEE) return defaults?.fee;
+  return undefined;
+}
+
+/** A line that only carries a group name (e.g. shop supplies) gets the id of the group with that name. */
+function namedGroupColumns(
+  name: string | null,
+  defaults: DefaultRevenueGroups | undefined,
+) {
+  const group = name ? defaults?.named?.get(name) : undefined;
+  return group
+    ? revenueGroupColumns(group)
+    : { revenue_group_id: null, revenue_group_name: name };
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
   tenantId?: string,
+  defaults?: DefaultRevenueGroups,
 ): Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price ?? item.unitPrice ?? 0);
@@ -170,11 +196,7 @@ export function buildDraftInvoiceLineItem(
     );
   }
 
-  let revenueGroupName =
-    item.revenue_group_name ?? item.revenueGroupName ?? null;
-  if (!revenueGroupName) {
-    revenueGroupName = defaultRevenueGroupNameForWorkshopLineType(item.type);
-  }
+  const group = defaultGroupForLine(item, defaults);
 
   return {
     tenant_id: tenantId ?? item.tenant_id ?? '',
@@ -191,7 +213,12 @@ export function buildDraftInvoiceLineItem(
     line_discount_type: discountType,
     line_discount_value: discountValue,
     line_total: net,
-    revenue_group_name: revenueGroupName,
+    ...(group
+      ? revenueGroupColumns(group)
+      : namedGroupColumns(
+          item.revenue_group_name ?? item.revenueGroupName ?? null,
+          defaults,
+        )),
     is_shop_supplies: item.is_shop_supplies === true,
   };
 }
@@ -485,6 +512,7 @@ export function buildDraftInvoiceLinesFromOrder(
   },
   tenantId: string,
   shopSupplies: ShopSuppliesSettings | null = null,
+  defaults?: DefaultRevenueGroups,
 ): DraftInvoiceLinesResult {
   const taskLines = sortTasksForInvoice(order.tasks ?? []).flatMap(
     sortedBillableLinesOfTask,
@@ -501,7 +529,7 @@ export function buildDraftInvoiceLinesFromOrder(
   ) as DraftInvoiceLineItemInput[];
 
   const itemsData = lineItems.map((line, index) =>
-    buildDraftInvoiceLineItem(line, index, tenantId),
+    buildDraftInvoiceLineItem(line, index, tenantId, defaults),
   );
   const totals = calculateInvoiceTotals(lineItems);
   assertDiscountPair('Global', null, null);

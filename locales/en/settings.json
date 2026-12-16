@@ -190,6 +190,21 @@
       "toggle": "Four-eyes principle",
       "toggleHint": "Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.",
       "ownerOnly": "Owner only"
+    },
+    "defaultRevenueGroups": {
+      "title": "Default revenue groups",
+      "hint": "Lines without a catalog revenue group get the group of their source. Without a choice they show as \"No revenue group\" in the revenue report.",
+      "none": "No group",
+      "option": "{{name}} ({{rate}}%)",
+      "loadFailed": "Could not load revenue groups",
+      "saved": "Default group saved",
+      "saveFailed": "Could not save default group",
+      "sources": {
+        "labor": "Labor",
+        "fee": "Ancillary service",
+        "vehicleMargin": "Vehicle sale (margin)",
+        "manual": "Manual lines"
+      }
     }
   },
   "revenueGroups": {

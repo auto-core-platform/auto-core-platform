@@ -259,6 +259,7 @@ export const CANONICAL_EN_MESSAGES = {
   REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
   REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
   REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
+  DEFAULT_REVENUE_GROUP_INVALID: 'The default group must be an active revenue group.',
   LOCATION_VALIDATION_FAILED: 'Some fields are invalid.',
   LOCATION_FIELD_BLANK: 'The field must not be blank.',
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',

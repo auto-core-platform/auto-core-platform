@@ -188,6 +188,7 @@
     "DASHBOARD_WIDGET_INVALID": "Ungültiges Dashboard-Widget.",
     "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
+    "DEFAULT_REVENUE_GROUP_INVALID": "Die Standardgruppe muss eine aktive Erlösgruppe sein.",
     "DEMO_ACTION_FORBIDDEN": "Diese Aktion ist im Demo-Zugang nicht verfügbar.",
     "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
     "DRY_RUN_FLAG_INVALID": "Ungültiger Probelauf-Parameter.",

@@ -179,6 +179,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REVENUE_GROUP_FIELD_BLANK',
   'REVENUE_GROUP_FIELD_TOO_LONG',
   'REVENUE_GROUP_NAME_TAKEN',
+  // AUT-2595: a default revenue group must be an active group of the tenant.
+  'DEFAULT_REVENUE_GROUP_INVALID',
   // AUT-2162: blank or over-long storage location name / code (field_issues of LOCATION_VALIDATION_FAILED).
   'LOCATION_VALIDATION_FAILED',
   'LOCATION_FIELD_BLANK',
