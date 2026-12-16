@@ -10,11 +10,13 @@ import {
 } from '@prisma/client';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
-  createMemberBearer,
+  runWithTenantContext,
+  seedTestTenantMember,
   createTestTenant,
   resolveTestMainSiteId,
   seedTestEmployee,
@@ -789,12 +791,24 @@ describe('Workshop capacity week (e2e)', () => {
           type: 'PRIVATE',
         },
       });
+      // A vehicle without an active order, so the hold conflict is the only possible 409.
+      const freeVehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Polo',
+          year: 2022,
+          plate: `W-H${Date.now() % 100000}`,
+          vin: `VIN-CAP-HOLD-${Date.now()}`,
+        },
+      });
       const create = await request(app.getHttpServer())
         .post('/api/workshop/orders')
         .set('Authorization', bearer)
         .send({
           customerId: customer.id,
-          vehicleId,
+          vehicleId: freeVehicle.id,
           status: 'SCHEDULED',
           bayId: bayTwoId,
           scheduledStartAt: day.at(9),
@@ -812,6 +826,46 @@ describe('Workshop capacity week (e2e)', () => {
       );
     });
 
+    async function createDemoBearer(): Promise<string> {
+      const systemPrisma = app.get(SystemPrismaService);
+      const firebaseUid = `cap-demo-${tenantId}`;
+      const email = `cap-demo-${tenantId}@test.com`;
+      return runWithTenantContext(tenantId, async () => {
+        const user = await systemPrisma.user.create({
+          data: { firebaseUid, email },
+        });
+        await seedTestTenantMember(prisma, {
+          tenantId,
+          userId: user.id,
+          role: 'DEMO',
+        });
+        const accessRequest = await systemPrisma.landingDemoAccessRequest.create(
+          {
+            data: {
+              email,
+              name: 'Capacity Demo Viewer',
+              betrieb: 'E2E',
+              consent_recorded_at: new Date(),
+            },
+            select: { id: true },
+          },
+        );
+        await systemPrisma.landingDemoSignInGrant.create({
+          data: {
+            access_request_id: accessRequest.id,
+            user_id: user.id,
+            expires_at: new Date(Date.now() + 60 * 60 * 1000),
+          },
+        });
+        return `Bearer ${createTestAuthToken(app.get(AuthService), {
+          ...tenantResult,
+          firebaseUid,
+          email,
+          role: 'DEMO',
+        })}`;
+      });
+    }
+
     it('counts the hold for every role but shows the requester name only with online_booking.request.read', async () => {
       const day = futureHoldDay();
       await createHold({
@@ -820,12 +874,7 @@ describe('Workshop capacity week (e2e)', () => {
         end: day.at(14),
         expiresInMs: 60 * 60_000,
       });
-      const demoBearer = await createMemberBearer(
-        basePrisma,
-        app.get(AuthService),
-        tenantResult,
-        'DEMO',
-      );
+      const demoBearer = await createDemoBearer();
 
       const holdOf = (week: Awaited<ReturnType<typeof getWeekAs>>) =>
         week.bays
