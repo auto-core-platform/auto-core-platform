@@ -45,15 +45,22 @@ export type FractionalStockReport = {
   byTenant: Record<string, { stockRows: number; parts: number }>;
 };
 
+function isFractionalWholeUnitRow(row: StockRow): boolean {
+  return (
+    isWholeNumberUnit(row.catalog_item.unit) &&
+    !new Prisma.Decimal(row.quantity_on_hand).isInteger()
+  );
+}
+
 export async function reportFractionalWholeUnitStock(
   store: FractionalStockStore,
 ): Promise<FractionalStockReport> {
-  const partsByTenant = new Map<string, Set<string>>();
-  const rowsByTenant = new Map<string, number>();
+  const tenants = new Map<string, { stockRows: number; parts: Set<string> }>();
   let cursor: string | undefined;
+  let batch: StockRow[];
 
-  for (;;) {
-    const rows = await store.inventoryStock.findMany({
+  do {
+    batch = await store.inventoryStock.findMany({
       ...(cursor ? { where: { id: { gt: cursor } } } : {}),
       orderBy: { id: 'asc' },
       take: BATCH_SIZE,
@@ -65,36 +72,29 @@ export async function reportFractionalWholeUnitStock(
         catalog_item: { select: { unit: true } },
       },
     });
-    for (const row of rows) {
-      if (
-        !isWholeNumberUnit(row.catalog_item.unit) ||
-        new Prisma.Decimal(row.quantity_on_hand).isInteger()
-      ) {
-        continue;
-      }
-      rowsByTenant.set(
-        row.tenant_id,
-        (rowsByTenant.get(row.tenant_id) ?? 0) + 1,
-      );
-      const parts = partsByTenant.get(row.tenant_id) ?? new Set<string>();
-      parts.add(row.catalog_item_id);
-      partsByTenant.set(row.tenant_id, parts);
+    for (const row of batch.filter(isFractionalWholeUnitRow)) {
+      const entry = tenants.get(row.tenant_id) ?? {
+        stockRows: 0,
+        parts: new Set<string>(),
+      };
+      entry.stockRows += 1;
+      entry.parts.add(row.catalog_item_id);
+      tenants.set(row.tenant_id, entry);
     }
-    const lastId = rows[rows.length - 1]?.id;
-    if (rows.length < BATCH_SIZE || !lastId || lastId === cursor) break;
-    cursor = lastId;
-  }
+    cursor = batch.at(-1)?.id;
+  } while (batch.length === BATCH_SIZE);
 
   const byTenant: FractionalStockReport['byTenant'] = {};
-  for (const [tenantId, count] of rowsByTenant) {
+  for (const [tenantId, entry] of tenants) {
     byTenant[tenantId] = {
-      stockRows: count,
-      parts: partsByTenant.get(tenantId)?.size ?? 0,
+      stockRows: entry.stockRows,
+      parts: entry.parts.size,
     };
   }
+  const totals = Object.values(byTenant);
   return {
-    stockRows: [...rowsByTenant.values()].reduce((sum, n) => sum + n, 0),
-    parts: Object.values(byTenant).reduce((sum, t) => sum + t.parts, 0),
+    stockRows: totals.reduce((sum, t) => sum + t.stockRows, 0),
+    parts: totals.reduce((sum, t) => sum + t.parts, 0),
     byTenant,
   };
 }
