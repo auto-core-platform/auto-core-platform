@@ -1049,23 +1049,25 @@ describe('Mechanic Execution Engine (e2e)', () => {
     // A confirmed customer address and a ready seller: before AUT-2624 this completion queued the email.
     await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
     const { task, line } = await seedStagedPartLine(1);
-    const confirmed = await basePrisma.customer.create({
-      data: {
-        tenant_id: tenantId,
-        first_name: 'Max',
-        last_name: 'Muster',
-        email: `ready-mech-${Date.now()}@example.test`,
-        contact_email_ok: true,
-        address_street: 'Teststraße 1',
-        address_zip: '1010',
-        address_city: 'Wien',
-        address_country: 'AT',
-        type: 'PRIVATE',
-      },
-    });
-    await basePrisma.workshopOrder.updateMany({
-      where: { id: task.workshop_order_id, tenant_id: tenantId },
-      data: { customer_id: confirmed.id, purpose: 'CUSTOMER_REPAIR' },
+    await runWithTenantContext(tenantId, async () => {
+      const confirmed = await basePrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Max',
+          last_name: 'Muster',
+          email: `ready-mech-${Date.now()}@example.test`,
+          contact_email_ok: true,
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          type: 'PRIVATE',
+        },
+      });
+      await basePrisma.workshopOrder.updateMany({
+        where: { id: task.workshop_order_id, tenant_id: tenantId },
+        data: { customer_id: confirmed.id, purpose: 'CUSTOMER_REPAIR' },
+      });
     });
     await request(app.getHttpServer())
       .post(receivePath(task.id, line.id))
