@@ -142,7 +142,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
       res.body.data.map((r) => r.id);
     expect(ids(await list(''))).toContain(noise.id);
     expect(ids(await list('&onlyRealChanges=true'))).not.toContain(noise.id);
-    const stored = await prisma.auditLog.findUniqueOrThrow({
+    const stored = await prisma.auditLog.findFirstOrThrow({
       where: { id: noise.id },
     });
     expect(stored.after).toEqual({ invoice_prefix: 'RE-' });
