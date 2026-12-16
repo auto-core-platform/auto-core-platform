@@ -3231,6 +3231,7 @@
     "vehiclePick": "Fahrzeug wählen",
     "vehicleNeedsCustomer": "Zuerst Kunde wählen",
     "vehicleNone": "Keine Fahrzeuge",
+    "addVehicle": "Fahrzeug anlegen",
     "submit": "Auftrag mit KVA anlegen",
     "createsOrder": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
     "submitting": "Wird angelegt…",

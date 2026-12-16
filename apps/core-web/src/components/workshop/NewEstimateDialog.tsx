@@ -44,7 +44,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
           />
         </div>
         <NewEstimateVehicleSelect
-          hasCustomer={form.customerId !== ''}
+          customerId={form.customerId}
           vehicles={form.vehicles}
           value={form.vehicleId}
           onChange={form.pickVehicle}
