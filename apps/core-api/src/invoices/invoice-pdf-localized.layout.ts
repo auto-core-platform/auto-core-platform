@@ -1,4 +1,5 @@
 import { formatVehicleHeading } from '../vehicle/vehicle-incomplete.util.js';
+import { formatAddressCountry } from './format-address-country.js';
 import type { TFunction } from 'i18next';
 import { findCountryPack } from '../common/country-pack/country-pack.registry.js';
 import type { EscapeHtml, FormatDate } from './invoice-pdf.layout.js';
@@ -104,6 +105,11 @@ function localizedCustomerSection(
   ]
     .filter(Boolean)
     .join(' ');
+  const countryLine = formatAddressCountry(
+    snapshot.customer.address_country,
+    snapshot.seller?.country_iso,
+    locale,
+  );
   const vatLabel = t(
     findCountryPack(snapshot.seller?.country_iso)?.vatIdLabelKey ??
       'invoice.vatIdLabel',
@@ -115,7 +121,7 @@ function localizedCustomerSection(
       <div style="font-weight: 600;">${escapeHtml(customerName)}</div>
       ${snapshot.customer.address_street ? `<div>${escapeHtml(snapshot.customer.address_street)}</div>` : ''}
       ${cityLine ? `<div>${escapeHtml(cityLine)}</div>` : ''}
-      ${snapshot.customer.address_country ? `<div>${escapeHtml(snapshot.customer.address_country)}</div>` : ''}
+      ${countryLine ? `<div>${escapeHtml(countryLine)}</div>` : ''}
       ${snapshot.customer.vat_id ? `<div>${escapeHtml(vatLabel)}: ${escapeHtml(snapshot.customer.vat_id)}</div>` : ''}
       ${snapshot.ordering_customer ? `<div style="margin-top: 6px;">${escapeHtml(t('invoice.orderedByLabel'))}: ${escapeHtml(buildOrderingCustomerName(snapshot.ordering_customer))}</div>` : ''}
     </div>
