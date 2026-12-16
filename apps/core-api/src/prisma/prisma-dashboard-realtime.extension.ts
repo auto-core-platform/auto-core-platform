@@ -20,6 +20,7 @@ import {
   attachStatuses,
   BULK_EVENT_CAP,
   lookupRouting,
+  readContext,
   readEntityId,
   needsRoutingLookup,
   type PreReadResult,
@@ -425,7 +426,7 @@ function emitAfterQuery(
     { model, args, query }: QueryParams<unknown>,
   ) {
     // A query handler may run without an extension context; the client the extension was applied to reads then.
-    const ctx = Prisma.getExtensionContext(this) ?? client;
+    const ctx = readContext(Prisma.getExtensionContext(this), client, model);
     const pre = await preReadForWrite(ctx, model, operation, args as WriteArgs);
     const flushed = new Set<string>();
     const result = await flushedDuringWrite.run(

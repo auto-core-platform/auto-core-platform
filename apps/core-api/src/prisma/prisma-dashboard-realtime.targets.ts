@@ -136,6 +136,18 @@ function delegateOf(client: unknown, model: string): Delegate | undefined {
 }
 
 /**
+ * The context to read through: the handler's own `this` when it exposes the model, else the client the extension was
+ * applied to (`this` is not the client in every Prisma version; it may be the `$allModels` object).
+ */
+export function readContext(
+  own: unknown,
+  client: unknown,
+  model: string,
+): unknown {
+  return delegateOf(own, model) ? own : client;
+}
+
+/**
  * Reads belong to the transaction that performs the write: the extension client runs outside it, so it would miss rows
  * written earlier in the same transaction and take a second pooled connection (see prisma-audit.extension.ts).
  */
