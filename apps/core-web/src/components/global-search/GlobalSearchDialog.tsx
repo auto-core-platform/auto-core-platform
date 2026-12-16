@@ -108,7 +108,9 @@ function handlePaletteInputKeyDown(
   newTabRef: React.MutableRefObject<boolean>,
   popSubPage: () => boolean,
   openLabel: (text: string) => boolean,
+  onSelectionKey: (event: React.KeyboardEvent) => void,
 ) {
+  onSelectionKey(event)
   if (event.key === 'Enter') {
     // Keyboard-wedge scanners type the label text and press Enter.
     if (openLabel(rawSearch)) {
@@ -384,6 +386,12 @@ function SearchPaletteBody({
   )
 }
 
+function filterSelectionSection<T extends { items: PaletteContextAction[] }>(published: T | null, query: string) {
+  if (!published) return null
+  const items = filterPaletteContextActions(published.items, query)
+  return items.length > 0 ? { ...published, items } : null
+}
+
 function SearchPalette({
   open,
   onOpenChange,
@@ -403,7 +411,7 @@ function SearchPalette({
   const sites = useMySites().data ?? []
   const searchResults = useGlobalSearch(search, sessionMeta.searchScope)
   const recent = useRecentItems(sessionMeta.recentKey, open)
-  const { value: selectedValue, onValueChange: onSelectedValueChange, setListElement, onKeyDown: onSelectionKeyDown } = usePaletteSelection(search, searchGroupsSignature(searchResults.groups))
+  const { setListElement, ...selection } = usePaletteSelection(search, searchGroupsSignature(searchResults.groups))
 
   React.useEffect(() => {
     if (open && sessionMeta.roleInfo) {
@@ -422,8 +430,7 @@ function SearchPalette({
     onOpenChange,
   })
   const selectionPublished = useSelectionPaletteSection()
-  const selectionItems = selectionPublished ? filterPaletteContextActions(selectionPublished.items, query) : []
-  const selectionSection = selectionPublished && selectionItems.length > 0 ? { ...selectionPublished, items: selectionItems } : null
+  const selectionSection = filterSelectionSection(selectionPublished, query)
   const savedViewActions = useSavedViewActions()
   const sections = getPaletteSections(
     sessionMeta.roleInfo,
@@ -473,8 +480,7 @@ function SearchPalette({
       title={t('globalSearch.title')}
       description={t('globalSearch.description')}
       shouldFilter={false}
-      value={selectedValue}
-      onValueChange={onSelectedValueChange}
+      {...selection.commandProps}
     >
       <CommandInput
         aria-label={t('globalSearch.inputLabel')}
@@ -482,10 +488,9 @@ function SearchPalette({
         value={search}
         onValueChange={setSearch}
         onPaste={(event) => handlePalettePaste(event, openTyreLabel)}
-        onKeyDown={(event) => {
-          onSelectionKeyDown(event)
-          handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage, openTyreLabel)
-        }}
+        onKeyDown={(event) =>
+          handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage, openTyreLabel, selection.onKeyDown)
+        }
       />
       <CommandList
         ref={setListElement}

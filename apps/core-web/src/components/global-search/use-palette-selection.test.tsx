@@ -24,9 +24,9 @@ const orders: SearchGroup = { type: 'workshop_order', results: [hit('workshop_or
 
 function Harness({ groups, initial = 'QA24' }: { groups: SearchGroup[]; initial?: string }) {
   const [search, setSearch] = React.useState(initial)
-  const { value, onValueChange, setListElement, onKeyDown } = usePaletteSelection(search, searchGroupsSignature(groups))
+  const { commandProps, setListElement, onKeyDown } = usePaletteSelection(search, searchGroupsSignature(groups))
   return (
-    <Command shouldFilter={false} value={value} onValueChange={onValueChange}>
+    <Command shouldFilter={false} {...commandProps}>
       <CommandInput value={search} onValueChange={setSearch} onKeyDown={onKeyDown} aria-label="q" />
       <CommandList ref={setListElement}>
         <SearchResults

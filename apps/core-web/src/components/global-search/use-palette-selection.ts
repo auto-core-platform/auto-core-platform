@@ -31,5 +31,5 @@ export function usePaletteSelection(search: string, signature: string) {
     if (NAVIGATION_KEYS.has(event.key)) setNavigatedIn(search)
   }
 
-  return { value, onValueChange: setValue, setListElement: setList, onKeyDown }
+  return { commandProps: { value, onValueChange: setValue }, setListElement: setList, onKeyDown }
 }
