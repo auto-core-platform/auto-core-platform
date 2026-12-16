@@ -485,12 +485,17 @@ export class BankAllocationService {
         });
         throw later ? bankUndoNotLatest() : bankUndoInvoiceChanged();
       }
-      await updateInvoice(
+      const updated = await updateInvoice(
         context,
         invoice,
         outstanding(invoice, payment.id),
         // Allocations confirmed before AUT-1078 could only settle ISSUED invoices.
         payment.bank_reopen_status ?? InvoiceStatus.ISSUED,
+      );
+      await this.refreshRemainingRevisions(
+        context,
+        updated,
+        selected.map(({ id }) => id),
       );
     }
 
@@ -522,6 +527,28 @@ export class BankAllocationService {
         })),
       },
     );
+  }
+
+  // The undo moves the invoice's updatedAt and status; allocations that stay must still be undoable later.
+  private async refreshRemainingRevisions(
+    context: ActionContext,
+    updated: BankInvoice,
+    reversedIds: string[],
+  ) {
+    const remaining = updated.payments.filter(
+      ({ id }) => !reversedIds.includes(id),
+    );
+    const view = { ...updated, payments: remaining };
+    for (const { id } of remaining) {
+      await context.tx.payment.updateMany({
+        where: {
+          id,
+          tenant_id: context.access.tenantId,
+          bank_invoice_revision: { not: null },
+        },
+        data: { bank_invoice_revision: invoiceRevision(view, id) },
+      });
+    }
   }
 
   private async commitAction(
