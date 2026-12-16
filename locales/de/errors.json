@@ -868,7 +868,7 @@
     "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
     "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",
-    "STOCK_QUANTITY_LIMIT_EXCEEDED": "Der Bestand am Lagerplatz würde {{max}} überschreiten.",
+    "STOCK_QUANTITY_LIMIT_EXCEEDED": "Der Bestand am Lagerplatz würde die Höchstmenge überschreiten.",
     "STOCK_QUANTITY_NOT_WHOLE": "Nur ganze Stückzahlen möglich.",
     "STOCK_QUANTITY_TOO_LARGE": "Die Menge ist zu groß (max. {{max}} pro Buchung).",
     "STOCK_TRANSFER_APPROVED_QTY_INVALID": "{{sku}}: Freigabe nur von 0 bis {{requested}} Stk.",

@@ -314,20 +314,6 @@ export class LedgerService {
     );
 
     const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
-    // Before valuation and persistence: a numeric overflow there would surface as a 500.
-    const existingStocks = await this.loadExistingStocks(
-      tx,
-      tenantId,
-      aggregatedDeltas,
-      locationSiteIds,
-    );
-    for (const delta of aggregatedDeltas) {
-      assertResultingStockWithinColumnLimit(
-        existingStocks.get(stockKey(delta))?.quantity_on_hand ?? 0,
-        delta.quantity,
-      );
-    }
-
     const preparedValuation = await this.valuationService.prepareAndLockBatch(
       tx,
       tenantId,
@@ -341,6 +327,20 @@ export class LedgerService {
         revaluationGegenbuchung: params.revaluationGegenbuchung,
       })),
     );
+
+    // After the valuation lock (same order as before, concurrent bookings queue), before any write: an overflow there would be a 500.
+    const existingStocks = await this.loadExistingStocks(
+      tx,
+      tenantId,
+      aggregatedDeltas,
+      locationSiteIds,
+    );
+    for (const delta of aggregatedDeltas) {
+      assertResultingStockWithinColumnLimit(
+        existingStocks.get(stockKey(delta))?.quantity_on_hand ?? 0,
+        delta.quantity,
+      );
+    }
 
     const { maxSeqByIndex, ids } = await this.persistTransactions(
       tx,

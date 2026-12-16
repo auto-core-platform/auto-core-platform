@@ -726,7 +726,7 @@
   "STOCK_ADJUST_EXPECTED_QUANTITY_REQUIRED": "Bitte den erwarteten Bestand angeben.",
   "STOCK_ADJUST_ZERO_QUANTITY": "Die Korrekturmenge darf nicht null sein.",
   "STOCK_QUANTITY_NOT_WHOLE": "Nur ganze Stückzahlen möglich.",
-  "STOCK_QUANTITY_LIMIT_EXCEEDED": "Der Bestand am Lagerplatz würde {{max}} überschreiten.",
+  "STOCK_QUANTITY_LIMIT_EXCEEDED": "Der Bestand am Lagerplatz würde die Höchstmenge überschreiten.",
   "STOCK_QUANTITY_TOO_LARGE": "Die Menge ist zu groß (max. {{max}} pro Buchung).",
   "STOCK_LOCATION_NOT_STOCKABLE": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
   "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",
