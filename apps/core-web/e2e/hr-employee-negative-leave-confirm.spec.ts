@@ -86,13 +86,14 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`hr-leave-negative-cancelled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the allowance stays above the booked leave THEN it saves without a confirmation', async ({ page }) => {
+    test('WHEN the allowance stays above the booked leave THEN it saves without a confirmation', async ({ page }, testInfo) => {
       const sheet = page.getByRole('dialog')
       await sheet.getByLabel('Urlaubsanspruch (Tage)').fill(String(ABOVE_DAYS))
       await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
 
       await expect.poll(() => patches).toEqual([ABOVE_DAYS * AVG_MINUTES])
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      await testInfo.attach(`hr-leave-above-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
