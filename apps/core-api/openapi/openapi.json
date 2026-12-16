@@ -64785,6 +64785,9 @@
             "type": "string",
             "nullable": true
           },
+          "assumedZero": {
+            "type": "boolean"
+          },
           "ledgerSeqAtCount": {
             "type": "string"
           }
@@ -64793,6 +64796,7 @@
           "id",
           "quantity",
           "countedAt",
+          "assumedZero",
           "ledgerSeqAtCount"
         ]
       },

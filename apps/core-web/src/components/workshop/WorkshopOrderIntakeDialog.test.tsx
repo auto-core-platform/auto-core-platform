@@ -469,7 +469,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(await screen.findByText(oi.errors.fuelLevel)).toBeInTheDocument()
     const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
     expect(fuel.value).toBe('150')
-    expect(document.activeElement).toBe(fuel)
+    await waitFor(() => expect(document.activeElement).toBe(fuel))
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
     expect(screen.queryByRole('button', { name: oi.retryCreate })).not.toBeInTheDocument()
     expect(mutateAsync).toHaveBeenCalledTimes(1)

@@ -2353,6 +2353,8 @@
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",
       "invoiceIssued": "Rechnung ausgestellt ({{number}})",
       "invoiceIssueFailed": "Rechnung konnte nicht ausgestellt werden",
+      "issueBlockedByCustomer": "Kunde gesperrt: {{reason}}",
+      "issueUnavailable": "Rechnung kann gerade nicht ausgestellt werden",
       "draftRegenerated": "Entwurf neu erzeugt",
       "draftDiscarded": "Entwurf verworfen",
       "draftRegenerateFailed": "Entwurf konnte nicht neu erzeugt werden",

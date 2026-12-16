@@ -446,6 +446,8 @@
       "viewPosting": "View posting",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
+      "assumedZeroBadge": "Assumed 0",
+      "sourceAssumedZero": "Assumed 0 on completion",
       "sourceScanner": "Scanner",
       "sourceWeb": "Web",
       "counterLines_one": "{{count}} line",

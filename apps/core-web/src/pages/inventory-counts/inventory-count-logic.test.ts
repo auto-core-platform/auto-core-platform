@@ -25,6 +25,7 @@ import {
   parseCountQuantity,
   capListedItems,
   groupLinesByLocation,
+  isAssumedZero,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -99,6 +100,7 @@ describe('counterProgress', () => {
     countedByUserId: userId,
     countedByUserName: name,
     installationId,
+    assumedZero: false,
     ledgerSeqAtCount: '1',
   })
 
@@ -304,5 +306,17 @@ describe('difference totals and value sort (AUT-2125)', () => {
     const lines = [small, unvalued, short, over]
     expect(sortLines(lines, 'value').map((l) => l.id)).toEqual(['short', 'over', 'small', 'unvalued'])
     expect(sortLines(lines, 'default').map((l) => l.id)).toEqual(['small', 'unvalued', 'short', 'over'])
+  })
+})
+
+describe('isAssumedZero (AUT-2368)', () => {
+  const entry = (assumedZero: boolean) => ({ id: 'e', quantity: '0', countedAt: '2026-12-05T08:00:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana', installationId: null, assumedZero, ledgerSeqAtCount: '1' })
+  it('is true when the latest entry was assumed as 0', () => {
+    expect(isAssumedZero({ entries: [entry(false), entry(true)] })).toBe(true)
+  })
+  it('stays false for a real 0 count, a recount after the assumption and no entries', () => {
+    expect(isAssumedZero({ entries: [entry(false)] })).toBe(false)
+    expect(isAssumedZero({ entries: [entry(true), entry(false)] })).toBe(false)
+    expect(isAssumedZero({ entries: [] })).toBe(false)
   })
 })
