@@ -9,6 +9,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  resolveTestMainSiteId,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -20,6 +21,7 @@ describe('GET /purchase-orders/:id not found (e2e, AUT-2618)', () => {
   let auth: { Authorization: string };
   let otherAuth: { Authorization: string };
   let orderId: string;
+  let otherSiteOrderId: string;
 
   const api = () => request(app.getHttpServer());
 
@@ -63,6 +65,32 @@ describe('GET /purchase-orders/:id not found (e2e, AUT-2618)', () => {
       })
       .expect(201);
     orderId = created.body.id;
+
+    // A second site of the same tenant without a membership for the caller.
+    const mainSiteId = await resolveTestMainSiteId(prisma, tenantId);
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { id: mainSiteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'BRANCH-2',
+        name: 'Branch 2',
+        is_active: true,
+      },
+    });
+    otherSiteOrderId = (
+      await prisma.purchaseOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: otherSite.id,
+          vendor_id: vendor.id,
+          order_number: 'PO-NF-OTHER-SITE',
+        },
+      })
+    ).id;
   });
 
   afterAll(async () => {
@@ -85,6 +113,15 @@ describe('GET /purchase-orders/:id not found (e2e, AUT-2618)', () => {
       expect(JSON.stringify(res.body)).not.toContain(id);
     },
   );
+
+  it('answers an order of another site with 404 PURCHASE_ORDER_NOT_FOUND', async () => {
+    const res = await api()
+      .get(`/api/purchase-orders/${otherSiteOrderId}`)
+      .set(auth)
+      .expect(404);
+    expect(res.body.code).toBe('PURCHASE_ORDER_NOT_FOUND');
+    expect(JSON.stringify(res.body)).not.toContain(otherSiteOrderId);
+  });
 
   it('answers an order of another tenant with 404 PURCHASE_ORDER_NOT_FOUND', async () => {
     const res = await api()
