@@ -97,10 +97,11 @@ test.describe('Purchase bill autosave errors (AUT-1544)', () => {
       const postButton = page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first()
       await page.getByLabel(DE_FINANCE.purchaseBills.form.documentTotal).fill('133,20')
       await expect.poll(() => patches.length).toBeGreaterThan(before) // debounce passed: the PATCH is running now
-      await expect(postButton).toBeEnabled()
-      await postButton.click()
+      // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
+      expect(await postButton.isEnabled()).toBe(true)
+      await postButton.click({ timeout: 500 })
 
-      await expect(page.getByRole('alertdialog')).toBeVisible()
+      await expect(page.getByRole('alertdialog')).toBeVisible({ timeout: 1000 })
       await testInfo.attach(`purchase-bill-post-dialog-while-saving-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
   }

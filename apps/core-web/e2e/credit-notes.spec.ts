@@ -1190,11 +1190,12 @@ test.describe('Credit notes UI', () => {
 
       await page.locator('#credit-note-reason').fill('Falsche Menge berechnet');
       await expect.poll(() => patches.length).toBe(1); // the autosave PATCH is running
-      await expect(finalize).toBeEnabled();
-      await finalize.click();
+      // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
+      expect(await finalize.isEnabled()).toBe(true);
+      await finalize.click({ timeout: 500 });
 
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toBeVisible();
+      await expect(dialog).toBeVisible({ timeout: 1000 });
       await testInfo.attach(`credit-note-finalize-dialog-while-saving-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
       await dialog.getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm }).dblclick();

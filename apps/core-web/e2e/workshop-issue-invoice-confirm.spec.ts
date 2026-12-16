@@ -270,9 +270,10 @@ test.describe('Rechnung ausstellen: erster Klick (AUT-2641)', () => {
 
       await issue.click()
       await expect.poll(() => discountRequests.length).toBe(1) // the discount PATCH is running now
-      await expect(issue).toBeEnabled()
-      await expect(issue).not.toHaveAttribute('aria-busy', 'true')
-      await issue.click() // a second click joins the running save
+      // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
+      expect(await issue.isEnabled()).toBe(true)
+      await expect(issue).not.toHaveAttribute('aria-busy', 'true', { timeout: 0 })
+      await issue.click({ timeout: 500 }) // a second click joins the running save
 
       await expect(page.getByRole('alertdialog')).toBeVisible()
       expect(discountRequests).toHaveLength(1)
