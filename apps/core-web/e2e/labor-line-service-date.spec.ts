@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_WORKSHOP } from './helpers/de-workshop';
@@ -75,7 +76,7 @@ test.describe('Labor line: rate of the service date (AUT-2144)', () => {
       await expect(page.getByText(tle.resolvedHint.priceGroup)).toBeVisible();
       expect(sentDate).toBe(isoDay(scenario.start));
       await page.getByRole('button', { name: tle.add }).click();
-      await expect(page.getByLabel('Einzelpreis BRK-001')).toHaveValue(String(scenario.rate));
+      await expect(page.getByLabel(deWorkshop.taskLineEditor.unitPriceAria.replace('{{name}}', 'Brake pad replacement'))).toHaveValue(String(scenario.rate));
       await testInfo.attach(`labor-line-service-date-${scenario.name}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
