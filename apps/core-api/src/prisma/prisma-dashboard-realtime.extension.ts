@@ -415,12 +415,17 @@ async function resolveAfterWrite(
  * Bulk writes read the matching ids (and sites) beforehand, so every event names its row (AUT-2508); a delete of a
  * row whose site lives behind a relation reads that site beforehand too.
  */
-function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
+function emitAfterQuery(
+  dashboardRealtime: RealtimeEmitter,
+  operation: string,
+  client: unknown,
+) {
   return async function (
     this: unknown,
     { model, args, query }: QueryParams<unknown>,
   ) {
-    const ctx = Prisma.getExtensionContext(this);
+    // A query handler may run without an extension context; the client the extension was applied to reads then.
+    const ctx = Prisma.getExtensionContext(this) ?? client;
     const pre = await preReadForWrite(ctx, model, operation, args as WriteArgs);
     const flushed = new Set<string>();
     const result = await flushedDuringWrite.run(
@@ -501,55 +506,57 @@ function emitCreatedStockRows(
 export function createDashboardRealtimeExtension(
   dashboardRealtime: RealtimeEmitter,
 ) {
-  return Prisma.defineExtension({
-    name: 'dashboard-realtime',
-    query: {
-      $allModels: {
-        create: emitAfterQuery(dashboardRealtime, 'create'),
-        async createMany({ model, args, query }) {
-          const result = await query(args);
-          if (SideEffectGuard.isDryRun()) {
-            recordDryRunCreates(model, args.data);
-          }
-          emitCreatedStockRows(dashboardRealtime, model, args.data);
-          return result;
-        },
-        update: emitAfterQuery(dashboardRealtime, 'update'),
-        delete: emitAfterQuery(dashboardRealtime, 'delete'),
-        updateMany: emitAfterQuery(dashboardRealtime, 'updateMany'),
-        deleteMany: emitAfterQuery(dashboardRealtime, 'deleteMany'),
-        async upsert({ model, args, query }) {
-          const ctx = Prisma.getExtensionContext(this) as Record<
-            string,
-            unknown
-          >;
-          const existed = await upsertTargetExists(ctx, model, args.where);
+  return Prisma.defineExtension((client) =>
+    client.$extends({
+      name: 'dashboard-realtime',
+      query: {
+        $allModels: {
+          create: emitAfterQuery(dashboardRealtime, 'create', client),
+          async createMany({ model, args, query }) {
+            const result = await query(args);
+            if (SideEffectGuard.isDryRun()) {
+              recordDryRunCreates(model, args.data);
+            }
+            emitCreatedStockRows(dashboardRealtime, model, args.data);
+            return result;
+          },
+          update: emitAfterQuery(dashboardRealtime, 'update', client),
+          delete: emitAfterQuery(dashboardRealtime, 'delete', client),
+          updateMany: emitAfterQuery(dashboardRealtime, 'updateMany', client),
+          deleteMany: emitAfterQuery(dashboardRealtime, 'deleteMany', client),
+          async upsert({ model, args, query }) {
+            const ctx = (Prisma.getExtensionContext(this) ?? client) as Record<
+              string,
+              unknown
+            >;
+            const existed = await upsertTargetExists(ctx, model, args.where);
 
-          const flushed = new Set<string>();
-          const result = await flushedDuringWrite.run(
-            flushed,
-            async () => await query(args),
-          );
-          const resolved = await resolveSingleWrite(
-            ctx,
-            model,
-            'upsert',
-            result,
-            undefined,
-          );
-          flushedDuringWrite.run(flushed, () =>
-            emitRealtimeForOperation(
-              dashboardRealtime,
+            const flushed = new Set<string>();
+            const result = await flushedDuringWrite.run(
+              flushed,
+              async () => await query(args),
+            );
+            const resolved = await resolveSingleWrite(
+              ctx,
               model,
               'upsert',
               result,
-              existed ? 'UPDATED' : 'CREATED',
-              resolved,
-            ),
-          );
-          return result;
+              undefined,
+            );
+            flushedDuringWrite.run(flushed, () =>
+              emitRealtimeForOperation(
+                dashboardRealtime,
+                model,
+                'upsert',
+                result,
+                existed ? 'UPDATED' : 'CREATED',
+                resolved,
+              ),
+            );
+            return result;
+          },
         },
       },
-    },
-  });
+    }),
+  );
 }
