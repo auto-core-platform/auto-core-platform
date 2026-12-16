@@ -1547,10 +1547,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(stored.scheduled_start_at?.toISOString()).not.toBe(
       window.start.toISOString(),
     );
-    const request = await prisma.workshopBookingRequest.findFirstOrThrow({
+    const storedRequest = await prisma.workshopBookingRequest.findFirstOrThrow({
       where: { id, tenant_id: tenantId },
     });
-    expect(request.attached_order_id).toBe(order.id);
+    expect(storedRequest.attached_order_id).toBe(order.id);
     expect(stored.online_booking_request_id).toBeNull();
     const history = await request(app.getHttpServer())
       .get(`/api/online-booking/requests/history?q=${plate}`)
