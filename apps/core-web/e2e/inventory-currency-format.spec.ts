@@ -43,7 +43,7 @@ async function screenshotLedger(page: Page, ledger: Locator) {
   return body;
 }
 
-async function open(page: Page, rows: unknown[]) {
+async function open(page: Page, rows: unknown[], detail: typeof item = item) {
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ADMIN'));
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill({ json: { user: { id: 'u1', email: 'user@example.invalid' }, tenant: { id: 't1', name: 'Demo' }, activeRole: 'ADMIN' } }),
@@ -53,13 +53,15 @@ async function open(page: Page, rows: unknown[]) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
   }
   await mockCursorList(page, { path: '/api/inventory', rows: [item] });
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...detail, cost_price: 4.5 } }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage(rows) }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }));
   await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
 }
+
+const detailItem = { ...item, brand: '', brand_id: undefined };
 
 const rows = [
   tx('t1', '-1075', { code: 'TRANSIT', name: 'In Transit' }),
@@ -83,6 +85,27 @@ for (const viewport of [
       await expect(page.getByText(/- € |10,75 €/)).toHaveCount(0);
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`lager-betrag-minus-vorn-de-${viewport.name}`, { body: await screenshotLedger(page, list), contentType: 'image/png' });
+    });
+  });
+}
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812 },
+  { name: '1280', width: 1280, height: 900 },
+]) {
+  test.describe(`Teiledetail ohne Marke und englische Labels at ${viewport.name}px`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test('WHEN the part detail opens in DE without a brand THEN no empty Marke label and no English term is shown', async ({ page }, testInfo) => {
+      await open(page, rows, detailItem);
+      await expect(page.getByText('OF-1007-MAH').first()).toBeVisible();
+      await expect(page.getByText('Artikelnr.', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('Marke', { exact: true })).toHaveCount(0);
+      for (const english of ['SKU', 'MPN', 'In Transit']) {
+        await expect(page.getByText(english)).toHaveCount(0);
+      }
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach(`teiledetail-ohne-marke-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 }

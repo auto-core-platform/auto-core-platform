@@ -33,7 +33,7 @@ import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 import { useReceivePrefill } from './use-receive-prefill'
-import { formatLocationLabel } from '@/lib/location-label'
+import { formatLocationLabel, locationDisplayName } from '@/lib/location-label'
 
 type TransferLine = StockTransfer['lines'][number]
 type InventoryT = TFunction<'inventory'>
@@ -206,7 +206,7 @@ function ShipSourceSelect({ line, ctx, forApproval = false }: LineProps & { forA
                   ? formatLocationLabel(option.code, option.name)
                   : t('inventory:stockTransfers.detail.sourceBinOption', {
                       code: option.code,
-                      name: option.name,
+                      name: locationDisplayName(option.code, option.name),
                       qty: formatNumber(option.available),
                     })}
               </SelectItem>

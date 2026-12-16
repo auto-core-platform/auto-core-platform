@@ -245,7 +245,7 @@
   "addItemDialog": {
     "trigger": "Item",
     "title": "Add inventory item",
-    "sku": "SKU / MPN",
+    "sku": "Item no. / Mfr. no.",
     "skuPlaceholder": "e.g., OF-1001",
     "brand": "Brand",
     "name": "Item name",

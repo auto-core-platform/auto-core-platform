@@ -100,7 +100,7 @@
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
-    "skuLockedHint": "Die SKU bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
+    "skuLockedHint": "Die Artikelnr. bleibt aus Nachverfolgbarkeitsgründen gesperrt.",
     "brand": "Marke",
     "selectBrand": "Marke wählen",
     "noBrand": "Keine Marke",
@@ -325,7 +325,7 @@
     },
     "editItem": {
       "title": "Artikel bearbeiten",
-      "sku": "SKU",
+      "sku": "Artikelnr.",
       "brand": "Marke",
       "name": "Bezeichnung",
       "costPrice": "Einkaufspreis (€)",
