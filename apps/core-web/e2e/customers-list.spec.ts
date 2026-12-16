@@ -361,3 +361,39 @@ test.describe('Legacy-restricted customer filter (AUT-632)', () => {
     });
   });
 });
+
+test.describe('Customer search placeholder (AUT-2373)', () => {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+  ] as const) {
+    test(`WHEN /customers is shown at ${viewport.width}px THEN the search placeholder is fully visible including FIN`, async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([createMockCustomer({ id: 'cust-a', first_name: 'Anna', last_name: 'Alpin' })])),
+        });
+      });
+      await page.setViewportSize(viewport);
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+
+      const search = page.getByPlaceholder('Name, Telefon, Kennzeichen oder FIN…');
+      await expect(search).toBeVisible();
+      const fits = await search.evaluate((el: HTMLInputElement) => {
+        const style = getComputedStyle(el);
+        const probe = document.createElement('span');
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font};letter-spacing:${style.letterSpacing}`;
+        probe.textContent = el.placeholder;
+        document.body.appendChild(probe);
+        const textWidth = probe.getBoundingClientRect().width;
+        probe.remove();
+        const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return { textWidth, inner };
+      });
+      expect(fits.inner, 'placeholder is wider than the field').toBeGreaterThanOrEqual(fits.textWidth);
+      await testInfo.attach(`customer-search-placeholder-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+});
