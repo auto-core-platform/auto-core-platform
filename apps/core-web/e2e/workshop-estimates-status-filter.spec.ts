@@ -4,7 +4,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-2535: the estimates list opens on all statuses, newest first; several status chips are an OR in the URL. */
-const row = (n: number, status: string, sentAt: string) => ({
+const row = (n: number, status: string, sentAt: string | null, createdAt: string) => ({
   version_id: `ver-${n}`,
   estimate_number: `KV-2026-000${n}`,
   version: 1,
@@ -15,23 +15,25 @@ const row = (n: number, status: string, sentAt: string) => ({
   customer_name: 'Muster Karosserie GmbH',
   vehicle_plate: 'W-123AB',
   sent_at: sentAt,
+  created_at: createdAt,
   valid_until: null,
   decided_at: null,
   total_gross: '1234.50',
 })
 
-/** Newest sent first, as the API sorts. */
+/** A draft has no sent date; the server sorts by creation time, newest first (the newest draft comes first). */
 const ROWS = [
-  row(4, 'DRAFT', '2026-10-04T08:00:00.000Z'),
-  row(3, 'APPROVED', '2026-10-03T08:00:00.000Z'),
-  row(2, 'SENT', '2026-10-02T08:00:00.000Z'),
-  row(1, 'DECLINED', '2026-10-01T08:00:00.000Z'),
+  row(4, 'DRAFT', null, '2026-10-04T08:00:00.000Z'),
+  row(3, 'APPROVED', '2026-10-03T08:00:00.000Z', '2026-10-02T08:00:00.000Z'),
+  row(2, 'SENT', '2026-10-02T08:00:00.000Z', '2026-10-01T12:00:00.000Z'),
+  row(1, 'DECLINED', '2026-10-01T08:00:00.000Z', '2026-10-01T07:00:00.000Z'),
 ]
 
 /** Stands in for the server: a comma list of statuses keeps a row that has any of them. */
 const filterRows = (rows: typeof ROWS, params: URLSearchParams) => {
   const wanted = params.get('status')?.split(',') ?? []
-  return wanted.length === 0 ? rows : rows.filter((candidate) => wanted.includes(candidate.status))
+  const matching = wanted.length === 0 ? rows : rows.filter((candidate) => wanted.includes(candidate.status))
+  return [...matching].sort((left, right) => right.created_at.localeCompare(left.created_at))
 }
 
 async function openList(page: Page, url = '/workshop/estimates') {
@@ -51,14 +53,14 @@ for (const viewport of [
       await page.setViewportSize(viewport)
     })
 
-    test('opens without a status: all estimates, newest first', async ({ page }, testInfo) => {
+    test('opens without a status: all estimates, a newer draft without sent date first', async ({ page }, testInfo) => {
       const requests = await openList(page)
 
       await expect(numbers(page)).toHaveCount(4)
       await expect(numbers(page).first()).toContainText('KV-2026-0004')
       await expect(numbers(page).last()).toContainText('KV-2026-0001')
       expect(requests.list[0]!.searchParams.has('status')).toBe(false)
-      expect(requests.list[0]!.searchParams.get('sortField') ?? 'sent_at').toBe('sent_at')
+      expect(requests.list[0]!.searchParams.has('sortField')).toBe(false)
       await expect(page.getByTestId('estimate-status-chip-ALL')).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByTestId('estimate-status-chip-SENT')).toHaveAttribute('aria-pressed', 'false')
       await expectNoPageScroll(page)
@@ -83,6 +85,7 @@ for (const viewport of [
       await expect(page.getByTestId('estimate-status-chip-APPROVED')).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByTestId('estimate-status-chip-ALL')).toHaveAttribute('aria-pressed', 'false')
       await expectNoPageScroll(page)
+      await page.mouse.move(0, 0)
       await testInfo.attach(`estimates-two-statuses-or-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -100,6 +103,7 @@ for (const viewport of [
       await expect(page.getByTestId('estimate-status-chip-SENT').locator('svg')).toBeVisible()
       await expect(page.getByTestId('estimate-status-chip-DRAFT').locator('svg')).toBeVisible()
       await expect(page.getByTestId('estimate-status-chip-APPROVED').locator('svg')).toHaveCount(0)
+      await page.mouse.move(0, 0)
       await testInfo.attach(`estimates-multiselect-visible-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -122,6 +126,7 @@ for (const viewport of [
       await expect(page.getByTestId('estimate-status-chip-SENT')).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByTestId('estimate-status-chip-APPROVED')).toHaveAttribute('aria-pressed', 'true')
       expect(requests.list.at(-1)!.searchParams.get('status')).toBe('SENT,APPROVED')
+      await page.mouse.move(0, 0)
       await testInfo.attach(`estimates-filter-after-reload-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

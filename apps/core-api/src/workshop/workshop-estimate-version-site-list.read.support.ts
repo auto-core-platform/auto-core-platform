@@ -24,20 +24,18 @@ export function siteLocalSentRange(
   };
 }
 
+/** Newest created first: a draft has no sent date, so the list is keyed on the creation time, which every version has. */
 export type EstimateKeysetCursor = {
-  sent_at: string | null;
+  created_at: string;
   id: string;
 };
 
 export function encodeEstimateKeysetCursor(row: {
-  sent_at: Date | null;
+  createdAt: Date;
   id: string;
 }): string {
   return Buffer.from(
-    JSON.stringify({
-      sent_at: row.sent_at ? row.sent_at.toISOString() : null,
-      id: row.id,
-    }),
+    JSON.stringify({ created_at: row.createdAt.toISOString(), id: row.id }),
     'utf8',
   ).toString('base64url');
 }
@@ -55,7 +53,7 @@ export function decodeEstimateKeysetCursor(
     if (typeof parsed.id !== 'string') {
       return null;
     }
-    if (parsed.sent_at !== null && typeof parsed.sent_at !== 'string') {
+    if (typeof parsed.created_at !== 'string') {
       return null;
     }
     return parsed;
@@ -144,17 +142,11 @@ export function deviatingWhere(
 export function keysetAfterCursor(
   cursor: EstimateKeysetCursor,
 ): Prisma.WorkshopEstimateVersionWhereInput {
-  const sentAt = cursor.sent_at === null ? null : new Date(cursor.sent_at);
-  if (sentAt === null) {
-    return {
-      OR: [{ sent_at: null, id: { lt: cursor.id } }],
-    };
-  }
+  const createdAt = new Date(cursor.created_at);
   return {
     OR: [
-      { sent_at: { lt: sentAt } },
-      { sent_at: sentAt, id: { lt: cursor.id } },
-      { sent_at: null },
+      { createdAt: { lt: createdAt } },
+      { createdAt, id: { lt: cursor.id } },
     ],
   };
 }

@@ -100,6 +100,10 @@ describe('Workshop estimates list (e2e)', () => {
       where: { id: versionId },
       data: {
         status: data.status,
+        // A sent version was created on the day it was sent; a draft keeps its creation time (now).
+        ...(data.sentDaysAgo === null
+          ? {}
+          : { createdAt: siteLocalNoon(siteLocalDay(data.sentDaysAgo)) }),
         sent_at:
           data.sentDaysAgo === null
             ? null
@@ -120,8 +124,8 @@ describe('Workshop estimates list (e2e)', () => {
     return api().get('/api/workshop/estimates').set(auth).query(query);
   }
 
-  /** Drafts have no sent date; they come last, by id descending. */
-  const drafts = () => [versionIds.F, versionIds.G].sort().reverse();
+  /** Drafts have no sent date; they sort by creation time, newest first (G was created after F). */
+  const drafts = () => [versionIds.G, versionIds.F];
 
   const ids = (body: { data: { version_id: string }[] }) =>
     body.data.map((row) => row.version_id);
@@ -203,15 +207,15 @@ describe('Workshop estimates list (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
-  it('lists the versions of the site newest sent first, drafts last, without superseded versions', async () => {
+  it('lists the versions of the site newest first, a newer draft before older sent ones, without superseded versions (AUT-2535)', async () => {
     const response = await list().expect(200);
 
     expect(ids(response.body)).toEqual([
+      ...drafts(),
       versionIds.A,
       versionIds.B,
       versionIds.C,
       versionIds.D,
-      ...drafts(),
     ]);
     expect(response.body.meta).toEqual({ page_size: 25, next_cursor: null });
     expect(response.body.data[0]).toMatchObject({
@@ -276,6 +280,22 @@ describe('Workshop estimates list (e2e)', () => {
     expect(ids((await list({ status: 'DRAFT' }).expect(200)).body)).toEqual(
       drafts(),
     );
+  });
+
+  it('takes several statuses as an OR, a comma list or repeated (AUT-2535)', async () => {
+    expect(
+      ids((await list({ status: 'SENT,APPROVED' }).expect(200)).body),
+    ).toEqual([versionIds.A, versionIds.B, versionIds.C]);
+    expect(
+      ids((await list({ status: 'SENT,EXPIRED' }).expect(200)).body),
+    ).toEqual([versionIds.A, versionIds.B, versionIds.D]);
+    expect(
+      ids(
+        (await list({ status: ['APPROVED', 'DRAFT'] as never }).expect(200))
+          .body,
+      ),
+    ).toEqual([...drafts(), versionIds.C]);
+    await list({ status: 'SENT,WAITING' }).expect(400);
   });
 
   it('pages across drafts, which have no sent date, without repeating or skipping one', async () => {

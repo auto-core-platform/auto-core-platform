@@ -22,6 +22,7 @@ function estimateRow(
     id,
     version: 1,
     status,
+    createdAt: sentAt ?? new Date('2026-10-01T00:00:00.000Z'),
     sent_at: sentAt,
     valid_until: validUntil,
     total_net: null,
@@ -50,14 +51,14 @@ describe('buildSiteEstimateVersionsPageWhere', () => {
         pageSize: 2,
         cursor: Buffer.from(
           JSON.stringify({
-            sent_at: '2026-10-18T10:00:00.000Z',
+            created_at: '2026-10-18T10:00:00.000Z',
             id: '00000000-0000-4000-8000-000000000099',
           }),
           'utf8',
         ).toString('base64url'),
       },
       {
-        sent_at: '2026-10-18T10:00:00.000Z',
+        created_at: '2026-10-18T10:00:00.000Z',
         id: '00000000-0000-4000-8000-000000000099',
       },
       NOW,
