@@ -190,6 +190,21 @@
       "toggle": "Vier-Augen-Prinzip",
       "toggleHint": "Wer eine Inventur abgeschlossen hat, darf sie nicht selbst buchen. Eine zweite Person muss buchen. Nur der Inhaber kann das ändern.",
       "ownerOnly": "Nur Inhaber"
+    },
+    "defaultRevenueGroups": {
+      "title": "Standard-Erlösgruppen",
+      "info": "Positionen ohne Katalog-Erlösgruppe bekommen die Gruppe ihrer Quelle. Ohne Auswahl erscheinen sie im Umsatzbericht unter „Ohne Erlösgruppe“.",
+      "none": "Keine Gruppe",
+      "option": "{{name}} ({{rate}} %)",
+      "loadFailed": "Erlösgruppen konnten nicht geladen werden",
+      "saved": "Standardgruppe gespeichert",
+      "saveFailed": "Standardgruppe konnte nicht gespeichert werden",
+      "sources": {
+        "labor": "Arbeit",
+        "fee": "Nebenleistung",
+        "vehicleMargin": "Fahrzeugverkauf (Marge)",
+        "manual": "Manuelle Positionen"
+      }
     }
   },
   "revenueGroups": {

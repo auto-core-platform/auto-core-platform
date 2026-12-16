@@ -7443,27 +7443,6 @@
         ]
       }
     },
-    "/api/finance/analytics/revenue-by-group": {
-      "get": {
-        "operationId": "FinanceController_getRevenueAnalytics",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RevenueAnalyticsResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
     "/api/finance/dunning/settings": {
       "get": {
         "operationId": "DunningSettingsController_getSettings",
@@ -41663,6 +41642,22 @@
           },
           "inventory_count_four_eyes": {
             "type": "boolean"
+          },
+          "default_revenue_group_labor_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_fee_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_manual_id": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -41683,7 +41678,11 @@
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "dunning_enabled",
-          "inventory_count_four_eyes"
+          "inventory_count_four_eyes",
+          "default_revenue_group_labor_id",
+          "default_revenue_group_fee_id",
+          "default_revenue_group_vehicle_margin_id",
+          "default_revenue_group_manual_id"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -41715,6 +41714,26 @@
           "inventory_count_four_eyes": {
             "type": "boolean",
             "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
+          },
+          "default_revenue_group_labor_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for labor lines; null clears it."
+          },
+          "default_revenue_group_fee_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for ancillary service lines; null clears it."
+          },
+          "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for vehicle margin sales; null clears it."
+          },
+          "default_revenue_group_manual_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it."
           }
         }
       },
@@ -41959,47 +41978,6 @@
             "type": "boolean"
           }
         }
-      },
-      "RevenueAnalyticsSliceDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "value": {
-            "type": "number"
-          },
-          "color": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "value",
-          "color"
-        ]
-      },
-      "RevenueAnalyticsResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RevenueAnalyticsSliceDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          },
-          "period": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "data",
-          "total",
-          "period"
-        ]
       },
       "DunningLevelResponseDto": {
         "type": "object",

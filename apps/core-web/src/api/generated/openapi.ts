@@ -2406,22 +2406,6 @@ export interface paths {
         patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
-    "/api/finance/analytics/revenue-by-group": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["FinanceController_getRevenueAnalytics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/finance/dunning/settings": {
         parameters: {
             query?: never;
@@ -12737,6 +12721,10 @@ export interface components {
             split_invoicing_enabled: boolean;
             dunning_enabled: boolean;
             inventory_count_four_eyes: boolean;
+            default_revenue_group_labor_id: number | null;
+            default_revenue_group_fee_id: number | null;
+            default_revenue_group_vehicle_margin_id: number | null;
+            default_revenue_group_manual_id: number | null;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -12749,6 +12737,14 @@ export interface components {
             dunning_enabled?: boolean;
             /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
             inventory_count_four_eyes?: boolean;
+            /** @description Default revenue group (AUT-2595) for labor lines; null clears it. */
+            default_revenue_group_labor_id?: number | null;
+            /** @description Default revenue group (AUT-2595) for ancillary service lines; null clears it. */
+            default_revenue_group_fee_id?: number | null;
+            /** @description Default revenue group (AUT-2595) for vehicle margin sales; null clears it. */
+            default_revenue_group_vehicle_margin_id?: number | null;
+            /** @description Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it. */
+            default_revenue_group_manual_id?: number | null;
         };
         CostBearerPayerResponseDto: {
             id: string;
@@ -12825,16 +12821,6 @@ export interface components {
             name?: string;
             account_number?: string;
             is_active?: boolean;
-        };
-        RevenueAnalyticsSliceDto: {
-            name: string;
-            value: number;
-            color: string;
-        };
-        RevenueAnalyticsResponseDto: {
-            data: components["schemas"]["RevenueAnalyticsSliceDto"][];
-            total: number;
-            period: string;
         };
         DunningLevelResponseDto: {
             level: number;
@@ -27232,25 +27218,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueGroupResponseDto"];
-                };
-            };
-        };
-    };
-    FinanceController_getRevenueAnalytics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RevenueAnalyticsResponseDto"];
                 };
             };
         };

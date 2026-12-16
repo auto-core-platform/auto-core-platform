@@ -188,6 +188,7 @@
     "DASHBOARD_WIDGET_INVALID": "Invalid dashboard widget.",
     "DASHBOARD_WIDGET_LIMIT": "Maximum number of dashboard widgets reached.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "The default bin still holds stock of this item.",
+    "DEFAULT_REVENUE_GROUP_INVALID": "The default group must be an active revenue group.",
     "DEMO_ACTION_FORBIDDEN": "This action is not available in the demo account.",
     "DEVICE_BINDING_MISMATCH": "Device binding mismatch.",
     "DRY_RUN_FLAG_INVALID": "Dry run flag invalid.",

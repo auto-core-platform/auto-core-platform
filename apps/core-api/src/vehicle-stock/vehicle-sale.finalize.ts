@@ -1,3 +1,4 @@
+import type { RevenueGroupRef } from '../finance/default-revenue-groups.helpers.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   InvoiceStatus,
@@ -21,7 +22,6 @@ import {
 } from './vehicle-trade-in.js';
 
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(20);
-export const MARGIN_REVENUE_GROUP = 'Vehicle used (margin)';
 
 export type FinalizeSale = Prisma.VehicleSaleGetPayload<{
   include: { vehicle: true; customer: true };
@@ -176,12 +176,14 @@ export function buildMarginInvoiceData(input: {
   salePrice: Prisma.Decimal;
   amountDue: Prisma.Decimal;
   tradeIn: VehiclePurchase | null;
+  /** AUT-2595: default group for vehicle margin sales (finance settings); null = no group. */
+  revenueGroup: RevenueGroupRef | null;
 }) {
   const invoiceLines = buildMarginSaleInvoiceLines({
     vehicleDescription: input.figures.description,
     salePrice: input.salePrice,
     taxRate: DEFAULT_VAT_RATE,
-    revenueGroupName: MARGIN_REVENUE_GROUP,
+    revenueGroup: input.revenueGroup,
     tradeIn: input.tradeIn
       ? {
           description: tradeInLineDescription(input.tradeIn),

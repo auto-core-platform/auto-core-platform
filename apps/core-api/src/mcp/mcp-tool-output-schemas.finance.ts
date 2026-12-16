@@ -117,6 +117,7 @@ export const mcpFinanceOutputSchemas = {
     ),
     by_revenue_group: z.array(
       z.object({
+        revenue_group_id: z.number().int().nullable(),
         name: nonEmptyString,
         net: decimalString,
         vat: decimalString,
@@ -155,6 +156,7 @@ export const mcpFinanceOutputSchemas = {
         ),
         by_revenue_group: z.array(
           z.object({
+            revenue_group_id: z.number().int().nullable(),
             name: nonEmptyString,
             net: decimalString,
             vat: decimalString,

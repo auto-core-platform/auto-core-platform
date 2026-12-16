@@ -77,6 +77,42 @@ describe('invoice-line-items.helpers', () => {
     ]);
   });
 
+  it('AUT-2595: stores the revenue group id; manual lines take the default group', async () => {
+    prisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'catalog-1',
+        revenue_group: { id: 7, name: 'Teile 20%', tax_rate: 20 },
+      },
+    ]);
+
+    const result = await buildFormattedInvoiceItems(
+      scoped,
+      'tenant-1',
+      [
+        {
+          catalogItemId: 'catalog-1',
+          description: 'Oil filter',
+          quantity: 1,
+          unitPrice: 10,
+          taxRate: 20,
+        },
+        { description: 'Pfand', quantity: 1, unitPrice: 5, taxRate: 20 },
+      ],
+      { defaultRevenueGroup: { id: 9, name: 'Sonstiges 20%' } },
+    );
+
+    expect(result.formattedItems).toEqual([
+      expect.objectContaining({
+        revenue_group_id: 7,
+        revenue_group_name: 'Teile 20%',
+      }),
+      expect.objectContaining({
+        revenue_group_id: 9,
+        revenue_group_name: 'Sonstiges 20%',
+      }),
+    ]);
+  });
+
   it('AUT-2376: keeps an explicit 0 % rate on a catalog item whose revenue group is 20 %', async () => {
     prisma.catalogItem.findMany.mockResolvedValue([
       {
