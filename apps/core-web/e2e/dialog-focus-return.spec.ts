@@ -96,7 +96,11 @@ const CASES: Case[] = [
     prepare: async (page) => {
       await mockCustomers(page)
       await new AutoCorePage(page, customersDe.list.addCustomer).navigate('/customers')
-      return page.locator('[data-table-row="true"]').filter({ hasText: 'Kombi' }).first()
+      // Phone: the focusable element is the tappable primary area of the list card, not the <li>.
+      const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Kombi' }).first()
+      await expect(row).toBeVisible()
+      const isList = (await row.evaluate((node) => node.tagName)) === 'LI'
+      return isList ? row.locator('[data-row-primary]') : row
     },
     open: async (_page, opener) => {
       await expect(opener).toBeVisible()
