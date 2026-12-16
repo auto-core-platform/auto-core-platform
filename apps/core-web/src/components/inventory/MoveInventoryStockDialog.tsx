@@ -104,6 +104,17 @@ function useMoveSources(itemId: string, open: boolean, initialFromId: string) {
   return { stockRows, sources, sourceIds, detailById, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
 }
 
+/** Reasons the move quantity cannot be posted: invalid for the unit, or above the free stock of the source bin. */
+function useMoveQuantity(itemId: string, open: boolean, quantity: string, freeAtSource: number | null) {
+  const { t } = useTranslation('inventory')
+  const { data: detail } = useInventoryItem(open ? itemId : '')
+  const quantityReason = useQuantityReason()(quantity, { unit: detail?.unit, rule: 'positive' })
+  const parsedAmount = parseQuantityText(quantity)
+  const exceedsFree = freeAtSource !== null && parsedAmount !== null && parsedAmount > freeAtSource
+  const exceedsText = exceedsFree ? t('moveStock.exceedsFree', { free: formatNumber(freeAtSource) }) : null
+  return { quantityReason, parsedAmount, exceedsFree, submitReason: quantityReason ?? exceedsText }
+}
+
 function MoveQuantityField({
   value,
   onChange,
@@ -177,11 +188,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
     setQuantity(value)
     setQuantityError(null)
   }
-  const { data: detail } = useInventoryItem(open ? item.id : '')
-  const quantityReason = useQuantityReason()(quantity, { unit: detail?.unit, rule: 'positive' })
-  const parsedAmount = parseQuantityText(quantity)
-  const exceedsFree = freeAtSource !== null && parsedAmount !== null && parsedAmount > freeAtSource
-  const submitReason = quantityReason ?? (exceedsFree ? t('moveStock.exceedsFree', { free: formatNumber(freeAtSource ?? 0) }) : null)
+  const { quantityReason, parsedAmount, exceedsFree, submitReason } = useMoveQuantity(item.id, open, quantity, freeAtSource)
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const amount = parsedAmount ?? Number.NaN

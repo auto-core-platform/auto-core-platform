@@ -32,6 +32,37 @@ type EditInventoryItemDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+/** Cost and retail price as typed; a price is valid at 0 or more, comma or dot. Null marks the invalid one. */
+function checkPrices(costText: string, retailText: string): { cost: number | null; retail: number | null } {
+  const valid = (text: string) => {
+    const value = parseDecimalInput(text)
+    return value !== null && value >= 0 ? value : null
+  }
+  return { cost: valid(costText), retail: valid(retailText) }
+}
+
+function PriceField({ id, name, label, value, invalid, onChange }: { id: string; name: string; label: string; value: string; invalid: boolean; onChange: (next: string) => void }) {
+  const { t } = useTranslation('inventory')
+  const message = invalid ? t('dialogs.editItem.priceInvalid') : null
+  return (
+    <>
+      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>
+        {label}
+      </Label>
+      <Input
+        id={id}
+        name={name}
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-required="true"
+        {...fieldInvalidProps(`${id}-error`, message)}
+      />
+      <FieldError id={`${id}-error`} message={message} />
+    </>
+  )
+}
+
 export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInventoryItemDialogProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -67,17 +98,16 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
       sku: String(formData.get('sku')),
       name: String(formData.get('name')),
     })
-    const cost = parseDecimalInput(costText)
-    const retail = parseDecimalInput(retailText)
-    setErrors({ ...nextErrors, cost: cost === null || cost < 0, retail: retail === null || retail < 0 })
-    if (nextErrors.sku || nextErrors.name || cost === null || cost < 0 || retail === null || retail < 0) return
+    const prices = checkPrices(costText, retailText)
+    setErrors({ ...nextErrors, cost: prices.cost === null, retail: prices.retail === null })
+    if (nextErrors.sku || nextErrors.name || prices.cost === null || prices.retail === null) return
 
     try {
       await updateMutation.mutateAsync({
         sku,
         name,
-        cost_price: cost,
-        retail_price: retail,
+        cost_price: prices.cost,
+        retail_price: prices.retail,
         brandId,
         // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
         ...(unit === item.unit ? {} : { unit }),
@@ -142,40 +172,30 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             <RevenueGroupSelect id="edit-revenue-group" value={revenueGroup.value} onChange={revenueGroup.setChosen} groups={revenueGroup.groups} />
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="edit-cost" className={REQUIRED_LABEL_CLASS}>
-                  {t('dialogs.editItem.costPrice')}
-                </Label>
-                <Input
+                <PriceField
                   id="edit-cost"
                   name="cost_price"
-                  inputMode="decimal"
+                  label={t('dialogs.editItem.costPrice')}
                   value={costText}
-                  onChange={(event) => {
-                    setCostText(event.target.value)
+                  invalid={errors.cost === true}
+                  onChange={(next) => {
+                    setCostText(next)
                     setErrors((current) => ({ ...current, cost: false }))
                   }}
-                  aria-required="true"
-                  {...fieldInvalidProps('edit-cost-error', errors.cost ? t('dialogs.editItem.priceInvalid') : null)}
                 />
-                <FieldError id="edit-cost-error" message={errors.cost ? t('dialogs.editItem.priceInvalid') : null} />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="edit-retail" className={REQUIRED_LABEL_CLASS}>
-                  {t('dialogs.editItem.retailPrice')}
-                </Label>
-                <Input
+                <PriceField
                   id="edit-retail"
                   name="retail_price"
-                  inputMode="decimal"
+                  label={t('dialogs.editItem.retailPrice')}
                   value={retailText}
-                  onChange={(event) => {
-                    setRetailText(event.target.value)
+                  invalid={errors.retail === true}
+                  onChange={(next) => {
+                    setRetailText(next)
                     setErrors((current) => ({ ...current, retail: false }))
                   }}
-                  aria-required="true"
-                  {...fieldInvalidProps('edit-retail-error', errors.retail ? t('dialogs.editItem.priceInvalid') : null)}
                 />
-                <FieldError id="edit-retail-error" message={errors.retail ? t('dialogs.editItem.priceInvalid') : null} />
               </div>
             </div>
             <PriceMarginHint costText={costText} retailText={retailText} />
