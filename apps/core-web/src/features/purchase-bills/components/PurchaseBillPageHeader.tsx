@@ -17,7 +17,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
     void ensureNamespaceLoaded('finance')
   }, [])
 
-  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPending, isCreating, isPosting } = form
+  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPostLocked, isCreating, isPosting } = form
 
   const postBlockedReason = totals && totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
 
@@ -73,7 +73,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
               <PurchaseBillPostDialog form={form}>
                 <AlertDialogTrigger asChild>
-                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending || !!postBlockedReason} aria-busy={isPosting} aria-describedby={postReasonRef}>
+                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPostLocked || !!postBlockedReason} aria-busy={isPosting} aria-describedby={postReasonRef}>
                     {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     {t('actions.postBill')}
                   </Button>

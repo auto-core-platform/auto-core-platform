@@ -249,7 +249,6 @@
         "confirm": "Void draft"
       },
       "toast": {
-        "waitForSave": "Please wait for the draft to finish saving before finalizing.",
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
         "fixDate": "The credit date is before the invoice date. Please correct it.",
