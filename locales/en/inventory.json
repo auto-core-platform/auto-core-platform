@@ -193,7 +193,8 @@
         "loadMore": "Load more",
         "panelHeading": "Recent price changes",
         "priceTransition": "{{basis}} → {{target}}",
-        "earlierOperations": "Earlier ({{count}})"
+        "earlierOperations": "Earlier ({{count}})",
+        "unknownPart": "Unknown part"
       }
     }
   },
