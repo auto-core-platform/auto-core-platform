@@ -50648,6 +50648,11 @@
             "type": "string",
             "example": "KV-2026-0011"
           },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
           "version": {
             "type": "number",
             "description": "Number of the newest estimate version (anchor target).",
@@ -50674,6 +50679,7 @@
           "orderNumber",
           "estimateId",
           "estimateNumber",
+          "versionId",
           "version",
           "reused",
           "warnings"
