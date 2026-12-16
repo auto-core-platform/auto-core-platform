@@ -124,7 +124,7 @@ export async function runListEstimates(
   const { rows, nextCursor } = await deps.estimateSiteVersions.listPage({
     customerId: input.customerId,
     orderId: input.orderId,
-    status: input.status,
+    status: input.status ? [input.status] : undefined,
     sentFrom: input.sentFrom,
     sentTo: input.sentTo,
     pageSize,

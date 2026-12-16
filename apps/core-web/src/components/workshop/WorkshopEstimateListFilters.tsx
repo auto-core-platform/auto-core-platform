@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, SlidersHorizontal } from 'lucide-react'
+import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,8 @@ import { estimateVersionStatusLabel } from '@/features/workshop/workshop-estimat
 import {
   ESTIMATE_STATUS_CHIPS,
   hasInvalidSentRange,
+  toggleEstimateStatus,
+  type EstimateStatusChip,
   type EstimateListView,
 } from '@/features/workshop/workshop-estimate-list-filters'
 import { cn } from '@/lib/utils'
@@ -24,27 +26,41 @@ type WorkshopEstimateListFiltersProps = {
 export function WorkshopEstimateListFilters({ view, onChange }: WorkshopEstimateListFiltersProps) {
   const { t } = useTranslation('workshop')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const chips = ['ALL', ...ESTIMATE_STATUS_CHIPS] as const
   const activeFilterCount =
     Number(Boolean(view.customerId)) + Number(Boolean(view.sentFrom || view.sentTo)) + Number(view.showOlder)
 
   return (
     <div className="space-y-3" data-testid="estimate-list-filters">
       <div role="group" aria-label={t('estimateList.filters.statusAria')} className="flex flex-wrap gap-1.5 sm:gap-2">
-        {chips.map((chip) => (
-          <Button
-            key={chip}
-            size="sm"
-            variant={!view.showOlder && !view.deviating && view.status === chip ? 'default' : 'outline'}
-            disabled={view.showOlder}
-            aria-pressed={!view.showOlder && !view.deviating && view.status === chip}
-            data-testid={`estimate-status-chip-${chip}`}
-            className="max-sm:min-h-11"
-            onClick={() => onChange({ status: chip, deviating: false })}
-          >
-            {chip === 'ALL' ? t('estimateList.filters.all') : estimateVersionStatusLabel(chip)}
-          </Button>
-        ))}
+        <Button
+          size="sm"
+          variant={!view.showOlder && view.statuses.length === 0 ? 'default' : 'outline'}
+          disabled={view.showOlder}
+          aria-pressed={!view.showOlder && view.statuses.length === 0}
+          data-testid="estimate-status-chip-ALL"
+          className="max-sm:min-h-11"
+          onClick={() => onChange({ statuses: [] })}
+        >
+          {t('estimateList.filters.all')}
+        </Button>
+        {ESTIMATE_STATUS_CHIPS.map((chip: EstimateStatusChip) => {
+          const selected = !view.showOlder && view.statuses.includes(chip)
+          return (
+            <Button
+              key={chip}
+              size="sm"
+              variant={selected ? 'default' : 'outline'}
+              disabled={view.showOlder}
+              aria-pressed={selected}
+              data-testid={`estimate-status-chip-${chip}`}
+              className="max-sm:min-h-11"
+              onClick={() => onChange({ statuses: toggleEstimateStatus(view.statuses, chip) })}
+            >
+              {selected ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+              {estimateVersionStatusLabel(chip)}
+            </Button>
+          )
+        })}
         <Button
           size="sm"
           variant={view.deviating ? 'default' : 'outline'}

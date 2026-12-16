@@ -15,7 +15,8 @@ export type WorkshopEstimateListPage = components['schemas']['WorkshopEstimateLi
 
 /** Filters of the estimates list (`GET /workshop/estimates`). A set status wins over the superseded rule of the API. */
 export type WorkshopEstimateListFilters = {
-  status?: WorkshopEstimateStatus
+  /** One or more statuses, comma separated: an estimate matches when it has any of them. */
+  status?: string
   customerId?: string
   /** Site-local days as YYYY-MM-DD; the API needs both or none. */
   sentFrom?: string

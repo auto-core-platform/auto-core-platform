@@ -26,6 +26,33 @@ function parseQueryBoolean(value: unknown): unknown {
   return value;
 }
 
+/** `status=SENT,APPROVED` or a repeated `status` param; one match is enough (OR). */
+function parseQueryStatusList(value: unknown): unknown {
+  const parts = Array.isArray(value) ? value : [value];
+  if (!parts.every((part) => typeof part === 'string')) return value;
+  const list = parts
+    .flatMap((part: string) => part.split(','))
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return list.length > 0 ? [...new Set(list)] : undefined;
+}
+
+/** The `status` filter: a list of statuses, any of them matches (AUT-2535). */
+function StatusQueryParam(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      enum: WorkshopEstimateStatus,
+      enumName: 'WorkshopEstimateStatus',
+      isArray: true,
+      description:
+        'One or more statuses (comma separated or repeated); an estimate matches when it has any of them.',
+    }),
+    IsOptional(),
+    Transform(({ value }: { value: unknown }) => parseQueryStatusList(value)),
+    IsEnum(WorkshopEstimateStatus, { each: true }),
+  );
+}
+
 /** The `deviating` filter: approved estimates over the overrun threshold whose customer was not informed (AUT-1928). */
 function DeviatingQueryParam(): PropertyDecorator {
   return applyDecorators(
@@ -83,13 +110,8 @@ export class ListWorkshopEstimatesQueryDto {
   orderId?: string;
 
   /** Without a status, versions that a newer version replaced (SUPERSEDED) are left out; ask for SUPERSEDED to see them. */
-  @ApiPropertyOptional({
-    enum: WorkshopEstimateStatus,
-    enumName: 'WorkshopEstimateStatus',
-  })
-  @IsOptional()
-  @IsEnum(WorkshopEstimateStatus)
-  status?: WorkshopEstimateStatus;
+  @StatusQueryParam()
+  status?: WorkshopEstimateStatus[];
 
   /** First day (site-local, YYYY-MM-DD) on which the estimate was sent. Needs `sentTo`. */
   @ApiPropertyOptional({ example: '2026-10-01' })
@@ -199,13 +221,8 @@ export class WorkshopEstimatesCappedCountQueryDto {
   @IsUUID()
   orderId?: string;
 
-  @ApiPropertyOptional({
-    enum: WorkshopEstimateStatus,
-    enumName: 'WorkshopEstimateStatus',
-  })
-  @IsOptional()
-  @IsEnum(WorkshopEstimateStatus)
-  status?: WorkshopEstimateStatus;
+  @StatusQueryParam()
+  status?: WorkshopEstimateStatus[];
 
   @ApiPropertyOptional({ example: '2026-10-01' })
   @ValidateIf(

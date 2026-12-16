@@ -12584,8 +12584,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -12804,8 +12808,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {

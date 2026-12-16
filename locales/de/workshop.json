@@ -2865,7 +2865,7 @@
       "createdOn": "Angelegt {{date}}"
     },
     "filters": {
-      "statusAria": "Status",
+      "statusAria": "Status (Mehrfachauswahl)",
       "deviating": "Weicht ab",
       "all": "Alle",
       "customer": "Kunde",
