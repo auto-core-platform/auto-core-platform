@@ -26,7 +26,7 @@ function parseQueryBoolean(value: unknown): unknown {
   return value;
 }
 
-/** `status=SENT,APPROVED` or a repeated `status` param: any of these (OR). */
+/** `status=SENT,APPROVED` or a repeated `status` param; one match is enough (OR). */
 function parseQueryStatusList(value: unknown): unknown {
   const parts = Array.isArray(value) ? value : [value];
   if (!parts.every((part) => typeof part === 'string')) return value;
