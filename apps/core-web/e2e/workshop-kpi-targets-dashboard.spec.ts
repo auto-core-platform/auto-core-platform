@@ -53,7 +53,7 @@ for (const [name, width] of [['375', 375], ['desktop', 1280]] as const) {
 
     const hint = page.getByTestId('kpi-target-missing')
     await expect(hint).toContainText('Kein Ziel hinterlegt.')
-    await expect(hint.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id')
+    await expect(hint.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id#kpi-targets')
     await expect(page.getByTestId('kpi-target-utilisation')).toHaveCount(0)
     await hint.scrollIntoViewIfNeeded()
     expect(errors).toEqual([])
