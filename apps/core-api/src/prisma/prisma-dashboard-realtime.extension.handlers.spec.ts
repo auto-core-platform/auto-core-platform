@@ -1,3 +1,5 @@
+import { PrismaTransactionContext } from './prisma-transaction-context.js';
+import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-realtime-site.storage.js';
 import { DryRunChangeCollector } from '../dry-run/dry-run-change-collector.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import {
@@ -143,6 +145,297 @@ describe('createDashboardRealtimeExtension handlers', () => {
         entityId: 'fr-1',
         siteId: 'site-9',
         status: 'SIGNED',
+      });
+    });
+  });
+
+  describe('WORKSHOP_ORDER enrichment (AUT-2705)', () => {
+    it('scopes a workshop order write to the site room of the order', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest
+        .fn()
+        .mockResolvedValue({ id: 'order-1', site_id: 'site-A' });
+
+      await runWithTenant(() =>
+        handlers.update.call(undefined, {
+          model: 'WorkshopOrder',
+          args: { where: { id: 'order-1' }, data: { status: 'IN_PROGRESS' } },
+          query,
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_ORDER',
+        action: 'UPDATED',
+        entityId: 'order-1',
+        siteId: 'site-A',
+      });
+    });
+  });
+
+  describe('site of the order for workshop rows (AUT-2705)', () => {
+    const parentWith = (site: string | null, fails = false) => ({
+      $parent: {
+        workshopOrder: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue(site ? [{ site_id: site }] : []),
+          findFirst: jest
+            .fn()
+            .mockImplementation(() =>
+              fails
+                ? Promise.reject(new Error('not committed'))
+                : Promise.resolve(site ? { site_id: site } : null),
+            ),
+        },
+        workshopTask: {
+          findFirst: jest.fn().mockResolvedValue({
+            workshop_order: { site_id: site },
+          }),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ workshop_order: { site_id: site } }]),
+        },
+      },
+    });
+
+    it.each([
+      ['WorkshopTask', { id: 'r1', workshop_order_id: 'o1' }, 'WORKSHOP_TASK'],
+      [
+        'WorkshopMedia',
+        { id: 'r1', workshop_order_id: 'o1' },
+        'WORKSHOP_MEDIA',
+      ],
+      [
+        'WorkshopTaskLineItem',
+        { id: 'r1', workshop_task_id: 't1' },
+        'WORKSHOP_TASK_LINE_ITEM',
+      ],
+      ['LaborEntry', { id: 'r1', workshop_task_id: 't1' }, 'LABOR_ENTRY'],
+    ])(
+      'sends a back-office %s write without request scope to the site room of its order',
+      async (model, row, type) => {
+        const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+        await runWithTenant(() =>
+          handlers.update.call(parentWith('site-B'), {
+            model,
+            args: { where: { id: 'r1' }, data: {} },
+            query: jest.fn().mockResolvedValue(row),
+          }),
+        );
+
+        expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+          type,
+          action: 'UPDATED',
+          entityId: 'r1',
+          siteId: 'site-B',
+        });
+      },
+    );
+
+    it('drops the event instead of sending it tenant-wide when the order site cannot be read', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.update.call(parentWith('site-B', true), {
+          model: 'WorkshopTask',
+          args: { where: { id: 'r1' }, data: {} },
+          query: jest
+            .fn()
+            .mockResolvedValue({ id: 'r1', workshop_order_id: 'o1' }),
+        }),
+      );
+
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('sends a back-office updateMany on tasks to the site room of the order named in where', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parent, {
+          model: 'WorkshopTask',
+          args: {
+            where: { id: 't1', workshop_order_id: 'o1' },
+            data: { status: 'PAUSED' },
+          },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        }),
+      );
+
+      expect(parent.$parent.workshopOrder.findFirst).toHaveBeenCalledWith({
+        where: { id: 'o1' },
+        select: { site_id: true },
+      });
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: undefined,
+        siteId: 'site-B',
+      });
+    });
+
+    it('resolves a bulk task write by task id and a bulk line-item delete by task reference', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(async () => {
+        await handlers.updateMany.call(parentWith('site-B'), {
+          model: 'WorkshopTask',
+          args: { where: { id: 't1' }, data: {} },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        });
+        await handlers.deleteMany.call(parentWith('site-C'), {
+          model: 'WorkshopTaskLineItem',
+          args: { where: { workshop_task_id: 't1' } },
+          query: jest.fn().mockResolvedValue({ count: 2 }),
+        });
+      });
+
+      expect(emitEntityUpdated.mock.calls.map((c) => c[1].siteId)).toEqual([
+        'site-B',
+        'site-C',
+      ]);
+    });
+
+    it('sends a bulk updateMany with where.id.in to the site room of the tasks', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parent, {
+          model: 'WorkshopTask',
+          args: {
+            where: { id: { in: ['t1', 't2'] }, status: 'WAITING_CUSTOMER' },
+            data: { status: 'IN_PROGRESS' },
+          },
+          query: jest.fn().mockResolvedValue({ count: 2 }),
+        }),
+      );
+
+      expect(parent.$parent.workshopTask.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['t1', 't2'] } },
+        select: { workshop_order: { select: { site_id: true } } },
+      });
+      expect(emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: undefined,
+        siteId: 'site-B',
+      });
+    });
+
+    it('emits once per site when the tasks of a bulk write belong to different sites', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+      parent.$parent.workshopTask.findMany.mockResolvedValue([
+        { workshop_order: { site_id: 'site-B' } },
+        { workshop_order: { site_id: 'site-C' } },
+        { workshop_order: { site_id: 'site-B' } },
+      ]);
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parent, {
+          model: 'WorkshopTask',
+          args: { where: { id: { in: ['t1', 't2', 't3'] } }, data: {} },
+          query: jest.fn().mockResolvedValue({ count: 3 }),
+        }),
+      );
+
+      expect(emitEntityUpdated.mock.calls.map((c) => c[1].siteId)).toEqual([
+        'site-B',
+        'site-C',
+      ]);
+    });
+
+    it('sends a task deleteMany to the site room of the order named in where, although the task row is already gone', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const parent = parentWith('site-B');
+      parent.$parent.workshopTask.findMany.mockResolvedValue([]);
+
+      await runWithTenant(() =>
+        handlers.deleteMany.call(parent, {
+          model: 'WorkshopTask',
+          args: { where: { id: 't1', workshop_order_id: 'o1' } },
+          query: jest.fn().mockResolvedValue({ count: 1 }),
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'DELETED',
+        entityId: undefined,
+        siteId: 'site-B',
+      });
+    });
+
+    it('drops a bulk write whose where has no usable reference', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(parentWith('site-B'), {
+          model: 'WorkshopTask',
+          args: { where: { status: 'OPEN' }, data: {} },
+          query: jest.fn().mockResolvedValue({ count: 3 }),
+        }),
+      );
+
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('resolves the site of an order created in the same open transaction', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const txClient = {
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({ site_id: 'site-TX' }),
+        },
+      };
+      // The pool client cannot see the uncommitted order.
+      const poolClient = parentWith(null, true);
+
+      await runWithTenant(() =>
+        PrismaTransactionContext.run(txClient as never, () =>
+          handlers.create.call(poolClient, {
+            model: 'WorkshopTask',
+            args: { data: {} },
+            query: jest
+              .fn()
+              .mockResolvedValue({ id: 'r1', workshop_order_id: 'o-new' }),
+          }),
+        ),
+      );
+
+      expect(poolClient.$parent.workshopOrder.findFirst).not.toHaveBeenCalled();
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'CREATED',
+        entityId: 'r1',
+        siteId: 'site-TX',
+      });
+    });
+  });
+
+  describe('request site scope (AUT-2705)', () => {
+    it('sends a task write of a guarded mechanic request to the site room of the order', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest.fn().mockResolvedValue({ id: 'task-1' });
+
+      await runWithTenant(() => {
+        DashboardRealtimeSiteStorage.enter('site-A');
+        return handlers.update.call(undefined, {
+          model: 'WorkshopTask',
+          args: { where: { id: 'task-1' }, data: { status: 'DONE' } },
+          query,
+        });
+      });
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'task-1',
+        siteId: 'site-A',
       });
     });
   });

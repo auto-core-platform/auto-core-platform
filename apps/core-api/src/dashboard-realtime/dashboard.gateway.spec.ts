@@ -835,6 +835,32 @@ describe('DashboardGateway', () => {
     expect(deliveries.get(socketSiteB)).toEqual([]);
   });
 
+  it('does not deliver a site-scoped WORKSHOP_TASK event to a socket in another site room (AUT-2705)', async () => {
+    const { registerSocket, deliveries, emittedRooms } =
+      createRoomRoutingHarness();
+    const socketSiteA = registerSocket('socket-a', 'tenant-a', 'user-a');
+    const socketSiteB = registerSocket('socket-b', 'tenant-a', 'user-b');
+
+    siteContext.resolveSiteId
+      .mockResolvedValueOnce('site-a')
+      .mockResolvedValueOnce('site-b');
+    await gateway.handleConnection(socketSiteA);
+    await gateway.handleConnection(socketSiteB);
+
+    const payload: DashboardEntityUpdatedPayload = {
+      type: 'WORKSHOP_TASK',
+      action: 'UPDATED',
+      entityId: 'task-1',
+      siteId: 'site-a',
+      timestamp: new Date().toISOString(),
+    };
+
+    gateway.emitEntityUpdated('tenant-a', payload);
+
+    expect(emittedRooms).toEqual(['site_site-a']);
+    expect(deliveries.get(socketSiteB)).toEqual([]);
+  });
+
   it('delivers tenant-wide entity_updated to all tenant sockets once', async () => {
     const { registerSocket, deliveries, emittedRooms } =
       createRoomRoutingHarness();

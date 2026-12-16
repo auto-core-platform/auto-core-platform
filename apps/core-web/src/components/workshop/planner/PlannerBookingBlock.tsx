@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
@@ -256,7 +257,7 @@ function BookingHeader({
   reserveTrigger: boolean
   children: React.ReactNode
 }) {
-  const model = `${booking.vehicle.make} ${booking.vehicle.model}`
+  const model = formatVehicleLabel({ make: booking.vehicle.make, model: booking.vehicle.model })
   // Order, plate, conflict and status are at least 44px tall, so the tyre chip and mechanic
   // line below stay clear of the top-right extend trigger and keep their full width.
   return (
@@ -269,14 +270,8 @@ function BookingHeader({
       </div>
       {booking.customer && <p className="max-w-full truncate font-medium">{booking.customer.displayName}</p>}
       <p className="max-w-full truncate text-muted-foreground">
-        {booking.vehicle.plate ? (
-          <>
-            <span>{booking.vehicle.plate}</span>
-            <span> · {model}</span>
-          </>
-        ) : (
-          model
-        )}
+        {booking.vehicle.plate && <span>{booking.vehicle.plate}</span>}
+        {booking.vehicle.plate && model ? <span> · {model}</span> : model}
       </p>
       <ConflictNote conflict={conflict} />
       <CustomerNotInformedMarker show={booking.customerNotInformed === true} />

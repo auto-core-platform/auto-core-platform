@@ -1,3 +1,4 @@
+import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { CalendarPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -18,7 +19,7 @@ type PlannerUnassignedBarProps = {
 function vehicleLabel(order: PlannerUnassignedOrder): string {
   const { vehicle } = order
   if (!vehicle) return ''
-  return [`${vehicle.make} ${vehicle.model}`, vehicle.plate].filter(Boolean).join(' · ')
+  return joinLabelParts([formatVehicleLabel(vehicle), vehicle.plate])
 }
 
 /** Active orders without a bay (AUT-2072): they have no grid row, so they are listed here and planned onto a bay. */

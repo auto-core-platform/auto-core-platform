@@ -405,7 +405,8 @@
         },
         "receiveToast": {
           "success": "Teile als ausgegeben gebucht.",
-          "failed": "Teile konnten nicht ausgegeben werden."
+          "failed": "Teile konnten nicht ausgegeben werden.",
+          "notFound": "Keine Reservierung für dieses Teil. Bitte Teilelager fragen."
         },
         "status": {
           "REQUESTED": "Angefordert",
@@ -2168,7 +2169,7 @@
     },
     "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
-    "newTaskPlaceholder": "Neue Aufgabe…",
+    "newTaskPlaceholder": "Neue Aufgabe *",
     "addTask": "Aufgabe",
     "noTasks": "Noch keine Aufgaben. Fügen Sie die erste Aufgabe hinzu.",
     "internalNotes": "Interne Notizen",
@@ -2195,7 +2196,8 @@
     "mechanicNotesAria": "Mechaniker-Notizen",
     "statusAria": "Aufgabenstatus",
     "costBearer": "Kostenträger",
-    "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger."
+    "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
+    "addTaskNeedsTitle": "Titel der Aufgabe eingeben"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -2203,6 +2205,12 @@
     "noResults": "Keine passenden Katalogpositionen gefunden.",
     "laborGroup": "Arbeit",
     "partsGroup": "Teile",
+    "freeTextGroup": "Als Freitext hinzufügen",
+    "addFreeText": {
+      "LABOR": "„{{text}}“ als Arbeit hinzufügen",
+      "PART": "„{{text}}“ als Teil hinzufügen",
+      "FEE": "„{{text}}“ als Gebühr hinzufügen"
+    },
     "freeText": "Freitext, nicht im Lager",
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
@@ -2230,9 +2238,19 @@
     "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
-    "quantityAria": "Menge {{itemNo}}",
-    "unitPriceAria": "Einzelpreis {{itemNo}}",
-    "deleteLineAria": "Zeile löschen {{itemNo}}"
+    "quantityAria": "Menge für Position {{name}}",
+    "unitPriceAria": "Einzelpreis für Position {{name}}",
+    "deleteLineAria": "Position {{name}} entfernen",
+    "newQtyAria": "Menge der neuen Position",
+    "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
+    "addNeedsItem": "Erst eine Position wählen",
+    "error": {
+      "qtyPositive": "Menge muss größer als 0 sein",
+      "priceNegative": "Preis darf nicht negativ sein",
+      "hoursNegative": "Stunden dürfen nicht negativ sein",
+      "notANumber": "Zahl eingeben, z. B. 2,5",
+      "tooManyDecimals": "Zu viele Nachkommastellen"
+    }
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -2670,7 +2688,8 @@
       "review": {
         "nav": "3 · Prüfen",
         "title": "Zusammenfassung",
-        "subtitle": "Auftrag {{orderNumber}} · {{vehicle}}"
+        "subtitle": "Auftrag {{orderNumber}} · {{vehicle}}",
+        "subtitleNoVehicle": "Auftrag {{orderNumber}}"
       }
     },
     "actions": {

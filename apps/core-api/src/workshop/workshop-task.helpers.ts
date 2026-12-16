@@ -450,6 +450,8 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
     where: {
       id: taskId,
       tenant_id: tenantId,
+      // The order id lets the realtime event find the order's site after the row itself is gone (AUT-2705).
+      workshop_order_id: orderId,
       workshop_order: { site_id: siteId },
     },
   });

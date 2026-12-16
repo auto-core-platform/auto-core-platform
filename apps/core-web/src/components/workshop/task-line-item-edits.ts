@@ -46,11 +46,6 @@ export function sumLineItems(
     .reduce((acc, item) => acc + item.qty * item.unitPrice, 0);
 }
 
-export function toSafeQuantity(value: string): number {
-  const qty = Number(value);
-  return Number.isFinite(qty) && qty > 0 ? qty : 1;
-}
-
 /** Labor lines keep the operation, the time and the cost rate they were added with. */
 export function buildLaborMetadata(
   staged: {
@@ -67,5 +62,20 @@ export function buildLaborMetadata(
     standardAw: staged.standardAw ?? qty,
     actualHours: null,
     internalCostRate,
+  };
+}
+
+/** Draft of a line typed into the search without catalogue or stock reference. */
+export function buildFreeTextDraft(
+  type: WorkshopLineItemType,
+  text: string,
+  laborRate: number | null | undefined,
+) {
+  return {
+    type,
+    itemNo: text,
+    description: text,
+    unitPrice: type === "LABOR" ? (laborRate ?? 0) : 0,
+    label: text,
   };
 }

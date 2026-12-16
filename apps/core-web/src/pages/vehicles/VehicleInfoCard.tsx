@@ -18,6 +18,7 @@ import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
+import { VIN_LENGTH, normalizeVin, vinProblem } from '@/components/vehicles/vehicle-vin'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
@@ -46,6 +47,7 @@ type EditableFieldConfig = {
   emptyText?: string
   wide?: boolean
   schema?: ZodType<string>
+  describeDraft?: (draft: string) => string
   onSave: (nextValue: string) => Promise<void> | void
 }
 
@@ -102,6 +104,11 @@ type FieldsInput = {
 
 function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput): EditableFieldConfig[] {
   const requiredText = z.string().trim().min(1, t('detail.requiredText'))
+  // Same check as the create dialog, before anything is sent.
+  const vinSchema = z.string().superRefine((value, ctx) => {
+    const problem = vinProblem(value)
+    if (problem) ctx.addIssue({ code: 'custom', message: t(problem === 'charset' ? 'dialog.vinCharset' : 'dialog.vinLength') })
+  })
   return [
     {
       field: 'year',
@@ -147,6 +154,8 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
       emptyText: t('detail.empty.vin'),
       ariaLabel: t('detail.aria.vin'),
       wide: true,
+      schema: vinSchema,
+      describeDraft: (draft) => t('dialog.vinCount', { count: normalizeVin(draft).length, max: VIN_LENGTH }),
     },
     {
       field: 'plate',
@@ -206,7 +215,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           </LazyNamespaceContentGate>
         ) : null}
         <div className='grid grid-cols-2 gap-3'>
-          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema, onSave }) => (
+          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema, describeDraft, onSave }) => (
             <div key={field} className={wide ? 'col-span-2' : undefined}>
               <div className='text-muted-foreground'>{label}</div>
               <InlineEdit
@@ -216,6 +225,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
                 emptyText={emptyText}
                 ariaLabel={ariaLabel}
                 schema={schema}
+                describeDraft={describeDraft}
                 describeSaveError={field === 'vin' ? describeVinSaveError : undefined}
               />
             </div>

@@ -204,7 +204,8 @@
         "lpg": "Autogas"
       }
     },
-    "vinInvalid": "FIN: 17 Zeichen, ohne I, O, Q",
+    "vinLength": "FIN: 17 Zeichen",
+    "vinCharset": "FIN: keine I, O, Q",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
     "yearTooLate": "Baujahr höchstens {{max}}",

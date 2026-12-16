@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
-import { workshopOrderPeekPhone, workshopOrderPeekTotal, workshopOrderToListRow } from './WorkshopOrderPeekContent'
+import { workshopOrderPeekDescription, workshopOrderPeekPhone, workshopOrderPeekTotal, workshopOrderToListRow } from './WorkshopOrderPeekContent'
 
 describe('workshopOrderToListRow (AUT-1882)', () => {
   it('leaves out the unknown year and empty make/model of a booking-created vehicle', () => {
@@ -50,5 +50,17 @@ describe('peek total and phone (AUT-2035)', () => {
     expect(workshopOrderPeekPhone(order)).toEqual({ label: '+43 664 123 45 67', href: 'tel:+436641234567' })
     expect(workshopOrderPeekPhone({ ...order, customer: null } as unknown as WorkshopOrder)?.href).toBe('tel:066411122')
     expect(workshopOrderPeekPhone({ id: 'x' } as unknown as WorkshopOrder)).toBeNull()
+  })
+})
+
+describe('workshopOrderPeekDescription (AUT-2333)', () => {
+  it('leaves no dangling separator for a vehicle without make/model/year', () => {
+    expect(workshopOrderPeekDescription({ customer: 'Erika Neumann', vehicle: '' })).toBe('Erika Neumann')
+  })
+
+  it('joins customer and vehicle label', () => {
+    expect(workshopOrderPeekDescription({ customer: 'Erika Neumann', vehicle: '2019 Skoda Octavia' })).toBe(
+      'Erika Neumann · 2019 Skoda Octavia',
+    )
   })
 })

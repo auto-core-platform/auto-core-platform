@@ -71,4 +71,10 @@ describe('PlannerUnassignedBar', () => {
     renderBar([])
     expect(screen.queryByTestId('planner-unassigned')).toBeNull()
   })
+
+  it('WHEN the vehicle has no make/model THEN the line shows only the plate without separators (AUT-2333)', () => {
+    renderBar([{ ...order, vehicle: { id: 'v-2', make: '', model: '', year: 0, plate: 'W-777 EN' } }])
+    const text = screen.getByText('W-777 EN', { exact: false }).textContent ?? ''
+    expect(text).toMatch(/^W-777 EN · Lukas Hofer/)
+  })
 })

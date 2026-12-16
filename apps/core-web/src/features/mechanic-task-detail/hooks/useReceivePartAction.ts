@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useCancelPartRequest, useReceiveAllParts, useReceivePart } from '@/api/mechanic'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 export function useReceivePartAction(taskId: string) {
   const { t } = useTranslation('workshop')
@@ -9,12 +9,18 @@ export function useReceivePartAction(taskId: string) {
   const receiveAll = useReceiveAllParts()
   const cancelRequest = useCancelPartRequest()
 
+  /** AUT-2705: a missing reservation (404) gets its own clear text instead of the generic "not found". */
+  const receiveFailureMessage = (error: unknown) =>
+    getHttpErrorStatus(error) === 404
+      ? t('mechanic.taskDetail.parts.receiveToast.notFound')
+      : getErrorMessage(error, t('mechanic.taskDetail.parts.receiveToast.failed'))
+
   const handleReceive = async (lineItemId: string) => {
     try {
       await receivePart.mutateAsync({ taskId, lineItemId })
       toast.success(t('mechanic.taskDetail.parts.receiveToast.success'))
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('mechanic.taskDetail.parts.receiveToast.failed')))
+      toast.error(receiveFailureMessage(error))
     }
   }
 
@@ -23,7 +29,7 @@ export function useReceivePartAction(taskId: string) {
       await receiveAll.mutateAsync({ taskId })
       toast.success(t('mechanic.taskDetail.parts.receiveAllToast.success'))
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('mechanic.taskDetail.parts.receiveToast.failed')))
+      toast.error(receiveFailureMessage(error))
     }
   }
 
