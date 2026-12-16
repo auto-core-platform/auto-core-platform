@@ -427,6 +427,8 @@
         "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV",
         "attached_one": "{{count}} Datei wird mit dem Befund gesendet",
         "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
+        "alreadySent_one": "{{count}} Datei bereits gesendet",
+        "alreadySent_other": "{{count}} Dateien bereits gesendet",
         "attachedList": "Angehängte Dateien"
       },
       "requestPart": {

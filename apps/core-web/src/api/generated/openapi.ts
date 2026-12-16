@@ -16915,8 +16915,10 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
-            /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
+            /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
+            /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
+            sentMediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** @description Latest finding sent to the advisor for this task (any status), or null. */
             latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;

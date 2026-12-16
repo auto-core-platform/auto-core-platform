@@ -55,6 +55,14 @@ describe('useMediaUpload attachments', () => {
     expect(result.current.findingMediaIds).toEqual([])
   })
 
+  it('starts without photos a finding already carries and sends [] instead of omitting the list', () => {
+    const { result } = renderHook(() => useMediaUpload('task-1', [], ['sent-1']))
+
+    expect(result.current.attachedMediaIds).toEqual([])
+    expect(result.current.sentCount).toBe(1)
+    expect(result.current.findingMediaIds).toEqual([])
+  })
+
   it('keeps a photo that finished uploading after the sent ids were captured', async () => {
     const { result } = renderHook(() => useMediaUpload('task-1', ['old-1']))
     const sentWhenTapped = result.current.attachedMediaIds
