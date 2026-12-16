@@ -18,6 +18,17 @@ const REUSABLE_STATUSES: ReadonlySet<WorkshopOrderStatus> = new Set([
   WorkshopOrderStatus.IN_PROGRESS,
 ]);
 
+/** AUT-2658: id and number of the newest version; follow-up endpoints take the version id, not the estimate id. */
+function newestVersion(
+  versions: ReadonlyArray<{ id: string; version: number }>,
+): {
+  versionId: string;
+  version: number;
+} {
+  const newest = versions.reduce((a, b) => (b.version > a.version ? b : a));
+  return { versionId: newest.id, version: newest.version };
+}
+
 /**
  * AUT-1918: "Neuer Kostenvoranschlag" in one call. Reuses the open order of the vehicle, otherwise opens an INTAKE
  * order without intake values, and makes sure the order has an estimate. Rights, tenant and site are checked by
@@ -69,7 +80,7 @@ export class WorkshopEstimateQuoteService {
       orderNumber: order.order_number,
       estimateId: estimate.id,
       estimateNumber: estimate.estimate_number,
-      version: Math.max(1, ...estimate.versions.map((v) => v.version)),
+      ...newestVersion(estimate.versions),
       reused: false,
     };
   }
@@ -89,7 +100,7 @@ export class WorkshopEstimateQuoteService {
             id: true,
             estimate_number: true,
             versions: {
-              select: { version: true },
+              select: { id: true, version: true },
               orderBy: { version: 'desc' },
               take: 1,
             },
@@ -113,10 +124,7 @@ export class WorkshopEstimateQuoteService {
       orderNumber: live.order_number,
       estimateId: existing?.id ?? created!.id,
       estimateNumber: existing?.estimate_number ?? created!.estimate_number,
-      version: Math.max(
-        1,
-        ...(existing?.versions ?? created!.versions).map((v) => v.version),
-      ),
+      ...newestVersion(existing?.versions ?? created!.versions),
       reused: true,
     };
   }
