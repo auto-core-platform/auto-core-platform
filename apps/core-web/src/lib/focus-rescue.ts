@@ -1,0 +1,98 @@
+import * as React from 'react'
+
+const MAIN_ID = 'main-content'
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+/** Overlays hand focus back through their own close handling (AUT-2614), so they are left alone. */
+const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]'
+
+type Tracked = { node: Element; ancestors: Element[]; path: string }
+
+function isVisible(el: HTMLElement): boolean {
+  return el.getClientRects().length > 0
+}
+
+function firstFocusable(root: Element): HTMLElement | null {
+  for (const el of root.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    if (isVisible(el)) return el
+  }
+  return null
+}
+
+function main(): HTMLElement | null {
+  return document.getElementById(MAIN_ID)
+}
+
+function rescue(tracked: Tracked) {
+  if (tracked.node.isConnected) return
+  const active = document.activeElement
+  if (active && active !== document.body) return
+  if (document.querySelector('[aria-modal="true"], [data-state="open"][role="dialog"], [data-state="open"][role="alertdialog"]')) return
+  const mainEl = main()
+  if (window.location.pathname !== tracked.path) {
+    mainEl?.focus({ preventScroll: true })
+    return
+  }
+  const parent = tracked.ancestors.find((a) => a.isConnected)
+  if (parent && mainEl?.contains(parent) && parent !== mainEl) {
+    const next = firstFocusable(parent)
+    if (next) {
+      next.focus({ preventScroll: true })
+      return
+    }
+  }
+  mainEl?.focus({ preventScroll: true })
+}
+
+/**
+ * Safety net: when the focused element leaves the page content (a button replaced by its
+ * follow-up, an editor closed, a route change) and focus would fall to `<body>`, move it to the
+ * first control in the nearest surviving container, or to `#main-content` (AUT-2614 R25/R26).
+ */
+export function installFocusRescue(): () => void {
+  let tracked: Tracked | null = null
+  let scheduled = false
+
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target
+    if (!(target instanceof Element) || target === document.body || target.id === MAIN_ID) {
+      tracked = null
+      return
+    }
+    const mainEl = main()
+    if (!mainEl || !mainEl.contains(target) || target.closest(OVERLAY)) {
+      tracked = null
+      return
+    }
+    const ancestors: Element[] = []
+    for (let el = target.parentElement; el && el !== mainEl; el = el.parentElement) ancestors.push(el)
+    ancestors.push(mainEl)
+    tracked = { node: target, ancestors, path: window.location.pathname }
+  }
+
+  const check = () => {
+    scheduled = false
+    const current = tracked
+    if (!current || current.node.isConnected) return
+    tracked = null
+    rescue(current)
+  }
+
+  const observer = new MutationObserver(() => {
+    if (!tracked || tracked.node.isConnected || scheduled) return
+    scheduled = true
+    // Let React finish rendering the follow-up control before looking for it.
+    requestAnimationFrame(() => setTimeout(check, 0))
+  })
+
+  document.addEventListener('focusin', onFocusIn)
+  observer.observe(document.body, { childList: true, subtree: true })
+  return () => {
+    document.removeEventListener('focusin', onFocusIn)
+    observer.disconnect()
+  }
+}
+
+export function useFocusRescue() {
+  React.useEffect(() => installFocusRescue(), [])
+}

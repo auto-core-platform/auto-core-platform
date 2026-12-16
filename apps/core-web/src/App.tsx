@@ -43,6 +43,7 @@ import { SavedViewRenameHost } from '@/features/saved-views/SavedViewRenameHost'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { ensureCustomerSearchI18n } from '@/components/sales/customer-search-i18n'
 import { generateId } from '@/lib/id'
+import { useFocusRescue } from '@/lib/focus-rescue'
 import {
   APP_ROUTE_PATHS,
   LANDING_DEMO_SIGN_IN_FINISH_ALT_PATH,
@@ -96,6 +97,7 @@ const ShellPurgePrompt = React.lazy(() =>
 )
 
 function AppMain() {
+  useFocusRescue()
   return (
     <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 pb-[max(env(safe-area-inset-bottom,0px),var(--phone-nav-h))]">
       <header className="sticky top-0 z-10 flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[env(safe-area-inset-top,0px))]">
