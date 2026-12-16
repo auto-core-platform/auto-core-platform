@@ -38,6 +38,37 @@ import {
 
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
+type ObservedOverrun = Awaited<
+  ReturnType<WorkshopEstimateOverrunService['observe']>
+>;
+
+/** The customer notice of an observed overrun, in the shape the deviation computation of the list takes. */
+function deviationOverrunOf(overrun: ObservedOverrun) {
+  if (!overrun) return null;
+  return {
+    notified_at: overrun.notified_at ? new Date(overrun.notified_at) : null,
+    notified_amount_gross:
+      overrun.notified_amount_gross === null
+        ? null
+        : new Prisma.Decimal(overrun.notified_amount_gross),
+  };
+}
+
+/** Deviation of the current gross from the approved gross, computed like the estimates list (AUT-2719). */
+function estimateDeviationOf(
+  approvedGross: Parameters<typeof toMoney>[0],
+  currentGross: Parameters<typeof toMoney>[0],
+  thresholdPct: string,
+  overrun: ObservedOverrun,
+) {
+  return computeEstimateDeviation({
+    approvedGross: toMoney(approvedGross),
+    currentGross: toMoney(currentGross),
+    thresholdPct,
+    overrun: deviationOverrunOf(overrun),
+  });
+}
+
 export async function readWorkshopEstimate(
   prisma: PrismaService,
   overruns: WorkshopEstimateOverrunService,
@@ -122,22 +153,12 @@ export async function readWorkshopEstimate(
   // The same computation as the estimates list, so the order page and the list never disagree (AUT-2719).
   const deviation =
     approvedSnapshot && current
-      ? computeEstimateDeviation({
-          approvedGross: toMoney(approvedSnapshot.totals.total_gross),
-          currentGross: toMoney(current.totalGross),
+      ? estimateDeviationOf(
+          approvedSnapshot.totals.total_gross,
+          current.totalGross,
           thresholdPct,
-          overrun: overrun
-            ? {
-                notified_at: overrun.notified_at
-                  ? new Date(overrun.notified_at)
-                  : null,
-                notified_amount_gross:
-                  overrun.notified_amount_gross === null
-                    ? null
-                    : new Prisma.Decimal(overrun.notified_amount_gross),
-              }
-            : null,
-        })
+          overrun,
+        )
       : undefined;
 
   return toWorkshopEstimateDto({

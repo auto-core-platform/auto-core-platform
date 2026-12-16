@@ -144,40 +144,8 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             </>
           }
           asideLabel={t('orderDetail.contextLabel')}
-          aside={
-            <>
-              <CustomerVehicleInfo
-                order={order}
-                assignedTechName={tech.assignedTechName}
-                assignedTechId={tech.assignedTechId}
-                mechanics={tech.activeMechanics}
-                bayName={tech.assignedBayName}
-                canAssignTech={tech.canAssignTech}
-                isAssigningTech={tech.isAssigningTech}
-                onAssignedTechChange={tech.onAssignedTechChange}
-                schedule={schedule}
-              />
-              <InternalNotesCard
-                order={order}
-                isLocked={taskWriteBlocked}
-                onSave={(value) => void orderActions.saveNotes(value)}
-                undoNotesAction={
-                  <WorkshopOrderUndoNotesAction order={order} runNotesUndo={orderActions.runNotesUndo} />
-                }
-              />
-              <OrderAdvisorSidePanels order={order} />
-            </>
-          }
-          below={
-            <>
-              <VehicleIdentityBanner vehicleId={order.vehicle.id} />
-              <OrderMeasurementsGroup
-                orderId={order.id}
-                vehicleId={order.vehicle.id}
-                tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} swapOrder={swapOrderOf(order, isLocked)} />}
-              />
-            </>
-          }
+          aside={<OrderContextColumn order={order} isLocked={taskWriteBlocked} tech={tech} schedule={schedule} orderActions={orderActions} />}
+          below={<OrderBelowSections order={order} isLocked={isLocked} />}
         >
           <WorkshopOrderSaveFailures order={order} actions={orderActions} />
           <TaskList
@@ -217,20 +185,93 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
       </div>
 
-      {fitment.modalProps && <FitmentSearchModal {...fitment.modalProps} />}
-
-      <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
-
-      <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
-
-      <DeleteTaskDialog
-        task={taskActions.taskPendingDelete}
-        canDelete={taskActions.canDeleteTasks}
-        isDeleting={taskActions.isDeletingTask}
-        onClose={taskActions.cancelDeleteTask}
-        onConfirm={() => void taskActions.confirmDeleteTask()}
-      />
+      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} />
     </div>
+  );
+}
+
+/** Context column: order info, customer and vehicle, internal notes and the advisor panels. */
+function OrderContextColumn({
+  order,
+  isLocked,
+  tech,
+  schedule,
+  orderActions,
+}: {
+  order: WorkshopOrder;
+  isLocked: boolean;
+  tech: ReturnType<typeof useWorkshopTechAssignment>;
+  schedule: ReturnType<typeof useWorkshopOrderSchedule>;
+  orderActions: ReturnType<typeof useWorkshopOrderActions>;
+}) {
+  return (
+    <>
+      <CustomerVehicleInfo
+        order={order}
+        assignedTechName={tech.assignedTechName}
+        assignedTechId={tech.assignedTechId}
+        mechanics={tech.activeMechanics}
+        bayName={tech.assignedBayName}
+        canAssignTech={tech.canAssignTech}
+        isAssigningTech={tech.isAssigningTech}
+        onAssignedTechChange={tech.onAssignedTechChange}
+        schedule={schedule}
+      />
+      <InternalNotesCard
+        order={order}
+        isLocked={isLocked}
+        onSave={(value) => void orderActions.saveNotes(value)}
+        undoNotesAction={<WorkshopOrderUndoNotesAction order={order} runNotesUndo={orderActions.runNotesUndo} />}
+      />
+      <OrderAdvisorSidePanels order={order} />
+    </>
+  );
+}
+
+/** Full-width sections below both columns: vehicle identity and measurements with tyre sets. */
+function OrderBelowSections({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
+  return (
+    <>
+      <VehicleIdentityBanner vehicleId={order.vehicle.id} />
+      <OrderMeasurementsGroup
+        orderId={order.id}
+        vehicleId={order.vehicle.id}
+        tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} swapOrder={swapOrderOf(order, isLocked)} />}
+      />
+    </>
+  );
+}
+
+/** Dialogs of the order page: fitment search, Pickerl record, invoice issue confirmation and task deletion. */
+function OrderDialogs({
+  order,
+  fitment,
+  pickerl,
+  checkout,
+  taskActions,
+}: {
+  order: WorkshopOrder;
+  fitment: ReturnType<typeof useWorkshopFitmentSearch>;
+  pickerl: ReturnType<typeof useWorkshopPickerlPrompt>;
+  checkout: ReturnType<typeof useWorkshopCheckout>;
+  taskActions: ReturnType<typeof useWorkshopTaskActions>;
+}) {
+  return (
+    <>
+        {fitment.modalProps && <FitmentSearchModal {...fitment.modalProps} />}
+
+        <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
+
+        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
+
+        <DeleteTaskDialog
+          task={taskActions.taskPendingDelete}
+          canDelete={taskActions.canDeleteTasks}
+          isDeleting={taskActions.isDeletingTask}
+          onClose={taskActions.cancelDeleteTask}
+          onConfirm={() => void taskActions.confirmDeleteTask()}
+        />
+    </>
   );
 }
 
