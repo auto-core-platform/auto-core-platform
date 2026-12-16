@@ -211,7 +211,7 @@ Read tools are tenant- or active-site-scoped by the server. Their tier is `AUTO`
 | `get_legal_entity` | Seller identity as printed on invoices, bank details masked, accounting profile status, tax rates, and number ranges | Read | AUTO |
 | `list_purchase_orders` | List purchase orders for the active site by status, vendor, order date range, or part, newest first | Read | AUTO |
 | `get_purchase_order` | Get a purchase order for the active site: lines with part and quantities, net amounts, vendor, and receipt summary | Read | AUTO |
-| `list_vendors` | List the tenant's vendors, newest first: id, name, and active; no bank or contact details | Read | AUTO |
+| `list_vendors` | List the tenant's vendors, by optional name `query`, newest first: id, name, and active; no bank or contact details | Read | AUTO |
 | `list_catalog_items` | List catalog parts, or labor operations with `type` labor, by query, active flag, and type, with net prices | Read | AUTO |
 | `get_catalog_item` | Get a catalog part: tax class, brand, cost and net price, default bin and vendor, and the last five price history rows | Read | AUTO |
 | `list_price_lists` | List applied supplier price lists with vendor, applied date, and item count, newest first | Read | AUTO |
@@ -537,3 +537,5 @@ All names and records below are fictional German examples.
 
 1. Read the workshop order with `get_workshop_order` (AUTO) and confirm it is `COMPLETED` with billable lines.
 2. To create an invoice draft, a tenant admin must enable `propose_invoice_draft_from_order`; when enabled it is PROPOSE, previews line items with net/VAT/gross totals and the invoice recipient, and creates only a DRAFT invoice when a person applies the pending action. Finalizing, sending, and recording payment stay human-only.
+
+- Every MCP tool input is strict (AUT-2646): an unknown argument is an error `Unbekanntes Argument 'x'; erlaubt: ...` and the tool does not run. Clients must not send extra fields. `list_vendors` takes `query` (name, case-insensitive, 1-100 characters).

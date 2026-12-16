@@ -67,7 +67,7 @@ export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   get_purchase_order:
     'Get a purchase order for the active site: status, lines with part, ordered and received quantities, net unit cost and line net, net total, vendor, and receipt summary | DE: Bestellung des aktiven Standorts: Status, Positionen mit Teil, bestellter und gelieferter Menge, Netto-Stückkosten und Zeilennetto, Nettosumme, Lieferant und Wareneingangsübersicht',
   list_vendors:
-    'List vendors, newest first (keyset cursor, max 25): id, name, and active. Bank and contact details are never returned | DE: Lieferanten, neueste zuerst (Keyset-Cursor, max. 25): ID, Name und Aktivflag. Bank- und Kontaktdaten werden nie geliefert',
+    'List vendors by optional name query, newest first (keyset cursor, max 25): id, name, and active. Bank and contact details are never returned | DE: Lieferanten, optional nach Namen (query), neueste zuerst (Keyset-Cursor, max. 25): ID, Name und Aktivflag. Bank- und Kontaktdaten werden nie geliefert',
   list_catalog_items:
     'Catalog parts (default) or labor operations (type labor) by query, active flag, and type; EUR net price per row, no cost prices (pageSize max 25, opaque cursor) | DE: Katalogteile (Standard) oder Arbeitspositionen (type labor) nach Suchbegriff, Aktivflag und Typ; Netto-EUR-Preis je Zeile, keine Einkaufspreise (pageSize max. 25, Cursor)',
   get_catalog_item:

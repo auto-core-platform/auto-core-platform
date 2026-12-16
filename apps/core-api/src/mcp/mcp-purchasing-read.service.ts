@@ -187,6 +187,9 @@ export class McpPurchasingReadService {
     const pageSize = input.pageSize ?? MCP_DEFAULT_PAGE_SIZE;
 
     const where: Prisma.VendorWhereInput = { tenant_id: tenantId };
+    if (input.query) {
+      where.name = { contains: input.query, mode: 'insensitive' };
+    }
     if (input.cursor) {
       where.AND = [vendorsOlderThan(decodeCursorOrThrow(input.cursor))];
     }
