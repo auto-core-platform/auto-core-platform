@@ -1,11 +1,9 @@
 import { renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { useRestoreFocusOnClose } from './useRestoreFocusOnClose'
 
 describe('useRestoreFocusOnClose', () => {
-  afterEach(() => vi.useRealTimers())
-
   it('focuses the element that had focus when it opened', async () => {
     const input = document.createElement('input')
     document.body.append(input)

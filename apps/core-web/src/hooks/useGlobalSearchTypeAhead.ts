@@ -21,7 +21,7 @@ export function useGlobalSearchTypeAhead(open: boolean) {
     }
     if (consumed) return
     const onKeyDown = (e: KeyboardEvent) => {
-      // AUT-2652: only fields inside the palette are exempt; a page field that still holds focus
+      // AUT-2652: only fields inside a dialog (the palette) are exempt; a page field that still holds focus
       // (e.g. the intake search) must not swallow the keys typed right after Ctrl+K.
       const field =
         e.target instanceof Element &&
