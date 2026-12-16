@@ -973,7 +973,9 @@
     },
     "ESTIMATE_CUSTOMER_INCOMPLETE": {
       "public": true,
-      "params": []
+      "params": [
+        "customerId"
+      ]
     },
     "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
       "public": true,
@@ -4641,6 +4643,10 @@
       "params": []
     },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_NOT_ISSUED": {
       "public": true,
       "params": []
     },

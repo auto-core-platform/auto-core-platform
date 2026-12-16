@@ -64,6 +64,7 @@ describe('useOrderPartLinePalette', () => {
     }
     vi.mocked(partLinesApi.useIssueWorkshopPartLine).mockReturnValue(mutation as never)
     vi.mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue(mutation as never)
+    vi.mocked(partLinesApi.useUndoIssueWorkshopPartLine).mockReturnValue(mutation as never)
   })
   afterEach(cleanup)
 

@@ -611,7 +611,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       render(
         <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={vi.fn()} />,
       )
-      expect(screen.getByRole('button', { name: tle.add })).toBeDisabled()
+      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByText(tle.addNeedsItem)).toBeVisible()
 
       fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'SP' } })

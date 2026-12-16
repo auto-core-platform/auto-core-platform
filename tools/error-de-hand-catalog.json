@@ -969,6 +969,7 @@
   "TASK_HAS_OPEN_PART_REQUEST": "Abschließen nicht möglich: offene Teileanforderung ({{parts}}). Erst erfüllen oder stornieren.",
   "WORKSHOP_INVALID_CATALOG_ITEM": "Der gewählte Lagerartikel existiert nicht. Teil neu suchen.",
   "WORKSHOP_PART_REQUEST_NOT_OPEN": "Diese Teileanforderung ist nicht mehr offen.",
+  "WORKSHOP_PART_NOT_ISSUED": "Keine Entnahme zum Rückgängigmachen.",
   "WORKSHOP_PART_NOT_STAGED": "Für dieses Teil ist nichts bereitgestellt. Erst kommissionieren.",
   "WORKSHOP_ROLE_FORBIDDEN": "Werkstattrolle nicht berechtigt.",
   "WORKSHOP_SCHEDULE_DAY_CLOSED": "Werkstatt an diesem Tag geschlossen.",

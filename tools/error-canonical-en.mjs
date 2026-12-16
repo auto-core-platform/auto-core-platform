@@ -685,6 +685,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The selected stock article does not exist. Search for the part again.',
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
+  WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   CREDIT_DATE_BEFORE_INVOICE:
