@@ -4,6 +4,8 @@ import type { AttendanceState } from './dto/hr-clock.dto.js';
 
 export const ATTENDANCE_SEQUENCE_INVALID = 'ATTENDANCE_SEQUENCE_INVALID';
 export const ATTENDANCE_NOTE_REQUIRED = 'ATTENDANCE_NOTE_REQUIRED';
+export const ATTENDANCE_DAY_INVALID = 'ATTENDANCE_DAY_INVALID';
+export const ATTENDANCE_EMPLOYEE_NOT_FOUND = 'ATTENDANCE_EMPLOYEE_NOT_FOUND';
 export const ATTENDANCE_EVENT_NOT_FOUND = 'ATTENDANCE_EVENT_NOT_FOUND';
 export const ATTENDANCE_EVENT_ALREADY_CANCELLED =
   'ATTENDANCE_EVENT_ALREADY_CANCELLED';
@@ -199,6 +201,35 @@ export function noteRequired(): HttpException {
       message: 'A note is required for manual attendance entries',
     },
     HttpStatus.BAD_REQUEST,
+  );
+}
+
+/** Strict `YYYY-MM-DD` that is a real calendar day; anything else is a coded 400. */
+export function requireValidDay(day: unknown): string {
+  if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    const d = new Date(`${day}T00:00:00Z`);
+    if (!isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day) {
+      return day;
+    }
+  }
+  throw new HttpException(
+    {
+      statusCode: HttpStatus.BAD_REQUEST,
+      code: ATTENDANCE_DAY_INVALID,
+      message: 'day must be a real date in YYYY-MM-DD format',
+    },
+    HttpStatus.BAD_REQUEST,
+  );
+}
+
+export function employeeNotFound(employeeId: string): HttpException {
+  return new HttpException(
+    {
+      statusCode: HttpStatus.NOT_FOUND,
+      code: ATTENDANCE_EMPLOYEE_NOT_FOUND,
+      message: `Employee ${employeeId} not found in this tenant`,
+    },
+    HttpStatus.NOT_FOUND,
   );
 }
 

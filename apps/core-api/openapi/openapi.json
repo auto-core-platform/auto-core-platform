@@ -12584,8 +12584,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -12804,8 +12808,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -32537,6 +32545,20 @@
           "sku": {
             "type": "string"
           },
+          "partName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog item name; list responses only, null elsewhere"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "partNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Human-readable part number (the SKU, or the first OEM number when the SKU is a generated workshop catalog key); list responses only, null elsewhere"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -32579,6 +32601,9 @@
           "key",
           "itemId",
           "sku",
+          "partName",
+          "brand",
+          "partNumber",
           "state",
           "kind",
           "expectedRevision",

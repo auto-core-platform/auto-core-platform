@@ -37,7 +37,7 @@ export class GuardedPriceDiscoveryService {
     );
     const decodedCursor = parsePriceOperationDiscoveryCursor(cursor);
 
-    const { page, hasNextPage, scanTail } =
+    const { page, parts, hasNextPage, scanTail } =
       await fetchGuardedPriceDiscoveryPage(
         this.prisma,
         tenantId,
@@ -56,7 +56,12 @@ export class GuardedPriceDiscoveryService {
             })
           : null,
     };
-    return { data: page.map(mapInventoryPriceOperation), meta };
+    return {
+      data: page.map((row) =>
+        mapInventoryPriceOperation(row, parts.get(row.item_id)),
+      ),
+      meta,
+    };
   }
 
   async getOperation(key: string): Promise<InventoryPriceOperationDto> {

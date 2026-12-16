@@ -92,6 +92,14 @@
         "conflictingAt"
       ]
     },
+    "ATTENDANCE_DAY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_EMPLOYEE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []
@@ -1972,6 +1980,12 @@
     "INVOICE_NOT_DRAFT": {
       "public": true,
       "params": []
+    },
+    "INVOICE_ORDER_NOT_COMPLETED": {
+      "public": true,
+      "params": [
+        "orderStatus"
+      ]
     },
     "INVOICE_PAYMENT_TERMS_MISSING": {
       "public": true,
@@ -4523,6 +4537,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_DURATION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
       "params": [
@@ -4611,6 +4629,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,
       "params": []
     },
@@ -4730,7 +4752,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_END_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_START_REQUIRED": {
       "public": true,
       "params": []
     },

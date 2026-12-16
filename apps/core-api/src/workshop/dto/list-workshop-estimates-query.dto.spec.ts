@@ -25,6 +25,12 @@ describe('ListWorkshopEstimatesQueryDto', () => {
     ).toEqual([]);
   });
 
+  it('takes several statuses as a comma list or a repeated param', async () => {
+    expect(await failing({ status: 'SENT,APPROVED' })).toEqual([]);
+    expect(await failing({ status: ['SENT', 'APPROVED'] })).toEqual([]);
+    expect(await failing({ status: 'SENT,WAITING' })).toEqual(['status']);
+  });
+
   it('allows up to 100 per page for the UI and refuses more, zero and text', async () => {
     expect(await failing({ pageSize: '101' })).toEqual(['pageSize']);
     expect(await failing({ pageSize: '0' })).toEqual(['pageSize']);

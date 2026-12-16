@@ -35,7 +35,8 @@ export type SiteEstimateVersionListRow = {
 export type ListSiteEstimateVersionsFilters = {
   customerId?: string;
   orderId?: string;
-  status?: WorkshopEstimateStatus;
+  /** Any of these statuses (OR). */
+  status?: WorkshopEstimateStatus[];
   sentFrom?: string;
   sentTo?: string;
   /** Only these versions (the approved ones over the overrun threshold with the customer not informed, AUT-1928). */

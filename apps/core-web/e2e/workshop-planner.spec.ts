@@ -9,6 +9,7 @@ import { createMockBay, createMockEmployee, createMockPlannerBooking, createMock
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 import { expectReasonUnderButton } from './utils/reason-under-button'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 const P = DE_WORKSHOP.planner
 
@@ -2147,6 +2148,29 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  // AUT-2407: an order taken in with an appointment but without bay and mechanic shows in the "No bay" list on its day.
+  const appointmentOrder = { ...unassignedOrder, orderId: 'wo-0011', orderNumber: 'WO-2026-0011', mechanicId: null, mechanicName: null }
+  for (const locale of ['de', 'en'] as const) {
+    for (const width of [1280, 375]) {
+      test(`AUT-2407: WHEN an intake order has an appointment but no bay THEN the planner lists it on its day (${locale}-${width})`, async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), locale)
+        await mockShellRoutes(page)
+        await mockScopeContextHandshake(page)
+        await page.setViewportSize({ width, height: 812 })
+        await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [appointmentOrder], unassignedTotal: 1 } as typeof mockPlanner)
+        await page.goto('/workshop/planner?date=2026-08-21')
+
+        const list = page.getByTestId('planner-unassigned')
+        await expect(list.getByRole('heading', { name: locale === 'de' ? 'Ohne Arbeitsplatz (1)' : 'No bay (1)' })).toBeVisible()
+        await expect(list).toContainText('WO-2026-0011')
+        await expectNoPageScroll(page)
+        expect(problems, 'console, page and network errors').toEqual([])
+        await testInfo.attach(`aut-2407-planner-no-bay-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  }
+
   const runningOrder = { ...unassignedOrder, orderId: 'wo-0010', orderNumber: 'WO-2026-0010', status: 'IN_PROGRESS' }
 
   async function openRunningOrderSheet(page: import('@playwright/test').Page, width: number) {
@@ -2313,6 +2337,46 @@ test.describe('Blueprint: Workshop Planner', () => {
       await submit.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-2480-planner-end-before-start-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
+    })
+
+    test(`AUT-2514: WHEN the window lies in year 9999 THEN a German error shows at the time fields and the input stays at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog, submit } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 400, json: { code: 'WORKSHOP_DATE_OUT_OF_RANGE', message: 'WORKSHOP_DATE_OUT_OF_RANGE' } })
+          : route.continue(),
+      )
+      await dialog.locator('#planner-start').fill('9999-12-21T08:00')
+      await dialog.locator('#planner-end').fill('9999-12-21T10:00')
+      await submit.click()
+
+      const error = dialog.getByTestId('planner-schedule-error')
+      await expect(error).toHaveText('Das Datum liegt außerhalb des erlaubten Zeitraums.')
+      await expect(dialog.locator('#planner-start')).toHaveValue('9999-12-21T08:00')
+      await expect(dialog.locator('#planner-end')).toHaveValue('9999-12-21T10:00')
+      await error.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2514-planner-date-out-of-range-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test(`AUT-2514: WHEN the window lies on a closed Sunday THEN a warning shows and saving is not blocked at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog, submit } = await openCreateSheet(page, { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' })
+      const posts: Array<Record<string, string>> = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        posts.push(route.request().postDataJSON())
+        return route.fulfill({ status: 400, json: { code: 'BAY_NOT_FOUND', message: 'stop' } })
+      })
+      await dialog.locator('#planner-start').fill('2026-12-20T08:00')
+      await dialog.locator('#planner-end').fill('2026-12-20T10:00')
+
+      const warning = dialog.getByText(P.createSheet.outsideHoursTitle)
+      await expect(warning).toBeVisible()
+      await expect(submit).toBeEnabled()
+      await warning.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2514-planner-sunday-warning-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await submit.click()
+      await expect.poll(() => posts.length).toBe(1)
+      expect(posts[0]).toMatchObject({ scheduledStartAt: '2026-12-20T07:00:00.000Z', scheduledEndAt: '2026-12-20T09:00:00.000Z' })
     })
 
     test(`AUT-2480: WHEN the vehicle has no customer THEN the reason sits directly under "Termin anlegen" at ${width}px`, async ({ page }, testInfo) => {

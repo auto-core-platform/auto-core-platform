@@ -261,6 +261,23 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  it('sends the optional appointment as a start/end pair (AUT-2407)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '2099-12-10T09:00' } })
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    expect(createOrder.mock.calls[0][0]).toMatchObject({
+      scheduledStartAt: '2099-12-10T08:00:00.000Z',
+      scheduledEndAt: '2099-12-10T09:00:00.000Z',
+    })
+  })
+
   it('fills the pickup field from the tomorrow quick pick (AUT-1962)', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: ss.pickup.tomorrow }))

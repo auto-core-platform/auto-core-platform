@@ -10031,6 +10031,11 @@ export interface components {
             /** Format: uuid */
             itemId: string;
             sku: string;
+            /** @description Catalog item name; list responses only, null elsewhere */
+            partName: string | null;
+            brand: string | null;
+            /** @description Human-readable part number (the SKU, or the first OEM number when the SKU is a generated workshop catalog key); list responses only, null elsewhere */
+            partNumber: string | null;
             /** @enum {string} */
             state: "ACCEPTED" | "APPLIED" | "CONFLICT" | "FENCED";
             kind: string;
@@ -29929,7 +29934,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: field name to sort by */
                 sortField?: string;
-                status?: components["schemas"]["WorkshopEstimateStatus"];
+                /** @description One or more statuses (comma separated or repeated); an estimate matches when it has any of them. */
+                status?: components["schemas"]["WorkshopEstimateStatus"][];
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -30071,7 +30077,8 @@ export interface operations {
                 search?: string;
                 sentFrom?: string;
                 sentTo?: string;
-                status?: components["schemas"]["WorkshopEstimateStatus"];
+                /** @description One or more statuses (comma separated or repeated); an estimate matches when it has any of them. */
+                status?: components["schemas"]["WorkshopEstimateStatus"][];
             };
             header: {
                 "X-ACP-Scope-Context": string;

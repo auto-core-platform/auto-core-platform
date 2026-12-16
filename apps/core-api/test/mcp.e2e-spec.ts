@@ -3392,6 +3392,43 @@ describe('MCP server (e2e)', () => {
       expect(toolPayloadText(list)).not.toContain(fixtures.invoiceId);
     });
 
+    it('AUT-2547: hides invoices of another site from get_invoice and list_invoices', async () => {
+      const mainSite = await prismaA.site.findFirstOrThrow({
+        where: { id: fixtures.siteId },
+        select: { legal_entity_id: true },
+      });
+      const otherSite = await prismaA.site.create({
+        data: {
+          tenant_id: tenantA,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: `MCP-INV-SITE-${Date.now()}`,
+          name: 'MCP invoice other site',
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+        },
+      });
+      const customer = await prismaA.customer.create({
+        data: { tenant_id: tenantA, first_name: 'Fremd', last_name: 'Standort' },
+      });
+      const foreign = await createDraftInvoice({
+        customerId: customer.id,
+        siteId: otherSite.id,
+        description: 'Fremder Standort',
+      });
+
+      const detail = await readInvoiceTool(adminHeaderA, 'get_invoice', {
+        invoice_id: foreign.id,
+      });
+      const list = await readInvoiceTool(adminHeaderA, 'list_invoices', {
+        customer_id: customer.id,
+      });
+
+      expect(detail.isError).toBe(true);
+      expect(listedInvoiceIds(list)).toEqual([]);
+      expect(toolPayloadText(list)).not.toContain(foreign.id);
+    });
+
     it('lets SALES read invoices and rejects bad filters before any read', async () => {
       const salesList = await readInvoiceTool(
         salesHeaderA,
