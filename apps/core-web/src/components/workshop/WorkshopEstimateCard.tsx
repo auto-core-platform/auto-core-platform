@@ -236,7 +236,7 @@ function EstimateHeader({
       <div className='min-w-0'>
         <CardTitle className='text-base font-semibold'>{t('estimateCard.title')}</CardTitle>
         {estimate && <p className='text-xs text-muted-foreground'>{estimate.estimate_number}</p>}
-        {latest && (
+        {latest && latest.status !== 'DRAFT' && (
           <span data-testid='estimate-derived-badge' className='mt-1 inline-block'>
             <StatusBadge status={estimateStatusTone(latest.status)} label={estimateBadgeLabel(latest.status)} />
           </span>

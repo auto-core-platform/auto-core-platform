@@ -92,7 +92,7 @@ export function useWorkshopTaskActions({
     taskId: string,
     status: WorkshopTaskStatus,
     reason?: string,
-    notifyCustomer?: false,
+    notifyCustomer?: true,
   ) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
@@ -131,7 +131,7 @@ export function useWorkshopTaskActions({
       return
     }
     const decision = await askFinishOrder({ ...order, tasks }, taskId)
-    if (decision) await sendTaskStatus(taskId, status, undefined, decision.notifyCustomer ? undefined : false)
+    if (decision) await sendTaskStatus(taskId, status, decision.estimateOverrideReason, decision.notifyCustomer ? true : undefined)
   }
 
   const toggleTask = async (taskId: string, checked: boolean) => {

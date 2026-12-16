@@ -110,7 +110,7 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
     await page.getByRole('combobox').click()
     await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
-    await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2')
+    await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2')
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
 
     await expect(page.getByRole('cell', { name: DE_INVENTORY_TRANSACTION.PURCHASE_RECEIPT })).toBeVisible()
@@ -192,7 +192,7 @@ for (const width of [375]) {
       await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
       await page.getByRole('combobox').click()
       await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
-      await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('0.5')
+      await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('0.5')
       await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
 
       const dialog = page.getByRole('dialog')
@@ -428,7 +428,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('combobox').click()
     await page.getByRole('option', { name: 'Demo bin A1' }).click()
-    await dialog.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('4')
+    await dialog.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('4')
     await expect(dialog.getByTestId('receive-value-summary')).toContainText(/12,35/)
     await testInfo.attach('receive-dialog-automatic-value-de-375', {
       body: await page.screenshot(),

@@ -119,12 +119,12 @@ export class TyreReceiptService {
     assertTyreStorageWrite(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     await this.assertReceiptsEnabled(tenantId);
-    this.assertLegalBundle();
     const siteId = await this.siteContext.getSiteId();
     const event = await this.findCheckInEvent(tenantId, eventId, {
       tyreSetId,
       siteId,
     });
+    this.assertLegalBundle();
     if (event.receipt_pdf_sha256) return toReceiptResponse(event);
 
     const outcome = await enqueueOrGeneratePdf({
@@ -162,8 +162,8 @@ export class TyreReceiptService {
     const resolvedTenantId =
       tenantId ?? (await this.tenantContext.getTenantId());
     await this.assertReceiptsEnabled(resolvedTenantId);
-    this.assertLegalBundle();
     const event = await this.findCheckInEvent(resolvedTenantId, eventId);
+    this.assertLegalBundle();
     if (event.receipt_pdf_sha256) return toReceiptResponse(event);
 
     const bucket = resolvePdfStorageBucket();
@@ -272,12 +272,12 @@ export class TyreReceiptService {
     assertTyreStorageWrite(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     await this.assertReceiptsEnabled(tenantId);
-    this.assertLegalBundle();
     const event = await this.findScopedCheckInEvent(
       tenantId,
       tyreSetId,
       eventId,
     );
+    this.assertLegalBundle();
     if (event.receipt_pdf_sha256) throw frozenError();
 
     const png = await this.normalizeSignature(signaturePng);
@@ -342,7 +342,11 @@ export class TyreReceiptService {
 
   private assertLegalBundle(): void {
     if (this.legalConfig.configuredVersion() !== TYRE_RECEIPT_LEGAL_VERSION) {
-      throw new ConflictException({ code: 'TYRE_RECEIPT_LEGAL_TEXT_MISSING' });
+      throw new ConflictException({
+        code: 'TYRE_RECEIPT_LEGAL_TEXT_MISSING',
+        message:
+          'Die Rechtstexte für den Einlagerungsschein sind nicht eingerichtet. Bitte wenden Sie sich an den Support.',
+      });
     }
   }
 

@@ -70,6 +70,7 @@ import {
   loanerOverlapException,
   loanerEarlyHandoverConfirmRequiredException,
   loanerReturnBeforeHandoverException,
+  loanerVehicleAlreadyInFleetException,
   loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
   loanerVehicleOverdueException,
@@ -278,6 +279,7 @@ export class LoanerVehiclesService {
     ]);
 
     await this.assertVehicleFleetEligible(tenantId, dto.vehicleId);
+    await this.assertVehicleNotInFleet(tenantId, siteId, dto.vehicleId);
 
     try {
       const created = await this.prisma.loanerVehicle.create({
@@ -294,8 +296,60 @@ export class LoanerVehiclesService {
       });
       return mapLoanerVehicle(created, await this.canReadCustomer());
     } catch (error) {
+      await this.rethrowFleetDuplicateIfNeeded(
+        error,
+        tenantId,
+        siteId,
+        dto.vehicleId,
+      );
       this.rethrowLoanerConstraintIfNeeded(error);
       throw error;
+    }
+  }
+
+  private findFleetRowByVehicle(
+    tenantId: string,
+    siteId: string,
+    vehicleId: string,
+  ) {
+    return this.prisma.loanerVehicle.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId, vehicle_id: vehicleId },
+      select: { display_name: true },
+    });
+  }
+
+  private async assertVehicleNotInFleet(
+    tenantId: string,
+    siteId: string,
+    vehicleId: string,
+  ) {
+    const existing = await this.findFleetRowByVehicle(
+      tenantId,
+      siteId,
+      vehicleId,
+    );
+    if (existing) {
+      throw loanerVehicleAlreadyInFleetException(existing.display_name);
+    }
+  }
+
+  /** A concurrent insert can still hit the unique key; it never leaves as generic PRISMA_P2002. */
+  private async rethrowFleetDuplicateIfNeeded(
+    error: unknown,
+    tenantId: string,
+    siteId: string,
+    vehicleId: string,
+  ) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const existing = await this.findFleetRowByVehicle(
+        tenantId,
+        siteId,
+        vehicleId,
+      );
+      throw loanerVehicleAlreadyInFleetException(existing?.display_name ?? '');
     }
   }
 
