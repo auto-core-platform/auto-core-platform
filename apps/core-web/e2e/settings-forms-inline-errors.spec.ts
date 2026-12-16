@@ -198,7 +198,7 @@ for (const width of [1280, 375]) {
       await attach(page, testInfo, 'location-parent-missing-reason', width)
     })
 
-    test('WHEN the brand create button is double-clicked THEN exactly one request is sent', async ({ page }) => {
+    test('WHEN the brand create button is double-clicked THEN exactly one request is sent', async ({ page }, testInfo) => {
       let posts = 0
       await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), async (route) => {
         if (route.request().method() === 'POST') {
@@ -218,6 +218,7 @@ for (const width of [1280, 375]) {
 
       await expect(dialog).toBeHidden()
       expect(posts).toBe(1)
+      await attach(page, testInfo, 'brand-create-double-click-single-request', width)
     })
   })
 }

@@ -13,7 +13,4 @@ function fieldInvalidProps(errorId: string, message?: string | null) {
     return message ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {}
 }
 
-/** Marker props for a required control: native `required` is replaced by `aria-required` (forms use `noValidate`). */
-const REQUIRED_CONTROL_PROPS = { 'aria-required': true as const }
-
-export { FieldError, fieldInvalidProps, REQUIRED_CONTROL_PROPS }
+export { FieldError, fieldInvalidProps }
