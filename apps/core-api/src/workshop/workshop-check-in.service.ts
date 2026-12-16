@@ -111,17 +111,17 @@ export class WorkshopCheckInService {
       return;
     }
     this.emitOrderUpdated(tenantId, siteId, orderId);
-    const window = {
+    const entry = {
       pending: false,
       timer: setTimeout(() => {
         this.draftEmitWindows.delete(key);
-        if (window.pending) {
+        if (entry.pending) {
           this.emitOrderUpdated(tenantId, siteId, orderId);
         }
       }, DRAFT_EMIT_THROTTLE_MS),
     };
-    window.timer.unref();
-    this.draftEmitWindows.set(key, window);
+    entry.timer.unref();
+    this.draftEmitWindows.set(key, entry);
   }
 
   async create(

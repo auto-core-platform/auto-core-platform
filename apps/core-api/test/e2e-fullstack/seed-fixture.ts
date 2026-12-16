@@ -205,6 +205,33 @@ async function seedBaseTenantData(
     },
   });
 
+  // AUT-2718: check-in uploads are attributed to the employee linked to the signed-in user.
+  const ownerUser = await prisma.user.findUniqueOrThrow({
+    where: { firebaseUid: `e2e-owner-${tenant.tenantId}` },
+    select: { id: true },
+  });
+  await tenantPrisma.siteMembership.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      user_id: ownerUser.id,
+      site_id: siteId,
+      is_active: true,
+    },
+  });
+  await prisma.user.update({
+    where: { id: ownerUser.id },
+    data: { active_site_id: siteId },
+  });
+  await tenantPrisma.employee.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      name: 'E2E Service Advisor',
+      role: 'SERVICE_ADVISOR',
+      is_active: true,
+      user_id: ownerUser.id,
+    },
+  });
+
   const mechanicFirebaseUid = `e2e-fullstack-mechanic-${tenant.tenantId}`;
   const mechanicUser = await prisma.user.create({
     data: {
