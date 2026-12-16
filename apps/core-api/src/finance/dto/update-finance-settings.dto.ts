@@ -77,6 +77,7 @@ export class UpdateFinanceSettingsDto {
   )
   @IsInt()
   @Min(1)
+  @Max(2147483647)
   default_revenue_group_labor_id?: number | null;
 
   @ApiPropertyOptional({
@@ -91,6 +92,7 @@ export class UpdateFinanceSettingsDto {
   )
   @IsInt()
   @Min(1)
+  @Max(2147483647)
   default_revenue_group_fee_id?: number | null;
 
   @ApiPropertyOptional({
@@ -106,6 +108,7 @@ export class UpdateFinanceSettingsDto {
   )
   @IsInt()
   @Min(1)
+  @Max(2147483647)
   default_revenue_group_vehicle_margin_id?: number | null;
 
   @ApiPropertyOptional({
@@ -120,5 +123,6 @@ export class UpdateFinanceSettingsDto {
   )
   @IsInt()
   @Min(1)
+  @Max(2147483647)
   default_revenue_group_manual_id?: number | null;
 }
