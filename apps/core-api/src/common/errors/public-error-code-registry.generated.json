@@ -118,6 +118,14 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_ON_LEAVE_DAY": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_PARTNER_MISMATCH": {
       "public": true,
       "params": []

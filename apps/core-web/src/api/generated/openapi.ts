@@ -18945,6 +18945,13 @@ export interface components {
             runningSince?: string | null;
             /** @description More than 6 h worked and no break recorded */
             breakMissing: boolean;
+            /**
+             * @description Booked vacation on this day (AUT-2685); only set by the day summary of a manager
+             * @enum {string|null}
+             */
+            leaveDayPart?: "FULL" | "MORNING" | "AFTERNOON" | null;
+            /** @description Vacation and worked time on the same day (AUT-2685) */
+            leaveConflict?: boolean;
         };
         ClockResponseDto: {
             timezone: string;
@@ -18952,6 +18959,8 @@ export interface components {
             lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
             todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
             summary: components["schemas"]["AttendanceDaySummaryDto"];
+            /** @description Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685) */
+            leaveBlocksClockIn?: boolean;
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];

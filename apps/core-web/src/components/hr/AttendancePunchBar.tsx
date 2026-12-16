@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { cn } from '@/lib/utils'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 type AttendanceState = components['schemas']['AttendanceState']
@@ -22,11 +23,15 @@ export type AttendancePunchBarProps = {
   pending?: boolean
   disabled?: boolean
   statusLabel?: string
+  /** Booked leave blocks clock-in (AUT-2685): the button is disabled and the reason shows under the bar. */
+  clockInBlockedByLeave?: boolean
   size?: 'default' | 'compact'
   /** 44px minimum targets for tablet mechanic queue (does not change global Button sizes). */
   touchFriendly?: boolean
   onPunch: (type: components['schemas']['AttendanceEventType']) => void
 }
+
+const LEAVE_REASON_ID = 'punch-clock-in-leave-reason'
 
 const attendanceActions: readonly AttendancePunchAction[] = [
   {
@@ -79,6 +84,7 @@ export function AttendancePunchBar({
   pending = false,
   disabled = false,
   statusLabel,
+  clockInBlockedByLeave = false,
   size = 'default',
   touchFriendly = false,
   onPunch,
@@ -91,36 +97,44 @@ export function AttendancePunchBar({
   }
 
   const isCompact = size === 'compact'
+  const leaveBlocksClockIn = clockInBlockedByLeave && state === 'CLOCKED_OUT'
+  const leaveReason = leaveBlocksClockIn ? t('punchBar.clockInOnLeave') : null
 
   return (
-    <div className={cn('flex items-center gap-2 max-lg:flex-wrap', isCompact && 'gap-1')}>
-      <span role="status" aria-live="polite" aria-atomic="true">
-        <StatusBadge
-          status={state}
-          label={statusLabel}
-          className={cn(isCompact && 'px-2 py-0.5 text-xs')}
-        />
-      </span>
-      {attendanceActions.map((action) => {
-        const { type, Icon } = action
-        const label = t(resolvePunchLabelKey(action, state))
-        const isPrimary = type === 'CLOCK_IN' && isActionEnabled(action, state, pending || disabled)
+    <div className='flex flex-col gap-1'>
+      <div className={cn('flex items-center gap-2 max-lg:flex-wrap', isCompact && 'gap-1')}>
+        <span role="status" aria-live="polite" aria-atomic="true">
+          <StatusBadge
+            status={state}
+            label={statusLabel}
+            className={cn(isCompact && 'px-2 py-0.5 text-xs')}
+          />
+        </span>
+        {attendanceActions.map((action) => {
+          const { type, Icon } = action
+          const label = t(resolvePunchLabelKey(action, state))
+          const blockedByLeave = type === 'CLOCK_IN' && leaveBlocksClockIn
+          const enabled = isActionEnabled(action, state, pending || disabled) && !blockedByLeave
+          const isPrimary = type === 'CLOCK_IN' && enabled
 
-        return (
-          <Button
-            key={type}
-            type="button"
-            variant={isPrimary ? 'default' : 'outline'}
-            size={isCompact && !touchFriendly ? 'sm' : 'default'}
-            className={touchFriendly ? 'min-h-11' : undefined}
-            disabled={!isActionEnabled(action, state, pending || disabled)}
-            onClick={() => onPunch(type)}
-          >
-            <Icon aria-hidden="true" />
-            <span>{label}</span>
-          </Button>
-        )
-      })}
+          return (
+            <Button
+              key={type}
+              type="button"
+              variant={isPrimary ? 'default' : 'outline'}
+              size={isCompact && !touchFriendly ? 'sm' : 'default'}
+              className={touchFriendly ? 'min-h-11' : undefined}
+              disabled={!enabled}
+              aria-describedby={blockedByLeave ? disabledReasonDescribedBy(LEAVE_REASON_ID, leaveReason) : undefined}
+              onClick={() => onPunch(type)}
+            >
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </Button>
+          )
+        })}
+      </div>
+      <DisabledReason id={LEAVE_REASON_ID} reason={leaveReason} />
     </div>
   )
 }
