@@ -423,7 +423,10 @@ function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
     const ctx = Prisma.getExtensionContext(this);
     const pre = await preReadForWrite(ctx, model, operation, args as WriteArgs);
     const flushed = new Set<string>();
-    const result = await flushedDuringWrite.run(flushed, () => query(args));
+    const result = await flushedDuringWrite.run(
+      flushed,
+      async () => await query(args),
+    );
     const resolved = await resolveAfterWrite(
       ctx,
       model,
@@ -523,8 +526,9 @@ export function createDashboardRealtimeExtension(
           const existed = await upsertTargetExists(ctx, model, args.where);
 
           const flushed = new Set<string>();
-          const result = await flushedDuringWrite.run(flushed, () =>
-            query(args),
+          const result = await flushedDuringWrite.run(
+            flushed,
+            async () => await query(args),
           );
           const resolved = await resolveSingleWrite(
             ctx,

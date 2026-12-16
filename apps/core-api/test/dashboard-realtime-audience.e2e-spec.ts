@@ -92,12 +92,14 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       select: { id: true },
     });
     techEmployeeId = (
-      await seedTestEmployee(prisma, {
-        tenantId: tenant.tenantId,
-        name: 'Audience Mechanic',
-        role: 'MECHANIC',
-        userId: techUser.id,
-      })
+      await runWithTenantContext(tenant.tenantId, () =>
+        seedTestEmployee(prisma, {
+          tenantId: tenant.tenantId,
+          name: 'Audience Mechanic',
+          role: 'MECHANIC',
+          userId: techUser.id,
+        }),
+      )
     ).id;
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     customerId = (
