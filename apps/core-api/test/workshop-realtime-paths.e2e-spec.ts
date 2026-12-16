@@ -203,12 +203,26 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
       day.setUTCDate(day.getUTCDate() + offset);
       return day.toISOString().slice(0, 10);
     };
+    // A vehicle with a live order cannot be booked again, so this request gets its own vehicle.
+    const ownVehicle = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Audi',
+          model: 'A6',
+          year: 2021,
+          vin: `VIN-RT-RESCHED-${Date.now()}`,
+          customer_id: customerId,
+        },
+      }),
+    );
     const created = await request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${tenant.authToken}`)
+      .set('x-site-id', siteId)
       .send({
         customerId,
-        vehicleId,
+        vehicleId: ownVehicle.id,
         status: 'SCHEDULED',
         bayId: bay.id,
         scheduledStartAt: `${weekday(0)}T08:00:00.000Z`,
@@ -222,6 +236,7 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
     await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${orderId}`)
       .set('Authorization', `Bearer ${tenant.authToken}`)
+      .set('x-site-id', siteId)
       .send({
         scheduledStartAt: `${weekday(1)}T10:00:00.000Z`,
         scheduledEndAt: `${weekday(1)}T11:00:00.000Z`,
