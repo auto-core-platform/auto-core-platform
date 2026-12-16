@@ -106,7 +106,10 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     icon: FileText,
     isAllowed: canManageWorkshopEstimates,
     isEnabled: () => true,
-    run: ({ id }, { openNewEstimate }) => { openNewEstimate?.(id) },
+    run: ({ id }, { navigate, openNewEstimate }) => {
+      if (openNewEstimate) openNewEstimate(id)
+      else navigate(buildNewEstimateHref({ customerId: id }))
+    },
   }
 
   return {

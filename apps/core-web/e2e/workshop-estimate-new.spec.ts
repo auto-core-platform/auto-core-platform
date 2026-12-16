@@ -275,6 +275,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     await button.click()
     const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
     await expect(dialog.getByText('Max Mustermann')).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: 'Fahrzeug' })).toContainText('W-12345AB')
     return { dialog, posted }
   }
 
@@ -314,12 +315,14 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       const { dialog } = await openFromCustomer(page, width)
 
       const remove = dialog.getByRole('button', { name: 'Kunde entfernen' })
-      await remove.focus()
+      // Keyboard path (Tab from the customer picker) so the focus ring renders.
+      await dialog.getByRole('combobox').first().focus()
+      await page.keyboard.press('Tab')
       await expect(remove).toBeFocused()
       await expect(remove).toHaveAttribute('type', 'button')
       await expect(dialog.getByRole('button', { name: 'Kundenfilter entfernen' })).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toHaveAttribute('type', 'button')
-      await attach(testInfo, `estimate-new-customer-remove-de-${width}`, page)
+      await testInfo.attach(`estimate-new-customer-remove-de-${width}`, { body: await dialog.screenshot(), contentType: 'image/png' })
     })
   }
 

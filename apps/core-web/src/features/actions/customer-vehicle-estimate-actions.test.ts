@@ -22,6 +22,13 @@ describe('Neuer Kostenvoranschlag from customer and vehicle detail (AUT-1918)', 
     expect(navigate).not.toHaveBeenCalled()
   })
 
+  it('falls back to the estimate dialog link when the caller cannot open it in place', () => {
+    const navigate = vi.fn()
+    createCustomerPageActions(t).newEstimate.run({ id: CUSTOMER }, { navigate })
+
+    expect(hrefOf(navigate).searchParams.get('quoteCustomerId')).toBe(CUSTOMER)
+  })
+
   it('hands vehicle and its customer to the estimate dialog', () => {
     const navigate = vi.fn()
     createVehiclePageActions(t as unknown as TFunction<'vehicles'>).newEstimate.run(
