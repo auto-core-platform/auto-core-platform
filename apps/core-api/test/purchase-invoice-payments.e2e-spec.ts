@@ -192,7 +192,7 @@ describe('PurchaseInvoice payments (e2e)', () => {
         note: 'Kulanz vereinbart',
       }).expect(200);
       expect(ok.body.status).toBe('PAID');
-      const entries = await basePrisma.auditLog.findMany({
+      const entries = await prisma.auditLog.findMany({
         where: {
           tenant_id: tenantId,
           entity_type: 'PurchaseInvoice',
