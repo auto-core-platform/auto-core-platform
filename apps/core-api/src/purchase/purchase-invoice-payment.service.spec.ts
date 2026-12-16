@@ -295,23 +295,20 @@ describe('PurchaseInvoicePaymentService', () => {
       expect(prisma.purchaseInvoicePayment.create).toHaveBeenCalledTimes(1);
     });
 
-    it('marks a 0 € bill PAID without a payment row', async () => {
+    it('never settles a 0 € bill without a payment (AUT-2571)', async () => {
       prisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
         ...invoice(),
         total_amount: new Prisma.Decimal('0.00'),
       });
 
-      await service.record('t-1', 'u-1', 'inv-1', {}, false, NOW);
-
+      await expect(
+        service.record('t-1', 'u-1', 'inv-1', {}, false, NOW),
+      ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
       expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
-      expect(prisma.purchaseInvoice.updateMany).toHaveBeenLastCalledWith({
-        where: {
-          id: 'inv-1',
-          tenant_id: 't-1',
-          status: PurchaseInvoiceStatus.POSTED,
-        },
-        data: { status: PurchaseInvoiceStatus.PAID },
-      });
+      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1); // only the touch-lock, never PAID
+      expect(prisma.purchaseInvoice.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: PurchaseInvoiceStatus.PAID } }),
+      );
     });
 
     it('rejects a zero amount', async () => {

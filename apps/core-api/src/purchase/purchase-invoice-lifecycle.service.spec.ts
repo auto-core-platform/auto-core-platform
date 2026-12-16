@@ -66,10 +66,28 @@ describe('PurchaseInvoiceLifecycleService', () => {
       );
     });
 
+    it.each(['-36.00', '0.00'])(
+      'rejects posting a bill with total %s (AUT-2571)',
+      async (total) => {
+        mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+          id: 'inv-1',
+          status: PurchaseInvoiceStatus.DRAFT,
+          total_amount: new Prisma.Decimal(total),
+        });
+        mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(2);
+
+        await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
+          response: { code: 'PURCHASE_INVOICE_TOTAL_NOT_POSITIVE' },
+        });
+        expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
     it('should throw BadRequestException if status update fails due to race condition', async () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.DRAFT,
+        total_amount: new Prisma.Decimal('10.00'),
       });
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(2);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
@@ -83,6 +101,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.DRAFT,
+        total_amount: new Prisma.Decimal('10.00'),
       });
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(2);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
@@ -111,6 +130,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.DRAFT,
+        total_amount: new Prisma.Decimal('10.00'),
         invoice_number: 'ER-2026-0001',
       });
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
@@ -229,7 +249,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseOrderItem.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoiceLine.deleteMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([
-        { id: 'line-2', line_total: 100 },
+        { id: 'line-2', line_total: new Prisma.Decimal('0.35') },
+        { id: 'line-3', line_total: new Prisma.Decimal('0.35') },
+        { id: 'line-4', line_total: new Prisma.Decimal('0.35') },
       ]);
 
       const result = await service.removeLine('t-1', 'inv-1', 'line-1');
@@ -240,7 +262,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       });
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
-        data: { total_amount: 100 },
+        data: { total_amount: new Prisma.Decimal('1.05') },
       });
     });
   });

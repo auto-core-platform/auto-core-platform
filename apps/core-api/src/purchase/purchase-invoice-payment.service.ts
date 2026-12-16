@@ -45,10 +45,6 @@ export class PurchaseInvoicePaymentService {
         where: { id: invoiceId, tenant_id: tenantId },
         include: { payments: true },
       });
-      if (this.isNothingToPay(invoice.total_amount)) {
-        await this.markPaid(tx, tenantId, invoiceId);
-        return;
-      }
       const open = openAmount(invoice.total_amount, invoice.payments);
       const { amount, discount, paidAt } = resolvePaymentInput(
         dto,
@@ -96,18 +92,6 @@ export class PurchaseInvoicePaymentService {
         await this.markPaid(tx, tenantId, invoiceId);
       }
     });
-  }
-
-  /** A 0 € bill needs no payment row; a negative total is never payable. */
-  private isNothingToPay(totalAmount: Prisma.Decimal.Value): boolean {
-    const total = new Prisma.Decimal(totalAmount);
-    if (total.lt(0)) {
-      fail(
-        CODES.AMOUNT_INVALID,
-        'A bill with a negative total cannot be paid.',
-      );
-    }
-    return total.eq(0);
   }
 
   private async auditSkontoOverride(
