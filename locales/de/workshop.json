@@ -471,7 +471,8 @@
           "OTHER": "Sonstiges"
         },
         "noteLabel": "Grund für Sonstiges",
-        "notePlaceholder": "Kurz: Was ist los?"
+        "notePlaceholder": "Kurz: Was ist los?",
+        "confirmDisabledReason": "Bitte kurz den Grund eingeben."
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
