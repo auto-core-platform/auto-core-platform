@@ -259,7 +259,7 @@ describe('PurchaseInvoice payments (e2e)', () => {
     const paid = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
       .set('Authorization', bearer)
-      .send({})
+      .send({ amount: 50 })
       .expect(200);
     expect(paid.body.status).toBe('PAID');
 
@@ -343,13 +343,13 @@ describe('PurchaseInvoice payments (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
       .set('Authorization', bearer)
-      .send({})
+      .send({ amount: 10 })
       .expect(200);
 
     const again = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${invoice.id}/pay`)
       .set('Authorization', bearer)
-      .send({})
+      .send({ amount: 10 })
       .expect(400);
     expect(again.body.code).toBe('PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE');
   });
