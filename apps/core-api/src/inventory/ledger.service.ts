@@ -542,7 +542,14 @@ export class LedgerService {
     deltas: AggregatedStockDelta[],
     refreshed: ReadonlyMap<string, { quantity_on_hand: Decimal }>,
   ): Promise<void> {
-    const checked = deltas.filter((delta) => !delta.reversalOnly);
+    // Whole results are valid for every unit: the unit lookup only runs for fractional ones.
+    const checked = deltas.filter(
+      (delta) =>
+        !delta.reversalOnly &&
+        !new Decimal(
+          refreshed.get(stockKey(delta))!.quantity_on_hand,
+        ).isInteger(),
+    );
     if (checked.length === 0) return;
     const items = await tx.catalogItem.findMany({
       where: {
