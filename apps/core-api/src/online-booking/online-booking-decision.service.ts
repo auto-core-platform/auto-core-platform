@@ -236,6 +236,7 @@ type HistoryRow = WorkshopBookingRequest & {
   } | null;
   appointment_type: { name: string };
   order: { id: string; order_number: string } | null;
+  /** AUT-2713: resolved from `attached_order_id` (a plain column, no relation). */
   attached_order: { id: string; order_number: string } | null;
 };
 
@@ -510,7 +511,6 @@ export class OnlineBookingDecisionService {
       include: {
         appointment_type: { select: { name: true } },
         order: { select: { id: true, order_number: true } },
-        attached_order: { select: { id: true, order_number: true } },
         decided_by: {
           select: { firstName: true, lastName: true, email: true },
         },
@@ -518,6 +518,15 @@ export class OnlineBookingDecisionService {
     });
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    const attachedIds = page.flatMap((row) =>
+      row.attached_order_id ? [row.attached_order_id] : [],
+    );
+    const attachedOrders = attachedIds.length
+      ? await this.prisma.workshopOrder.findMany({
+          where: { id: { in: attachedIds }, tenant_id: tenantId },
+          select: { id: true, order_number: true },
+        })
+      : [];
     const expiredThisWeek = await this.prisma.workshopBookingRequest.count({
       where: {
         tenant_id: tenantId,
@@ -535,7 +544,15 @@ export class OnlineBookingDecisionService {
       },
     });
     return {
-      items: page.map(toHistoryItem),
+      items: page.map((row) =>
+        toHistoryItem({
+          ...row,
+          attached_order:
+            attachedOrders.find(
+              (order) => order.id === row.attached_order_id,
+            ) ?? null,
+        }),
+      ),
       nextCursor:
         rows.length > limit && last
           ? `${last.updatedAt.toISOString()}|${last.id}`
