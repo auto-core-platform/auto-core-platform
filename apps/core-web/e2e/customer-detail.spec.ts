@@ -7,6 +7,7 @@ import {
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
+import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
@@ -1110,9 +1111,14 @@ test.describe('Customer detail header action hierarchy (AUT-2482)', () => {
     );
     await page.goto(`/customers/${CUSTOMER_ID}`);
 
-    await page.keyboard.press('Control+k');
-    await expect(page.getByRole('option', { name: DE_CUSTOMERS.detail.startService })).toBeVisible();
-    await expect(page.getByRole('option', { name: DE_CUSTOMERS.detail.newSalesOrder })).toBeVisible();
+    await expect(page.getByRole('button', { name: DE_CUSTOMERS.detail.startService, exact: true })).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+k');
+    const paletteInput = page.getByPlaceholder(deNav.globalSearch.placeholder);
+    await expect(paletteInput).toBeVisible();
+    await paletteInput.fill(DE_CUSTOMERS.detail.startService);
+    await expect(page.locator('[role="option"][data-action-id="customer.startService"]')).toBeVisible();
+    await paletteInput.fill(DE_CUSTOMERS.detail.newSalesOrder);
+    await expect(page.locator('[role="option"][data-action-id="customer.newSalesOrder"]')).toBeVisible();
     await testInfo.attach('customer-header-palette-actions-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('Escape');
 
