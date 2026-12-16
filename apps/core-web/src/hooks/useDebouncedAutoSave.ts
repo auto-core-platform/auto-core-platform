@@ -21,6 +21,88 @@ export type UseDebouncedAutoSaveOptions<TSnapshot> = {
   onError?: (error: unknown) => void
 }
 
+type SaveTracking<TSnapshot> = {
+  pending: { snapshot: TSnapshot } | null
+  inFlight: Promise<boolean> | null
+  lastOk: boolean
+}
+
+type SaveOutcome = { kind: 'saved' } | { kind: 'dropped' } | { kind: 'failed'; error: unknown }
+
+/** Runs one save: `dropped` when it was aborted or overtaken, `failed` for a real error. */
+async function attemptSave(run: () => Promise<void>, isStale: () => boolean): Promise<SaveOutcome> {
+  try {
+    await run()
+    return isStale() ? { kind: 'dropped' } : { kind: 'saved' }
+  } catch (error: unknown) {
+    return isAbortError(error) ? { kind: 'dropped' } : { kind: 'failed', error }
+  }
+}
+
+/** What flush() waits for: the waiting change (saved now), else the running save, else the last outcome. */
+function settleFlush<TSnapshot>(
+  pending: { snapshot: TSnapshot } | null,
+  inFlight: Promise<boolean> | null,
+  lastOk: boolean,
+  savePending: (snapshot: TSnapshot) => Promise<boolean>,
+): Promise<boolean> {
+  if (pending) return savePending(pending.snapshot)
+  return inFlight ?? Promise.resolve(lastOk)
+}
+
+type SaveContext<TSnapshot> = {
+  save: (snapshot: TSnapshot, signal: AbortSignal) => Promise<void>
+  shouldSave?: (snapshot: TSnapshot) => boolean
+  onError?: (error: unknown) => void
+  abortInFlightSave: () => void
+  abortControllerRef: { current: AbortController | null }
+  invalidEpochRef: { current: number }
+  track: { lastOk: boolean }
+  setSaveStatus: (status: DocumentSaveStatus) => void
+}
+
+/** One tracked save: aborts the running one, sets the status and records the outcome for flush(). */
+async function executeSave<TSnapshot>(snapshot: TSnapshot, ctx: SaveContext<TSnapshot>): Promise<boolean> {
+  if (ctx.shouldSave && !ctx.shouldSave(snapshot)) {
+    ctx.track.lastOk = false
+    return false
+  }
+
+  ctx.abortInFlightSave()
+  const controller = new AbortController()
+  ctx.abortControllerRef.current = controller
+
+  const epochAtStart = ctx.invalidEpochRef.current
+  ctx.setSaveStatus('saving')
+  const outcome = await attemptSave(
+    () => ctx.save(snapshot, controller.signal),
+    () => controller.signal.aborted || ctx.invalidEpochRef.current !== epochAtStart,
+  )
+  if (outcome.kind === 'failed') {
+    ctx.track.lastOk = false
+    ctx.setSaveStatus('error')
+    reportSaveError(outcome.error, ctx.onError)
+  }
+  if (outcome.kind === 'saved') {
+    ctx.track.lastOk = true
+    ctx.setSaveStatus('saved')
+  }
+  return outcome.kind === 'saved'
+}
+
+/** Remembers the running save in `ref` until it settles, so flush() can wait for it. */
+function trackInFlight(track: { inFlight: Promise<boolean> | null }, promise: Promise<boolean>): Promise<boolean> {
+  const tracked: Promise<boolean> = promise.finally(() => {
+    if (track.inFlight === tracked) track.inFlight = null
+  })
+  track.inFlight = tracked
+  return tracked
+}
+
+function isOkStatus(status: DocumentSaveStatus): boolean {
+  return status !== 'error' && status !== 'invalid'
+}
+
 /** Hands a failed save to the caller's handler, or shows the default error toast. */
 function reportSaveError(error: unknown, onError?: (error: unknown) => void) {
   if (onError) {
@@ -45,15 +127,11 @@ export function useDebouncedAutoSave<TSnapshot>({
   const abortControllerRef = useRef<AbortController | null>(null)
   /** Bumped by markInvalid; a save that was already running must not report "saved" over it. */
   const invalidEpochRef = useRef(0)
-  /** Snapshot waiting for the debounce timer; flush() saves it right away. */
-  const pendingSnapshotRef = useRef<{ snapshot: TSnapshot } | null>(null)
-  /** The save that is running now, so flush() can wait for it. */
-  const inFlightRef = useRef<Promise<boolean> | null>(null)
-  /** Outcome of the latest finished save or markInvalid, for flush() when nothing is waiting. */
-  const lastOkRef = useRef(initialStatus !== 'error' && initialStatus !== 'invalid')
+  /** Waiting snapshot (flush() saves it now), the running save, and the outcome of the latest save. */
+  const trackRef = useRef<SaveTracking<TSnapshot>>({ pending: null, inFlight: null, lastOk: isOkStatus(initialStatus) })
 
   const clearPendingSave = useCallback(() => {
-    pendingSnapshotRef.current = null
+    trackRef.current.pending = null
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current)
       autoSaveTimeoutRef.current = null
@@ -66,44 +144,22 @@ export function useDebouncedAutoSave<TSnapshot>({
   }, [])
 
   const runSave = useCallback(
-    async (snapshot: TSnapshot): Promise<boolean> => {
-      if (shouldSave && !shouldSave(snapshot)) {
-        lastOkRef.current = false
-        return false
-      }
-
-      abortInFlightSave()
-      const controller = new AbortController()
-      abortControllerRef.current = controller
-
-      const epochAtStart = invalidEpochRef.current
-      setSaveStatus('saving')
-      try {
-        await save(snapshot, controller.signal)
-        if (controller.signal.aborted || invalidEpochRef.current !== epochAtStart) return false
-        lastOkRef.current = true
-        setSaveStatus('saved')
-        return true
-      } catch (error: unknown) {
-        if (!isAbortError(error)) {
-          lastOkRef.current = false
-          setSaveStatus('error')
-          reportSaveError(error, onError)
-        }
-        return false
-      }
-    },
+    (snapshot: TSnapshot) =>
+      executeSave(snapshot, {
+        save,
+        shouldSave,
+        onError,
+        abortInFlightSave,
+        abortControllerRef,
+        invalidEpochRef,
+        track: trackRef.current,
+        setSaveStatus,
+      }),
     [abortInFlightSave, onError, save, shouldSave],
   )
 
   const performAutoSave = useCallback(
-    (snapshot: TSnapshot): Promise<boolean> => {
-      const run: Promise<boolean> = runSave(snapshot).finally(() => {
-        if (inFlightRef.current === run) inFlightRef.current = null
-      })
-      inFlightRef.current = run
-      return run
-    },
+    (snapshot: TSnapshot): Promise<boolean> => trackInFlight(trackRef.current, runSave(snapshot)),
     [runSave],
   )
 
@@ -120,9 +176,9 @@ export function useDebouncedAutoSave<TSnapshot>({
         return performAutoSave(snapshot).then(() => undefined)
       }
 
-      pendingSnapshotRef.current = { snapshot }
+      trackRef.current.pending = { snapshot }
       autoSaveTimeoutRef.current = setTimeout(() => {
-        pendingSnapshotRef.current = null
+        trackRef.current.pending = null
         autoSaveTimeoutRef.current = null
         void performAutoSave(snapshot)
       }, debounceMs)
@@ -136,13 +192,9 @@ export function useDebouncedAutoSave<TSnapshot>({
    * Resolves `false` when the last save failed or the input is not saveable.
    */
   const flush = useCallback(async (): Promise<boolean> => {
-    const pending = pendingSnapshotRef.current
-    if (pending) {
-      clearPendingSave()
-      return performAutoSave(pending.snapshot)
-    }
-    if (inFlightRef.current) return inFlightRef.current
-    return lastOkRef.current
+    const pending = trackRef.current.pending
+    clearPendingSave()
+    return settleFlush(pending, trackRef.current.inFlight, trackRef.current.lastOk, performAutoSave)
   }, [clearPendingSave, performAutoSave])
 
   useEffect(() => {
@@ -157,14 +209,14 @@ export function useDebouncedAutoSave<TSnapshot>({
   }, [])
 
   const markSaved = useCallback(() => {
-    lastOkRef.current = true
+    trackRef.current.lastOk = true
     setSaveStatus('saved')
   }, [])
 
   /** Input is not saveable: drop any pending save and show "not saved" instead of a stale "saved". */
   const markInvalid = useCallback(() => {
     clearPendingSave()
-    lastOkRef.current = false
+    trackRef.current.lastOk = false
     invalidEpochRef.current += 1
     setSaveStatus('invalid')
   }, [clearPendingSave])
