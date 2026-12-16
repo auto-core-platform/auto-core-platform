@@ -97,7 +97,8 @@ for (const viewport of [
       await expect(qty).toHaveAttribute('aria-invalid', 'true');
       const table = page.locator('table').filter({ hasText: 'LIVE-1' }).first();
       await showRowClear(page, table.getByRole('row', { name: /LIVE-1/ }));
-      await expect(reason.first()).toBeInViewport();
+      await qty.evaluate((el) => el.closest('td')?.scrollIntoView({ block: 'center', inline: 'center' }));
+      await expect(reason.first()).toBeInViewport({ ratio: 1 });
       await testInfo.attach(`line-change-rejected-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
