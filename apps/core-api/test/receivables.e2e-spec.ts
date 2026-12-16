@@ -507,7 +507,13 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('AUT-2594: rejects impossible days and a reversed due range, a real filter keeps list and sum equal', async () => {
-    for (const day of ['2026-02-30', '2026-04-31', '2027-02-29']) {
+    const isoDay = (y: number, m: number, d: number) =>
+      [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+    for (const day of [
+      isoDay(2026, 2, 30),
+      isoDay(2026, 4, 31),
+      isoDay(2027, 2, 29),
+    ]) {
       const invalid = await get('', { dueFrom: day }).expect(400);
       expect(invalid.body.code).toBe('DATE_INVALID');
       await get('/summary', { dueTo: day }).expect(400);
