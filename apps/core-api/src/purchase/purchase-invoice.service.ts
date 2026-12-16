@@ -44,6 +44,8 @@ import {
   toDetailWithDocument,
 } from './purchase-invoice-document.helpers.js';
 
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
+
 import Decimal = Prisma.Decimal;
 
 /** Skonto deadline is a calendar day: store it as UTC midnight of the sent yyyy-MM-dd. */
@@ -69,9 +71,7 @@ export class PurchaseInvoiceService {
     private readonly lifecycleService: PurchaseInvoiceLifecycleService = new PurchaseInvoiceLifecycleService(
       prisma,
     ),
-    private readonly paymentService: PurchaseInvoicePaymentService = new PurchaseInvoicePaymentService(
-      prisma,
-    ),
+    private readonly paymentService: PurchaseInvoicePaymentService,
   ) {}
 
   async getUnbilledReceipts(vendorId: string, invoiceId?: string) {
@@ -520,7 +520,17 @@ export class PurchaseInvoiceService {
     const userId = (
       await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
     )?.id;
-    await this.paymentService.record(tenantId, userId, id, dto);
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    const canOverrideSkonto = legacyAccessOfRole(role).permissions.has(
+      'purchase.invoice.skonto_override',
+    );
+    await this.paymentService.record(
+      tenantId,
+      userId,
+      id,
+      dto,
+      canOverrideSkonto,
+    );
     return this.afterPaymentChange(tenantId, id);
   }
 

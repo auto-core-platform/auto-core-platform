@@ -421,7 +421,7 @@ describe('PurchaseInvoice (e2e)', () => {
       .send(createDto)
       .expect(201);
 
-    await request(app.getHttpServer())
+    const posted = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/post`)
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
@@ -429,6 +429,7 @@ describe('PurchaseInvoice (e2e)', () => {
     const response = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/pay`)
       .set('Authorization', `Bearer ${authToken}`)
+      .send({ amount: Number(posted.body.total_amount) })
       .expect(200);
 
     expect(response.body.status).toBe('PAID');
