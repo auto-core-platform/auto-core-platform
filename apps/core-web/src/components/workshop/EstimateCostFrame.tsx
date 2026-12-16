@@ -4,7 +4,7 @@ import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { formatEstimateDeviation } from '@/pages/workshop/EstimateDeviationCell'
-import { cn } from '@/lib/utils'
+import { BudgetFrame } from '@/components/document/BudgetFrame'
 
 /** The approved version of the estimate, which the order total is measured against. */
 function approvedTotalOf(estimate: WorkshopEstimate): string | null {
@@ -20,7 +20,7 @@ function signedMoney(current: string, approved: string): string {
 /**
  * Kostenrahmen (AUT-2719): approved gross total, current gross total and the difference, always visible to the advisor.
  * The difference is a warning exactly when the estimates list flags the order (over the threshold and the customer not
- * told the current total, ADR-0025 §1); otherwise it is a neutral line. Never blocks anything.
+ * told the current total, ADR-0025 §1); otherwise it is neutral. Never blocks anything. Thin wrapper around `BudgetFrame`.
  */
 export function EstimateCostFrame({ estimate }: { estimate: WorkshopEstimate | null }) {
   const { t } = useTranslation('workshop')
@@ -30,40 +30,34 @@ export function EstimateCostFrame({ estimate }: { estimate: WorkshopEstimate | n
   const current = estimate.current_total_gross
   if (approved === null || current == null) {
     return (
-      <p className='text-sm text-muted-foreground' data-testid='cost-frame-none'>
-        {t('costFrame.noApproval')}
-      </p>
+      <BudgetFrame
+        testId='cost-frame'
+        title={t('costFrame.title')}
+        approvedLabel={t('costFrame.approved')}
+        currentLabel={t('costFrame.current')}
+        differenceLabel={t('costFrame.difference')}
+        emptyText={t('costFrame.noApproval')}
+        values={null}
+      />
     )
   }
   const deviates = estimate.deviates === true
-  const deviation = estimate.deviation_pct == null ? '' : ` (${formatEstimateDeviation(estimate.deviation_pct)})`
   return (
-    <section aria-labelledby='cost-frame-title' className='rounded-md border p-3' data-testid='cost-frame'>
-      <h3 id='cost-frame-title' className='mb-2 text-sm font-semibold'>
-        {t('costFrame.title')}
-      </h3>
-      <dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-3'>
-        <div>
-          <dt className='text-muted-foreground'>{t('costFrame.approved')}</dt>
-          <dd className='font-medium tabular-nums' data-testid='cost-frame-approved'>{formatEstimateMoney(approved)}</dd>
-        </div>
-        <div>
-          <dt className='text-muted-foreground'>{t('costFrame.current')}</dt>
-          <dd className='font-medium tabular-nums' data-testid='cost-frame-current'>{formatEstimateMoney(current)}</dd>
-        </div>
-        <div>
-          <dt className='text-muted-foreground'>{t('costFrame.difference')}</dt>
-          <dd
-            className={cn('font-medium tabular-nums', deviates && 'text-warning')}
-            data-testid='cost-frame-difference'
-            data-tone={deviates ? 'warning' : 'neutral'}
-          >
-            {signedMoney(current, approved)}
-            {deviation}
-          </dd>
-        </div>
-      </dl>
-      <p className='mt-2 text-xs text-muted-foreground'>{t('costFrame.grossNote')}</p>
-    </section>
+    <BudgetFrame
+      testId='cost-frame'
+      title={t('costFrame.title')}
+      approvedLabel={t('costFrame.approved')}
+      currentLabel={t('costFrame.current')}
+      differenceLabel={t('costFrame.difference')}
+      tone={deviates ? 'warning' : 'neutral'}
+      emptyText={t('costFrame.noApproval')}
+      note={t('costFrame.grossNote')}
+      values={{
+        approved: { text: formatEstimateMoney(approved), amount: Number(approved) },
+        current: { text: formatEstimateMoney(current), amount: Number(current) },
+        differenceText: signedMoney(current, approved),
+        differenceDetail: estimate.deviation_pct == null ? undefined : formatEstimateDeviation(estimate.deviation_pct),
+      }}
+    />
   )
 }

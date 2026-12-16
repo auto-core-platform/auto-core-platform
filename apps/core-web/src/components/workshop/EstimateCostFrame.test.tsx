@@ -41,9 +41,11 @@ describe('EstimateCostFrame (AUT-2719)', () => {
     expect(screen.getByTestId('cost-frame-approved')).toHaveTextContent('200,00')
     expect(screen.getByTestId('cost-frame-current')).toHaveTextContent('210,00')
     const diff = screen.getByTestId('cost-frame-difference')
-    expect(diff).toHaveTextContent(/^\+.*10,00.*\(\+5\s?%\)$/)
+    expect(diff).toHaveTextContent(/^\+.*10,00/)
+    expect(screen.getByTestId('cost-frame')).toHaveTextContent(/\+5\s?%/)
     expect(diff).toHaveAttribute('data-tone', 'neutral')
     expect(diff).not.toHaveClass('text-warning')
+    expect(screen.getByTestId('cost-frame-bar')).toHaveAttribute('data-share', '0.952')
   })
 
   it('styles the difference as a warning above the threshold while the customer is not told', () => {
@@ -52,6 +54,7 @@ describe('EstimateCostFrame (AUT-2719)', () => {
     expect(diff).toHaveAttribute('data-tone', 'warning')
     expect(diff).toHaveClass('text-warning')
     expect(diff).toHaveTextContent('+')
+    expect(screen.getByTestId('cost-frame-bar')).toHaveClass('bg-warning')
   })
 
   it('shows a neutral line above the threshold once the customer was told', () => {
