@@ -374,13 +374,18 @@ export const createMockPurchaseBill = (
 ): MockPurchaseBill => {
   const vendor = overrides.vendor ?? createMockVendor();
   const now = new Date().toISOString();
+  // Like the server (AUT-2571): the stored total is the sum of the stored line totals unless a spec sets it.
+  const lineSum = (overrides.lines ?? []).reduce<number>(
+    (sum, line) => sum + Math.round(Number((line as { line_total?: string }).line_total ?? 0) * 100),
+    0,
+  );
   return {
     id: 'bill-123',
     vendor_invoice_number: 'B-2026-001',
     status: 'DRAFT',
     invoice_date: now.slice(0, 10),
     due_date: now.slice(0, 10),
-    total_amount: '0.00',
+    total_amount: (lineSum / 100).toFixed(2),
     lines: [],
     vendor_id: vendor.id,
     vendor,
