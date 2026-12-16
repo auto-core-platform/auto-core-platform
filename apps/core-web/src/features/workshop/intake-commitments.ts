@@ -35,3 +35,17 @@ export function eurosToCents(text: string): number | null {
   if (!/^\d{1,6}([.,]\d{1,2})?$/.test(trimmed)) return Number.NaN
   return Math.round(Number(trimmed.replace(',', '.')) * 100)
 }
+
+/** Default length of an appointment that only has a start; the API stores start and end as a pair. */
+export const DEFAULT_APPOINTMENT_MINUTES = 60
+
+/** Appointment window: ends at the promised pickup when that is after the start, else after the default length. */
+export function appointmentWindow(
+  startIso: string,
+  pickupIso: string | null,
+): { scheduledStartAt: string; scheduledEndAt: string } {
+  const start = new Date(startIso)
+  const pickup = pickupIso ? new Date(pickupIso) : null
+  const end = pickup && pickup > start ? pickup : new Date(start.getTime() + DEFAULT_APPOINTMENT_MINUTES * 60_000)
+  return { scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString() }
+}

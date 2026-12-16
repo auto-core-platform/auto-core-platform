@@ -506,6 +506,24 @@ describe('invoice-creation.helpers', () => {
       ).toThrow(BadRequestException);
     });
 
+    it('names the order status under its own code when the order is not COMPLETED', () => {
+      let thrown: unknown;
+      try {
+        assertOrderInvoiceable({
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          invoices: [],
+          customer_id: 'cust-1',
+          site_id: 'site-1',
+        });
+      } catch (error) {
+        thrown = error;
+      }
+      expect((thrown as BadRequestException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_ORDER_NOT_COMPLETED',
+        orderStatus: 'IN_PROGRESS',
+      });
+    });
+
     it('throws ConflictException when tasks are blocked by parts reservations', () => {
       expect(() =>
         assertOrderInvoiceable({

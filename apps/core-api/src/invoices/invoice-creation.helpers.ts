@@ -382,9 +382,11 @@ function assertOrderNotBlockedByParts(
     }),
   );
   if (isBlocked) {
-    throw new ConflictException(
-      'Workshop order cannot be invoiced while part work is incomplete.',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+      message:
+        'Workshop order cannot be invoiced while part work is incomplete.',
+    });
   }
 }
 
@@ -411,9 +413,11 @@ export function assertOrderInvoiceable(
   }
 
   if (order.status !== WorkshopOrderStatus.COMPLETED) {
-    throw new BadRequestException(
-      'Only COMPLETED workshop orders can create invoices',
-    );
+    throw new BadRequestException({
+      code: 'WORKSHOP_ORDER_NOT_COMPLETED',
+      message: 'Only COMPLETED workshop orders can create invoices',
+      orderStatus: order.status,
+    });
   }
 
   assertOrderNotBlockedByParts(order.tasks ?? []);

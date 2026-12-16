@@ -4604,13 +4604,19 @@
     },
     "WORKSHOP_ORDER_NOT_COMPLETED": {
       "public": true,
-      "params": []
+      "params": [
+        "orderStatus"
+      ]
     },
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
       "public": true,
       "params": []
     },
     "WORKSHOP_ORDER_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,
       "params": []
     },
@@ -4730,7 +4736,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_END_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_START_REQUIRED": {
       "public": true,
       "params": []
     },
