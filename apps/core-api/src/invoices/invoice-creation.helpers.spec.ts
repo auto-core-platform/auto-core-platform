@@ -506,6 +506,24 @@ describe('invoice-creation.helpers', () => {
       ).toThrow(BadRequestException);
     });
 
+    it('names the order status under its own code when the order is not COMPLETED', () => {
+      expect(() =>
+        assertOrderInvoiceable({
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          invoices: [],
+          customer_id: 'cust-1',
+          site_id: 'site-1',
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'INVOICE_ORDER_NOT_COMPLETED',
+            orderStatus: 'IN_PROGRESS',
+          }),
+        }),
+      );
+    });
+
     it('throws ConflictException when tasks are blocked by parts reservations', () => {
       expect(() =>
         assertOrderInvoiceable({
@@ -534,7 +552,13 @@ describe('invoice-creation.helpers', () => {
             },
           ],
         }),
-      ).toThrow(ConflictException);
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+          }),
+        }),
+      );
     });
 
     it('does not block invoicing for free-text PENDING_PICK lines without catalog', () => {

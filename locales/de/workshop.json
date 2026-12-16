@@ -1324,6 +1324,9 @@
     "phoneSaveFailed": "Telefonnummer konnte nicht gespeichert werden"
   },
   "startService": {
+    "appointment": {
+      "label": "Termin ab (optional)"
+    },
     "pickup": {
       "label": "Abholung zugesagt",
       "today": "Heute 17:00",

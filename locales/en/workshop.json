@@ -1324,6 +1324,9 @@
     "phoneSaveFailed": "Could not save the phone number"
   },
   "startService": {
+    "appointment": {
+      "label": "Appointment from (optional)"
+    },
     "pickup": {
       "label": "Pickup promised",
       "today": "Today 17:00",

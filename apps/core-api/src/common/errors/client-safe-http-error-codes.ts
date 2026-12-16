@@ -31,6 +31,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLANNER_RANGE_INVALID',
   'PLANNER_RANGE_TOO_LARGE',
   'WORKSHOP_SCHEDULE_END_BEFORE_START',
+  'WORKSHOP_SCHEDULE_END_REQUIRED',
+  'WORKSHOP_SCHEDULE_START_REQUIRED',
+  'INVOICE_ORDER_NOT_COMPLETED',
+  'WORKSHOP_ORDER_PARTS_INCOMPLETE',
   'WORKSHOP_TIMEZONE_INVALID',
   'WORKSHOP_SLOT_MINUTES_INVALID',
   'WORKSHOP_OPENING_HOURS_INCOMPLETE',
@@ -1264,6 +1268,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-2589: the request field that makes the shift too long.
   ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // AUT-2407: the status the order is in when an invoice draft is refused.
+  INVOICE_ORDER_NOT_COMPLETED: ['orderStatus'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
   // Brand master data (AUT-2149).

@@ -1981,6 +1981,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ORDER_NOT_COMPLETED": {
+      "public": true,
+      "params": [
+        "orderStatus"
+      ]
+    },
     "INVOICE_PAYMENT_TERMS_MISSING": {
       "public": true,
       "params": []
@@ -4622,6 +4628,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
       "public": true,
       "params": []
@@ -4738,7 +4748,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_END_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_START_REQUIRED": {
       "public": true,
       "params": []
     },

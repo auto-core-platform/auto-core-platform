@@ -7,6 +7,7 @@ import { Label } from '../ui/label'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   eurosToCents,
+  buildCommitmentPayload,
   fromLocalDateTimeValue,
   pickupQuickValues,
 } from '@/features/workshop/intake-commitments'
@@ -15,6 +16,8 @@ export interface IntakeCommitmentPayload {
   pickupPromisedAt?: string
   callbackPhone?: string
   approvalLimitCents?: number
+  scheduledStartAt?: string
+  scheduledEndAt?: string
 }
 
 type CommitmentError = 'pickupPast' | 'limitInvalid'
@@ -23,6 +26,7 @@ type CommitmentError = 'pickupPast' | 'limitInvalid'
 export function useIntakeCommitments(customerId: string) {
   const customer = useCustomer<{ phone?: string | null }>(customerId)
   const [pickup, setPickup] = useState('')
+  const [appointment, setAppointment] = useState('')
   const [edited, setEdited] = useState<{ customerId: string; value: string } | null>(null)
   // An edited number belongs to the customer it was typed for: another customer gets their own number.
   const phoneInput = edited?.customerId === customerId ? edited.value : null
@@ -38,11 +42,12 @@ export function useIntakeCommitments(customerId: string) {
     const cents = eurosToCents(limit)
     if (cents !== null && Number.isNaN(cents)) return fail('limitInvalid')
     setError(null)
-    return {
-      ...(pickupIso ? { pickupPromisedAt: pickupIso } : {}),
-      ...(phone.trim() ? { callbackPhone: phone.trim() } : {}),
-      ...(cents !== null ? { approvalLimitCents: cents } : {}),
-    }
+    return buildCommitmentPayload({
+      pickupIso,
+      appointmentIso: appointment ? fromLocalDateTimeValue(appointment, DEFAULT_TIME_ZONE) : null,
+      phone,
+      cents,
+    })
   }
 
   const fail = (code: CommitmentError) => {
@@ -52,23 +57,34 @@ export function useIntakeCommitments(customerId: string) {
 
   const reset = () => {
     setPickup('')
+    setAppointment('')
     setPhoneInput(null)
     setLimit('')
     setError(null)
   }
 
-  return { pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset }
+  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset }
 }
 
 export type IntakeCommitments = ReturnType<typeof useIntakeCommitments>
 
 export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCommitments }) {
   const { t } = useTranslation('workshop')
-  const { pickup, setPickup, phone, setPhoneInput, limit, setLimit, error } = commitments
+  const { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error } = commitments
   const quick = pickupQuickValues(new Date(), DEFAULT_TIME_ZONE)
 
   return (
     <>
+      <div className="space-y-2">
+        <Label htmlFor="scheduledStartAt">{t('startService.appointment.label')}</Label>
+        <Input
+          id="scheduledStartAt"
+          type="datetime-local"
+          className="min-h-11"
+          value={appointment}
+          onChange={(event) => setAppointment(event.target.value)}
+        />
+      </div>
       <div className="space-y-2">
         <Label htmlFor="pickupPromisedAt">{t('startService.pickup.label')}</Label>
         <div className="flex flex-wrap gap-2">
