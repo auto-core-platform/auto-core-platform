@@ -90,6 +90,11 @@ describe('Bank reconciliation matching (e2e)', () => {
       select: { status: true, payments: { select: { status: true } } },
     });
 
+  const getSettlement = (invoiceId: string) =>
+    request(app.getHttpServer())
+      .get(`/api/invoices/${invoiceId}/settlement`)
+      .set('Authorization', admin);
+
   const undo = (id: string, expectedVersion = 2, allocationId?: string) =>
     request(app.getHttpServer())
       .post(`${path(id)}/undo`)
@@ -456,6 +461,62 @@ describe('Bank reconciliation matching (e2e)', () => {
         select: { status: true, payments: { select: { status: true } } },
       }),
     ).toEqual({ status: 'ISSUED', payments: [{ status: 'REVERSED' }] });
+    const settlement = await getSettlement(invoice.id).expect(200);
+    expect(settlement.body).toMatchObject({
+      invoiceStatus: 'ISSUED',
+      payment: null,
+      outstanding: '120.00',
+    });
+    expect(settlement.body.bankPayments).toEqual([
+      expect.objectContaining({ amount: '120.00', status: 'REVERSED' }),
+    ]);
+  });
+
+  it('AUT-2542 settlement shows the valid payment after undoing the second one and keeps the reversal in the history', async () => {
+    const invoice = await fixture.invoice('RE-UNDO-TWO', 372.18);
+    const first = await fixture.transfer('RE-UNDO-TWO', 60);
+    const second = await fixture.transfer('RE-UNDO-TWO', 312.18);
+    await confirm(first.id, invoice.id).expect(200);
+    await confirm(second.id, invoice.id).expect(200);
+    await undo(second.id).expect(200);
+    const result = await getSettlement(invoice.id).expect(200);
+    expect(result.body.payment).toMatchObject({
+      amount: '60.00',
+      status: 'SETTLED',
+    });
+    expect(result.body.outstanding).toBe('312.18');
+    expect(result.body.invoiceStatus).toBe('ISSUED');
+    expect(result.body.bankPayments).toEqual([
+      expect.objectContaining({ amount: '60.00', status: 'SETTLED' }),
+      expect.objectContaining({ amount: '312.18', status: 'REVERSED' }),
+    ]);
+  });
+
+  it('AUT-2542 keeps a reversed cash payment (Storno) in the payment history', async () => {
+    const invoice = await fixture.invoice('RE-CASH-STORNO');
+    await prisma.payment.create({
+      data: {
+        ...fixture.ownership,
+        site_id: fixture.site.id,
+        invoice_id: invoice.id,
+        status: 'REVERSED',
+        method: 'CASH',
+        amount: 120,
+        currency: 'EUR',
+        idempotency_key: `storno:${invoice.id}`,
+        request_hash: 'storno-hash',
+      },
+    });
+    const result = await getSettlement(invoice.id).expect(200);
+    expect(result.body.payment).toBeNull();
+    expect(result.body.outstanding).toBe('120.00');
+    expect(result.body.bankPayments).toEqual([
+      expect.objectContaining({
+        method: 'CASH',
+        amount: '120.00',
+        status: 'REVERSED',
+      }),
+    ]);
   });
 
   it('rejects undo atomically when the invoice was edited after confirm', async () => {
