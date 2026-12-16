@@ -25,6 +25,10 @@ import {
 } from './workshop-booking-holds.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
+import {
+  assertScheduleWindowPlausible,
+  parseScheduleInstant,
+} from './workshop-schedule-instant.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 type OccupyingOrder = {
@@ -119,7 +123,7 @@ function changesLockedFields(
   const otherStart =
     !isSlotless(existing) &&
     dto.scheduledStartAt !== undefined &&
-    new Date(dto.scheduledStartAt).getTime() !==
+    parseScheduleInstant(dto.scheduledStartAt).getTime() !==
       existing.scheduled_start_at?.getTime();
   return otherBay || otherMechanic || otherStart;
 }
@@ -143,7 +147,9 @@ function assertInProgressExtensionOnly(
       'Only the end of an IN_PROGRESS order can be changed',
     );
   }
-  const newEnd = dto.scheduledEndAt ? new Date(dto.scheduledEndAt) : null;
+  const newEnd = dto.scheduledEndAt
+    ? parseScheduleInstant(dto.scheduledEndAt)
+    : null;
   const existingEnd = existing.scheduled_end_at;
   const endUnchanged =
     existingEnd !== null &&
@@ -204,8 +210,8 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
     );
   }
 
-  const start = new Date(dto.scheduledStartAt);
-  const end = new Date(dto.scheduledEndAt);
+  const start = parseScheduleInstant(dto.scheduledStartAt);
+  const end = parseScheduleInstant(dto.scheduledEndAt);
   // An unparsable value is reported on its own field; only a real end <= start is an order error (AUT-2477).
   for (const [field, value] of [
     ['scheduledStartAt', start],
@@ -226,6 +232,7 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
     });
   }
 
+  assertScheduleWindowPlausible(start, end);
   assertStartNotInPast(start, dto.allowPastStart);
   return { bayId: dto.bayId, start, end };
 }
@@ -257,10 +264,10 @@ function resolveRescheduleTarget(
 
   const bayId = dto.bayId ?? existing.bay_id;
   const start = dto.scheduledStartAt
-    ? new Date(dto.scheduledStartAt)
+    ? parseScheduleInstant(dto.scheduledStartAt)
     : existing.scheduled_start_at;
   const end = dto.scheduledEndAt
-    ? new Date(dto.scheduledEndAt)
+    ? parseScheduleInstant(dto.scheduledEndAt)
     : existing.scheduled_end_at;
 
   if (!bayId || !start || !end) {

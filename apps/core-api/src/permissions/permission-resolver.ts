@@ -56,6 +56,10 @@ for (const entry of [
   }
 }
 
+// Tenant-wide invoice view (AUT-2547); every other role reads only the invoices of its sites.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('invoice.read.all_sites');
+}
 PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');

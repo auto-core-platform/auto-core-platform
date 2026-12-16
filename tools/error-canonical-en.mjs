@@ -823,6 +823,8 @@ export const CANONICAL_EN_MESSAGES = {
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",
   WORKSHOP_SCHEDULE_END_BEFORE_START: "The end must be after the start.",
+  WORKSHOP_DATE_OUT_OF_RANGE: "The date is outside the allowed period.",
+  WORKSHOP_DURATION_TOO_LONG: "An appointment can last 14 days at most.",
   WORKSHOP_SCHEDULE_END_REQUIRED: "Please enter an end for the appointment.",
   WORKSHOP_SCHEDULE_START_REQUIRED: "Please enter a start for the appointment.",
   INVOICE_ORDER_NOT_COMPLETED: "An invoice needs a completed order (status: $t(enums:status.{{orderStatus}})).",

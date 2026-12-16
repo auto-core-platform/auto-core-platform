@@ -4537,6 +4537,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_DURATION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
       "params": [

@@ -337,6 +337,11 @@ const DEFINITIONS = [
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
+  [
+    'invoice.read.all_sites',
+    'Rechnungen aller Standorte ansehen',
+    'View invoices of all sites',
+  ],
   ['invoice.settlement.read', 'Zahlungsstand ansehen', 'View settlement'],
   [
     'invoice.settlement.reconcile',

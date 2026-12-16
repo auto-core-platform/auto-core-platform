@@ -2865,7 +2865,7 @@
       "createdOn": "Created {{date}}"
     },
     "filters": {
-      "statusAria": "Status",
+      "statusAria": "Status (multiple choice)",
       "deviating": "Deviates",
       "all": "All",
       "customer": "Customer",
@@ -3234,6 +3234,7 @@
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
+    "addVehicle": "Add vehicle",
     "submit": "Create order with estimate",
     "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
