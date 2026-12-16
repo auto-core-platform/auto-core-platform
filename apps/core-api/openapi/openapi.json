@@ -50656,6 +50656,17 @@
           "reused": {
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
+            "example": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER_NOT_VEHICLE_HOLDER"
+              ]
+            }
           }
         },
         "required": [
@@ -50664,7 +50675,8 @@
           "estimateId",
           "estimateNumber",
           "version",
-          "reused"
+          "reused",
+          "warnings"
         ]
       },
       "WorkshopEstimateApprovalDto": {

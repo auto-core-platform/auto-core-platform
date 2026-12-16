@@ -3256,6 +3256,7 @@
     "vehicleNone": "Keine Fahrzeuge",
     "addVehicle": "Fahrzeug anlegen",
     "submit": "Auftrag mit KVA anlegen",
+    "notHolder": "Kunde ist nicht Halter des Fahrzeugs",
     "createsOrder": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
     "submitting": "Wird angelegt…",
     "cancel": "Abbrechen",

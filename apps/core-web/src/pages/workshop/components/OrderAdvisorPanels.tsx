@@ -3,6 +3,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { MechanicFindingAdvisorPanel } from '@/components/workshop/MechanicFindingAdvisorPanel'
 import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTasksPanel'
 import { WorkshopCommunicationTimeline } from '@/components/workshop/WorkshopCommunicationTimeline'
+import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
 import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard'
 import { WorkshopRescheduleNoticeHost } from '@/components/workshop/WorkshopRescheduleNoticeHost'
 import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEmailNotice'
@@ -27,6 +28,7 @@ export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; 
         order={order}
         customerName={order.customer ? (getCustomerDisplayName(order.customer) ?? '') : ''}
       />
+      <VehicleHolderHint customerId={order.customer?.id} vehicleId={order.vehicle_id} />
       <WorkshopEstimateCard
         orderId={order.id}
         orderStatus={order.status}
