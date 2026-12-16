@@ -103,7 +103,7 @@ export default function LoanerVehiclesPage() {
             {row.original.returnDue}
             {row.original.overdueDays > 0 ? (
               <Badge variant='destructive' className='ml-2'>
-                {t('loaner.overdueSince', { count: row.original.overdueDays })}
+                {row.original.overdueLabel}
               </Badge>
             ) : null}
           </span>

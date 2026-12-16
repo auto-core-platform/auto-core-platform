@@ -2124,6 +2124,45 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
 
+    for (const viewport of [
+      { name: 'de-1280', width: 1280, height: 800 },
+      { name: 'de-375', width: 375, height: 812 },
+    ]) {
+      for (const [hours, text] of [
+        [21, 'überfällig seit 21 Std.'],
+        [25, 'überfällig seit 1 Tag'],
+      ] as const) {
+        test(`table and panel show the same overdue text for ${hours} h (${viewport.name})`, async ({ page }, testInfo) => {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height })
+          const errors = watchErrors(page)
+          const overdueBooking = { ...handedOver, plannedTo: new Date(Date.now() - hours * 3_600_000 - 60_000).toISOString() }
+          await setupLoanerRoutes(page)
+          await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+            if (route.request().method() !== 'GET') {
+              await route.fallback()
+              return
+            }
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdueBooking] }) })
+          })
+          await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdueBooking] }) })
+          })
+
+          await page.goto('/workshop/loaner-vehicles')
+          const panelText = (await page.getByTestId('loaner-overdue-row').innerText()).match(/überfällig seit \d+ (?:Std\.|Tage?n?)/)?.[0]
+          expect(panelText).toBe(text)
+          // Negative cross-check: every overdue text on the page is the panel's text.
+          await expect(page.getByText(/überfällig seit/)).toHaveCount(await page.getByText(text, { exact: false }).count())
+          await expect(page.getByText(text, { exact: false }).first()).toBeVisible()
+          await testInfo.attach(`loaner-overdue-table-panel-${hours}h-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
+          expect(errors).toEqual([])
+        })
+      }
+    }
+
     test('names the conflicting follow-up booking at 375px', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 812 })
       const errors = watchErrors(page, 409)
