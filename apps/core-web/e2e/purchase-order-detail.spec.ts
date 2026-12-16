@@ -809,12 +809,13 @@ async function setupQuickAdd(
   page: import("@playwright/test").Page,
   part: Record<string, unknown>,
   otherBrandPart?: Record<string, unknown>,
+  supportedBrands: { id: number; name: string }[] = [{ id: 1, name: "Bosch" }],
 ) {
   const poId = "po-aut-1552";
   const vendor = createMockVendor({
     id: "vendor-1552",
     name: "Nordteile",
-    supportedBrands: [{ id: 1, name: "Bosch" }],
+    supportedBrands,
   });
   const order = createMockPurchaseOrder({ id: poId, status: "DRAFT", vendor_id: vendor.id, vendor, items: [] });
   const json = (body: () => unknown) => (route: import("@playwright/test").Route) =>
@@ -853,6 +854,25 @@ async function setupQuickAdd(
   const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.detail.searchPartsPlaceholder);
   await search.fill("OF-1007");
   return { vendor, search, errors, posts };
+}
+
+for (const viewport of [
+  { name: "1280", width: 1280, height: 800 },
+  { name: "375", width: 375, height: 800 },
+]) {
+  test(`AUT-2583: WHEN the vendor has no brands THEN the hint with link stands once above the greyed parts (${viewport.name})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const other = oilFilter({ id: "cat-other", sku: "OF-1007-OTH", brand: "Other", brand_vendors: [] });
+    const { vendor, errors } = await setupQuickAdd(page, oilFilter({}), other, []);
+    const hint = page.getByTestId("po-no-vendor-brands-hint");
+    await expect(hint).toHaveCount(1);
+    await expect(hint).toContainText("Für Nordteile sind noch keine Marken hinterlegt.");
+    await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(1);
+    const link = hint.getByRole("link", { name: "Marken am Lieferanten zuordnen" });
+    await expect(link).toHaveAttribute("href", `/vendors/${vendor.id}?tab=brands`);
+    await testInfo.attach(`purchase-order-no-vendor-brands-hint-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
+  });
 }
 
 const oilFilter = (overrides: Record<string, unknown>) => ({
