@@ -437,6 +437,57 @@ test.describe('Workshop capacity week board', () => {
       })
     })
 
+    test(`AUT-2515: WHEN an online request holds a bay THEN the capacity shows it as booked at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await mockHolidays(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+        const week = buildWeek('2026-10-12', false)
+        week.bays = week.bays.map((bay) => ({
+          ...bay,
+          days: bay.days.map((day) =>
+            bay.name === 'Bay 3' && day.date === '2026-10-16'
+              ? {
+                  ...day,
+                  bookedHours: 2,
+                  freeHours: day.capacityHours - 2,
+                  orders: [
+                    {
+                      orderId: 'hold-1',
+                      orderNumber: '',
+                      status: 'SCHEDULED' as const,
+                      occupancyKind: 'ONLINE_HOLD' as const,
+                      plate: null,
+                      vehicleLabel: null,
+                      customerName: null,
+                      mechanicName: null,
+                      taskTitles: [],
+                      plannedLaborHours: 2,
+                      plannedHoursSource: 'APPOINTMENT' as const,
+                      dayIndex: 1,
+                      dayCount: 1,
+                      scheduledStartAt: '2026-10-16T07:00:00.000Z',
+                      carriedOverFrom: null,
+                    },
+                  ],
+                }
+              : day,
+          ),
+        }))
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+      })
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+      if (width < 1024) {
+        await page.getByRole('button', { name: /Fr\.?,\s+16\./ }).click()
+      }
+      const hold = page.getByTestId('capacity-chip-online-hold')
+      await expect(hold).toHaveText('Online-Reservierung')
+      await expect(hold).toBeVisible()
+      await testInfo.attach(`capacity-online-hold-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
     test(`AUT-2153: WHEN a bay has a kind THEN its capacity row shows it after the name at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await mockHolidays(page)

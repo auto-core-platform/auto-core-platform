@@ -594,6 +594,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.',
   EMPLOYEE_HAS_WORK_RECORDS:
     '{{employeeName}} has work records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_CLOCKED_IN:
+    '{{employeeName}} is clocked in, please clock out first.',
   EMPLOYEE_HAS_HR_RECORDS:
     '{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.',
   EMPLOYEE_HAS_LINKED_RECORDS:

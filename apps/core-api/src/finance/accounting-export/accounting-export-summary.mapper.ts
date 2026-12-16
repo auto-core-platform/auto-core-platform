@@ -15,6 +15,7 @@ export const ACCOUNTING_EXPORT_SUMMARY_SELECT = {
   site_ids: true,
   profile_snapshot: true,
   document_manifest: true,
+  file_name: true,
 } as const;
 
 export function readExportSiteIds(siteIds: unknown): string[] {
@@ -27,9 +28,14 @@ type ExportRunFilenameSource = {
   date_from: Date;
   date_to: Date;
   profile_snapshot: unknown;
+  file_name?: string | null;
 };
 
 export function exportRunFilename(exportRun: ExportRunFilenameSource): string {
+  // New runs store their readable name; older runs keep the legacy one (AUT-2596).
+  if (exportRun.file_name) {
+    return exportRun.file_name;
+  }
   return buildAccountingExportFilenameForRun(
     (exportRun.profile_snapshot as AccountingExportProfileSnapshot).profileCode,
     {
@@ -41,21 +47,19 @@ export function exportRunFilename(exportRun: ExportRunFilenameSource): string {
   );
 }
 
-export function serializeCreatedExport(
-  exportRun: {
-    id: string;
-    legal_entity_id: string;
-    date_from: Date;
-    date_to: Date;
-    file_sha256: string;
-    document_count: number;
-    row_count: number;
-    createdAt: Date;
-    profile_snapshot: unknown;
-  },
-  filename?: string,
-) {
-  const resolvedFilename = filename ?? exportRunFilename(exportRun);
+export function serializeCreatedExport(exportRun: {
+  id: string;
+  legal_entity_id: string;
+  date_from: Date;
+  date_to: Date;
+  file_sha256: string;
+  document_count: number;
+  row_count: number;
+  createdAt: Date;
+  profile_snapshot: unknown;
+  file_name?: string | null;
+}) {
+  const resolvedFilename = exportRunFilename(exportRun);
 
   return {
     id: exportRun.id,
@@ -81,6 +85,7 @@ export function serializeExportSummary(exportRun: {
   createdAt: Date;
   created_by_user_id: string | null;
   profile_snapshot: unknown;
+  file_name?: string | null;
 }) {
   return {
     id: exportRun.id,

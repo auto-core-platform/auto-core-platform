@@ -1,4 +1,7 @@
 import type { AttendanceEventType } from '@prisma/client';
+import { EmployeeRole } from '@prisma/client';
+import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import { summarizeAttendanceDay } from '../hr/hr-attendance-summary.js';
 import {
   localDateForInstant,
@@ -28,35 +31,47 @@ function nextIsoDate(isoDate: string): string {
 /**
  * Present time per employee and local day from the effective attendance events
  * (CLOCK_IN until the next event; breaks and doctor visits excluded, same rule as the clock summary).
- * Events are grouped by site-local day and only those inside the report range are read, so the part of a shift
- * after midnight is not carried over to the next day.
+ * `events` hold the range plus, per employee, the last event before and the first after it, so a shift over
+ * midnight is split at the local day border (AUT-2589) and the day totals add up to the clocked time.
  */
 export function buildAttendanceIndex(
   events: readonly KpiAttendanceEvent[],
   timezone: string,
   now: Date,
+  range: { from: string; to: string },
 ): KpiAttendanceIndex {
-  const byDay = new Map<string, KpiAttendanceEvent[]>();
+  const byEmployee = new Map<string, KpiAttendanceEvent[]>();
   for (const event of events) {
-    const key = `${event.employee_id}:${localDateForInstant(event.occurred_at, timezone)}`;
-    byDay.set(key, [...(byDay.get(key) ?? []), event]);
+    byEmployee.set(event.employee_id, [
+      ...(byEmployee.get(event.employee_id) ?? []),
+      event,
+    ]);
   }
   const minutes = new Map<string, number>();
   const clockedIn = new Set<string>();
-  for (const [key, dayEvents] of byDay) {
-    const date = key.slice(key.indexOf(':') + 1);
-    const summary = summarizeAttendanceDay(
-      dayEvents.map((event) => ({
-        type: event.type,
-        occurredAt: event.occurred_at,
-      })),
-      now,
-      localDateStartUtc(date, timezone),
-      localDateStartUtc(nextIsoDate(date), timezone),
-    );
-    minutes.set(key, summary.workMinutes);
-    if (dayEvents.some((event) => event.type === 'CLOCK_IN'))
-      clockedIn.add(key);
+  for (const [employeeId, employeeEvents] of byEmployee) {
+    const summaryEvents = employeeEvents.map((event) => ({
+      type: event.type,
+      occurredAt: event.occurred_at,
+    }));
+    for (const event of employeeEvents) {
+      if (event.type === 'CLOCK_IN') {
+        clockedIn.add(
+          `${employeeId}:${localDateForInstant(event.occurred_at, timezone)}`,
+        );
+      }
+    }
+    for (let date = range.from; date <= range.to; date = nextIsoDate(date)) {
+      const summary = summarizeAttendanceDay(
+        summaryEvents,
+        now,
+        localDateStartUtc(date, timezone),
+        localDateStartUtc(nextIsoDate(date), timezone),
+      );
+      if (summary.workMinutes > 0) {
+        minutes.set(`${employeeId}:${date}`, summary.workMinutes);
+      }
+    }
   }
   return { minutes, clockedIn, today: localDateForInstant(now, timezone) };
 }
@@ -79,4 +94,62 @@ export function attendanceForDay(
     !leaveMinutes &&
     date < index.today;
   return { attendedMinutes, missing };
+}
+
+/** Range events plus, per mechanic, the last event before and the first after it (shifts over midnight). */
+/** Shifts are capped at 24 h; the carry-in and following lookups reach this far beyond the range (plus margin). */
+const LOOKAROUND_MS = 3 * 24 * 3_600_000;
+
+export async function loadKpiAttendanceEvents(
+  prisma: PrismaService,
+  tenantId: string,
+  rangeStart: Date,
+  rangeEnd: Date,
+): Promise<KpiAttendanceEvent[]> {
+  const base = {
+    tenant_id: tenantId,
+    employee: { is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC } },
+    ...EFFECTIVE_ATTENDANCE_WHERE,
+  };
+  const select = { employee_id: true, type: true, occurred_at: true };
+  const [before, inside, after] = await Promise.all([
+    prisma.attendanceEvent.findMany({
+      where: {
+        ...base,
+        occurred_at: {
+          gte: new Date(rangeStart.getTime() - LOOKAROUND_MS),
+          lt: rangeStart,
+        },
+      },
+      distinct: ['employee_id'],
+      orderBy: [
+        { employee_id: 'asc' },
+        { occurred_at: 'desc' },
+        { createdAt: 'desc' },
+      ],
+      select,
+    }),
+    prisma.attendanceEvent.findMany({
+      where: { ...base, occurred_at: { gte: rangeStart, lt: rangeEnd } },
+      select,
+      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+    }),
+    prisma.attendanceEvent.findMany({
+      where: {
+        ...base,
+        occurred_at: {
+          gte: rangeEnd,
+          lt: new Date(rangeEnd.getTime() + LOOKAROUND_MS),
+        },
+      },
+      distinct: ['employee_id'],
+      orderBy: [
+        { employee_id: 'asc' },
+        { occurred_at: 'asc' },
+        { createdAt: 'asc' },
+      ],
+      select,
+    }),
+  ]);
+  return [...before, ...inside, ...after];
 }

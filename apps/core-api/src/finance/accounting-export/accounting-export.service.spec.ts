@@ -39,13 +39,17 @@ jest.unstable_mockModule('./accounting-export-candidates.js', () => ({
   buildManifestDocuments: () => [],
   computeSignedTotals: () => ({}),
 }));
+const filenameInputs: unknown[] = [];
 jest.unstable_mockModule('./accounting-export-serializer.registry.js', () => ({
   exportProfileCanGenerate: () => true,
   buildAccountingExportFilenameForRun: () => 'run.csv',
   resolveAccountingExportSerializer: () => ({
     limits: SMALL_LIMITS,
     serialize: mockSerialize,
-    buildFilename: () => 'new-run.csv',
+    buildFilename: (input: unknown) => {
+      filenameInputs.push(input);
+      return 'new-run.csv';
+    },
   }),
 }));
 
@@ -87,6 +91,7 @@ const existingRow = {
   createdAt: new Date('2025-02-01T00:00:00.000Z'),
   profile_snapshot: { profileCode: 'ACP-DATEV-DE-SKR03-1' },
   request_hash: 'request-hash',
+  file_name: 'new-run.csv',
 };
 
 function p2002() {
@@ -106,7 +111,12 @@ function buildService(createImpl: Fn = async () => existingRow) {
   const tx = {
     financeSettings: { findFirst: async () => ({ lock_date: null }) },
     legalEntityAccountingProfile: { findFirst: async () => profile },
-    accountingExport: { create: jest.fn<Fn>(createImpl) },
+    legalEntity: { findFirst: async () => ({ name: 'Müller & Söhne GmbH' }) },
+    accountingExport: {
+      create: jest.fn<Fn>(createImpl),
+      aggregate: jest.fn<Fn>(async () => ({ _max: { file_sequence: 1 } })),
+    },
+    $queryRaw: jest.fn<Fn>(async () => []),
     auditLog: { create: jest.fn<Fn>(async () => ({})) },
   };
   const prisma = {
@@ -178,6 +188,27 @@ describe('AccountingExportService.generate (characterisation)', () => {
           dateFrom: '2025-01-01',
           dateTo: '2025-01-31',
         }),
+      }),
+    });
+  });
+
+  it('AUT-2596: stores the readable file name with the next running number of the legal entity', async () => {
+    filenameInputs.length = 0;
+    const { service, accountingExport, tx } = buildService();
+    accountingExport.findFirst.mockResolvedValue(null);
+
+    await service.generate(dto);
+
+    expect(filenameInputs).toEqual([
+      expect.objectContaining({
+        legalEntityName: 'Müller & Söhne GmbH',
+        sequence: 2,
+      }),
+    ]);
+    expect(tx.accountingExport.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        file_name: 'new-run.csv',
+        file_sequence: 2,
       }),
     });
   });

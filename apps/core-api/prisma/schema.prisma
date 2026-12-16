@@ -1150,10 +1150,14 @@ model AccountingExport {
   document_count     Int
   idempotency_key    String
   request_hash       String
+  // AUT-2596: readable file name and per-legal-entity running number; null on runs created before.
+  file_name          String?
+  file_sequence      Int?
   createdAt          DateTime    @default(now())
 
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, file_sequence])
   @@index([tenant_id, legal_entity_id, createdAt])
   @@map("accounting_exports")
 }

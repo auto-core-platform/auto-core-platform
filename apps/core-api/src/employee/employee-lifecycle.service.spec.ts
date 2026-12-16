@@ -31,6 +31,7 @@ describe('EmployeeLifecycleService', () => {
     },
     attendanceEvent: {
       count: jest.fn(),
+      findFirst: jest.fn(),
     },
     leaveRequest: {
       count: jest.fn(),
@@ -105,6 +106,30 @@ describe('EmployeeLifecycleService', () => {
     });
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['CLOCK_IN', 0],
+    ['PAUSE', 0],
+    ['DOCTOR', 0],
+    ['CLOCK_OUT', 1],
+  ])(
+    'AUT-2590: blocks soft delete of an active employee (last event %s, open labor %i) with EMPLOYEE_CLOCKED_IN',
+    async (type, openLabor) => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-1',
+        name: 'Test',
+        is_active: true,
+      });
+      mockPrisma.workshopOrder.count.mockResolvedValue(0);
+      mockPrisma.attendanceEvent.findFirst.mockResolvedValue({ type });
+      mockPrisma.laborEntry.count.mockResolvedValue(openLabor);
+
+      await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_CLOCKED_IN' },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('blocks hard deletion if inactive employee has linked work records', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue({

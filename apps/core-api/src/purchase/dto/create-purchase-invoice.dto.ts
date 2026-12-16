@@ -30,11 +30,13 @@ export class CreatePurchaseInvoiceLineDto {
   description!: string;
 
   @ApiProperty()
+  // Decimal places (max 3) are checked in calculateLineAmounts with PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS.
   @IsNumber()
   @IsNotEmpty()
   quantity!: number;
 
   @ApiProperty()
+  // Decimal places (max 2) are checked in calculateLineAmounts with PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS.
   @IsNumber()
   @IsNotEmpty()
   unitPrice!: number;

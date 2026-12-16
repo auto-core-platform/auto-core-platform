@@ -17,7 +17,29 @@ type CapacityOrderChipProps = {
   action?: React.ReactNode
 }
 
-export function CapacityOrderChip({ order, timezone, action }: CapacityOrderChipProps) {
+export function CapacityOrderChip(props: CapacityOrderChipProps) {
+  if (props.order.occupancyKind === 'ONLINE_HOLD') return <CapacityHoldChip order={props.order} timezone={props.timezone} />
+  return <CapacityBookingChip {...props} />
+}
+
+/** AUT-2515: a verified online request holds the bay; no order behind it, so no link, details or move. */
+function CapacityHoldChip({ order, timezone }: { order: WorkshopCapacityOrder; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  const startsAt = formatChipTime(order.scheduledStartAt, timezone)
+  return (
+    <div title={startsAt ? t('capacity.chip.starts', { time: startsAt }) : undefined} className="rounded-md border border-border bg-card shadow-sm">
+      <div className="flex flex-col gap-1 px-1.5 py-1.5 text-xs">
+        <span data-testid="capacity-chip-online-hold" className="break-words font-medium text-foreground">
+          {t('capacity.chip.onlineHold')}
+        </span>
+        <ChipWhen startsAt={startsAt} customerName={order.customerName} />
+        <span className="tabular-nums text-muted-foreground">{formatHours(order.plannedLaborHours)}</span>
+      </div>
+    </div>
+  )
+}
+
+function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps) {
   const { t } = useTranslation('workshop')
   const readOnly = React.useContext(CapacityReadOnlyContext)
   const startsAt = formatChipTime(order.scheduledStartAt, timezone)

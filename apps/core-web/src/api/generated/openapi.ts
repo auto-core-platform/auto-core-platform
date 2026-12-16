@@ -11185,6 +11185,8 @@ export interface components {
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */
             stockAdjustmentAccount?: string | null;
+            /** @description Second account for stock adjustments: the inventory account (AUT-2596). 1 to 9 digits. */
+            stockAdjustmentStockAccount?: string | null;
             /** @description Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits. */
             purchaseExpenseAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
@@ -14090,8 +14092,11 @@ export interface components {
             orderNumber: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
-            /** @enum {string} */
-            occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
+            /**
+             * @description ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty).
+             * @enum {string}
+             */
+            occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR" | "ONLINE_HOLD";
             plate?: string | null;
             /** @example VW Golf */
             vehicleLabel: string | null;

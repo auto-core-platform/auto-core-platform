@@ -1768,6 +1768,13 @@
         "formatVersion": "Formatversion",
         "system": "Buchhaltungssystem"
       },
+      "stockAccounts": {
+        "title": "Konten Bestandsbuchungen",
+        "infoAria": "Hinweis zu den Konten für Bestandsbuchungen",
+        "info": "Nur Ziffern (1–9). Beide Konten werden gebraucht: Bestandsbuchungen im Zeitraum sind sonst im Export blockiert.",
+        "stockLabel": "Bestandskonto",
+        "counterLabel": "Gegenkonto Bestandsveränderung"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Hinweis zum Aufwandskonto",
         "label": "Aufwandskonto Eingangsrechnungen",

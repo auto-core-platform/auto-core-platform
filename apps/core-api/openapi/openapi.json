@@ -36210,6 +36210,11 @@
             "nullable": true,
             "description": "Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default."
           },
+          "stockAdjustmentStockAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Second account for stock adjustments: the inventory account (AUT-2596). 1 to 9 digits."
+          },
           "purchaseExpenseAccount": {
             "type": "string",
             "nullable": true,
@@ -46195,8 +46200,10 @@
             "type": "string",
             "enum": [
               "BOOKING",
-              "UNSCHEDULED_ON_FLOOR"
-            ]
+              "UNSCHEDULED_ON_FLOOR",
+              "ONLINE_HOLD"
+            ],
+            "description": "ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty)."
           },
           "plate": {
             "type": "string",
