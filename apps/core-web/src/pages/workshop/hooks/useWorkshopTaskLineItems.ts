@@ -14,8 +14,8 @@ import type {
 } from '@/api/types'
 import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
-import { isCancelledLineItem } from '@/lib/cancelled-line-item'
-import { setTaskLineItemError } from '@/lib/task-line-item-errors'
+import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 export interface TaskLineItemInput {
   id?: string
@@ -59,7 +59,7 @@ function isClientTempLineItemId(id: string): boolean {
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
-  return items.filter((item) => !isCancelledLineItem(item)).map(
+  return withoutCancelledLineItems(items).map(
     ({
       id,
       type,
@@ -153,6 +153,7 @@ export function useWorkshopTaskLineItems({
       [taskId]: nextItemsForUi,
     }))
 
+    markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
     setTaskLineItemError(taskId, null)
 
     const saveOperation = async () => {

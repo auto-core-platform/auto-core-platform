@@ -36,3 +36,26 @@ export function markTaskLineItemEdit(taskId: string, edit: { id: string; field: 
 export function getTaskLineItemEdit(taskId: string): { id: string; field: string } | null {
   return lastEdits.get(taskId) ?? null
 }
+
+interface EditableFields {
+  id?: string
+  qty: number
+  unitPrice: number
+  actualHours?: number | null
+}
+
+/** The one field that differs between two saves of the same lines, or null for an added or removed line. */
+export function detectLineEdit(
+  previous: EditableFields[],
+  next: EditableFields[],
+): { id: string; field: string } | null {
+  if (previous.length !== next.length) return null
+  for (const item of next) {
+    const before = previous.find((candidate) => candidate.id === item.id)
+    if (!before || !item.id) continue
+    for (const field of ['qty', 'unitPrice', 'actualHours'] as const) {
+      if ((before[field] ?? null) !== (item[field] ?? null)) return { id: item.id, field }
+    }
+  }
+  return null
+}

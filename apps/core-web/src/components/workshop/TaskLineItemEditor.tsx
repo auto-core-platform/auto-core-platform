@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { isCancelledLineItem } from '@/lib/cancelled-line-item'
-import { useLineItemFieldError } from './useLineItemFieldError'
+import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'framer-motion'
 import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react'
@@ -234,7 +234,6 @@ export function TaskLineItemEditor({
 
   function addOrMergeLineItem(next: TaskLineItem) {
     if (readOnly) return
-    lineError.markAdded()
     const { items, mergedId } = mergeLineItem(lineItems, next)
     onLineItemsChange(items)
     if (mergedId) triggerMergeFeedback(mergedId)
@@ -345,7 +344,6 @@ export function TaskLineItemEditor({
     if (readOnly || !Number.isFinite(nextQty) || nextQty <= 0) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.qty === nextQty) return
-    lineError.markEdited(lineItemId, 'qty')
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
   }
@@ -354,7 +352,6 @@ export function TaskLineItemEditor({
     if (readOnly || !Number.isFinite(nextUnitPrice) || nextUnitPrice < 0) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.unitPrice === nextUnitPrice) return
-    lineError.markEdited(lineItemId, 'unitPrice')
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
   }
@@ -364,14 +361,12 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.type !== 'LABOR') return
     if ((target.actualHours ?? null) === nextActualHours) return
-    lineError.markEdited(lineItemId, 'actualHours')
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
   }
 
   function removeLineItem(lineItemId: string) {
     if (readOnly) return
-    lineError.markAdded()
     onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
   }
 
@@ -392,7 +387,7 @@ export function TaskLineItemEditor({
     : stagedLineItem
       ? null
       : tw('taskLineEditor.addNeedsItem')
-  const visibleLineItems = lineItems.filter((item) => !isCancelledLineItem(item))
+  const visibleLineItems = withoutCancelledLineItems(lineItems)
   const partsSubtotal = sumLineItems(visibleLineItems, 'PART')
   const feesSubtotal = sumLineItems(visibleLineItems, 'FEE')
   const laborSubtotal = sumLineItems(visibleLineItems, 'LABOR')
@@ -675,11 +670,7 @@ export function TaskLineItemEditor({
             </TableBody>
           </Table>
         </div>
-        {lineError.tableError && (
-          <p role='alert' className='text-xs text-destructive'>
-            {lineError.tableError}
-          </p>
-        )}
+        <LineItemTableError taskId={taskId} />
       </div>
 
       <div className='grid grid-cols-2 gap-2 md:grid-cols-4'>

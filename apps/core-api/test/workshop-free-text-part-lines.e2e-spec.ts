@@ -817,7 +817,7 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
     const deleted = await replace(versionOf(created.body), [
       labor(laborLine.id, 1),
     ]).expect(200);
-    const cancelled = await prisma.workshopTaskLineItem.findUniqueOrThrow({
+    const cancelled = await prisma.workshopTaskLineItem.findFirstOrThrow({
       where: { id: partLine.id },
     });
     expect(cancelled.part_execution_status).toBe('CANCELLED');
@@ -833,12 +833,12 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       { ...labor(partLine.id, 5), type: 'PART', itemNo: catalogItem.sku },
     ]).expect(200);
 
-    const after = await prisma.workshopTaskLineItem.findUniqueOrThrow({
+    const after = await prisma.workshopTaskLineItem.findFirstOrThrow({
       where: { id: partLine.id },
     });
     expect(after.part_execution_status).toBe('CANCELLED');
     expect(after.quantity.toString()).toBe(cancelled.quantity.toString());
-    const laborAfter = await prisma.workshopTaskLineItem.findUniqueOrThrow({
+    const laborAfter = await prisma.workshopTaskLineItem.findFirstOrThrow({
       where: { id: laborLine.id },
     });
     expect(Number(laborAfter.quantity)).toBe(4);
