@@ -256,14 +256,14 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             name="contact_email_ok"
                             render={({ field }) => (
                                 <FormItem>
-                                    <div className="flex items-start gap-2">
+                                    <div className="flex items-start gap-2 pr-3.5 sm:pr-0">
                                         <FormControl>
                                             <Checkbox
                                                 checked={field.value === true}
                                                 onCheckedChange={(checked) => field.onChange(checked === true)}
                                             />
                                         </FormControl>
-                                        <FormLabel className="font-normal leading-snug">
+                                        <FormLabel className="min-w-0 flex-1 font-normal leading-snug">
                                             {t('dialog.contactEmailOkLabel')}
                                         </FormLabel>
                                         <InfoHint label={t('dialog.contactEmailOkInfoAria')} data-testid="customer-contact-email-ok-hint">

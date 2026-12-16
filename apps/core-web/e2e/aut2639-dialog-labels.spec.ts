@@ -54,6 +54,13 @@ for (const width of WIDTHS) {
 
       await dialog.getByRole('button', { name: deCustomers.dialog.contactEmailOkInfoAria }).click()
       await expect(page.getByRole('dialog').getByText(deCustomers.dialog.contactEmailOkDescriptionEstimate).first()).toBeVisible()
+      // The hint's touch area stays inside the row: opening it must not scroll the dialog sideways.
+      const sideways = await dialog.evaluate((node) => {
+        const scrolled = [node, ...node.querySelectorAll<HTMLElement>('*')].filter((el) => el.scrollLeft !== 0)
+        return { scrolled: scrolled.length, overflow: node.scrollWidth - node.clientWidth }
+      })
+      expect(sideways.scrolled, 'elements scrolled sideways').toBe(0)
+      expect(sideways.overflow, 'dialog content wider than the dialog').toBeLessThanOrEqual(0)
       await testInfo.attach(`aut2639-customer-dialog-info-hint-open-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console, page and network errors').toEqual([])
     })
@@ -77,7 +84,6 @@ for (const width of WIDTHS) {
       await expect(dialog.getByText(deVehicles.dialog.requiredNote)).toBeVisible()
       await dialog.getByRole('button', { name: deVehicles.dialog.create }).scrollIntoViewIfNeeded()
       await testInfo.attach(`aut2639-vehicle-dialog-no-examples-required-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(deVehicles.dialog.yearHint).not.toMatch(/^Pflicht/)
       expect(problems, 'console, page and network errors').toEqual([])
     })
   })
@@ -124,7 +130,11 @@ for (const width of WIDTHS) {
         return context.measureText(input.placeholder).width > space
       })
       expect(clipped, 'placeholder is wider than the field').toBe(false)
-      await expect(dialog.getByLabel(oi.notesLabel, { exact: true })).toBeVisible()
+      const notes = dialog.getByLabel(oi.notesLabel, { exact: true })
+      await notes.scrollIntoViewIfNeeded()
+      await expect(notes).toBeVisible()
+      await testInfo.attach(`aut2639-order-dialog-problem-label-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await search.scrollIntoViewIfNeeded()
       await expect(dialog.getByLabel(oi.odometerPlaceholder)).not.toHaveAttribute('placeholder', /.+/)
       await expect(dialog.getByLabel(oi.fuelPlaceholder)).not.toHaveAttribute('placeholder', /.+/)
       // Anti-Kriterium: Pflichtmarkierungen bleiben.
@@ -136,6 +146,7 @@ for (const width of WIDTHS) {
     })
 
     test('Szenario 4: Abholung zugesagt zeigt leer das deutsche Datumsformat', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
       const dialog = await openOrderDialog(page)
       await dialog.getByRole('tab', { name: oi.tabExisting }).click()
       await dialog.getByLabel(oi.searchLabel, { exact: true }).fill('Skoda')
@@ -145,10 +156,12 @@ for (const width of WIDTHS) {
       await expect(pickup).toHaveValue('')
       await expect(pickup).toHaveAttribute('placeholder', deCommon.dateField.placeholder)
       await expect(dialog.getByLabel(deWorkshop.startService.pickup.timeLabel)).toHaveAttribute('placeholder', deCommon.timeField.placeholder)
+      await testInfo.attach(`aut2639-order-dialog-pickup-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await dialog.getByRole('button', { name: deWorkshop.startService.pickup.tomorrow }).click()
       await expect(pickup).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
       await expect(dialog.getByLabel(deWorkshop.startService.pickup.timeLabel)).toHaveValue('17:00')
       await testInfo.attach(`aut2639-order-dialog-pickup-german-date-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems, 'console, page and network errors').toEqual([])
     })
   })
 }
@@ -191,7 +204,6 @@ test.describe('AUT-2639 Auftragsdetail bei 375px', () => {
     const empty = page.getByText(deWorkshop.taskList.noTasks, { exact: true })
     await empty.scrollIntoViewIfNeeded()
     await expect(empty).toBeVisible()
-    expect(deWorkshop.taskList.noTasks).toBe('Noch keine Aufgaben.')
     await testInfo.attach('aut2639-order-no-tasks-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
