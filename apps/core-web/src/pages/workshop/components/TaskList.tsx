@@ -475,7 +475,7 @@ function TaskRowActions({
   const page = { openFitmentSearch: onOpenFitmentSearch, requestDeleteTask: onTaskDelete }
 
   return (
-    <div className='flex items-center gap-2'>
+    <div className='flex flex-wrap items-center gap-2'>
       {!isLocked && onOpenFitmentSearch && (
         <WorkOrderDetailActionButton
           binding={actionBinding}
@@ -483,7 +483,7 @@ function TaskRowActions({
           page={page}
           variant='outline'
           size='sm'
-          className='h-8'
+          className='h-11 md:h-8'
           data-testid='open-fitment-search-button'
           icon={Search}
           iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -497,7 +497,7 @@ function TaskRowActions({
         whenUnavailable='disable'
         variant='ghost'
         size='sm'
-        className='h-8 text-destructive hover:text-destructive'
+        className='h-11 text-destructive hover:text-destructive md:h-8'
         disabled={!canDeleteTask || isDeletingTask}
         icon={Trash2}
         iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -574,8 +574,8 @@ function TaskRowDetails({
   const { t } = useTranslation('workshop')
   return (
     <div className='space-y-4 border-t px-3 py-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <div>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='min-w-0'>
           <div className='text-sm font-semibold'>{task.title}</div>
           <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
         </div>

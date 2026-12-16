@@ -14,6 +14,10 @@ describe('AuditService', () => {
     auditLog: {
       findMany: jest.Mock;
       count: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+      delete: jest.Mock;
+      deleteMany: jest.Mock;
     };
     auditIntegrityCheck: { upsert: jest.Mock; findFirst: jest.Mock };
     invoice: { findMany: jest.Mock };
@@ -59,6 +63,10 @@ describe('AuditService', () => {
           ),
         ),
         count: jest.fn().mockResolvedValue(1),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+        delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       auditIntegrityCheck: { upsert: jest.fn(), findFirst: jest.fn() },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -307,6 +315,49 @@ describe('AuditService', () => {
     const result = await service.findAll({});
 
     expect(result.data[0].actorName).toBe('Anna Huber');
+  });
+
+  it('AUT-2647: onlyRealChanges hides legacy noise rows by id and never writes', async () => {
+    prisma.auditLog.findMany.mockResolvedValueOnce([
+      { id: 'noise-1', before: { a: 1, b: 2 }, after: { a: 2 } },
+      { id: 'real-1', before: { a: 1 }, after: { a: 2 } },
+    ]);
+
+    await service.findAll({ onlyRealChanges: true });
+
+    const where = (
+      prisma.auditLog.findMany.mock.calls[1] as [{ where: unknown }]
+    )[0].where;
+    expect(where).toMatchObject({
+      AND: [{ NOT: { id: { in: ['noise-1'] } } }],
+    });
+    for (const method of [
+      'update',
+      'updateMany',
+      'delete',
+      'deleteMany',
+    ] as const) {
+      expect(prisma.auditLog[method]).not.toHaveBeenCalled();
+    }
+  });
+
+  it('AUT-2647: without onlyRealChanges no noise lookup runs', async () => {
+    await service.findAll({});
+    const noiseScans = (
+      prisma.auditLog.findMany.mock.calls as [{ select?: object }][]
+    ).filter(([arg]) => arg.select && 'before' in arg.select);
+    expect(noiseScans).toHaveLength(0);
+  });
+
+  it('AUT-2647: onlyRealChanges skips the noise lookup for a DELETE filter', async () => {
+    await service.findAll({
+      onlyRealChanges: true,
+      action: AuditLogAction.DELETE,
+    });
+    const noiseScans = (
+      prisma.auditLog.findMany.mock.calls as [{ select?: object }][]
+    ).filter(([arg]) => arg.select && 'before' in arg.select);
+    expect(noiseScans).toHaveLength(0);
   });
 
   it('searches the actor by name through tenant members, never an email column on the row', async () => {

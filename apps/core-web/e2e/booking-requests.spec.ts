@@ -556,6 +556,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       decidedAt: '2026-12-09T08:30:00.000Z',
       orderId: null,
       orderNumber: null,
+      attached: false,
       decidedByName: 'Anna Berger',
     }
     const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
@@ -1205,4 +1206,64 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-owner-conflict-accepted-${language}-${width}`)
     })
   }
+
+  test('AUT-2713: WHEN the add-to-order dialog opens THEN one line names the order slot and the released wish slot', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const orderStart = '2026-12-07T09:00:00.000Z'
+    const decisions = await mockRequests(page, {
+      items: [{ ...REQUEST, openOrder: { id: 'order-9', orderNumber: ORDER_NUMBER, scheduledStartAt: orderStart } }],
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: de.attach }).click()
+      const dialog = page.getByRole('dialog')
+      const line = dialog.getByTestId('booking-request-attach-release')
+      await expect(line).toHaveCount(1)
+      const text = (await line.textContent()) ?? ''
+      expect(text).toMatch(/^Auftrag behält Termin .+, Wunschtermin .+ wird freigegeben\.$/)
+      expect(text).not.toContain('{{')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `aut-2713-attach-dialog-release-de-${width}`)
+      expect(decisions).toHaveLength(0)
+    }
+  })
+
+  test('AUT-2713: WHEN an attached request is shown under done THEN it reads "Wunschtermin (freigegeben)" with the order link, never "Termin"', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const base = {
+      email: 'erika@example.com',
+      vehicleLabel: 'VW Golf',
+      appointmentTypeName: '§57a-Begutachtung',
+      slotStartAt: '2026-12-10T09:00:00.000Z',
+      status: 'ACCEPTED',
+      reason: null,
+      decidedAt: '2026-12-09T08:30:00.000Z',
+      decidedByName: 'Anna Berger',
+    }
+    const attachedItem = { ...base, id: 'req-a', customerName: 'Erika Muster', plate: 'W 123 AB', orderId: 'order-9', orderNumber: ORDER_NUMBER, attached: true }
+    const createdItem = { ...base, id: 'req-b', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', orderId: 'order-7', orderNumber: 'WO-7', attached: false }
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [attachedItem, createdItem], nextCursor: null, expiredThisWeek: 0 }),
+      })
+    })
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests?tab=done')
+      const cards = page.getByTestId('booking-request-history-card')
+      await expect(cards).toHaveCount(2)
+      const attachedCard = cards.nth(0)
+      await expect(attachedCard.getByText(de.slotReleased, { exact: true })).toBeVisible()
+      await expect(attachedCard.getByText(de.slot, { exact: true })).toHaveCount(0)
+      await expect(attachedCard.getByRole('link', { name: de.openOrder.replace('{{number}}', ORDER_NUMBER) })).toHaveAttribute('href', '/workshop/orders/order-9')
+      await expect(cards.nth(1).getByText(de.slot, { exact: true })).toBeVisible()
+      await expect(cards.nth(1).getByText(de.slotReleased, { exact: true })).toHaveCount(0)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `aut-2713-done-attached-de-${width}`)
+    }
+  })
 })

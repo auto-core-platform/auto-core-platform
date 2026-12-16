@@ -2270,6 +2270,7 @@
       "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
     },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
+    "overrunSettledLine": "Mehrbetrag {{amount}} gemeldet · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
     "overrunPendingLine": "Version {{version}} ({{amount}}) gesendet am {{date}}, Antwort des Kunden ausstehend",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
@@ -3137,6 +3138,9 @@
     "existingOrder": "Offener Auftrag {{orderNumber}}",
     "existingOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
     "attach": "Zum Auftrag hinzufügen",
+    "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
+    "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
+    "slotReleased": "Wunschtermin (freigegeben)",
     "attachTitle": "Zum Auftrag hinzufügen?",
     "attachConfirm": "Hinzufügen",
     "attached": "Zu Auftrag {{orderNumber}} hinzugefügt",

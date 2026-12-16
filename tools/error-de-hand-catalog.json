@@ -1049,6 +1049,8 @@
   "ATTENDANCE_SHIFT_INVALID": "Schicht prüfen: Gehen nach Kommen, Pausen innerhalb der Schicht.",
   "ATTENDANCE_SHIFT_TOO_LONG": "Eine Schicht darf höchstens 24 Stunden dauern.",
   "ATTENDANCE_PARTNER_MISMATCH": "Der zugehörige Eintrag hat sich geändert. Bitte Tag neu laden und erneut versuchen.",
+  "ATTENDANCE_ON_LEAVE_DAY": "An diesem Tag ist Urlaub gebucht. Einstempeln ist nicht möglich.",
+  "ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED": "An diesem Tag ist Urlaub gebucht. Bitte einen Grund für den Nachtrag angeben.",
   "ATTENDANCE_NOTE_REQUIRED": "Bitte eine Notiz oder einen Grund für diesen manuellen Eintrag eingeben.",
   "ATTENDANCE_DAY_INVALID": "Ungültiger Tag. Bitte ein echtes Datum im Format JJJJ-MM-TT angeben.",
   "ATTENDANCE_EMPLOYEE_NOT_FOUND": "Mitarbeiter nicht gefunden.",

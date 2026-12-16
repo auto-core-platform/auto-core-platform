@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { flattenLocations } from './use-location-create-form'
-import { LocationTextInput, locationFieldErrorsFromApi, type LocationFieldErrors } from './location-text-field'
+import { LocationTextInput, locationFieldErrorsFromApi, locationRequiredErrors, type LocationFieldErrors } from './location-text-field'
 
 // Mirrors the hierarchy rules of the API (location-hierarchy.helpers.ts).
 const ALLOWED_PARENT_TYPES: Partial<Record<LocationType, readonly LocationType[]>> = {
@@ -49,6 +49,10 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
+        if (updateMutation.isPending) return
+        const missing = locationRequiredErrors({ name, code })
+        setFieldErrors(missing)
+        if (Object.keys(missing).length > 0) return
         try {
             await updateMutation.mutateAsync({
                 id: location.id,
@@ -67,7 +71,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <LocationTextInput
                 id="location-edit-name"
                 label={t('storageLocations.form.name')}

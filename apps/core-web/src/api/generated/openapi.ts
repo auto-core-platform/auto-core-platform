@@ -18967,6 +18967,13 @@ export interface components {
             runningSince?: string | null;
             /** @description More than 6 h worked and no break recorded */
             breakMissing: boolean;
+            /**
+             * @description Booked vacation on this day (AUT-2685); only set by the day summary of a manager
+             * @enum {string|null}
+             */
+            leaveDayPart?: "FULL" | "MORNING" | "AFTERNOON" | null;
+            /** @description Vacation and worked time on the same day (AUT-2685) */
+            leaveConflict?: boolean;
         };
         ClockResponseDto: {
             timezone: string;
@@ -18974,6 +18981,8 @@ export interface components {
             lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
             todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
             summary: components["schemas"]["AttendanceDaySummaryDto"];
+            /** @description Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685) */
+            leaveBlocksClockIn?: boolean;
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];
@@ -21766,6 +21775,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description AUT-2713: true when the request was added to an existing order; its slot was released. */
+            attached: boolean;
             /** @description Staff user who accepted or rejected; null for lapsed holds. */
             decidedByName: string | null;
         };
@@ -23799,6 +23810,8 @@ export interface operations {
                 entityType?: string;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged) */
+                onlyRealChanges?: boolean;
                 /** @description Page number */
                 page?: number;
                 /** @description Free-text search across entityType, entityId, entityLabel, actor name, and requestId */

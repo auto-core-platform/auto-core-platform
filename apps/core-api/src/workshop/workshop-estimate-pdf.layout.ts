@@ -1,3 +1,4 @@
+import { formatAddressCountry } from '../invoices/format-address-country.js';
 import { buildRecipientName } from '../customer/customer-salutation.js';
 import type { WorkshopLineItemType } from '@prisma/client';
 import type { TFunction } from 'i18next';
@@ -257,7 +258,11 @@ function buildPartiesSection(
           [customer.address_zip, customer.address_city]
             .filter(Boolean)
             .join(' '),
-          customer.address_country,
+          formatAddressCountry(
+            customer.address_country,
+            seller.country_iso,
+            resolveDocumentLanguage(snapshot),
+          ),
           customerVatLine,
           customer.email,
           customer.phone,

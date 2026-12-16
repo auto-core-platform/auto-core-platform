@@ -1521,6 +1521,15 @@
             }
           },
           {
+            "name": "onlyRealChanges",
+            "required": false,
+            "in": "query",
+            "description": "Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -62897,6 +62906,20 @@
           "breakMissing": {
             "type": "boolean",
             "description": "More than 6 h worked and no break recorded"
+          },
+          "leaveDayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "nullable": true,
+            "description": "Booked vacation on this day (AUT-2685); only set by the day summary of a manager"
+          },
+          "leaveConflict": {
+            "type": "boolean",
+            "description": "Vacation and worked time on the same day (AUT-2685)"
           }
         },
         "required": [
@@ -62936,6 +62959,10 @@
           },
           "summary": {
             "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+          },
+          "leaveBlocksClockIn": {
+            "type": "boolean",
+            "description": "Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)"
           }
         },
         "required": [
@@ -71411,6 +71438,10 @@
             "type": "string",
             "nullable": true
           },
+          "attached": {
+            "type": "boolean",
+            "description": "AUT-2713: true when the request was added to an existing order; its slot was released."
+          },
           "decidedByName": {
             "type": "string",
             "nullable": true,
@@ -71430,6 +71461,7 @@
           "decidedAt",
           "orderId",
           "orderNumber",
+          "attached",
           "decidedByName"
         ]
       },

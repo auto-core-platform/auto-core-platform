@@ -17,6 +17,32 @@ const SCOPE = { tenantId: 'tenant-1', siteId: 'site-1' };
 describe('computeEstimateDeviation', () => {
   const base = { approvedGross: D('331.20'), thresholdPct: '15' };
 
+  // Same states as the estimate card test (WorkshopEstimateCard.test.tsx, "list and card agree").
+  it.each([
+    ['not notified', '456.00', null, true],
+    [
+      'agreed to the current total',
+      '456.00',
+      { notified_at: new Date(), notified_amount_gross: D('456.00') },
+      false,
+    ],
+    [
+      'total rose after the notice',
+      '500.00',
+      { notified_at: new Date(), notified_amount_gross: D('456.00') },
+      true,
+    ],
+    ['new lines only, within the threshold', '331.20', null, false],
+  ])('list flag for %s', (_name, current, overrun, deviates) => {
+    expect(
+      computeEstimateDeviation({
+        ...base,
+        currentGross: D(current),
+        overrun,
+      }).deviates,
+    ).toBe(deviates);
+  });
+
   it('flags a total over the threshold when the customer was not told', () => {
     expect(
       computeEstimateDeviation({

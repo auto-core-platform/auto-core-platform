@@ -2270,6 +2270,7 @@
       "completed": "Order completed – no new estimate possible"
     },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
+    "overrunSettledLine": "Overrun {{amount}} reported · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunPendingLine": "Version {{version}} ({{amount}}) sent on {{date}}, customer reply pending",
     "overrunBannerTitle": "Job exceeds approved estimate",
@@ -3137,6 +3138,9 @@
     "existingOrder": "Open order {{orderNumber}}",
     "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
     "attach": "Add to order",
+    "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
+    "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
     "attached": "Added to order {{orderNumber}}",
