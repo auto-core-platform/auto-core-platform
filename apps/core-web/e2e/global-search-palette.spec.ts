@@ -116,21 +116,28 @@ test.describe('AUT-663: global search palette', () => {
   }
 
   test.describe('AUT-2615: controlled pre-selection', () => {
-    for (const width of [375, 1280]) {
-      test(`WHEN Enter is pressed without navigation THEN the highlighted first hit opens at ${width}px`, async ({ page }, testInfo) => {
-        await mockSearch(page);
-        await page.setViewportSize({ width, height: 812 });
-        await page.goto('/dashboard');
+    const cases = [
+      { query: 'muster', slug: 'muster', title: /Erika Musterfrau/, groups: [0, 1], url: /\/customers\/c0000000-0000-4000-8000-000000000001$/ },
+      { query: 'Max', slug: 'max', title: /Erika Musterfrau/, groups: [0], url: /\/customers\/c0000000-0000-4000-8000-000000000001$/ },
+      { query: 'WO-2026', slug: 'wo-2026', title: /WO-2026-0042/, groups: [4], url: /\/workshop\/orders\/f0000000-0000-4000-8000-000000000003$/ },
+    ];
+    for (const { query, slug, title, groups, url } of cases) {
+      for (const width of [375, 1280]) {
+        test(`WHEN "${query}" is searched and Enter is pressed without navigation THEN the highlighted first hit opens at ${width}px`, async ({ page }, testInfo) => {
+          await mockSearch(page, [], async () => groups.map((index) => SEARCH_RESPONSE.groups[index]));
+          await page.setViewportSize({ width, height: 812 });
+          await page.goto('/dashboard');
 
-        const input = await openPalette(page);
-        await input.fill('muster');
-        const first = page.getByRole('option', { name: /Erika Musterfrau/ });
-        await expect(first).toHaveAttribute('aria-selected', 'true');
-        await testInfo.attach(`palette-preselect-first-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
-        await input.press('Enter');
+          const input = await openPalette(page);
+          await input.fill(query);
+          await expect(page.getByRole('option', { name: title })).toHaveAttribute('aria-selected', 'true');
+          await expect(page.locator('[cmdk-item][aria-selected="true"]')).toHaveCount(1);
+          await testInfo.attach(`palette-preselect-first-${slug}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+          await input.press('Enter');
 
-        await expect(page).toHaveURL(/\/customers\/c0000000-0000-4000-8000-000000000001$/);
-      });
+          await expect(page).toHaveURL(url);
+        });
+      }
     }
 
     test('WHEN the user pressed ArrowDown THEN Enter opens the highlighted row, not another one', async ({ page }, testInfo) => {

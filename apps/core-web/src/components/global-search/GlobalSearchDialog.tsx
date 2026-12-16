@@ -411,7 +411,7 @@ function SearchPalette({
   const sites = useMySites().data ?? []
   const searchResults = useGlobalSearch(search, sessionMeta.searchScope)
   const recent = useRecentItems(sessionMeta.recentKey, open)
-  const { setListElement, ...selection } = usePaletteSelection(search, searchGroupsSignature(searchResults.groups))
+  const { setListElement, ...selection } = usePaletteSelection(open, search, searchGroupsSignature(searchResults.groups))
 
   React.useEffect(() => {
     if (open && sessionMeta.roleInfo) {

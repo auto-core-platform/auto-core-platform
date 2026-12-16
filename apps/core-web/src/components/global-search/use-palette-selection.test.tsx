@@ -22,9 +22,9 @@ const customers: SearchGroup = { type: 'customer', results: [hit('customer', 'c1
 const vehicles: SearchGroup = { type: 'vehicle', results: [hit('vehicle', 'v1', 'QA24 Fahrzeug')] }
 const orders: SearchGroup = { type: 'workshop_order', results: [hit('workshop_order', 'w1', 'QA24 Auftrag')] }
 
-function Harness({ groups, initial = 'QA24' }: { groups: SearchGroup[]; initial?: string }) {
+function Harness({ groups, initial = 'QA24', open = true }: { groups: SearchGroup[]; initial?: string; open?: boolean }) {
   const [search, setSearch] = React.useState(initial)
-  const { commandProps, setListElement, onKeyDown } = usePaletteSelection(search, searchGroupsSignature(groups))
+  const { commandProps, setListElement, onKeyDown } = usePaletteSelection(open, search, searchGroupsSignature(groups))
   return (
     <Command shouldFilter={false} {...commandProps}>
       <CommandInput value={search} onValueChange={setSearch} onKeyDown={onKeyDown} aria-label="q" />
@@ -77,6 +77,26 @@ describe('usePaletteSelection', () => {
     })
     expect(selectedTitle()).toContain('QA24 Kunde')
     rerender(<Harness groups={[orders, customers, vehicles]} />)
+    expect(selectedTitle()).toContain('QA24 Kunde')
+  })
+
+  it('selects the first row again after returning to a text the user navigated in', () => {
+    const { rerender } = render(<Harness groups={[vehicles, orders]} />)
+    const input = screen.getByLabelText('q')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(selectedTitle()).toContain('QA24 Auftrag')
+    fireEvent.change(input, { target: { value: 'QA2' } })
+    fireEvent.change(input, { target: { value: 'QA24' } })
+    rerender(<Harness groups={[customers, vehicles, orders]} />)
+    expect(selectedTitle()).toContain('QA24 Kunde')
+  })
+
+  it('starts at the first row when the palette is reopened after navigating', () => {
+    const { rerender } = render(<Harness groups={[customers, vehicles]} initial="" />)
+    fireEvent.keyDown(screen.getByLabelText('q'), { key: 'ArrowDown' })
+    expect(selectedTitle()).toContain('QA24 Fahrzeug')
+    rerender(<Harness groups={[customers, vehicles]} initial="" open={false} />)
+    rerender(<Harness groups={[customers, vehicles]} initial="" open />)
     expect(selectedTitle()).toContain('QA24 Kunde')
   })
 })
