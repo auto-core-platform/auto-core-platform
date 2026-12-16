@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { trackErrors } from './utils/track-errors';
@@ -8,6 +8,20 @@ const LINE_ROUTE = `/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items`;
 const LIVE_ID = '8c1f6c8e-0000-4000-8000-000000000001';
 const CANCELLED_ID = '8c1f6c8e-0000-4000-8000-000000000002';
 const vehicle = { make: 'Audi', model: 'A4 B9' };
+
+/** Scrolls the row to the middle of the viewport, away from the sticky footer, and checks nothing covers it. */
+async function showRowClear(page: Page, row: Locator) {
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect
+    .poll(() =>
+      row.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return !!top && el.contains(top);
+      }),
+    )
+    .toBe(true);
+}
 
 const line = (id: string, itemNo: string, qty: number, partExecutionStatus: string) => ({
   id, type: 'PART', itemNo, description: `Teil ${itemNo}`, qty, unitPrice: 10, partExecutionStatus,
@@ -42,9 +56,9 @@ for (const viewport of [
       await expect(page.getByText('GONE-1')).toHaveCount(0);
       const table = page.locator('table').filter({ hasText: 'LIVE-1' }).first();
       await expect(page.getByRole('button', { name: /1 Teil ·/ })).toBeVisible();
-      await table.scrollIntoViewIfNeeded();
+      await showRowClear(page, table.getByRole('row', { name: /LIVE-1/ }));
       await testInfo.attach(`cancelled-line-hidden-de-${viewport.name}`, {
-        body: await table.screenshot(),
+        body: await page.screenshot(),
         contentType: 'image/png',
       });
 
@@ -55,9 +69,9 @@ for (const viewport of [
       expect(sent[0]).toEqual(expect.objectContaining({ id: LIVE_ID, qty: 3 }));
       expect(sent.some((item) => item.id === CANCELLED_ID)).toBe(false);
       await expect(page.getByRole('textbox', { name: 'Menge für Position Teil LIVE-1' })).toHaveValue('3');
-      await table.scrollIntoViewIfNeeded();
+      await showRowClear(page, table.getByRole('row', { name: /LIVE-1/ }));
       await testInfo.attach(`cancelled-line-qty-saved-de-${viewport.name}`, {
-        body: await table.screenshot(),
+        body: await page.screenshot(),
         contentType: 'image/png',
       });
       expect(errors.filter((entry) => entry.startsWith('pageerror') || /line-items/.test(entry))).toEqual([]);
@@ -82,9 +96,10 @@ for (const viewport of [
       await expect(reason.first()).toBeVisible();
       await expect(qty).toHaveAttribute('aria-invalid', 'true');
       const table = page.locator('table').filter({ hasText: 'LIVE-1' }).first();
-      await table.scrollIntoViewIfNeeded();
+      await showRowClear(page, table.getByRole('row', { name: /LIVE-1/ }));
+      await expect(reason.first()).toBeInViewport();
       await testInfo.attach(`line-change-rejected-de-${viewport.name}`, {
-        body: await table.screenshot(),
+        body: await page.screenshot(),
         contentType: 'image/png',
       });
     });
