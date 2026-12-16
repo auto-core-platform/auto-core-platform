@@ -252,6 +252,8 @@ export default function PurchaseOrderDetail() {
         onReceive={() => setIsReceiveDialogOpen(true)}
       />
 
+      <MissingCostNotice items={po.items} context="markSent" active={po.status === "DRAFT"} />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <PurchaseOrderSummaryCards po={po} unbilledCount={poUnbilledCount} />
 

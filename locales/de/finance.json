@@ -441,6 +441,8 @@
       },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
+      "valueIncomplete_one": "unvollständig ({{count}} Position ohne EK)",
+      "valueIncomplete_other": "unvollständig ({{count}} Positionen ohne EK)",
       "vendorCard": "Lieferant",
       "account": "Konto: {{number}}",
       "lineItems": "Positionen",
