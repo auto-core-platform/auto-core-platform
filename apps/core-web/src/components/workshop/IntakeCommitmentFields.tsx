@@ -7,7 +7,7 @@ import { Label } from '../ui/label'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   eurosToCents,
-  appointmentWindow,
+  buildCommitmentPayload,
   fromLocalDateTimeValue,
   pickupQuickValues,
 } from '@/features/workshop/intake-commitments'
@@ -39,16 +39,15 @@ export function useIntakeCommitments(customerId: string) {
   const build = (now = new Date()): IntakeCommitmentPayload | null => {
     const pickupIso = pickup ? fromLocalDateTimeValue(pickup, DEFAULT_TIME_ZONE) : null
     if (pickupIso && new Date(pickupIso) < now) return fail('pickupPast')
-    const appointmentIso = appointment ? fromLocalDateTimeValue(appointment, DEFAULT_TIME_ZONE) : null
     const cents = eurosToCents(limit)
     if (cents !== null && Number.isNaN(cents)) return fail('limitInvalid')
     setError(null)
-    return {
-      ...(appointmentIso ? appointmentWindow(appointmentIso, pickupIso) : {}),
-      ...(pickupIso ? { pickupPromisedAt: pickupIso } : {}),
-      ...(phone.trim() ? { callbackPhone: phone.trim() } : {}),
-      ...(cents !== null ? { approvalLimitCents: cents } : {}),
-    }
+    return buildCommitmentPayload({
+      pickupIso,
+      appointmentIso: appointment ? fromLocalDateTimeValue(appointment, DEFAULT_TIME_ZONE) : null,
+      phone,
+      cents,
+    })
   }
 
   const fail = (code: CommitmentError) => {

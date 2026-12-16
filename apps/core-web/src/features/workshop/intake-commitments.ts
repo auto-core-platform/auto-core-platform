@@ -49,3 +49,19 @@ export function appointmentWindow(
   const end = pickup && pickup > start ? pickup : new Date(start.getTime() + DEFAULT_APPOINTMENT_MINUTES * 60_000)
   return { scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString() }
 }
+
+/** Payload fields of the intake commitments; empty inputs are left out. */
+export function buildCommitmentPayload(input: {
+  pickupIso: string | null
+  appointmentIso: string | null
+  phone: string
+  cents: number | null
+}) {
+  const { pickupIso, appointmentIso, phone, cents } = input
+  return {
+    ...(appointmentIso ? appointmentWindow(appointmentIso, pickupIso) : {}),
+    ...(pickupIso ? { pickupPromisedAt: pickupIso } : {}),
+    ...(phone.trim() ? { callbackPhone: phone.trim() } : {}),
+    ...(cents !== null ? { approvalLimitCents: cents } : {}),
+  }
+}
