@@ -248,7 +248,7 @@ test.describe('Paid invoice shows no payment block (AUT-2633)', () => {
   for (const width of WIDTHS) {
     test(`WHEN a bank payment and a cash payment were reversed at ${width}px THEN the open amount follows the valid payment and the card lists both Stornos (AUT-2542)`, async ({ page }, testInfo) => {
       const valid = { ...settledCardPayment, id: 'pay-valid', method: 'BANK_TRANSFER', amount: '60.00', externalReceiptNumber: null, externalReceiptDate: null }
-      await openInvoice(page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'OFF', valid, {
+      await openInvoice(page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'REQUIRED_EXTERNAL_KASSE', valid, {
         status: 'ISSUED', outstanding: '312.18', bankEnabled: true,
         bankPayments: [
           bankPayment('b1', '60.00', '2026-12-01', 'BNK-REF-060'),
