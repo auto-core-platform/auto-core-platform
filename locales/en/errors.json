@@ -1100,6 +1100,7 @@
     "duplicate_items": "Entries must be unique.",
     "invalid_object": "Invalid input.",
     "invalid_phone": "Enter a valid phone number.",
-    "invalid": "Invalid input."
+    "invalid": "Invalid input.",
+    "blank": "Required."
   }
 }

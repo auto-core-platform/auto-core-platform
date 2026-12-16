@@ -34,9 +34,19 @@ describe('getBadRequestFields', () => {
 })
 
 describe('getFieldIssueMessage (AUT-2477)', () => {
-  it('translates generic issue codes and domain codes, empty for unknown', () => {
-    expect(getFieldIssueMessage('required')).not.toBe('')
-    expect(getFieldIssueMessage('required')).not.toContain('issues.')
+  // Every code the validation pipe can send as a generic issue (GENERIC_ISSUE_BY_CONSTRAINT values + special cases).
+  it.each([
+    'required', 'blank', 'unknown_property', 'invalid', 'invalid_email', 'invalid_uuid', 'invalid_date', 'invalid_number',
+    'too_small', 'too_large', 'too_short', 'too_long', 'invalid_length', 'invalid_boolean', 'invalid_text',
+    'invalid_option', 'invalid_format', 'invalid_list', 'too_few_items', 'too_many_items', 'duplicate_items',
+    'invalid_object', 'invalid_phone',
+  ])('has a text for the generic issue code %s', (code) => {
+    const text = getFieldIssueMessage(code)
+    expect(text).not.toBe('')
+    expect(text).not.toContain('issues.')
+  })
+
+  it('translates domain codes and returns empty for unknown codes', () => {
     expect(getFieldIssueMessage('REVENUE_GROUP_FIELD_BLANK')).not.toBe('')
     expect(getFieldIssueMessage('no_such_code_xyz')).toBe('')
   })

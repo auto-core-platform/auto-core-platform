@@ -1100,6 +1100,7 @@
     "duplicate_items": "Einträge dürfen nicht doppelt sein.",
     "invalid_object": "Eingabe ungültig.",
     "invalid_phone": "Bitte eine gültige Telefonnummer eingeben.",
-    "invalid": "Eingabe ungültig."
+    "invalid": "Eingabe ungültig.",
+    "blank": "Pflichtfeld."
   }
 }

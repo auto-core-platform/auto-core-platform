@@ -319,6 +319,24 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
     await attachShot(page, testInfo, 'bank-manual-match-amount-too-high-de-375')
   })
 
+  for (const width of [375, 1280]) {
+    test(`AUT-2477 amount 1.234 shows the German field message and blocks confirming at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+      await mockFlagApis(page)
+      await page.goto('/finance/bank-reconciliation')
+      await page.getByRole('option').first().click()
+      await page.getByRole('searchbox', { name: manual.searchLabel }).fill('Gruber')
+      await page.getByRole('button', { name: /RE-2026-0004/ }).click()
+      const amount = page.getByLabel(manual.amountLabel)
+      await amount.fill('1.234')
+      await expect(page.getByRole('alert')).toHaveText(manual.amountInvalid)
+      await expect(amount).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByText(/regular expression/)).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeDisabled()
+      await attachShot(page, testInfo, `bank-manual-match-amount-invalid-de-${width}`)
+    })
+  }
+
   for (const [name, candidates, message] of [
     ['no-results', { status: 200, body: { data: [] } }, manual.noResults],
     ['search-error', { status: 500, body: { message: 'boom' } }, manual.searchFailed],
