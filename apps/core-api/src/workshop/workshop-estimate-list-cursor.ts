@@ -28,7 +28,7 @@ export type WorkshopEstimateCursorQuery = {
   search?: string;
   customerId?: string;
   orderId?: string;
-  status?: WorkshopEstimateStatus;
+  status?: WorkshopEstimateStatus[];
   sentFrom?: string;
   sentTo?: string;
   deviating?: boolean;
@@ -86,7 +86,7 @@ export function workshopEstimateListFilterContext(
     search: query.search?.trim() ?? '',
     customerId: query.customerId ?? '',
     orderId: query.orderId ?? '',
-    status: query.status ?? '',
+    status: [...(query.status ?? [])].sort().join(','),
     sentFrom: query.sentFrom ?? '',
     sentTo: query.sentTo ?? '',
     deviating: query.deviating === true,

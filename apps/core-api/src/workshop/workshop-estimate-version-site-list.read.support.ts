@@ -118,8 +118,10 @@ export function buildSiteEstimateVersionsPageWhere(
       : {}),
   };
   const andParts: Prisma.WorkshopEstimateVersionWhereInput[] = [base];
-  if (request.status) {
-    andParts.push(effectiveStatusWhere(request.status, now));
+  if (request.status && request.status.length > 0) {
+    andParts.push({
+      OR: request.status.map((status) => effectiveStatusWhere(status, now)),
+    });
   } else if (request.excludeSuperseded) {
     andParts.push({ status: { not: WorkshopEstimateStatus.SUPERSEDED } });
   }

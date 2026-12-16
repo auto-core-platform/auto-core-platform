@@ -146,9 +146,9 @@ describe('WorkshopEstimateList', () => {
     cleanup()
   })
 
-  it('asks for SENT by default and omits the repeated row status badge', () => {
+  it('opens on all statuses and omits the repeated row status badge once one status is chosen', () => {
     mockList([row({})])
-    renderList()
+    renderList('/workshop/estimates?status=SENT')
 
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -324,8 +324,33 @@ describe('WorkshopEstimateList', () => {
     )
     expect(screen.getByTestId('estimate-deviating-chip')).toHaveAttribute('aria-pressed', 'true')
 
+    // It combines with a chosen status (AND) instead of replacing it.
+    fireEvent.click(screen.getByTestId('estimate-status-chip-APPROVED'))
+    expect(screen.getByTestId('estimate-deviating-chip')).toHaveAttribute('aria-pressed', 'true')
+    expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ status: 'APPROVED', deviating: 'true' }),
+      }),
+    )
+  })
+
+  it('opens without a status and sends several chosen statuses as one list (OR)', () => {
+    mockList([row({})])
+    renderList()
+
+    const params = () => vi.mocked(cursorListApi.useCursorList).mock.lastCall?.[0].params
+    expect(params()).not.toHaveProperty('status')
+    expect(screen.getByTestId('estimate-status-chip-ALL')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByTestId('estimate-status-chip-APPROVED'))
     fireEvent.click(screen.getByTestId('estimate-status-chip-SENT'))
-    expect(screen.getByTestId('estimate-deviating-chip')).toHaveAttribute('aria-pressed', 'false')
+    expect(params()).toMatchObject({ status: 'SENT,APPROVED' })
+    expect(screen.getByTestId('estimate-status-chip-SENT')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('estimate-status-chip-APPROVED')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('estimate-status-chip-ALL')).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(screen.getByTestId('estimate-status-chip-ALL'))
+    expect(params()).not.toHaveProperty('status')
   })
 
   it('shows the empty state', () => {

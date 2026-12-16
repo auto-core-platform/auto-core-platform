@@ -3,13 +3,12 @@ import type { WorkshopEstimateListFilters, WorkshopEstimateStatus } from '@/api/
 /** Statuses with a chip. SUPERSEDED has its own switch, because it is the history, not a state to work on. */
 export const ESTIMATE_STATUS_CHIPS = ['SENT', 'APPROVED', 'DECLINED', 'EXPIRED', 'DRAFT'] as const satisfies readonly WorkshopEstimateStatus[]
 
-export type EstimateStatusChip = (typeof ESTIMATE_STATUS_CHIPS)[number] | 'ALL'
-
-export const DEFAULT_ESTIMATE_STATUS: EstimateStatusChip = 'SENT'
+export type EstimateStatusChip = (typeof ESTIMATE_STATUS_CHIPS)[number]
 
 /** What the filter bar shows. It lives in the URL, so a reload or a shared link keeps the view. */
 export type EstimateListView = {
-  status: EstimateStatusChip
+  /** Chosen statuses, any of them matches (OR). Empty means all. */
+  statuses: EstimateStatusChip[]
   showOlder: boolean
   customerId: string
   customerName: string
@@ -21,8 +20,15 @@ export type EstimateListView = {
 
 const VIEW_PARAMS = ['status', 'older', 'customerId', 'customerName', 'sentFrom', 'sentTo', 'deviating'] as const
 
-function isStatusChip(value: string | null): value is EstimateStatusChip {
-  return value === 'ALL' || ESTIMATE_STATUS_CHIPS.some((chip) => chip === value)
+/** `status=SENT,APPROVED` in chip order; unknown and repeated values (and the old `ALL`) drop out. */
+function parseStatuses(value: string | null): EstimateStatusChip[] {
+  const wanted = new Set((value ?? '').split(','))
+  return ESTIMATE_STATUS_CHIPS.filter((chip) => wanted.has(chip))
+}
+
+/** Toggles one chip in the selection and keeps the chip order, so the URL and the API filter stay stable. */
+export function toggleEstimateStatus(statuses: EstimateStatusChip[], chip: EstimateStatusChip): EstimateStatusChip[] {
+  return ESTIMATE_STATUS_CHIPS.filter((candidate) => (candidate === chip ? !statuses.includes(chip) : statuses.includes(candidate)))
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -34,10 +40,9 @@ function isoDayParam(params: URLSearchParams, key: string): string {
 }
 
 export function parseEstimateListView(params: URLSearchParams): EstimateListView {
-  const status = params.get('status')
   const customerName = params.get('customerName') ?? ''
   return {
-    status: isStatusChip(status) ? status : DEFAULT_ESTIMATE_STATUS,
+    statuses: parseStatuses(params.get('status')),
     showOlder: params.get('older') === '1',
     customerId: customerName ? (params.get('customerId') ?? '') : '',
     customerName,
@@ -53,7 +58,7 @@ export function writeEstimateListView(params: URLSearchParams, view: EstimateLis
   for (const key of VIEW_PARAMS) {
     next.delete(key)
   }
-  if (view.status !== DEFAULT_ESTIMATE_STATUS) next.set('status', view.status)
+  if (view.statuses.length > 0) next.set('status', view.statuses.join(','))
   if (view.showOlder) next.set('older', '1')
   if (view.customerId) {
     next.set('customerId', view.customerId)
@@ -74,15 +79,17 @@ export function hasInvalidSentRange(view: Pick<EstimateListView, 'sentFrom' | 's
   return Boolean(view.sentFrom || view.sentTo) && !isSentRangeComplete(view)
 }
 
-/** Without a status the API hides SUPERSEDED, so the switch sets that status explicitly. The deviation filter implies APPROVED on the server. */
+/**
+ * Without a status the API hides SUPERSEDED, so the switch sets that status explicitly. The deviation filter implies
+ * APPROVED on the server and combines with the chosen statuses (AND); several statuses are an OR.
+ */
 export function toEstimateApiFilters(view: EstimateListView): WorkshopEstimateListFilters {
   const filters: WorkshopEstimateListFilters = {}
-  if (view.deviating) {
-    filters.deviating = 'true'
-  } else if (view.showOlder) {
+  if (view.showOlder) {
     filters.status = 'SUPERSEDED'
-  } else if (view.status !== 'ALL') {
-    filters.status = view.status
+  } else {
+    if (view.statuses.length > 0) filters.status = view.statuses.join(',')
+    if (view.deviating) filters.deviating = 'true'
   }
   if (view.customerId) filters.customerId = view.customerId
   if (isSentRangeComplete(view)) {

@@ -46,7 +46,7 @@ describe('buildSiteEstimateVersionsPageWhere', () => {
       SCOPE,
       {
         timeZone: 'Europe/Vienna',
-        status: WorkshopEstimateStatus.SENT,
+        status: [WorkshopEstimateStatus.SENT],
         pageSize: 2,
         cursor: Buffer.from(
           JSON.stringify({
@@ -65,8 +65,10 @@ describe('buildSiteEstimateVersionsPageWhere', () => {
     expect(where.AND).toHaveLength(3);
     const andClauses = where.AND as Prisma.WorkshopEstimateVersionWhereInput[];
     const statusClause = andClauses[1];
-    expect(statusClause).toMatchObject({ status: WorkshopEstimateStatus.SENT });
-    expect(statusClause?.OR).toBeDefined();
+    expect(statusClause?.OR).toHaveLength(1);
+    expect(statusClause?.OR?.[0]).toMatchObject({
+      status: WorkshopEstimateStatus.SENT,
+    });
     expect(andClauses[2]?.OR).toBeDefined();
   });
 });
@@ -97,18 +99,31 @@ describe('buildSiteEstimateVersionsPageWhere and superseded versions (AUT-795)',
   it('honours an explicit status, SUPERSEDED included, over the superseded exclusion', () => {
     const superseded = build({
       excludeSuperseded: true,
-      status: WorkshopEstimateStatus.SUPERSEDED,
+      status: [WorkshopEstimateStatus.SUPERSEDED],
     });
     expect(superseded.AND).not.toContainEqual(supersededNot);
     expect(superseded.AND).toContainEqual({
-      status: WorkshopEstimateStatus.SUPERSEDED,
+      OR: [{ status: WorkshopEstimateStatus.SUPERSEDED }],
     });
 
     const approved = build({
       excludeSuperseded: true,
-      status: WorkshopEstimateStatus.APPROVED,
+      status: [WorkshopEstimateStatus.APPROVED],
     });
     expect(approved.AND).not.toContainEqual(supersededNot);
+  });
+
+  it('matches an estimate with any of several statuses (OR, never AND)', () => {
+    const where = build({
+      excludeSuperseded: true,
+      status: [WorkshopEstimateStatus.APPROVED, WorkshopEstimateStatus.DRAFT],
+    });
+    expect(where.AND).toContainEqual({
+      OR: [
+        { status: WorkshopEstimateStatus.APPROVED },
+        { status: WorkshopEstimateStatus.DRAFT },
+      ],
+    });
   });
 });
 
@@ -153,7 +168,7 @@ describe('listSiteEstimateVersionsPage', () => {
       SCOPE,
       {
         timeZone: 'Europe/Vienna',
-        status: WorkshopEstimateStatus.SENT,
+        status: [WorkshopEstimateStatus.SENT],
         pageSize: 2,
       },
       NOW,
@@ -170,7 +185,7 @@ describe('listSiteEstimateVersionsPage', () => {
       SCOPE,
       {
         timeZone: 'Europe/Vienna',
-        status: WorkshopEstimateStatus.SENT,
+        status: [WorkshopEstimateStatus.SENT],
         pageSize: 2,
         cursor: first.nextCursor ?? undefined,
       },
@@ -230,7 +245,7 @@ describe('listSiteEstimateVersionsPage', () => {
       SCOPE,
       {
         timeZone: 'Europe/Vienna',
-        status: WorkshopEstimateStatus.EXPIRED,
+        status: [WorkshopEstimateStatus.EXPIRED],
         pageSize: 1,
       },
       NOW,
@@ -245,7 +260,7 @@ describe('listSiteEstimateVersionsPage', () => {
       SCOPE,
       {
         timeZone: 'Europe/Vienna',
-        status: WorkshopEstimateStatus.EXPIRED,
+        status: [WorkshopEstimateStatus.EXPIRED],
         pageSize: 1,
         cursor: first.nextCursor ?? undefined,
       },
@@ -286,7 +301,7 @@ describe('listSiteEstimateVersionsPage', () => {
       SCOPE,
       {
         timeZone: 'Europe/Vienna',
-        status: WorkshopEstimateStatus.SENT,
+        status: [WorkshopEstimateStatus.SENT],
         pageSize: 10,
       },
       NOW,
