@@ -52,12 +52,12 @@ export class UpdateWorkshopOrderDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsISO8601({ strict: true })
   scheduledStartAt?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsISO8601({ strict: true })
   scheduledEndAt?: string;
 
   @ApiPropertyOptional({

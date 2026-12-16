@@ -1,5 +1,13 @@
 import { assertValidHolidayRegion } from './holiday-region.js';
 import {
+  openingHoursError,
+  WORKSHOP_BREAK_OUTSIDE_HOURS,
+  WORKSHOP_CLOSE_BEFORE_OPEN,
+  WORKSHOP_OPENING_HOURS_INCOMPLETE,
+  WORKSHOP_SLOT_MINUTES_INVALID,
+  WORKSHOP_TIMEZONE_INVALID,
+} from './workshop-hours.errors.js';
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -255,13 +263,13 @@ export class WorkshopSettingsService {
 
   private assertValidUpdate(dto: UpdateWorkshopSettingsDto): void {
     if (!isValidIanaTimeZone(dto.timezone)) {
-      throw new BadRequestException(`Invalid timezone '${dto.timezone}'`);
+      throw openingHoursError(WORKSHOP_TIMEZONE_INVALID, 'timezone');
     }
 
     assertValidHolidayRegion(dto.holidayCountryIso, dto.holidaySubdivisionCode);
 
     if (!SLOT_MINUTES.includes(dto.slotMinutes)) {
-      throw new BadRequestException('slotMinutes must be 15, 30, or 60');
+      throw openingHoursError(WORKSHOP_SLOT_MINUTES_INVALID, 'slotMinutes');
     }
 
     const weekdays = dto.openingHours.map((hour) => hour.weekday);
@@ -271,20 +279,23 @@ export class WorkshopSettingsService {
       uniqueWeekdays.size !== 7 ||
       weekdays.some((day) => day < 1 || day > 7)
     ) {
-      throw new BadRequestException(
-        'openingHours must include each weekday 1–7 exactly once',
+      throw openingHoursError(
+        WORKSHOP_OPENING_HOURS_INCOMPLETE,
+        'openingHours',
       );
     }
 
-    for (const hour of dto.openingHours) {
+    for (const [index, hour] of dto.openingHours.entries()) {
       if (!hour.isClosed && !isOpenWindowValid(hour.openTime, hour.closeTime)) {
-        throw new BadRequestException(
-          `Weekday ${hour.weekday} closeTime must be after openTime`,
+        throw openingHoursError(
+          WORKSHOP_CLOSE_BEFORE_OPEN,
+          `openingHours.${index}.closeTime`,
         );
       }
       if (!hour.isClosed && !isBreakValid(hour)) {
-        throw new BadRequestException(
-          `Weekday ${hour.weekday} break must be inside the opening hours`,
+        throw openingHoursError(
+          WORKSHOP_BREAK_OUTSIDE_HOURS,
+          `openingHours.${index}.breakStart`,
         );
       }
     }
