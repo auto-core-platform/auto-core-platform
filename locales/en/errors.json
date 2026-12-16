@@ -1088,6 +1088,7 @@
     "WORKSHOP_ORDER_NOT_OPEN": "Waiting tasks can only be resumed while the order is open.",
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": "An invoice needs all part work to be finished.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "No package version is valid for this vehicle today.",
+    "WORKSHOP_PART_NOT_ISSUED": "No issue to undo.",
     "WORKSHOP_PART_NOT_STAGED": "Nothing staged for this part. Pick it first.",
     "WORKSHOP_PART_REQUEST_NOT_OPEN": "This part request is no longer open.",
     "WORKSHOP_PICK_CHANGED_CONCURRENTLY": "Data changed. Reload.",

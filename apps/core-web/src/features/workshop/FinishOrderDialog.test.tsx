@@ -17,6 +17,7 @@ const cancelRequest = vi.hoisted(() => vi.fn())
 vi.mock('@/api/workshop-part-lines', () => ({
   useIssueWorkshopPartLine: () => ({ mutateAsync: issuePart, isPending: false }),
   useCancelWorkshopPartRequest: () => ({ mutateAsync: cancelRequest, isPending: false }),
+  useUndoIssueWorkshopPartLine: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 const ORDER = {
