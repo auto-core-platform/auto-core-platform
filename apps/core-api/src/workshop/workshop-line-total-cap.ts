@@ -27,8 +27,8 @@ export function sumLineAmounts(lines: LineAmounts[]): Prisma.Decimal {
 
 /**
  * Rejects a save whose order-wide line sum is above the document cap, so an overflow is caught when the line is
- * entered and not first at send. The sum is taken before tax; a total that only passes the cap through tax is
- * still stopped at send by the P2020 net.
+ * entered. The sum is taken before tax and only covers the line editor; the document totals (with tax) are checked
+ * by `assertDocumentTotalsWithinCap` in the preview and at send, which also covers every other way lines get created.
  */
 export function assertLineSumWithinCap(lines: LineAmounts[]): void {
   if (sumLineAmounts(lines).greaterThan(MAX_ESTIMATE_TOTAL)) {
@@ -74,4 +74,20 @@ export async function assertOrderLineSumWithinCap(
       grossUnitPrice: item.grossUnitPrice,
     })),
   ]);
+}
+
+/** 422 `ESTIMATE_TOTAL_TOO_LARGE` when the document net or gross total is above the cap (preview and send). */
+export function assertDocumentTotalsWithinCap(totals: {
+  total_net: string;
+  total_gross: string;
+}): void {
+  const tooLarge = [totals.total_net, totals.total_gross].some((total) =>
+    new Prisma.Decimal(total).greaterThan(MAX_ESTIMATE_TOTAL),
+  );
+  if (tooLarge) {
+    throw new UnprocessableEntityException({
+      code: ESTIMATE_TOTAL_TOO_LARGE,
+      message: 'The estimate total exceeds the allowed maximum.',
+    });
+  }
 }

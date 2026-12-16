@@ -21,6 +21,39 @@ for (const width of [375, 1280]) {
   test.describe(`Line item caps at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
+    test(`WHEN the order total would pass the cap THEN the table explains it and the typed price stays (de ${width})`, async ({ page }, testInfo) => {
+      const workshop = new WorkshopPOM(page);
+      const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+        route.fulfill(json({ mechanics: [], bays: [] })),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+        route.fulfill(json(workshop.orderPayload(ORDER_ID, vehicle, [part]))),
+      );
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items`),
+        (route) =>
+          route.fulfill({
+            status: 422,
+            contentType: 'application/json',
+            body: JSON.stringify({ statusCode: 422, code: 'ESTIMATE_TOTAL_TOO_LARGE', message: 'Total too large' }),
+          }),
+      );
+
+      await workshop.gotoOrder(ORDER_ID);
+      await workshop.openTask('General Inspection');
+      const price = page.getByLabel(`Einzelpreis ${part.itemNo}`);
+      await price.fill('9999999.99');
+      await price.blur();
+
+      const alert = page.getByRole('alert').filter({ hasText: 'Summe zu hoch (max. 9.999.999,99)' });
+      await expect(alert).toBeVisible();
+      await expect(price).toHaveValue('9999999.99');
+      await expect(page.getByText(deWorkshop.taskLineItems.toast.updateFailed)).toHaveCount(0);
+      await alert.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await testInfo.attach(`aut-2495-sum-too-high-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
     test(`WHEN the price is 99999999999 THEN the field shows the limit and keeps the value; the maximum saves (de ${width})`, async ({ page }, testInfo) => {
       const workshop = new WorkshopPOM(page);
       let lineItems: unknown[] = [part];

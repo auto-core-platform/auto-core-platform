@@ -2239,6 +2239,7 @@
     "efficiency": "Efficiency {{ratio}}x",
     "quantityAria": "Quantity {{itemNo}}",
     "unitPriceAria": "Unit Price {{itemNo}}",
+    "sumTooLarge": "Total too high (max. 9,999,999.99). Lower the value.",
     "limit": {
       "qty": "Quantity too high (max. {{max}}).",
       "price": "Price too high (max. {{max}}).",

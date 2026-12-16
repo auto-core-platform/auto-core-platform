@@ -234,7 +234,7 @@
     "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
     "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": "Only the email channel is supported for estimate send.",
     "ESTIMATE_SEND_DISABLED": "Customer send is currently disabled.",
-    "ESTIMATE_TOTAL_TOO_LARGE": "Estimate total too large.",
+    "ESTIMATE_TOTAL_TOO_LARGE": "Total too high (max. 9,999,999.99).",
     "ESTIMATE_VALID_UNTIL_INVALID": "The estimate validity end must be after the issue time.",
     "ESTIMATE_VEHICLE_INCOMPLETE": "Vehicle data is incomplete. Complete it before sending.",
     "ESTIMATE_VERSION_ALREADY_DECIDED": "A decision already exists for this estimate.",

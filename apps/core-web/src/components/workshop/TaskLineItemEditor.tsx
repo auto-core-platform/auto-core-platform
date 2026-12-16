@@ -18,7 +18,9 @@ import { LineItemLimitError } from './LineItemLimitError'
 import {
   exceedsLineItemLimit,
   lineItemLimitErrorId,
+  LINE_SUM_TOO_LARGE,
   type LineItemLimitField,
+  type LineItemSaveFailure,
 } from './task-line-item-limits'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
 import { StagedLaborHint } from './StagedLaborHint'
@@ -78,7 +80,7 @@ export interface TaskLineItemEditorProps {
   taskId: string
   lineItems: TaskLineItem[]
   readOnly: boolean
-  onLineItemsChange: (items: TaskLineItem[]) => void
+  onLineItemsChange: (items: TaskLineItem[]) => void | Promise<LineItemSaveFailure | undefined>
 }
 
 interface StagedLineItemDraft {
@@ -167,6 +169,7 @@ export function TaskLineItemEditor({
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null)
   const [poppedQtyRowId, setPoppedQtyRowId] = useState<string | null>(null)
   const [limitErrors, setLimitErrors] = useState<Record<string, true>>({})
+  const [sumTooLarge, setSumTooLarge] = useState(false)
   const itemInputRef = useRef<HTMLInputElement | null>(null)
   const qtyInputRef = useRef<HTMLInputElement | null>(null)
   const rowFlashTimeoutRef = useRef<number | null>(null)
@@ -231,7 +234,7 @@ export function TaskLineItemEditor({
   function addOrMergeLineItem(next: TaskLineItem) {
     if (readOnly) return
     const { items, mergedId } = mergeLineItem(lineItems, next)
-    onLineItemsChange(items)
+    void saveItems(items)
     if (mergedId) triggerMergeFeedback(mergedId)
 
     setNewQty('1')
@@ -335,6 +338,12 @@ export function TaskLineItemEditor({
     confirmStagedItem()
   }
 
+  /** Saves the lines; a refused order total (422) is shown at the table and the typed values stay. */
+  async function saveItems(items: TaskLineItem[]) {
+    const failure = await onLineItemsChange(items)
+    setSumTooLarge(failure === LINE_SUM_TOO_LARGE)
+  }
+
   /** True (and marks the field) when the value is above the column cap; the field keeps what was typed. */
   function flagLimit(itemId: string, field: LineItemLimitField, value: number): boolean {
     const key = lineItemLimitErrorId(itemId, field)
@@ -365,7 +374,7 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.qty === nextQty) return
 
-    onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
+    void saveItems(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
   }
 
   function updateLineItemUnitPrice(lineItemId: string, nextUnitPrice: number) {
@@ -373,7 +382,7 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.unitPrice === nextUnitPrice) return
 
-    onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
+    void saveItems(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
   }
 
   function updateLaborActualHours(lineItemId: string, nextActualHours: number | null) {
@@ -382,12 +391,12 @@ export function TaskLineItemEditor({
     if (!target || target.type !== 'LABOR') return
     if ((target.actualHours ?? null) === nextActualHours) return
 
-    onLineItemsChange(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
+    void saveItems(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
   }
 
   function removeLineItem(lineItemId: string) {
     if (readOnly) return
-    onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
+    void saveItems(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
   }
 
   const normalizedSearchQuery = searchQuery.trim()
@@ -747,6 +756,12 @@ export function TaskLineItemEditor({
           </Table>
         </div>
       </div>
+
+      {sumTooLarge && (
+        <p role='alert' className='text-xs text-destructive'>
+          {tw('taskLineEditor.sumTooLarge')}
+        </p>
+      )}
 
       <div className='grid grid-cols-2 gap-2 md:grid-cols-4'>
         <div className='rounded-xl border bg-muted/40 px-3 py-2'>

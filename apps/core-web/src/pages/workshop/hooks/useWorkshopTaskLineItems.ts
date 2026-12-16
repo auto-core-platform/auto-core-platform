@@ -12,7 +12,8 @@ import type {
   WorkshopTask,
   WorkshopTaskLineItem,
 } from '@/api/types'
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { LINE_SUM_TOO_LARGE, type LineItemSaveFailure } from '@/components/workshop/task-line-item-limits'
 import { i18n } from '@/lib/i18n'
 
 export interface TaskLineItemInput {
@@ -120,7 +121,7 @@ export function useWorkshopTaskLineItems({
   >({})
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
-  const saveChainByTaskRef = useRef<Record<string, Promise<void>>>({})
+  const saveChainByTaskRef = useRef<Record<string, Promise<LineItemSaveFailure | undefined>>>({})
 
   const removeTaskLineItemOverride = (taskId: string) => {
     setTaskLineItemOverrides((previous) => {
@@ -133,8 +134,8 @@ export function useWorkshopTaskLineItems({
   const handleTaskLineItemsChange = async (
     taskId: string,
     items: TaskLineItemInput[],
-  ) => {
-    if (isLocked || !orderId) return
+  ): Promise<LineItemSaveFailure | undefined> => {
+    if (isLocked || !orderId) return undefined
 
     const saveSeq = (lineItemSaveSeq.current[taskId] ?? 0) + 1
     lineItemSaveSeq.current[taskId] = saveSeq
@@ -149,7 +150,7 @@ export function useWorkshopTaskLineItems({
       [taskId]: nextItemsForUi,
     }))
 
-    const saveOperation = async () => {
+    const saveOperation = async (): Promise<LineItemSaveFailure | undefined> => {
       const expectedLineItemsVersion =
         lineItemsVersionByTaskRef.current[taskId] ??
         currentTask?.lineItemsVersion ??
@@ -168,9 +169,10 @@ export function useWorkshopTaskLineItems({
           lineItemsVersionByTaskRef.current[taskId] = nextVersion
         }
 
-        if (lineItemSaveSeq.current[taskId] !== saveSeq) return
+        if (lineItemSaveSeq.current[taskId] !== saveSeq) return undefined
 
         removeTaskLineItemOverride(taskId)
+        return undefined
       } catch (error: unknown) {
         const status = getErrorStatus(error)
 
@@ -185,7 +187,12 @@ export function useWorkshopTaskLineItems({
           throw error
         }
 
-        if (lineItemSaveSeq.current[taskId] !== saveSeq) return
+        if (lineItemSaveSeq.current[taskId] !== saveSeq) return undefined
+
+        // Order total above the cap: keep what was typed and let the editor explain it at the field.
+        if (status === 422 && getErrorCode(error) === LINE_SUM_TOO_LARGE) {
+          return LINE_SUM_TOO_LARGE
+        }
 
         setTaskLineItemOverrides((previous) => ({
           ...previous,
@@ -198,13 +205,15 @@ export function useWorkshopTaskLineItems({
             : i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' })
 
         toast.error(getErrorMessage(error, fallbackMessage))
+        return undefined
       }
     }
 
-    const previousChain = saveChainByTaskRef.current[taskId] ?? Promise.resolve()
+    const previousChain: Promise<unknown> =
+      saveChainByTaskRef.current[taskId] ?? Promise.resolve()
     const nextChain = previousChain.then(saveOperation)
     saveChainByTaskRef.current[taskId] = nextChain
-    await nextChain.catch(() => undefined)
+    return nextChain.catch(() => undefined)
   }
 
   const clearTaskLineItemOverrides = (taskId: string) => {

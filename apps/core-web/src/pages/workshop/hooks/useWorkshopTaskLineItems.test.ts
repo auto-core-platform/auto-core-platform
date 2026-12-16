@@ -506,6 +506,36 @@ describe('useWorkshopTaskLineItems', () => {
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
     })
 
+    it('keeps the typed lines and reports a refused order total instead of a toast (AUT-2495)', async () => {
+      const tooLarge = Object.assign(new Error('Total too large'), {
+        status: 422,
+        data: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
+      })
+      mockMutateAsync.mockRejectedValueOnce(tooLarge)
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+      )
+      const typed: TaskLineItemInput[] = [
+        { type: 'PART', itemNo: 'P-2', description: 'Big', qty: 2, unitPrice: 9_999_999.99 },
+      ]
+
+      let failure: unknown
+      await act(async () => {
+        failure = await result.current.handleTaskLineItemsChange('task-1', typed)
+      })
+
+      expect(failure).toBe('ESTIMATE_TOTAL_TOO_LARGE')
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(result.current.taskLineItemOverrides['task-1']).toEqual([
+        expect.objectContaining({ itemNo: 'P-2', unitPrice: 9_999_999.99 }),
+      ])
+    })
+
     it('rolls back overrides and shows toast on mutation failure', async () => {
       mockMutateAsync.mockRejectedValueOnce(new Error('Network error'))
 

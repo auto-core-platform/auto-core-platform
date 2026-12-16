@@ -190,9 +190,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
                 void taskActions.changeTaskStatus(taskId, status)
               }
               onExpandedTaskIdChange={setExpandedTaskId}
-              onTaskLineItemsChange={(taskId, items) =>
-                void handleTaskLineItemsChange(taskId, items)
-              }
+              onTaskLineItemsChange={handleTaskLineItemsChange}
               onTaskMechanicNotesChange={(taskId, notes) =>
                 void taskActions.changeMechanicNotes(taskId, notes)
               }

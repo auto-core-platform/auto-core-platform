@@ -336,6 +336,18 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onChange).not.toHaveBeenCalled()
     })
 
+    it('explains a refused order total at the table and keeps the typed price', async () => {
+      await changeUiLanguage('de')
+      const onChange = vi.fn().mockResolvedValue('ESTIMATE_TOTAL_TOO_LARGE')
+      renderEditor(onChange)
+      const input = screen.getByLabelText('Einzelpreis PAD-1')
+      fireEvent.change(input, { target: { value: '9999999.99' } })
+      fireEvent.blur(input)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Summe zu hoch (max. 9.999.999,99)')
+      expect(input).toHaveValue('9999999.99')
+    })
+
     it('saves the exact maximum and clears the error', async () => {
       await changeUiLanguage('de')
       const onChange = renderEditor()

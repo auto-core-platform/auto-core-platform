@@ -1,3 +1,4 @@
+import type { LineItemSaveFailure } from '@/components/workshop/task-line-item-limits'
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import type React from 'react'
@@ -89,7 +90,7 @@ export interface TaskListProps {
   onToggleTask: (taskId: string, checked: boolean) => void
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onExpandedTaskIdChange: (taskId: string | null) => void
-  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
+  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void | Promise<LineItemSaveFailure | undefined>
   onTaskMechanicNotesChange: (taskId: string, notes: string) => void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
@@ -395,7 +396,7 @@ interface TaskAccordionRowProps {
   onToggleTask: (taskId: string, checked: boolean) => void
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onToggleExpanded: () => void
-  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
+  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void | Promise<LineItemSaveFailure | undefined>
   onTaskMechanicNotesChange: (taskId: string, notes: string) => void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean

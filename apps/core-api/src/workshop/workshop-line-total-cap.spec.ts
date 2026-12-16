@@ -1,5 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
+  assertDocumentTotalsWithinCap,
   assertLineSumWithinCap,
   assertOrderLineSumWithinCap,
   sumLineAmounts,
@@ -79,5 +80,33 @@ describe('workshop line total cap (AUT-2495)', () => {
         items: [{ qty: 1, unitPrice: 999_999.99 }],
       }),
     ).resolves.toBeUndefined();
+  });
+
+  describe('document totals (preview and send)', () => {
+    it('accepts totals at the cap', () => {
+      expect(() =>
+        assertDocumentTotalsWithinCap({
+          total_net: '9999999.99',
+          total_gross: '9999999.99',
+        }),
+      ).not.toThrow();
+    });
+
+    it.each([
+      // Net at the cap, gross above it through 19 % VAT.
+      { total_net: '9999999.99', total_gross: '11899999.99' },
+      { total_net: '10000000.00', total_gross: '10000000.00' },
+      { total_net: '1000000000000.00', total_gross: '1190000000000.00' },
+    ])('answers 422 ESTIMATE_TOTAL_TOO_LARGE for %j', (totals) => {
+      try {
+        assertDocumentTotalsWithinCap(totals);
+        throw new Error('expected a 422');
+      } catch (error) {
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        expect((error as UnprocessableEntityException).getResponse()).toEqual(
+          expect.objectContaining({ code: 'ESTIMATE_TOTAL_TOO_LARGE' }),
+        );
+      }
+    });
   });
 });

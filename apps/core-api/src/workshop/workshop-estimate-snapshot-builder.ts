@@ -13,6 +13,7 @@ import {
   loadTenantDefaultLocale,
   resolveCustomerDocumentLanguage,
 } from '../common/i18n/customer-document-language.js';
+import { assertDocumentTotalsWithinCap } from './workshop-line-total-cap.js';
 import {
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,
@@ -142,6 +143,8 @@ export async function buildEstimateSnapshotInTx(
     { lockLogo: lock },
   );
   const totals = buildWorkshopEstimateTotals(lines);
+  // Preview and send stop here, before a total can overflow the Decimal(10,2) columns (AUT-2495).
+  assertDocumentTotalsWithinCap(totals);
   const tenantDefaultLocale = await loadTenantDefaultLocale(tx, scope.tenantId);
   const documentLocale = resolveCustomerDocumentLanguage(
     order.customer,
