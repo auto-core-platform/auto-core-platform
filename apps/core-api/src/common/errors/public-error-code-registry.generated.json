@@ -92,6 +92,14 @@
         "conflictingAt"
       ]
     },
+    "ATTENDANCE_DAY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_EMPLOYEE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
       "public": true,
       "params": []

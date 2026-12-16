@@ -25,6 +25,8 @@
     "API_KEY_NOT_RENEWABLE": "Nur aktive API-Schlüssel können erneuert werden.",
     "API_KEY_SCOPE_EXCEEDS_CREATOR": "Sie können nur Rechte vergeben, die Sie selbst an allen aktiven Standorten haben.",
     "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": "Stornieren nicht möglich: „$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}“ bliebe ohne Gegenstück. Diesen Eintrag zuerst mitstornieren.",
+    "ATTENDANCE_DAY_INVALID": "Ungültiger Tag. Bitte ein echtes Datum im Format JJJJ-MM-TT angeben.",
+    "ATTENDANCE_EMPLOYEE_NOT_FOUND": "Mitarbeiter nicht gefunden.",
     "ATTENDANCE_EVENT_ALREADY_CANCELLED": "Diese Stempelung ist bereits storniert.",
     "ATTENDANCE_EVENT_ALREADY_CORRECTED": "Dieser Eintrag wurde bereits korrigiert. Bitte den neuen Eintrag korrigieren.",
     "ATTENDANCE_EVENT_NOT_FOUND": "Stempelung nicht gefunden.",
