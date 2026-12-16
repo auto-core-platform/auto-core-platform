@@ -1096,4 +1096,28 @@ test.describe('Customer detail header action hierarchy (AUT-2482)', () => {
       await testInfo.attach(`customer-header-actions-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
+
+  test('WHEN Werkstattauftrag is clicked and Strg+K is opened THEN the service flow opens and the palette offers the customer actions', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID })) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+    );
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('option', { name: DE_CUSTOMERS.detail.startService })).toBeVisible();
+    await expect(page.getByRole('option', { name: DE_CUSTOMERS.detail.newSalesOrder })).toBeVisible();
+    await testInfo.attach('customer-header-palette-actions-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: DE_CUSTOMERS.detail.startService, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await testInfo.attach('customer-header-start-service-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 });

@@ -500,8 +500,26 @@ describe('CustomerDetail characterization', () => {
       const salesOrder = screen.getByRole('link', { name: detail.newSalesOrder })
       expect(salesOrder).toHaveClass('bg-secondary')
       expect(salesOrder).not.toHaveClass('bg-primary')
-      const estimate = screen.queryByRole('button', { name: detail.newEstimate })
-      if (estimate) expect(estimate).toHaveClass('bg-secondary')
+      const estimate = screen.getByRole('button', { name: detail.newEstimate })
+      expect(estimate).toHaveClass('bg-secondary')
+    })
+  })
+
+  describe('header actions per role (AUT-2482)', () => {
+    it.each([
+      ['OWNER', true],
+      ['ADMIN', true],
+      ['SALES', true],
+      ['TECH', false],
+      ['ACCOUNTING', false],
+      ['DEMO', false],
+    ] as const)('%s sees Werkstattauftrag (primary) and Kundenauftrag; Neuer Kostenvoranschlag: %s', (role, hasEstimate) => {
+      mockRole = role
+      renderDetail(baseCustomer())
+
+      expect(screen.getByRole('button', { name: detail.startService })).toHaveClass('bg-primary')
+      expect(screen.getByRole('link', { name: detail.newSalesOrder })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.newEstimate }) !== null).toBe(hasEstimate)
     })
   })
 
