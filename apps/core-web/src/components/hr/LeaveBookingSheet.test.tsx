@@ -180,7 +180,7 @@ describe('LeaveBookingSheet', () => {
       session.role = 'SALES'
       renderSheet()
 
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn }))
 
       await waitFor(() => expect(plannerMocks.toastSuccess).toHaveBeenCalledTimes(1))
       const options = plannerMocks.toastSuccess.mock.calls[0][1] as {
@@ -203,6 +203,29 @@ describe('LeaveBookingSheet', () => {
       await screen.findByRole('alert')
       expect(plannerMocks.toastSuccess).not.toHaveBeenCalled()
     })
+  })
+
+  it('AUT-2396: self-booking shows own texts, no employee field and no header "+ Urlaub"', () => {
+    setupMutations()
+    session.role = 'TECH'
+    renderSheet()
+
+    expect(screen.getByText(deHr.leave.bookingSheet.bookOwnTitle)).toBeInTheDocument()
+    expect(screen.getByText(deHr.leave.bookingSheet.bookOwnDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deHr.leave.bookingSheet.bookDescription)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(deHr.leave.bookingSheet.employee)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.leave.bookLeave })).not.toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveFocus()
+  })
+
+  it('AUT-2396: office booking keeps the employee text, field and header button', () => {
+    setupMutations()
+    session.role = 'ADMIN'
+    renderSheet()
+
+    expect(screen.getByText(deHr.leave.bookingSheet.bookDescription)).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.employee)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
   })
 
   it('defaults the date range to the tenant-local date', () => {
@@ -246,7 +269,7 @@ describe('LeaveBookingSheet', () => {
 
     expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
-    const submit = screen.getByRole('button', { name: deHr.leave.bookLeave })
+    const submit = screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn })
     expect(submit).toBeDisabled()
     fireEvent.click(submit)
     expect(createLeave).not.toHaveBeenCalled()
@@ -292,7 +315,7 @@ describe('LeaveBookingSheet', () => {
     renderSheet({ onOpenChange, initialStartOn: '2026-08-24', initialEndOn: '2026-08-25' })
 
     fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.note), { target: { value: 'Summer trip' } })
-    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn }))
 
     await waitFor(() => {
       expect(createLeave).toHaveBeenCalledWith({
@@ -348,7 +371,7 @@ describe('LeaveBookingSheet', () => {
       renderSheet({ initialStartOn: '2026-12-21', initialEndOn: '2026-12-22' })
 
       expect(screen.queryByLabelText(deHr.leave.dayPart.label)).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn }))
 
       await waitFor(() => expect(createLeave).toHaveBeenCalledWith({ startOn: '2026-12-21', endOn: '2026-12-22' }))
     })
@@ -443,7 +466,7 @@ describe('LeaveBookingSheet', () => {
     session.role = 'SALES'
     renderSheet({ onOpenChange, initialStartOn: '2026-08-24', initialEndOn: '2026-08-25' })
 
-    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
@@ -729,7 +752,7 @@ describe('LeaveBookingSheet', () => {
     session.role = 'SALES'
     renderSheet({ initialStartOn: '2026-12-28', initialEndOn: '2026-12-29' })
 
-    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.submitOwn }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
   })
