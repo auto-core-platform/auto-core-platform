@@ -444,7 +444,7 @@ test.describe("Blueprint: API keys settings", () => {
     { name: "1280", width: 1280, height: 900 },
     { name: "375", width: 375, height: 812 },
   ]) {
-    test(`create dialog prefills 12 months and needs a deliberate choice for no expiry (${viewport.name}px)`, async ({ page }, testInfo) => {
+    test(`create dialog prefills 12 months and offers no unlimited expiry (${viewport.name}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await mockSettingsBootstrap(page);
       const { bodies } = await mockApiKeys(page, [seededKey]);
@@ -457,8 +457,9 @@ test.describe("Blueprint: API keys settings", () => {
       await expect(createDialog.getByRole("radio", { name: choices["12"] })).toBeChecked();
       await expect(createDialog.getByRole("radio", { name: choices["3"] })).toHaveCount(1);
       await expect(createDialog.getByRole("radio", { name: choices["6"] })).toHaveCount(1);
-      const box = await createDialog.getByRole("radio", { name: choices.never }).boundingBox();
+      const box = await createDialog.getByRole("radio", { name: choices.custom }).boundingBox();
       if (viewport.width < 640) expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(createDialog.getByRole("radio", { name: "Unbefristet" })).toHaveCount(0);
       await testInfo.attach(`api-key-expiry-prefilled-12-months-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -473,21 +474,6 @@ test.describe("Blueprint: API keys settings", () => {
       const days = (sentExpiry - Date.now()) / 86_400_000;
       expect(days).toBeGreaterThan(363);
       expect(days).toBeLessThan(368);
-
-      // "Unbefristet" is an explicit choice, shown with its note, and sends no expiry.
-      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
-      await createDialog.getByRole("radio", { name: choices.never }).click();
-      await expect(createDialog.getByText(DE_SETTINGS.apiKeys.expiry.neverNote)).toBeVisible();
-      await createDialog.getByLabel(DE_SETTINGS.apiKeys.createDialog.name).fill("No expiry");
-      await createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label, exact: true }).click();
-      await testInfo.attach(`api-key-expiry-never-chosen-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
-      await createDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createDialog.submit }).click();
-      await page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title }).getByRole("button", { name: DE_SETTINGS.oneTimeSecret.done }).click();
-      expect(bodies[1]).not.toHaveProperty("expiresAt");
-      await expect(rowFor(page, "No expiry")).toContainText(DE_SETTINGS.apiKeys.never);
 
       // A custom choice without a date is refused.
       await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();

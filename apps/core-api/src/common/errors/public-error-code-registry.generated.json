@@ -68,6 +68,14 @@
       "public": true,
       "params": []
     },
+    "API_KEY_EXPIRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "API_KEY_EXPIRY_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "API_KEY_NOT_RENEWABLE": {
       "public": true,
       "params": []
@@ -146,6 +154,10 @@
     },
     "AUTOMATIC_CLIMATE": {
       "public": false,
+      "params": []
+    },
+    "BANK_BOOKING_DATE_IN_FUTURE": {
+      "public": true,
       "params": []
     },
     "BANK_EXPORT_NOTHING_NEW": {
@@ -793,7 +805,19 @@
       "public": true,
       "params": []
     },
+    "DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DATE_RANGE_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "DEFAULT_LOCATION_HOLDS_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "DEFAULT_REVENUE_GROUP_INVALID": {
       "public": true,
       "params": []
     },
@@ -2471,6 +2495,18 @@
       "public": false,
       "params": []
     },
+    "MASTER_DATA_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "MASTER_DATA_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "MASTER_DATA_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
     "MAX_ATTEMPTS_EXCEEDED": {
       "public": false,
       "params": []
@@ -3958,6 +3994,13 @@
       "public": false,
       "params": []
     },
+    "VALUE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "min",
+        "max"
+      ]
+    },
     "VAT_CONTAINER_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -4406,7 +4449,19 @@
         "existingDate"
       ]
     },
+    "WORKSHOP_HOLIDAY_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_HOLIDAY_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_HOLIDAY_REGION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_HOLIDAY_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },

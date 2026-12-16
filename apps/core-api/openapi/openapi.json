@@ -7443,27 +7443,6 @@
         ]
       }
     },
-    "/api/finance/analytics/revenue-by-group": {
-      "get": {
-        "operationId": "FinanceController_getRevenueAnalytics",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RevenueAnalyticsResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Finance"
-        ]
-      }
-    },
     "/api/finance/dunning/settings": {
       "get": {
         "operationId": "DunningSettingsController_getSettings",
@@ -36613,7 +36592,8 @@
           "shopSuppliesCapNet": {
             "type": "number",
             "nullable": true,
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000
           },
           "shopSuppliesRevenueGroup": {
             "type": "string",
@@ -41663,6 +41643,22 @@
           },
           "inventory_count_four_eyes": {
             "type": "boolean"
+          },
+          "default_revenue_group_labor_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_fee_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_manual_id": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -41683,7 +41679,11 @@
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "dunning_enabled",
-          "inventory_count_four_eyes"
+          "inventory_count_four_eyes",
+          "default_revenue_group_labor_id",
+          "default_revenue_group_fee_id",
+          "default_revenue_group_vehicle_margin_id",
+          "default_revenue_group_manual_id"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -41715,6 +41715,26 @@
           "inventory_count_four_eyes": {
             "type": "boolean",
             "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
+          },
+          "default_revenue_group_labor_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for labor lines; null clears it."
+          },
+          "default_revenue_group_fee_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for ancillary service lines; null clears it."
+          },
+          "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for vehicle margin sales; null clears it."
+          },
+          "default_revenue_group_manual_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it."
           }
         }
       },
@@ -41959,47 +41979,6 @@
             "type": "boolean"
           }
         }
-      },
-      "RevenueAnalyticsSliceDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "value": {
-            "type": "number"
-          },
-          "color": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "value",
-          "color"
-        ]
-      },
-      "RevenueAnalyticsResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RevenueAnalyticsSliceDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          },
-          "period": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "data",
-          "total",
-          "period"
-        ]
       },
       "DunningLevelResponseDto": {
         "type": "object",
@@ -42877,6 +42856,16 @@
           "filename": {
             "type": "string"
           },
+          "dateFrom": {
+            "type": "string",
+            "example": "2026-01-01",
+            "description": "Period start as calculated and exported."
+          },
+          "dateTo": {
+            "type": "string",
+            "example": "2026-01-31",
+            "description": "Period end as calculated and exported."
+          },
           "sha256": {
             "type": "string"
           },
@@ -42893,6 +42882,8 @@
         "required": [
           "id",
           "filename",
+          "dateFrom",
+          "dateTo",
           "sha256",
           "documentCount",
           "rowCount",
@@ -45096,7 +45087,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "observedOn": {
             "type": "string",
@@ -45420,7 +45412,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "observedOn": {
             "type": "string",
@@ -64069,7 +64062,8 @@
           },
           "sortOrder": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9999
           },
           "name": {
             "type": "string"
@@ -64096,7 +64090,8 @@
           },
           "sortOrder": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9999
           },
           "name": {
             "type": "string"
@@ -66209,7 +66204,9 @@
             "type": "number",
             "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
             "nullable": true,
-            "example": 5
+            "example": 5,
+            "minimum": 1,
+            "maximum": 120
           }
         },
         "required": [
@@ -66243,8 +66240,10 @@
           },
           "awMinutes": {
             "type": "number",
-            "description": "Minutes per AW (Arbeitswert). Must be a positive integer.",
-            "example": 6
+            "description": "Minutes per AW (Arbeitswert), 1 to 120.",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 120
           },
           "oemConcerns": {
             "description": "OEM concern member-make assignments to upsert.",
@@ -72645,7 +72644,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Optional expiry. Must be in the future."
+            "description": "Optional expiry (date or timestamp). In the future, within the maximum lifetime; defaults to the maximum."
           }
         },
         "required": [

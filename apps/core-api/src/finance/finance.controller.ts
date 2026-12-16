@@ -27,7 +27,6 @@ import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
   FinanceSettingsResponseDto,
-  RevenueAnalyticsResponseDto,
   RevenueGroupCreatedResponseDto,
   RevenueGroupResponseDto,
   RevenueGroupTaxRatesResponseDto,
@@ -99,11 +98,5 @@ export class FinanceController {
     @Body() data: UpdateRevenueGroupDto,
   ) {
     return this.financeService.updateRevenueGroup(id, data);
-  }
-
-  @Get('analytics/revenue-by-group')
-  @ApiOkResponse({ type: RevenueAnalyticsResponseDto })
-  getRevenueAnalytics() {
-    return this.financeService.getRevenueAnalytics();
   }
 }

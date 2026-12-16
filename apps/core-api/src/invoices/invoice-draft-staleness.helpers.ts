@@ -19,6 +19,7 @@ import {
   findUninvoicedBearers,
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -288,6 +289,7 @@ export async function executeRegenerateDraftInvoice(
     draft.global_discount_type,
     draft.global_discount_value,
   );
+  const defaults = await loadDefaultRevenueGroups(tx, tenantId);
   await tx.invoiceItem.deleteMany({
     where: { tenant_id: tenantId, invoice_id: invoiceId },
   });
@@ -299,7 +301,7 @@ export async function executeRegenerateDraftInvoice(
       total_gross: totals.totalGross,
       items: {
         create: withDiscounts.map((line, index) =>
-          buildDraftInvoiceLineItem(line, index, tenantId),
+          buildDraftInvoiceLineItem(line, index, tenantId, defaults),
         ),
       },
     },

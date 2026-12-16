@@ -346,6 +346,22 @@ describe('Bank reconciliation matching (e2e)', () => {
     ).toEqual({ status: 'ISSUED', payments: [] });
   });
 
+  it('AUT-2594: refuses to allocate a booking dated in the future and leaves the invoice unpaid', async () => {
+    const invoice = await fixture.invoice('RE-FUTURE');
+    const transfer = await fixture.transfer('RE-FUTURE');
+    await prisma.bankTransaction.update({
+      where: { id: transfer.id },
+      data: { booking_date: new Date(Date.now() + 3 * 86_400_000) },
+    });
+    const refused = await confirm(transfer.id, invoice.id).expect(422);
+    expect(refused.body.code).toBe('BANK_BOOKING_DATE_IN_FUTURE');
+    expect(
+      await prisma.payment.count({
+        where: { ...fixture.ownership, invoice_id: invoice.id },
+      }),
+    ).toBe(0);
+  });
+
   it('confirms a full bank payment once without a fiscal receipt', async () => {
     const invoice = await fixture.invoice('RE-FULL');
     const transfer = await fixture.transfer('RE-FULL');

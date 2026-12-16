@@ -14,8 +14,14 @@ import {
   computeInvoiceDates,
   resolveInvoicePaymentTermsDays,
   resolveInvoiceLineAllocations,
+  resolveLineAllocation,
 } from './invoice-snapshot-v2.helpers.js';
-import { CustomerType, DiscountType, InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  CustomerType,
+  DiscountType,
+  InvoiceTaxMode,
+  Prisma,
+} from '@prisma/client';
 import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
 import { FIXED_SOURCE_CATEGORY_KEYS } from '../finance/accounting-profile/accounting-profile.types.js';
 
@@ -79,9 +85,7 @@ describe('invoice-snapshot-v2.helpers', () => {
         address_country: 'AT',
       };
 
-      expect(collectCustomerMissingFields(customer)).toEqual([
-        'company_name',
-      ]);
+      expect(collectCustomerMissingFields(customer)).toEqual(['company_name']);
     });
 
     it('returns all required individual fields for a completely empty customer object', () => {
@@ -217,9 +221,9 @@ describe('invoice-snapshot-v2.helpers', () => {
       expect(
         matchesBrandingVersion('legacy-v1', INVOICE_BRANDED_TEMPLATE_VERSION),
       ).toBe(false);
-      expect(matchesBrandingVersion(null, INVOICE_BRANDED_TEMPLATE_VERSION)).toBe(
-        false,
-      );
+      expect(
+        matchesBrandingVersion(null, INVOICE_BRANDED_TEMPLATE_VERSION),
+      ).toBe(false);
     });
 
     it('isValidBrandLogoAsset validates asset candidate fields', () => {
@@ -236,16 +240,25 @@ describe('invoice-snapshot-v2.helpers', () => {
 
       expect(isValidBrandLogoAsset(validAsset)).toBe(true);
       expect(isValidBrandLogoAsset(null)).toBe(false);
-      expect(isValidBrandLogoAsset({ ...validAsset, bucket: null })).toBe(false);
-      expect(isValidBrandLogoAsset({ ...validAsset, object_key: '' })).toBe(false);
+      expect(isValidBrandLogoAsset({ ...validAsset, bucket: null })).toBe(
+        false,
+      );
+      expect(isValidBrandLogoAsset({ ...validAsset, object_key: '' })).toBe(
+        false,
+      );
       expect(
         isValidBrandLogoAsset({ ...validAsset, object_generation: null }),
       ).toBe(false);
       expect(isValidBrandLogoAsset({ ...validAsset, sha256: '' })).toBe(false);
       expect(
-        isValidBrandLogoAsset({ ...validAsset, detected_mime_type: 'image/jpeg' }),
+        isValidBrandLogoAsset({
+          ...validAsset,
+          detected_mime_type: 'image/jpeg',
+        }),
       ).toBe(false);
-      expect(isValidBrandLogoAsset({ ...validAsset, pixel_width: 0 })).toBe(false);
+      expect(isValidBrandLogoAsset({ ...validAsset, pixel_width: 0 })).toBe(
+        false,
+      );
       expect(isValidBrandLogoAsset({ ...validAsset, pixel_height: null })).toBe(
         false,
       );
@@ -392,12 +405,16 @@ describe('invoice-snapshot-v2.helpers', () => {
       };
       const now = new Date('2026-09-30T10:00:00Z');
       const lockingTx = {
-        documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(profile) },
+        documentBrandProfile: {
+          findFirst: jest.fn().mockResolvedValue(profile),
+        },
         $queryRaw: jest.fn().mockResolvedValue([{ id: logoAssetId }]),
         documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(asset) },
       };
       const readOnlyTx = {
-        documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(profile) },
+        documentBrandProfile: {
+          findFirst: jest.fn().mockResolvedValue(profile),
+        },
         $queryRaw: jest.fn(),
         documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(asset) },
       };
@@ -441,7 +458,9 @@ describe('invoice-snapshot-v2.helpers', () => {
         },
       };
       const readOnlyTx = {
-        documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(profile) },
+        documentBrandProfile: {
+          findFirst: jest.fn().mockResolvedValue(profile),
+        },
         $queryRaw: jest.fn(),
         documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
       };
@@ -674,7 +693,13 @@ describe('invoice-snapshot-v2.helpers', () => {
     });
 
     it.each([
-      ['a stored period', '2026-08-28', '2026-09-02', '2026-08-28', '2026-09-02'],
+      [
+        'a stored period',
+        '2026-08-28',
+        '2026-09-02',
+        '2026-08-28',
+        '2026-09-02',
+      ],
       ['a stored single date', '2026-08-28', null, '2026-08-28', '2026-08-28'],
     ])(
       'keeps %s from the draft instead of the invoice date (AUT-1609)',
@@ -785,7 +810,9 @@ describe('invoice-snapshot-v2.helpers', () => {
       }
 
       expect(caught).toBeInstanceOf(UnprocessableEntityException);
-      expect((caught as UnprocessableEntityException).getResponse()).toMatchObject({
+      expect(
+        (caught as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
         code: 'INVOICE_PAYMENT_TERMS_MISSING',
       });
     });
@@ -823,11 +850,77 @@ describe('invoice-snapshot-v2.helpers', () => {
       );
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
         code: 'ACCOUNTING_MAPPING_INCOMPLETE',
         lineNumber: '1',
         taxRate: '0.00',
       });
+    });
+  });
+
+  describe('resolveLineAllocation revenue accounts (AUT-2595)', () => {
+    const rule = (key: string, account: string) => ({
+      sourceCategoryKey: key,
+      sourceCategoryLabel: key,
+      taxMode: 'STANDARD',
+      taxRate: '20.00',
+      revenueAccount: account,
+      taxTreatment: 'automatic',
+    });
+    const profile = {
+      default_debtor_account: '2000',
+      mapping_rules: [
+        rule(FIXED_SOURCE_CATEGORY_KEYS.LABOR, '8500'),
+        rule(FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE, '8900'),
+        rule('revenue_group:7', '8510'),
+      ],
+    };
+    const allocate = (
+      item: Record<string, unknown>,
+      workshopLineType: string | null,
+    ) =>
+      resolveLineAllocation({
+        invoice: {
+          tax_mode: InvoiceTaxMode.STANDARD,
+          workshop_order_id: 'wo-1',
+        } as never,
+        item: {
+          catalog_item_id: null,
+          revenue_group_id: null,
+          revenue_group_name: null,
+          tax_rate: new Prisma.Decimal(20),
+          ...item,
+        } as never,
+        profile: profile as never,
+        seller: { country_iso: 'AT' } as never,
+        catalogItem: null,
+        workshopLineType,
+      });
+
+    it('a labor line with a labor default uses the mapping of that group', () => {
+      expect(
+        allocate(
+          { revenue_group_id: 7, revenue_group_name: 'Arbeit 20%' },
+          'LABOR',
+        )?.revenueAccount,
+      ).toBe('8510');
+    });
+
+    it('a labor line without a default keeps the labor account', () => {
+      expect(allocate({}, 'LABOR')?.revenueAccount).toBe('8500');
+    });
+
+    it('a fee line without a default stays a manual line, not labor', () => {
+      expect(allocate({}, 'FEE')?.revenueAccount).toBe('8900');
+    });
+
+    it('a legacy labor line with the old fixed name keeps the labor account', () => {
+      expect(
+        allocate({ revenue_group_name: 'Labor / workshop services' }, 'LABOR')
+          ?.revenueAccount,
+      ).toBe('8500');
     });
   });
 });

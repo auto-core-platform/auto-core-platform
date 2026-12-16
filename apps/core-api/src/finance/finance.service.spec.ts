@@ -30,6 +30,9 @@ function createService(options?: {
     creditNote: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    revenueGroup: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
@@ -109,7 +112,7 @@ describe('FinanceService.getRevenueReport', () => {
         items: [
           {
             id: 'line-1',
-            revenue_group_name: 'Parts',
+            revenue_group_id: 2,
             quantity: new Prisma.Decimal('1'),
             unit_price: new Prisma.Decimal('10.00'),
             line_total: new Prisma.Decimal('10.00'),
@@ -132,6 +135,72 @@ describe('FinanceService.getRevenueReport', () => {
       to: '2026-04-09',
       timezone: 'Europe/Vienna',
     });
+  });
+
+  it('AUT-2595: a full month compares with the previous calendar month', async () => {
+    const { service } = createService();
+    const report = await service.getRevenueReport({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      site_id: SITE_ID,
+      compare_previous: true,
+    });
+    expect(report.previous?.period).toMatchObject({
+      from: '2026-10-01',
+      to: '2026-10-31',
+    });
+  });
+
+  it('AUT-2595: names the groups with their current name and "Ohne Erlösgruppe"', async () => {
+    const { service, prisma } = createService();
+    prisma.revenueGroup.findMany.mockResolvedValue([
+      { id: 2, name: 'Teile 20%' },
+    ]);
+    const line = (id: string, groupId: number | null) => ({
+      id,
+      revenue_group_id: groupId,
+      quantity: new Prisma.Decimal('1'),
+      unit_price: new Prisma.Decimal('10.00'),
+      line_total: new Prisma.Decimal('10.00'),
+      line_discount_type: null,
+      line_discount_value: null,
+      tax_rate: new Prisma.Decimal('20'),
+    });
+    prisma.invoice.findMany.mockResolvedValueOnce([
+      {
+        id: 'inv-1',
+        tax_mode: InvoiceTaxMode.STANDARD,
+        workshop_order_id: 'wo-1',
+        vehicle_sale_id: null,
+        global_discount_type: null,
+        global_discount_value: null,
+        total_net: new Prisma.Decimal('20.00'),
+        total_tax: new Prisma.Decimal('4.00'),
+        total_gross: new Prisma.Decimal('24.00'),
+        items: [line('a', 2), line('b', null)],
+      },
+    ]);
+    const report = await service.getRevenueReport({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      site_id: SITE_ID,
+    });
+    expect(report.by_revenue_group.map((row) => row.name)).toEqual([
+      'Ohne Erlösgruppe',
+      'Teile 20%',
+    ]);
+  });
+
+  it('AUT-2595: tenant scope uses UTC calendar days, not the server zone', async () => {
+    const { service, prisma } = createService();
+    await service.getRevenueReport({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      scope: 'tenant',
+    });
+    const where = prisma.invoice.findMany.mock.calls[0][0].where;
+    expect(where.date.gte.toISOString()).toBe('2026-11-01T00:00:00.000Z');
+    expect(where.date.lt.toISOString()).toBe('2026-12-01T00:00:00.000Z');
   });
 });
 
@@ -325,7 +394,10 @@ describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', ()
   it.each([
     [['AT'], [0, 10, 13, 20]],
     [['DE'], [0, 7, 19]],
-    [['AT', 'DE'], [0, 7, 10, 13, 19, 20]],
+    [
+      ['AT', 'DE'],
+      [0, 7, 10, 13, 19, 20],
+    ],
   ] as const)('lists the allowed rates for %j', async (countries, rates) => {
     const { service } = build([...countries]);
     await expect(service.getAllowedRevenueGroupTaxRates()).resolves.toEqual({
@@ -351,74 +423,5 @@ describe('FinanceService.createRevenueGroup tax rate and account (AUT-2277)', ()
         }),
       }),
     );
-  });
-});
-
-describe('FinanceService.getRevenueAnalytics', () => {
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('scopes invoices to the active authorized site', async () => {
-    const { service, prisma } = createService({
-      authorizedSites: [SITE_ID],
-    });
-    await service.getRevenueAnalytics();
-    const where = (
-      prisma.invoice.findMany.mock.calls[0] as [
-        { where: { tenant_id: string; site_id: string } },
-      ]
-    )[0].where;
-    expect(where.tenant_id).toBe(TENANT_ID);
-    expect(where.site_id).toBe(SITE_ID);
-  });
-
-  it.each([
-    ['not authorized', { authorizedSites: ['other-site'] }, false],
-    ['inactive', {}, true],
-  ])(
-    'returns 404 and loads nothing when the active site is %s',
-    async (_label, options, siteMissing) => {
-      const { service, prisma } = createService(options);
-      if (siteMissing) prisma.site.findFirst.mockResolvedValue(null);
-      await expect(service.getRevenueAnalytics()).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
-      expect(prisma.invoice.findMany).not.toHaveBeenCalled();
-      if (siteMissing) {
-        expect(prisma.site.findFirst).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({
-              is_active: true,
-              tenant_id: TENANT_ID,
-            }) as unknown,
-          }),
-        );
-      }
-    },
-  );
-
-  it('derives the month in the site time zone (Vienna already in December)', async () => {
-    jest.useFakeTimers({ now: new Date('2026-11-30T23:30:00Z') });
-    const { service, prisma } = createService({ timezone: 'Europe/Vienna' });
-    const result = await service.getRevenueAnalytics();
-    expect(result.period).toBe('2026-12');
-    const where = (
-      prisma.invoice.findMany.mock.calls[0] as [
-        { where: { date: { gte: Date; lt: Date } } },
-      ]
-    )[0].where;
-    expect(where.date.gte.toISOString()).toBe('2026-11-30T23:00:00.000Z');
-    expect(where.date.lt.toISOString()).toBe('2026-12-31T23:00:00.000Z');
-  });
-
-  it('keeps the response shape', async () => {
-    jest.useFakeTimers({ now: new Date('2026-06-15T10:00:00Z') });
-    const { service } = createService();
-    await expect(service.getRevenueAnalytics()).resolves.toEqual({
-      data: [],
-      total: 0,
-      period: '2026-06',
-    });
   });
 });

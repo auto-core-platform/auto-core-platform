@@ -708,7 +708,7 @@ export const getRevenueReportBaseSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'When true, include the previous period of the same length ending the day before from',
+      'When true, include the previous calendar month for full months, else the previous period of the same length ending the day before from',
     ),
 });
 
