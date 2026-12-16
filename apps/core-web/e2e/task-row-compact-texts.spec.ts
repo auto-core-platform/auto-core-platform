@@ -34,7 +34,8 @@ for (const viewport of [
       await testInfo.attach(`task-row-collapsed-no-counts-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       const face = row.locator('button[aria-expanded]').first()
-      await face.click()
+      await row.click()
+      await expect(face).toHaveAttribute('aria-expanded', 'true')
       await expect(row.getByText('Aufgabendetails und KVA-Zeilen')).toHaveCount(0)
       await expect(row.getByText('General Inspection', { exact: true })).toHaveCount(1)
       await expect(face).not.toContainText(COUNTS_AND_HOURS)
