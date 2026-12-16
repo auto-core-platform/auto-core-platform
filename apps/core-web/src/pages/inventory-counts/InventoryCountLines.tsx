@@ -85,6 +85,7 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
   return (
     <form
       className="flex gap-2"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault()
         void submit()

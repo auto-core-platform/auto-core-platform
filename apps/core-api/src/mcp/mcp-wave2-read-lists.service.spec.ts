@@ -4,6 +4,7 @@ import { paginateCommunications } from './mcp-wave2-read.mapper.js';
 import { McpWave2ReadFacade } from './mcp-wave2-read.facade.js';
 
 const ORDER_ID = '00000000-0000-4000-8000-0000000000e1';
+const VERSION_ID = '00000000-0000-4000-8000-0000000000f1';
 const SITE_ID = '00000000-0000-4000-8000-000000000002';
 
 function createFacade(overrides: Partial<Record<string, unknown>> = {}) {
@@ -68,14 +69,178 @@ describe('McpWave2ReadFacade wave-2 lists', () => {
     it('returns an empty page from the estimate service', async () => {
       const facade = createFacade({
         estimateSiteVersions: {
-          listPage: jest.fn().mockResolvedValue({
+          listPageWithDeviations: jest.fn().mockResolvedValue({
             rows: [],
             nextCursor: null,
+            deviations: new Map(),
           }),
         },
       });
-      const page = await facade.listEstimates({ status: WorkshopEstimateStatus.SENT });
+      const page = await facade.listEstimates({
+        status: WorkshopEstimateStatus.SENT,
+      });
       expect(page.data).toEqual([]);
+    });
+
+    it('shows the draft total of a DRAFT version, from the REST list source (AUT-2537)', async () => {
+      const row = {
+        id: VERSION_ID,
+        status: WorkshopEstimateStatus.DRAFT,
+        total_net: null,
+        total_gross: null,
+        sent_at: null,
+        decided_at: null,
+        channel: null,
+        estimate: {
+          workshop_order_id: ORDER_ID,
+          workshop_order: { order_number: 'WO-1', customer_id: null },
+        },
+      };
+      const facade = createFacade({
+        estimateSiteVersions: {
+          listPageWithDeviations: jest.fn().mockResolvedValue({
+            rows: [row],
+            nextCursor: null,
+            deviations: new Map([
+              [
+                VERSION_ID,
+                {
+                  current_total_gross: null,
+                  deviation_pct: null,
+                  deviates: false,
+                  draft_preview_total_gross: '123.40',
+                  draft_line_count: 2,
+                },
+              ],
+            ]),
+          }),
+        },
+      });
+      const page = await facade.listEstimates({
+        status: WorkshopEstimateStatus.DRAFT,
+      });
+      expect(page.data[0]).toMatchObject({
+        status: 'DRAFT',
+        total_gross: null,
+        draft_preview_total_gross: '123.40',
+        draft_line_count: 2,
+      });
+    });
+  });
+
+  describe('get_estimate and list_estimate_lines (AUT-2537)', () => {
+    const line = (n: number) => ({
+      source_line_id: `00000000-0000-4000-8000-00000000010${n}`,
+      type: 'LABOR',
+      item_no: `L${n}`,
+      description: `Line ${n}`,
+      quantity: '1.00',
+      unit_price: '10.00',
+      gross_unit_price: null,
+      tax_rate: '20.00',
+      net: '10.00',
+      tax: '2.00',
+      gross: '12.00',
+    });
+    const draftVersion = {
+      id: VERSION_ID,
+      estimate_id: 'e',
+      estimate_number: 'KV-1',
+      workshop_order_id: ORDER_ID,
+      version: 1,
+      status: WorkshopEstimateStatus.DRAFT,
+      sent_at: null,
+      sent_channel: null,
+      valid_from: null,
+      valid_until: null,
+      total_net: null,
+      total_tax: null,
+      total_gross: null,
+      approval: null,
+      snapshot: null,
+      draft_preview: {
+        lines: [line(1), line(2), line(3)],
+        totals: { total_gross: '36.00' },
+      },
+    };
+
+    it('reads a draft with its preview total and without customer data', async () => {
+      const getVersion = jest.fn().mockResolvedValue({
+        ...draftVersion,
+        snapshot: null,
+        customer: { email: 'x@example.test' },
+      });
+      const facade = createFacade({ estimates: { getVersion } });
+      const result = await facade.getEstimate({ versionId: VERSION_ID });
+      expect(getVersion).toHaveBeenCalledWith(VERSION_ID);
+      expect(result).toMatchObject({
+        site_id: SITE_ID,
+        version_id: VERSION_ID,
+        status: 'DRAFT',
+        draft_preview_total_gross: '36.00',
+        line_count: 3,
+      });
+      expect(result).not.toHaveProperty('customer');
+      expect(result).not.toHaveProperty('snapshot');
+    });
+
+    it('pages the lines read only', async () => {
+      const facade = createFacade({
+        estimates: { getVersion: jest.fn().mockResolvedValue(draftVersion) },
+      });
+      const first = await facade.listEstimateLines({
+        versionId: VERSION_ID,
+        pageSize: 2,
+      });
+      expect(first.data.map((l) => l.item_no)).toEqual(['L1', 'L2']);
+      expect(first.meta.next_cursor).not.toBeNull();
+      const second = await facade.listEstimateLines({
+        versionId: VERSION_ID,
+        pageSize: 2,
+        cursor: first.meta.next_cursor ?? undefined,
+      });
+      expect(second.data.map((l) => l.item_no)).toEqual(['L3']);
+      expect(second.meta.next_cursor).toBeNull();
+    });
+
+    it('reads the frozen lines of a sent version and an empty draft as empty page', async () => {
+      const sent = {
+        ...draftVersion,
+        status: WorkshopEstimateStatus.SENT,
+        total_gross: '12.00',
+        snapshot: { lines: [line(1)], totals: { total_gross: '12.00' } },
+        draft_preview: null,
+      };
+      const facade = createFacade({
+        estimates: {
+          getVersion: jest
+            .fn()
+            .mockResolvedValueOnce(sent)
+            .mockResolvedValueOnce({ ...draftVersion, draft_preview: null }),
+        },
+      });
+      expect(
+        (await facade.listEstimateLines({ versionId: VERSION_ID })).data,
+      ).toHaveLength(1);
+      expect(
+        (await facade.listEstimateLines({ versionId: VERSION_ID })).data,
+      ).toEqual([]);
+    });
+
+    it('answers a version of another tenant or site with not found', async () => {
+      const facade = createFacade({
+        estimates: {
+          getVersion: jest
+            .fn()
+            .mockRejectedValue(new NotFoundException('not found')),
+        },
+      });
+      await expect(
+        facade.getEstimate({ versionId: VERSION_ID }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        facade.listEstimateLines({ versionId: VERSION_ID }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
@@ -228,10 +393,18 @@ describe('paginateCommunications overrun cursor', () => {
     const first = paginateCommunications(rows, 1);
     expect(first.data).toHaveLength(1);
     expect(first.meta.next_cursor).toBeTruthy();
-    const second = paginateCommunications(rows, 1, first.meta.next_cursor ?? undefined);
+    const second = paginateCommunications(
+      rows,
+      1,
+      first.meta.next_cursor ?? undefined,
+    );
     expect(second.data[0].event_type).toBe('OVERRUN_DETECTED');
     expect(second.data).not.toEqual(first.data);
-    const third = paginateCommunications(rows, 2, second.meta.next_cursor ?? undefined);
+    const third = paginateCommunications(
+      rows,
+      2,
+      second.meta.next_cursor ?? undefined,
+    );
     expect(third.data.map((row) => row.event_type)).toEqual(['ESTIMATE_EMAIL']);
   });
 });

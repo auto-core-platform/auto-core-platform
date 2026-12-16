@@ -14,7 +14,7 @@ import { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransfer
 import type { StockTransferCreateRequest } from '@/pages/stock-transfers/useStockTransferPendingCreate'
 
 type Props = {
-  item: Pick<InventoryItem, 'id' | 'sku' | 'name'>
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'unit'>
   canRequest: boolean
 }
 
