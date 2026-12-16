@@ -1044,6 +1044,34 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(complete.body.taskStatus).toBe('DONE');
   });
 
+  it('completing the last task of a fresh order queues no customer ready email (AUT-2624)', async () => {
+    const { task, line } = await seedStagedPartLine(1);
+    await request(app.getHttpServer())
+      .post(receivePath(task.id, line.id))
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const complete = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(complete.body.taskStatus).toBe('DONE');
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: task.workshop_order_id, tenant_id: tenantId },
+      select: { status: true },
+    });
+    expect(order.status).toBe('COMPLETED');
+    expect(
+      await prisma.notificationOutbox.count({
+        where: {
+          workshop_order_id: task.workshop_order_id,
+          event_type: 'WORKSHOP_ORDER_READY',
+        },
+      }),
+    ).toBe(0);
+  });
+
   it('POST /tasks/:taskId/parts/:lineItemId/receive rejects non-TECH token with 403 and consumes nothing', async () => {
     const { task, line, reservation } = await seedStagedPartLine(1);
     const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
@@ -1252,40 +1280,6 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(200);
 
     expect(res.body.taskStatus).toBe('DONE');
-  });
-
-  it('POST /tasks/:taskId/complete on the last task queues no customer ready email (AUT-2624)', async () => {
-    const order = await prisma.workshopOrder.findFirstOrThrow({
-      where: { id: orderId, tenant_id: tenantId },
-      select: { customer_id: true },
-    });
-    await prisma.customer.update({
-      where: { id: order.customer_id! },
-      data: { email: 'ready-mech@example.test', contact_email_ok: true },
-    });
-    await prisma.workshopTask.updateMany({
-      where: { workshop_order_id: orderId, id: { not: taskCId } },
-      data: { status: 'DONE' },
-    });
-    await request(app.getHttpServer())
-      .post(`/api/mechanic/tasks/${taskCId}/start`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-
-    const res = await request(app.getHttpServer())
-      .post(`/api/mechanic/tasks/${taskCId}/complete`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-
-    expect(res.body.taskStatus).toBe('DONE');
-    expect(
-      await prisma.notificationOutbox.count({
-        where: {
-          workshop_order_id: orderId,
-          event_type: 'WORKSHOP_ORDER_READY',
-        },
-      }),
-    ).toBe(0);
   });
 
   // ─── Post-completion guards ───────────────────────────────────────────────
