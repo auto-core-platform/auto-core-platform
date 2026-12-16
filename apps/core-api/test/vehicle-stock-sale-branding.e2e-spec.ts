@@ -244,7 +244,6 @@ describe('Vehicle stock trading (e2e)', () => {
               tax_rate: '20.00',
               line_total: '12000.00',
               revenue_group_name: null,
-              revenue_group_id: null,
             },
           ],
         }),
