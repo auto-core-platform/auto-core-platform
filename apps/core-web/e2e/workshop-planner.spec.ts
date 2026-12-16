@@ -1296,7 +1296,8 @@ test.describe('Blueprint: Workshop Planner', () => {
       const octavia = customerRow.getByRole('button', { name: /Octavia/ })
       await expect(golf).toHaveAttribute('aria-pressed', 'false')
       await golf.click()
-      await expect(golf).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('planner-selected-vehicle')).toContainText('Golf')
+      await expect(golf).toHaveCount(0)
       await expect(octavia).toHaveAttribute('aria-pressed', 'false')
       await testInfo.attach(`aut-2075-customer-vehicles-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -2379,7 +2380,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`aut-2694-planner-submit-last-in-tab-order-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test(`AUT-2694: WHEN a vehicle is listed under its customer THEN it is not listed again, once at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-2694: WHEN a vehicle is chosen from the search THEN its plate shows once in the dialog at ${width}px`, async ({ page }, testInfo) => {
       const { dialog } = await openCreateSheet(page, null)
       const golf = { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345AB' }
       const customer = { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', phone: '+43 664 1234567' }
@@ -2395,10 +2396,33 @@ test.describe('Blueprint: Workshop Planner', () => {
         }),
       )
       await dialog.locator('#planner-search').fill('Mustermann')
-      await expect(dialog.getByTestId('planner-search-customer')).toContainText('Max Mustermann')
       await expect(dialog.getByRole('button', { name: /W-12345AB/ })).toHaveCount(1)
-      await expect(dialog.getByRole('button', { name: /W-777X/ })).toHaveCount(1)
+      await expect(dialog.getByText('W-12345AB')).toHaveCount(1)
+      await dialog.getByRole('button', { name: /W-12345AB/ }).click()
+
+      await expect(dialog.getByTestId('planner-selected-vehicle')).toContainText('W-12345AB')
+      await expect(dialog.getByText('W-12345AB')).toHaveCount(1)
+      await expect(dialog.getByText('W-777X')).toHaveCount(1)
       await testInfo.attach(`aut-2694-planner-vehicle-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test(`AUT-2694: WHEN a lone customer vehicle is auto-selected THEN its plate shows once and no empty list remains at ${width}px`, async ({ page }, testInfo) => {
+      const { dialog } = await openCreateSheet(page, null)
+      const customer = { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', phone: '+43 664 1234567' }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({
+          json: {
+            data: { customers: [{ ...customer, vehicles: [{ id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345AB' }] }], vehicles: [] },
+            meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+          },
+        }),
+      )
+      await dialog.locator('#planner-search').fill('Mustermann')
+      await expect(dialog.getByTestId('planner-selected-vehicle')).toContainText('W-12345AB')
+      await expect(dialog.getByText('W-12345AB')).toHaveCount(1)
+      await expect(dialog.getByTestId('planner-search-customer')).toHaveCount(0)
+      await expect(dialog.getByTestId('planner-search-empty')).toHaveCount(0)
+      await testInfo.attach(`aut-2694-planner-auto-selected-vehicle-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test(`AUT-2514: WHEN the server rejects a far-future window THEN a German error shows at the time fields and the input stays at ${width}px`, async ({ page }, testInfo) => {

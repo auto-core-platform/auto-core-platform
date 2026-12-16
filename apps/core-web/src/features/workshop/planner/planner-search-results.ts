@@ -16,19 +16,20 @@ export type PlannerSearchResults = {
 export function buildPlannerSearchResults(
   response: WorkshopSearchResponse | undefined,
 ): PlannerSearchResults {
-  const seen = new Set<string>()
-  const unseen = (vehicle: { id: string }) => !seen.has(vehicle.id) && Boolean(seen.add(vehicle.id))
   const customers = (response?.data?.customers ?? []).map((customer) => {
     const { vehicles, ...rest } = customer
     const owner = rest as unknown as Customer
     return {
       customer: owner,
-      vehicles: (vehicles ?? [])
-        .filter(unseen)
-        .map((vehicle) => ({ ...vehicle, customer: owner }) as PlannerSearchVehicle),
+      vehicles: (vehicles ?? []).map(
+        (vehicle) => ({ ...vehicle, customer: owner }) as PlannerSearchVehicle,
+      ),
     }
   })
-  const vehicles = (response?.data?.vehicles ?? []).filter(unseen) as unknown as PlannerSearchVehicle[]
+  const listed = new Set(customers.flatMap((group) => group.vehicles.map((v) => v.id)))
+  const vehicles = (response?.data?.vehicles ?? []).filter(
+    (vehicle) => !listed.has(vehicle.id),
+  ) as unknown as PlannerSearchVehicle[]
   return { customers, vehicles }
 }
 
@@ -43,4 +44,28 @@ export function pickAutoSelectVehicle(
 
 export function isPlannerSearchEmpty(results: PlannerSearchResults): boolean {
   return results.customers.length === 0 && results.vehicles.length === 0
+}
+
+/** The results without the chosen vehicle (it is shown in the selected-vehicle card); a customer left without hits drops out. */
+function withoutSelectedVehicle(
+  results: PlannerSearchResults,
+  selectedId: string | undefined,
+): PlannerSearchResults {
+  if (!selectedId) return results
+  return {
+    customers: results.customers
+      .map((group) => ({ ...group, vehicles: group.vehicles.filter((vehicle) => vehicle.id !== selectedId) }))
+      .filter((group, index) => group.vehicles.length > 0 || results.customers[index].vehicles.every((v) => v.id !== selectedId)),
+    vehicles: results.vehicles.filter((vehicle) => vehicle.id !== selectedId),
+  }
+}
+
+/** The list to render: without the chosen vehicle, or `null` when the chosen vehicle was the only hit. */
+export function plannerListedResults(
+  results: PlannerSearchResults,
+  selected: PlannerSearchVehicle | null,
+): PlannerSearchResults | null {
+  if (!selected) return results
+  const rest = withoutSelectedVehicle(results, selected.id)
+  return isPlannerSearchEmpty(rest) ? null : rest
 }

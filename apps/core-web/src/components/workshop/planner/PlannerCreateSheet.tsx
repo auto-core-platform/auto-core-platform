@@ -15,7 +15,7 @@ import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmit
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { PlannerQuickRegisterSlot } from '@/components/workshop/planner/PlannerQuickRegisterSlot'
-import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { plannerListedResults, type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import {
   isTimeLockedOrder,
@@ -150,6 +150,8 @@ export function PlannerCreateSheet({
   )
 
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
+  // The chosen vehicle is shown in its card; listing it again would show it twice.
+  const listedResults = plannerListedResults(searchResults, selectedVehicle)
 
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
     bookings,
@@ -213,7 +215,7 @@ export function PlannerCreateSheet({
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
-        <SheetHeader className="space-y-0 sm:pr-52">
+        <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-52">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
             <SheetDescription>{labels.description}</SheetDescription>
@@ -235,7 +237,7 @@ export function PlannerCreateSheet({
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
             {showResults && (
               <PlannerSearchResultList
-                results={searchResults}
+                results={listedResults}
                 selectedId={selectedVehicle?.id}
                 onSelect={setSelectedVehicle}
               />
