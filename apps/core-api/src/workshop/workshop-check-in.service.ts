@@ -6,6 +6,7 @@ import {
 import { Prisma, WorkshopCheckIn, WorkshopCheckInStatus } from '@prisma/client';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type {
@@ -59,6 +60,9 @@ import {
   writeFrozenCheckIn,
 } from './workshop-check-in-complete-write.js';
 
+/** Draft saves are autosaved often: at most one realtime event per order in this window. */
+const DRAFT_EMIT_THROTTLE_MS = 1000;
+
 export type WorkshopCheckInCreateResult = {
   body: WorkshopCheckInResponseDto;
   created: boolean;
@@ -71,7 +75,43 @@ export class WorkshopCheckInService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly mediaStorage: MechanicMediaStorage,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
+
+  private readonly lastDraftEmitAt = new Map<string, number>();
+
+  /** AUT-2718: type, id and site only; never any check-in content. Call after commit. */
+  private emitOrderUpdated(
+    tenantId: string,
+    siteId: string,
+    orderId: string,
+  ): void {
+    this.realtime.emitEntityUpdated(tenantId, {
+      type: 'WORKSHOP_ORDER',
+      action: 'UPDATED',
+      entityId: orderId,
+      siteId,
+    });
+  }
+
+  private emitDraftUpdated(
+    tenantId: string,
+    siteId: string,
+    orderId: string,
+  ): void {
+    const now = Date.now();
+    for (const [key, at] of this.lastDraftEmitAt) {
+      if (now - at >= DRAFT_EMIT_THROTTLE_MS) {
+        this.lastDraftEmitAt.delete(key);
+      }
+    }
+    const key = `${tenantId}:${orderId}`;
+    if (this.lastDraftEmitAt.has(key)) {
+      return;
+    }
+    this.lastDraftEmitAt.set(key, now);
+    this.emitOrderUpdated(tenantId, siteId, orderId);
+  }
 
   async create(
     orderId: string,
@@ -158,7 +198,9 @@ export class WorkshopCheckInService {
         });
       });
 
-      return { body: await this.toResponse(created), created: true };
+      const body = await this.toResponse(created);
+      this.emitOrderUpdated(tenantId, siteId, orderId);
+      return { body, created: true };
     } catch (error) {
       if (!isCheckInUniqueViolation(error)) {
         throw error;
@@ -263,7 +305,7 @@ export class WorkshopCheckInService {
 
     const nextRevision = dto.expected_revision + 1;
 
-    return this.prisma.$transaction(async (tx) => {
+    const response = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.workshopCheckIn.updateMany({
         where: draftWhere,
         data,
@@ -301,6 +343,8 @@ export class WorkshopCheckInService {
 
       return this.toResponse(updated);
     });
+    this.emitDraftUpdated(tenantId, siteId, orderId);
+    return response;
   }
 
   async complete(
@@ -373,7 +417,8 @@ export class WorkshopCheckInService {
       throw signatureRequiredException();
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    let completedNow = false;
+    const response = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
       const order = await tx.workshopOrder.findFirst({
@@ -473,8 +518,13 @@ export class WorkshopCheckInService {
         data: { fuel_level },
       });
 
+      completedNow = true;
       return this.toResponse(result.completed);
     });
+    if (completedNow) {
+      this.emitOrderUpdated(tenantId, siteId, orderId);
+    }
+    return response;
   }
 
   private async toResponse(
