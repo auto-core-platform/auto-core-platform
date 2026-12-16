@@ -43,7 +43,7 @@ for (const width of [375, 1280]) {
     const hint = page.getByTestId('kpi-target-missing')
     await expect(hint).toContainText('Kein Ziel hinterlegt.')
     const link = hint.getByRole('link', { name: 'Ziel festlegen' })
-    await expect(link).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id')
+    await expect(link).toHaveAttribute('href', '/settings/labor?siteId=e2e-site-id#kpi-targets')
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await expect(page.getByTestId('kpi-target-utilisation')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
@@ -64,18 +64,23 @@ const noTargets = { siteId: 'e2e-site-id', utilisationTargetPercent: null, produ
 /** Opens Settings > Arbeit as an admin with two sites; all APIs of the tab are mocked, so any API error is a real regression. */
 async function openLaborSettings(page: Page, url = '/settings/labor') {
   await page.setViewportSize({ width: 375, height: 900 })
+  await mockLaborSettingsApi(page)
+  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate(url)
+}
+
+async function mockLaborSettingsApi(page: Page) {
   await mockCommonSettingsApi(page)
   await json(page, '/api/me/sites', [
     { id: 'e2e-site-id', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' },
     { id: 'site-2', code: 'GRZ', name: 'Graz', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' },
   ])
   await json(page, '/api/saved-views', [])
+  await json(page, '/api/stock-transfers/open-steps', { count: 0 })
   await json(page, '/api/inventory/locations/tree', [])
   await json(page, '/api/labor/packages', { items: [], nextCursor: null })
   await json(page, '/api/labor/price-groups', { data: [] })
   await json(page, '/api/labor/categories', { data: [], meta: { total: 0, topLevelCount: 0, childCount: 0 } })
   await json(page, '/api/labor/operations', { data: [], meta: { total: 0, page: 1, limit: 25, totalPages: 1 } })
-  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate(url)
 }
 
 test('WHEN an admin saves targets in the settings THEN they are sent for the named site and a toast confirms', async ({ page }, testInfo) => {
@@ -127,3 +132,51 @@ test('WHEN a target is out of range THEN the field shows the error and nothing i
   expect(errors, 'no console, page or API errors').toEqual([])
   await testInfo.attach('kpi-targets-invalid-settings-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+async function expectTargetsCardInView(page: Page) {
+  const card = page.getByTestId('kpi-targets-card')
+  await expect(card).toBeVisible()
+  await expect.poll(async () => {
+    const box = await card.boundingBox()
+    const height = page.viewportSize()?.height ?? 0
+    return box !== null && box.y >= 0 && box.y < height
+  }).toBe(true)
+  const focusInOtherForm = await page.evaluate(() => {
+    const active = document.activeElement
+    return active !== null && active !== document.body && active.closest('form') !== null
+  })
+  expect(focusInOtherForm, 'scrolling to the hash must not move focus into a form').toBe(false)
+  return card
+}
+
+for (const width of [375, 1280]) {
+  test(`WHEN Ziel festlegen is clicked THEN the targets form is in view and the site stays chosen at ${width}px`, async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width, height: 900 })
+    await openMockedKpiReport(page, report)
+    await mockLaborSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: noTargets }))
+    await page.reload() // the settings mocks list the active site; the report page cached the single mock site
+
+    await page.getByTestId('kpi-target-missing').getByRole('link', { name: 'Ziel festlegen' }).click()
+    await expect(page).toHaveURL(/\/settings\/labor\?siteId=e2e-site-id#kpi-targets$/)
+    const card = await expectTargetsCardInView(page)
+    await expect(card.getByTestId('kpi-targets-site')).toHaveText('Gilt nur für den Standort: Wien')
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await testInfo.attach(`kpi-targets-anchor-click-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test(`WHEN /settings/labor#kpi-targets is opened directly THEN the targets form is in view and focus stays put at ${width}px`, async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: noTargets }))
+    await openLaborSettings(page, '/settings/labor?siteId=site-2#kpi-targets')
+    await page.setViewportSize({ width, height: 900 })
+
+    const card = await expectTargetsCardInView(page)
+    await expect(card.getByTestId('kpi-targets-site')).toHaveText('Gilt nur für den Standort: Graz')
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await testInfo.attach(`kpi-targets-anchor-direct-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
