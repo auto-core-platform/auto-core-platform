@@ -203,6 +203,7 @@ export type PermissionId =
   | 'purchase.invoice.pay'
   | 'purchase.invoice.post'
   | 'purchase.invoice.read'
+  | 'purchase.invoice.skonto_override'
   | 'purchase.invoice.update'
   | 'purchase.order.create'
   | 'purchase.order.delete'

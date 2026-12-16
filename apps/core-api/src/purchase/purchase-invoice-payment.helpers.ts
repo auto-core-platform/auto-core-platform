@@ -14,6 +14,8 @@ export const PURCHASE_PAYMENT_ERROR_CODES = {
   ALREADY_CANCELLED: 'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   DATE_INVALID: 'PURCHASE_PAYMENT_DATE_INVALID',
   CANCEL_REASON_REQUIRED: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
+  SKONTO_NOT_ALLOWED: 'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
+  SKONTO_NOTE_REQUIRED: 'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
 } as const;
 
 type PaymentAmounts = {
@@ -102,9 +104,49 @@ function reject(code: string, message: string): never {
   throw new BadRequestException({ code, message });
 }
 
-/** Defaults (open amount, today) and validation of a payment request against the open amount. */
+type InvoicePaymentTerms = {
+  invoice_date: Date;
+  skonto_percent?: Prisma.Decimal.Value | null;
+  skonto_deadline?: Date | null;
+};
+
+/** Largest Skonto the terms of the bill allow: total x percent, rounded to cents, plus 0.01 rounding slack. */
+export function maxSkonto(
+  total: Prisma.Decimal.Value,
+  percent: Prisma.Decimal.Value | null | undefined,
+): Decimal {
+  if (percent == null) return new Decimal(0);
+  return new Decimal(total)
+    .times(percent)
+    .div(100)
+    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+    .plus('0.01');
+}
+
+/** True when the Skonto of this payment goes beyond rate or deadline of the bill (earlier Skonto counts). */
+export function skontoViolatesTerms(
+  invoice: InvoicePaymentTerms & { total_amount: Prisma.Decimal.Value },
+  earlierDiscount: Decimal,
+  discount: Decimal,
+  paidAt: Date,
+): boolean {
+  if (discount.lte(0)) return false;
+  if (invoice.skonto_percent == null) return true;
+  const afterDeadline =
+    invoice.skonto_deadline != null &&
+    paidAt.getTime() > invoice.skonto_deadline.getTime();
+  return (
+    afterDeadline ||
+    earlierDiscount
+      .plus(discount)
+      .gt(maxSkonto(invoice.total_amount, invoice.skonto_percent))
+  );
+}
+
+/** Defaults (open amount, today) and validation of a payment request against the bill and its open amount. */
 export function resolvePaymentInput(
   dto: RecordPurchaseInvoicePaymentDto,
+  invoice: InvoicePaymentTerms,
   open: Decimal,
   now: Date,
 ): { amount: Decimal; discount: Decimal; paidAt: Date } {
@@ -114,6 +156,13 @@ export function resolvePaymentInput(
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
       'The payment amount must be positive.',
+    );
+  }
+  // Skonto never closes a bill without money flowing.
+  if (amount.lte(0)) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
+      'A payment with Skonto needs an amount greater than 0.',
     );
   }
   if (amount.plus(discount).gt(open)) {
@@ -140,6 +189,13 @@ export function resolvePaymentInput(
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
       'The payment date must not be in the future.',
+    );
+  }
+  const invoiceDay = toPaymentDate(invoice.invoice_date.toISOString(), now);
+  if (paidAt.getTime() < invoiceDay.getTime()) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
+      'The payment date must not be before the invoice date.',
     );
   }
   return { amount, discount, paidAt };

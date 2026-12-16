@@ -718,6 +718,8 @@
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "The payment exceeds the open amount of the bill.",
     "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": "Payments can only be recorded on posted, unpaid bills.",
     "PURCHASE_PAYMENT_NOT_FOUND": "The payment was not found.",
+    "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": "Purchase payment skonto note required.",
+    "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": "Purchase payment skonto not allowed.",
     "PURCHASE_PROFILE_UNSUPPORTED": "The export profile does not support purchase bills.",
     "PURCHASE_RECEIPT_ACCEPT_RESERVED": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "At most {{remaining}} of {{sku}} still open.",

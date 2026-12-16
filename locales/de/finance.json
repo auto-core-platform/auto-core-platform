@@ -709,6 +709,10 @@
         "dateRequired": "Bitte ein Datum wählen.",
         "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
         "exceedsOpen": "Maximal {{open}} möglich.",
+        "dateBeforeInvoice": "Datum nicht vor dem Rechnungsdatum.",
+        "amountForSkonto": "Skonto braucht einen Betrag über 0.",
+        "skontoNotAllowed": "Skonto über Satz oder nach Frist nicht erlaubt.",
+        "noteRequired": "Abweichendes Skonto braucht eine Notiz.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },

@@ -3018,6 +3018,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PROFILE_UNSUPPORTED": {
       "public": false,
       "params": []

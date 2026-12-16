@@ -40,4 +40,62 @@ describe('purchase payment form (AUT-1526)', () => {
             error: 'dateRequired',
         })
     })
+
+    describe('bill terms (AUT-2573)', () => {
+        const terms = {
+            invoiceDate: '2026-12-01',
+            total: 100,
+            skontoPercent: 2,
+            skontoDeadline: '2026-12-24',
+            canOverrideSkonto: false,
+        }
+        const values = { paidAt: '2026-12-10', amount: '98', discount: '2', note: '' }
+
+        it('WHEN Skonto equals the allowed maximum THEN it is sent', () => {
+            expect(buildPaymentPayload(values, 100, terms)).toEqual({
+                payload: { paidAt: '2026-12-10', amount: 98, discountAmount: 2 },
+            })
+        })
+
+        it('WHEN Skonto is 0.02 above the maximum THEN skontoNotAllowed, 0.01 slack passes', () => {
+            expect(buildPaymentPayload({ ...values, amount: '50', discount: '2,02' }, 100, terms)).toEqual({
+                error: 'skontoNotAllowed',
+            })
+            expect('payload' in buildPaymentPayload({ ...values, amount: '50', discount: '2,01' }, 100, terms)).toBe(true)
+        })
+
+        it('WHEN Skonto is paid after the deadline THEN skontoNotAllowed', () => {
+            expect(buildPaymentPayload({ ...values, paidAt: '2026-12-25' }, 100, terms)).toEqual({
+                error: 'skontoNotAllowed',
+            })
+        })
+
+        it('WHEN the bill has no Skonto terms THEN any Skonto is skontoNotAllowed', () => {
+            expect(buildPaymentPayload(values, 100, { ...terms, skontoPercent: null, skontoDeadline: null })).toEqual({
+                error: 'skontoNotAllowed',
+            })
+        })
+
+        it('WHEN a holder of the override deviates THEN a note is required, with note it is sent', () => {
+            const override = { ...terms, canOverrideSkonto: true }
+            const deviating = { ...values, amount: '50', discount: '50' }
+            expect(buildPaymentPayload(deviating, 100, override)).toEqual({ error: 'noteRequired' })
+            expect(buildPaymentPayload({ ...deviating, note: 'Kulanz' }, 100, override)).toEqual({
+                payload: { paidAt: '2026-12-10', amount: 50, discountAmount: 50, note: 'Kulanz' },
+            })
+        })
+
+        it('WHEN amount 0 comes with Skonto THEN amountForSkonto', () => {
+            expect(buildPaymentPayload({ ...values, amount: '0', discount: '100' }, 100, terms)).toEqual({
+                error: 'amountForSkonto',
+            })
+        })
+
+        it('WHEN the date is before the invoice date THEN dateBeforeInvoice, the same day passes', () => {
+            expect(buildPaymentPayload({ ...values, paidAt: '2026-11-30' }, 100, terms)).toEqual({
+                error: 'dateBeforeInvoice',
+            })
+            expect('payload' in buildPaymentPayload({ ...values, paidAt: '2026-12-01' }, 100, terms)).toBe(true)
+        })
+    })
 })
