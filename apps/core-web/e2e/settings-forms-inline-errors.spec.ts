@@ -160,6 +160,11 @@ for (const width of [1280, 375]) {
       await expect(page.locator('label[for="seller-iban"]')).toHaveText(fields.iban)
       await expect(page.getByText('(optional)')).toHaveCount(0)
       expect(await nativeMessages(page.locator('main'))).toEqual([])
+      await page.locator('label[for="seller-iban"]').scrollIntoViewIfNeeded()
+      await expect(page.locator('label[for="seller-iban"]')).toBeInViewport()
+      await attach(page, testInfo, 'legal-entity-bank-fields-no-optional', width)
+      await page.locator('label[for="seller-payment-days"]').scrollIntoViewIfNeeded()
+      await expect(page.locator('label[for="seller-payment-days"]')).toBeInViewport()
       await attach(page, testInfo, 'legal-entity-required-markers', width)
 
       await page.getByRole('button', { name: DE_SETTINGS.legalEntities.create.submit }).click()
@@ -195,7 +200,40 @@ for (const width of [1280, 375]) {
       await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.shelf }).click()
       await expect(page.getByTestId('disabled-reason')).toHaveText(ERRORS.missing.replace('{{fields}}', form.parent))
       await expect(page.getByRole('button', { name: form.submit })).toBeDisabled()
+      await page.getByTestId('disabled-reason').scrollIntoViewIfNeeded()
+      await page.evaluate(() => window.scrollBy(0, 120))
+      await expect(page.getByTestId('disabled-reason')).toBeInViewport()
       await attach(page, testInfo, 'location-parent-missing-reason', width)
+    })
+
+    test('WHEN the Standort dialog is submitted empty THEN code and name show the inline error, no bubble, nothing is posted', async ({ page }, testInfo) => {
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ADMIN'))
+      let posts = 0
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+        route.fulfill(json([createMockLegalEntity()])),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => {
+        if (route.request().method() === 'POST') {
+          posts += 1
+          return route.fulfill(json({}, 201))
+        }
+        return route.fulfill(json([]))
+      })
+      await new AutoCorePage(page, '').navigate('/settings/sites')
+      await page.getByRole('button', { name: DE_SETTINGS.sites.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: DE_SETTINGS.sites.dialog.createTitle })
+
+      await dialog.getByRole('button', { name: DE_SETTINGS.sites.dialog.create }).click()
+
+      await expect(dialog.locator('#site-code-error')).toHaveText(ERRORS.required)
+      await expect(dialog.locator('#site-name-error')).toHaveText(ERRORS.required)
+      expect(await nativeMessages(dialog)).toEqual([])
+      expect(posts).toBe(0)
+      await attach(page, testInfo, 'site-dialog-empty-submit', width)
+
+      await dialog.getByLabel(DE_SETTINGS.sites.dialog.name).fill('Graz')
+      await expect(dialog.locator('#site-name-error')).toHaveCount(0)
     })
 
     test('WHEN the brand create button is double-clicked THEN exactly one request is sent', async ({ page }, testInfo) => {
