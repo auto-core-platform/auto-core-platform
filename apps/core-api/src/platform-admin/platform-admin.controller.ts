@@ -69,7 +69,7 @@ export class PlatformAdminController {
   @Patch(':id')
   @ApiOkResponse({ type: PlatformTenantResponseDto })
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePlatformTenantDto,
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
