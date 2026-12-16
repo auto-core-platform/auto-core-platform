@@ -23,11 +23,17 @@ describe('work order loaner booking action (AUT-2015)', () => {
   // Anti-criterion: no second loaner on an order that already has one, none for invoiced, cancelled or customer-less orders.
   it.each([
     ['an open loaner', { ...open, hasOpenLoaner: true }],
+    ['a completed order', { ...open, status: 'COMPLETED' as const }],
     ['an invoiced order', { ...open, status: 'INVOICED' as const }],
     ['a cancelled order', { ...open, status: 'CANCELLED' as const }],
     ['no customer', { ...open, customerId: null }],
   ])('is not offered for %s', (_name, record) => {
     expect(action.isEnabled(record)).toBe(false)
+  })
+
+  // WHEN the order is SCHEDULED, INTAKE or IN_PROGRESS with a customer THEN booking stays enabled.
+  it.each(['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const)('is enabled for a %s order', (status) => {
+    expect(action.isEnabled({ ...open, status })).toBe(true)
   })
 
   // Role matrix: booking follows the loaner booking create permission.
