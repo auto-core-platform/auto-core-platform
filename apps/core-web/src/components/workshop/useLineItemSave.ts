@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useRefusedLineDrafts } from './refused-line-drafts'
 import { LINE_SUM_TOO_LARGE, type LineItemSaveFailure } from './task-line-item-limits'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
-type SaveLines = (items: TaskLineItem[]) => void | Promise<LineItemSaveFailure | undefined>
+export type SaveLines = (items: TaskLineItem[]) => void | Promise<LineItemSaveFailure | undefined>
 
-/** Saves the lines and remembers whether the server refused the order total (422), so the editor can say so (AUT-2495). */
-export function useLineItemSave(saveLines: SaveLines) {
-  const [sumTooLarge, setSumTooLarge] = useState(false)
+/** Saves the lines; when the server refuses the order total (422) the typed lines are kept as the task's refused draft (AUT-2495). */
+export function useLineItemSave(taskId: string, saveLines: SaveLines) {
+  const { drafts, setDraft } = useRefusedLineDrafts()
   async function save(items: TaskLineItem[]) {
-    setSumTooLarge((await saveLines(items)) === LINE_SUM_TOO_LARGE)
+    const failure = await saveLines(items)
+    setDraft(taskId, failure === LINE_SUM_TOO_LARGE ? items : null)
   }
-  return { save, sumTooLarge }
+  return { save, refusedDraft: drafts[taskId] }
 }

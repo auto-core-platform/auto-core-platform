@@ -21,7 +21,7 @@ for (const width of [375, 1280]) {
   test.describe(`Line item caps at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test(`WHEN the order total would pass the cap THEN the table explains it and the saved price shows again (de ${width})`, async ({ page }, testInfo) => {
+    test(`WHEN the order total would pass the cap THEN the table explains it and the typed price stays (de ${width})`, async ({ page }, testInfo) => {
       const workshop = new WorkshopPOM(page);
       const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
@@ -51,8 +51,9 @@ for (const width of [375, 1280]) {
 
       const alert = page.getByRole('alert').filter({ hasText: 'Summe zu hoch (max. 9.999.999,99)' });
       await expect(alert).toBeVisible();
-      // The totals go back to the saved lines, so the field shows the saved price again.
-      await expect(price).toHaveValue('74');
+      // The field keeps what was typed; totals and checkout stay on the saved lines (2 x 74).
+      await expect(price).toHaveValue('9999999,99');
+      await expect(page.getByText('€ 148,00').first()).toBeVisible();
       await expect(page.getByText(deWorkshop.taskLineItems.toast.updateFailed)).toHaveCount(0);
       await alert.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await testInfo.attach(`aut-2495-sum-too-high-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });

@@ -1,4 +1,5 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
+import { RefusedLineDraftsProvider } from "@/components/workshop/refused-line-drafts";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
 import { useState } from "react";
@@ -173,6 +174,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             }}
           >
             <WorkshopOrderSaveFailures order={order} actions={orderActions} />
+            <RefusedLineDraftsProvider>
             <TaskList
               order={order}
               tasks={checkout.tasks}
@@ -214,6 +216,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               actionBinding={actionBinding}
               newTaskInputRef={newTaskInputRef}
             />
+            </RefusedLineDraftsProvider>
           </motion.div>
         </div>
 

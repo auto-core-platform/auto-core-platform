@@ -26,9 +26,8 @@ export function sumLineAmounts(lines: LineAmounts[]): Prisma.Decimal {
 }
 
 /**
- * Rejects a save whose order-wide line sum is above the document cap, so an overflow is caught when the line is
- * entered. The sum is taken before tax and only covers the line editor; the document totals (with tax) are checked
- * by `assertDocumentTotalsWithinCap` in the preview and at send, which also covers every other way lines get created.
+ * Rejects a line sum above the document cap, so an overflow is caught when the line is entered (line editor, catalog,
+ * package and MCP). The sum is taken before tax; `assertDocumentTotalsWithinCap` checks net and gross at preview and send.
  */
 export function assertLineSumWithinCap(lines: LineAmounts[]): void {
   if (sumLineAmounts(lines).greaterThan(MAX_ESTIMATE_TOTAL)) {

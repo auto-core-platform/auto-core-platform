@@ -1,19 +1,19 @@
 import { LineSumTooLargeNote } from './LineSumTooLargeNote'
-import type { LineItemSaveFailure } from './task-line-item-limits'
 import { TaskLineItemEditor, type TaskLineItemEditorProps } from './TaskLineItemEditor'
-import { useLineItemSave } from './useLineItemSave'
+import { useLineItemSave, type SaveLines } from './useLineItemSave'
 
-type Props = Omit<TaskLineItemEditorProps, 'onLineItemsChange'> & {
-  onLineItemsChange: TaskLineItemEditorProps['onLineItemsChange'] | ((items: Parameters<TaskLineItemEditorProps['onLineItemsChange']>[0]) => Promise<LineItemSaveFailure | undefined>)
-}
+/**
+ * Line editor plus the "order total too large" note (AUT-2495). While a refusal stands, the editor shows the refused
+ * lines so the typed value stays in its field; the saved lines still feed totals and checkout.
+ */
+type Props = Omit<TaskLineItemEditorProps, 'onLineItemsChange'> & { onLineItemsChange: SaveLines }
 
-/** Line editor plus the "order total too large" note when the server refuses the save (AUT-2495). */
-export function TaskLineItemEditorWithLimits({ onLineItemsChange, ...rest }: Props) {
-  const { save, sumTooLarge } = useLineItemSave(onLineItemsChange)
+export function TaskLineItemEditorWithLimits({ onLineItemsChange, lineItems, ...rest }: Props) {
+  const { save, refusedDraft } = useLineItemSave(rest.taskId, onLineItemsChange)
   return (
     <>
-      <TaskLineItemEditor {...rest} onLineItemsChange={save} />
-      <LineSumTooLargeNote show={sumTooLarge} />
+      <TaskLineItemEditor {...rest} lineItems={refusedDraft ?? lineItems} onLineItemsChange={save} />
+      <LineSumTooLargeNote show={refusedDraft !== undefined} />
     </>
   )
 }

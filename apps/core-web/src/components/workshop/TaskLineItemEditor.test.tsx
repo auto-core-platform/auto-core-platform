@@ -8,6 +8,8 @@ import { deWorkshop } from '@/test/de-workshop'
 
 const tle = deWorkshop.taskLineEditor
 import { TaskLineItemEditorWithLimits as TaskLineItemEditor } from './TaskLineItemEditorWithLimits'
+import type { SaveLines } from './useLineItemSave'
+import { RefusedLineDraftsProvider } from './refused-line-drafts'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
@@ -296,8 +298,8 @@ describe('TaskLineItemEditor labor metadata', () => {
   })
 
   describe('values above the column cap (AUT-2495)', () => {
-    function renderEditor(onLineItemsChange = vi.fn()) {
-      render(
+    function editorElement(onLineItemsChange: SaveLines) {
+      return (
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -306,8 +308,12 @@ describe('TaskLineItemEditor labor metadata', () => {
           ]}
           readOnly={false}
           onLineItemsChange={onLineItemsChange}
-        />,
+        />
       )
+    }
+
+    function renderEditor(onLineItemsChange = vi.fn()) {
+      render(<RefusedLineDraftsProvider>{editorElement(onLineItemsChange)}</RefusedLineDraftsProvider>)
       return onLineItemsChange
     }
 
@@ -336,16 +342,22 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onChange).not.toHaveBeenCalled()
     })
 
-    it('explains a refused order total at the table and keeps the typed price', async () => {
+    it('explains a refused order total, keeps the typed price and survives collapsing the task', async () => {
       await changeUiLanguage('de')
       const onChange = vi.fn().mockResolvedValue('ESTIMATE_TOTAL_TOO_LARGE')
-      renderEditor(onChange)
+      const view = render(<RefusedLineDraftsProvider>{editorElement(onChange)}</RefusedLineDraftsProvider>)
       const input = screen.getByLabelText('Einzelpreis für Position Pad')
       fireEvent.change(input, { target: { value: '9999999.99' } })
       fireEvent.blur(input)
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Summe zu hoch (max. 9.999.999,99)')
-      expect(input).toHaveValue('9999999.99')
+      expect(screen.getByLabelText('Einzelpreis für Position Pad')).toHaveValue('9999999,99')
+
+      // Collapse and re-open the task: only the editor unmounts, the provider (the order view) stays.
+      view.rerender(<RefusedLineDraftsProvider>{null}</RefusedLineDraftsProvider>)
+      view.rerender(<RefusedLineDraftsProvider>{editorElement(onChange)}</RefusedLineDraftsProvider>)
+      expect(screen.getByRole('alert')).toHaveTextContent('Summe zu hoch')
+      expect(screen.getByLabelText('Einzelpreis für Position Pad')).toHaveValue('9999999,99')
     })
 
     it('saves the exact maximum and clears the error', async () => {

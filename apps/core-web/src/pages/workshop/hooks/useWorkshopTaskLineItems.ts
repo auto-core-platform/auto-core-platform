@@ -189,7 +189,7 @@ export function useWorkshopTaskLineItems({
 
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return undefined
 
-        // Totals and checkout always show the saved lines; the editor keeps the typed text and explains the refusal.
+        // Totals and checkout always show the saved lines; the editor keeps the refused lines as its draft (refused-line-drafts).
         setTaskLineItemOverrides((previous) => ({
           ...previous,
           [taskId]: previousItems,
