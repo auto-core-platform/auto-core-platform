@@ -200,17 +200,21 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     const versionId = await sentVersion(orderId);
     const emit = jest.spyOn(app.get(DashboardRealtimeService), 'emitEntityUpdated');
 
-    const res = await decide(versionId, validDecision).expect(201);
+    let res: Awaited<ReturnType<typeof decide>>;
+    try {
+      res = await decide(versionId, validDecision).expect(201);
 
-    // AUT-2530: the committed decision reaches the site room as one ESTIMATE event for this version.
-    expect(
-      emit.mock.calls
-        .map(([, input]) => input)
-        .filter((input) => input.type === 'ESTIMATE' && input.entityId === versionId),
-    ).toEqual([
-      expect.objectContaining({ action: 'UPDATED', status: 'APPROVED', siteId: expect.any(String) }),
-    ]);
-    emit.mockRestore();
+      // AUT-2530: the committed decision reaches the site room as one ESTIMATE event for this version.
+      expect(
+        emit.mock.calls
+          .map(([, input]) => input)
+          .filter((input) => input.type === 'ESTIMATE' && input.entityId === versionId),
+      ).toEqual([
+        expect.objectContaining({ action: 'UPDATED', status: 'APPROVED', siteId: expect.any(String) }),
+      ]);
+    } finally {
+      emit.mockRestore();
+    }
 
     expect(res.body.status).toBe('APPROVED');
     expect(res.body.approval).toMatchObject({
