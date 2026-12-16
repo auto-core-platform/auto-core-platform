@@ -626,12 +626,10 @@
         "3": "3 Monate",
         "6": "6 Monate",
         "12": "12 Monate",
-        "custom": "Datum",
-        "never": "Unbefristet"
+        "custom": "Datum"
       },
       "customDate": "Ablaufdatum",
-      "dateRequired": "Wählen Sie ein Ablaufdatum.",
-      "neverNote": "Bleibt gültig, bis Sie ihn widerrufen."
+      "dateRequired": "Wählen Sie ein Ablaufdatum."
     },
     "renewDialog": {
       "title": "API-Schlüssel erneuern",

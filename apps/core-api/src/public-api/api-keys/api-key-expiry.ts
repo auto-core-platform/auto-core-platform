@@ -2,10 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 
 import { isCalendarDateString } from '../../common/validation/calendar-date.js';
 import { addCalendarDays } from '../../finance/finance-revenue-report.period.js';
+import { viennaToday } from '../../finance/receivables/receivables-bucket.js';
 import { viennaMidnightUtc } from '../../finance/receivables/receivables-items.js';
 
 export const API_KEY_DEFAULT_MAX_LIFETIME_DAYS = 365;
-const DAY_MS = 86_400_000;
 
 /** Longest key lifetime in days: `API_KEY_MAX_LIFETIME_DAYS`, else 365. */
 export function resolveApiKeyMaxLifetimeDays(
@@ -32,14 +32,24 @@ function toInstant(value: string): Date {
   return new Date(viennaMidnightUtc(addCalendarDays(value, 1)).getTime() - 1);
 }
 
-/** Expiry of a new or renewed key: valid day or timestamp, in the future, at most `maxDays` ahead. */
+/** Last instant (23:59:59.999 Vienna) of the day `maxDays` after today in Vienna: the latest allowed expiry. */
+function latestAllowedExpiry(now: Date, maxDays: number): Date {
+  const lastDay = addCalendarDays(viennaToday(now), maxDays);
+  return new Date(viennaMidnightUtc(addCalendarDays(lastDay, 1)).getTime() - 1);
+}
+
+/**
+ * Expiry of a new or renewed key: valid day or timestamp, in the future, no later than the end of the Vienna day
+ * `maxDays` from today. Without a value the key gets that latest allowed expiry, so no key lives unlimited.
+ */
 export function parseApiKeyExpiry(
   value: string | undefined,
   now: Date,
   maxDays: number = resolveApiKeyMaxLifetimeDays(),
-): Date | null {
+): Date {
+  const latest = latestAllowedExpiry(now, maxDays);
   if (value === undefined) {
-    return null;
+    return latest;
   }
   const expiresAt = toInstant(value);
   if (Number.isNaN(expiresAt.getTime()) || expiresAt <= now) {
@@ -48,7 +58,7 @@ export function parseApiKeyExpiry(
       'expiresAt must be a date in the future.',
     );
   }
-  if (expiresAt.getTime() - now.getTime() > maxDays * DAY_MS) {
+  if (expiresAt > latest) {
     invalid(
       'API_KEY_EXPIRY_TOO_LONG',
       `expiresAt must be within ${maxDays} days.`,

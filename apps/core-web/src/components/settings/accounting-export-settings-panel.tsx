@@ -677,7 +677,7 @@ export function AccountingExportSettingsPanel({
         </div>
       </div>
 
-      <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
+      <div className="grid items-start gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
         <div className="md:col-span-3">
           <ExportPeriodQuickSelect
             legalEntityId={legalEntityId}

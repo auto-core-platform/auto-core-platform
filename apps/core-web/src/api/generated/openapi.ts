@@ -22151,7 +22151,7 @@ export interface components {
             scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /**
              * Format: date-time
-             * @description Optional expiry. Must be in the future.
+             * @description Optional expiry (date or timestamp). In the future, within the maximum lifetime; defaults to the maximum.
              */
             expiresAt?: string;
         };

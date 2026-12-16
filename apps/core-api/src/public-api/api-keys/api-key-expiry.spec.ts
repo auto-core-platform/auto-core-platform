@@ -53,8 +53,25 @@ describe('parseApiKeyExpiry (AUT-2594)', () => {
     expect(parseApiKeyExpiry('2027-12-01', NOW)).toBeInstanceOf(Date);
   });
 
-  it('has no expiry when none is given', () => {
-    expect(parseApiKeyExpiry(undefined, NOW)).toBeNull();
+  it('accepts the UI default "12 Monate" (same day next year, 23:59:59 local)', () => {
+    // Vienna 2026-12-16 10:00 -> UI sends 2027-12-16 23:59:59 Vienna = 22:59:59Z, 365 days and 13 hours ahead.
+    const now = new Date('2026-12-16T09:00:00.000Z');
+    expect(parseApiKeyExpiry('2027-12-16T22:59:59.000Z', now)).toBeInstanceOf(
+      Date,
+    );
+    expect(parseApiKeyExpiry('2027-12-16', now)).toBeInstanceOf(Date);
+    expect(codeOf(() => parseApiKeyExpiry('2027-12-17', now))).toBe(
+      'API_KEY_EXPIRY_TOO_LONG',
+    );
+  });
+
+  it('gives a key without expiry the latest allowed expiry instead of unlimited', () => {
+    expect(parseApiKeyExpiry(undefined, NOW)?.toISOString()).toBe(
+      '2027-12-14T22:59:59.999Z',
+    );
+    expect(parseApiKeyExpiry(undefined, NOW, 30)?.toISOString()).toBe(
+      '2027-01-13T22:59:59.999Z',
+    );
   });
 });
 

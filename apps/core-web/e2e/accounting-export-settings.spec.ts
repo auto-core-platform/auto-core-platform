@@ -540,6 +540,7 @@ test.describe('AUT-2594: export period is checked at the field', () => {
       await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate })).toBeDisabled();
       await expect(page.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.accountingExport.generateReason.period);
       expect(previewRequests).toEqual([]);
+      await hint.scrollIntoViewIfNeeded();
       await testInfo.attach(`aut-2594-export-reversed-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

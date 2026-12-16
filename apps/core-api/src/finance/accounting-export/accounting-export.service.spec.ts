@@ -164,6 +164,24 @@ describe('AccountingExportService.generate (characterisation)', () => {
     });
   });
 
+  it('writes the calculated period into the generated audit row (AUT-2594)', async () => {
+    const { service, tx } = buildService();
+
+    await service.generate(dto);
+
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entity_type: 'AccountingExport',
+        after: expect.objectContaining({
+          event: 'accounting_export.generated',
+          dateFrom: '2025-01-01',
+          dateTo: '2025-01-31',
+        }),
+      }),
+    });
+  });
+
   it('returns EXPORT_IDEMPOTENCY_CONFLICT when the raced export has another hash', async () => {
     const { service, accountingExport } = buildService(async () => {
       throw p2002();
