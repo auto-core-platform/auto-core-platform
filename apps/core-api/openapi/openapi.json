@@ -56177,7 +56177,14 @@
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
           "mediaIds": {
-            "description": "Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.",
+            "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sentMediaIds": {
+            "description": "Ids of the mechanic media that an earlier finding of this task already carries.",
             "type": "array",
             "items": {
               "type": "string"

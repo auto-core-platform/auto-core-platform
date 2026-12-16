@@ -428,6 +428,8 @@
         "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
         "attached_one": "{{count}} file is sent with the finding",
         "attached_other": "{{count}} files are sent with the finding",
+        "alreadySent_one": "{{count}} file already sent",
+        "alreadySent_other": "{{count}} files already sent",
         "attachedList": "Attached files"
       },
       "requestPart": {

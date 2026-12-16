@@ -57,7 +57,7 @@ export function MechanicTaskDetailView({
     notesValue: diagnostics.notesValue,
     onAcceptDraft: diagnostics.handleNotesChange,
   });
-  const mediaUpload = useMediaUpload(task.taskId, task.mediaIds);
+  const mediaUpload = useMediaUpload(task.taskId, task.mediaIds, task.sentMediaIds);
   const lifecycle = useTaskLifecycle({
     taskId: task.taskId,
     refetch,
@@ -144,6 +144,7 @@ export function MechanicTaskDetailView({
             <MediaSection
           attachments={mediaUpload.attachments}
           attachedCount={mediaUpload.attachedMediaIds.length}
+          sentCount={mediaUpload.sentCount}
           uploadState={mediaUpload.uploadState}
           fileInputRef={mediaUpload.fileInputRef}
           photoInputRef={mediaUpload.photoInputRef}

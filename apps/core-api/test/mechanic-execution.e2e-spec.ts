@@ -293,13 +293,23 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(404);
   });
 
-  it('GET /queue rejects non-TECH token with 403', async () => {
-    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
-    await request(app.getHttpServer())
-      .get('/api/mechanic/queue')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(403);
-  });
+  it.each(['queue', 'task detail'])(
+    'GET %s rejects non-TECH token with 403',
+    async (endpoint) => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      const path =
+        endpoint === 'queue'
+          ? '/api/mechanic/queue'
+          : `/api/mechanic/tasks/${taskId}`;
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(403);
+    },
+  );
 
   // ─── Execution: Start ─────────────────────────────────────────────────────
 
@@ -633,6 +643,16 @@ describe('Mechanic Execution Engine (e2e)', () => {
       }),
     );
     expect(legacyRow?.purpose).toBe(WorkshopMediaPurpose.GENERAL);
+
+    // AUT-2415: after the send, the detail lists the sent photos separately (real JSON-path query).
+    const detail = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect((detail.body.sentMediaIds as string[]).sort()).toEqual(
+      [generalMediaId, legacyMediaId].sort(),
+    );
+    expect(detail.body.mediaIds).toEqual([]);
   });
 
   it('POST /tasks/:taskId/findings rejects submit without saved notes', async () => {
