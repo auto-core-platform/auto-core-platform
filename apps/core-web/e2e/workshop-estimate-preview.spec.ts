@@ -90,23 +90,6 @@ async function mockDraftOrder(page: Page) {
   return writes
 }
 
-/**
- * Unmocked GETs of the order page reach the dev proxy and come back 502, which raises an error toast. Only those 5xx
- * answers are replaced by an empty list; every other answer passes through. Registered first, so every specific mock
- * of a test still wins. The session stays untouched.
- */
-async function mockRemainingReads(page: Page) {
-  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
-    if (route.request().method() !== 'GET' || route.request().url().includes('/api/auth/')) return route.fallback()
-    const response = await route.fetch()
-    if (response.status() >= 500) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
-      return
-    }
-    await route.fulfill({ response })
-  })
-}
-
 /** The customer the order's send dialog and the customer page read (generic mock data). */
 async function mockCustomer(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
@@ -316,11 +299,11 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
   test('AUT-2532 DE 1280px: a complete address shows no incomplete-customer error', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const corePage = new AutoCorePage(page, 'Order')
-    const serverErrors: string[] = []
+    // The estimate calls of this flow must all succeed (unrelated order-page reads are not part of it).
+    const failedEstimateCalls: string[] = []
     page.on('response', (response) => {
-      if (response.status() >= 500) serverErrors.push(`${response.status()} ${response.url()}`)
+      if (response.status() >= 400 && response.url().includes('/api/workshop/estimates/')) failedEstimateCalls.push(`${response.status()} ${response.url()}`)
     })
-    await mockRemainingReads(page)
     await mockDraftOrder(page)
     await mockCustomer(page)
     // After the send the list answers with the SENT version, like the real refetch.
@@ -329,6 +312,10 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
       const estimate = draftEstimate()
       if (sent) estimate.versions[0] = { ...estimate.versions[0], status: 'SENT', sent_at: '2026-10-10T09:00:00.000Z' }
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+    })
+    // The hand-over downloads the customer PDF.
+    await page.route(/\/api\/workshop\/estimates\/v1\/pdf(\?.*)?$/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
     })
     await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
       sent = true
@@ -347,7 +334,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await expect(page.getByText('Kundendaten unvollständig')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Adresse ergänzen' })).toHaveCount(0)
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
-    expect(serverErrors).toEqual([])
+    expect(failedEstimateCalls).toEqual([])
     await testInfo.attach('aut-2532-estimate-complete-address-no-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
