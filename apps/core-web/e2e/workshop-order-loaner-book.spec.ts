@@ -62,6 +62,7 @@ type Options = {
   loaner?: Record<string, unknown> | null
   free?: Array<ReturnType<typeof fleetVehicle>>
   createStatus?: number
+  status?: string
 }
 
 async function openOrder(page: Page, options: Options = {}) {
@@ -93,7 +94,7 @@ async function openOrder(page: Page, options: Options = {}) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill(
       json({
-        ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0004', status: 'IN_PROGRESS' }),
+        ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0004', status: options.status ?? 'IN_PROGRESS' }),
         customer_id: CUSTOMER_ID,
         scheduledStartAt: SCHEDULE_START,
         scheduledEndAt: SCHEDULE_END,
@@ -220,6 +221,29 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
       await expect(book).toBeEnabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
       await attach(page, testInfo, `aut-2480-loaner-book-enabled-de-${width}`)
+    })
+  }
+
+  // WHEN the order is COMPLETED, INVOICED or CANCELLED THEN "Ersatzwagen buchen" is not offered.
+  for (const status of ['COMPLETED', 'INVOICED', 'CANCELLED']) {
+    for (const width of [375, 1280]) {
+      test(`${status} order offers no loaner booking at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 800 })
+        await openOrder(page, { status })
+        await expect(page.getByRole('heading', { name: /WO-2026-0004/ }).first()).toBeVisible()
+        await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toHaveCount(0)
+        await attach(page, testInfo, `order-loaner-book-hidden-${status.toLowerCase()}-de-${width}`)
+      })
+    }
+  }
+
+  // WHEN the order is SCHEDULED, INTAKE or IN_PROGRESS with a customer THEN booking is offered as before.
+  for (const status of ['SCHEDULED', 'INTAKE', 'IN_PROGRESS']) {
+    test(`${status} order offers loaner booking at 375px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 800 })
+      await openOrder(page, { status })
+      await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toBeVisible()
+      await attach(page, testInfo, `order-loaner-book-offered-${status.toLowerCase()}-de-375`)
     })
   }
 

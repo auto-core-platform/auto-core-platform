@@ -50648,6 +50648,11 @@
             "type": "string",
             "example": "KV-2026-0011"
           },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
           "version": {
             "type": "number",
             "description": "Number of the newest estimate version (anchor target).",
@@ -50674,6 +50679,7 @@
           "orderNumber",
           "estimateId",
           "estimateNumber",
+          "versionId",
           "version",
           "reused",
           "warnings"
@@ -63616,6 +63622,21 @@
             "type": "number",
             "example": 0
           },
+          "remainingMinutes": {
+            "type": "number",
+            "example": 4300,
+            "description": "Entitled + carryover - booked; negative when overdrawn"
+          },
+          "warnings": {
+            "example": [
+              "LEAVE_BALANCE_NEGATIVE"
+            ],
+            "description": "Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -63631,6 +63652,8 @@
           "year",
           "allowanceMinutes",
           "carryoverMinutes",
+          "remainingMinutes",
+          "warnings",
           "createdAt",
           "updatedAt"
         ]

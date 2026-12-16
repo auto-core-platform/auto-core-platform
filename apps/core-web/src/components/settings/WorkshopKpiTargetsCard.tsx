@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -98,6 +98,8 @@ function TargetsForm({ siteId }: { siteId: string }) {
   )
 }
 
+const KPI_TARGETS_SECTION_ID = 'kpi-targets'
+
 export function WorkshopKpiTargetsCard() {
   const { t } = useTranslation('settings')
   const canManage = can(useAccess(), 'workshop.kpi_target.manage')
@@ -110,9 +112,15 @@ export function WorkshopKpiTargetsCard() {
   const fallback = session.data?.activeSiteId ?? list[0]?.id ?? ''
   const siteId = [chosen, requested, fallback].find((id) => id && list.some((site) => site.id === id)) ?? ''
   const site = list.find((entry) => entry.id === siteId)
+  const sectionRef = useRef<HTMLElement>(null)
+  const visible = canManage && Boolean(site)
+  // The card only renders once the sites are loaded, so scroll when it appears (no focus change).
+  useEffect(() => {
+    if (visible && window.location.hash === `#${KPI_TARGETS_SECTION_ID}`) sectionRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [visible])
   if (!canManage || !site) return null
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4 shadow-sm sm:p-6" aria-labelledby="kpi-targets-heading" data-testid="kpi-targets-card">
+    <section id={KPI_TARGETS_SECTION_ID} ref={sectionRef} className="space-y-4 rounded-lg border bg-card p-4 shadow-sm sm:p-6" aria-labelledby="kpi-targets-heading" data-testid="kpi-targets-card">
       <div className="flex items-center gap-2">
         <SettingsSubsectionHeading id="kpi-targets-heading" title={t('kpiTargets.title')} />
         <InfoHint label={t('kpiTargets.infoLabel')}>{t('kpiTargets.info')}</InfoHint>

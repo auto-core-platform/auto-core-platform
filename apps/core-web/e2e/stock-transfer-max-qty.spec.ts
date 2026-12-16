@@ -52,7 +52,11 @@ test.describe('Stock Transfers — maximum quantity (AUT-1686)', () => {
         contentType: 'image/png',
       })
 
-      await page.getByRole('button', { name: DE_INVENTORY.actions.submitRequest }).click()
+      const submit = page.getByRole('button', { name: DE_INVENTORY.actions.submitRequest })
+      await expect(submit).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(
+        deInventory.stockTransfers.create.qtyAboveMax.replace('{{max}}', '9.999.999,999'),
+      )
       await expect(page.getByRole('heading', { name: DE_INVENTORY.stockTransfers.create.title })).toBeVisible()
       await expect.poll(() => postCount, { timeout: 1500 }).toBe(0)
     })

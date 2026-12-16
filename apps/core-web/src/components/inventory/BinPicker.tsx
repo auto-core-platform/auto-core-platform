@@ -8,6 +8,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { filterBinGroups, groupBinsByWarehouse } from './bin-groups'
+import { formatLocationLabel } from '@/lib/location-label'
 
 type BinPickerProps = {
   id?: string
@@ -41,7 +42,7 @@ export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locatio
   )
   const selected = groups.flatMap((group) => group.bins).find((bin) => bin.id === value)
   const labelOf = (bin: { id: string; code: string; name: string }) => {
-    const base = t('shared.locationCodeName', { code: bin.code, name: bin.name })
+    const base = formatLocationLabel(bin.code, bin.name)
     const detail = detailById?.[bin.id]
     return detail ? `${base} – ${detail}` : base
   }

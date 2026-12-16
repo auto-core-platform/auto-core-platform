@@ -58,7 +58,6 @@
     },
     "createDialog": {
       "title": "Mitarbeiter anlegen",
-      "description": "Teammitglied der Werkstatt hinzufügen.",
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
@@ -84,12 +83,6 @@
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
       "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
-      "setup": {
-        "title": "Nächste Schritte",
-        "schedule": "Arbeitszeit prüfen",
-        "site": "Standort festlegen",
-        "account": "Konto verknüpfen"
-      },
       "sections": {
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",
@@ -101,6 +94,10 @@
       "saveLeave": "Urlaub speichern",
       "unsavedTitle": "Änderungen verwerfen?",
       "unsavedBody": "Ungespeicherte Eingaben gehen verloren.",
+      "negativeTitle": "Rest wird negativ",
+      "negativeBody": "Rest nach dem Speichern:",
+      "negativeCancel": "Abbrechen",
+      "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
       "discard": "Verwerfen"
     },
@@ -145,8 +142,7 @@
       "linkedTo": "verknüpft mit {{name}}",
       "loadFailed": "Konten konnten nicht geladen werden.",
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
-      "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
-      "mechanicShort": "Ohne Konto: keine Warteschlange"
+      "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln."
     },
     "activate": "Aktivieren",
     "deactivateDialog": {
