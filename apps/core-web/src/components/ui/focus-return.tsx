@@ -13,6 +13,9 @@ type RootOpenProps = {
 /**
  * Remembers the focused element while an overlay opens, so closing it can hand focus back
  * even when it was opened by state and has no Radix trigger (AUT-2614).
+ * With a real trigger, focus now returns to whatever had focus at open time (usually the trigger).
+ * Capture runs in a layout effect of the root, i.e. after a child's commit-phase `autoFocus`; an
+ * `autoFocus` field inside the content would be remembered instead of the opener, so avoid it.
  */
 export function FocusReturnRoot<P extends RootOpenProps>({
   props,

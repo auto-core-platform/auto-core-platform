@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as React from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -243,22 +244,28 @@ describe('Focus return on close (AUT-2614)', () => {
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 
-  it('does not throw or focus the void when the opener vanished', async () => {
-    function Vanishing() {
+  it('survives an opener that vanished with a DropdownMenu item and keeps focus on a live element', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    function MenuOpenedDialog() {
       const [open, setOpen] = React.useState(false)
-      const [shown, setShown] = React.useState(true)
+      const [itemAvailable, setItemAvailable] = React.useState(true)
       return (
         <>
-          {shown && (
-            <button
-              onClick={() => {
-                setOpen(true)
-                setShown(false)
-              }}
-            >
-              Menu item
-            </button>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {itemAvailable && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setOpen(true)
+                    setItemAvailable(false)
+                  }}
+                >
+                  Edit
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent aria-describedby={undefined}>
               <DialogTitle>Title</DialogTitle>
@@ -268,15 +275,26 @@ describe('Focus return on close (AUT-2614)', () => {
         </>
       )
     }
-    render(<Vanishing />)
-    const item = screen.getByText('Menu item')
+    render(<MenuOpenedDialog />)
+    const trigger = screen.getByText('Actions')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    const item = await screen.findByText('Edit')
     item.focus()
-    fireEvent.click(item)
-    await screen.findByLabelText('First')
+    fireEvent.keyDown(item, { key: 'Enter' })
+    expect(await screen.findByLabelText('First')).toHaveFocus()
 
-    expect(() => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })).not.toThrow()
-    await act(async () => {})
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(item.isConnected).toBe(false)
+    expect(document.activeElement?.isConnected).toBe(true)
+    expect(document.activeElement).not.toBe(item)
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
   })
 
   it('leaves the initial focus on the first field', async () => {
