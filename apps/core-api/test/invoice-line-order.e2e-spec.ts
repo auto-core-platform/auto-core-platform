@@ -207,7 +207,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     });
 
     const dryRun = await backfillInvoiceItemPositions(
-      basePrisma,
+      prisma,
       { execute: false, tenantId },
     );
     expect(dryRun.invoicesByStatus).toEqual({ ISSUED: 1 });
@@ -219,7 +219,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     ).toBe(0);
 
     const run = await backfillInvoiceItemPositions(
-      basePrisma,
+      prisma,
       { execute: true, tenantId },
     );
     expect(run.itemsUpdated).toBe(5);
