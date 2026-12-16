@@ -84,7 +84,8 @@ export function installFocusRescue(): () => void {
     if (!current || current.node.isConnected) return
     const settled = rescue(current) && (document.activeElement ?? document.body) !== document.body
     if (settled) {
-      tracked = null
+      // The rescue focus fires `focusin`, which already tracks the new control: only drop the old target.
+      if (tracked === current) tracked = null
       return
     }
     if (attempt < RETRIES) {
