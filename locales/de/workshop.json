@@ -238,7 +238,7 @@
     },
     "bayRemoval": {
       "title": "Arbeitsplatz entfernen?",
-      "description": "{{orderNumber}} bleibt terminiert, aber ohne Arbeitsplatz.",
+      "body": "{{orderNumber}} bleibt terminiert, aber ohne Arbeitsplatz.",
       "cancel": "Abbrechen",
       "confirm": "Entfernen"
     },

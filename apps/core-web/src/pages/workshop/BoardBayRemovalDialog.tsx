@@ -26,7 +26,7 @@ export function BoardBayRemovalDialog({
       <AlertDialogContent data-testid="board-bay-removal-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('board.bayRemoval.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('board.bayRemoval.description', { orderNumber: orderNumber ?? '' })}</AlertDialogDescription>
+          <AlertDialogDescription>{t('board.bayRemoval.body', { orderNumber: orderNumber ?? '' })}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:flex-wrap">
           <AlertDialogCancel className="min-h-11" data-testid="board-bay-removal-cancel">

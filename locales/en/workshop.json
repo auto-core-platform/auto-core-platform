@@ -238,7 +238,7 @@
     },
     "bayRemoval": {
       "title": "Remove workplace?",
-      "description": "{{orderNumber}} stays scheduled, but without a workplace.",
+      "body": "{{orderNumber}} stays scheduled, but without a workplace.",
       "cancel": "Cancel",
       "confirm": "Remove"
     },
