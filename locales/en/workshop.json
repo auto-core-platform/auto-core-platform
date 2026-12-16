@@ -313,6 +313,7 @@
         "overdueSince": "Overdue since {{date}}",
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Ready by {{time}}",
+        "readyByTimeOverdue": "Ready by {{time}} – overdue",
         "readyByDateTime": "Ready by {{date}}, {{time}}"
       },
       "scanLabel": "Scan label",
