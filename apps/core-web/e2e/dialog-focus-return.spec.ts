@@ -19,10 +19,13 @@ async function mockCustomers(page: Page) {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill(json(createMockListResponse([CUSTOMER])))
   })
-  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/[^/?]+$/), (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/(?!capped-count)[^/?]+$/), (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill(json(CUSTOMER))
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) =>
+    route.fulfill(json({ count: 1, isCapped: false })),
+  )
 }
 
 async function mockInvoices(page: Page) {

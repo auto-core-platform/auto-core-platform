@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as React from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 import {
   AlertDialog,
@@ -246,6 +246,7 @@ describe('Focus return on close (AUT-2614)', () => {
 
   it('survives an opener that vanished with a DropdownMenu item and keeps focus on a live element', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => errors.mockRestore())
     function MenuOpenedDialog() {
       const [open, setOpen] = React.useState(false)
       const [itemAvailable, setItemAvailable] = React.useState(true)
@@ -294,7 +295,6 @@ describe('Focus return on close (AUT-2614)', () => {
     expect(document.activeElement?.isConnected).toBe(true)
     expect(document.activeElement).not.toBe(item)
     expect(errors).not.toHaveBeenCalled()
-    errors.mockRestore()
   })
 
   it('leaves the initial focus on the first field', async () => {
