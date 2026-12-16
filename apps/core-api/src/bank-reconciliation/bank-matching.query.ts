@@ -116,7 +116,7 @@ export function loadBankInvoices(
       credit_notes: {
         where: { ...ownership, status: CreditNoteStatus.FINALIZED },
         orderBy: { id: 'asc' },
-        select: { id: true, total_gross: true },
+        select: { id: true, total_gross: true, finalized_at: true },
       },
       payments: {
         where: { ...ownership, status: { in: [...SETTLED, ...PENDING] } },
