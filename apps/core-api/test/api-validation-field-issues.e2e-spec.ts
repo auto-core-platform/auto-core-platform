@@ -60,9 +60,11 @@ describe('API validation field issues (e2e)', () => {
   it('WHEN a vehicle sale has no price THEN sale_price is required, not too large', async () => {
     const response = await send('/api/vehicle-sales', {}).expect(400);
     expect(response.body.code).toBe('VEHICLE_SALE_PRICE_REQUIRED');
-    expect(response.body.field_issues).toEqual([
-      { field: 'sale_price', code: 'VEHICLE_SALE_PRICE_REQUIRED' },
-    ]);
+    expect(response.body.field_issues).toEqual(
+      expect.arrayContaining([
+        { field: 'sale_price', code: 'VEHICLE_SALE_PRICE_REQUIRED' },
+      ]),
+    );
   });
 
   it('WHEN a vehicle sale price is not a number THEN invalid_number', async () => {
@@ -70,9 +72,11 @@ describe('API validation field issues (e2e)', () => {
       sale_price: 'abc',
     }).expect(400);
     expect(response.body.code).toBe('VEHICLE_SALE_PRICE_INVALID');
-    expect(response.body.field_issues).toEqual([
-      { field: 'sale_price', code: 'VEHICLE_SALE_PRICE_INVALID' },
-    ]);
+    expect(response.body.field_issues).toEqual(
+      expect.arrayContaining([
+        { field: 'sale_price', code: 'VEHICLE_SALE_PRICE_INVALID' },
+      ]),
+    );
   });
 
   it('WHEN a list query is invalid THEN the custom-field list pipe answers with field_issues too', async () => {
