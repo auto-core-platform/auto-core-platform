@@ -27,7 +27,39 @@ export function addCalendarDays(isoDate: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function previousPeriodOfSameLength(
+function monthEnd(isoDate: string): string {
+  return siteLocalMonthBounds(isoDate).to;
+}
+
+/**
+ * Comparison period (AUT-2595): full calendar months compare with the same number of months
+ * directly before; any other range compares with the equally long range before it.
+ */
+export function previousComparisonPeriod(
+  from: string,
+  to: string,
+): { from: string; to: string } {
+  if (
+    from.endsWith('-01') &&
+    monthEnd(to) === to &&
+    from.slice(0, 7) <= to.slice(0, 7)
+  ) {
+    const months =
+      (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+      Number(to.slice(5, 7)) -
+      Number(from.slice(5, 7)) +
+      1;
+    const start = new Date(`${from}T00:00:00.000Z`);
+    start.setUTCMonth(start.getUTCMonth() - months);
+    return {
+      from: start.toISOString().slice(0, 10),
+      to: addCalendarDays(from, -1),
+    };
+  }
+  return previousPeriodOfSameLength(from, to);
+}
+
+function previousPeriodOfSameLength(
   from: string,
   to: string,
 ): { from: string; to: string } {

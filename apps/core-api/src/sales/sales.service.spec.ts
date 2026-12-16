@@ -80,6 +80,8 @@ describe('SalesService', () => {
     catalogItem: {
       findMany: jest.fn(),
     },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     workshopTaskLineItem: {
       findMany: jest.fn(),
     },

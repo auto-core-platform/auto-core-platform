@@ -12,6 +12,13 @@ export type TrimmedTextErrorCodes = {
   tooLong: string;
 };
 
+/** Shared codes for master-data names and codes (legal entity, site, bay, labor category). */
+export const MASTER_DATA_TEXT_ERROR_CODES: TrimmedTextErrorCodes = {
+  summary: 'MASTER_DATA_VALIDATION_FAILED',
+  blank: 'MASTER_DATA_FIELD_BLANK',
+  tooLong: 'MASTER_DATA_FIELD_TOO_LONG',
+};
+
 /**
  * Master-data text field: trimmed before validation, then must be non-empty and at most `maxLength` characters.
  * Whitespace-only input is rejected with a field error (400) instead of being stored as a blank record.

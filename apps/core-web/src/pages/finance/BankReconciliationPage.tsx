@@ -155,6 +155,7 @@ export default function BankReconciliationPage() {
         period={review.filterState.filters}
         onPeriodChange={review.filterState.setPeriod}
         hasFilters={review.filterState.hasFilters}
+        periodReversed={review.filterState.periodReversed}
         onClear={review.filterState.clear}
       />
 
@@ -166,7 +167,7 @@ export default function BankReconciliationPage() {
 
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
-            {review.statusFilter === status ? (
+            {review.statusFilter === status && !review.filterState.periodReversed ? (
               <>
               <TabIntro
                 status={status}

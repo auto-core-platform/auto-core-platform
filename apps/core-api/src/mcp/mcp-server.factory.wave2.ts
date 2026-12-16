@@ -15,6 +15,7 @@ import type { McpWave2ReadToolName } from './mcp-read-wave2-catalog.js';
 import * as complianceSchemas from './mcp-tool-schemas.compliance-reads.js';
 import * as wave2Schemas from './mcp-read-wave2-schemas.js';
 import type { z } from 'zod';
+import { toStrictMcpInputSchema } from './mcp-strict-input-schema.js';
 
 type McpRegisterToolInputSchema = z.ZodTypeAny | Record<string, z.ZodTypeAny>;
 
@@ -66,7 +67,9 @@ export function createMcpServerWithWave2Reads(
       toolName,
       {
         description: MCP_TOOL_DESCRIPTIONS_WITH_WAVE2[toolName],
-        inputSchema: REGISTERED_TOOL_INPUT_SCHEMAS[toolName],
+        inputSchema: toStrictMcpInputSchema(
+          REGISTERED_TOOL_INPUT_SCHEMAS[toolName],
+        ),
         outputSchema: mcpToolOutputSchemas[toolName],
       },
       async (args: unknown) => {

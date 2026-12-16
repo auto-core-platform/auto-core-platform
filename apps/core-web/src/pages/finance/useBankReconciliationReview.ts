@@ -708,6 +708,7 @@ function useBankTransactionData(
   filters: BankTransactionFilters,
   selectedTxId: string | null,
   onResetSelection: () => void,
+  enabled: boolean,
 ) {
   const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
@@ -717,7 +718,7 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter, filters, true, ignoredKind)
+  const transactionsQuery = useBankTransactions(statusFilter, filters, enabled, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -831,7 +832,13 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
+  const data = useBankTransactionData(
+    statusFilter,
+    filterState.filters,
+    selectedTxId,
+    resetSelection,
+    !filterState.periodReversed,
+  )
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
     data.selectedTx?.id,

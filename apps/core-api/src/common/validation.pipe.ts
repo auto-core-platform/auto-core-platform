@@ -12,10 +12,15 @@ const PIPE_OPTIONS = {
   forbidNonWhitelisted: true,
 };
 
-type CodedContext = { summary?: string; code?: string };
+type CodedContext = {
+  summary?: string;
+  code?: string;
+  params?: Record<string, number | string>;
+};
 
 type CodedIssues = {
   summary: string;
+  params?: Record<string, number | string>;
   issues: { field: string; code: string }[];
   line?: string;
 };
@@ -23,18 +28,23 @@ type CodedIssues = {
 type CollectState = {
   byField: Map<string, string>;
   summary?: string;
+  params?: Record<string, number | string>;
   line?: string;
 };
 
 function codedContext(
   error: ValidationError,
   type: string,
-): Required<CodedContext> | null {
+): (Required<Pick<CodedContext, 'code' | 'summary'>> & CodedContext) | null {
   const context = error.contexts?.[type] as CodedContext | undefined;
   if (!error.constraints?.[type] || !context?.code || !context.summary) {
     return null;
   }
-  return { code: context.code, summary: context.summary };
+  return {
+    code: context.code,
+    summary: context.summary,
+    params: context.params,
+  };
 }
 
 /** 1-based position of the first array element on the path (`items.0.quantity` -> "1"). */
@@ -54,7 +64,10 @@ function collectCodedIssues(
     for (const type of Object.keys(error.contexts ?? {})) {
       const context = codedContext(error, type);
       if (!context) continue;
-      state.summary ??= context.summary;
+      if (!state.summary) {
+        state.summary = context.summary;
+        state.params = context.params;
+      }
       state.line ??= lineOf(here);
       if (type === 'isNotEmpty' || !state.byField.has(field)) {
         state.byField.set(field, context.code);
@@ -76,6 +89,7 @@ function codedFieldIssues(errors: ValidationError[]): CodedIssues | null {
   if (!state.summary) return null;
   return {
     summary: state.summary,
+    params: state.params,
     issues: [...state.byField].map(([field, code]) => ({ field, code })),
     line: state.line,
   };
@@ -94,6 +108,7 @@ export function createGlobalValidationPipe(): ValidationPipe {
       return new BadRequestException({
         code: coded.summary,
         message: (fallback.getResponse() as { message?: unknown }).message,
+        ...coded.params,
         field_issues: coded.issues,
         ...(coded.line ? { line: coded.line } : {}),
       });

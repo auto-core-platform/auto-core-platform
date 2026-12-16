@@ -23,6 +23,23 @@ describe('resolveFiscalYearStartMonth', () => {
 });
 
 describe('accounting-export-period', () => {
+  it.each(['2026-02-30', '2026-04-31', '2027-02-29'])(
+    'rejects the impossible day %s instead of rolling it over',
+    (value) => {
+      expect(() => assertValidExportDateRange(value, '2027-12-31')).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'EXPORT_INVALID_RANGE' }),
+        }),
+      );
+    },
+  );
+
+  it('keeps 29.02. in a leap year valid', () => {
+    expect(
+      assertValidExportDateRange('2028-02-29', '2028-03-01').dateFrom,
+    ).toEqual(new Date('2028-02-29T00:00:00.000Z'));
+  });
+
   it('rejects reversed and cross-year ranges', () => {
     expect(() =>
       assertValidExportDateRange('2026-02-01', '2026-01-31'),

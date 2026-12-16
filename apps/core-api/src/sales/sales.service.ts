@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { InvoiceStatus } from '@prisma/client';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -102,6 +103,9 @@ export class SalesService {
         globalDiscountType: existing.global_discount_type,
         globalDiscountValue: existing.global_discount_value,
         workshopOrderId: existing.workshop_order_id,
+        defaultRevenueGroup: (
+          await loadDefaultRevenueGroups(this.prisma, tenantId)
+        ).manual,
       });
     assertInvoiceTotalNotNegative(totalGross);
 

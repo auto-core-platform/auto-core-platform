@@ -25,6 +25,7 @@ import type {
 } from './bank-matching.dto.js';
 import {
   assertAllBankInvoices,
+  assertBankBookingNotFuture,
   assertBankVersion,
   bankMatchConflict,
   invalidBankAllocation,
@@ -288,6 +289,7 @@ export class BankAllocationService {
     const { tx, transfer, access } = context;
     if (isMatchingRetry(context, command)) return actionResponse(context);
     assertBankVersion(transfer.version, command.version);
+    assertBankBookingNotFuture(transfer.booking_date);
     if (
       transfer.status === BankTransactionStatus.IGNORED ||
       !isAllocatableCredit(transfer)

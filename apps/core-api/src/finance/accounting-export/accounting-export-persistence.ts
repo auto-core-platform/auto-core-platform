@@ -162,8 +162,8 @@ async function createGeneratedAuditLog(
       after: {
         event: 'accounting_export.generated',
         legalEntityId: input.dto.legalEntityId,
-        dateFrom: input.dto.dateFrom,
-        dateTo: input.dto.dateTo,
+        dateFrom: input.context.dateFrom.toISOString().slice(0, 10),
+        dateTo: input.context.dateTo.toISOString().slice(0, 10),
         sha256: input.serialized.sha256,
         filename,
         documentCount: input.context.candidates.length,

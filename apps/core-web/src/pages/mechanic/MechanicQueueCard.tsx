@@ -140,13 +140,15 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-baseline gap-2" data-testid="mechanic-queue-card-title-row">
               {item.sequence > 0 ? (
-                <span className="font-mono text-sm font-semibold text-muted-foreground">
+                <span className="shrink-0 font-mono text-sm font-semibold text-muted-foreground">
                   {t('mechanic.queue.taskSequence', { sequence: item.sequence })}
                 </span>
               ) : null}
-              <h2 className="truncate font-semibold text-foreground">{item.taskTitle}</h2>
+              <h2 className="min-w-0 truncate font-semibold text-foreground">{item.taskTitle}</h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
             </div>

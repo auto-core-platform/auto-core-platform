@@ -10,6 +10,7 @@ import { MCP_TOOL_DESCRIPTIONS } from './mcp-tool-descriptions.js';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
 import type { z } from 'zod';
 import * as schemas from './mcp-tool-schemas.js';
+import { toStrictMcpInputSchema } from './mcp-strict-input-schema.js';
 
 type McpRegisterToolInputSchema = z.ZodTypeAny | Record<string, z.ZodTypeAny>;
 
@@ -114,7 +115,9 @@ export function createMcpServer(
       toolName,
       {
         description: MCP_TOOL_DESCRIPTIONS[toolName],
-        inputSchema: MCP_REGISTERED_TOOL_INPUT_SCHEMAS[toolName],
+        inputSchema: toStrictMcpInputSchema(
+          MCP_REGISTERED_TOOL_INPUT_SCHEMAS[toolName],
+        ),
         outputSchema: mcpToolOutputSchemas[toolName],
       },
       async (args: unknown) => {

@@ -524,6 +524,13 @@ export const getPurchaseOrderInputSchema = z.object({
 });
 
 export const listVendorsInputSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Matches the vendor name (case-insensitive, partial)'),
   pageSize: pageSizeCamelSchema,
   cursor: keysetCursorSchema.optional(),
 });
@@ -708,7 +715,7 @@ export const getRevenueReportBaseSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'When true, include the previous period of the same length ending the day before from',
+      'When true, include the previous calendar month for full months, else the previous period of the same length ending the day before from',
     ),
 });
 

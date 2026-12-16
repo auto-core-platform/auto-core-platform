@@ -1158,8 +1158,8 @@
     "filter": {
       "searchLabel": "Umsätze durchsuchen",
       "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
-      "dateFrom": "Buchungstag von",
-      "dateTo": "Buchungstag bis",
+      "dateFrom": "Von",
+      "dateTo": "Bis",
       "clear": "Filter zurücksetzen",
       "noResultsTitle": "Keine Treffer",
       "noResultsDescription": "Passen Sie Suche oder Zeitraum an.",
@@ -1168,7 +1168,8 @@
         "previousMonth": "Vormonat",
         "quarter": "Quartal",
         "all": "Alle"
-      }
+      },
+      "toBeforeFrom": "Bis liegt vor Von."
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
