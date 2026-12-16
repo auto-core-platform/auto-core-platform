@@ -792,7 +792,8 @@
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
       "note": "Note",
-      "notePlaceholder": "Note for the parts team (optional)"
+      "notePlaceholder": "Note for the parts team (optional)",
+      "quantity": "Quantity"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",

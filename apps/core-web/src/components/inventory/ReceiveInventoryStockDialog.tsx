@@ -218,7 +218,7 @@ function ReceiveBinField({
   const { t } = useTranslation('inventory')
   return (
     <div className="grid gap-2">
-      <Label>{t('dialogs.receiveStock.storageBin')}</Label>
+      <Label className={REQUIRED_LABEL_CLASS}>{t('dialogs.receiveStock.storageBin')}</Label>
       <BinPicker
         ariaLabel={t('dialogs.receiveStock.storageBin')}
         placeholder={t('dialogs.receiveStock.selectBin')}

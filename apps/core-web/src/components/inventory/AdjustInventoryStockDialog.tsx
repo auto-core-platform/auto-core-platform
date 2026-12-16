@@ -16,6 +16,7 @@ import { BinPicker } from './BinPicker'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
@@ -419,7 +420,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label>{t('dialogs.adjustStock.storageBin')}</Label>
+              <Label className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.storageBin')}</Label>
               <BinPicker
                 ariaLabel={t('dialogs.adjustStock.storageBin')}
                 placeholder={t('dialogs.adjustStock.selectBin')}
@@ -449,7 +450,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
             />
 
             <div className="grid gap-2">
-              <Label>{t('dialogs.adjustStock.reason')}</Label>
+              <Label className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.reason')}</Label>
               <Select value={reason} onValueChange={handleReasonChange}>
                 <SelectTrigger className="max-sm:min-h-11">
                   <SelectValue placeholder={t('dialogs.adjustStock.selectReason')} />

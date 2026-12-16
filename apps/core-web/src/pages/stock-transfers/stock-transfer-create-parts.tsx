@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatNumber } from '@/lib/format'
 import { quantityIssue, quantityInputProps } from '@/components/inventory/quantity-field'
@@ -93,7 +94,7 @@ export function SiteSelect({
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}>
           <SelectValue placeholder={placeholder} />
@@ -314,6 +315,9 @@ export function DraftLineRow({
         <p className="text-xs text-muted-foreground">{line.name}</p>
       </div>
       <div className="space-y-2">
+        <Label htmlFor={transferQtyInputId(line.catalogItemId)} className={REQUIRED_LABEL_CLASS}>
+          {t('inventory:stockTransfers.create.quantity')}
+        </Label>
         <Input
           id={transferQtyInputId(line.catalogItemId)}
           value={line.requestedQty}

@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { trimInventoryTextFields } from './blank-field-errors'
@@ -42,8 +42,6 @@ function checkPrices(costText: string, retailText: string): { cost: number | nul
 }
 
 function PriceField({ id, name, label, value, invalid, onChange }: { id: string; name: string; label: string; value: string; invalid: boolean; onChange: (next: string) => void }) {
-  const { t } = useTranslation('inventory')
-  const message = invalid ? t('dialogs.editItem.priceInvalid') : null
   return (
     <>
       <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>
@@ -56,9 +54,8 @@ function PriceField({ id, name, label, value, invalid, onChange }: { id: string;
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-required="true"
-        {...fieldInvalidProps(`${id}-error`, message)}
+        {...(invalid ? { 'aria-invalid': true, 'aria-describedby': 'edit-submit-reason' } : {})}
       />
-      <FieldError id={`${id}-error`} message={message} />
     </>
   )
 }
@@ -70,7 +67,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   }, [])
 
   const updateMutation = useUpdateInventoryItem(item.id)
-  const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean; cost?: boolean; retail?: boolean }>({})
+  const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
   const [unit, setUnit] = React.useState<string>(item.unit)
@@ -91,6 +88,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
     }
   }, [item.brand_id, item.unit, item.cost_price, item.price, storedGroupId, open, resetRevenueGroup])
 
+  const prices = checkPrices(costText, retailText)
+  const priceReason = prices.cost === null || prices.retail === null ? t('dialogs.editItem.priceInvalid') : null
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
@@ -98,8 +97,7 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
       sku: String(formData.get('sku')),
       name: String(formData.get('name')),
     })
-    const prices = checkPrices(costText, retailText)
-    setErrors({ ...nextErrors, cost: prices.cost === null, retail: prices.retail === null })
+    setErrors(nextErrors)
     if (nextErrors.sku || nextErrors.name || prices.cost === null || prices.retail === null) return
 
     try {
@@ -177,11 +175,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   name="cost_price"
                   label={t('dialogs.editItem.costPrice')}
                   value={costText}
-                  invalid={errors.cost === true}
-                  onChange={(next) => {
-                    setCostText(next)
-                    setErrors((current) => ({ ...current, cost: false }))
-                  }}
+                  invalid={prices.cost === null}
+                  onChange={setCostText}
                 />
               </div>
               <div className="grid gap-2">
@@ -190,11 +185,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
                   name="retail_price"
                   label={t('dialogs.editItem.retailPrice')}
                   value={retailText}
-                  invalid={errors.retail === true}
-                  onChange={(next) => {
-                    setRetailText(next)
-                    setErrors((current) => ({ ...current, retail: false }))
-                  }}
+                  invalid={prices.retail === null}
+                  onChange={setRetailText}
                 />
               </div>
             </div>
@@ -208,12 +200,17 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             />
           </div>
           <DialogFooter>
-            <SubmitButtonPending
-              type="submit"
-              pending={updateMutation.isPending}
-              label={t('actions.saveChanges')}
-              className="max-sm:min-h-11"
-            />
+            <div className="flex flex-col gap-1 sm:items-end">
+              <SubmitButtonPending
+                type="submit"
+                pending={updateMutation.isPending}
+                disabled={Boolean(priceReason)}
+                describedBy={disabledReasonDescribedBy('edit-submit-reason', priceReason)}
+                label={t('actions.saveChanges')}
+                className="max-sm:min-h-11"
+              />
+              <DisabledReason id="edit-submit-reason" reason={priceReason} />
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

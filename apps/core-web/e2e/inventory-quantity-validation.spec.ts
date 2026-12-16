@@ -26,7 +26,7 @@ async function expectBlocked(page: Page, button: ReturnType<Page['getByRole']>, 
   await expect(button).toHaveAccessibleDescription(reason)
 }
 
-async function openReceive(page: Page, unit: string) {
+async function openLedger(page: Page, unit: string) {
   const item = { ...createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 17 }), unit }
   await mockInventoryPageChrome(page)
   await mockScopeContextHandshake(page)
@@ -46,8 +46,18 @@ async function openReceive(page: Page, unit: string) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill(json(createMockListResponse([item]))))
   await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
   await page.waitForLoadState('networkidle')
+}
+
+async function openReceive(page: Page, unit: string) {
+  await openLedger(page, unit)
   await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
   return page.getByRole('dialog')
+}
+
+/** The required marker is drawn by CSS (`::after`), so read it from the computed style. */
+async function expectStar(label: ReturnType<Page['locator']>) {
+  const content = await label.evaluate((element) => getComputedStyle(element, '::after').content)
+  expect(content).toContain('*')
 }
 
 for (const size of SIZES) {
@@ -60,6 +70,8 @@ for (const size of SIZES) {
       const submit = dialog.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true })
 
       await expect(quantity).toHaveAttribute('aria-required', 'true')
+      await expectStar(dialog.locator('label[for="receive-quantity"]'))
+      await expectStar(dialog.getByText(DE_INVENTORY.dialogs.receiveStock.storageBin, { exact: true }))
       expect(await dialog.locator('form').evaluate((form: HTMLFormElement) => form.noValidate)).toBe(true)
       await expectBlocked(page, submit, reasons.required)
       await testInfo.attach(`einbuchen-empty-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -113,6 +125,11 @@ for (const size of SIZES) {
       await expectBlocked(page, submit, reasons.required)
       await testInfo.attach(`umlagern-empty-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
+      await expectStar(dialog.locator('label[for="move-from"]'))
+      await expectStar(dialog.locator('label[for="move-to"]'))
+      await expectStar(dialog.locator('label[for="move-quantity"]'))
+      await dialog.getByLabel(move.quantity).fill('0')
+      await expectBlocked(page, submit, reasons.notPositive)
       await dialog.getByLabel(move.quantity).fill('-1')
       await expectBlocked(page, submit, reasons.notPositive)
       await testInfo.attach(`umlagern-negative-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -154,6 +171,13 @@ for (const size of SIZES) {
       const submit = page.getByRole('button', { name: DE_INVENTORY.actions.submitRequest })
       await expect(submit).toBeEnabled()
 
+      await expectStar(page.locator('label[for="transfer-from-site"]'))
+      await expectStar(page.locator('label[for="transfer-to-site"]'))
+      await expectStar(page.getByText(deInventory.stockTransfers.create.quantity, { exact: true }))
+      await qty.fill('')
+      await expectBlocked(page, submit, reasons.required)
+      await testInfo.attach(`transfer-create-empty-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
       await qty.fill('0,5')
       await expectBlocked(page, submit, reasons.notWhole)
       await testInfo.attach(`transfer-create-piece-fraction-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -165,6 +189,64 @@ for (const size of SIZES) {
       await qty.fill('-1')
       await expectBlocked(page, submit, reasons.minOne)
       expect(posts).toBe(0)
+    })
+  })
+}
+
+for (const size of SIZES) {
+  test.describe(`Korrigieren and Bearbeiten validation at ${size.name}px (AUT-2560)`, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, locale: 'en-US' })
+
+    test('WHEN the correction quantity is empty, 0 or -1 THEN Korrektur buchen is disabled with the reason under it', async ({ page }, testInfo) => {
+      await openLedger(page, 'l')
+      await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
+      const dialog = page.getByRole('dialog')
+      const quantity = dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity)
+      const submit = dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment })
+
+      expect(await dialog.locator('form').evaluate((form: HTMLFormElement) => form.noValidate)).toBe(true)
+      await expect(quantity).toHaveAttribute('aria-required', 'true')
+      await expectStar(dialog.locator('label[for="adjust-quantity"]'))
+      await expectStar(dialog.getByText(DE_INVENTORY.dialogs.adjustStock.storageBin, { exact: true }))
+      await expectStar(dialog.getByText(DE_INVENTORY.dialogs.adjustStock.reason, { exact: true }))
+      await expectBlocked(page, submit, reasons.required)
+      await testInfo.attach(`korrigieren-empty-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await quantity.fill('0')
+      await expectBlocked(page, submit, reasons.zero)
+      await testInfo.attach(`korrigieren-zero-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await quantity.fill('-1')
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await expect(submit).toBeEnabled()
+      expect(await quantity.evaluate((input: HTMLInputElement) => input.validationMessage)).toBe('')
+      await quantity.fill('x')
+      await expectBlocked(page, submit, reasons.unreadable)
+      expect(await pageOverflow(page)).toBe(0)
+      await testInfo.attach(`korrigieren-unreadable-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a price is empty or negative THEN Speichern is disabled with the reason under it and no bubble shows', async ({ page }, testInfo) => {
+      await openLedger(page, 'l')
+      await page.getByRole('button', { name: DE_INVENTORY.actions.edit }).first().click()
+      const dialog = page.getByRole('dialog')
+      const retail = dialog.getByLabel(DE_INVENTORY.dialogs.editItem.retailPrice)
+      const submit = dialog.getByRole('button', { name: DE_INVENTORY.actions.saveChanges })
+
+      expect(await dialog.locator('form').evaluate((form: HTMLFormElement) => form.noValidate)).toBe(true)
+      await expectStar(dialog.locator('label[for="edit-retail"]'))
+      await expectStar(dialog.locator('label[for="edit-sku"]'))
+      await retail.fill('')
+      await expectBlocked(page, submit, deInventory.dialogs.editItem.priceInvalid)
+      expect(await retail.evaluate((input: HTMLInputElement) => input.validationMessage)).toBe('')
+      await testInfo.attach(`bearbeiten-empty-price-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await retail.fill('-2')
+      await expectBlocked(page, submit, deInventory.dialogs.editItem.priceInvalid)
+      await testInfo.attach(`bearbeiten-negative-price-reason-de-${size.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await retail.fill('12,5')
+      await expect(submit).toBeEnabled()
     })
   })
 }

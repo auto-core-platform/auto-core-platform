@@ -106,11 +106,11 @@ export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initi
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="inventory-count-add-item-search">{t('inventory:inventoryCounts.addLine.item')}</Label>
+            <Label htmlFor="inventory-count-add-item-search" className={REQUIRED_LABEL_CLASS}>{t('inventory:inventoryCounts.addLine.item')}</Label>
             <ItemSearch picked={item} onPick={setItem} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="inventory-count-add-bin">{t('inventory:inventoryCounts.addLine.bin')}</Label>
+            <Label htmlFor="inventory-count-add-bin" className={REQUIRED_LABEL_CLASS}>{t('inventory:inventoryCounts.addLine.bin')}</Label>
             <BinPicker
               id="inventory-count-add-bin"
               ariaLabel={t('inventory:inventoryCounts.addLine.bin')}

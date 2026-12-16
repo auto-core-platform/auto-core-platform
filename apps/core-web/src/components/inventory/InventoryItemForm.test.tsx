@@ -148,6 +148,19 @@ describe('InventoryItemForm', () => {
     revision: 42,
   }
 
+  it.each(['', '-1', 'abc'])('EMPTY: WHEN the retail price is %j THEN Speichern is disabled with the reason under it and nothing is sent', (typed) => {
+    render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={baseItem} />)
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice), { target: { value: typed } })
+
+    const button = screen.getByRole('button', { name: deInventory.actions.saveChanges })
+    expect(button).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.dialogs.editItem.priceInvalid)
+    expect(button).toHaveAccessibleDescription(deInventory.dialogs.editItem.priceInvalid)
+    expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice).closest('form')).toHaveProperty('noValidate', true)
+    fireEvent.click(button)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
   it('shows the stored revenue group and sends the new one when changed (AUT-2170)', async () => {
     render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={{ ...baseItem, revenue_group_id: 1 }} />)
 

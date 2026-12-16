@@ -792,7 +792,8 @@
       "neededBy": "Benötigt bis",
       "workshopOrder": "Werkstattauftrag",
       "note": "Notiz",
-      "notePlaceholder": "Notiz für den Teiledienst (optional)"
+      "notePlaceholder": "Notiz für den Teiledienst (optional)",
+      "quantity": "Menge"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",

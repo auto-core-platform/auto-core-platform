@@ -66,7 +66,7 @@ function BinSelect({
 }) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{label}</Label>
       <BinPicker
         id={id}
         ariaLabel={label}
