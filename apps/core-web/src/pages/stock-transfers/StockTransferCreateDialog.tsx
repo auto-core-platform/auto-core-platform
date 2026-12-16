@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { cn } from '@/lib/utils'
 import {
   Dialog,
@@ -19,6 +20,7 @@ import {
   SiteSelect,
   toTransferPayloadLines,
   transferDraftBlocker,
+  transferQuantityReason,
 } from './stock-transfer-create-parts'
 import { contextPayload, TransferContextFields } from './stock-transfer-context-fields'
 import { transferQtyInputId } from './stock-transfer-part-combobox'
@@ -47,6 +49,7 @@ export function StockTransferCreateDialog({
   const form = useStockTransferCreateForm(open, prefill)
   const { fromSiteId, toSiteId, lines, showSourceBin } = form
   const sameSites = Boolean(fromSiteId) && fromSiteId === toSiteId
+  const quantityReason = transferQuantityReason(lines, t)
 
   useEffect(() => {
     if (open) submitted.current = false
@@ -164,9 +167,17 @@ export function StockTransferCreateDialog({
           <Button variant="outline" onClick={() => handleClose(false)}>
             {t('common:actions.cancel')}
           </Button>
-          <Button className="max-sm:min-h-11" onClick={handleSubmit}>
-            {t('inventory:actions.submitRequest')}
-          </Button>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <Button
+              className="max-sm:min-h-11"
+              disabled={Boolean(quantityReason)}
+              aria-describedby={disabledReasonDescribedBy('transfer-submit-reason', quantityReason)}
+              onClick={handleSubmit}
+            >
+              {t('inventory:actions.submitRequest')}
+            </Button>
+            <DisabledReason id="transfer-submit-reason" reason={quantityReason} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

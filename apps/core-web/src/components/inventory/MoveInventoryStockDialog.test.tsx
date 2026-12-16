@@ -113,14 +113,20 @@ describe('MoveInventoryStockDialog', () => {
     expect(await screen.findByText(move.noSource)).toBeInTheDocument()
   })
 
-  it('EMPTY: WHEN nothing is filled in THEN it shows the validation message and posts nothing', async () => {
-    renderDialog()
+  it.each([['', deInventory.quantityField.required], ['0', deInventory.quantityField.notPositive], ['-3', deInventory.quantityField.notPositive]])(
+    'EMPTY: WHEN the quantity is %j THEN the button is disabled with the reason under it and nothing is posted',
+    async (typed, reason) => {
+      renderDialog()
+      if (typed) fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: typed } })
 
-    fireEvent.click(screen.getByRole('button', { name: move.submit }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(move.validation)
-    expect(postBodies).toHaveLength(0)
-  })
+      const button = screen.getByRole('button', { name: move.submit })
+      expect(button).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+      expect(button).toHaveAccessibleDescription(reason)
+      fireEvent.click(button)
+      expect(postBodies).toHaveLength(0)
+    },
+  )
 
   it('ERROR: WHEN the server refuses the quantity THEN the message stays in the dialog and nothing is reported done', async () => {
     moveResponse = () =>

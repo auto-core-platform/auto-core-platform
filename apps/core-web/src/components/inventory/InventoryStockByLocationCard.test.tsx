@@ -11,6 +11,7 @@ registerGermanUiForTests()
 const stockQuery = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 
 vi.mock('@/api/inventory', () => ({
+  useInventoryItem: () => ({ data: { unit: 'l' } }),
   useInventoryStockByLocation: () => stockQuery.current,
   useMoveInventoryStock: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
