@@ -1,5 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
-import { WorkshopEstimateStatus } from '@prisma/client';
+import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
+import { computeEstimateDeviation } from './workshop-estimate-list-deviation.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type {
   WorkshopEstimateDraftPreviewDto,
@@ -117,9 +119,31 @@ export async function readWorkshopEstimate(
     collectEstimateSourceLines(order.tasks),
   );
 
+  // The same computation as the estimates list, so the order page and the list never disagree (AUT-2719).
+  const deviation =
+    approvedSnapshot && current
+      ? computeEstimateDeviation({
+          approvedGross: toMoney(approvedSnapshot.totals.total_gross),
+          currentGross: toMoney(current.totalGross),
+          thresholdPct,
+          overrun: overrun
+            ? {
+                notified_at: overrun.notified_at
+                  ? new Date(overrun.notified_at)
+                  : null,
+                notified_amount_gross:
+                  overrun.notified_amount_gross === null
+                    ? null
+                    : new Prisma.Decimal(overrun.notified_amount_gross),
+              }
+            : null,
+        })
+      : undefined;
+
   return toWorkshopEstimateDto({
     estimate,
     overrun,
+    deviation,
     sendEnabled: isCustomerEstimateSendEnabled(),
     thresholdPct,
     customerSendBlockers,

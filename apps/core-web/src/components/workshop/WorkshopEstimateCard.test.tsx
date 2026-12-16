@@ -119,6 +119,9 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     overrun_warning: null,
     send_enabled: false,
     customer_send_blockers: [],
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
     overrun_threshold_pct: '15.00',
     ...extra,
   }

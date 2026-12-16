@@ -2344,6 +2344,14 @@
     "notNotified": "Job total is {{current}} gross; approved was {{approved}}. Customer has not been notified about the overrun.",
     "canStillInvoice": "You can still issue the invoice."
   },
+  "costFrame": {
+    "title": "Cost frame",
+    "approved": "Approved (estimate)",
+    "current": "Current",
+    "difference": "Difference",
+    "grossNote": "All amounts gross.",
+    "noApproval": "No estimate approved yet"
+  },
   "orderProgress": {
     "label": "Order progress",
     "steps": {

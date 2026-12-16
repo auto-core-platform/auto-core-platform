@@ -16,6 +16,7 @@ import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDial
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
+import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
 import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -1265,6 +1266,8 @@ export function WorkshopEstimateCard({
           canEdit={canEdit}
           orderStatus={orderStatus}
         />
+
+        <EstimateCostFrame estimate={estimate} />
 
         <EstimateOverrunBanner
           overrun={overrun}

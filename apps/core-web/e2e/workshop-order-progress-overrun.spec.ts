@@ -8,8 +8,8 @@ const ORDER_ID = 'order-progress'
 const SENT_AT = '2026-12-01T08:05:00.000Z'
 const VALID_UNTIL = '2026-12-24T08:05:00.000Z'
 
-function version(n: number, status: 'SENT' | 'DRAFT') {
-  const sent = status === 'SENT'
+function version(n: number, status: 'SENT' | 'DRAFT' | 'APPROVED') {
+  const sent = status !== 'DRAFT'
   return {
     id: `v${n}`,
     version: n,
@@ -29,7 +29,11 @@ function version(n: number, status: 'SENT' | 'DRAFT') {
   }
 }
 
-function estimate(versions: ReturnType<typeof version>[], overrun: Record<string, unknown> | null = null) {
+function estimate(
+  versions: ReturnType<typeof version>[],
+  overrun: Record<string, unknown> | null = null,
+  frame: { current_total_gross: string | null; deviation_pct: string | null; deviates: boolean } = { current_total_gross: null, deviation_pct: null, deviates: false },
+) {
   return {
     id: 'est-head-1',
     workshop_order_id: ORDER_ID,
@@ -38,6 +42,7 @@ function estimate(versions: ReturnType<typeof version>[], overrun: Record<string
     created_at: '2026-12-01T08:00:00.000Z',
     versions,
     overrun_warning: overrun,
+    ...frame,
     send_enabled: false,
     overrun_threshold_pct: '15.00',
   }
@@ -155,6 +160,51 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
     await expect(footer.getByRole('button', { name: /Abrechnung/ })).toBeVisible()
     await expect(footer.getByTestId('checkout-overrun-hint')).toHaveCount(0)
     await testInfo.attach('aut2719-footer-overrun-hint-notified-de-1280', { body: await footer.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  const approved = [version(1, 'APPROVED')]
+  const FRAMES = [
+    { name: 'under-threshold', frame: { current_total_gross: '226.80', deviation_pct: '5.0', deviates: false }, overrun: null, tone: 'neutral', text: '10,80' },
+    { name: 'over-threshold', frame: { current_total_gross: '270.00', deviation_pct: '25.0', deviates: true }, overrun: OVERRUN, tone: 'warning', text: '54,00' },
+    {
+      name: 'customer-notified',
+      frame: { current_total_gross: '270.00', deviation_pct: '25.0', deviates: false },
+      overrun: { ...OVERRUN, notified_at: '2026-12-03T08:00:00.000Z', notified_amount_gross: '270.00', requires_customer_notice: false },
+      tone: 'neutral',
+      text: '54,00',
+    },
+  ]
+  for (const viewport of VIEWPORTS) {
+    for (const scenario of FRAMES) {
+      test(`WHEN an estimate is approved and the order is ${scenario.name} THEN the Kostenrahmen shows ${scenario.tone} difference (${viewport.name})`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height })
+        const errors = trackErrors(page)
+        await mockOrder(page, [estimate(approved, scenario.overrun, scenario.frame)], 'IN_PROGRESS')
+        await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+        const frame = page.getByTestId('cost-frame')
+        await expect(frame).toBeVisible()
+        await expect(frame.getByTestId('cost-frame-approved')).toContainText('216,00')
+        await expect(frame.getByTestId('cost-frame-current')).toContainText(scenario.frame.current_total_gross.replace('.', ','))
+        await expect(frame.getByTestId('cost-frame-difference')).toContainText(scenario.text)
+        await expect(frame.getByTestId('cost-frame-difference')).toHaveAttribute('data-tone', scenario.tone)
+        await frame.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut2719-cost-frame-${scenario.name}-de-${viewport.name}`, { body: await frame.screenshot(), contentType: 'image/png' })
+        expect(errors).toEqual([])
+      })
+    }
+  }
+
+  test('WHEN no estimate is approved THEN the Kostenrahmen shows one line and no numbers', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockOrder(page, [estimate([version(1, 'SENT')])], 'IN_PROGRESS')
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    const none = page.getByTestId('cost-frame-none')
+    await expect(none).toHaveText('Noch kein KVA freigegeben')
+    await expect(page.getByTestId('cost-frame')).toHaveCount(0)
+    await none.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut2719-cost-frame-no-approval-de-1280', { body: await none.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 })

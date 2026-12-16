@@ -2344,6 +2344,14 @@
     "notNotified": "Der Auftragsbetrag liegt bei {{current}} brutto, freigegeben waren {{approved}}. Der Kunde wurde noch nicht über die Abweichung informiert.",
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
+  "costFrame": {
+    "title": "Kostenrahmen",
+    "approved": "Freigegeben (KVA)",
+    "current": "Aktuell",
+    "difference": "Differenz",
+    "grossNote": "Alle Beträge brutto.",
+    "noApproval": "Noch kein KVA freigegeben"
+  },
   "orderProgress": {
     "label": "Auftragsfortschritt",
     "steps": {

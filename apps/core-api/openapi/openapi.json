@@ -50912,6 +50912,20 @@
           "overrun_threshold_pct": {
             "type": "string"
           },
+          "current_total_gross": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gross total of the order now, priced like the approved version. Null while no version is approved."
+          },
+          "deviation_pct": {
+            "type": "string",
+            "nullable": true,
+            "description": "Deviation of the current gross total from the approved gross total in percent, one decimal. Null while no version is approved."
+          },
+          "deviates": {
+            "type": "boolean",
+            "description": "Same rule as the estimates list: above approved x (1 + threshold) and the customer was not told the current total."
+          },
           "customer_send_blockers": {
             "description": "Lines that block customer send until an advisor resolves zero price or claimed fitment.",
             "type": "array",
@@ -50930,6 +50944,9 @@
           "overrun_warning",
           "send_enabled",
           "overrun_threshold_pct",
+          "current_total_gross",
+          "deviation_pct",
+          "deviates",
           "customer_send_blockers"
         ]
       },
