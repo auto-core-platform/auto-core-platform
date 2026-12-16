@@ -334,9 +334,15 @@ function OverrunNoticeLine({ overrun }: { overrun: WorkshopEstimateOverrunWarnin
   )
 }
 
-/** The customer was told the current total and did not decline: nothing is left to do, so no warning (AUT-2655). */
-function isOverrunSettled(overrun: WorkshopEstimateOverrunWarning): boolean {
-  return !overrun.requires_customer_notice && overrun.notified_at !== null && overrun.customer_reaction !== 'DECLINED'
+/**
+ * What the card shows for an overrun (AUT-2655): the warning follows the estimates list rule "Weicht ab" (over the
+ * threshold and the customer not told the current total); a declined notice keeps it. A notice for the current total
+ * leaves one quiet line; anything else shows nothing.
+ */
+function overrunDisplay(overrun: WorkshopEstimateOverrunWarning): 'banner' | 'settled' | 'none' {
+  if (overrun.customer_reaction === 'DECLINED') return 'banner'
+  if (overrun.requires_customer_notice) return overrun.total_over_threshold ? 'banner' : 'none'
+  return overrun.notified_at === null ? 'none' : 'settled'
 }
 
 /** The quiet line that replaces the warning once the customer agreed to the current total. */
@@ -380,7 +386,11 @@ function EstimateOverrunBanner({
   if (!overrun || lines.length === 0) {
     return null
   }
-  if (isOverrunSettled(overrun)) {
+  const display = overrunDisplay(overrun)
+  if (display === 'none') {
+    return null
+  }
+  if (display === 'settled') {
     return <OverrunSettledLine overrun={overrun} />
   }
   return (

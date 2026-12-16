@@ -875,25 +875,30 @@ describe('overrun banner vs. settled line (AUT-2655)', () => {
     expect(line.querySelector('svg')).toBeNull()
   })
 
-  it('shows the banner again when the total rose after the notice', () => {
-    renderWith({ ...SETTLED, current_total_gross: '850.00', requires_customer_notice: true })
+  // Same states as "computeEstimateDeviation" in core-api (workshop-estimate-list-deviation.spec.ts): the card
+  // shows the banner exactly where the list says "Weicht ab", plus the declined exception.
+  it.each<[string, WorkshopEstimateOverrunWarning, boolean, 'banner' | 'settled' | 'none']>([
+    ['not notified', OVERRUN_OVER_THRESHOLD, true, 'banner'],
+    [
+      'total rose after the notice',
+      { ...SETTLED, current_total_gross: '850.00', requires_customer_notice: true },
+      true,
+      'banner',
+    ],
+    ['agreed to the current total', SETTLED, false, 'settled'],
+    ['declined', { ...SETTLED, customer_reaction: 'DECLINED' }, false, 'banner'],
+    [
+      'new lines only, not notified',
+      { ...OVERRUN_OVER_THRESHOLD, total_over_threshold: false, new_work_lines: true, new_line_count: 1 },
+      false,
+      'none',
+    ],
+  ])('list and card agree: %s', (_name, warning, listDeviates, shown) => {
+    renderWith(warning)
 
-    expect(screen.getByTestId('estimate-overrun-banner')).toBeTruthy()
-    expect(screen.queryByTestId('estimate-overrun-settled')).toBeNull()
-  })
-
-  it('keeps the banner when the customer declined', () => {
-    renderWith({ ...SETTLED, customer_reaction: 'DECLINED' })
-
-    expect(screen.getByTestId('estimate-overrun-banner')).toBeTruthy()
-    expect(screen.queryByTestId('estimate-overrun-settled')).toBeNull()
-  })
-
-  it('shows the banner while the customer was not told yet', () => {
-    renderWith(OVERRUN_OVER_THRESHOLD)
-
-    expect(screen.getByTestId('estimate-overrun-banner')).toBeTruthy()
-    expect(screen.queryByTestId('estimate-overrun-settled')).toBeNull()
+    expect(screen.queryByTestId('estimate-overrun-banner') !== null).toBe(shown === 'banner')
+    expect(screen.queryByTestId('estimate-overrun-settled') !== null).toBe(shown === 'settled')
+    expect(shown === 'banner').toBe(listDeviates || warning.customer_reaction === 'DECLINED')
   })
 })
 
