@@ -427,6 +427,98 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect(400);
     });
   });
+  describe('Shifts over midnight and shift length (AUT-2589)', () => {
+    // Historic fixture days (Vienna winter time, UTC+1); they are only checked against "not in the future".
+    const post = (body: object) =>
+      request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send(body);
+    const summary = (employeeId: string, day: string) =>
+      request(app.getHttpServer())
+        .get(`/api/hr/attendance/summary?employeeId=${employeeId}&day=${day}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+    const newEmployee = (name: string) =>
+      runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name,
+          role: 'MECHANIC',
+        });
+        return employee.id;
+      });
+    const clockIn = (employeeId: string, occurredAt: string) =>
+      post({
+        employeeId,
+        type: 'CLOCK_IN',
+        occurredAt,
+        note: 'Nachtrag',
+      }).expect(201);
+    const clockOut = (employeeId: string, occurredAt: string) =>
+      post({ employeeId, type: 'CLOCK_OUT', occurredAt, note: 'Nachtrag' });
+
+    it('splits 23:30-02:00 into 30 min on the start day and 120 min on the next', async () => {
+      const employeeId = await newEmployee('Night Split');
+      await clockIn(employeeId, '2026-11-10T22:30:00.000Z');
+      await clockOut(employeeId, '2026-11-11T01:00:00.000Z').expect(201);
+
+      expect((await summary(employeeId, '2026-11-10')).body.workMinutes).toBe(
+        30,
+      );
+      expect((await summary(employeeId, '2026-11-11')).body.workMinutes).toBe(
+        120,
+      );
+    });
+
+    it.each([
+      ['27 h', '2026-11-11T09:00:00.000Z'],
+      ['24 h + 1 min', '2026-11-11T06:01:00.000Z'],
+    ])(
+      'rejects a %s shift with ATTENDANCE_SHIFT_TOO_LONG and saves nothing',
+      async (_label, out) => {
+        const employeeId = await newEmployee(`Too Long ${_label}`);
+        await clockIn(employeeId, '2026-11-10T06:00:00.000Z');
+
+        const res = await clockOut(employeeId, out).expect(400);
+
+        expect(res.body.code).toBe('ATTENDANCE_SHIFT_TOO_LONG');
+        expect(res.body.field).toBe('occurredAt');
+        const stored = await runWithTenantContext(tenantId, () =>
+          basePrisma.attendanceEvent.count({
+            where: { tenant_id: tenantId, employee_id: employeeId },
+          }),
+        );
+        expect(stored).toBe(1);
+      },
+    );
+
+    it.each([
+      ['12 h + 1 min', '2026-11-10T18:01:00.000Z', true],
+      ['24 h', '2026-11-11T06:00:00.000Z', true],
+      ['10 h', '2026-11-10T16:00:00.000Z', false],
+    ])(
+      'saves a %s shift with 201 and needsReview %s',
+      async (_label, out, flagged) => {
+        const employeeId = await newEmployee(`Review ${_label}`);
+        await clockIn(employeeId, '2026-11-10T06:00:00.000Z');
+
+        const res = await clockOut(employeeId, out).expect(201);
+
+        expect(res.body.event.needsReview).toBe(flagged);
+        const list = await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance?from=2026-11-10&to=2026-11-11&employeeId=${employeeId}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+        expect(
+          list.body.map((e: { needsReview: boolean }) => e.needsReview),
+        ).toEqual([flagged, flagged]);
+      },
+    );
+  });
+
   describe('Attendance corrections (AUT-1377)', () => {
     const day = (offset: number, hhmm: string) => {
       const d = new Date();

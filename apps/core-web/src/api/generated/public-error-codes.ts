@@ -930,6 +930,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   ATTENDANCE_CANCEL_BREAKS_SEQUENCE: ["conflictingEventId","conflictingType","conflictingAt"],
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ["replacementEventId"],
   ATTENDANCE_SEQUENCE_INVALID: ["conflictingEventId","conflictingType","conflictingAt"],
+  ATTENDANCE_SHIFT_TOO_LONG: ["field"],
   BANK_STATEMENT_INVALID_ENTRY: ["entry"],
   BRAND_IN_USE_CATALOG_ITEMS: ["brandName","count"],
   BRAND_IN_USE_LABOR_OPERATIONS: ["brandName","count"],

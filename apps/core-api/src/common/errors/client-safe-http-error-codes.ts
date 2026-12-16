@@ -1194,6 +1194,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'conflictingAt',
   ],
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ['replacementEventId'],
+  // AUT-2589: the request field that makes the shift too long.
+  ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],

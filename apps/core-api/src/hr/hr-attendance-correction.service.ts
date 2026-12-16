@@ -23,11 +23,13 @@ import {
   ATTENDANCE_PARTNER_MISMATCH,
   deriveAttendanceState,
   assertNotInFuture,
+  assertShiftsNotTooLong,
   EFFECTIVE_ATTENDANCE_WHERE,
   findCancelPartner,
   findSequenceViolation,
   loadAttendanceTimezone,
   loadSequenceWindow,
+  reviewFlaggedIds,
   requireNote,
   sequenceInvalid,
   type SequenceEvent,
@@ -113,7 +115,12 @@ export class HrAttendanceCorrectionService {
             : null;
           const removed = partner ? [original, partner] : [original];
           const next = this.replacementOf(original, replacement);
-          await this.assertSequence(tx, tenantId, removed, next);
+          const remaining = await this.assertSequence(
+            tx,
+            tenantId,
+            removed,
+            next,
+          );
 
           let replacementId: string | null = null;
           for (const event of removed) {
@@ -143,6 +150,13 @@ export class HrAttendanceCorrectionService {
           return {
             employeeId: original.employee_id,
             eventId: replacementId ?? original.id,
+            longShift:
+              replacementId !== null &&
+              reviewFlaggedIds(
+                remaining.map((e) =>
+                  e === next ? { ...e, id: replacementId } : e,
+                ),
+              ).has(replacementId),
           };
         },
         { isolationLevel: 'Serializable' },
@@ -165,7 +179,7 @@ export class HrAttendanceCorrectionService {
     ]);
     return {
       state: deriveAttendanceState(last?.type),
-      event: mapAttendanceEvent(event),
+      event: mapAttendanceEvent(event, done.longShift),
     };
   }
 
@@ -285,7 +299,7 @@ export class HrAttendanceCorrectionService {
     tenantId: string,
     removed: AttendanceEvent[],
     next: SequenceEvent | null,
-  ): Promise<void> {
+  ): Promise<SequenceEvent[]> {
     const from = new Date(
       Math.min(
         ...removed.map((e) => e.occurred_at.getTime()),
@@ -310,6 +324,8 @@ export class HrAttendanceCorrectionService {
       const timezone = await loadAttendanceTimezone(tx, tenantId);
       throw sequenceInvalid(violation, timezone, next === null);
     }
+    assertShiftsNotTooLong(remaining);
+    return remaining;
   }
 
   private row(original: AttendanceEvent, reason: string, voids: boolean) {
