@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { parentRequired, selectableParents } from '@/lib/location-parent-rules'
 import { buildLocationSeries, locationSeriesPreview, MAX_LOCATION_SERIES } from '@/lib/location-series'
 import type { SeriesRange } from './location-series-fields'
-import { LOCATION_FIELD_REQUIRED, locationFieldErrorsFromApi, type LocationFieldErrors, type LocationTextField } from './location-text-field'
+import { locationFieldErrorsFromApi, locationRequiredErrors, type LocationFieldErrors, type LocationTextField } from './location-text-field'
 
 const EMPTY_ITEM = { name: '', code: '', type: 'warehouse' as LocationType, parentId: '' }
 const DEFAULT_RANGE: SeriesRange = { from: '1', to: '50' }
@@ -118,10 +118,7 @@ export function useLocationCreateForm({ tree, createMutation, refetch, initialTy
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault()
         if (createMutation.isPending) return
-        const missing: LocationFieldErrors = {
-            ...(newItem.name.trim() ? {} : { name: LOCATION_FIELD_REQUIRED }),
-            ...(newItem.code.trim() ? {} : { code: LOCATION_FIELD_REQUIRED }),
-        }
+        const missing = locationRequiredErrors(newItem)
         setFieldErrors(missing)
         if (Object.keys(missing).length > 0) return
         await (isTote && seriesEnabled ? createSeries() : createSingle())

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getErrorMessage } from '@/lib/error-utils'
 import { InfoHint } from '@/components/ui/info-hint'
 import { flattenLocations } from './use-location-create-form'
-import { LOCATION_FIELD_REQUIRED, LocationTextInput, locationFieldErrorsFromApi, type LocationFieldErrors } from './location-text-field'
+import { LocationTextInput, locationFieldErrorsFromApi, locationRequiredErrors, type LocationFieldErrors } from './location-text-field'
 
 // Mirrors the hierarchy rules of the API (location-hierarchy.helpers.ts).
 const ALLOWED_PARENT_TYPES: Partial<Record<LocationType, readonly LocationType[]>> = {
@@ -50,10 +50,7 @@ function EditForm({ location, tree, onClose }: { location: StorageLocation; tree
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
         if (updateMutation.isPending) return
-        const missing: LocationFieldErrors = {
-            ...(name.trim() ? {} : { name: LOCATION_FIELD_REQUIRED }),
-            ...(code.trim() ? {} : { code: LOCATION_FIELD_REQUIRED }),
-        }
+        const missing = locationRequiredErrors({ name, code })
         setFieldErrors(missing)
         if (Object.keys(missing).length > 0) return
         try {

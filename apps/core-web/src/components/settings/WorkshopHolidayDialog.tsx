@@ -33,6 +33,8 @@ import {
   useHolidayDateFeedback,
 } from '@/components/settings/holiday-date-feedback'
 import {
+  type HolidayFieldErrors,
+  holidayRequiredErrors,
   isHolidayDateTaken,
   needsPastDateConfirmation,
 } from '@/components/settings/workshop-holiday-form'
@@ -91,7 +93,7 @@ export function WorkshopHolidayDialog({
   const createMutation = useCreateWorkshopHoliday()
   const updateMutation = useUpdateWorkshopHoliday()
   const [formState, setFormState] = React.useState<FormState>(defaultFormState)
-  const [fieldErrors, setFieldErrors] = React.useState<{ name?: string; observedOn?: string }>({})
+  const [fieldErrors, setFieldErrors] = React.useState<HolidayFieldErrors>({})
   const { dateError, pastWarning, reset: resetDateFeedback, showDateTaken, askPastConfirmation } =
     useHolidayDateFeedback()
 
@@ -112,10 +114,10 @@ export function WorkshopHolidayDialog({
     if (isPending) return
 
     const name = formState.name.trim()
-    const missing = {
-      ...(name ? {} : { name: t('workshopHours.holidayDialog.toast.nameRequired') }),
-      ...(formState.observedOn ? {} : { observedOn: t('workshopHours.holidayDialog.toast.dateRequired') }),
-    }
+    const missing = holidayRequiredErrors(formState, {
+      name: t('workshopHours.holidayDialog.toast.nameRequired'),
+      observedOn: t('workshopHours.holidayDialog.toast.dateRequired'),
+    })
     setFieldErrors(missing)
     if (Object.keys(missing).length > 0) return
 
@@ -215,7 +217,6 @@ export function WorkshopHolidayDialog({
                 setFieldErrors((previous) => ({ ...previous, observedOn: undefined }))
                 resetDateFeedback()
               }}
-              aria-required
               {...(fieldErrors.observedOn
                 ? fieldInvalidProps('holiday-date-required', fieldErrors.observedOn)
                 : holidayDateInvalidProps(dateError))}
@@ -263,7 +264,7 @@ export function WorkshopHolidayDialog({
                   onChange={(time) => {
                     setFormState((previous) => ({ ...previous, openTime: time }))
                   }}
-                  aria-required
+                  required
                 />
               </div>
               <div className='space-y-2'>
@@ -274,7 +275,7 @@ export function WorkshopHolidayDialog({
                   onChange={(time) => {
                     setFormState((previous) => ({ ...previous, closeTime: time }))
                   }}
-                  aria-required
+                  required
                 />
               </div>
             </div>

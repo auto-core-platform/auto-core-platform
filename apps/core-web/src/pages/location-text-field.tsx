@@ -5,7 +5,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 
 export type LocationTextField = 'name' | 'code'
 /** Error code of an empty (or blank) name/code: the same one the API answers with, so client and server read alike. */
-export const LOCATION_FIELD_REQUIRED = 'LOCATION_FIELD_BLANK'
+const LOCATION_FIELD_REQUIRED = 'LOCATION_FIELD_BLANK'
 export type LocationFieldErrors = Partial<Record<LocationTextField, string>>
 
 /** Maps the `field_issues` of a rejected location save (400) to error codes per field; `{}` when not field-bound. */
@@ -43,4 +43,12 @@ export function LocationTextInput({ id, label, value, errorCode, placeholder, on
             <FieldError id={`${id}-error`} message={error} />
         </div>
     )
+}
+
+/** Name and code are required: blank ones get the "may not be empty" code before anything is sent. */
+export function locationRequiredErrors(values: { name: string; code: string }): LocationFieldErrors {
+    return {
+        ...(values.name.trim() ? {} : { name: LOCATION_FIELD_REQUIRED }),
+        ...(values.code.trim() ? {} : { code: LOCATION_FIELD_REQUIRED }),
+    }
 }

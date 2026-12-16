@@ -79,8 +79,6 @@ interface DateFieldProps {
   required?: boolean
   'aria-label'?: string
   'aria-invalid'?: boolean
-  /** Marks the field required for assistive tech without the native validation bubble (forms with `noValidate`). */
-  'aria-required'?: boolean
   'aria-describedby'?: string
   'data-testid'?: string
 }
@@ -97,7 +95,6 @@ export function DateField({
   required,
   'aria-label': ariaLabel,
   'aria-invalid': ariaInvalid,
-  'aria-required': ariaRequired,
   'aria-describedby': ariaDescribedBy,
   'data-testid': testId,
 }: DateFieldProps) {
@@ -146,7 +143,6 @@ export function DateField({
         aria-invalid={invalidAttr(isInvalid, ariaInvalid)}
         aria-describedby={ariaDescribedBy}
         required={required}
-        aria-required={ariaRequired}
         value={draft}
         disabled={disabled}
         aria-label={ariaLabel}
