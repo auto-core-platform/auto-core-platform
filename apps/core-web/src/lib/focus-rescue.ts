@@ -1,6 +1,8 @@
 import * as React from 'react'
 
 const MAIN_ID = 'main-content'
+const RETRIES = 12
+const RETRY_MS = 100
 const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 /** Overlays hand focus back through their own close handling (AUT-2614), so they are left alone. */
@@ -74,18 +76,28 @@ export function installFocusRescue(): () => void {
     tracked = { node: target, ancestors, path: window.location.pathname }
   }
 
-  const check = () => {
+  // Radix hands focus back in a timeout of its own and menus animate out: try again for a moment
+  // instead of trusting a single look.
+  const check = (attempt = 0) => {
     scheduled = false
     const current = tracked
     if (!current || current.node.isConnected) return
-    if (rescue(current)) tracked = null
+    const settled = rescue(current) && (document.activeElement ?? document.body) !== document.body
+    if (settled) {
+      tracked = null
+      return
+    }
+    if (attempt < RETRIES) {
+      scheduled = true
+      setTimeout(() => check(attempt + 1), RETRY_MS)
+    }
   }
 
   const observer = new MutationObserver(() => {
     if (!tracked || tracked.node.isConnected || scheduled) return
     scheduled = true
     // Let React finish rendering the follow-up control before looking for it.
-    requestAnimationFrame(() => setTimeout(check, 0))
+    requestAnimationFrame(() => setTimeout(() => check(), 0))
   })
 
   document.addEventListener('focusin', onFocusIn)
