@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
-import { CreateLocationDto } from '../../inventory/dto/create-location.dto.js';
 import {
   CreateWorkshopHolidayDto,
   UpdateWorkshopHolidayDto,
@@ -10,46 +9,53 @@ const pipe = createGlobalValidationPipe();
 const run = (metatype: new () => object, body: unknown) =>
   pipe.transform(body, { type: 'body', metatype });
 
-const holiday = { observedOn: '2026-12-24' };
-const location = { code: 'L1', type: 'warehouse' };
+const HOLIDAY_NAME_LIMIT = 120;
 
-const TRIMMED_NAME_CASES: [
-  string,
-  new () => object,
-  Record<string, unknown>,
-][] = [
-  ['create holiday', CreateWorkshopHolidayDto, holiday],
-  ['update holiday', UpdateWorkshopHolidayDto, {}],
-  ['create location', CreateLocationDto, location],
-];
-
-describe.each(TRIMMED_NAME_CASES)(
-  'trimmed master-data name (%s)',
-  (_label, dto, rest) => {
-    it.each(['   ', '', '\t \n'])(
-      'rejects blank name %j with 400',
-      async (name) => {
-        const error = (await run(dto, { ...rest, name }).catch(
-          (e: unknown) => e,
-        )) as BadRequestException;
-        expect(error).toBeInstanceOf(BadRequestException);
-        expect(error.getStatus()).toBe(400);
-        expect(JSON.stringify(error.getResponse())).toContain('name');
-      },
-    );
-
-    it('stores a name with surrounding spaces trimmed, never rejected', async () => {
-      const result = (await run(dto, { ...rest, name: '  Feiertag  ' })) as {
-        name: string;
-      };
-      expect(result.name).toBe('Feiertag');
-    });
-
-    it('rejects a name longer than its limit', async () => {
-      const error = (await run(dto, { ...rest, name: 'x'.repeat(201) }).catch(
+describe.each([
+  ['create', CreateWorkshopHolidayDto, { observedOn: '2026-12-24' }],
+  ['update', UpdateWorkshopHolidayDto, {}],
+] as const)('holiday name (%s)', (_label, dto, rest) => {
+  const rejection = async (name: string) =>
+    (
+      (await run(dto, { ...rest, name }).catch(
         (e: unknown) => e,
-      )) as BadRequestException;
-      expect(error.getStatus()).toBe(400);
-    });
-  },
-);
+      )) as BadRequestException
+    ).getResponse();
+
+  it.each(['   ', '', '\t \n'])(
+    'rejects blank name %j with a code',
+    async (name) => {
+      expect(await rejection(name)).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_HOLIDAY_VALIDATION_FAILED',
+          field_issues: [
+            { field: 'name', code: 'WORKSHOP_HOLIDAY_FIELD_BLANK' },
+          ],
+        }),
+      );
+    },
+  );
+
+  it('rejects a name one character over the limit with a code, accepts the limit', async () => {
+    expect(await rejection('x'.repeat(HOLIDAY_NAME_LIMIT + 1))).toEqual(
+      expect.objectContaining({
+        code: 'WORKSHOP_HOLIDAY_VALIDATION_FAILED',
+        field_issues: [
+          { field: 'name', code: 'WORKSHOP_HOLIDAY_FIELD_TOO_LONG' },
+        ],
+      }),
+    );
+    const accepted = (await run(dto, {
+      ...rest,
+      name: 'x'.repeat(HOLIDAY_NAME_LIMIT),
+    })) as { name: string };
+    expect(accepted.name).toHaveLength(HOLIDAY_NAME_LIMIT);
+  });
+
+  it('stores a name with surrounding spaces trimmed, never rejected', async () => {
+    const result = (await run(dto, { ...rest, name: '  Feiertag  ' })) as {
+      name: string;
+    };
+    expect(result.name).toBe('Feiertag');
+  });
+});

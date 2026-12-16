@@ -263,6 +263,9 @@ export const CANONICAL_EN_MESSAGES = {
   LOCATION_VALIDATION_FAILED: 'Some fields are invalid.',
   LOCATION_FIELD_BLANK: 'The field must not be blank.',
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
+  WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
+  WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
+  WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:

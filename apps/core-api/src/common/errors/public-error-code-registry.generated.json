@@ -4381,7 +4381,19 @@
         "existingDate"
       ]
     },
+    "WORKSHOP_HOLIDAY_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_HOLIDAY_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_HOLIDAY_REGION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_HOLIDAY_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },
