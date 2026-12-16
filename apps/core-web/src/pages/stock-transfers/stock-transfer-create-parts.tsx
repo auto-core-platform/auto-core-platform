@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 import { quantityIssue, quantityInputProps } from '@/components/inventory/quantity-field'
 import { exceedsAvailable } from './stock-transfer-availability'
 import { nextActiveIndex, resolveEnterPick, transferQtyInputId } from './stock-transfer-part-combobox'
+import { formatLocationLabel } from '@/lib/location-label'
 
 /** Largest quantity the API accepts per line (Decimal(10,3)). */
 export const TRANSFER_MAX_QTY = 9_999_999.999
@@ -348,7 +349,7 @@ export function DraftLineRow({
             <SelectContent>
               {sourceBins.map((location) => (
                 <SelectItem key={location.id} value={location.id}>
-                  {t('inventory:shared.locationCodeName', { code: location.code, name: location.name })}
+                  {formatLocationLabel(location.code, location.name)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -13,14 +13,20 @@ function hrefOf(navigate: ReturnType<typeof vi.fn>) {
 }
 
 describe('Neuer Kostenvoranschlag from customer and vehicle detail (AUT-1918)', () => {
-  it('hands the customer to the estimate dialog', () => {
+  it('opens the estimate dialog in place and never navigates (AUT-2697)', () => {
+    const navigate = vi.fn()
+    const openNewEstimate = vi.fn()
+    createCustomerPageActions(t).newEstimate.run({ id: CUSTOMER }, { navigate, openNewEstimate })
+
+    expect(openNewEstimate).toHaveBeenCalledWith(CUSTOMER)
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the estimate dialog link when the caller cannot open it in place', () => {
     const navigate = vi.fn()
     createCustomerPageActions(t).newEstimate.run({ id: CUSTOMER }, { navigate })
 
-    const url = hrefOf(navigate)
-    expect(url.pathname).toBe('/workshop/estimates')
-    expect(url.searchParams.get('action')).toBe('estimate.create')
-    expect(url.searchParams.get('quoteCustomerId')).toBe(CUSTOMER)
+    expect(hrefOf(navigate).searchParams.get('quoteCustomerId')).toBe(CUSTOMER)
   })
 
   it('hands vehicle and its customer to the estimate dialog', () => {

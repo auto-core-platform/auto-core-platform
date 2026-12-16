@@ -6,7 +6,7 @@
     "cancel": "Abbrechen",
     "draftLabel": "Entwurf {{id}}",
     "invoiceDraftTitle": "Entwurf {{number}}",
-    "creditDraftLabel": "Entwurf {{id}}",
+    "creditDraftLabel": "Gutschrift-Entwurf vom {{date}}",
     "breadcrumbInvoice": "Rechnung",
     "breadcrumbSalesOrder": "Kundenauftrag"
   },

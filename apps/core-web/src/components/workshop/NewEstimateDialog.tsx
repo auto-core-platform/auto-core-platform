@@ -59,7 +59,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
         ) : null}
       </div>
       <DialogFooter className="gap-2 max-sm:flex-col-reverse">
-        <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
           {t('estimateQuote.cancel')}
         </Button>
         <Button

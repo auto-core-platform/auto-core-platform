@@ -70,11 +70,10 @@ function AdjustmentValuationSection({
               {formatStockAdjustmentValueSource(valuation.valueSource)})
             </span>
             <span className="font-medium tabular-nums">
-              {formatNumber(valuation.unitCost, {
+              {formatCurrency(valuation.unitCost, 'EUR', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 4,
-              })}{' '}
-              €
+              })}
             </span>
           </div>
         ) : (
