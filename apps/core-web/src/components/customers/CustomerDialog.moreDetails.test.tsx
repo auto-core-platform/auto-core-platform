@@ -38,6 +38,14 @@ function renderDialog(customer?: Partial<Customer>) {
   )
 }
 
+function renderWithDraft(initialValues: Partial<Customer>) {
+  return render(
+    <MemoryRouter>
+      <CustomerDialog open onOpenChange={vi.fn()} initialValues={initialValues} />
+    </MemoryRouter>,
+  )
+}
+
 describe('CustomerDialog core fields and "more details"', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -133,5 +141,22 @@ describe('CustomerDialog core fields and "more details"', () => {
     expect(screen.getByLabelText(dialog.companyName).getAttribute('aria-required')).toBe('true')
     expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('false')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.companyName)))
+  })
+
+  it('opens the section for a reopened draft with values in it, without an extra click', () => {
+    mockApi()
+    renderWithDraft({ type: 'PRIVATE', last_name: 'Muster', payment_terms_days: 14, payment_terms_text: 'netto' })
+
+    expect(moreTrigger().getAttribute('aria-expanded')).toBe('true')
+    expect(sectionHidden()).toBe(false)
+    expect((screen.getByLabelText(dialog.paymentTerms.days) as HTMLInputElement).value).toBe('14')
+  })
+
+  it('keeps the section closed for a reopened draft with only core data', () => {
+    mockApi()
+    renderWithDraft({ type: 'PRIVATE', last_name: 'Muster', address_street: 'Testgasse 7' })
+
+    expect(moreTrigger().getAttribute('aria-expanded')).toBe('false')
+    expect(sectionHidden()).toBe(true)
   })
 })

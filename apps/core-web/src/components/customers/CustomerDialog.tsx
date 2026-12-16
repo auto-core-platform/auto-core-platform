@@ -35,7 +35,7 @@ import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
 import { CustomerAddressFields, CustomerBlockedReason, CustomerRequiredAddressFields, requiredLabelClass } from './CustomerAddressFields'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { CustomerMoreDetails } from './CustomerMoreDetails'
-import { hasMoreDetails } from './customer-more-details'
+import { moreDetailsOpenByDefault } from './customer-more-details'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
@@ -277,7 +277,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
 
                         <CustomerRequiredAddressFields control={form.control} />
 
-                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={hasMoreDetails(customer)}>
+                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={moreDetailsOpenByDefault(customer, initialValues)}>
                             <CustomerSalutationFields control={form.control} />
                             <CustomerAddressFields control={form.control} />
                             <CustomerPaymentTermsFields control={form.control} />

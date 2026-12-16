@@ -19,7 +19,7 @@ const DEFAULT_COUNTRY = 'AT'
 
 const hasText = (value: string | null | undefined) => (value ?? '').trim().length > 0
 
-/** True when an existing customer already has a value in the section, so editing shows it without an extra click. */
+/** True when an existing customer or a reopened draft already has a value in the section, so editing shows it without an extra click. */
 export function hasMoreDetails(customer: Partial<Customer> | undefined): boolean {
   if (!customer) return false
   const country = customer.address_country
@@ -32,3 +32,7 @@ export function hasMoreDetails(customer: Partial<Customer> | undefined): boolean
     })
   )
 }
+
+/** Open by default for an existing customer, or for a reopened draft (`initialValues`) with values in the section. */
+export const moreDetailsOpenByDefault = (customer?: Partial<Customer>, initialValues?: Partial<Customer>): boolean =>
+  hasMoreDetails(customer ?? initialValues)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasMoreDetails } from './customer-more-details'
+import { hasMoreDetails, moreDetailsOpenByDefault } from './customer-more-details'
 
 describe('hasMoreDetails', () => {
   it('is closed for a new customer and for one with only core data and the default country', () => {
@@ -21,5 +21,14 @@ describe('hasMoreDetails', () => {
     ['vat id', { vat_id: 'ATU1' }],
   ])('is open for %s', (_label, values) => {
     expect(hasMoreDetails(values)).toBe(true)
+  })
+})
+
+describe('moreDetailsOpenByDefault', () => {
+  it('uses the customer when editing and the reopened draft when creating', () => {
+    expect(moreDetailsOpenByDefault({ payment_terms_days: 14 }, undefined)).toBe(true)
+    expect(moreDetailsOpenByDefault(undefined, { payment_terms_text: 'netto' })).toBe(true)
+    expect(moreDetailsOpenByDefault(undefined, { address_street: 'Testgasse 7' })).toBe(false)
+    expect(moreDetailsOpenByDefault(undefined, undefined)).toBe(false)
   })
 })
