@@ -36,7 +36,7 @@ for (const width of WIDTHS) {
       const corePage = new AutoCorePage(page, deCustomers.list.addCustomer)
       await corePage.navigate('/customers')
       await corePage.createButton.click()
-      const dialog = page.getByRole('dialog')
+      const dialog = page.getByRole('dialog', { name: deCustomers.dialog.addTitle })
       const first = dialog.getByLabel(deCustomers.dialog.firstName, { exact: true })
       const last = dialog.getByLabel(deCustomers.dialog.lastName, { exact: true })
       await expect(first).toHaveAttribute('aria-required', 'true')
