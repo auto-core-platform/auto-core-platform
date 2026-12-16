@@ -208,20 +208,20 @@ function RepairTasksCard({
     {
       id: 'hours',
       header: t('taskList.columns.hours'),
-      className: 'w-24',
+      className: 'w-20',
       cell: (task) => <TaskHoursCell hours={totalsOf(task).laborStandardHours} />,
     },
     {
       id: 'parts',
       header: t('taskList.columns.parts'),
-      className: 'w-24',
+      className: 'w-16',
       cell: (task) => <TaskPartsCell lineItems={toTaskLineItems(task)} />,
     },
     {
       id: 'status',
       header: t('taskList.columns.status'),
       mobileArea: 'badge',
-      className: 'w-40',
+      className: 'w-36',
       cell: (task) => <TaskStatusPicker task={task} readOnly={isLocked} onChange={actions.onTaskStatusChange} />,
     },
     {

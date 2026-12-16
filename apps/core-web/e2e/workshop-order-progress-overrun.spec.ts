@@ -1,6 +1,27 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+
+/**
+ * Scrolls the element to the middle of the screen and checks nothing (sticky footer, phone navigation) lies on top of
+ * it, so its screenshot shows it. `toContainText` alone passes for a covered element.
+ */
+async function expectUncovered(locator: Locator) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const uncovered = await locator.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const points = [
+      [box.left + box.width / 2, box.top + 2],
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + box.width / 2, box.bottom - 2],
+    ]
+    return points.every(([x, y]) => {
+      const hit = document.elementFromPoint(x, y)
+      return hit !== null && (element === hit || element.contains(hit))
+    })
+  })
+  expect(uncovered, 'element is covered by sticky chrome').toBe(true)
+}
 import { trackErrors } from './utils/track-errors'
 
 /**
@@ -285,7 +306,7 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
       const none = page.getByTestId('cost-frame-none')
       await expect(none).toHaveText('Noch kein KVA freigegeben')
       await expect(page.getByTestId('cost-frame')).toHaveCount(0)
-      await none.scrollIntoViewIfNeeded()
+      await expectUncovered(none)
       await testInfo.attach(`aut2719-cost-frame-no-approval-de-${viewport.name}`, { body: await none.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
@@ -319,7 +340,8 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
         await expect(frame.getByTestId('cost-frame-difference')).toHaveAttribute('data-tone', scenario.tone)
         // The frame and the footer state the same current total.
         await expect(page.locator('#order-checkout').getByTestId('checkout-gross')).toContainText(scenario.frame.current_total_gross.replace('.', ','))
-        await frame.scrollIntoViewIfNeeded()
+        await expectUncovered(frame.getByTestId('cost-frame-difference'))
+        await expectUncovered(frame.getByTestId('cost-frame-current'))
         await testInfo.attach(`aut2719-cost-frame-${scenario.name}-de-${viewport.name}`, { body: await frame.screenshot(), contentType: 'image/png' })
         expect(errors).toEqual([])
       })
@@ -372,7 +394,12 @@ test.describe('AUT-2719: work order layout', () => {
       // Task table: columns, one row per task, the status picker and the net amount per task.
       const table = main.getByRole('table', { name: 'Reparaturaufgaben' })
       if (viewport.width >= 1280) {
+        // A visible table, also at 1280 with the sidebar open: the header row is laid out, not only kept for readers.
         await expect(table.getByRole('columnheader')).toHaveText(['Aufgabe', 'Soll-Zeit', 'Teile', 'Status', 'Netto'])
+        const headerBox = (await table.getByRole('columnheader', { name: 'Soll-Zeit' }).boundingBox())!
+        expect(headerBox.height).toBeGreaterThan(1)
+        expect(headerBox.width).toBeGreaterThan(1)
+        await expect(table.locator('thead')).toHaveCSS('display', 'table-header-group')
       }
       await expect(page.getByTestId('task-net-TASK-1')).toContainText('155,00')
       await expect(page.getByTestId('task-net-TASK-2')).toContainText('70,00')

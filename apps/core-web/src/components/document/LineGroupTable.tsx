@@ -53,7 +53,7 @@ const AREA_CLASS: Record<LineGroupMobileArea, string> = {
 
 /**
  * Rows of one document group (e.g. the tasks of a work order) as a table with expandable detail. One DOM for both
- * layouts: from 42rem of container width it is a real table with a header row, below it each row group becomes a
+ * layouts: from 32rem of container width it is a real table with a header row, below it each row group becomes a
  * stacked card (title and amount on top, then the badge and the meta lines with their column label). No horizontal
  * scroll on phones. Generic over the row type; all text comes from the caller.
  */
@@ -75,9 +75,9 @@ export function LineGroupTable<Row>({
     <div className={cn('@container/lines min-w-0', className)} data-testid="line-group-table">
       <table
         aria-label={label}
-        className="block w-full text-sm @min-[42rem]/lines:table @min-[42rem]/lines:table-fixed"
+        className="block w-full text-sm @min-[32rem]/lines:table @min-[32rem]/lines:table-fixed"
       >
-        <TableHeader className="sr-only @min-[42rem]/lines:not-sr-only @min-[42rem]/lines:table-header-group">
+        <TableHeader className="sr-only @min-[32rem]/lines:not-sr-only @min-[32rem]/lines:table-header-group">
           <TableRow className="hover:bg-transparent">
             {columns.map((column, index) => (
               <TableHead
@@ -111,11 +111,11 @@ export function LineGroupTable<Row>({
               {...rowProps}
               className={cn(
                 'mb-2 block rounded-lg border transition-colors hover:bg-accent focus:outline-none',
-                '@min-[42rem]/lines:mb-0 @min-[42rem]/lines:table-row-group @min-[42rem]/lines:rounded-none @min-[42rem]/lines:border-0 @min-[42rem]/lines:border-t',
+                '@min-[32rem]/lines:mb-0 @min-[32rem]/lines:table-row-group @min-[32rem]/lines:rounded-none @min-[32rem]/lines:border-0 @min-[32rem]/lines:border-t',
                 rowClass,
               )}
             >
-              <TableRow className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-0 px-3 py-2.5 hover:bg-transparent @min-[42rem]/lines:table-row @min-[42rem]/lines:p-0">
+              <TableRow className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-0 px-3 py-2.5 hover:bg-transparent @min-[32rem]/lines:table-row @min-[32rem]/lines:p-0">
                 {columns.map((column, index) => {
                   const area = column.mobileArea ?? (index === 0 ? 'title' : 'meta')
                   return (
@@ -123,11 +123,11 @@ export function LineGroupTable<Row>({
                       key={column.id}
                       data-label={column.header}
                       className={cn(
-                        'block min-w-0 p-0 @min-[42rem]/lines:table-cell @min-[42rem]/lines:px-3 @min-[42rem]/lines:py-2.5',
+                        'block min-w-0 p-0 @min-[32rem]/lines:table-cell @min-[32rem]/lines:px-3 @min-[32rem]/lines:py-2.5',
                         AREA_CLASS[area],
                         area === 'meta' &&
-                          'before:mr-1 before:content-[attr(data-label)_":"] @min-[42rem]/lines:before:content-none',
-                        column.align === 'end' && '@min-[42rem]/lines:text-right',
+                          'before:mr-1 before:content-[attr(data-label)_":"] @min-[32rem]/lines:before:content-none',
+                        column.align === 'end' && '@min-[32rem]/lines:text-right',
                       )}
                     >
                       {column.cell(row, state)}
@@ -136,12 +136,12 @@ export function LineGroupTable<Row>({
                 })}
               </TableRow>
               {expanded && renderDetail ? (
-                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[42rem]/lines:table-row">
+                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[32rem]/lines:table-row">
                   <TableCell
                     role="presentation"
                     id={detailId}
                     colSpan={columns.length}
-                    className="block p-0 @min-[42rem]/lines:table-cell"
+                    className="block p-0 @min-[32rem]/lines:table-cell"
                   >
                     {renderDetail(row)}
                   </TableCell>

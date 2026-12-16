@@ -43,7 +43,7 @@ export function DocumentPageLayout({
       <div
         className={cn(
           'grid grid-cols-1 items-start gap-6',
-          aside && '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_21.5rem]',
+          aside && '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_20rem]',
         )}
       >
         <div className="min-w-0 space-y-6" data-testid="document-main">
