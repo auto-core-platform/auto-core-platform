@@ -102,6 +102,7 @@ export class WorkshopPartLineActionsService {
       }
       const total = await undoIssuedLineQuantity(tx, {
         tenantId,
+        siteId,
         lineItemId: line.id,
         taskId,
         ledger: this.ledger,

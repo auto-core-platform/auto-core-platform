@@ -24,18 +24,20 @@ export async function undoIssuedLineQuantity(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     lineItemId: string;
     taskId: string;
     ledger: LedgerService;
   },
 ): Promise<Prisma.Decimal> {
-  const { tenantId, lineItemId, taskId, ledger } = params;
+  const { tenantId, siteId, lineItemId, taskId, ledger } = params;
   await lockRequisitionTask(tx, tenantId, taskId);
   await lockRequisitionLine(tx, tenantId, lineItemId);
 
   const open = await tx.inventoryTransaction.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: siteId,
       type: TransactionType.WORKSHOP_CONSUMPTION,
       quantity: { lt: new Prisma.Decimal(0) },
       reversed_by: { none: {} },
