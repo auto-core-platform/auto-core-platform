@@ -3,7 +3,6 @@ import { expect, request, test, type APIRequestContext } from '@playwright/test'
 import { io, type Socket } from 'socket.io-client'
 import { E2E_FULLSTACK_API_PORT } from '../../core-api/test/e2e-fullstack/constants.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
-import { gotoWithReadySession } from './harness.ts'
 import { authHeaders } from './workshop-checkout-invoice.flow.support.ts'
 
 const CHECK_IN_ACKNOWLEDGEMENT_VERSION = 'check-in-signature-v1'
@@ -148,7 +147,8 @@ test.describe('Full-stack check-in realtime (AUT-2718)', () => {
       try {
         const orderId = await createFreshOrder(advisorA, fixture)
         const draft = await createCheckInDraft(advisorA, orderId, fixture.ownerAuthToken)
-        await gotoWithReadySession(pageB, `/workshop/orders/${orderId}`)
+        // The tenant name in the shell is hidden at 375 px, so readiness is the check-in marker itself.
+        await pageB.goto(`/workshop/orders/${orderId}`)
         const marker = pageB.getByTestId('order-check-in-open')
         await expect(marker).toBeVisible()
         await pageB.evaluate(() => {
