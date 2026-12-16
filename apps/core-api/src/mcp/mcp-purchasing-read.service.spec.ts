@@ -71,6 +71,7 @@ function build(
     },
     vendor: {
       findMany: jest.fn().mockResolvedValue(options.vendors ?? []),
+      count: jest.fn().mockResolvedValue((options.vendors ?? []).length),
     },
     inventoryTransaction: {
       aggregate: jest.fn().mockResolvedValue({
@@ -411,6 +412,29 @@ describe('McpPurchasingReadService.listVendors', () => {
     const paged = prisma.vendor.findMany.mock.calls[1][0].where;
     expect(paged.name).toEqual({ contains: 'qa24', mode: 'insensitive' });
     expect(paged.AND).toHaveLength(1);
+    // The total counts the filtered set, not the cursor position.
+    expect(prisma.vendor.count.mock.calls[1][0]).toEqual({
+      where: {
+        tenant_id: TENANT_A,
+        name: { contains: 'qa24', mode: 'insensitive' },
+      },
+    });
+  });
+
+  it('returns the filtered total in meta on every page', async () => {
+    const vendors = [
+      {
+        id: VENDOR_ID,
+        name: VENDOR_NAME,
+        createdAt: new Date('2026-09-02T00:00:00.000Z'),
+      },
+    ];
+    const { service, prisma } = build({ vendors });
+    prisma.vendor.count.mockResolvedValue(25);
+
+    const page = await service.listVendors({ query: 'qa24', pageSize: 1 });
+
+    expect(page.meta).toMatchObject({ total: 25, page_size: 1 });
   });
 
   it('returns rows of id, name, and active, with a cursor when more vendors exist', async () => {

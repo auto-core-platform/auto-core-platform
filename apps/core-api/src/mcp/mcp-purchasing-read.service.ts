@@ -186,27 +186,32 @@ export class McpPurchasingReadService {
     const tenantId = await this.tenantContext.getTenantId();
     const pageSize = input.pageSize ?? MCP_DEFAULT_PAGE_SIZE;
 
-    const where: Prisma.VendorWhereInput = { tenant_id: tenantId };
+    const filter: Prisma.VendorWhereInput = { tenant_id: tenantId };
     if (input.query) {
-      where.name = { contains: input.query, mode: 'insensitive' };
+      filter.name = { contains: input.query, mode: 'insensitive' };
     }
+    const where: Prisma.VendorWhereInput = { ...filter };
     if (input.cursor) {
       where.AND = [vendorsOlderThan(decodeCursorOrThrow(input.cursor))];
     }
 
     // Only id, name, and createdAt are selected: bank and contact fields never leave the database here.
-    const records = await this.prisma.vendor.findMany({
-      where,
-      orderBy: VENDORS_NEWEST_FIRST,
-      take: pageSize + 1,
-      select: { id: true, name: true, createdAt: true },
-    });
-    return buildMcpKeysetPage({
+    const [records, total] = await Promise.all([
+      this.prisma.vendor.findMany({
+        where,
+        orderBy: VENDORS_NEWEST_FIRST,
+        take: pageSize + 1,
+        select: { id: true, name: true, createdAt: true },
+      }),
+      this.prisma.vendor.count({ where: filter }),
+    ]);
+    const page = buildMcpKeysetPage({
       records,
       pageSize,
       cursorOf: (record) => keysetCursorOf(record.createdAt, record.id),
       mapRow: toMcpVendorRow,
     });
+    return { ...page, meta: { ...page.meta, total } };
   }
 
   /**

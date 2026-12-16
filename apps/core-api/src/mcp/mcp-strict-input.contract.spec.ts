@@ -11,7 +11,7 @@ type CreateServer =
 async function connect(createServer: CreateServer) {
   const executeTool = jest.fn().mockResolvedValue({
     data: [],
-    meta: { page_size: 5, next_cursor: null },
+    meta: { page_size: 5, next_cursor: null, total: 0 },
     truncated: false,
   });
   const server = createServer(
@@ -116,13 +116,25 @@ describe.each([
       await client.close();
     });
 
-    it('keeps the SDK error for an unknown tool name', async () => {
+    it('keeps the SDK JSON-RPC code InvalidParams (-32602) for unknown tool, wrong type and unknown key', async () => {
       const { client } = await connect(create);
-      const result = await client
-        .callTool({ name: 'no_such_tool', arguments: {} })
-        .catch((error: unknown) => error);
-      const message = result instanceof Error ? result.message : textOf(result);
-      expect(message).toContain('no_such_tool');
+      const unknownTool = await client.callTool({
+        name: 'no_such_tool',
+        arguments: {},
+      });
+      const wrongType = await client.callTool({
+        name: 'list_vendors',
+        arguments: { pageSize: 'ten' },
+      });
+      const unknownKey = await client.callTool({
+        name: 'list_vendors',
+        arguments: { search: 'x' },
+      });
+      for (const result of [unknownTool, wrongType, unknownKey]) {
+        expect(result.isError).toBe(true);
+        expect(textOf(result)).toMatch(/^MCP error -32602: /);
+      }
+      expect(textOf(unknownTool)).toContain('no_such_tool');
       await client.close();
     });
   },
