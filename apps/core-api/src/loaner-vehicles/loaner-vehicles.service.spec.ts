@@ -5,11 +5,61 @@ import {
   LOANER_PERIOD_END_IN_PAST,
   LOANER_ORDER_CUSTOMER_MISMATCH,
   LOANER_ORDER_NOT_OPEN,
+  LOANER_VEHICLE_ALREADY_IN_FLEET,
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 import { getLoanerNow, setLoanerNowForTests } from './loaner-clock.js';
 import { loanerOverlapException } from './loaner.errors.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
+
+describe('LoanerVehiclesService.createFleetVehicle duplicate (AUT-2518)', () => {
+  function buildService(create: jest.Mock, existing: unknown) {
+    const prisma = {
+      vehicle: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'veh-1', customer: null }),
+      },
+      loanerVehicle: {
+        findFirst: jest.fn().mockResolvedValue(existing),
+        create,
+      },
+    };
+    const tenant = { getTenantId: jest.fn().mockResolvedValue('t-1') };
+    const site = { getSiteId: jest.fn().mockResolvedValue('s-1') };
+    const authorization = { assertWriteAccess: jest.fn() };
+    return new LoanerVehiclesService(
+      prisma as never,
+      tenant as never,
+      site as never,
+      authorization as never,
+    );
+  }
+
+  const dto = { vehicleId: 'veh-1', displayName: 'Fabia' } as never;
+
+  it('rejects an existing fleet vehicle before insert', async () => {
+    const create = jest.fn();
+    const service = buildService(create, { display_name: 'Haus Fabia' });
+    await expect(service.createFleetVehicle(dto)).rejects.toMatchObject({
+      response: {
+        code: LOANER_VEHICLE_ALREADY_IN_FLEET,
+        displayName: 'Haus Fabia',
+      },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('maps a racing P2002 to the own code instead of the generic one', async () => {
+    const p2002 = new Prisma.PrismaClientKnownRequestError('dup', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target: ['tenant_id', 'vehicle_id'] },
+    });
+    const service = buildService(jest.fn().mockRejectedValue(p2002), null);
+    await expect(service.createFleetVehicle(dto)).rejects.toMatchObject({
+      response: { code: LOANER_VEHICLE_ALREADY_IN_FLEET },
+    });
+  });
+});
 
 describe('LoanerVehiclesService', () => {
   let service: LoanerVehiclesService;
@@ -1232,14 +1282,12 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
       vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: null }) },
       loanerVehicle: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'lv-1',
-            vehicle_id: 'v-1',
-            active: true,
-            status: 'AVAILABLE',
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'lv-1',
+          vehicle_id: 'v-1',
+          active: true,
+          status: 'AVAILABLE',
+        }),
       },
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
     };

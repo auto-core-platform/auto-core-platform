@@ -255,6 +255,14 @@ describe('workshop-intake.helpers', () => {
   });
 
   describe('buildWorkshopCustomerSearchWhere', () => {
+    it.each([undefined, ''])('does not throw for %p', (query) => {
+      const where = buildWorkshopCustomerSearchWhere(
+        'tenant-1',
+        query as string | undefined,
+      );
+      expect(where.tenant_id).toBe('tenant-1');
+    });
+
     it('builds tenant-isolated customer filter for non-uuid', () => {
       const where = buildWorkshopCustomerSearchWhere('tenant-1', 'Doe');
       expect(where).toEqual({

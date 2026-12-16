@@ -4,6 +4,7 @@ import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 
 export function RelatedCreditNotesCard({ creditContext }: { creditContext?: InvoiceCreditContextResponseDto }) {
@@ -28,7 +29,7 @@ export function RelatedCreditNotesCard({ creditContext }: { creditContext?: Invo
                 className="font-medium text-primary hover:underline"
               >
                 {creditNote.creditNumber ??
-                  t('shared.creditDraftLabel', { id: creditNote.id.slice(0, 8) })}
+                  t('shared.creditDraftLabel', { date: formatDateShort(creditNote.date, { timeZone: 'UTC' }) })}
               </Link>
               <div className="text-sm text-muted-foreground">{creditNote.reason}</div>
             </div>

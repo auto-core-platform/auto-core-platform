@@ -14723,6 +14723,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
+            contact_email_ok?: boolean;
         };
         WorkshopBillToCustomerDto: {
             id: string;
@@ -14733,6 +14735,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
+            contact_email_ok?: boolean;
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
@@ -15132,7 +15136,7 @@ export interface components {
             warrantyClaimId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
-            /** @description AUT-2026: false skips the automatic ready email when this update completes the order. Default true. */
+            /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
         };
         WorkshopInspectionItemResponseDto: {
@@ -15170,7 +15174,10 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
-            /** @example 1.5 */
+            /**
+             * @description At least 0.001; 0 is accepted only for an already cancelled line, which is ignored.
+             * @example 1.5
+             */
             qty: number;
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
@@ -15404,12 +15411,22 @@ export interface components {
             /** @example KV-2026-0011 */
             estimateNumber: string;
             /**
+             * Format: uuid
+             * @description Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658).
+             */
+            versionId: string;
+            /**
              * @description Number of the newest estimate version (anchor target).
              * @example 1
              */
             version: number;
             /** @description True when the vehicle already had an open order (and estimate) that was reused. */
             reused: boolean;
+            /**
+             * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
+             * @example []
+             */
+            warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
         };
         WorkshopEstimateApprovalDto: {
             id: string;
@@ -16932,8 +16949,10 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
-            /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
+            /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
+            /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
+            sentMediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** @description Latest finding sent to the advisor for this task (any status), or null. */
             latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;
@@ -19249,6 +19268,18 @@ export interface components {
             allowanceMinutes: number;
             /** @example 0 */
             carryoverMinutes: number;
+            /**
+             * @description Entitled + carryover - booked; negative when overdrawn
+             * @example 4300
+             */
+            remainingMinutes: number;
+            /**
+             * @description Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE
+             * @example [
+             *       "LEAVE_BALANCE_NEGATIVE"
+             *     ]
+             */
+            warnings: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -28965,8 +28996,8 @@ export interface operations {
     };
     WorkshopController_search: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string;
             };
             header?: never;
             path?: never;

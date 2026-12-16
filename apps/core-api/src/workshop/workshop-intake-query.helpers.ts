@@ -417,8 +417,9 @@ export function buildVehicleSearchWhere(
 
 export function buildWorkshopCustomerSearchWhere(
   tenantId: string,
-  query: string,
+  rawQuery?: string,
 ): Prisma.CustomerWhereInput {
+  const query = typeof rawQuery === 'string' ? rawQuery : '';
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       query,

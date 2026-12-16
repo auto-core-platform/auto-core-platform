@@ -94,7 +94,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
           choice.notifyCustomer,
         )
       }
-      await run()
+      await run(choice.estimateOverrideReason)
     },
     [t, updateTask],
   )

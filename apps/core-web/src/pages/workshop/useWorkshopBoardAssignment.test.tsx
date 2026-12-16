@@ -56,6 +56,21 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
     act(() => lastToast().action?.onClick())
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
     expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a' })
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(2))
+    expect(lastToast().message).toBe('Mechaniker zugewiesen')
+    expect(lastToast().message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+    expect(lastToast().action).toBeUndefined()
+  })
+
+  it('unresolved target name: plain success toast, no id and no empty arrow', async () => {
+    const uuid = 'a071ec16-7aa7-4399-9a2c-77de9789ebff'
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', { kind: 'mechanic', id: uuid, label: '' }))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('Mechaniker zugewiesen')
+    expect(lastToast().message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+    expect(lastToast().message).not.toContain('→')
+    expect(lastToast().action?.label).toBe('Rückgängig')
   })
 
   it('bay move: undo PATCHes the previous bay', async () => {
@@ -92,5 +107,36 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
     expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', mechanicId: 'mech-b', handover: 'ALL' })
     expect(mocks.success).toHaveBeenCalledWith('Mechaniker zugewiesen')
     expect(mocks.success.mock.calls[0]).toHaveLength(1)
+  })
+})
+
+describe('scheduled bay removal confirmation (AUT-2512)', () => {
+  const scheduled = { ...order, status: 'SCHEDULED', scheduledStartAt: '2026-12-16T09:00:00.000Z' } as unknown as BoardOrder
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.mutateAsync.mockResolvedValue({})
+  })
+
+  it('asks first, sends nothing on cancel, and PATCHes bayId null on confirm', async () => {
+    const { result } = setup('bay', [scheduled])
+    act(() => result.current.assign('o1', null, 'bay'))
+    expect(result.current.bayRemovalOrderNumber).toBe('WO-1')
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+
+    act(() => result.current.cancelBayRemoval())
+    expect(result.current.bayRemovalOrderNumber).toBeNull()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
+
+    act(() => result.current.assign('o1', null, 'bay'))
+    act(() => result.current.confirmBayRemoval())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null }))
+  })
+
+  it('does not ask for an intake order', async () => {
+    const { result } = setup('bay', [{ ...order, status: 'INTAKE' } as unknown as BoardOrder])
+    act(() => result.current.assign('o1', null, 'bay'))
+    expect(result.current.bayRemovalOrderNumber).toBeNull()
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null }))
   })
 })

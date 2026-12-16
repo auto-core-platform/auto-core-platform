@@ -8,7 +8,12 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   AssignBoardDto,
   BoardActiveQueryDto,
@@ -47,8 +52,9 @@ export class WorkshopController {
   }
 
   @Get('search')
+  @ApiQuery({ name: 'q', required: false, type: String })
   @ApiOkResponse({ type: WorkshopSearchResponseDto })
-  search(@Query('q') q: string) {
+  search(@Query('q') q: string = '') {
     this.logAction('search');
     return this.intakeService.search(q);
   }

@@ -4,17 +4,19 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   useAdjustInventoryStock,
+  useInventoryItem,
   useInventoryStockByLocation,
   useAdjustmentValuation,
   type AdjustmentValuation,
   type StockAdjustmentReason,
 } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { QuantitySubmit, parseQuantityText, useQuantityReason } from './quantity-field'
 import { BinPicker } from './BinPicker'
-import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
@@ -106,7 +108,7 @@ function AdjustmentValuationSection({
       {isManualMode ? (
         <div className="grid gap-3 rounded-md border border-border p-3">
           <div className="grid gap-2">
-            <Label htmlFor="adjust-unit-cost">{t('dialogs.adjustStock.manualUnitCost')}</Label>
+            <Label htmlFor="adjust-unit-cost" className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.manualUnitCost')}</Label>
             <Input
               id="adjust-unit-cost"
               name="unitCost"
@@ -120,7 +122,7 @@ function AdjustmentValuationSection({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="adjust-override-reason">{t('dialogs.adjustStock.overrideReason')}</Label>
+            <Label htmlFor="adjust-override-reason" className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.overrideReason')}</Label>
             <Input
               id="adjust-override-reason"
               name="overrideReason"
@@ -171,7 +173,7 @@ function computeAdjustmentPreview(params: {
   const needsManualValue = valuation !== undefined && valuation.unitCost === null
   const isManualMode = Boolean(valuation?.canOverrideValue) && (needsManualValue || overrideEnabled)
   const effectiveUnitCost = resolveEffectiveUnitCost(valuation, isManualMode, manualUnitCost)
-  const parsedQuantity = Number(quantityText)
+  const parsedQuantity = parseQuantityText(quantityText) ?? Number.NaN
   const validPreview =
     !Number.isNaN(parsedQuantity) && parsedQuantity !== 0 && !Number.isNaN(effectiveUnitCost)
   const extendedPreview = validPreview ? Math.round(parsedQuantity * effectiveUnitCost * 100) / 100 : null
@@ -328,6 +330,7 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
   const [manualUnitCost, setManualUnitCost] = React.useState('')
   const [overrideReason, setOverrideReason] = React.useState('')
   const [quantityError, setQuantityError] = React.useState<string | null>(null)
+  const { data: item } = useInventoryItem(open ? itemId : '')
 
   const { data: valuation, refetch: refetchValuation } = useAdjustmentValuation(itemId, locationId, open)
   const { mode, countPreview, effectiveQuantityText, resetMode, changeMode, defaultModeForReason } =
@@ -360,6 +363,8 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
     overrideEnabled,
     manualUnitCost,
   })
+
+  const quantityReason = useQuantityReason()(quantityText, { unit: item?.unit, rule: mode === 'count' ? 'nonNegative' : 'nonZero' })
 
   const handleReasonChange = (value: string) => {
     setReason(value as StockAdjustmentReason)
@@ -409,13 +414,13 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[460px]">
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>{t('dialogs.adjustStock.title')}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label>{t('dialogs.adjustStock.storageBin')}</Label>
+              <Label className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.storageBin')}</Label>
               <BinPicker
                 ariaLabel={t('dialogs.adjustStock.storageBin')}
                 placeholder={t('dialogs.adjustStock.selectBin')}
@@ -440,11 +445,12 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
                 setQuantityError(null)
               }}
               quantityError={quantityError}
+              reason={quantityReason}
               countPreview={countPreview}
             />
 
             <div className="grid gap-2">
-              <Label>{t('dialogs.adjustStock.reason')}</Label>
+              <Label className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.reason')}</Label>
               <Select value={reason} onValueChange={handleReasonChange}>
                 <SelectTrigger className="max-sm:min-h-11">
                   <SelectValue placeholder={t('dialogs.adjustStock.selectReason')} />
@@ -490,9 +496,10 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
             ) : null}
           </div>
           <DialogFooter>
-            <SubmitButtonPending
-              type="submit"
+            <QuantitySubmit
+              id="adjust-submit-reason"
               pending={adjustMutation.isPending}
+              reason={quantityReason}
               label={t('actions.applyAdjustment')}
               className="max-sm:min-h-11"
             />
