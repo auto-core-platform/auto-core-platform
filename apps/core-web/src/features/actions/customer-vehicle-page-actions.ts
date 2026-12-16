@@ -20,6 +20,8 @@ export type RecordActionNavigation = {
   navigate: NavigateFunction
   location?: { pathname: string; search: string }
   setSearchParams?: SetURLSearchParams
+  /** The customer page opens the estimate dialog in place; the URL stays on the customer. */
+  openNewEstimate?: (customerId: string) => void
 }
 
 export function openRecordActionDialog(
@@ -104,7 +106,7 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     icon: FileText,
     isAllowed: canManageWorkshopEstimates,
     isEnabled: () => true,
-    run: ({ id }, { navigate }) => { navigate(buildNewEstimateHref({ customerId: id })) },
+    run: ({ id }, { openNewEstimate }) => { openNewEstimate?.(id) },
   }
 
   return {
