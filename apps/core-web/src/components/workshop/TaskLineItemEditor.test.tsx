@@ -538,6 +538,54 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 1.25 })])
     })
 
+    it('removes a line with its delete button', () => {
+      const { onLineItemsChange } = renderLine()
+      fireEvent.click(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') }))
+      expect(onLineItemsChange).toHaveBeenCalledWith([])
+    })
+
+    it('saves the actual hours of a labor line', () => {
+      const onLineItemsChange = vi.fn()
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[{ id: 'a', type: 'LABOR', itemNo: 'L-1', description: 'Diagnose', qty: 1, unitPrice: 90, actualHours: 1 }]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      const hours = screen.getByRole('textbox', { name: tle.actualHoursAria })
+      fireEvent.change(hours, { target: { value: '2' } })
+      fireEvent.blur(hours)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ actualHours: 2 })])
+    })
+
+    it('hides a cancelled line and keeps it out of the total (AUT-2706)', () => {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[
+            item,
+            { id: 'gone', type: 'PART', itemNo: 'GONE-1', description: 'Gone', qty: 5, unitPrice: 100, partExecutionStatus: 'CANCELLED' },
+          ]}
+          readOnly={false}
+          onLineItemsChange={vi.fn()}
+        />,
+      )
+      expect(screen.queryByText('GONE-1')).toBeNull()
+      expect(screen.getByText('P-1')).toBeInTheDocument()
+      expect(screen.queryByText(/500/)).toBeNull()
+    })
+
+    it('shows the quantities read-only', () => {
+      render(
+        <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[item]} readOnly onLineItemsChange={vi.fn()} />,
+      )
+      expect(screen.queryByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeNull()
+    })
+
     it('gives every input of the line table and the quick-entry row an accessible name', () => {
       renderLine()
       const textboxes = screen.getAllByRole('textbox')
