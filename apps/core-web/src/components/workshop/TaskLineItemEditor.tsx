@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isCancelledLineItem } from '@/lib/cancelled-line-item'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'framer-motion'
 import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react'
@@ -384,9 +385,10 @@ export function TaskLineItemEditor({
     : stagedLineItem
       ? null
       : tw('taskLineEditor.addNeedsItem')
-  const partsSubtotal = sumLineItems(lineItems, 'PART')
-  const feesSubtotal = sumLineItems(lineItems, 'FEE')
-  const laborSubtotal = sumLineItems(lineItems, 'LABOR')
+  const visibleLineItems = lineItems.filter((item) => !isCancelledLineItem(item))
+  const partsSubtotal = sumLineItems(visibleLineItems, 'PART')
+  const feesSubtotal = sumLineItems(visibleLineItems, 'FEE')
+  const laborSubtotal = sumLineItems(visibleLineItems, 'LABOR')
   const taskTotal = partsSubtotal + feesSubtotal + laborSubtotal
 
   return (
@@ -524,7 +526,7 @@ export function TaskLineItemEditor({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {lineItems.length === 0 && (
+              {visibleLineItems.length === 0 && (
                 <TableRow>
                   <TableCell
                     colSpan={readOnly ? 5 : 6}
@@ -534,7 +536,7 @@ export function TaskLineItemEditor({
                   </TableCell>
                 </TableRow>
               )}
-              {lineItems.map((item) => {
+              {visibleLineItems.map((item) => {
                 const standardHours = laborStandardHours(item)
                 const efficiencyRatio = calculateEfficiencyRatio(
                   standardHours,

@@ -14,6 +14,7 @@ import type {
 } from '@/api/types'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { isCancelledLineItem } from '@/lib/cancelled-line-item'
 
 export interface TaskLineItemInput {
   id?: string
@@ -27,6 +28,7 @@ export interface TaskLineItemInput {
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  partExecutionStatus?: string | null
 }
 
 export function buildUiLineItems(
@@ -55,7 +57,7 @@ function isClientTempLineItemId(id: string): boolean {
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
-  return items.map(
+  return items.filter((item) => !isCancelledLineItem(item)).map(
     ({
       id,
       type,
@@ -192,12 +194,15 @@ export function useWorkshopTaskLineItems({
           [taskId]: previousItems,
         }))
 
-        const fallbackMessage =
+        // A 400 carries an English validation text; the user sees the German one.
+        toast.error(
           status === 400
             ? i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
-            : i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' })
-
-        toast.error(getErrorMessage(error, fallbackMessage))
+            : getErrorMessage(
+                error,
+                i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }),
+              ),
+        )
       }
     }
 
