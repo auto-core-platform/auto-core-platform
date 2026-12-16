@@ -184,13 +184,13 @@ async function asRole(page: Page, role: string) {
   await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
 }
 
-async function openBookingDialog(page: Page, refused: RefusedCase) {
+async function openBookingDialog(page: Page, refused: RefusedCase, heading = 'Urlaub buchen') {
   await page.clock.setFixedTime(new Date(`${TODAY}T08:00:00.000Z`))
   await mockLeavePage(page, refused)
   await new AutoCorePage(page, '').navigate('/hr/leave')
   await page.getByRole('button', { name: '+ Urlaub' }).first().click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'Urlaub buchen' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: heading })).toBeVisible()
   return dialog
 }
 
@@ -209,7 +209,13 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await asRole(page, 'SALES')
     const problems = watchForErrors(page)
-    const dialog = await openBookingDialog(page, startInPast)
+    const dialog = await openBookingDialog(page, startInPast, 'Eigenen Urlaub eintragen')
+    await expect(dialog.getByText('Ab heute, wird vom Resturlaub abgezogen.')).toBeVisible()
+    await expect(dialog.getByText('Urlaub für einen Mitarbeiter buchen.')).toHaveCount(0)
+    await expect(dialog.getByText('Mitarbeiter', { exact: true })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toHaveCount(0)
+    await expect(dialog.getByRole('textbox', { name: 'Beginn', exact: true })).toBeFocused()
+    await testInfo.attach('hr-leave-self-sales-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await test.step('start date has today as minimum', async () => {
       const start = dialog.getByRole('textbox', { name: 'Beginn', exact: true })
@@ -233,7 +239,7 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
           : route.fallback(),
       )
 
-      await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+      await dialog.getByRole('button', { name: 'Eintragen', exact: true }).click()
       await expect(dialog.getByRole('alert')).toHaveText(startInPast.text)
       await testInfo.attach('hr-leave-self-past-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
@@ -245,6 +251,9 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     await asRole(page, 'ADMIN')
     const problems = watchForErrors(page)
     const dialog = await openBookingDialog(page, startInPast)
+    await expect(dialog.getByText('Urlaub für einen Mitarbeiter buchen.')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: '+ Urlaub' })).toBeVisible()
+    await testInfo.attach('hr-leave-admin-dialog-unchanged-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     const start = dialog.getByRole('textbox', { name: 'Beginn', exact: true })
     await start.fill('23.11.2026')

@@ -348,7 +348,6 @@
     "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
     "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
     "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
-    "requestLeave": "+ Request leave",
     "status": {
       "REQUESTED": "Requested"
     },
@@ -417,6 +416,10 @@
       "bookTitle": "Book leave",
       "viewDescription": "Review the selected leave booking.",
       "bookDescription": "Book leave for an employee.",
+      "bookOwnTitle": "Enter your leave",
+      "bookOwnDescription": "From today, deducted from your remaining leave.",
+      "submitOwn": "Submit",
+      "submitOwnRequest": "Request",
       "rejectReason": "Rejection reason",
       "employee": "Employee",
       "start": "Start",

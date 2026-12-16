@@ -183,6 +183,10 @@ export async function reserveStockPrepVehicle(
   }
 }
 
+function scheduleWindowError(code: string): BadRequestException {
+  return new BadRequestException({ code, message: code });
+}
+
 /**
  * The window of an unbooked order. Start and end are stored only as a valid pair (end after start),
  * because the planner and the bay conflict check only use a slot when both are set.
@@ -193,16 +197,20 @@ function resolveUnbookedWindow(
   if (!dto.scheduledStartAt && !dto.scheduledEndAt) {
     return null;
   }
-  const start = parseScheduleInstant(dto.scheduledStartAt ?? '');
-  const end = parseScheduleInstant(dto.scheduledEndAt ?? '');
+  if (!dto.scheduledStartAt) {
+    throw scheduleWindowError('WORKSHOP_SCHEDULE_START_REQUIRED');
+  }
+  if (!dto.scheduledEndAt) {
+    throw scheduleWindowError('WORKSHOP_SCHEDULE_END_REQUIRED');
+  }
+  const start = parseScheduleInstant(dto.scheduledStartAt);
+  const end = parseScheduleInstant(dto.scheduledEndAt);
   if (
     Number.isNaN(start.getTime()) ||
     Number.isNaN(end.getTime()) ||
     end <= start
   ) {
-    throw new BadRequestException(
-      'scheduledStartAt and scheduledEndAt must be given together, with scheduledEndAt after scheduledStartAt',
-    );
+    throw scheduleWindowError('WORKSHOP_SCHEDULE_END_BEFORE_START');
   }
   assertScheduleWindowPlausible(start, end);
   return { scheduled_start_at: start, scheduled_end_at: end };

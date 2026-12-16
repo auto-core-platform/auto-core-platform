@@ -64,7 +64,7 @@ describe('HrAttendanceService', () => {
         create: jest.fn(),
       },
       employee: {
-        findFirst: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }),
         findMany: jest.fn(),
       },
       site: {
@@ -1177,6 +1177,56 @@ describe('HrAttendanceService', () => {
   });
 
   describe('getAttendanceSummary', () => {
+    it('answers an unknown employee with 404 ATTENDANCE_EMPLOYEE_NOT_FOUND inside the tenant scope', async () => {
+      prisma.employee.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.getAttendanceSummary({
+          employeeId: 'emp-x',
+          day: '2026-12-08',
+        }),
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'ATTENDANCE_EMPLOYEE_NOT_FOUND' },
+      });
+      expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'emp-x', tenant_id: 'tenant-1' },
+        }),
+      );
+      expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
+    });
+
+    it.each(['2026-13-01', '2026-02-30', 'abc', '2026-1-1'])(
+      'rejects day %s with 400 ATTENDANCE_DAY_INVALID',
+      async (day) => {
+        await expect(
+          service.getAttendanceSummary({ employeeId: 'emp-1', day }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: { code: 'ATTENDANCE_DAY_INVALID' },
+        });
+        expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns all-zero totals for a day without events', async () => {
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+
+      const result = await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-08',
+      });
+
+      expect(result).toEqual({
+        workMinutes: 0,
+        pauseMinutes: 0,
+        doctorMinutes: 0,
+        runningSince: null,
+        breakMissing: false,
+      });
+    });
+
     it('scopes the query to tenant, employee and the tenant-local day and returns totals', async () => {
       prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
       prisma.attendanceEvent.findMany.mockResolvedValue([

@@ -9,6 +9,7 @@ import { createMockBay, createMockEmployee, createMockPlannerBooking, createMock
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 import { expectReasonUnderButton } from './utils/reason-under-button'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 const P = DE_WORKSHOP.planner
 
@@ -2145,6 +2146,29 @@ test.describe('Blueprint: Workshop Planner', () => {
       expect(problems, 'console, page and network errors').toEqual([])
       await testInfo.attach(`aut-2072-schedule-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+  }
+
+  // AUT-2407: an order taken in with an appointment but without bay and mechanic shows in the "No bay" list on its day.
+  const appointmentOrder = { ...unassignedOrder, orderId: 'wo-0011', orderNumber: 'WO-2026-0011', mechanicId: null, mechanicName: null }
+  for (const locale of ['de', 'en'] as const) {
+    for (const width of [1280, 375]) {
+      test(`AUT-2407: WHEN an intake order has an appointment but no bay THEN the planner lists it on its day (${locale}-${width})`, async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), locale)
+        await mockShellRoutes(page)
+        await mockScopeContextHandshake(page)
+        await page.setViewportSize({ width, height: 812 })
+        await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [appointmentOrder], unassignedTotal: 1 } as typeof mockPlanner)
+        await page.goto('/workshop/planner?date=2026-08-21')
+
+        const list = page.getByTestId('planner-unassigned')
+        await expect(list.getByRole('heading', { name: locale === 'de' ? 'Ohne Arbeitsplatz (1)' : 'No bay (1)' })).toBeVisible()
+        await expect(list).toContainText('WO-2026-0011')
+        await expectNoPageScroll(page)
+        expect(problems, 'console, page and network errors').toEqual([])
+        await testInfo.attach(`aut-2407-planner-no-bay-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
   }
 
   const runningOrder = { ...unassignedOrder, orderId: 'wo-0010', orderNumber: 'WO-2026-0010', status: 'IN_PROGRESS' }

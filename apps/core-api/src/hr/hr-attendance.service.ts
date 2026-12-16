@@ -46,7 +46,9 @@ import {
   loadSequenceWindow,
   loadSummaryEvents,
   reviewFlaggedIds,
+  employeeNotFound,
   requireNote,
+  requireValidDay,
   sequenceInvalid,
   type SequenceEvent,
 } from './hr-attendance-sequence.js';
@@ -472,8 +474,16 @@ export class HrAttendanceService {
   ): Promise<AttendanceDaySummaryDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    const dayText = requireValidDay(query.day);
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: query.employeeId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!employee) {
+      throw employeeNotFound(query.employeeId);
+    }
     const timezone = await this.getTenantTimezone(tenantId);
-    const { year, month, day } = parseLocalDate(query.day);
+    const { year, month, day } = parseLocalDate(dayText);
     const dayStart = zonedWallClockToUtc(timezone, year, month, day, 0, 0);
     const dayEnd = zonedWallClockToUtc(timezone, year, month, day + 1, 0, 0);
 
