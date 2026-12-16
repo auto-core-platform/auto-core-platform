@@ -851,20 +851,26 @@ async function resolveAuditAfterRow(
   if (!args.select && !args.include) {
     return afterRaw;
   }
-  const delegate = prepared.modelDelegate;
   // Raw id value (not the stringified entity id): Int-keyed models such as
   // Brand and RevenueGroup reject a string in `where`.
   const id = asRecord(afterRaw)?.id ?? asRecord(prepared.beforeRaw)?.id;
+  return (await readFullRow(prepared.modelDelegate, id)) ?? afterRaw;
+}
+
+async function readFullRow(
+  delegate: PrismaModelDelegate | undefined,
+  id: unknown,
+): Promise<unknown> {
   if (typeof delegate?.findFirst !== 'function' || id == null) {
-    return afterRaw;
+    return null;
   }
   try {
-    return (await delegate.findFirst({ where: { id } })) ?? afterRaw;
+    return await delegate.findFirst({ where: { id } });
   } catch (error) {
     logger.debug(
       `[AuditExtension] Failed to re-read after row: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return afterRaw;
+    return null;
   }
 }
 

@@ -1,57 +1,44 @@
-import { AuditLogAction, Prisma } from '@prisma/client';
+import { AuditLogAction, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { auditEntityTypeSpellings } from './audit-entity-type.util.js';
-import type { QueryAuditLogsDto } from './dto/index.js';
 
-/** Upper bound for the id list sent back as `NOT IN` (newest noise first). */
-export const AUDIT_NOISE_ID_LIMIT = 30_000;
+const NOISE_SCAN_CHUNK = 1000;
+/** Newest UPDATE rows inspected per request (newest first, so recent noise is covered). */
+export const AUDIT_NOISE_SCAN_LIMIT = 20_000;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** True when the after side lacks a key of the before side (select-limited result vs full row). */
+export function hasMissingAfterKeys(before: unknown, after: unknown): boolean {
+  if (!isPlainObject(before) || !isPlainObject(after)) return false;
+  return Object.keys(before).some((key) => !(key in after));
+}
 
 /**
- * AUT-2647: legacy noise rows are UPDATE entries whose after side lacks keys of
- * the before side (select-limited result compared with the full row). The
- * predicate runs in SQL (one read-only query, tenant-qualified); rows are never
- * changed.
+ * AUT-2647: ids of legacy noise rows (UPDATE entries whose after side lacks keys
+ * of the before side) among the rows the query already matches. Read only.
  */
 export async function findAuditNoiseRowIds(
-  prisma: Pick<PrismaService, '$queryRaw'>,
-  tenantId: string,
-  query: QueryAuditLogsDto,
+  prisma: Pick<PrismaService, 'auditLog'>,
+  where: Prisma.AuditLogWhereInput,
 ): Promise<string[]> {
-  if (query.action && query.action !== AuditLogAction.UPDATE) {
-    return [];
+  const noiseIds: string[] = [];
+  let cursor: string | undefined;
+  for (let scanned = 0; scanned < AUDIT_NOISE_SCAN_LIMIT;) {
+    const rows = await prisma.auditLog.findMany({
+      where: { ...where, action: AuditLogAction.UPDATE },
+      select: { id: true, before: true, after: true },
+      orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+      take: NOISE_SCAN_CHUNK,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    for (const row of rows) {
+      if (hasMissingAfterKeys(row.before, row.after)) noiseIds.push(row.id);
+    }
+    scanned += rows.length;
+    if (rows.length < NOISE_SCAN_CHUNK) break;
+    cursor = rows[rows.length - 1].id;
   }
-  const conditions: Prisma.Sql[] = [
-    Prisma.sql`tenant_id = ${tenantId}`,
-    Prisma.sql`action = 'UPDATE'::"AuditLogAction"`,
-    Prisma.sql`jsonb_typeof(before) = 'object'`,
-    Prisma.sql`jsonb_typeof(after) = 'object'`,
-  ];
-  if (query.entityType) {
-    conditions.push(
-      Prisma.sql`entity_type IN (${Prisma.join(auditEntityTypeSpellings(query.entityType))})`,
-    );
-  }
-  if (query.entityId) {
-    conditions.push(Prisma.sql`entity_id = ${query.entityId}`);
-  }
-  if (query.actorUserId) {
-    conditions.push(Prisma.sql`actor_user_id = ${query.actorUserId}`);
-  }
-  if (query.startDate) {
-    conditions.push(Prisma.sql`occurred_at >= ${new Date(query.startDate)}`);
-  }
-  if (query.endDate) {
-    conditions.push(Prisma.sql`occurred_at <= ${new Date(query.endDate)}`);
-  }
-  // eslint-disable-next-line no-restricted-syntax -- read-only, tenant-qualified jsonb key comparison that Prisma's typed JSON filters cannot express (AUT-2647).
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT id FROM audit_logs
-    WHERE ${Prisma.join(conditions, ' AND ')}
-      AND EXISTS (
-        SELECT 1 FROM jsonb_object_keys(before) AS k
-        WHERE NOT (after ? k)
-      )
-    ORDER BY occurred_at DESC
-    LIMIT ${AUDIT_NOISE_ID_LIMIT}`;
-  return rows.map((row) => row.id);
+  return noiseIds;
 }

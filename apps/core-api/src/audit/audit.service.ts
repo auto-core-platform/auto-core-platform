@@ -73,7 +73,10 @@ export class AuditService {
       matchedActorUserIds,
     );
     if (query.onlyRealChanges) {
-      const noiseIds = await findAuditNoiseRowIds(this.prisma, tenantId, query);
+      const noiseIds =
+        !query.action || query.action === AuditLogAction.UPDATE
+          ? await findAuditNoiseRowIds(this.prisma, where)
+          : [];
       if (noiseIds.length > 0) {
         const existing = where.AND
           ? Array.isArray(where.AND)

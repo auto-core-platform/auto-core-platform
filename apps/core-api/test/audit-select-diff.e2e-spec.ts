@@ -30,10 +30,15 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
     customerId = (
       await prisma.customer.create({
         data: {
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
           tenant_id: tenantId,
           first_name: 'Audit',
           last_name: 'Diff',
           email: 'audit-diff@test.com',
+          phone: '+43 660 000000',
           type: 'PRIVATE',
         },
       })
@@ -46,7 +51,8 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
           make: 'Skoda',
           model: 'Fabia',
           year: 2018,
-          vin: `VIN-AUDIT-DIFF-${Date.now()}`,
+          vin: 'TESTVIN123456789',
+          plate: 'W-1234AB',
         },
       })
     ).id;
@@ -61,7 +67,13 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
     request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', authHeader)
-      .send({ customerId, vehicleId, odometer: 1000, fuelLevel: 50 })
+      .send({
+        customerId,
+        vehicleId,
+        odometer: 50000,
+        fuelLevel: 75,
+        notes: 'Audit diff',
+      })
       .expect(201);
 
   const financeUpdates = () =>
@@ -102,16 +114,13 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
   });
 
   it('scenario 4: onlyRealChanges hides a legacy noise row without changing it', async () => {
-    const actor = await basePrisma.auditLog.findFirstOrThrow({
-      where: { tenant_id: tenantId },
-    });
-    const noise = await basePrisma.auditLog.create({
+    const noise = await prisma.auditLog.create({
       data: {
         tenant_id: tenantId,
         entity_type: 'FinanceSettings',
         entity_id: 'legacy-noise',
         action: 'UPDATE',
-        actor_type: actor.actor_type,
+        actor_type: 'USER',
         before: { id: 'x', lock_date: null, invoice_prefix: 'RE-' },
         after: { invoice_prefix: 'RE-' },
         diff: { lock_date: { before: null, after: null } },
@@ -128,7 +137,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
       [noise.id],
     );
     expect((await list('&onlyRealChanges=true')).body.data).toEqual([]);
-    const stored = await basePrisma.auditLog.findUniqueOrThrow({
+    const stored = await prisma.auditLog.findUniqueOrThrow({
       where: { id: noise.id },
     });
     expect(stored.after).toEqual({ invoice_prefix: 'RE-' });
