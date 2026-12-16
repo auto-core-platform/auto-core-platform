@@ -161,6 +161,7 @@ describe('WorkshopEstimateService characterization', () => {
       expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
         {
           code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          customerId: order.customer.id,
           missingFields: ['address_street', 'address_zip', 'address_city'],
         },
       );

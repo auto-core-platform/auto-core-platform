@@ -1235,6 +1235,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
+  // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
+  ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
   ONLINE_BOOKING_REQUEST_ACCEPTED: ['orderId', 'orderNumber'],
   SCHEDULED_ORDER_DECISION_REQUIRED: [

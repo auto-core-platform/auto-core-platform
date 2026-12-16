@@ -258,4 +258,43 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
       expect(writes.filter((write) => write.includes('/send'))).toHaveLength(1)
     })
   }
+  // AUT-2532: the link of the refusal opens the customer; a complete address sends without any error.
+  test('AUT-2532 DE 1280px: the refusal link opens the customer', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const corePage = new AutoCorePage(page, 'Order')
+    await mockDraftOrder(page)
+    await page.route(/\/api\/customers\//, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    })
+    await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: 422, code: 'ESTIMATE_CUSTOMER_INCOMPLETE', message: 'incomplete', missingFields: ['address_street', 'address_zip', 'address_city'] }),
+      })
+    })
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByTestId('estimate-version-1').getByRole('button', { name: 'An Kunden senden' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
+    await dialog.getByRole('link', { name: 'Adresse ergänzen' }).click()
+    await expect(page).toHaveURL(/\/customers\/[^/]+$/)
+    await testInfo.attach('aut-2532-estimate-incomplete-link-opens-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2532 DE 1280px: a complete address shows no incomplete-customer error', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const corePage = new AutoCorePage(page, 'Order')
+    await mockDraftOrder(page)
+    await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draftEstimate().versions[0], status: 'SENT' }) })
+    })
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByTestId('estimate-version-1').getByRole('button', { name: 'An Kunden senden' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
+    await expect(page.getByText('Kundendaten unvollständig')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Adresse ergänzen' })).toHaveCount(0)
+    await testInfo.attach('aut-2532-estimate-complete-address-no-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
