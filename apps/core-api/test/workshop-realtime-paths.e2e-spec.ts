@@ -192,17 +192,11 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
         },
       }),
     );
-    // Weekdays only: the workshop is closed on weekends, so a fixed offset would fail on some run days.
-    const lastTuesday = new Date();
-    lastTuesday.setUTCDate(lastTuesday.getUTCDate() - 14);
-    while (lastTuesday.getUTCDay() !== 2) {
-      lastTuesday.setUTCDate(lastTuesday.getUTCDate() - 1);
-    }
-    const weekday = (offset: number) => {
-      const day = new Date(lastTuesday);
-      day.setUTCDate(day.getUTCDate() + offset);
-      return day.toISOString().slice(0, 10);
-    };
+    // Future days (a past start needs a permission this user may not hold); every weekday is opened below.
+    const weekday = (offset: number) =>
+      new Date(Date.now() + (7 + offset) * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
     await runWithTenantContext(tenant.tenantId, () =>
       tenant.prisma.workshopOpeningHour.updateMany({
         where: { tenant_id: tenant.tenantId, site_id: siteId },
@@ -233,7 +227,6 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
         bayId: bay.id,
         scheduledStartAt: `${weekday(0)}T08:00:00.000Z`,
         scheduledEndAt: `${weekday(0)}T09:00:00.000Z`,
-        allowPastStart: true,
       })
       .expect(201);
     const orderId = created.body.id as string;
@@ -246,7 +239,6 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
       .send({
         scheduledStartAt: `${weekday(1)}T10:00:00.000Z`,
         scheduledEndAt: `${weekday(1)}T11:00:00.000Z`,
-        allowPastStart: true,
       })
       .expect(200);
 
