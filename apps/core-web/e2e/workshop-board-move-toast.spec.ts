@@ -1,0 +1,122 @@
+import { test, expect, type Page } from '@playwright/test'
+import { DE_WORKSHOP } from './helpers/de-workshop'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockEmployee } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
+
+/** AUT-2462: the move toast names the mechanic or bay (never an id), also after undo. */
+const MECHANIC_ID = 'a071ec16-7aa7-4399-9a2c-77de9789ebff'
+const BAY_ID = '5b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8'
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+const now = new Date().toISOString()
+
+function makeOrder(mechanicId: string | null, bayId: string | null) {
+  return {
+    id: 'o1',
+    orderNumber: 'WO-2026-0058',
+    status: 'INTAKE',
+    customer: null,
+    vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'SK-1' },
+    stagingLocationId: null,
+    partsStatus: 'NO_PARTS',
+    tasks: [],
+    mechanicId,
+    bayId,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+async function setupBoard(page: Page, viewMode: 'mechanic' | 'bay', order: ReturnType<typeof makeOrder>) {
+  const patches: Array<Record<string, unknown>> = []
+  await page.addInitScript((mode) => window.localStorage.setItem('workshop-board-view-mode', mode), viewMode)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill({
+      json: {
+        mechanics: [createMockEmployee({ id: MECHANIC_ID, name: 'Florian Brandl', role: 'MECHANIC', isActive: true, sortOrder: 1 })],
+        bays: [{ id: BAY_ID, name: 'Hebebühne 1', isActive: true, sortOrder: 1 }],
+      },
+    }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+    route.fulfill({ json: { data: [order] } }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>
+    patches.push(body)
+    return route.fulfill({
+      json: {
+        id: order.id,
+        mechanicId: 'mechanicId' in body ? body.mechanicId : order.mechanicId,
+        bayId: 'bayId' in body ? body.bayId : order.bayId,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+  })
+  await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+  return patches
+}
+
+async function dragCardToColumn(page: Page, columnTestId: string) {
+  const card = page.getByTestId('workshop-order-card-o1')
+  await expect(card).toBeVisible()
+  const cardBox = await card.boundingBox()
+  const columnBox = await page.getByTestId(columnTestId).boundingBox()
+  if (!cardBox || !columnBox) throw new Error('Expected card and column to be visible')
+  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(columnBox.x + columnBox.width / 2, columnBox.y + 80, { steps: 12 })
+  await page.mouse.up()
+}
+
+test.describe('AUT-2462: workshop board move toast names the target', () => {
+  test('WHEN an order is dragged to a mechanic column THEN the toast reads "WO → mechanic name" with undo', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupBoard(page, 'mechanic', makeOrder(null, null))
+    await dragCardToColumn(page, `board-column-${MECHANIC_ID}`)
+
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText('WO-2026-0058 → Florian Brandl')
+    await expect(toast).toContainText('Rückgängig')
+    await expect(toast).not.toContainText(UUID_PATTERN)
+    await testInfo.attach('board-move-toast-mechanic-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN an order is dragged to a bay column THEN the toast shows the bay name', async ({ page }, testInfo) => {
+    await setupBoard(page, 'bay', makeOrder(null, null))
+    await dragCardToColumn(page, `board-column-${BAY_ID}`)
+
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText('WO-2026-0058 → Hebebühne 1')
+    await expect(toast).not.toContainText(UUID_PATTERN)
+    await testInfo.attach('board-move-toast-bay-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN an order is dragged to "Nicht zugewiesen" THEN the toast reads "WO → Nicht zugewiesen"', async ({ page }, testInfo) => {
+    await setupBoard(page, 'mechanic', makeOrder(MECHANIC_ID, null))
+    await dragCardToColumn(page, 'board-column-unassigned')
+
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toContainText('WO-2026-0058 → Nicht zugewiesen')
+    await testInfo.attach('board-move-toast-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN "Rückgängig" is clicked THEN the order returns and the undo toast shows no id', async ({ page }, testInfo) => {
+    const patches = await setupBoard(page, 'mechanic', makeOrder(null, null))
+    await dragCardToColumn(page, `board-column-${MECHANIC_ID}`)
+    await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Rückgängig' }).click()
+
+    await expect.poll(() => patches).toEqual([
+      { orderId: 'o1', mechanicId: MECHANIC_ID },
+      { orderId: 'o1', mechanicId: null },
+    ])
+    await expect(page.getByTestId('board-column-unassigned').getByTestId('workshop-order-card-o1')).toBeVisible()
+    const toasts = page.locator('[data-sonner-toast]')
+    await expect(toasts.first()).toContainText('Mechaniker')
+    for (const text of await toasts.allInnerTexts()) expect(text).not.toMatch(UUID_PATTERN)
+    await testInfo.attach('board-move-toast-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

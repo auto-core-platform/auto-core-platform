@@ -56,6 +56,10 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
     act(() => lastToast().action?.onClick())
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
     expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a' })
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(2))
+    expect(lastToast().message).toBe('Mechaniker zugewiesen')
+    expect(lastToast().message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+    expect(lastToast().action).toBeUndefined()
   })
 
   it('unresolved target name: plain success toast, no id and no empty arrow', async () => {
