@@ -1208,9 +1208,15 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Parts: 1 * 15 = €15.00 | Labor: 0.5 * 80 = €40.00 | Grand: €55.00
       renderComponent();
 
-      expect(screen.getAllByText(formattedCurrencyPattern(15))[0]).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(40))[0]).toBeInTheDocument();
       expect(screen.getAllByText(formattedCurrencyPattern(55))[0]).toBeInTheDocument();
+    });
+
+    it("AUT-2449: the task row shows one total and no part counts, part/labor sums or hours", () => {
+      renderComponent();
+
+      const row = document.querySelector('[data-workshop-task-row="true"]') as HTMLElement;
+      expect(row).toHaveTextContent(formattedCurrencyPattern(55));
+      expect(row).not.toHaveTextContent(/\d+ (Teile?|Gebühr(en)?|Arbeitszeilen?)|Soll .*Std|Ist .*Std|Teile € |Arbeit € /);
     });
 
     it("renders task list with title, total, and status", () => {

@@ -300,7 +300,7 @@ describe('EmployeeTable', () => {
     expect(screen.getByTestId('employee-filter-role')).toBeInTheDocument()
   })
 
-  it('AUT-2449: WHEN several rows have no linked account THEN the row badge is not repeated', () => {
+  it('AUT-2449: WHEN a mechanic has no linked account THEN no row badge is shown', () => {
     vi.mocked(useEmployees).mockReturnValue({
       data: {
         data: [{ ...employeeFixture, userId: null }],
