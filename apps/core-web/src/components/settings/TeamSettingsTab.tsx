@@ -23,7 +23,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sheet,
@@ -257,17 +259,21 @@ export function TeamSettingsTab() {
           {invite.result ? (
             <TeamInviteSuccess invite={invite.result} onClose={invite.closeDialog} />
           ) : (
-          <form onSubmit={invite.submit} className='space-y-4'>
+          <form onSubmit={invite.submit} noValidate className='space-y-4'>
             <div className='space-y-2'>
-              <Label htmlFor='team-invite-email'>{t('team.inviteDialog.email')}</Label>
+              <Label htmlFor='team-invite-email' className={REQUIRED_LABEL_CLASS}>{t('team.inviteDialog.email')}</Label>
               <Input
                 id='team-invite-email'
-                type='email'
+                type='text'
+                inputMode='email'
+                autoComplete='email'
                 value={invite.form.email}
                 onChange={(event) => invite.setEmail(event.target.value)}
                 placeholder={t('team.inviteDialog.emailPlaceholder')}
-                required
+                aria-required
+                {...fieldInvalidProps('team-invite-email-error', invite.emailError)}
               />
+              <FieldError id='team-invite-email-error' message={invite.emailError} />
             </div>
 
             <div className='space-y-2'>

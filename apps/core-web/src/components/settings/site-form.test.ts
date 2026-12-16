@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   emptySiteForm,
-  isSiteFormValid,
+  missingSiteFields,
   siteToForm,
   toCreatePayload,
   toUpdatePayload,
@@ -15,9 +15,11 @@ describe('site form', () => {
   })
 
   it('requires name, code and legal entity on create but only a name on edit', () => {
-    expect(isSiteFormValid(emptySiteForm('le-1'), false)).toBe(false)
-    expect(isSiteFormValid({ ...emptySiteForm('le-1'), code: 'A', name: 'B' }, false)).toBe(true)
-    expect(isSiteFormValid({ ...emptySiteForm(), name: 'B' }, true)).toBe(true)
+    expect(missingSiteFields(emptySiteForm('le-1'), false)).toEqual(['code', 'name'])
+    expect(missingSiteFields(emptySiteForm(), false)).toEqual(['legalEntityId', 'code', 'name'])
+    expect(missingSiteFields({ ...emptySiteForm('le-1'), code: 'A', name: 'B' }, false)).toEqual([])
+    expect(missingSiteFields({ ...emptySiteForm(), name: 'B' }, true)).toEqual([])
+    expect(missingSiteFields(emptySiteForm(), true)).toEqual(['name'])
   })
 
   it('omits empty optional fields on create', () => {

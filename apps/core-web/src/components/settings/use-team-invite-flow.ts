@@ -19,6 +19,8 @@ function emptyForm(defaultSiteId: string | null | undefined): InviteForm {
   return { email: '', role: 'TECH', siteIds: defaultSiteId ? [defaultSiteId] : [] }
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 /** State and actions of the invite dialog: form, result with copyable link, and "resend invitation". */
 export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
   const { t } = useTranslation('settings')
@@ -28,17 +30,26 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
   const [open, setOpen] = React.useState(false)
   const [form, setForm] = React.useState<InviteForm>(() => emptyForm(defaultSiteId))
   const [result, setResult] = React.useState<TenantMemberInvite | null>(null)
+  const [emailError, setEmailError] = React.useState<string | null>(null)
 
   const closeDialog = () => {
     setOpen(false)
     setResult(null)
+    setEmailError(null)
   }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (inviteMutation.isPending) return
+    const email = form.email.trim().toLowerCase()
+    if (!email || !EMAIL_PATTERN.test(email)) {
+      setEmailError(email ? t('formErrors.emailInvalid') : t('formErrors.emailRequired'))
+      return
+    }
+    setEmailError(null)
     try {
       const invite = await inviteMutation.mutateAsync({
-        email: form.email.trim().toLowerCase(),
+        email,
         role: form.role,
         siteIds: form.siteIds,
       })
@@ -66,15 +77,20 @@ export function useTeamInviteFlow({ onResent }: { onResent: () => void }) {
     open,
     form,
     result,
+    emailError,
     isInviting: inviteMutation.isPending,
     isResending: resendMutation.isPending,
     openDialog: () => {
       setForm(emptyForm(defaultSiteId))
+      setEmailError(null)
       setOpen(true)
     },
     closeDialog,
     onOpenChange: (next: boolean) => (next ? setOpen(true) : closeDialog()),
-    setEmail: (email: string) => setForm((previous) => ({ ...previous, email })),
+    setEmail: (email: string) => {
+      setForm((previous) => ({ ...previous, email }))
+      setEmailError(null)
+    },
     setSiteIds: (siteIds: string[]) => setForm((previous) => ({ ...previous, siteIds })),
     setRole: (role: TenantMemberRole) => setForm((previous) => ({ ...previous, role })),
     submit,

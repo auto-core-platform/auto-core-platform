@@ -27,6 +27,7 @@ import { ReadinessBadge } from './readiness-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   Select,
   SelectContent,
@@ -1387,9 +1388,10 @@ function LegalEntitySellerForm({
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-name">{t('legalEntities.seller.fields.legalName')}</Label>
+          <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
           <Input
             id="seller-name"
+            aria-required
             value={form.name}
             onChange={(event) => updateField('name', event.target.value)}
           />
@@ -1558,13 +1560,13 @@ function LegalEntitySellerForm({
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="seller-payment-days">{t('legalEntities.seller.fields.paymentTermsDays')}</Label>
+          <Label htmlFor="seller-payment-days" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.paymentTermsDays')}</Label>
           <Input
             id="seller-payment-days"
             type="number"
             min={0}
             max={365}
-            required
+            aria-required
             className="max-sm:min-h-11"
             aria-invalid={Boolean(paymentTermsDaysError)}
             aria-describedby={paymentTermsDaysError ? 'seller-payment-days-error' : undefined}
@@ -1607,12 +1609,13 @@ function LegalEntityNameField({
   const { t } = useTranslation('settings')
   return (
     <div className="grid gap-2">
-      <Label htmlFor="legal-entity-name">{t('legalEntities.create.nameLabel')}</Label>
+      <Label htmlFor="legal-entity-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.create.nameLabel')}</Label>
       <Input
         id="legal-entity-name"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={t('legalEntities.create.namePlaceholder')}
+        aria-required
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'legal-entity-name-error' : undefined}
       />
@@ -1679,7 +1682,11 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
+    if (createMutation.isPending) return
+    if (!name.trim()) {
+      setNameError(t('formErrors.nameRequired'))
+      return
+    }
 
     try {
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
@@ -1724,7 +1731,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
   return (
     <div className="space-y-6">
       <div className="rounded-lg border bg-card p-6 shadow-sm">
-        <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
+        <form onSubmit={handleCreate} noValidate className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
           <LegalEntityNameField
             value={name}
             error={nameError}
@@ -1752,7 +1759,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" disabled={createMutation.isPending || !name.trim()}>
+          <Button type="submit" disabled={createMutation.isPending}>
             {t('legalEntities.create.submit')}
           </Button>
         </form>
