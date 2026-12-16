@@ -106,6 +106,15 @@ function readTaskLineItemsVersion(
   return typeof nextVersion === 'number' ? nextVersion : undefined
 }
 
+/** A coded error keeps its own translated reason; a bare 400 gets the line-specific text. */
+function lineItemsErrorMessage(error: unknown, status: number | null): string {
+  const invalidLineItems = i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
+  if (status === 400) {
+    return getErrorBody(error)?.code ? getErrorMessage(error, invalidLineItems) : invalidLineItems
+  }
+  return getErrorMessage(error, i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }))
+}
+
 export interface UseWorkshopTaskLineItemsOptions {
   orderId: string | undefined
   isLocked: boolean
@@ -199,17 +208,7 @@ export function useWorkshopTaskLineItems({
           [taskId]: previousItems,
         }))
 
-        const invalidLineItems = i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
-        // A coded error keeps its own translated reason; a bare 400 gets the line-specific text.
-        const message =
-          status === 400 && !getErrorBody(error)?.code
-            ? invalidLineItems
-            : getErrorMessage(
-                error,
-                status === 400
-                  ? invalidLineItems
-                  : i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }),
-              )
+        const message = lineItemsErrorMessage(error, status)
         setTaskLineItemError(taskId, message)
         toast.error(message)
       }
