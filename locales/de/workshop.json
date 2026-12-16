@@ -2169,7 +2169,7 @@
     },
     "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
-    "newTaskPlaceholder": "Neue Aufgabe…",
+    "newTaskPlaceholder": "Neue Aufgabe *",
     "addTask": "Aufgabe",
     "noTasks": "Noch keine Aufgaben. Fügen Sie die erste Aufgabe hinzu.",
     "internalNotes": "Interne Notizen",
@@ -2196,7 +2196,8 @@
     "mechanicNotesAria": "Mechaniker-Notizen",
     "statusAria": "Aufgabenstatus",
     "costBearer": "Kostenträger",
-    "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger."
+    "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
+    "addTaskNeedsTitle": "Titel der Aufgabe eingeben"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -2237,15 +2238,26 @@
     "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
-    "quantityAria": "Menge {{itemNo}}",
-    "unitPriceAria": "Einzelpreis {{itemNo}}",
+    "quantityAria": "Menge für Position {{name}}",
+    "unitPriceAria": "Einzelpreis für Position {{name}}",
+    "deleteLineAria": "Position {{name}} entfernen",
+    "newQtyAria": "Menge der neuen Position",
+    "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
+    "addNeedsItem": "Erst eine Position wählen",
     "sumTooLarge": "Summe zu hoch (max. 9.999.999,99). Wert bitte senken.",
     "limit": {
       "qty": "Menge zu hoch (max. {{max}}).",
       "price": "Preis zu hoch (max. {{max}}).",
       "hours": "Stunden zu hoch (max. {{max}})."
     },
-    "deleteLineAria": "Zeile löschen {{itemNo}}"
+    "error": {
+      "qtyPositive": "Menge muss größer als 0 sein",
+      "priceNegative": "Preis darf nicht negativ sein",
+      "hoursNegative": "Stunden dürfen nicht negativ sein",
+      "notANumber": "Zahl eingeben, z. B. 2,5",
+      "tooManyDecimals": "Zu viele Nachkommastellen",
+      "tooLarge": "Wert zu hoch"
+    }
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",

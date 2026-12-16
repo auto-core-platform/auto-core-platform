@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exceedsLineItemLimit, lineItemLimitErrorId } from './task-line-item-limits'
+import { exceedsLineItemLimit } from './task-line-item-limits'
 
 describe('task line item limits', () => {
   it.each([
@@ -13,7 +13,4 @@ describe('task line item limits', () => {
     expect(exceedsLineItemLimit(field, value)).toBe(expected)
   })
 
-  it('builds a stable error id per row and field', () => {
-    expect(lineItemLimitErrorId('a', 'price')).toBe('line-limit-a-price')
-  })
 })

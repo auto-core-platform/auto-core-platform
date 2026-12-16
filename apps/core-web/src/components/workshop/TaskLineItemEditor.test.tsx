@@ -314,7 +314,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     it('shows the field error, keeps the typed price and does not save', async () => {
       await changeUiLanguage('de')
       const onChange = renderEditor()
-      const input = screen.getByLabelText('Einzelpreis PAD-1')
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
       fireEvent.change(input, { target: { value: '99999999999' } })
       fireEvent.blur(input)
 
@@ -327,12 +327,12 @@ describe('TaskLineItemEditor labor metadata', () => {
     it('shows the quantity error and keeps the value', async () => {
       await changeUiLanguage('en')
       const onChange = renderEditor()
-      const input = screen.getByLabelText('Quantity PAD-1')
-      fireEvent.change(input, { target: { value: '1e15' } })
+      const input = screen.getByLabelText('Quantity for item Pad')
+      fireEvent.change(input, { target: { value: '1000000000000000' } })
       fireEvent.blur(input)
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Quantity too high')
-      expect(input).toHaveValue('1e15')
+      expect(input).toHaveValue('1000000000000000')
       expect(onChange).not.toHaveBeenCalled()
     })
 
@@ -340,7 +340,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       await changeUiLanguage('de')
       const onChange = vi.fn().mockResolvedValue('ESTIMATE_TOTAL_TOO_LARGE')
       renderEditor(onChange)
-      const input = screen.getByLabelText('Einzelpreis PAD-1')
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
       fireEvent.change(input, { target: { value: '9999999.99' } })
       fireEvent.blur(input)
 
@@ -351,7 +351,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     it('saves the exact maximum and clears the error', async () => {
       await changeUiLanguage('de')
       const onChange = renderEditor()
-      const input = screen.getByLabelText('Einzelpreis PAD-1')
+      const input = screen.getByLabelText('Einzelpreis für Position Pad')
       fireEvent.change(input, { target: { value: '100000000' } })
       fireEvent.blur(input)
       expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -563,5 +563,139 @@ describe('TaskLineItemEditor labor metadata', () => {
       />,
     )
     expect(screen.getAllByText(tle.freeText)).toHaveLength(1)
+  })
+
+  describe('AUT-2500 silent input errors', () => {
+    const item = { id: 'li-1', type: 'PART' as const, itemNo: 'P-1', description: 'Filter', qty: 2, unitPrice: 10 }
+
+    function renderLine(onLineItemsChange = vi.fn()) {
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          taskId='task-1'
+          lineItems={[item]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      return {
+        onLineItemsChange,
+        qty: screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') }),
+        price: screen.getByRole('textbox', { name: tle.unitPriceAria.replace('{{name}}', 'Filter') }),
+      }
+    }
+
+    it.each(['0', 'abc', '-3'])('keeps %s in the quantity field with an error and sends nothing', (value) => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value } })
+      fireEvent.blur(qty)
+
+      expect(qty).toHaveValue(value)
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toBeVisible()
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('accepts 0,5 and 1,25 as quantities without an error and shows them with a comma', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '0,5' } })
+      fireEvent.blur(qty)
+      expect(qty).not.toHaveAttribute('aria-invalid')
+      expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 0.5 })])
+      fireEvent.change(qty, { target: { value: '1,25' } })
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 1.25 })])
+    })
+
+    it('gives every input of the line table and the quick-entry row an accessible name', () => {
+      renderLine()
+      const textboxes = screen.getAllByRole('textbox')
+      expect(textboxes.length).toBeGreaterThanOrEqual(4)
+      textboxes.forEach((box) => expect(box).toHaveAccessibleName())
+      expect(screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+    })
+
+    it('keeps -3 in the quantity field with an error and sends nothing', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '-3' } })
+      fireEvent.blur(qty)
+
+      expect(qty).toHaveValue('-3')
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toHaveTextContent(tle.error.qtyPositive)
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('clears the error and saves once the value is corrected', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '0' } })
+      fireEvent.blur(qty)
+      expect(qty).toHaveAttribute('aria-invalid', 'true')
+
+      fireEvent.change(qty, { target: { value: '4' } })
+      expect(qty).not.toHaveAttribute('aria-invalid')
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ qty: 4 })])
+    })
+
+    it('saves a quantity with a decimal comma on blur', () => {
+      const { qty, onLineItemsChange } = renderLine()
+      fireEvent.change(qty, { target: { value: '2,5' } })
+      fireEvent.blur(qty)
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ qty: 2.5 })])
+    })
+
+    it('saves a price with a decimal comma on Enter', () => {
+      const { price, onLineItemsChange } = renderLine()
+      fireEvent.change(price, { target: { value: '95,50' } })
+      price.focus()
+      fireEvent.keyDown(price, { key: 'Enter' })
+      expect(price).not.toHaveFocus()
+      expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ unitPrice: 95.5 })])
+    })
+
+    it('flags text and too many decimals in the price and keeps the input', () => {
+      const { price, onLineItemsChange } = renderLine()
+      fireEvent.change(price, { target: { value: '12,345' } })
+      fireEvent.blur(price)
+      expect(price).toHaveValue('12,345')
+      expect(screen.getByRole('alert')).toHaveTextContent(tle.error.tooManyDecimals)
+
+      fireEvent.change(price, { target: { value: 'abc' } })
+      fireEvent.blur(price)
+      expect(price).toHaveAttribute('aria-invalid', 'true')
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
+    it('says why the add button is disabled and that a picked position is not added yet', async () => {
+      vi.useFakeTimers()
+      ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: {
+          labor: [],
+          parts: [{ id: 'p1', catalogItemId: 'c1', supplierPartNumber: 'SP-1', brand: 'Bosch', description: 'Filter', retailPrice: 5, quantityOnHand: 3 }],
+        },
+        isFetching: false,
+      })
+      render(
+        <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={vi.fn()} />,
+      )
+      expect(screen.getByRole('button', { name: tle.add })).toBeDisabled()
+      expect(screen.getByText(tle.addNeedsItem)).toBeVisible()
+
+      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'SP' } })
+      await act(async () => {
+        vi.advanceTimersByTime(400)
+      })
+      fireEvent.click(screen.getByText('SP-1'))
+
+      expect(screen.getByText(tle.notAddedYet)).toBeVisible()
+      expect(screen.queryByText(tle.addNeedsItem)).not.toBeInTheDocument()
+
+      fireEvent.change(screen.getByRole('textbox', { name: tle.newQtyAria }), { target: { value: '-3' } })
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+      expect(screen.getByRole('textbox', { name: tle.newQtyAria })).toHaveValue('-3')
+      expect(screen.getByRole('alert')).toHaveTextContent(tle.error.qtyPositive)
+    })
   })
 })

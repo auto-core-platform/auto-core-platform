@@ -11,9 +11,6 @@ export function exceedsLineItemLimit(field: LineItemLimitField, value: number): 
   return value > LINE_ITEM_LIMITS[field]
 }
 
-export function lineItemLimitErrorId(itemId: string, field: LineItemLimitField): string {
-  return `line-limit-${itemId}-${field}`
-}
 
 /** A save the server refused because the order total would pass the document cap (422); the typed value stays. */
 export const LINE_SUM_TOO_LARGE = 'ESTIMATE_TOTAL_TOO_LARGE'

@@ -42,13 +42,13 @@ for (const width of [375, 1280]) {
 
       await workshop.gotoOrder(ORDER_ID);
       await workshop.openTask('General Inspection');
-      const price = page.getByLabel(`Einzelpreis ${part.itemNo}`);
+      const price = page.getByLabel(`Einzelpreis für Position ${part.description}`);
       await price.fill('9999999.99');
       await price.blur();
 
       const alert = page.getByRole('alert').filter({ hasText: 'Summe zu hoch (max. 9.999.999,99)' });
       await expect(alert).toBeVisible();
-      await expect(price).toHaveValue('9999999.99');
+      await expect(price).toHaveValue('9999999,99');
       await expect(page.getByText(deWorkshop.taskLineItems.toast.updateFailed)).toHaveCount(0);
       await alert.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await testInfo.attach(`aut-2495-sum-too-high-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -79,7 +79,7 @@ for (const width of [375, 1280]) {
       await workshop.gotoOrder(ORDER_ID);
       await workshop.openTask('General Inspection');
 
-      const price = page.getByLabel(`Einzelpreis ${part.itemNo}`);
+      const price = page.getByLabel(`Einzelpreis für Position ${part.description}`);
       await price.fill('99999999999');
       await price.blur();
 

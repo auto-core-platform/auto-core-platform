@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -328,6 +329,8 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
   )
 }
 
+const ADD_TASK_REASON_ID = 'task-add-reason'
+
 interface TaskQuickAddFormProps {
   newTaskTitle: string
   isLocked: boolean
@@ -348,40 +351,48 @@ function TaskQuickAddForm({
   inputRef,
 }: TaskQuickAddFormProps) {
   const { t } = useTranslation('workshop')
+  const addReason = !isLocked && newTaskTitle.trim() === '' ? t('taskList.addTaskNeedsTitle') : null
 
   return (
-    <div className='flex w-full items-center gap-2 sm:max-w-md'>
-      <Input
-        ref={inputRef}
-        id={NEW_TASK_INPUT_ID}
-        value={newTaskTitle}
-        onChange={(e) => onNewTaskTitleChange(e.target.value)}
-        enterKeyHint='send'
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            if (!isLocked && !isAddingTask) {
-              onAddTask()
+    <div className='flex w-full flex-col gap-1 sm:max-w-md'>
+      <div className='flex w-full items-center gap-2'>
+        <Input
+          ref={inputRef}
+          id={NEW_TASK_INPUT_ID}
+          value={newTaskTitle}
+          onChange={(e) => onNewTaskTitleChange(e.target.value)}
+          enterKeyHint='send'
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (!isLocked && !isAddingTask) {
+                onAddTask()
+              }
             }
-          }
-        }}
-        placeholder={t('taskList.newTaskPlaceholder')}
-        className='h-11 sm:h-8 min-w-0 flex-1'
-        disabled={isLocked}
-      />
-      <WorkOrderDetailActionButton
-        binding={actionBinding}
-        actionId={ENTITY_ACTION_IDS.workOrderAddTask}
-        page={{ addTask: onAddTask }}
-        whenUnavailable='disable'
-        variant='outline'
-        size='sm'
-        className='h-11 sm:h-8 shrink-0'
-        disabled={isLocked || isAddingTask}
-        icon={Plus}
-        iconClassName='mr-1 h-3.5 w-3.5'
-        label={t('taskList.addTask')}
-      />
+          }}
+          placeholder={t('taskList.newTaskPlaceholder')}
+          aria-label={t('taskList.newTaskPlaceholder')}
+          aria-required={true}
+          aria-describedby={disabledReasonDescribedBy(ADD_TASK_REASON_ID, addReason)}
+          className='h-11 sm:h-8 min-w-0 flex-1'
+          disabled={isLocked}
+        />
+        <WorkOrderDetailActionButton
+          binding={actionBinding}
+          actionId={ENTITY_ACTION_IDS.workOrderAddTask}
+          page={{ addTask: onAddTask }}
+          whenUnavailable='disable'
+          variant='outline'
+          size='sm'
+          className='h-11 sm:h-8 shrink-0'
+          disabled={isLocked || isAddingTask || addReason !== null}
+          aria-describedby={disabledReasonDescribedBy(ADD_TASK_REASON_ID, addReason)}
+          icon={Plus}
+          iconClassName='mr-1 h-3.5 w-3.5'
+          label={t('taskList.addTask')}
+        />
+      </div>
+      <DisabledReason id={ADD_TASK_REASON_ID} reason={addReason} />
     </div>
   )
 }
