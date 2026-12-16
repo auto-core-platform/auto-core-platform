@@ -105,7 +105,8 @@ export class SettlementService {
     };
     const [payment, bankPayments] = await Promise.all([
       this.prisma.payment.findFirst({
-        where: paymentScope,
+        // AUT-2542: a reversed payment never counts as the invoice's payment.
+        where: { ...paymentScope, status: { not: PaymentStatus.REVERSED } },
         orderBy: { createdAt: 'desc' },
         include: {
           fiscal_receipts: {
