@@ -211,4 +211,19 @@ describe('mechanic phone bottom navigation', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /Kommen|Einstempeln/ }))
     expect(punch).toHaveBeenCalledWith({ type: 'CLOCK_IN' }, expect.objectContaining({ onError: expect.any(Function) }))
   })
+
+  it('AUT-2685: on a booked leave day the sheet disables Kommen and shows the reason', async () => {
+    const punch = vi.fn()
+    mockMechanicApis([], punch)
+    vi.mocked(useHrMeClock).mockReturnValue({ data: { state: 'CLOCKED_OUT', leaveBlocksClockIn: true }, error: null } as unknown as ReturnType<typeof useHrMeClock>)
+    renderMechanic()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stempeln' }))
+    const sheet = await screen.findByRole('dialog')
+    const clockIn = within(sheet).getByRole('button', { name: /Kommen|Einstempeln/ })
+    expect(clockIn).toBeDisabled()
+    expect(within(sheet).getByTestId('disabled-reason')).toHaveTextContent('Urlaub gebucht: Kommen nicht möglich.')
+    fireEvent.click(clockIn)
+    expect(punch).not.toHaveBeenCalled()
+  })
 })

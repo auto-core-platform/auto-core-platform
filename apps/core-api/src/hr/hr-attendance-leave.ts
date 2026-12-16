@@ -91,3 +91,36 @@ export function attendanceOnLeaveReasonRequired(): BadRequestException {
     message: 'Vacation is booked for this day; a reason is required',
   });
 }
+
+/** One effective day part of all booked vacations of the day (MORNING + AFTERNOON make a full day). */
+export function combinedDayPart(
+  leaves: readonly LeaveOnDay[],
+): LeaveDayPart | null {
+  const parts = new Set(leaves.map((leave) => leave.dayPart));
+  if (parts.size === 0) return null;
+  if (parts.has(LeaveDayPart.FULL)) return LeaveDayPart.FULL;
+  if (parts.has(LeaveDayPart.MORNING) && parts.has(LeaveDayPart.AFTERNOON)) {
+    return LeaveDayPart.FULL;
+  }
+  return parts.has(LeaveDayPart.MORNING)
+    ? LeaveDayPart.MORNING
+    : LeaveDayPart.AFTERNOON;
+}
+
+/**
+ * Vacation plus worked time inside the vacation part of the day. `workedMinutes(from, to)` is the work in that
+ * range; the other half of a half-day vacation may be worked without a conflict.
+ */
+export function hasLeaveWorkConflict(
+  leaves: readonly LeaveOnDay[],
+  workedMinutes: (from: Date, to: Date) => number,
+  dayStart: Date,
+  noon: Date,
+  dayEnd: Date,
+): boolean {
+  const part = combinedDayPart(leaves);
+  if (!part) return false;
+  const from = part === LeaveDayPart.AFTERNOON ? noon : dayStart;
+  const to = part === LeaveDayPart.MORNING ? noon : dayEnd;
+  return workedMinutes(from, to) > 0;
+}

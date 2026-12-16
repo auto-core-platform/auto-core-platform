@@ -61,6 +61,8 @@ import {
 import {
   attendanceOnLeaveDay,
   attendanceOnLeaveReasonRequired,
+  combinedDayPart,
+  hasLeaveWorkConflict,
   findBlockingLeave,
   findLeaveOnDay,
 } from './hr-attendance-leave.js';
@@ -536,8 +538,15 @@ export class HrAttendanceService {
     );
     return {
       ...summary,
-      leaveDayPart: leaves[0]?.dayPart ?? null,
-      leaveConflict: leaves.length > 0 && summary.workMinutes > 0,
+      leaveDayPart: combinedDayPart(leaves),
+      leaveConflict: hasLeaveWorkConflict(
+        leaves,
+        (from, to) =>
+          summarizeAttendanceDay(events, new Date(), from, to).workMinutes,
+        dayStart,
+        zonedWallClockToUtc(timezone, year, month, day, 12, 0),
+        dayEnd,
+      ),
     };
   }
 

@@ -1620,29 +1620,81 @@ describe('HrAttendanceService', () => {
       expect(where.status).toBe('BOOKED');
     });
 
-    it('a morning half day blocks only before noon local time', async () => {
-      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
-      prisma.leaveRequest.findMany.mockResolvedValue(leave('AFTERNOON'));
-      jest.useFakeTimers({ now: new Date('2026-12-14T08:00:00Z') });
-      prisma.attendanceEvent.create.mockResolvedValue({
-        ...created,
-        employee_id: 'emp-1',
-      });
-      try {
-        // 09:00 Vienna: before noon, the afternoon vacation does not cover it.
-        await expect(
-          service.punchMe(AttendanceEventType.CLOCK_IN),
-        ).resolves.toMatchObject({ state: 'CLOCKED_IN' });
-        jest.setSystemTime(new Date('2026-12-14T12:00:00Z'));
-        // 13:00 Vienna: inside the afternoon vacation.
-        await expect(
-          service.punchMe(AttendanceEventType.CLOCK_IN),
-        ).rejects.toMatchObject({
-          response: { code: 'ATTENDANCE_ON_LEAVE_DAY' },
+    it.each([
+      ['MORNING', '2026-12-14T08:00:00Z', false, '09:00 Vienna is inside it'],
+      ['MORNING', '2026-12-14T12:00:00Z', true, '13:00 Vienna is outside it'],
+      ['AFTERNOON', '2026-12-14T08:00:00Z', true, '09:00 Vienna is outside it'],
+      ['AFTERNOON', '2026-12-14T12:00:00Z', false, '13:00 Vienna is inside it'],
+    ])(
+      'a %s half day: clock-in at %s allowed=%s (%s)',
+      async (dayPart, now, allowed) => {
+        prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+        prisma.leaveRequest.findMany.mockResolvedValue(leave(dayPart));
+        prisma.attendanceEvent.create.mockResolvedValue({
+          ...created,
+          employee_id: 'emp-1',
         });
-      } finally {
-        jest.useRealTimers();
-      }
+        jest.useFakeTimers({ now: new Date(now) });
+        try {
+          const result = service.punchMe(AttendanceEventType.CLOCK_IN);
+          if (allowed) {
+            await expect(result).resolves.toMatchObject({
+              state: 'CLOCKED_IN',
+            });
+          } else {
+            await expect(result).rejects.toMatchObject({
+              response: { code: 'ATTENDANCE_ON_LEAVE_DAY' },
+            });
+          }
+        } finally {
+          jest.useRealTimers();
+        }
+      },
+    );
+
+    it.each([
+      ['FULL', 'morning', true],
+      ['FULL', 'afternoon', true],
+      ['MORNING', 'morning', true],
+      ['MORNING', 'afternoon', false],
+      ['AFTERNOON', 'morning', false],
+      ['AFTERNOON', 'afternoon', true],
+    ])(
+      'the day summary of %s leave with %s-only work: conflict=%s',
+      async (dayPart, work, conflict) => {
+        prisma.leaveRequest.findMany.mockResolvedValue(leave(dayPart));
+        const [from, to] =
+          work === 'morning'
+            ? ['2026-12-05T06:00:00Z', '2026-12-05T09:00:00Z']
+            : ['2026-12-05T12:00:00Z', '2026-12-05T15:00:00Z'];
+        prisma.attendanceEvent.findMany.mockResolvedValue([
+          { type: AttendanceEventType.CLOCK_IN, occurred_at: new Date(from) },
+          { type: AttendanceEventType.CLOCK_OUT, occurred_at: new Date(to) },
+        ]);
+
+        const result = await service.getAttendanceSummary({
+          employeeId: 'emp-1',
+          day: '2026-12-05',
+        });
+
+        expect(result.workMinutes).toBe(180);
+        expect(result.leaveConflict).toBe(conflict);
+      },
+    );
+
+    it('a morning plus an afternoon booking count as one full leave day', async () => {
+      prisma.leaveRequest.findMany.mockResolvedValue([
+        { id: 'leave-1', day_part: 'MORNING' },
+        { id: 'leave-2', day_part: 'AFTERNOON' },
+      ]);
+      prisma.attendanceEvent.findMany.mockResolvedValue([]);
+
+      const result = await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-05',
+      });
+
+      expect(result.leaveDayPart).toBe('FULL');
     });
 
     it('CLOCK_OUT of a running shift stays possible on a vacation day', async () => {
