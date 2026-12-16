@@ -2270,6 +2270,7 @@
       "completed": "Order completed – no new estimate possible"
     },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
+    "overrunSettledLine": "Overrun {{amount}} reported · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunPendingLine": "Version {{version}} ({{amount}}) sent on {{date}}, customer reply pending",
     "overrunBannerTitle": "Job exceeds approved estimate",
