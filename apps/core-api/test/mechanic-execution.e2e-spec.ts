@@ -1138,6 +1138,26 @@ describe('Mechanic Execution Engine (e2e)', () => {
       expect(payload).not.toContain(line.description);
     });
 
+    it('undo-issue on a completed or invoiced order answers 400 and books nothing', async () => {
+      for (const status of ['COMPLETED', 'INVOICED'] as const) {
+        const { task, line, reservation, adminToken } = await seedIssued(1);
+        await runWithTenantContext(tenantId, () =>
+          basePrisma.workshopOrder.update({
+            where: { id: task.workshop_order_id },
+            data: { status },
+          }),
+        );
+        await request(app.getHttpServer())
+          .post(issuePath(task.id, line.id, 'undo-issue'))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(400);
+        const ledger = await prisma.inventoryTransaction.findMany({
+          where: { tenant_id: tenantId, parts_reservation_id: reservation.id },
+        });
+        expect(ledger.map((row) => row.quantity.toNumber())).toEqual([-1]);
+      }
+    });
+
     it('undo-issue answers 409 when nothing was issued and 403 for TECH', async () => {
       const { task, line, reservation } = await seedStagedPartLine(1);
       orderIdOf.set(task.id, task.workshop_order_id);

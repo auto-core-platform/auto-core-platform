@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOrderPartLinePalette } from './use-order-part-line-palette'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { changeUiLanguage } from '@/lib/i18n'
+import { toast } from 'sonner'
 import * as partLinesApi from '@/api/workshop-part-lines'
 
 const accessRole = vi.hoisted(() => ({ current: 'SALES' }))
@@ -76,6 +77,20 @@ describe('useOrderPartLinePalette', () => {
     expect(items.map((item) => item.label)).toEqual(['Entnehmen', 'Anforderung stornieren'])
     expect(items[0]!.children!.map((child) => child.label)).toEqual(['BP-1 Bremsbelag × 2'])
     expect(items[1]!.children!.map((child) => child.label)).toEqual(['WB-1 Wischerblatt × 1'])
+  })
+
+  it('offers "Rückgängig" in the toast after the palette issues a part (AUT-2708)', async () => {
+    renderHook(() => useOrderPartLinePalette(order, false))
+    await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull())
+    const child = getSelectionPaletteSection()!.items[0]!.children![0]!
+
+    await (child.onSelect as unknown as () => Promise<void> | void)()
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(vi.mocked(toast.success).mock.calls[0]![1]).toMatchObject({
+      duration: 10_000,
+      action: { label: 'Rückgängig' },
+    })
   })
 
   it('publishes nothing for a locked order', async () => {

@@ -268,6 +268,8 @@ for (const viewport of [
       await expect(add).toBeFocused()
       await expect(add).toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByRole('button', { name: /^Entnehmen:/ })).not.toBeFocused()
+      await add.scrollIntoViewIfNeeded()
+      await expect(add).toBeFocused()
       await testInfo.attach(`aut-2708-tab-lands-on-add-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })

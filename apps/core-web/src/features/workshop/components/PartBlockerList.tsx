@@ -25,7 +25,7 @@ export function PartBlockerList({ orderId, taskId, lines, onNavigate }: PartBloc
   const issue = useIssueWorkshopPartLine()
   const undoIssue = useUndoIssueWorkshopPartLine()
   const cancel = useCancelWorkshopPartRequest()
-  const busy = issue.isPending || cancel.isPending
+  const busy = issue.isPending || undoIssue.isPending || cancel.isPending
 
   return (
     <ul className='mt-1 space-y-2' data-testid='part-blocker-list'>

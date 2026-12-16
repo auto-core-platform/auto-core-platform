@@ -1,15 +1,17 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { WorkshopLineItemType } from '@prisma/client';
+import { WorkshopLineItemType, WorkshopOrderStatus } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
+import { assertOrderEditable } from './workshop-order.helpers.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
@@ -95,10 +97,23 @@ export class WorkshopPartLineActionsService {
             workshop_order: { site_id: siteId },
           },
         },
-        select: { id: true },
+        select: {
+          id: true,
+          part_execution_status: true,
+          workshop_task: {
+            select: {
+              workshop_order: { select: { status: true, purpose: true } },
+            },
+          },
+        },
       });
       if (!line) {
         throw new NotFoundException(`Part line ${lineItemId} was not found`);
+      }
+      const order = line.workshop_task.workshop_order;
+      assertOrderEditable(order);
+      if (order.status === WorkshopOrderStatus.COMPLETED) {
+        throw new BadRequestException('Workshop order is already completed');
       }
       const total = await undoIssuedLineQuantity(tx, {
         tenantId,
@@ -112,7 +127,7 @@ export class WorkshopPartLineActionsService {
         lineId: line.id,
         label: line.id,
         source: 'workshop-part-issue-undo',
-        before: { part_execution_status: 'CONSUMED' },
+        before: { part_execution_status: line.part_execution_status },
         after: {
           part_execution_status: 'STAGED',
           quantity_staged: total.toNumber(),
