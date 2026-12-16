@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
 type NewHouseVehicle = { plate: string; vin: string; make: string; model: string; year: string }
 
@@ -40,11 +40,15 @@ function isHouseVehicleComplete(house: NewHouseVehicle) {
   return Boolean(house.make.trim() && house.model.trim() && parseYear(house.year))
 }
 
+const ALREADY_IN_FLEET_CODE = 'LOANER_VEHICLE_ALREADY_IN_FLEET'
+
 function VehiclePicker({
   selected,
+  error,
   onSelect,
 }: {
   selected: Vehicle | null
+  error?: string | null
   onSelect: (vehicle: Vehicle) => void
 }) {
   const { t } = useTranslation('workshop')
@@ -69,7 +73,14 @@ function VehiclePicker({
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder={t('loaner.searchVehiclePlaceholder')}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? 'loaner-vehicle-error' : undefined}
       />
+      {error ? (
+        <p id='loaner-vehicle-error' role='alert' className='text-sm text-destructive'>
+          {error}
+        </p>
+      ) : null}
       {selectable.length > 0 ? (
         <ul className='max-h-40 overflow-y-auto rounded-md border border-border text-sm'>
           {selectable.map((vehicle) => (
@@ -178,14 +189,18 @@ function useAddLoanerVehicle(onDone: () => void) {
   const { t } = useTranslation('workshop')
   const createLoanerVehicle = useCreateLoanerVehicle()
   const createVehicle = useCreateVehicle()
+  const [vehicleError, setVehicleError] = useState<string | null>(null)
 
   async function addToFleet(vehicleId: string, displayName: string) {
+    setVehicleError(null)
     try {
       await createLoanerVehicle.mutateAsync({ vehicleId, displayName })
       toast.success(t('loaner.toast.vehicleAdded'))
       onDone()
     } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+      const message = getErrorMessage(error, t('loaner.toast.saveFailed'))
+      if (getErrorCode(error) === ALREADY_IN_FLEET_CODE) setVehicleError(message)
+      else toast.error(message)
     }
   }
 
@@ -204,7 +219,7 @@ function useAddLoanerVehicle(onDone: () => void) {
     }
   }
 
-  return { addToFleet, createHouseVehicle, pending: createLoanerVehicle.isPending || createVehicle.isPending }
+  return { addToFleet, createHouseVehicle, vehicleError, clearVehicleError: () => setVehicleError(null), pending: createLoanerVehicle.isPending || createVehicle.isPending }
 }
 
 type LoanerAddVehicleDialogProps = {
@@ -229,9 +244,10 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
     onOpenChange(false)
   }
 
-  const { addToFleet, createHouseVehicle, pending } = useAddLoanerVehicle(close)
+  const { addToFleet, createHouseVehicle, vehicleError, clearVehicleError, pending } = useAddLoanerVehicle(close)
 
   function select(vehicle: Vehicle) {
+    clearVehicleError()
     setSelected(vehicle)
     setDisplayName(displayName.trim() || `${vehicle.make} ${vehicle.model}`.trim())
   }
@@ -282,7 +298,7 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
           {creatingNew ? (
             <HouseVehicleForm house={house} showErrors={showErrors} onChange={setHouse} />
           ) : (
-            <VehiclePicker selected={selected} onSelect={select} />
+            <VehiclePicker selected={selected} error={vehicleError} onSelect={select} />
           )}
           <div className='space-y-2'>
             <Label htmlFor='loaner-display-name'>{t('loaner.displayName')}</Label>
