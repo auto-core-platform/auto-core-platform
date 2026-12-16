@@ -67,15 +67,13 @@ describe('Customer 403/404 error codes (e2e)', () => {
   });
 
   it.each(['/api/customers', '/api/bays', '/api/tenant-api-keys'])(
-    'answers TECH on %s with 403 MECHANIC_ROUTE_FORBIDDEN and no internal wording',
+    'answers TECH on %s with 403 FORBIDDEN_PERMISSION and no internal wording',
     async (path) => {
       const res = await request(app.getHttpServer())
         .get(path)
         .set('Authorization', `Bearer ${techToken}`);
       expect(res.status).toBe(403);
-      expect(['MECHANIC_ROUTE_FORBIDDEN', 'FORBIDDEN_PERMISSION']).toContain(
-        res.body.code,
-      );
+      expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
       expect(JSON.stringify(res.body)).not.toMatch(/MechanicAccessible|@/);
     },
   );

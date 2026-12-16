@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   PartsReservationStatus,
   Prisma,
@@ -90,10 +90,10 @@ export function aggregateAndValidateReceiptItems(
 
     const poItem = poItemsMap.get(received.itemId);
     if (!poItem) {
-      const availableIds = poItems.map((i) => i.id).join(', ');
-      throw new BadRequestException(
-        `Item ${received.itemId} not in this PO. Available: ${availableIds}`,
-      );
+      throw new NotFoundException({
+        code: 'PURCHASE_ORDER_ITEM_NOT_FOUND',
+        message: 'Purchase order item not found.',
+      });
     }
 
     const existing = aggregatedReceived.get(poItem.id);

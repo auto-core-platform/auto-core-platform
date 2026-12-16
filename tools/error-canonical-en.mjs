@@ -1,10 +1,13 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
-  MECHANIC_ROUTE_FORBIDDEN: "This area is not available in workshop mode.",
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
+  PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
+  CATALOG_ITEM_NOT_FOUND: "Catalog item not found.",
+  PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
+  PURCHASE_ORDER_NOT_RECEIVABLE: "This purchase order can no longer receive goods.",
   ONLINE_BOOKING_REQUEST_ACCEPTED: "Already accepted by a colleague ({{orderNumber}}).",
   ONLINE_BOOKING_REQUEST_EXPIRED: "The reservation for this request has expired.",
   PURCHASE_INVOICE_CANCEL_REASON_REQUIRED: "Please enter a reason for the cancellation.",

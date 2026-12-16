@@ -31,11 +31,13 @@ describe('api-error decoder', () => {
   })
 
   it.each([
-    ['MECHANIC_ROUTE_FORBIDDEN', 403, 'Dieser Bereich ist im Werkstattmodus nicht verfügbar.', 'This area is not available in workshop mode.'],
     ['DEMO_ACTION_FORBIDDEN', 403, 'Diese Aktion ist im Demo-Zugang nicht verfügbar.', 'This action is not available in the demo account.'],
     ['FORBIDDEN_PERMISSION', 403, 'Dafür fehlt Ihnen die Berechtigung.', 'You do not have permission for this.'],
     ['CUSTOMER_NOT_FOUND', 404, 'Kunde nicht gefunden.', 'Customer not found.'],
-    ['BAY_NOT_FOUND', 404, 'Bühne nicht gefunden.', 'Bay not found.'],
+    ['BAY_NOT_FOUND', 404, 'Arbeitsplatz nicht gefunden.', 'Bay not found.'],
+    ['PURCHASE_ORDER_ITEM_NOT_FOUND', 404, 'Bestellposition nicht gefunden.', 'Purchase order item not found.'],
+    ['CATALOG_ITEM_NOT_FOUND', 404, 'Katalogteil nicht gefunden.', 'Catalog item not found.'],
+    ['PURCHASE_ORDER_NOT_RECEIVABLE', 409, 'Auf diese Bestellung kann kein Wareneingang mehr gebucht werden.', 'This purchase order can no longer receive goods.'],
   ])('shows DE and EN text for %s instead of the backend message', async (code, status, de, en) => {
     const error = { response: { status, data: { code, message: 'Access denied.' } } }
     expect(translateApiError(error)).toBe(de)

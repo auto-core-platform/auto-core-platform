@@ -14,7 +14,7 @@ function bodyOf(fn: () => void): { code: string; message: string } {
 }
 
 describe('assertLegacySessionAccess', () => {
-  it('TECH on a non-mechanic route gets MECHANIC_ROUTE_FORBIDDEN without internal wording', () => {
+  it('TECH on a non-mechanic route gets FORBIDDEN_PERMISSION without internal wording', () => {
     const body = bodyOf(() =>
       assertLegacySessionAccess(
         'TECH',
@@ -22,7 +22,7 @@ describe('assertLegacySessionAccess', () => {
         () => false,
       ),
     );
-    expect(body.code).toBe('MECHANIC_ROUTE_FORBIDDEN');
+    expect(body.code).toBe('FORBIDDEN_PERMISSION');
     expect(JSON.stringify(body)).not.toMatch(/MechanicAccessible|@/);
   });
 

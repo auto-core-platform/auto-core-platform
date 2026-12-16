@@ -149,14 +149,14 @@ describe('purchase-order.helpers', () => {
       ).not.toThrow();
     });
 
-    it('should throw BadRequestException when item is not in map', () => {
+    it('should throw NotFoundException when item is not in map', () => {
       expect(() =>
         validateCatalogItemsForVendor(
           [{ catalogItemId: 'non-existent' }],
           mockCatalogItemsMap,
           mockVendor,
         ),
-      ).toThrow(BadRequestException);
+      ).toThrow(NotFoundException);
     });
 
     it('should throw BadRequestException when vendor does not support item brand', () => {

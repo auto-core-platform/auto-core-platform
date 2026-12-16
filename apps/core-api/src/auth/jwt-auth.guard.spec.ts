@@ -101,7 +101,7 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
     );
   });
 
-  it('rejects TECH user with code MECHANIC_ROUTE_FORBIDDEN and no internal wording', async () => {
+  it('rejects TECH user with code FORBIDDEN_PERMISSION and no internal wording', async () => {
     const { guard, context } = buildGuard(TECH_USER, {
       [MECHANIC_ACCESSIBLE_KEY]: false,
     });
@@ -111,7 +111,7 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
       code: string;
       message: string;
     };
-    expect(body.code).toBe('MECHANIC_ROUTE_FORBIDDEN');
+    expect(body.code).toBe('FORBIDDEN_PERMISSION');
     expect(JSON.stringify(body)).not.toMatch(/MechanicAccessible|@/);
   });
 

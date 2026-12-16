@@ -488,6 +488,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_SKU_BLANK": {
       "public": true,
       "params": []
@@ -2467,10 +2471,6 @@
       "public": true,
       "params": []
     },
-    "MECHANIC_ROUTE_FORBIDDEN": {
-      "public": true,
-      "params": []
-    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [
@@ -2940,6 +2940,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
+      "public": true,
+      "params": [
+        "sku",
+        "requested",
+        "pending"
+      ]
+    },
     "PURCHASE_INVOICE_QTY_TOO_LARGE": {
       "public": true,
       "params": [
@@ -2985,6 +2993,16 @@
     "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_NOT_RECEIVABLE": {
+      "public": true,
+      "params": [
+        "status"
+      ]
     },
     "PURCHASE_ORDER_NO_ITEMS": {
       "public": true,
