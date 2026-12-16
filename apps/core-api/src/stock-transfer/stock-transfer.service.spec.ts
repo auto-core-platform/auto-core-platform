@@ -1057,6 +1057,44 @@ describe('StockTransferService', () => {
       );
     });
 
+    it.each([
+      ['pcs', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['set', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 2.5, null],
+    ])(
+      'AUT-2553: approving %s quantity %s (%s)',
+      async (unit, approvedQty, code) => {
+        const requested = buildTransfer({
+          status: StockTransferStatus.REQUESTED,
+          lines: [buildLine({ catalog_item: { sku: 'SKU', name: 'N', unit } })],
+        });
+        tx.stockTransfer.findFirst
+          .mockResolvedValueOnce(requested)
+          .mockResolvedValueOnce(
+            buildTransfer({ status: StockTransferStatus.APPROVED, version: 2 }),
+          );
+        const result = service.approve(transferId, {
+          expectedVersion: 1,
+          lines: [{ id: 'line-1', approvedQty }],
+        });
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({ response: { code } });
+          expect(tx.stockTransferLine.updateMany).not.toHaveBeenCalled();
+          expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toMatchObject({
+            status: StockTransferStatus.APPROVED,
+          });
+          expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              data: expect.objectContaining({ approved_qty: decimal('2.5') }),
+            }),
+          );
+        }
+      },
+    );
+
     it('rejects a stale expectedVersion with 409', async () => {
       tx.stockTransfer.findFirst.mockResolvedValue(
         buildTransfer({ status: StockTransferStatus.REQUESTED }),
@@ -1401,6 +1439,43 @@ describe('StockTransferService', () => {
       ]);
       tx.inventoryStock.findMany.mockResolvedValue([]);
     });
+
+    it.each([
+      ['pcs', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['set', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 2.5, null],
+    ])(
+      'AUT-2553: receiving %s quantity %s (%s)',
+      async (unit, receiveQty, code) => {
+        const shipped = shippedTransfer();
+        shipped.lines[0] = {
+          ...shipped.lines[0],
+          catalog_item: { sku: 'SKU', name: 'N', unit },
+        } as (typeof shipped.lines)[number];
+        tx.stockTransfer.findFirst.mockReset();
+        tx.stockTransfer.findFirst
+          .mockResolvedValueOnce(shipped)
+          .mockResolvedValue(
+            buildTransfer({
+              status: StockTransferStatus.COMPLETED,
+              version: 2,
+            }),
+          );
+        const result = service.receive(transferId, {
+          ...receiveDto,
+          lines: [{ id: 'line-1', receiveQty, destLocationId: destBinId }],
+        });
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({ response: { code } });
+          expect(tx.stockTransferLine.updateMany).not.toHaveBeenCalled();
+          expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toBeDefined();
+          expect(ledgerService.recordTransactions).toHaveBeenCalled();
+        }
+      },
+    );
 
     it('receives into the dest bin via the from-site in-transit location (ruling 34/51)', async () => {
       const result = await service.receive(transferId, receiveDto);

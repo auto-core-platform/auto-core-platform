@@ -1,12 +1,16 @@
-import { Prisma } from '@prisma/client';
+import { LocationType, Prisma, TransactionType } from '@prisma/client';
 import { recordCountEntry } from '../inventory-count/inventory-count-entry.js';
 import { validateCatalogItemsForVendor } from '../purchase/purchase-order-guards.helpers.js';
+import { executeUpdatePurchaseOrderItem } from '../purchase/purchase-order-mutation.helpers.js';
 import { aggregateAndValidateReceiptItems } from '../purchase/purchase-receipt.helpers.js';
+
+import { AtpService } from './atp.service.js';
+import { LedgerService } from './ledger.service.js';
 
 /**
  * AUT-2553: every quantity entry on the booking paths rejects fractions for whole-number units
- * (STOCK_QUANTITY_NOT_WHOLE) and keeps l/m/kg decimal. The ledger, stock-move, transfer and ATP
- * paths have their own specs next to the code.
+ * (STOCK_QUANTITY_NOT_WHOLE) and keeps l/m/kg decimal. Paths without an own early check book through
+ * `LedgerService.recordTransactions`, whose result check is their guard.
  */
 type BookingPath = (unit: string, quantity: number) => Promise<unknown> | void;
 
@@ -58,10 +62,161 @@ const goodsReceipt: BookingPath = (unit, quantity) => {
   );
 };
 
+const purchaseOrderLineUpdate: BookingPath = async (unit, quantity) => {
+  const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    purchaseOrder: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'po-1',
+        status: 'DRAFT',
+        items: [
+          {
+            id: 'poi-1',
+            catalog_item_id: 'i-1',
+            quantity: 1,
+            quantity_received: 0,
+            parts_reservation: null,
+          },
+        ],
+      }),
+    },
+    catalogItem: { findFirst: jest.fn().mockResolvedValue({ unit }) },
+    purchaseOrderItem: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+  await executeUpdatePurchaseOrderItem(
+    tx as never,
+    'po-1',
+    'poi-1',
+    't-1',
+    's-1',
+    { quantity },
+  ).catch((error: unknown) => {
+    // Only the whole-unit rejection matters here; later steps need a full DB.
+    if ((error as { response?: { code?: string } }).response?.code) throw error;
+  });
+};
+
+/** Books `quantity` into an empty bin through the real ledger service. */
+function viaLedger(type: TransactionType): BookingPath {
+  return async (unit, quantity) => {
+    const tx = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+      storageLocation: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 'bin-1', site_id: 's-1', type: LocationType.bin, name: 'B' },
+          ]),
+      },
+      inventoryTransaction: {
+        createManyAndReturn: jest
+          .fn()
+          .mockResolvedValue([{ id: 'x-1', seq: 1n }]),
+      },
+      inventoryStock: {
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([
+            {
+              id: 'st-1',
+              catalog_item_id: 'i-1',
+              location_id: 'bin-1',
+              quantity_on_hand: new Prisma.Decimal(quantity),
+            },
+          ]),
+        createMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      catalogItem: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'i-1', unit }]),
+      },
+    };
+    const service = new LedgerService(
+      tx as never,
+      { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
+      { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['s-1']) } as never,
+      {
+        prepareAndLockBatch: jest.fn().mockResolvedValue({
+          stampedCostBasisByIndex: [null],
+          commit: jest.fn(),
+        }),
+      } as never,
+    );
+    await service.recordTransactions([
+      {
+        itemId: 'i-1',
+        locationId: 'bin-1',
+        quantity,
+        type,
+        createdByUserId: 'u-1',
+      },
+    ]);
+  };
+}
+
+function viaAtp(
+  run: (service: AtpService, quantity: number) => Promise<void>,
+): BookingPath {
+  return async (unit, quantity) => {
+    const prisma = {
+      inventoryStock: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'st-1',
+          location_id: 'bin-1',
+          quantity_on_hand: new Prisma.Decimal(100),
+          quantity_reserved: new Prisma.Decimal(0),
+          catalog_item: { unit },
+        }),
+      },
+      $executeRaw: jest.fn().mockResolvedValue(1),
+    };
+    const service = new AtpService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
+    );
+    await run(service, quantity);
+  };
+}
+
 const PATHS: ReadonlyArray<[string, BookingPath]> = [
   ['inventory count entry', countEntry],
   ['purchase order line', purchaseOrderLine],
+  ['purchase order line update', purchaseOrderLineUpdate],
   ['goods receipt', goodsReceipt],
+  ['scanner putaway', viaLedger(TransactionType.TRANSFER_IN)],
+  [
+    'sales pick and invoice pick settlement',
+    viaLedger(TransactionType.TRANSFER_IN),
+  ],
+  ['transfer ship and receive', viaLedger(TransactionType.TRANSFER_IN)],
+  ['count posting and scanner count', viaLedger(TransactionType.ADJUSTMENT)],
+  [
+    'workshop consume and release',
+    viaLedger(TransactionType.WORKSHOP_CONSUMPTION),
+  ],
+  ['mechanic handover', viaLedger(TransactionType.TRANSFER_OUT)],
+  ['opening-stock import', viaLedger(TransactionType.INITIAL_BALANCE)],
+  [
+    'MCP reserve_part (ATP reserve)',
+    viaAtp((service, quantity) =>
+      service.reserveOnHand({ stockId: 'st-1', quantity }),
+    ),
+  ],
+  [
+    'sales deduction on invoice (ATP)',
+    viaAtp((service, quantity) =>
+      service.deductOnHandForSale({
+        stockId: 'st-1',
+        quantity,
+        tenantId: 't-1',
+        siteId: 's-1',
+      }),
+    ),
+  ],
 ];
 
 describe('booking paths reject fractions for whole units (AUT-2553)', () => {

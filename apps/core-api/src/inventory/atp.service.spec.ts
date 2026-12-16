@@ -139,6 +139,52 @@ describe('AtpService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  describe.each([
+    [
+      'reserveOnHand',
+      (service: AtpService, quantity: number) =>
+        service.reserveOnHand({ stockId: STOCK_ID, quantity }),
+    ],
+    [
+      'deductOnHandForSale',
+      (service: AtpService, quantity: number) =>
+        service.deductOnHandForSale({
+          stockId: STOCK_ID,
+          quantity,
+          tenantId: TENANT_ID,
+          siteId: SITE_ID,
+        }),
+    ],
+  ])('AUT-2553 whole-unit check in %s', (_name, run) => {
+    const mockStock = (unit: string) => {
+      prisma.inventoryStock.findFirst.mockResolvedValue({
+        id: STOCK_ID,
+        location_id: LOCATION_ID,
+        quantity_on_hand: new Prisma.Decimal('10'),
+        quantity_reserved: new Prisma.Decimal('0'),
+        catalog_item: { unit },
+      });
+      prisma.$executeRaw.mockResolvedValue(1);
+    };
+
+    it.each(['pcs', 'set'])('rejects 0.5 %s without writing', async (unit) => {
+      mockStock(unit);
+
+      await expect(run(service, 0.5)).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('accepts 2.5 l', async () => {
+      mockStock('l');
+
+      await run(service, 2.5);
+
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('releases reserved quantity with the inverse conditional predicate', async () => {
     prisma.inventoryStock.findFirst.mockResolvedValue({
       id: STOCK_ID,
