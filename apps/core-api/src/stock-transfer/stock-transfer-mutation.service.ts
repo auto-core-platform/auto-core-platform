@@ -33,6 +33,7 @@ import {
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
 import {
+  assertLineQuantityWhole,
   lineSku,
   loadLocationCodes,
   transferError,
@@ -552,10 +553,7 @@ export class StockTransferMutationService {
                 { lineId: update.id },
               );
             }
-            assertStockQuantityValid({
-              unit: line.catalog_item?.unit,
-              quantity: update.receiveQty,
-            });
+            assertLineQuantityWhole(line, update.receiveQty);
             if (line.shipped_qty.eq(0)) {
               throw transferError(
                 'STOCK_TRANSFER_NOTHING_SHIPPED',
@@ -975,10 +973,7 @@ function assertApprovalLines(
     const approvedQty = new Decimal(
       update.approvedQty ?? line.requested_qty.toNumber(),
     );
-    assertStockQuantityValid({
-      unit: line.catalog_item?.unit,
-      quantity: approvedQty,
-    });
+    assertLineQuantityWhole(line, approvedQty);
     if (approvedQty.lt(0) || approvedQty.gt(line.requested_qty)) {
       throw transferError(
         'STOCK_TRANSFER_APPROVED_QTY_INVALID',

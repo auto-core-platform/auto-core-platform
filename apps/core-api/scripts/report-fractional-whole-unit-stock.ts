@@ -9,7 +9,6 @@
 import 'dotenv/config';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
 import { isWholeNumberUnit } from '../src/inventory/stock-quantity-unit.js';
 import { isDirectRun } from './is-direct-run.mjs';
 
@@ -105,14 +104,12 @@ async function runCli(): Promise<FractionalStockReport> {
   if (!connectionString) {
     throw new Error('DATABASE_URL environment variable is not set.');
   }
-  const pool = new Pool({ connectionString });
-  const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
-  try {
-    return await reportFractionalWholeUnitStock(prisma);
-  } finally {
-    await prisma.$disconnect();
-    await pool.end();
-  }
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString }),
+  });
+  return reportFractionalWholeUnitStock(prisma).finally(() =>
+    prisma.$disconnect(),
+  );
 }
 
 if (
