@@ -11,6 +11,22 @@ describe('upsertTargetExists', () => {
     expect(findFirst).toHaveBeenCalledWith({ where, select: { id: true } });
   });
 
+  it('uses findUnique for a compound unique selector, which findFirst rejects', async () => {
+    const findUnique = jest.fn().mockResolvedValue({ id: 'seq-1' });
+    const findFirst = jest.fn();
+    const where = { tenant_id_year: { tenant_id: 'tenant-1', year: 2026 } };
+
+    await expect(
+      upsertTargetExists(
+        { numberSequence: { findUnique, findFirst } },
+        'NumberSequence',
+        where,
+      ),
+    ).resolves.toBe(true);
+    expect(findUnique).toHaveBeenCalledWith({ where, select: { id: true } });
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
   it('returns false when no row matches', async () => {
     const findFirst = jest.fn().mockResolvedValue(null);
 
