@@ -18,7 +18,7 @@ const WHOLE_NUMBER_UNITS: ReadonlySet<string> = new Set([
   'set',
 ]);
 
-function isWholeNumberUnit(unit: string | null | undefined): boolean {
+export function isWholeNumberUnit(unit: string | null | undefined): boolean {
   return WHOLE_NUMBER_UNITS.has((unit ?? 'pcs').trim().toLowerCase());
 }
 
