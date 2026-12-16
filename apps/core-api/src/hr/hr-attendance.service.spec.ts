@@ -777,7 +777,21 @@ describe('HrAttendanceService', () => {
       });
 
       it('reads the clock of an inactive employee', async () => {
-        await expect(service.getEmployeeClock('emp-2')).resolves.toBeDefined();
+        prisma.attendanceEvent.findFirst.mockResolvedValue({
+          id: 'evt-open',
+          tenant_id: 'tenant-1',
+          employee_id: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          source: AttendanceEventSource.MANAGER,
+          occurred_at: new Date('2026-08-22T08:00:00Z'),
+          note: null,
+          createdAt: new Date('2026-08-22T08:00:00Z'),
+        });
+
+        await expect(service.getEmployeeClock('emp-2')).resolves.toMatchObject({
+          state: 'CLOCKED_IN',
+          lastEvent: expect.objectContaining({ id: 'evt-open' }),
+        });
         expect(prisma.employee.findFirst).toHaveBeenCalledWith(
           expect.objectContaining({
             where: { id: 'emp-2', tenant_id: 'tenant-1' },
