@@ -705,7 +705,7 @@ describe('work order page actions in the palette (AUT-703)', () => {
   // WHEN an advisor opens Cmd+K on an order without loaner THEN "book loaner" opens the order with its action id (AUT-2015).
   it('offers booking a loaner on an order without one and opens the order page dialog', () => {
     const navigate = vi.fn()
-    const order: WorkshopOrder = { ...completedOrder, customer_id: 'customer-1', loanerBooking: null }
+    const order: WorkshopOrder = { ...completedOrder, status: 'IN_PROGRESS', customer_id: 'customer-1', loanerBooking: null }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: order.id },
       accessForRole('SALES'),
