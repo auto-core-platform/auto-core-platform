@@ -427,9 +427,10 @@ describe('FinanceService default revenue groups (AUT-2595)', () => {
   });
 
   it('lets an admin clear a default group without any lookup', async () => {
-    const { service } = build({ role: 'ADMIN' });
-    await expect(
-      service.updateSettings({ default_revenue_group_labor_id: null }),
-    ).resolves.toBeDefined();
+    const { service, prisma } = build({ role: 'ADMIN' });
+    const count = jest.fn();
+    Object.assign(prisma, { revenueGroup: { count } });
+    await service.updateSettings({ default_revenue_group_labor_id: null });
+    expect(count).not.toHaveBeenCalled();
   });
 });
