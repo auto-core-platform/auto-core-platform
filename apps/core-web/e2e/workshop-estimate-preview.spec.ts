@@ -90,6 +90,17 @@ async function mockDraftOrder(page: Page) {
   return writes
 }
 
+/**
+ * Answers every other GET of the order page with an empty list, so no unmocked read reaches the dev proxy (502) and
+ * raises an error toast. Registered first, so every specific mock of a test still wins. The session stays untouched.
+ */
+async function mockRemainingReads(page: Page) {
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    if (route.request().method() !== 'GET' || route.request().url().includes('/api/auth/')) return route.fallback()
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+  })
+}
+
 /** The customer the order's send dialog and the customer page read (generic mock data). */
 async function mockCustomer(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
@@ -299,6 +310,11 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
   test('AUT-2532 DE 1280px: a complete address shows no incomplete-customer error', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const corePage = new AutoCorePage(page, 'Order')
+    const serverErrors: string[] = []
+    page.on('response', (response) => {
+      if (response.status() >= 500) serverErrors.push(`${response.status()} ${response.url()}`)
+    })
+    await mockRemainingReads(page)
     await mockDraftOrder(page)
     await mockCustomer(page)
     // After the send the list answers with the SENT version, like the real refetch.
@@ -324,6 +340,8 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await expect(version).not.toContainText('noch nicht gesendet')
     await expect(page.getByText('Kundendaten unvollständig')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Adresse ergänzen' })).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
+    expect(serverErrors).toEqual([])
     await testInfo.attach('aut-2532-estimate-complete-address-no-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
