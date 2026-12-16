@@ -353,10 +353,11 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
     renderPage(makeInvoice())
     expect(screen.getByText(detail.relatedCreditNotes)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'GS-2026-0001' })).toHaveAttribute('href', '/finance/credit-notes/cn-1')
-    expect(screen.getByRole('link', { name: 'Entwurf cn-draft' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Gutschrift-Entwurf vom/ })).toHaveAttribute(
       'href',
       '/finance/credit-notes/cn-draft-123456',
     )
+    expect(screen.queryByText(/cn-draft/)).not.toBeInTheDocument()
     expect(screen.getByText('Damaged part')).toBeInTheDocument()
     expect(screen.getByText('Goodwill')).toBeInTheDocument()
     expect(screen.getByText(formatCurrency(12), { normalizer: (text) => text })).toBeInTheDocument()
