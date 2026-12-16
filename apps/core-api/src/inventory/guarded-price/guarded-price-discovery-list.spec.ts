@@ -4,7 +4,7 @@ import { mapInventoryPriceOperation } from './guarded-price-operation.mapper.js'
 const base = {
   name: 'Ölfilter',
   sku: 'OF-1007-MAH',
-  source_system: null,
+  external_article_id: null,
   oem_numbers: null,
   brand: { name: 'Mahle' },
 };
@@ -22,7 +22,7 @@ describe('toOperationPart (AUT-2452)', () => {
     const part = toOperationPart({
       ...base,
       sku: 'TECDOC-BOSCH-TDQA1120R1FIL-ea14af88',
-      source_system: 'TECDOC',
+      external_article_id: 'ext-1',
       oem_numbers: ['', '1109.AL'],
     });
     expect(part.partNumber).toBe('1109.AL');
@@ -32,10 +32,18 @@ describe('toOperationPart (AUT-2452)', () => {
     const part = toOperationPart({
       ...base,
       sku: 'TECDOC-X-Y-12345678',
-      source_system: 'TECDOC',
+      external_article_id: 'ext-2',
       brand: null,
     });
     expect(part).toEqual({ partName: 'Ölfilter', brand: null, partNumber: null });
+  });
+});
+
+describe('toOperationPart supplier import (AUT-2452)', () => {
+  it('keeps the readable supplier article number as part number', () => {
+    expect(
+      toOperationPart({ ...base, sku: 'SUP-4711', external_article_id: null }).partNumber,
+    ).toBe('SUP-4711');
   });
 });
 

@@ -866,7 +866,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           ...priceOperation(skuA),
-      partName: 'Filter A',
+          partName: 'Filter A',
           key: 'op-unresolved',
           itemId: 'item-a',
           state: 'FENCED',
@@ -881,7 +881,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
       const unresolvedOp: InventoryPriceOperationDto = {
         ...priceOperation(skuA),
-      partName: 'Filter A',
+        partName: 'Filter A',
         key: 'op-unresolved',
         itemId: 'item-a',
         state: fenced ? 'FENCED' : 'ACCEPTED',

@@ -16,7 +16,7 @@ export class InventoryPriceOperationDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Catalog item name; null when the item cannot be resolved',
+    description: 'Catalog item name; list responses only, null elsewhere',
   })
   partName!: string | null;
 
@@ -27,7 +27,7 @@ export class InventoryPriceOperationDto {
     type: String,
     nullable: true,
     description:
-      'Human-readable part number (manual SKU or first OEM number); null for imported catalog keys',
+      'Human-readable part number (manual or supplier SKU, or first OEM number for workshop catalog parts); list responses only, null elsewhere',
   })
   partNumber!: string | null;
 

@@ -68,7 +68,7 @@ export async function fetchGuardedPriceDiscoveryPage(
         select: {
           id: true,
           name: true,
-          source_system: true,
+          external_article_id: true,
           sku: true,
           oem_numbers: true,
           brand: { select: { name: true } },
@@ -86,11 +86,14 @@ export async function fetchGuardedPriceDiscoveryPage(
   };
 }
 
-/** Imported catalog parts carry a technical SKU key; only manual SKUs are shown as part number. */
+/**
+ * Workshop catalog hits (the only items with an external article id) carry a generated technical SKU key:
+ * show the first OEM number instead. Manual and supplier-imported SKUs are the readable part number.
+ */
 export function toOperationPart(item: {
   name: string;
   sku: string;
-  source_system: string | null;
+  external_article_id: string | null;
   oem_numbers: Prisma.JsonValue | null;
   brand: { name: string } | null;
 }): GuardedPriceOperationPart {
@@ -102,6 +105,6 @@ export function toOperationPart(item: {
   return {
     partName: item.name,
     brand: item.brand?.name ?? null,
-    partNumber: item.source_system === null ? item.sku : (oem ?? null),
+    partNumber: item.external_article_id === null ? item.sku : (oem ?? null),
   };
 }
