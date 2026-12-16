@@ -2344,7 +2344,17 @@
     "notNotified": "Job total is {{current}} gross; approved was {{approved}}. Customer has not been notified about the overrun.",
     "canStillInvoice": "You can still issue the invoice."
   },
+  "orderProgress": {
+    "label": "Order progress",
+    "steps": {
+      "accepted": "Accepted",
+      "inProgress": "In progress",
+      "done": "Done",
+      "invoiced": "Invoiced"
+    }
+  },
   "checkout": {
+    "overApproval": "Over approval: {{amount}}",
     "netTotal": "Net total",
     "grossTotal": "Gross total",
     "title": "Checkout",

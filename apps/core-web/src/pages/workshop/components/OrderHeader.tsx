@@ -26,6 +26,7 @@ import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderMainAction } from './OrderMainAction'
+import { OrderProgress } from './OrderProgress'
 import { OrderEstimateHeadBadge } from './OrderEstimateHeadBadge'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
@@ -145,6 +146,7 @@ export function OrderTopBar({
                 <h1 className='min-w-0 break-words text-2xl font-semibold tracking-tight'>{order.order_number ?? `#${order.id}`}</h1>
                 <StatusBadge className='shrink-0' status={order.status} />
               </div>
+              <OrderProgress status={order.status} />
               <p className='min-w-0 break-words text-sm text-muted-foreground'>
                 {joinLabelParts([customerName, vehicleLabel, plate])}
               </p>

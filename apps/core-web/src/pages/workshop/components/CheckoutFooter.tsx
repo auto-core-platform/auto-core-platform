@@ -12,6 +12,7 @@ import {
 } from "./CheckoutSummary";
 import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
+import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
@@ -75,6 +76,10 @@ export function CheckoutFooter({
             <div className="whitespace-nowrap text-xl font-semibold tracking-tight tabular-nums">
               {formatCurrency(checkoutFooterTotal)}
             </div>
+            <CheckoutOverrunHint
+              orderId={summaryProps.actionBinding.record.id}
+              orderStatus={summaryProps.actionBinding.record.status}
+            />
           </div>
           <WorkOrderDetailActionButton
             binding={summaryProps.actionBinding}

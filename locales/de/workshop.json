@@ -2344,7 +2344,17 @@
     "notNotified": "Der Auftragsbetrag liegt bei {{current}} brutto, freigegeben waren {{approved}}. Der Kunde wurde noch nicht über die Abweichung informiert.",
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
+  "orderProgress": {
+    "label": "Auftragsfortschritt",
+    "steps": {
+      "accepted": "Angenommen",
+      "inProgress": "In Arbeit",
+      "done": "Fertig",
+      "invoiced": "Abgerechnet"
+    }
+  },
   "checkout": {
+    "overApproval": "Über Freigabe: {{amount}}",
     "netTotal": "Summe netto",
     "grossTotal": "Summe brutto",
     "title": "Abrechnung",

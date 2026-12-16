@@ -27,6 +27,8 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
+vi.mock('@/pages/workshop/components/CheckoutOverrunHint', () => ({ CheckoutOverrunHint: () => null }))
+
 vi.mock('@/pages/workshop/components/CheckoutSummary', () => ({
   CheckoutSummary: () => <div data-testid="tall-checkout-summary" style={{ height: 480 }} />,
 }))
