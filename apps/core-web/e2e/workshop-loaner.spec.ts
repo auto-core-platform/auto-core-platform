@@ -2932,6 +2932,41 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(problems).toEqual([])
     })
 
+    for (const width of [375, 1280]) {
+    test(`AUT-2518: WHEN the vehicle is already in the fleet THEN the reason shows at the Fahrzeug field (de, ${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [houseIbiza])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            code: 'LOANER_VEHICLE_ALREADY_IN_FLEET',
+            message: 'already',
+            displayName: 'Haus Ibiza',
+          }),
+        })
+      })
+      const dialog = await openAddDialog(page)
+
+      await dialog.getByLabel('Fahrzeug suchen').fill('W-')
+      await dialog.getByRole('button', { name: /Seat Ibiza/ }).click()
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+      const field = dialog.getByLabel('Fahrzeug suchen')
+      await expect(dialog.getByRole('alert')).toContainText('bereits in der Ersatzwagen-Flotte')
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog).toBeVisible()
+      await testInfo.attach(`loaner-add-already-in-fleet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+    }
+
     test('server refusal for a customer vehicle shows the holder (error state, de, desktop)', async ({ page }, testInfo) => {
       await setupLoanerRoutes(page)
       await mockSearch(page, [houseIbiza])
