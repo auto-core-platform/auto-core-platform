@@ -96,6 +96,7 @@ describe('purchase-receipt.helpers', () => {
     });
 
     it('throws 404 PURCHASE_ORDER_ITEM_NOT_FOUND without the ID list if the item is not in the PO', () => {
+      expect.assertions(3);
       const receivedItems = [{ itemId: 'unknown-item', quantity: 2 }];
 
       expect(() =>

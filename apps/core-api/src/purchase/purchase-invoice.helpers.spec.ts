@@ -324,6 +324,7 @@ describe('purchase-invoice.helpers', () => {
     });
 
     it('should throw 404 without the IDs if PO item vendor does not match invoice vendor', () => {
+      expect.assertions(2);
       const requested = new Map<string, number>([['poi-2', 1]]);
 
       expect(() => {
@@ -339,6 +340,7 @@ describe('purchase-invoice.helpers', () => {
     });
 
     it('should throw 422 PURCHASE_INVOICE_QTY_EXCEEDS_PENDING with params if requested quantity exceeds pending quantity', () => {
+      expect.assertions(3);
       const requested = new Map<string, number>([['poi-1', 7]]); // only 6 pending
 
       expect(() => {

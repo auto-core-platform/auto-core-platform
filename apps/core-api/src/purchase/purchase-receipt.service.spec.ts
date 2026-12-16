@@ -445,6 +445,15 @@ describe('PurchaseReceiptService', () => {
       await expect(
         service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 5 }]),
       ).rejects.toThrow(NotFoundException);
+      // Tenant isolation: the lookup is scoped to the caller's tenant, so a foreign order is "not found".
+      expect(mockPrismaService.purchaseOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'order-1',
+            tenant_id: 'tenant-1',
+          }),
+        }),
+      );
     });
 
     it('throws 409 PURCHASE_ORDER_NOT_RECEIVABLE if PO status is not receivable', async () => {

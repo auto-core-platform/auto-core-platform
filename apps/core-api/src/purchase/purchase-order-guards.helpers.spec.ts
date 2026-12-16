@@ -3,6 +3,7 @@ import { validateCatalogItemsForVendor } from './purchase-order-guards.helpers.j
 
 describe('validateCatalogItemsForVendor', () => {
   it('throws 404 CATALOG_ITEM_NOT_FOUND without the requested ID', () => {
+    expect.assertions(3);
     const run = () =>
       validateCatalogItemsForVendor(
         [{ catalogItemId: 'catalog-secret-id' }],
