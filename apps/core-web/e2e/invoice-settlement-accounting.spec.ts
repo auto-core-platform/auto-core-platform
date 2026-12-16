@@ -245,6 +245,29 @@ test.describe('Paid invoice shows no payment block (AUT-2633)', () => {
     await testInfo.attach('aut-2633-reversed-payment-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
+  for (const width of WIDTHS) {
+    test(`WHEN a bank payment and a cash payment were reversed at ${width}px THEN the open amount follows the valid payment and the card lists both Stornos (AUT-2542)`, async ({ page }, testInfo) => {
+      const valid = { ...settledCardPayment, id: 'pay-valid', method: 'BANK_TRANSFER', amount: '60.00', externalReceiptNumber: null, externalReceiptDate: null }
+      await openInvoice(page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'OFF', valid, {
+        status: 'ISSUED', outstanding: '312.18', bankEnabled: true,
+        bankPayments: [
+          bankPayment('b1', '60.00', '2026-12-01', 'BNK-REF-060'),
+          bankPayment('b2', '312.18', '2026-12-02', 'BNK-REF-312', 'REVERSED'),
+          { id: 'c1', method: 'CASH', status: 'REVERSED', amount: '120.00', currency: 'EUR', bookingDate: null, reference: null },
+        ],
+      })
+      await expect(page.getByText('Offen: € 312,18')).toBeVisible()
+      const rows = page.getByTestId('invoice-payment-row')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toContainText('60,00')
+      await expect(rows.nth(0)).not.toContainText('Storniert')
+      await expect(rows.nth(1)).toContainText('Storniert')
+      await expect(rows.nth(2)).toContainText('Bar')
+      await expect(rows.nth(2)).toContainText('Storniert')
+      await testInfo.attach(`aut-2542-valid-payment-and-stornos-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
+
   test('WHEN an invoice has no bank payments THEN no empty card shows', async ({ page }, testInfo) => {
     await open(page, 'ADMIN', { status: 'PAID', outstanding: '0.00' })
     await expect(page.getByText('Zahlungen', { exact: true })).toHaveCount(0)
