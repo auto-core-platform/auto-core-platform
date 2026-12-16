@@ -86,6 +86,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
+  TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
