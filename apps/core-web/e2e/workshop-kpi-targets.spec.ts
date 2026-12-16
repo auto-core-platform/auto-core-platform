@@ -62,8 +62,8 @@ async function json(page: Page, path: string | RegExp, body: unknown) {
 const noTargets = { siteId: 'e2e-site-id', utilisationTargetPercent: null, productivityTargetPercent: null }
 
 /** Opens Settings > Arbeit as an admin with two sites; all APIs of the tab are mocked, so any API error is a real regression. */
-async function openLaborSettings(page: Page, url = '/settings/labor') {
-  await page.setViewportSize({ width: 375, height: 900 })
+async function openLaborSettings(page: Page, url = '/settings/labor', width = 375) {
+  await page.setViewportSize({ width, height: 900 })
   await mockLaborSettingsApi(page)
   await new AutoCorePage(page, DE_SETTINGS.page.title).navigate(url)
 }
@@ -167,11 +167,22 @@ for (const width of [375, 1280]) {
     await testInfo.attach(`kpi-targets-anchor-click-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test(`WHEN /settings/labor#kpi-targets is opened directly THEN the targets form is in view and focus stays put at ${width}px`, async ({ page }, testInfo) => {
+  test(`WHEN /settings/labor#kpi-targets is opened directly THEN the targets form is in view for the active site at ${width}px`, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: noTargets }))
-    await openLaborSettings(page, '/settings/labor?siteId=site-2#kpi-targets')
-    await page.setViewportSize({ width, height: 900 })
+    await openLaborSettings(page, '/settings/labor#kpi-targets', width)
+
+    const card = await expectTargetsCardInView(page)
+    await expect(card.getByTestId('kpi-targets-site')).toHaveText('Gilt nur für den Standort: Wien')
+    await page.waitForLoadState('networkidle')
+    expect(errors, 'no console, page or API errors').toEqual([])
+    await testInfo.attach(`kpi-targets-anchor-direct-active-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test(`WHEN /settings/labor?siteId=site-2#kpi-targets is opened directly THEN the targets form is in view and focus stays put at ${width}px`, async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpi-targets'), (route) => route.fulfill({ json: noTargets }))
+    await openLaborSettings(page, '/settings/labor?siteId=site-2#kpi-targets', width)
 
     const card = await expectTargetsCardInView(page)
     await expect(card.getByTestId('kpi-targets-site')).toHaveText('Gilt nur für den Standort: Graz')
