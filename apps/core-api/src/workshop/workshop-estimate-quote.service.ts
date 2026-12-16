@@ -25,7 +25,11 @@ function newestVersion(
   versionId: string;
   version: number;
 } {
-  const newest = versions.reduce((a, b) => (b.version > a.version ? b : a));
+  const [first, ...rest] = versions;
+  if (!first) {
+    throw new Error('Workshop estimate has no version');
+  }
+  const newest = rest.reduce((a, b) => (b.version > a.version ? b : a), first);
   return { versionId: newest.id, version: newest.version };
 }
 

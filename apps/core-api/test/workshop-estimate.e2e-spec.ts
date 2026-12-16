@@ -788,10 +788,16 @@ describe('Workshop estimates (e2e)', () => {
         .get(`/api/workshop/orders/${orderId}/estimates`)
         .set(adminAuth())
         .expect(404);
-      await api()
+      // AUT-2658: a foreign-site version id answers exactly like an unknown id (status and text).
+      const foreign = await api()
         .get(`/api/workshop/estimates/${versionId}`)
         .set(adminAuth())
         .expect(404);
+      const unknown = await api()
+        .get(`/api/workshop/estimates/${randomUUID()}`)
+        .set(adminAuth())
+        .expect(404);
+      expect(foreign.body).toEqual(unknown.body);
       await api()
         .post(`/api/workshop/orders/${orderId}/estimates`)
         .set(adminAuth())
