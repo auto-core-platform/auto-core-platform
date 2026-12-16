@@ -981,7 +981,9 @@
     },
     "ESTIMATE_CUSTOMER_INCOMPLETE": {
       "public": true,
-      "params": []
+      "params": [
+        "customerId"
+      ]
     },
     "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
       "public": true,
@@ -3652,6 +3654,12 @@
     "STOCK_MOVE_INVALID": {
       "public": true,
       "params": []
+    },
+    "STOCK_QUANTITY_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "STOCK_QUANTITY_NOT_WHOLE": {
       "public": true,

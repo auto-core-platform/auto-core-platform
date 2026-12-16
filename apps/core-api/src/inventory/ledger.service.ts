@@ -22,6 +22,7 @@ import {
 } from '../common/list-cursor/index.js';
 
 import { computeBalanceAfter } from './ledger-balance.js';
+import { assertResultingStockWithinColumnLimit } from './stock-quantity-limit.js';
 import { assertStockQuantityValid } from './stock-quantity-unit.js';
 
 import Decimal = Prisma.Decimal;
@@ -312,6 +313,21 @@ export class LedgerService {
       options?.allowedLocationTypes,
     );
 
+    const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
+    // Before valuation and persistence: a numeric overflow there would surface as a 500.
+    const existingStocks = await this.loadExistingStocks(
+      tx,
+      tenantId,
+      aggregatedDeltas,
+      locationSiteIds,
+    );
+    for (const delta of aggregatedDeltas) {
+      assertResultingStockWithinColumnLimit(
+        existingStocks.get(stockKey(delta))?.quantity_on_hand ?? 0,
+        delta.quantity,
+      );
+    }
+
     const preparedValuation = await this.valuationService.prepareAndLockBatch(
       tx,
       tenantId,
@@ -336,12 +352,12 @@ export class LedgerService {
     );
     await preparedValuation.commit(maxSeqByIndex);
 
-    const aggregatedDeltas = this.aggregateStockDeltas(paramsArray);
     await this.applyStockUpdates(
       tx,
       tenantId,
       aggregatedDeltas,
       locationSiteIds,
+      existingStocks,
     );
     return ids;
   }
@@ -495,6 +511,35 @@ export class LedgerService {
     return Array.from(aggregatedStocks.values());
   }
 
+  /** Current stock rows of the booked bins, keyed like the deltas. */
+  private async loadExistingStocks(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    deltas: AggregatedStockDelta[],
+    locationSiteIds: LocationSiteIds,
+  ) {
+    return stocksByKey(
+      await tx.inventoryStock.findMany({
+        where: this.stockWhere(tenantId, deltas, locationSiteIds),
+      }),
+    );
+  }
+
+  private stockWhere(
+    tenantId: string,
+    deltas: AggregatedStockDelta[],
+    locationSiteIds: LocationSiteIds,
+  ) {
+    return {
+      tenant_id: tenantId,
+      OR: deltas.map((delta) => ({
+        catalog_item_id: delta.itemId,
+        location_id: delta.locationId,
+        site_id: this.getLocationSiteId(locationSiteIds, delta.locationId),
+      })),
+    };
+  }
+
   /**
    * Updates cached stock balances and guards against negative inventory on hand.
    * New stocks go in one createMany; existing stocks that change by the same quantity share one update.
@@ -504,16 +549,9 @@ export class LedgerService {
     tenantId: string,
     deltas: AggregatedStockDelta[],
     locationSiteIds: LocationSiteIds,
+    existing: ReadonlyMap<string, { id: string; quantity_on_hand: Decimal }>,
   ): Promise<void> {
-    const where = {
-      tenant_id: tenantId,
-      OR: deltas.map((delta) => ({
-        catalog_item_id: delta.itemId,
-        location_id: delta.locationId,
-        site_id: this.getLocationSiteId(locationSiteIds, delta.locationId),
-      })),
-    };
-    const existing = stocksByKey(await tx.inventoryStock.findMany({ where }));
+    const where = this.stockWhere(tenantId, deltas, locationSiteIds);
 
     const missing = deltas.filter((delta) => !existing.has(stockKey(delta)));
     if (missing.length > 0) {

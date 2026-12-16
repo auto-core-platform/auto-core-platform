@@ -162,6 +162,71 @@ describe('Inventory item mutations (e2e)', () => {
     },
   );
 
+  describe('AUT-2419 stock near the column limit', () => {
+    const FULL_BIN = 9_950_000;
+    let previous: number;
+
+    beforeAll(async () => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, quantity: 1 })
+        .expect(204);
+      const stock = await tenantPrisma.inventoryStock.findFirstOrThrow({
+        where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+      });
+      previous = Number(stock.quantity_on_hand);
+      await tenantPrisma.inventoryStock.updateMany({
+        where: { id: stock.id },
+        data: { quantity_on_hand: FULL_BIN },
+      });
+    });
+
+    afterAll(async () => {
+      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany(
+        {
+          where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+          data: { quantity_on_hand: previous },
+        },
+      );
+    });
+
+    it.each([
+      ['receive', { quantity: 100_000 }],
+      ['adjust', { quantity: 100_000, reason: StockAdjustmentReason.FOUND }],
+    ])(
+      'answers %s that would exceed the bin limit with 400 STOCK_QUANTITY_LIMIT_EXCEEDED, not 500',
+      async (route, body) => {
+        await request(app.getHttpServer())
+          .post(`/api/inventory/${catalogItemId}/${route}`)
+          .set('Authorization', `Bearer ${authTokenAdmin}`)
+          .send({ locationId: binLocationId, ...body })
+          .expect(400)
+          .expect((res) => {
+            expect(res.body).toMatchObject({
+              code: 'STOCK_QUANTITY_LIMIT_EXCEEDED',
+              max: '9999999.999',
+            });
+          });
+      },
+    );
+
+    it('still books up to the limit', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, quantity: 100 })
+        .expect(204);
+      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany(
+        {
+          where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+          data: { quantity_on_hand: FULL_BIN },
+        },
+      );
+    });
+  });
+
   describe('AUT-1454 ledger paging', () => {
     const LEDGER_SIZE = 25;
     const referenceOf = (n: number) => `REF-${String(n).padStart(2, '0')}`;

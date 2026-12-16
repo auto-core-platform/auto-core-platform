@@ -246,6 +246,34 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     await resetStock();
   });
 
+  it('refuses a move into a bin that would exceed the stock limit with 400 STOCK_QUANTITY_LIMIT_EXCEEDED (AUT-2419)', async () => {
+    await seedStock(5);
+    await tenantPrisma().inventoryStock.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: binB,
+        quantity_on_hand: 9_999_999,
+        quantity_reserved: 0,
+      },
+    });
+
+    const res = await move({
+      fromLocationId: binA,
+      toLocationId: binB,
+      quantity: 5,
+    }).expect(400);
+
+    expect(res.body).toMatchObject({
+      code: 'STOCK_QUANTITY_LIMIT_EXCEEDED',
+      max: '9999999.999',
+    });
+    expect(await onHand(binA)).toBe(5);
+    expect(await onHand(binB)).toBe(9_999_999);
+    await resetStock();
+  });
+
   it.each([99_999_999, 100_000.001])(
     'refuses move quantity %s with 400 STOCK_QUANTITY_TOO_LARGE, not 500',
     async (quantity) => {
