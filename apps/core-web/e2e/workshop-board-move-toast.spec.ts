@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockEmployee } from './utils/mock-factories'
@@ -29,6 +29,8 @@ function makeOrder(mechanicId: string | null, bayId: string | null) {
 
 async function setupBoard(page: Page, viewMode: 'mechanic' | 'bay', order: ReturnType<typeof makeOrder>) {
   const patches: Array<Record<string, unknown>> = []
+  // Stateful board: the refetch after every PATCH returns the moved order, like the real server.
+  const boardOrder = { ...order }
   await page.addInitScript((mode) => window.localStorage.setItem('workshop-board-view-mode', mode), viewMode)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
@@ -41,18 +43,15 @@ async function setupBoard(page: Page, viewMode: 'mechanic' | 'bay', order: Retur
     }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
-    route.fulfill({ json: { data: [order] } }),
+    route.fulfill({ json: { data: [boardOrder] } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
     patches.push(body)
+    if ('mechanicId' in body) boardOrder.mechanicId = body.mechanicId as string | null
+    if ('bayId' in body) boardOrder.bayId = body.bayId as string | null
     return route.fulfill({
-      json: {
-        id: order.id,
-        mechanicId: 'mechanicId' in body ? body.mechanicId : order.mechanicId,
-        bayId: 'bayId' in body ? body.bayId : order.bayId,
-        updatedAt: new Date().toISOString(),
-      },
+      json: { id: boardOrder.id, mechanicId: boardOrder.mechanicId, bayId: boardOrder.bayId, updatedAt: new Date().toISOString() },
     })
   })
   await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
@@ -71,6 +70,13 @@ async function dragCardToColumn(page: Page, columnTestId: string) {
   await page.mouse.up()
 }
 
+/** Sonner fades toasts in; a screenshot taken earlier shows them half transparent. */
+async function expectToastFullyShown(toast: Locator) {
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveAttribute('data-mounted', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+}
+
 test.describe('AUT-2462: workshop board move toast names the target', () => {
   test('WHEN an order is dragged to a mechanic column THEN the toast reads "WO → mechanic name" with undo', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
@@ -79,8 +85,10 @@ test.describe('AUT-2462: workshop board move toast names the target', () => {
 
     const toast = page.locator('[data-sonner-toast]').first()
     await expect(toast).toContainText('WO-2026-0058 → Florian Brandl')
+    await expect(page.getByTestId(`board-column-${MECHANIC_ID}`).getByTestId('workshop-order-card-o1')).toBeVisible()
     await expect(toast).toContainText('Rückgängig')
     await expect(toast).not.toContainText(UUID_PATTERN)
+    await expectToastFullyShown(toast)
     await testInfo.attach('board-move-toast-mechanic-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -92,6 +100,7 @@ test.describe('AUT-2462: workshop board move toast names the target', () => {
     const toast = page.locator('[data-sonner-toast]').first()
     await expect(toast).toContainText('WO-2026-0058 → Hebebühne 1')
     await expect(toast).not.toContainText(UUID_PATTERN)
+    await expectToastFullyShown(toast)
     await testInfo.attach('board-move-toast-bay-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -101,22 +110,28 @@ test.describe('AUT-2462: workshop board move toast names the target', () => {
 
     const toast = page.locator('[data-sonner-toast]').first()
     await expect(toast).toContainText('WO-2026-0058 → Nicht zugewiesen')
+    await expectToastFullyShown(toast)
     await testInfo.attach('board-move-toast-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN "Rückgängig" is clicked THEN the order returns and the undo toast shows no id', async ({ page }, testInfo) => {
     const patches = await setupBoard(page, 'mechanic', makeOrder(null, null))
     await dragCardToColumn(page, `board-column-${MECHANIC_ID}`)
-    await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Rückgängig' }).click()
+    const moved = page.locator('[data-sonner-toast]').filter({ hasText: 'WO-2026-0058 → Florian Brandl' })
+    await expect(moved).toBeVisible()
+    await expect(page.getByTestId(`board-column-${MECHANIC_ID}`).getByTestId('workshop-order-card-o1')).toBeVisible()
+    await moved.getByRole('button', { name: 'Rückgängig' }).click()
 
     await expect.poll(() => patches).toEqual([
       { orderId: 'o1', mechanicId: MECHANIC_ID },
       { orderId: 'o1', mechanicId: null },
     ])
     await expect(page.getByTestId('board-column-unassigned').getByTestId('workshop-order-card-o1')).toBeVisible()
-    const toasts = page.locator('[data-sonner-toast]')
-    await expect(toasts.first()).toContainText('Mechaniker')
-    for (const text of await toasts.allInnerTexts()) expect(text).not.toMatch(UUID_PATTERN)
+    await expect(page.getByTestId(`board-column-${MECHANIC_ID}`).getByTestId('workshop-order-card-o1')).toHaveCount(0)
+    const undoToast = page.locator('[data-sonner-toast]').filter({ hasText: 'Mechanikerzuweisung entfernt' })
+    await expect(moved).toHaveCount(0)
+    await expectToastFullyShown(undoToast)
+    for (const text of await page.locator('[data-sonner-toast]').allInnerTexts()) expect(text).not.toMatch(UUID_PATTERN)
     await testInfo.attach('board-move-toast-undone-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

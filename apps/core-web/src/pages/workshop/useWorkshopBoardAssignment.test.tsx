@@ -70,6 +70,7 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
     expect(lastToast().message).toBe('Mechaniker zugewiesen')
     expect(lastToast().message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
     expect(lastToast().message).not.toContain('→')
+    expect(lastToast().action?.label).toBe('Rückgängig')
   })
 
   it('bay move: undo PATCHes the previous bay', async () => {
