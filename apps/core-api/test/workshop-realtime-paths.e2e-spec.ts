@@ -203,6 +203,12 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
       day.setUTCDate(day.getUTCDate() + offset);
       return day.toISOString().slice(0, 10);
     };
+    await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.workshopOpeningHour.updateMany({
+        where: { tenant_id: tenant.tenantId, site_id: siteId },
+        data: { is_closed: false, open_time: '06:00', close_time: '20:00' },
+      }),
+    );
     // A vehicle with a live order cannot be booked again, so this request gets its own vehicle.
     const ownVehicle = await runWithTenantContext(tenant.tenantId, () =>
       tenant.prisma.vehicle.create({
