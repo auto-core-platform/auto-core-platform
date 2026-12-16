@@ -2930,6 +2930,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -2939,6 +2943,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": {
       "public": true,
       "params": []
     },
@@ -2957,6 +2965,10 @@
       "params": [
         "max"
       ]
+    },
+    "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,

@@ -37,11 +37,6 @@ export class PurchaseInvoicePaymentService {
         where: { id: invoiceId, tenant_id: tenantId },
         include: { payments: true },
       });
-      // A 0 € bill has nothing to pay: settle it without a payment row.
-      if (new Prisma.Decimal(invoice.total_amount).lte(0)) {
-        await this.markPaid(tx, tenantId, invoiceId);
-        return;
-      }
       const open = openAmount(invoice.total_amount, invoice.payments);
       const { amount, discount, paidAt } = resolvePaymentInput(dto, open, now);
 

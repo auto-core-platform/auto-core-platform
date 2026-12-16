@@ -482,7 +482,10 @@ describe('PurchaseInvoiceService', () => {
       await service.create({
         ...valid,
         dueDate: valid.invoiceDate,
-        items: [{ description: 'Free sample', quantity: 1, unitPrice: 0 }],
+        items: [
+          { description: 'Free sample', quantity: 1, unitPrice: 0 },
+          { description: 'Oil', quantity: 1, unitPrice: 10 },
+        ],
       });
 
       expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(

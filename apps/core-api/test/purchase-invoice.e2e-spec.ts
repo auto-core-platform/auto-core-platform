@@ -819,4 +819,85 @@ describe('PurchaseInvoice (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
   });
+
+  describe('amounts: rounded lines, total = sum of lines (AUT-2571)', () => {
+    const create = (suffix: string, items: object[]) =>
+      request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          vendorId,
+          vendorInvoiceNumber: `AUT2571-${suffix}`,
+          invoiceDate: new Date().toISOString(),
+          dueDate: new Date().toISOString(),
+          items,
+        });
+    const line = (quantity: number, unitPrice: number, taxRate = 20) => ({
+      description: 'Item',
+      quantity,
+      unitPrice,
+      taxRate,
+    });
+
+    it('3 x 0.29 at 20 % gives lines 0.35 and total 1.05; deleting a line keeps total = sum of lines', async () => {
+      const res = await create('ROUND', [line(1, 0.29), line(1, 0.29), line(1, 0.29)]).expect(201);
+      expect(Number(res.body.total_amount)).toBe(1.05);
+      expect(res.body.lines.map((l: any) => Number(l.line_total))).toEqual([0.35, 0.35, 0.35]);
+
+      await request(app.getHttpServer())
+        .delete(`/purchase-invoices/${res.body.id}/lines/${res.body.lines[0].id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const after = await request(app.getHttpServer())
+        .get(`/purchase-invoices/${res.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(Number(after.body.total_amount)).toBe(0.7);
+    });
+
+    it('33.33 at 10 %, 13 %, 0 % gives total 107.65', async () => {
+      const res = await create('MIXED', [line(1, 33.33, 10), line(1, 33.33, 13), line(1, 33.33, 0)]).expect(201);
+      expect(Number(res.body.total_amount)).toBe(107.65);
+    });
+
+    it('rejects price 1.005 and quantity 1.0005 with 400 and stores nothing', async () => {
+      await create('DEC-P', [line(3, 1.005)]).expect(400);
+      await create('DEC-Q', [line(1.0005, 10)]).expect(400);
+      const count = await prisma.purchaseInvoice.count({
+        where: { vendor_invoice_number: { in: ['AUT2571-DEC-P', 'AUT2571-DEC-Q'] } },
+      });
+      expect(count).toBe(0);
+    });
+
+    it('rejects sum -36 and sum 0 on create, and quantity 0', async () => {
+      const negative = await create('NEG', [line(2, 10, 0), line(-5, 10, 0)]).expect(400);
+      expect(negative.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
+      const zeroSum = await create('ZERO', [line(1, 10, 0), line(-1, 10, 0)]).expect(400);
+      expect(zeroSum.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
+      const zeroQty = await create('QTY0', [line(0, 10)]).expect(400);
+      expect(zeroQty.body.code).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
+    });
+
+    it('allows a negative line while the sum stays positive and posts it', async () => {
+      const res = await create('DISCOUNT', [line(2, 10, 0), line(-5, 1, 0)]).expect(201);
+      expect(Number(res.body.total_amount)).toBe(15);
+      await request(app.getHttpServer())
+        .patch(`/purchase-invoices/${res.body.id}/post`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+    });
+
+    it('rejects posting a draft whose sum fell to <= 0 after a line was deleted', async () => {
+      const res = await create('POST-NEG', [line(2, 10, 0), line(-1, 15, 0)]).expect(201);
+      await request(app.getHttpServer())
+        .delete(`/purchase-invoices/${res.body.id}/lines/${res.body.lines[0].id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const posted = await request(app.getHttpServer())
+        .patch(`/purchase-invoices/${res.body.id}/post`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(400);
+      expect(posted.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
+    });
+  });
 });
