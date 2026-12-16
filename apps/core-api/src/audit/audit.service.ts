@@ -20,10 +20,10 @@ import {
   applyAuditFieldPolicy,
   applyAuditFieldPolicyToDiff,
 } from './audit-field-policy.js';
+import { findAuditNoiseRowIds } from './audit-noise.query.js';
 import { AuditQueryBuilder } from './audit-query.builder.js';
 
 const SEARCH_RESOLVE_LIMIT = 50;
-
 export type RecordTenantAuditParams = {
   entityType: string;
   entityId: string;
@@ -72,6 +72,20 @@ export class AuditService {
       matchedEntityIds,
       matchedActorUserIds,
     );
+    if (query.onlyRealChanges) {
+      const noiseIds =
+        !query.action || query.action === AuditLogAction.UPDATE
+          ? await findAuditNoiseRowIds(this.prisma, where)
+          : [];
+      if (noiseIds.length > 0) {
+        const existing = where.AND
+          ? Array.isArray(where.AND)
+            ? where.AND
+            : [where.AND]
+          : [];
+        where.AND = [...existing, { NOT: { id: { in: noiseIds } } }];
+      }
+    }
     const orderBy = AuditQueryBuilder.buildOrderBy(query);
 
     const [records, total] = await Promise.all([
