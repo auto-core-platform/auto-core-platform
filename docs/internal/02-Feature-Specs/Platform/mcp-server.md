@@ -83,9 +83,12 @@ One row per registered tool, checked against the registry by Jest (`mcp-docs-cov
 | `list_estimates` | AUTO | `customerId?`, `orderId?`, `status?`, `sentFrom?`, `sentTo?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
 | `get_estimate` | AUTO | `versionId` | version header: status, totals, `draft_preview_total_gross`, approval (no PII block) | AUT-2537 |
 | `list_estimate_lines` | AUTO | `versionId`, `pageSize?`, `cursor?` | page: `data` (lines), `meta` | AUT-2537 |
+
 | `list_order_communications` | AUTO | `orderId`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
 | `get_check_in` | AUTO | `orderId` | checklist, damage zones, `media` | AUT-615 |
 | `get_staff_availability` | AUTO | `date?`, `siteId?`, `role?` | `employees` for a day | AUT-615 |
+
+`get_estimate` and `list_estimate_lines` read like REST `GET /workshop/estimates/:versionId`: a read can mark a due SENT version as EXPIRED, as the REST read does.
 
 ### Writes
 
