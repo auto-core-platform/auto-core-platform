@@ -175,6 +175,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_NO_SHOW_TOO_EARLY',
   'LOANER_VEHICLE_CUSTOMER_OWNED',
+  'LOANER_VEHICLE_ALREADY_IN_FLEET',
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
   'LOANER_ORDER_NOT_OPEN',
@@ -420,6 +421,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
+  'STOCK_QUANTITY_LIMIT_EXCEEDED',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
@@ -1361,6 +1363,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'open',
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
+  STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   VALUE_OUT_OF_RANGE: ['min', 'max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
@@ -1407,6 +1410,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
+  // Names the existing fleet row that already holds the vehicle.
+  LOANER_VEHICLE_ALREADY_IN_FLEET: ['displayName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],

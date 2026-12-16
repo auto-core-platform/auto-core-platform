@@ -134,8 +134,6 @@ function buildController(scenario: Scenario) {
     deepFake(),
     deepFake(),
     deepFake(),
-    deepFake(),
-    deepFake(),
     siteAccess,
   );
   const controller = new MechanicController(

@@ -13,6 +13,7 @@ const order = vi.hoisted(() => ({
   order_number: 'WO-2026-0009',
   status: 'IN_PROGRESS',
   loanerBooking: null,
+  customer: { id: 'c-1', email: 'kunde@example.test', contact_email_ok: true },
   tasks: [
     { id: 'task-0', title: 'Bremsen prüfen', status: 'DONE', done: true, lineItems: [] },
     { id: 'task-1', title: 'Batterie erneuern', status: 'IN_PROGRESS', done: false, lineItems: [] },
@@ -62,19 +63,30 @@ describe('command palette task status: finishing the order (AUT-2026)', () => {
     expect(updateTaskMutate).not.toHaveBeenCalled()
   })
 
-  it('sends the update, with the opt-out, once confirmed', async () => {
+  it('sends the update with the explicit notification choice once confirmed', async () => {
     const run = setup()
     const pending = run.updateTaskStatus?.('order-1', 'task-1', 'DONE', 'IN_PROGRESS')
 
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Kunde benachrichtigen' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Kunde benachrichtigen/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
     await pending
 
     await waitFor(() =>
       expect(updateTaskMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ orderId: 'order-1', taskId: 'task-1', status: 'DONE', notifyCustomer: false }),
+        expect.objectContaining({ orderId: 'order-1', taskId: 'task-1', status: 'DONE', notifyCustomer: true }),
       ),
     )
+  })
+
+  it('sends no notification flag when the box stays unticked', async () => {
+    const run = setup()
+    const pending = run.updateTaskStatus?.('order-1', 'task-1', 'DONE', 'IN_PROGRESS')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Fertigmelden' }))
+    await pending
+
+    await waitFor(() => expect(updateTaskMutate).toHaveBeenCalledTimes(1))
+    expect(updateTaskMutate.mock.calls[0]![0]).not.toHaveProperty('notifyCustomer', true)
   })
 
   it('does not ask while another task is still open', async () => {

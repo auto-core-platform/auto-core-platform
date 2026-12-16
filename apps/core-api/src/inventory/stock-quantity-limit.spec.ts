@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   MAX_STOCK_QUANTITY_PER_BOOKING,
+  assertResultingStockWithinColumnLimit,
   assertStockQuantityWithinLimit,
 } from './stock-quantity-limit.js';
 
@@ -28,5 +29,32 @@ describe('assertStockQuantityWithinLimit', () => {
       code: 'STOCK_QUANTITY_TOO_LARGE',
       max: String(MAX_STOCK_QUANTITY_PER_BOOKING),
     });
+  });
+});
+
+describe('assertResultingStockWithinColumnLimit', () => {
+  it('rejects a result above 9,999,999.999 with STOCK_QUANTITY_LIMIT_EXCEEDED', () => {
+    let thrown: unknown;
+    try {
+      assertResultingStockWithinColumnLimit('9950000', 100_000);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(BadRequestException);
+    expect((thrown as BadRequestException).getResponse()).toMatchObject({
+      code: 'STOCK_QUANTITY_LIMIT_EXCEEDED',
+      max: '9999999.999',
+    });
+  });
+
+  it.each([
+    ['9999999.998', 0.001],
+    ['9950000', 49_999.999],
+    ['10', -5],
+    ['0', 100_000],
+  ])('allows %s + %s', (current, delta) => {
+    expect(() =>
+      assertResultingStockWithinColumnLimit(current, delta),
+    ).not.toThrow();
   });
 });

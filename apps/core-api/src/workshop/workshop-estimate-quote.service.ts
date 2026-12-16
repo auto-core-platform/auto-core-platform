@@ -71,7 +71,22 @@ export class WorkshopEstimateQuoteService {
       estimateNumber: estimate.estimate_number,
       version: Math.max(1, ...estimate.versions.map((v) => v.version)),
       reused: false,
+      warnings: await this.holderWarnings(scope.tenantId, dto),
     };
+  }
+
+  /** AUT-2531: a customer other than the holder is allowed; the answer only says so (holder must be set). */
+  private async holderWarnings(
+    tenantId: string,
+    dto: CreateWorkshopEstimateQuoteDto,
+  ): Promise<WorkshopEstimateQuoteResponseDto['warnings']> {
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: dto.vehicleId, tenant_id: tenantId },
+      select: { customer_id: true },
+    });
+    return vehicle?.customer_id && vehicle.customer_id !== dto.customerId
+      ? ['CUSTOMER_NOT_VEHICLE_HOLDER']
+      : [];
   }
 
   private async reuseOpenOrder(
@@ -118,6 +133,7 @@ export class WorkshopEstimateQuoteService {
         ...(existing?.versions ?? created!.versions).map((v) => v.version),
       ),
       reused: true,
+      warnings: await this.holderWarnings(tenantId, dto),
     };
   }
 }

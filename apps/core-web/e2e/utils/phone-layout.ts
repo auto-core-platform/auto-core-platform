@@ -62,7 +62,7 @@ export async function controlsOutsideTheirCard(scope: Locator): Promise<string[]
 /** Interactive controls inside `scope` that are shorter than 44px, for a readable failure message. */
 export async function controlsShorterThan44(scope: Locator): Promise<string[]> {
   return scope.evaluate((root) =>
-    [...root.querySelectorAll<HTMLElement>('button, a[href], summary, input:not([type=hidden]):not([type=checkbox]), select, textarea, [role=tab], [role=combobox]')]
+    [...root.querySelectorAll<HTMLElement>('button:not([role=checkbox]), a[href], summary, input:not([type=hidden]):not([type=checkbox]), select, textarea, [role=tab], [role=combobox]')]
       .filter((node) => {
         if (node.getClientRects().length === 0) return false
         const box = node.getBoundingClientRect()

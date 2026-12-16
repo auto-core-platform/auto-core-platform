@@ -32,6 +32,7 @@ import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
+import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
 
 function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
   if (!order) return null
@@ -106,6 +107,9 @@ export default function WorkshopBoard() {
     handoverRequest,
     confirmHandover,
     cancelHandover,
+    bayRemovalOrderNumber,
+    confirmBayRemoval,
+    cancelBayRemoval,
   } = useWorkshopBoardAssignment(viewMode, handoverContext)
 
   const { columns, showEmptyResources, lanesAssignable } = useWorkshopBoardLanes(
@@ -204,6 +208,7 @@ export default function WorkshopBoard() {
           </DndContext>
 
           <BoardHandoverDialog request={handoverRequest} onConfirm={confirmHandover} onCancel={cancelHandover} />
+          <BoardBayRemovalDialog orderNumber={bayRemovalOrderNumber} onConfirm={confirmBayRemoval} onCancel={cancelBayRemoval} />
         </>
       )}
     </div>
