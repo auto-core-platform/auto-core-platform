@@ -362,6 +362,8 @@ describe('HrController', () => {
       year: 2026,
       allowanceMinutes: 15450,
       carryoverMinutes: 1030,
+      remainingMinutes: 100,
+      warnings: [],
     });
 
     const result = await controller.patchLeaveBalance('emp-1', {

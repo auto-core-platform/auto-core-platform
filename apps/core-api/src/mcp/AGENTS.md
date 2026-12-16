@@ -73,6 +73,8 @@ Estimate (KVA) and customer communication.
 | Tool | Tier | Use when |
 | ---- | ---- | -------- |
 | `list_estimates` | AUTO | Find estimate versions by customer, order, status, or sent date. |
+| `get_estimate` | AUTO | Read one estimate version: status, totals (draft: preview total), validity, approval. |
+| `list_estimate_lines` | AUTO | Read the lines of one estimate version, paged. |
 | `list_order_communications` | AUTO | See what was already sent for an order (no message bodies). |
 | `propose_estimate_send` | Off; PROPOSE when enabled | Create or revise a KVA and email the approval link. Customer contact: run `check_contact_permission` first. |
 | `check_contact_permission` | AUTO | Before ANY message, email, or reminder to a customer. |
@@ -265,6 +267,8 @@ Read tools are tenant- or active-site-scoped by the server. Their tier is `AUTO`
 | ---- | ----------- | ------ | ----------- |
 | `list_loaner_bookings` | List loaner bookings at the active site with optional status, customer, order, date range, or overdue-only filters | Read | AUTO |
 | `list_estimates` | List workshop estimate (KVA) versions at the active site; filter by customer, order, status, or sent date range | Read | AUTO |
+| `get_estimate` | Read one estimate (KVA) version: status, totals, validity, approval; no customer or vehicle block | Read | AUTO |
+| `list_estimate_lines` | Lines of one estimate version (sent snapshot or draft preview), paged; read only | Read | AUTO |
 | `list_order_communications` | Customer communication timeline for one workshop order (no message bodies) | Read | AUTO |
 | `get_check_in` | Vehicle check-in summary for a workshop order (checklist counts, damage zones, media ids; no signature image) | Read | AUTO |
 | `get_staff_availability` | Staff presence and scheduled hours for a day (OWNER/ADMIN; same access as HR attendance view) | Read | AUTO |
@@ -302,7 +306,7 @@ Offset list and search tools accept `page` and `pageSize`; the server defaults t
 - `list_workshop_slots` pages with `pageSize` and a keyset `cursor` over `start_at` then `bay_id`, ascending. Rows are sorted that way before paging, so pages stay stable when the underlying slot list does not change between calls.
 - `list_available_loaners` pages with `pageSize` and a keyset `cursor` over `loaner_vehicle_id`, ascending. Treat availability as a snapshot: re-check before booking if you page across calls.
 - `list_loaner_bookings`, `list_estimates`, and `list_order_communications` page with `pageSize` (default 10, max 25) and an opaque `cursor` from `meta.next_cursor`. `list_loaner_bookings` supports `overdueOnly` (same overdue rules as `GET /workshop/loaner-bookings/overdue`). Example (German): welche Leihwagen sind überfällig? → `list_loaner_bookings` with `overdueOnly: true`.
-- `list_estimates` returns estimate versions for the active site. Example (German): welche KVAs von Kunde X sind offen? → `list_estimates` with `customerId` and `status: SENT` (or `APPROVED` as needed).
+- `list_estimates` returns estimate versions for the active site; a DRAFT row carries `draft_preview_total_gross` and `draft_line_count` (same source as the REST list). `get_estimate` and `list_estimate_lines` take `versionId`, read only, with the REST read permission `workshop.estimate.read` (OWNER, ADMIN, SALES; TECH does not see them). A version outside the tenant or active site is "not found". `list_estimate_lines` pages with `pageSize` (max 25) and `cursor`. `propose_estimate_send` takes `channel` in any letter case (`EMAIL` = `email`). No tool creates an estimate; that stays propose-only. Example (German): welche KVAs von Kunde X sind offen? → `list_estimates` with `customerId` and `status: SENT` (or `APPROVED` as needed).
 - `list_order_communications` requires `orderId` and returns `at`, `channel`, `direction`, `event_type`, and `delivery_state` only; recipients stay masked and message bodies are never returned.
 - `get_check_in` requires `orderId` and returns checklist summary counts, flagged item labels, damage zone ids, `signature_captured`, and media ids/purposes only.
 - `get_staff_availability` is OWNER/ADMIN only (forbidden for roles without HR attendance view access). Optional `date`, `siteId`, and `role` filter the roster. Never returns leave type, balances, or clock-event detail.
@@ -335,7 +339,7 @@ The serialized-result cap is 32 KB (32,768). An audit or agent action page drops
 
 ### Workshop order list
 
-- `list_workshop_orders` lists workshop orders for the active site only. Optional `status` filters order status. Optional `estimate_status` (`SENT`, `APPROVED`, `DECLINED`, or `EXPIRED`) filters the newest non-superseded estimate version; a `SENT` version past `valid_until` counts as `EXPIRED`. Optional `scheduled_from` and `scheduled_to` bound `scheduled_start_at`; optional `sent_from` and `sent_to` bound the current version's `sent_at`. Bare dates are inclusive site-local days. Give each range together; `from` must not be after `to`.
+- `list_workshop_orders` lists workshop orders for the active site only. Optional `status` filters order status. Optional `estimate_status` (`DRAFT`, `SENT`, `APPROVED`, `DECLINED`, or `EXPIRED`) filters the newest non-superseded estimate version; a `SENT` version past `valid_until` counts as `EXPIRED`. Optional `scheduled_from` and `scheduled_to` bound `scheduled_start_at`; optional `sent_from` and `sent_to` bound the current version's `sent_at`. Bare dates are inclusive site-local days. Give each range together; `from` must not be after `to`.
 - Each row includes `estimate` (`number`, `version`, `status`, `sent_at`, `valid_until`, `total_gross`) or `null` when the order has no estimate. Amounts are EUR decimal strings.
 - `customer_id` still limits to live orders (`SCHEDULED`, `INTAKE`, `IN_PROGRESS`), as before. Paging uses `page` and `pageSize` (default 10, max 25).
 

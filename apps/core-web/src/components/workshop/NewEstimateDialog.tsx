@@ -4,6 +4,7 @@ import { EstimateCustomerPicker } from '@/components/workshop/EstimateCustomerPi
 import { NewEstimateVehicleSelect } from '@/components/workshop/NewEstimateVehicleSelect'
 import { useNewEstimateForm } from '@/components/workshop/use-new-estimate-form'
 import { useSubmitNewEstimate } from '@/components/workshop/use-submit-new-estimate'
+import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -49,6 +50,7 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
           value={form.vehicleId}
           onChange={form.pickVehicle}
         />
+        <VehicleHolderHint customerId={form.customerId} vehicleId={form.vehicleId} />
         <p className="text-sm text-muted-foreground">{t('estimateQuote.createsOrder')}</p>
         {error ? (
           <p role="alert" className="text-sm text-destructive">

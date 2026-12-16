@@ -101,6 +101,10 @@
       "saveLeave": "Save leave",
       "unsavedTitle": "Discard changes?",
       "unsavedBody": "Unsaved input will be lost.",
+      "negativeTitle": "Remainder turns negative",
+      "negativeBody": "Remainder after saving:",
+      "negativeCancel": "Cancel",
+      "negativeConfirm": "Save anyway",
       "keepEditing": "Keep editing",
       "discard": "Discard"
     },

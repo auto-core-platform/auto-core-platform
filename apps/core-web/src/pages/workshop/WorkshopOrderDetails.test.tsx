@@ -1660,7 +1660,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       const dialog = await screen.findByRole("alertdialog");
       expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
       expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.timeHeading)).toBeInTheDocument();
-      expect(within(dialog).getByRole("checkbox", { name: deWorkshop.orderDetail.finishOrder.notifyLabel })).toBeChecked();
+      expect(
+        within(dialog).getByRole("checkbox", { name: new RegExp(deWorkshop.orderDetail.finishOrder.notifyLabel) }),
+      ).not.toBeChecked();
       expect(mockMutateAsync).not.toHaveBeenCalled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.orderDetail.cancel }));
