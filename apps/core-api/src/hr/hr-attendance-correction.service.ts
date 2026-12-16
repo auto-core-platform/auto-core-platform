@@ -324,7 +324,10 @@ export class HrAttendanceCorrectionService {
       const timezone = await loadAttendanceTimezone(tx, tenantId);
       throw sequenceInvalid(violation, timezone, next === null);
     }
-    assertShiftsNotTooLong(remaining);
+    assertShiftsNotTooLong(remaining, [
+      ...removed.map((e) => e.occurred_at),
+      ...(next ? [next.occurredAt] : []),
+    ]);
     return remaining;
   }
 

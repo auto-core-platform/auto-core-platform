@@ -665,7 +665,7 @@ export class HrAttendanceService {
             ...window,
             { type: dto.type, occurredAt, createdAt: new Date() },
           ];
-          assertShiftsNotTooLong(shiftEvents);
+          assertShiftsNotTooLong(shiftEvents, [occurredAt]);
 
           // A backdated event with a later effective event does not change
           // the current state, so running labor time must stay untouched.

@@ -163,10 +163,26 @@ describe('shift length helpers (AUT-2589)', () => {
   ];
 
   it('rejects over 24 h, accepts exactly 24 h', () => {
-    expect(() => assertShiftsNotTooLong(shift(24))).not.toThrow();
-    expect(() => assertShiftsNotTooLong(shift(24, 1))).toThrow(
-      expect.objectContaining({ status: 400 }),
-    );
+    expect(() =>
+      assertShiftsNotTooLong(shift(24), [at('08:00', '2026-11-10')]),
+    ).not.toThrow();
+    expect(() =>
+      assertShiftsNotTooLong(shift(24, 1), [at('08:00', '2026-11-10')]),
+    ).toThrow(expect.objectContaining({ status: 400 }));
+  });
+
+  it('ignores an older stored long shift that the change does not touch', () => {
+    const stored = [
+      ...shift(27),
+      ev('c', T.CLOCK_IN, '2026-11-20T06:00:00Z'),
+      ev('d', T.CLOCK_OUT, '2026-11-20T10:00:00Z'),
+    ];
+    expect(() =>
+      assertShiftsNotTooLong(stored, [at('08:00', '2026-11-20')]),
+    ).not.toThrow();
+    expect(() =>
+      assertShiftsNotTooLong(stored, [at('08:00', '2026-11-11')]),
+    ).toThrow(expect.objectContaining({ status: 400 }));
   });
 
   it('flags from the threshold on, never at or below it', () => {

@@ -1279,6 +1279,34 @@ describe('HrAttendanceService', () => {
       });
     });
 
+    it('still saves an entry before an already stored 27 h shift', async () => {
+      store([
+        row('x', Type.CLOCK_IN, '2026-11-03T06:00:00Z'),
+        row('a', Type.CLOCK_IN, '2026-11-10T06:00:00Z'),
+        row('b', Type.CLOCK_OUT, '2026-11-11T09:00:00Z'),
+      ]);
+      prisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-1',
+        name: 'Ada',
+        is_active: true,
+      });
+      prisma.attendanceEvent.create.mockImplementation(
+        async ({ data }: any) => ({
+          id: 'new',
+          createdAt: data.occurred_at,
+          corrects_event_id: null,
+          ...data,
+        }),
+      );
+      const res = await service.punchEmployee({
+        employeeId: 'emp-1',
+        type: Type.CLOCK_OUT,
+        occurredAt: '2026-11-03T14:00:00.000Z',
+        note: 'Nachtrag',
+      });
+      expect(res.event.id).toBe('new');
+    });
+
     it('getAttendance flags both entries of a shift over 12 h', async () => {
       store([
         row('a', Type.CLOCK_IN, '2026-11-10T06:00:00Z'),

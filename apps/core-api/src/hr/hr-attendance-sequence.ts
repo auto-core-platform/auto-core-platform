@@ -293,13 +293,25 @@ export function spanMs(span: ShiftSpan): number {
   return span.end.occurredAt.getTime() - span.start.occurredAt.getTime();
 }
 
-/** 400 ATTENDANCE_SHIFT_TOO_LONG when a closed shift in the run lasts more than 24 hours. */
-export function assertShiftsNotTooLong(events: readonly SequenceEvent[]): void {
-  if (
-    findShiftSpans(events).some(
-      (span) => spanMs(span) > ATTENDANCE_SHIFT_MAX_MS,
-    )
-  ) {
+/**
+ * 400 ATTENDANCE_SHIFT_TOO_LONG when a closed shift over 24 hours contains one of the `touchedAt` instants (the
+ * new or replaced entry, or an entry that was removed). Older long shifts stay untouched and do not block edits
+ * elsewhere in the run.
+ */
+export function assertShiftsNotTooLong(
+  events: readonly SequenceEvent[],
+  touchedAt: readonly Date[],
+): void {
+  const tooLong = findShiftSpans(events).some(
+    (span) =>
+      spanMs(span) > ATTENDANCE_SHIFT_MAX_MS &&
+      touchedAt.some(
+        (t) =>
+          t.getTime() >= span.start.occurredAt.getTime() &&
+          t.getTime() <= span.end.occurredAt.getTime(),
+      ),
+  );
+  if (tooLong) {
     throw new HttpException(
       {
         statusCode: HttpStatus.BAD_REQUEST,

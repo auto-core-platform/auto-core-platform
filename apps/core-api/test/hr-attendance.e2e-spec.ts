@@ -506,6 +506,27 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       },
     );
 
+    it('still saves an earlier entry next to an already stored 27 h shift', async () => {
+      const employeeId = await newEmployee('Old Long Shift');
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.createMany({
+          data: [
+            ['CLOCK_IN', `${utcDateOnly(-45)}T06:00:00.000Z`],
+            ['CLOCK_OUT', `${utcDateOnly(-44)}T09:00:00.000Z`],
+          ].map(([type, at]) => ({
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            type: type as 'CLOCK_IN' | 'CLOCK_OUT',
+            source: 'MANAGER' as const,
+            occurred_at: new Date(at),
+          })),
+        }),
+      );
+
+      await clockIn(employeeId, `${utcDateOnly(-50)}T06:00:00.000Z`);
+      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(201);
+    });
+
     it.each([
       ['12 h + 1 min', `${D1}T18:01:00.000Z`, true],
       ['24 h', `${D2}T06:00:00.000Z`, true],

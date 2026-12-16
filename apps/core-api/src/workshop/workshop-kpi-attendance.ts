@@ -97,6 +97,9 @@ export function attendanceForDay(
 }
 
 /** Range events plus, per mechanic, the last event before and the first after it (shifts over midnight). */
+/** Shifts are capped at 24 h; the carry-in and following lookups reach this far beyond the range (plus margin). */
+const LOOKAROUND_MS = 3 * 24 * 3_600_000;
+
 export async function loadKpiAttendanceEvents(
   prisma: PrismaService,
   tenantId: string,
@@ -111,7 +114,13 @@ export async function loadKpiAttendanceEvents(
   const select = { employee_id: true, type: true, occurred_at: true };
   const [before, inside, after] = await Promise.all([
     prisma.attendanceEvent.findMany({
-      where: { ...base, occurred_at: { lt: rangeStart } },
+      where: {
+        ...base,
+        occurred_at: {
+          gte: new Date(rangeStart.getTime() - LOOKAROUND_MS),
+          lt: rangeStart,
+        },
+      },
       distinct: ['employee_id'],
       orderBy: [
         { employee_id: 'asc' },
@@ -126,7 +135,13 @@ export async function loadKpiAttendanceEvents(
       orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
     }),
     prisma.attendanceEvent.findMany({
-      where: { ...base, occurred_at: { gte: rangeEnd } },
+      where: {
+        ...base,
+        occurred_at: {
+          gte: rangeEnd,
+          lt: new Date(rangeEnd.getTime() + LOOKAROUND_MS),
+        },
+      },
       distinct: ['employee_id'],
       orderBy: [
         { employee_id: 'asc' },
