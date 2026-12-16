@@ -789,6 +789,32 @@ describe('StockTransferService', () => {
       }
     });
 
+    it('AUT-2553: rejects a fractional quantity of a piece item', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId, unit: 'pcs' }]);
+
+      await expect(
+        service.create({
+          ...createDto,
+          lines: [{ catalogItemId: itemId, requestedQty: 0.5 }],
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2553: accepts a fractional quantity of a litre item', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId, unit: 'l' }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      const result = await service.create({
+        ...createDto,
+        lines: [{ catalogItemId: itemId, requestedQty: 2.5 }],
+      });
+
+      expect(result.status).toBe(StockTransferStatus.REQUESTED);
+    });
+
     it('creates a REQUESTED transfer and assigns a tenant-wide number (ruling 52)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.stockTransfer.create.mockResolvedValue(buildTransfer());
@@ -2051,7 +2077,10 @@ describe('StockTransferService', () => {
       );
 
       await expect(
-        service.reject(transferId, { expectedVersion: 1, reason: 'Kein Bedarf' }),
+        service.reject(transferId, {
+          expectedVersion: 1,
+          reason: 'Kein Bedarf',
+        }),
       ).rejects.toThrow();
 
       expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import {
   PartsReservationStatus,
   Prisma,
@@ -20,7 +21,7 @@ export interface PoItemSummary {
   quantity: number | Decimal;
   quantity_received: number | Decimal;
   unit_cost: number | Decimal | null;
-  catalog_item?: { sku: string } | null;
+  catalog_item?: { sku: string; unit?: string | null } | null;
 }
 
 export interface ValidatedAggregatedReceiptItem {
@@ -121,6 +122,10 @@ export function aggregateAndValidateReceiptItems(
       throw new BadRequestException(`Item ${received.itemId} not found in DB`);
     }
 
+    assertStockQuantityValid({
+      unit: poItem.catalog_item?.unit,
+      quantity: aggregate.quantity,
+    });
     applyOverDelivery(aggregate, currentItem);
   }
 

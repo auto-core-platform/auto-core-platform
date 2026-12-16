@@ -85,6 +85,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4.0'),
       quantity_reserved: new Prisma.Decimal('2.5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(1);
 
@@ -110,6 +111,7 @@ describe('AtpService', () => {
         location_id: true,
         quantity_on_hand: true,
         quantity_reserved: true,
+        catalog_item: { select: { unit: true } },
       },
     });
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
@@ -128,6 +130,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(0);
 
@@ -142,6 +145,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('2'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(1);
 
@@ -161,6 +165,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('1'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(1);
 
@@ -194,6 +199,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     prisma.$executeRaw.mockResolvedValue(0);
 
@@ -213,6 +219,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     transactionClient.$executeRaw.mockResolvedValue(1);
 
@@ -236,6 +243,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('1.1'),
+      catalog_item: { unit: 'l' },
     });
     const loggerError = jest
       .spyOn(
@@ -265,6 +273,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('1'),
       quantity_reserved: new Prisma.Decimal('1.1'),
+      catalog_item: { unit: 'l' },
     });
     const loggerError = jest
       .spyOn(
@@ -290,6 +299,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3.5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -337,6 +347,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -373,6 +384,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('2'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -400,6 +412,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3.5'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -420,6 +433,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -438,6 +452,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('3'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -458,6 +473,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('10'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     prisma.partsReservation.findMany.mockResolvedValue([
       {
@@ -477,6 +493,7 @@ describe('AtpService', () => {
       location_id: LOCATION_ID,
       quantity_on_hand: new Prisma.Decimal('4'),
       quantity_reserved: new Prisma.Decimal('0'),
+      catalog_item: { unit: 'l' },
     });
     transactionClient.$executeRaw.mockResolvedValue(1);
 
