@@ -124,7 +124,7 @@ for (const width of [1280, 375]) {
       await testInfo.attach(`hr-leave-negative-combined-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN a raised carryover offsets a lowered allowance THEN it saves without a confirmation', async ({ page }) => {
+    test('WHEN a raised carryover offsets a lowered allowance THEN it saves without a confirmation', async ({ page }, testInfo) => {
       const sheet = page.getByRole('dialog')
       await sheet.getByLabel('Urlaubsanspruch (Tage)').fill(String(BELOW_DAYS))
       await sheet.getByLabel('Übertrag dieses Jahr', { exact: true }).fill('8')
@@ -133,6 +133,7 @@ for (const width of [1280, 375]) {
       await expect.poll(() => patches).toEqual([BELOW_DAYS * AVG_MINUTES])
       await expect.poll(() => carryPatches).toEqual([8 * AVG_MINUTES])
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      await testInfo.attach(`hr-leave-offset-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
