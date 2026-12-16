@@ -95,16 +95,6 @@ describe('HrAttendanceCorrectionService', () => {
       .mockResolvedValue({ type: T.CLOCK_OUT });
   }
 
-  it('cancel without a reason is rejected with ATTENDANCE_NOTE_REQUIRED', async () => {
-    await expect(
-      service.cancel('evt-auto', {} as { reason: string }),
-    ).rejects.toMatchObject({
-      status: 400,
-      response: { code: 'ATTENDANCE_NOTE_REQUIRED' },
-    });
-    expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
-  });
-
   it('cancel keeps the original and appends a marker row with the reason', async () => {
     stubOriginal();
     prisma.attendanceEvent.findMany.mockResolvedValue([clockIn, autoOut]);

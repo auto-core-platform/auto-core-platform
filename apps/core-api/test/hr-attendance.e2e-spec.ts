@@ -771,15 +771,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect((res) => {
           expect(res.body.code).toBe('ATTENDANCE_EMPLOYEE_NOT_FOUND');
         });
-      await request(app.getHttpServer())
-        .get(
-          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=not-a-day`,
-        )
-        .set('Authorization', `Bearer ${ownerAuthToken}`)
-        .expect(400)
-        .expect((res) => {
-          expect(res.body.code).toBe('ATTENDANCE_DAY_INVALID');
-        });
+      for (const badDay of ['not-a-day', new Date(0).toISOString()]) {
+        await request(app.getHttpServer())
+          .get(
+            `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=${encodeURIComponent(badDay)}`,
+          )
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(400)
+          .expect((res) => {
+            expect(res.body.code).toBe('ATTENDANCE_DAY_INVALID');
+          });
+      }
     });
 
     it('AUT-2399 adds a whole shift into a gap before later entries, rejects an overlap with the blocking entry and cancels the shift with its partner', async () => {

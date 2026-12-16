@@ -48,7 +48,7 @@ export class QueryHrAttendanceSummaryDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
   @IsOptional()
   @IsString()
-  @MaxLength(10)
+  @MaxLength(64)
   day!: string;
 }
 
