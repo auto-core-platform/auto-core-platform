@@ -11,15 +11,15 @@ export function MissingCostNotice({
   context,
 }: {
   items: readonly Pick<PurchaseOrderItem, "unit_cost">[];
-  context: "send" | "receive";
+  context: "send" | "receive" | "markSent";
 }) {
   const { t } = useTranslation("finance");
   const count = countMissingCost(items);
   if (count === 0) return null;
   const key =
-    context === "send"
-      ? "purchaseOrders.detail.send.missingCost"
-      : "purchaseOrders.detail.receiveDialog.missingCost";
+    context === "receive"
+      ? "purchaseOrders.detail.receiveDialog.missingCost"
+      : "purchaseOrders.detail.send.missingCost";
   return (
     <p role="status" data-testid={`po-missing-cost-${context}`} className="text-sm font-medium text-warning">
       {t(key, { count })}
