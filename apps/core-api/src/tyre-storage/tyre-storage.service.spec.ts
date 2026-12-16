@@ -234,6 +234,32 @@ describe('TyreStorageService', () => {
     });
   });
 
+  describe('coded 422 answers (AUT-2477)', () => {
+    it('refuses a check-in without locationId with TYRE_SET_LOCATION_REQUIRED', async () => {
+      await service.create({ customerId, label: 'No Fach', season: 'WINTER' });
+      await expect(service.checkIn(setId, {})).rejects.toMatchObject({
+        response: { code: 'TYRE_SET_LOCATION_REQUIRED' },
+      });
+    });
+
+    it('refuses a vehicle of another customer with TYRE_SET_VEHICLE_CUSTOMER_MISMATCH', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValueOnce({
+        id: '00000000-0000-0000-0000-0000000000v1',
+        customer_id: '00000000-0000-0000-0000-0000000000c9',
+      });
+      await expect(
+        service.create({
+          customerId,
+          label: 'Foreign vehicle',
+          season: 'WINTER',
+          vehicleId: '00000000-0000-0000-0000-0000000000v1',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_SET_VEHICLE_CUSTOMER_MISMATCH' },
+      });
+    });
+  });
+
   describe('checkIn and checkOut lifecycle', () => {
     it('checks in a NEW tyre set into storage', async () => {
       await service.create({

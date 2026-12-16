@@ -8,31 +8,60 @@ import { UpsertVehicleSaleTradeInDto } from './upsert-vehicle-sale-trade-in.dto.
 
 type Ctor = new () => object;
 
-const CASES: { name: string; cls: Ctor; field: string }[] = [
+const CASES: {
+  name: string;
+  cls: Ctor;
+  field: string;
+  /** Top-level code and issue code of a missing / non-numeric price. */
+  missing: { code: string; issue: string };
+  invalid: { code: string; issue: string };
+}[] = [
   {
     name: 'purchase price on create',
     cls: CreateVehiclePurchaseDto,
     field: 'purchase_price',
+    missing: { code: 'VALIDATION_FAILED', issue: 'required' },
+    invalid: { code: 'VALIDATION_FAILED', issue: 'invalid_number' },
   },
   {
     name: 'purchase price on patch',
     cls: PatchVehiclePurchaseDto,
     field: 'purchase_price',
+    missing: { code: 'VALIDATION_FAILED', issue: 'required' },
+    invalid: { code: 'VALIDATION_FAILED', issue: 'invalid_number' },
   },
   {
     name: 'sale price on create',
     cls: CreateVehicleSaleDto,
     field: 'sale_price',
+    missing: {
+      code: 'VEHICLE_SALE_PRICE_REQUIRED',
+      issue: 'VEHICLE_SALE_PRICE_REQUIRED',
+    },
+    invalid: {
+      code: 'VEHICLE_SALE_PRICE_INVALID',
+      issue: 'VEHICLE_SALE_PRICE_INVALID',
+    },
   },
   {
     name: 'sale price on patch',
     cls: PatchVehicleSaleDto,
     field: 'sale_price',
+    missing: {
+      code: 'VEHICLE_SALE_PRICE_REQUIRED',
+      issue: 'VEHICLE_SALE_PRICE_REQUIRED',
+    },
+    invalid: {
+      code: 'VEHICLE_SALE_PRICE_INVALID',
+      issue: 'VEHICLE_SALE_PRICE_INVALID',
+    },
   },
   {
     name: 'trade-in allowance',
     cls: UpsertVehicleSaleTradeInDto,
     field: 'allowance',
+    missing: { code: 'VALIDATION_FAILED', issue: 'required' },
+    invalid: { code: 'VALIDATION_FAILED', issue: 'invalid_number' },
   },
 ];
 
@@ -78,19 +107,15 @@ describe('vehicle price fields stay within Decimal(12,2)', () => {
 
   it.each(CASES.filter(({ name }) => !name.includes('patch')))(
     'reports a missing price as required, never as too large ($name)',
-    async ({ cls, field }) => {
+    async ({ cls, field, missing }) => {
       const response = (await run(cls, {}))?.getResponse() as {
         code: string;
         field_issues: { field: string; code: string }[];
       };
-      const code =
-        field === 'sale_price' ? 'VEHICLE_SALE_PRICE_REQUIRED' : 'required';
-      expect(response.code).toBe(
-        field === 'sale_price' ? code : 'VALIDATION_FAILED',
-      );
+      expect(response.code).toBe(missing.code);
       expect(response.code).not.toBe('VEHICLE_PRICE_TOO_LARGE');
       expect(response.field_issues).toEqual(
-        expect.arrayContaining([{ field, code }]),
+        expect.arrayContaining([{ field, code: missing.issue }]),
       );
     },
   );
@@ -104,19 +129,15 @@ describe('vehicle price fields stay within Decimal(12,2)', () => {
 
   it.each(CASES)(
     'reports a non-numeric price as invalid_number ($name)',
-    async ({ cls, field }) => {
+    async ({ cls, field, invalid }) => {
       const response = (await run(cls, { [field]: 'abc' }))?.getResponse() as {
         code: string;
         field_issues: { field: string; code: string }[];
       };
-      const code =
-        field === 'sale_price' ? 'VEHICLE_SALE_PRICE_INVALID' : 'invalid_number';
-      expect(response.code).toBe(
-        field === 'sale_price' ? code : 'VALIDATION_FAILED',
-      );
+      expect(response.code).toBe(invalid.code);
       expect(response.code).not.toBe('VEHICLE_PRICE_TOO_LARGE');
       expect(response.field_issues).toEqual(
-        expect.arrayContaining([{ field, code }]),
+        expect.arrayContaining([{ field, code: invalid.issue }]),
       );
     },
   );

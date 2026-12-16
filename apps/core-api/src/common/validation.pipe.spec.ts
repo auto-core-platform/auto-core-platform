@@ -16,6 +16,8 @@ import {
   MaxVehiclePrice,
   SalePriceNumber,
 } from '../vehicle-stock/dto/vehicle-price-limit.js';
+import { CreateWorkshopOrderDto } from '../workshop/dto/create-workshop-order.dto.js';
+import { UpdateWorkshopOrderDto } from '../workshop/dto/update-workshop-order.dto.js';
 import { createGlobalValidationPipe } from './validation.pipe.js';
 
 const coded = (code: string) => ({ summary: code, code });
@@ -216,11 +218,35 @@ describe('per-constraint codes and date/range fields (AUT-2477)', () => {
     [{}, 'VEHICLE_SALE_PRICE_REQUIRED'],
     [{ sale_price: 'abc' }, 'VEHICLE_SALE_PRICE_INVALID'],
     [{ sale_price: 1e12 }, 'VEHICLE_PRICE_TOO_LARGE'],
-  ])('answers %j with %s, never "too large" for missing/abc', async (body, code) => {
-    const answer = await refuse(SalePriceDto, body);
-    expect(answer.code).toBe(code);
-    expect(answer.field_issues).toEqual([{ field: 'sale_price', code }]);
-  });
+  ])(
+    'answers %j with %s, never "too large" for missing/abc',
+    async (body, code) => {
+      const answer = await refuse(SalePriceDto, body);
+      expect(answer.code).toBe(code);
+      expect(answer.field_issues).toEqual([{ field: 'sale_price', code }]);
+    },
+  );
+
+  it.each([
+    ['CreateWorkshopOrderDto', CreateWorkshopOrderDto],
+    ['UpdateWorkshopOrderDto', UpdateWorkshopOrderDto],
+  ])(
+    'flags scheduledStartAt "morgen" on the real %s, not on the end',
+    async (_n, dto) => {
+      const answer = await refuse(dto as new () => object, {
+        vehicleId: '0b6b3f1e-5c2a-4f6e-9c3a-6a1d3f8f2b11',
+        scheduledStartAt: 'morgen',
+        scheduledEndAt: '2026-12-20T10:00:00.000Z',
+      });
+      expect(answer.field_issues).toContainEqual({
+        field: 'scheduledStartAt',
+        code: 'invalid_date',
+      });
+      expect(
+        (answer.field_issues as { field: string }[]).map((i) => i.field),
+      ).not.toContain('scheduledEndAt');
+    },
+  );
 
   it('reports an unparsable start on the start field only', async () => {
     const answer = await refuse(WindowDto, { scheduledStartAt: 'morgen' });

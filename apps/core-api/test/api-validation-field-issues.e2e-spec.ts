@@ -57,7 +57,7 @@ describe('API validation field issues (e2e)', () => {
     expect(response.body.message).toBe('Validation failed');
   });
 
-  it('WHEN a vehicle sale has no price THEN sale_price is required, not too large', async () => {
+  it('WHEN a vehicle sale has no price THEN VEHICLE_SALE_PRICE_REQUIRED, not too large', async () => {
     const response = await send('/api/vehicle-sales', {}).expect(400);
     expect(response.body.code).toBe('VEHICLE_SALE_PRICE_REQUIRED');
     expect(response.body.field_issues).toEqual(
@@ -67,7 +67,7 @@ describe('API validation field issues (e2e)', () => {
     );
   });
 
-  it('WHEN a vehicle sale price is not a number THEN invalid_number', async () => {
+  it('WHEN a vehicle sale price is not a number THEN VEHICLE_SALE_PRICE_INVALID', async () => {
     const response = await send('/api/vehicle-sales', {
       sale_price: 'abc',
     }).expect(400);
