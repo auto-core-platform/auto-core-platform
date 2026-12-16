@@ -91,13 +91,19 @@ async function mockDraftOrder(page: Page) {
 }
 
 /**
- * Answers every other GET of the order page with an empty list, so no unmocked read reaches the dev proxy (502) and
- * raises an error toast. Registered first, so every specific mock of a test still wins. The session stays untouched.
+ * Unmocked GETs of the order page reach the dev proxy and come back 502, which raises an error toast. Only those 5xx
+ * answers are replaced by an empty list; every other answer passes through. Registered first, so every specific mock
+ * of a test still wins. The session stays untouched.
  */
 async function mockRemainingReads(page: Page) {
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     if (route.request().method() !== 'GET' || route.request().url().includes('/api/auth/')) return route.fallback()
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    const response = await route.fetch()
+    if (response.status() >= 500) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+      return
+    }
+    await route.fulfill({ response })
   })
 }
 
