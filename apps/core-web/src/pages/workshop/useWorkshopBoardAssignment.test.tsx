@@ -58,6 +58,16 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
     expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a' })
   })
 
+  it('unresolved target name: plain success toast, no id and no empty arrow', async () => {
+    const uuid = 'a071ec16-7aa7-4399-9a2c-77de9789ebff'
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', { kind: 'mechanic', id: uuid, label: '' }))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('Mechaniker zugewiesen')
+    expect(lastToast().message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+    expect(lastToast().message).not.toContain('→')
+  })
+
   it('bay move: undo PATCHes the previous bay', async () => {
     const { result } = setup('bay')
     act(() => result.current.assign('o1', { kind: 'bay', id: 'bay-b', label: 'Bay B' }))

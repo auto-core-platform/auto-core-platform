@@ -96,6 +96,8 @@ function getBoardMovedMessage(
 ) {
   if (payload.handover) return null
   if (!target && clearKind !== undefined && clearKind !== viewMode) return null
+  // A target whose name could not be resolved never shows an id or an empty arrow: plain success text instead.
+  if (target && !target.label) return null
   return t('board.movedToast', { orderNumber: order.orderNumber, target: target?.label ?? t('board.unassigned') })
 }
 
