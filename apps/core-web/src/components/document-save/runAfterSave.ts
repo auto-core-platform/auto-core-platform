@@ -7,11 +7,12 @@ import { toast } from 'sonner'
 export async function runAfterSave<T>(
   flush: () => Promise<boolean>,
   action: () => Promise<T> | T,
-  blockedMessage: string,
+  /** Shown when saving did not work; leave out when `flush` already reported the reason. */
+  blockedMessage?: string,
 ): Promise<{ ran: boolean; result?: T }> {
   const saved = await flush()
   if (!saved) {
-    toast.error(blockedMessage)
+    if (blockedMessage) toast.error(blockedMessage)
     return { ran: false }
   }
   return { ran: true, result: await action() }

@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { runAfterSave } from '@/components/document-save/runAfterSave'
 import { i18n } from '@/lib/i18n'
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
@@ -51,6 +52,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
       }
     }) => Promise<unknown>
   }
+  beginIssueRequest: () => boolean
+  endIssueRequest: () => void
   issueInvoice: {
     mutateAsync: (
       input:
@@ -117,14 +120,20 @@ export function createWorkshopCheckoutEventHandlers(params: {
       toast.error(i18n.t('checkout.toast.issueUnavailable', { ns: 'workshop' }))
       return
     }
-    const saved = await saveDiscountsBeforeIssueDialog({
-      activeInvoiceId: params.activeInvoiceId,
-      fetchedInvoice: params.fetchedInvoice,
-      lineDiscountOverrides: params.lineDiscountOverrides,
-      checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
-      updateInvoiceDiscount: params.updateInvoiceDiscount,
-    })
-    if (saved) params.setIsIssueConfirmOpen(true)
+    // Save first, then open the confirmation; a second click while saving joins the same request.
+    if (!params.beginIssueRequest()) return
+    const activeInvoiceId = params.activeInvoiceId
+    await runAfterSave(
+      () =>
+        saveDiscountsBeforeIssueDialog({
+          activeInvoiceId,
+          fetchedInvoice: params.fetchedInvoice,
+          lineDiscountOverrides: params.lineDiscountOverrides,
+          checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
+          updateInvoiceDiscount: params.updateInvoiceDiscount,
+        }),
+      () => params.setIsIssueConfirmOpen(true),
+    ).finally(params.endIssueRequest)
   }
 
   const confirmIssueInvoice = async () => {

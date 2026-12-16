@@ -144,4 +144,30 @@ describe('Invoice numbering concurrency (e2e)', () => {
       Array.from({ length: count }, (_, idx) => expectedStart + idx),
     );
   });
+  it('AUT-2641 issues a draft once when the same finalize request is sent twice at the same time', async () => {
+    const { app, authToken } = suite;
+    const draftRes = await createDraftInvoice('Double request item');
+    const draftId = draftRes.body.id as string;
+
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        request(app.getHttpServer())
+          .put(`/api/sales/invoices/${draftId}/finalize`)
+          .set('Authorization', `Bearer ${authToken}`),
+      ),
+    );
+
+    // The second request may be answered with the same invoice or refused, but never gets a second number.
+    const numbers = responses
+      .filter((res) => res.status === 200)
+      .map((res) => res.body.invoice_number as string);
+    expect(numbers.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(numbers).size).toBe(1);
+
+    const stored = await request(app.getHttpServer())
+      .get(`/api/sales/invoices/${draftId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(stored.body.invoice_number).toBe(numbers[0]);
+  });
 });

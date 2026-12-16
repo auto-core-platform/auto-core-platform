@@ -28,4 +28,11 @@ describe('runAfterSave (AUT-2641)', () => {
     expect(action).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Save failed')
   })
+
+  it('stays quiet without a message, when flush already reported the reason', async () => {
+    const out = await runAfterSave(async () => false, vi.fn())
+
+    expect(out.ran).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
 })

@@ -1,5 +1,6 @@
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
+import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -33,8 +34,11 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
   const voidCreditNote = useVoidCreditNote()
   const { open: finalizeOpen, onOpenChange: setFinalizeOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteFinalize)
 
+  /** One finalize at a time: a second confirm while the first still saves must not start another. */
+  const finalizing = useRef(false)
+
   const handleFinalize = async () => {
-    if (!creditNote) return
+    if (!creditNote || finalizing.current) return
 
     const blocker = finalizeBlocker(draft, t)
     if (blocker) {
@@ -42,6 +46,7 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
       return
     }
 
+    finalizing.current = true
     // Save first: an autosave that is waiting or running is flushed, never dropped (AUT-2641).
     await runAfterSave(
       draft.flush,
@@ -66,7 +71,9 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
         }
       },
       t('creditNotes.detail.toast.resolveAutosave'),
-    )
+    ).finally(() => {
+      finalizing.current = false
+    })
   }
 
   const handleVoid = async () => {

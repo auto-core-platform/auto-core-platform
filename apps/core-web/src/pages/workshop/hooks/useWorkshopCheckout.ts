@@ -86,7 +86,6 @@ export function useWorkshopCheckout({
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
-    isUpdateDiscountPending: updateInvoiceDiscount.isPending,
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
@@ -111,6 +110,8 @@ export function useWorkshopCheckout({
     checkoutLineRows,
     discountSeedFromInvoice,
     updateInvoiceDiscount,
+    beginIssueRequest: issueConfirm.beginRequest,
+    endIssueRequest: issueConfirm.endRequest,
     issueInvoice,
     issueOverride: issueBlock.override,
     clearIssueOverride: issueBlock.clearOverride,

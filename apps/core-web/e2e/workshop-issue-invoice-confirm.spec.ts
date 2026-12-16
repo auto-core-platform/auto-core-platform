@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { checkoutTask } from './utils/checkout-abrechnung'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -28,10 +29,33 @@ interface DraftTotals {
 }
 const defaultTotals: DraftTotals = { net: '100.00', tax: '20.00', gross: '120.00' }
 
-async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: DraftTotals = defaultTotals) {
+interface CheckoutMockOptions {
+  /** One billable task, so a task discount can be typed. */
+  withTask?: boolean
+  /** Reason of an invoicing block on the customer. */
+  blockReason?: string
+  /** Receives the body of each discount PATCH; the answer takes `discountDelayMs`. */
+  discountRequests?: unknown[]
+  discountDelayMs?: number
+}
+
+async function mockOrderAndInvoice(
+  page: Page,
+  issueRequests: string[],
+  totals: DraftTotals = defaultTotals,
+  options: CheckoutMockOptions = {},
+) {
   const order = {
-    ...createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2024', status: 'COMPLETED' }),
+    ...createMockWorkshopOrder({
+      id: orderId,
+      order_number: 'WO-2026-2024',
+      status: 'COMPLETED',
+      ...(options.withTask ? { tasks: [checkoutTask('T1', 'Batterie testen', 'DONE')] } : {}),
+    }),
     invoice: { id: invoiceId },
+  }
+  if (options.blockReason) {
+    order.customer = { ...order.customer, block_level: 'INVOICING', block_reason: options.blockReason }
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
@@ -44,7 +68,9 @@ async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: 
     status: 'DRAFT',
     invoice_number: null,
     draft_number: totals.draftNumber ?? 'RE-D-2024',
-    items: [],
+    items: options.withTask
+      ? [{ id: 'inv-item-T1', workshop_task_line_item_id: 'l-T1', description: 'Batterie testen', quantity: '1', unit_price: '50', tax_rate: '20', line_total: '50' }]
+      : [],
     customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
     total_net: totals.net,
     total_tax: totals.tax,
@@ -53,6 +79,11 @@ async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${invoiceId}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/discounts`), async (route) => {
+    options.discountRequests?.push(route.request().postDataJSON())
+    if (options.discountDelayMs) await new Promise((resolve) => setTimeout(resolve, options.discountDelayMs))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
     issueRequests.push(route.request().method())
     return route.fulfill({
@@ -223,5 +254,51 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     const errors = await checkTotals(page, { lang: 'en', width: 375, totals: { net: '50.00', tax: '5.00', gross: '55.00', draftNumber: 'RE-D-2024-2' }, expected: ['50,00', '5,00', '55,00'] })
     await testInfo.attach('aut-2423-issue-confirm-split-en-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors()).toEqual([])
+  })
+})
+
+test.describe('Rechnung ausstellen: erster Klick (AUT-2641)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN a discount is typed and Issue is clicked while the discount saves THEN the button stays enabled and the confirmation opens once (${width}px)`, async ({ page }, testInfo) => {
+      const discountRequests: unknown[] = []
+      await page.setViewportSize({ width, height: 900 })
+      await mockOrderAndInvoice(page, [], defaultTotals, { withTask: true, discountRequests, discountDelayMs: 1500 })
+      await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
+      await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
+      await page.getByPlaceholder('0').first().fill('10')
+      const issue = page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true })
+
+      await issue.click()
+      await expect.poll(() => discountRequests.length).toBe(1) // the discount PATCH is running now
+      await expect(issue).toBeEnabled()
+      await expect(issue).not.toHaveAttribute('aria-busy', 'true')
+      await issue.click() // a second click joins the running save
+
+      await expect(page.getByRole('alertdialog')).toBeVisible()
+      expect(discountRequests).toHaveLength(1)
+      await testInfo.attach(`workshop-issue-dialog-after-discount-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN the issue is confirmed with a double click THEN one issue request is sent', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockOrderAndInvoice(page, issueRequests)
+    const { dialog, copy } = await openIssueDialog(page, 'de')
+
+    await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).dblclick()
+    await expect(page.getByText('Rechnung ausgestellt (RE-2026-0011)')).toBeVisible()
+    expect(issueRequests).toEqual(['PATCH'])
+    await testInfo.attach('workshop-issue-double-click-issued-once-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
+  test('WHEN the customer is blocked THEN the issue link shows a toast with the reason', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockOrderAndInvoice(page, [], defaultTotals, { blockReason: 'Offene Mahnung' })
+    // The issue link (Cmd+K / deep link) runs the same page action as the button.
+    await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${orderId}?action=workOrder.issueInvoice`)
+
+    await expect(page.getByText('Kunde gesperrt: Offene Mahnung')).toBeVisible()
+    await testInfo.attach('workshop-issue-customer-blocked-toast-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 })

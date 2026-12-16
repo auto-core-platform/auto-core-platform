@@ -82,7 +82,6 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
-  isUpdateDiscountPending: boolean
 }) {
   const canCreateDraftInCheckout =
     !params.activeInvoiceId &&
@@ -92,8 +91,7 @@ export function getCheckoutCapabilities(params: {
     !!params.activeInvoiceId &&
     params.invoiceStatus === 'DRAFT' &&
     !params.isLocked &&
-    !params.isIssuePending &&
-    !params.isUpdateDiscountPending
+    !params.isIssuePending
   const isInvoicedWithLinkedInvoice =
     params.orderStatus === 'INVOICED' && !!params.activeInvoiceId
   const primaryCheckoutActionLabel = isInvoicedWithLinkedInvoice
