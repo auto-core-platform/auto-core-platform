@@ -511,6 +511,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       await runWithTenantContext(tenantId, () =>
         basePrisma.attendanceEvent.createMany({
           data: [
+            ['CLOCK_IN', `${utcDateOnly(-50)}T06:00:00.000Z`],
             ['CLOCK_IN', `${utcDateOnly(-45)}T06:00:00.000Z`],
             ['CLOCK_OUT', `${utcDateOnly(-44)}T09:00:00.000Z`],
           ].map(([type, at]) => ({
@@ -523,7 +524,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         }),
       );
 
-      await clockIn(employeeId, `${utcDateOnly(-50)}T06:00:00.000Z`);
+      // The missing Gehen of an earlier day, next to the stored 27 h shift.
       await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(201);
     });
 
