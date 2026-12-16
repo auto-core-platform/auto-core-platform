@@ -15,8 +15,7 @@ import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
-  runWithTenantContext,
-  seedTestTenantMember,
+  createMemberBearer,
   createTestTenant,
   resolveTestMainSiteId,
   seedTestEmployee,
@@ -97,6 +96,8 @@ describe('Workshop capacity week (e2e)', () => {
   let basePrisma: PrismaService;
   let authToken: string;
   let tenantId: string;
+  let demoBearer: string | undefined;
+  let demoAccessRequestId: string | undefined;
   let tenantResult: Awaited<ReturnType<typeof createTestTenant>>;
   let prisma: PrismaService;
   let siteId: string;
@@ -411,6 +412,15 @@ describe('Workshop capacity week (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (demoAccessRequestId) {
+      const systemPrisma = app.get(SystemPrismaService);
+      await systemPrisma.landingDemoSignInGrant.deleteMany({
+        where: { access_request_id: demoAccessRequestId },
+      });
+      await systemPrisma.landingDemoAccessRequest.deleteMany({
+        where: { id: demoAccessRequestId },
+      });
+    }
     if (tenantId) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
@@ -826,44 +836,53 @@ describe('Workshop capacity week (e2e)', () => {
       );
     });
 
+    /** DEMO needs an active site, a site membership and a live landing-demo grant; created once (retry-safe). */
     async function createDemoBearer(): Promise<string> {
+      if (demoBearer) {
+        return demoBearer;
+      }
       const systemPrisma = app.get(SystemPrismaService);
-      const firebaseUid = `cap-demo-${tenantId}`;
-      const email = `cap-demo-${tenantId}@test.com`;
-      return runWithTenantContext(tenantId, async () => {
-        const user = await systemPrisma.user.create({
-          data: { firebaseUid, email },
-        });
-        await seedTestTenantMember(prisma, {
-          tenantId,
-          userId: user.id,
-          role: 'DEMO',
-        });
-        const accessRequest = await systemPrisma.landingDemoAccessRequest.create(
-          {
-            data: {
-              email,
-              name: 'Capacity Demo Viewer',
-              betrieb: 'E2E',
-              consent_recorded_at: new Date(),
-            },
-            select: { id: true },
-          },
-        );
-        await systemPrisma.landingDemoSignInGrant.create({
-          data: {
-            access_request_id: accessRequest.id,
-            user_id: user.id,
-            expires_at: new Date(Date.now() + 60 * 60 * 1000),
-          },
-        });
-        return `Bearer ${createTestAuthToken(app.get(AuthService), {
-          ...tenantResult,
-          firebaseUid,
-          email,
-          role: 'DEMO',
-        })}`;
+      const bearer = await createMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenantResult,
+        'DEMO',
+      );
+      const demoUser = await basePrisma.user.findFirstOrThrow({
+        where: { email: `demo-${tenantId}@example.com` },
+        select: { id: true },
       });
+      await basePrisma.user.update({
+        where: { id: demoUser.id },
+        data: { active_site_id: siteId },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: demoUser.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+      const accessRequest = await systemPrisma.landingDemoAccessRequest.create({
+        data: {
+          email: `demo-${tenantId}@example.com`,
+          name: 'Capacity Demo Viewer',
+          betrieb: 'E2E',
+          consent_recorded_at: new Date(),
+        },
+        select: { id: true },
+      });
+      demoAccessRequestId = accessRequest.id;
+      await systemPrisma.landingDemoSignInGrant.create({
+        data: {
+          access_request_id: accessRequest.id,
+          user_id: demoUser.id,
+          expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+      demoBearer = bearer;
+      return bearer;
     }
 
     it('counts the hold for every role but shows the requester name only with online_booking.request.read', async () => {
