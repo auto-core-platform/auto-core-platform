@@ -747,6 +747,8 @@
       "unassigned": "Unassigned",
       "start": "Start",
       "end": "End",
+      "startTime": "Start time",
+      "endTime": "End time",
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",

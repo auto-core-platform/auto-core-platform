@@ -747,6 +747,8 @@
       "unassigned": "Nicht zugewiesen",
       "start": "Beginn",
       "end": "Ende",
+      "startTime": "Beginn Uhrzeit",
+      "endTime": "Ende Uhrzeit",
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",

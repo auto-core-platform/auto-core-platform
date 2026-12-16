@@ -16,20 +16,19 @@ export type PlannerSearchResults = {
 export function buildPlannerSearchResults(
   response: WorkshopSearchResponse | undefined,
 ): PlannerSearchResults {
+  const seen = new Set<string>()
+  const unseen = (vehicle: { id: string }) => !seen.has(vehicle.id) && Boolean(seen.add(vehicle.id))
   const customers = (response?.data?.customers ?? []).map((customer) => {
     const { vehicles, ...rest } = customer
     const owner = rest as unknown as Customer
     return {
       customer: owner,
-      vehicles: (vehicles ?? []).map(
-        (vehicle) => ({ ...vehicle, customer: owner }) as PlannerSearchVehicle,
-      ),
+      vehicles: (vehicles ?? [])
+        .filter(unseen)
+        .map((vehicle) => ({ ...vehicle, customer: owner }) as PlannerSearchVehicle),
     }
   })
-  const listed = new Set(customers.flatMap((group) => group.vehicles.map((v) => v.id)))
-  const vehicles = (response?.data?.vehicles ?? []).filter(
-    (vehicle) => !listed.has(vehicle.id),
-  ) as unknown as PlannerSearchVehicle[]
+  const vehicles = (response?.data?.vehicles ?? []).filter(unseen) as unknown as PlannerSearchVehicle[]
   return { customers, vehicles }
 }
 

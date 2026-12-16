@@ -28,6 +28,15 @@ describe('planner search results', () => {
     expect(results.vehicles.map((v) => v.id)).toEqual(['v2'])
   })
 
+  it('lists a vehicle once even when it repeats within and across customers and the flat list', () => {
+    const other = { ...customer, id: 'c2' }
+    const results = buildPlannerSearchResults(
+      response([{ ...customer, vehicles: [golf, golf] }, { ...other, vehicles: [golf] }], [{ ...polo, customer }, { ...polo, customer }]),
+    )
+    expect(results.customers.map((group) => group.vehicles.map((v) => v.id))).toEqual([['v1'], []])
+    expect(results.vehicles.map((v) => v.id)).toEqual(['v2'])
+  })
+
   it('preselects the only vehicle of a single customer hit', () => {
     const single = buildPlannerSearchResults(response([{ ...customer, vehicles: [golf] }]))
     expect(pickAutoSelectVehicle(single)?.id).toBe('v1')
