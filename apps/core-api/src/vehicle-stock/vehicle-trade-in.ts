@@ -1,3 +1,7 @@
+import {
+  revenueGroupColumns,
+  type RevenueGroupRef,
+} from '../finance/default-revenue-groups.helpers.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -83,7 +87,8 @@ export type MarginSaleInvoiceLine = {
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
   line_total: Prisma.Decimal;
-  revenue_group_name: string;
+  revenue_group_id: number | null;
+  revenue_group_name: string | null;
 };
 
 /**
@@ -94,7 +99,7 @@ export function buildMarginSaleInvoiceLines(input: {
   vehicleDescription: string;
   salePrice: Prisma.Decimal;
   taxRate: Prisma.Decimal;
-  revenueGroupName: string;
+  revenueGroup: RevenueGroupRef | null;
   tradeIn: { description: string; allowance: Prisma.Decimal } | null;
 }): MarginSaleInvoiceLine[] {
   const lines: MarginSaleInvoiceLine[] = [
@@ -102,7 +107,7 @@ export function buildMarginSaleInvoiceLines(input: {
       description: input.vehicleDescription,
       amount: input.salePrice,
       taxRate: input.taxRate,
-      revenueGroupName: input.revenueGroupName,
+      revenueGroup: input.revenueGroup,
     }),
   ];
   if (input.tradeIn) {
@@ -111,7 +116,7 @@ export function buildMarginSaleInvoiceLines(input: {
         description: input.tradeIn.description,
         amount: input.tradeIn.allowance.negated(),
         taxRate: input.taxRate,
-        revenueGroupName: input.revenueGroupName,
+        revenueGroup: input.revenueGroup,
       }),
     );
   }
@@ -122,7 +127,7 @@ function buildLine(input: {
   description: string;
   amount: Prisma.Decimal;
   taxRate: Prisma.Decimal;
-  revenueGroupName: string;
+  revenueGroup: RevenueGroupRef | null;
 }): MarginSaleInvoiceLine {
   return {
     description: input.description,
@@ -130,6 +135,6 @@ function buildLine(input: {
     unit_price: input.amount,
     tax_rate: input.taxRate,
     line_total: input.amount,
-    revenue_group_name: input.revenueGroupName,
+    ...revenueGroupColumns(input.revenueGroup),
   };
 }

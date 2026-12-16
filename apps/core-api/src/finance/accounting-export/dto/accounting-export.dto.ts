@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsInt,
   IsOptional,
   IsString,
@@ -12,6 +11,7 @@ import {
   MinLength,
 } from 'class-validator';
 
+import { IsCalendarDate } from '../../../common/validation/calendar-date.js';
 import { ACCOUNTING_EXPORT_DOCUMENT_KINDS } from '../accounting-export-codes.js';
 import type { AccountingExportDocumentKind } from '../accounting-export.types.js';
 
@@ -21,11 +21,11 @@ export class PreviewAccountingExportDto {
   legalEntityId!: string;
 
   @ApiProperty({ example: '2026-01-01' })
-  @IsDateString()
+  @IsCalendarDate('EXPORT_INVALID_RANGE')
   dateFrom!: string;
 
   @ApiProperty({ example: '2026-01-31' })
-  @IsDateString()
+  @IsCalendarDate('EXPORT_INVALID_RANGE')
   dateTo!: string;
 }
 
@@ -148,6 +148,18 @@ export class AccountingExportCreatedResponseDto {
 
   @ApiProperty()
   filename!: string;
+
+  @ApiProperty({
+    example: '2026-01-01',
+    description: 'Period start as calculated and exported.',
+  })
+  dateFrom!: string;
+
+  @ApiProperty({
+    example: '2026-01-31',
+    description: 'Period end as calculated and exported.',
+  })
+  dateTo!: string;
 
   @ApiProperty()
   sha256!: string;

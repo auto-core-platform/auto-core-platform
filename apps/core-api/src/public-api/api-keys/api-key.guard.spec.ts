@@ -248,6 +248,9 @@ describe('ApiKeyAuthGuard', () => {
     const { context } = createContext('scoped');
 
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthorizedException);
+    // Checked on every request, never cached: the second request is refused as well.
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(authenticator.verifyToken).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a key on an unmapped route with 403 (deny by default) and audits it', async () => {

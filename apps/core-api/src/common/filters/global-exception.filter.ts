@@ -431,7 +431,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       ...(context.tenantId ? { tenantId: context.tenantId } : {}),
       ...(context.actorId ? { actorId: context.actorId } : {}),
     };
-    this.logger.error(JSON.stringify(logPayload));
+    // A value outside the column range is a client input error, not a server fault.
+    if (exception.code === 'P2020') {
+      this.logger.warn(JSON.stringify(logPayload));
+    } else {
+      this.logger.error(JSON.stringify(logPayload));
+    }
 
     switch (exception.code) {
       case 'P2000':

@@ -18,6 +18,7 @@ import {
 } from '../vehicle-stock/dto/vehicle-price-limit.js';
 import { CreateWorkshopOrderDto } from '../workshop/dto/create-workshop-order.dto.js';
 import { UpdateWorkshopOrderDto } from '../workshop/dto/update-workshop-order.dto.js';
+import { IsInt32 } from './decorators/is-int32.decorator.js';
 import { createGlobalValidationPipe } from './validation.pipe.js';
 
 const coded = (code: string) => ({ summary: code, code });
@@ -254,5 +255,40 @@ describe('per-constraint codes and date/range fields (AUT-2477)', () => {
     expect(answer.field_issues).toEqual([
       { field: 'scheduledStartAt', code: 'invalid_date' },
     ]);
+  });
+});
+
+describe('global validation pipe: range params and trimming', () => {
+  class RangeDto {
+    @IsInt32(1, 120)
+    awMinutes!: number;
+  }
+  class SecretDto {
+    @IsString()
+    @MaxLength(100)
+    password!: string;
+  }
+  const call = (metatype: new () => object, body: unknown) =>
+    pipe.transform(body, { type: 'body', metatype });
+
+  it('returns VALUE_OUT_OF_RANGE with min and max for the client message', async () => {
+    const error = (await call(RangeDto, { awMinutes: 121 }).catch(
+      (e: unknown) => e,
+    )) as BadRequestException;
+    expect(error.getResponse()).toEqual(
+      expect.objectContaining({
+        code: 'VALUE_OUT_OF_RANGE',
+        min: 1,
+        max: 120,
+        field_issues: [{ field: 'awMinutes', code: 'VALUE_OUT_OF_RANGE' }],
+      }),
+    );
+  });
+
+  it('does not trim password or secret fields (no global trimming)', async () => {
+    const result = (await call(SecretDto, {
+      password: '  keep me  ',
+    })) as SecretDto;
+    expect(result.password).toBe('  keep me  ');
   });
 });

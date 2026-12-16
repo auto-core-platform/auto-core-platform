@@ -17,6 +17,7 @@ type CodedContext = {
   code?: string;
   /** Own code when the value is missing (`undefined`/`null`) instead of wrong. */
   requiredCode?: string;
+  params?: Record<string, number | string>;
 };
 
 export const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED';
@@ -25,6 +26,7 @@ type FieldIssue = { field: string; code: string };
 
 type CodedIssues = {
   summary: string;
+  params?: Record<string, number | string>;
   issues: FieldIssue[];
   line?: string;
 };
@@ -32,6 +34,7 @@ type CodedIssues = {
 type CollectState = {
   byField: Map<string, FieldIssue>;
   summary?: string;
+  params?: Record<string, number | string>;
   line?: string;
 };
 
@@ -107,7 +110,11 @@ function genericIssue(error: ValidationError): string | null {
 function codedContext(
   error: ValidationError,
   type: string,
-): { code: string; summary: string } | null {
+): {
+  code: string;
+  summary: string;
+  params?: Record<string, number | string>;
+} | null {
   const context = error.contexts?.[type] as CodedContext | undefined;
   if (!error.constraints?.[type] || !context?.code || !context.summary) {
     return null;
@@ -116,7 +123,12 @@ function codedContext(
     isMissing(error.value) && context.requiredCode
       ? context.requiredCode
       : context.code;
-  return { code, summary: code === context.code ? context.summary : code };
+  const own = code === context.code;
+  return {
+    code,
+    summary: own ? context.summary : code,
+    params: own ? context.params : undefined,
+  };
 }
 
 /** 1-based position of the first array element on the path (`items.0.quantity` -> "1"). */
@@ -141,7 +153,10 @@ function collectCoded(
     const context = codedContext(error, type);
     if (!context) continue;
     found = true;
-    state.summary ??= context.summary;
+    if (!state.summary) {
+      state.summary = context.summary;
+      state.params = context.params;
+    }
     state.line ??= lineOf(here);
     if (type === 'isNotEmpty' || !state.byField.has(field)) {
       state.byField.set(field, issueOf(field, context.code));
@@ -179,6 +194,7 @@ function fieldIssuesOf(errors: ValidationError[]): CodedIssues {
   collectIssues(errors, [], state);
   return {
     summary: state.summary ?? VALIDATION_FAILED_CODE,
+    params: state.params,
     issues: [...state.byField.values()],
     line: state.line,
   };
@@ -192,6 +208,7 @@ export function validationExceptionFactory(
   return new BadRequestException({
     code: result.summary,
     message: 'Validation failed',
+    ...result.params,
     field_issues: result.issues,
     ...(result.line ? { line: result.line } : {}),
   });

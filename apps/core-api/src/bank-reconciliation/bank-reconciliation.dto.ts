@@ -8,13 +8,16 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   IsUUID,
   Max,
   Min,
 } from 'class-validator';
 import { ListCursorPageMetaDto } from '../common/dto/list-cursor-response.dto.js';
+import {
+  IsCalendarDate,
+  IsNotBeforeDate,
+} from '../common/validation/calendar-date.js';
 
 export class BankStatementImportResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -179,8 +182,6 @@ export class BankTransactionItemDto {
   ignored_at!: string | null;
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Filters shared by the transaction list and its summary. */
 export class BankTransactionFilterQueryDto {
   @ApiPropertyOptional({
@@ -195,12 +196,13 @@ export class BankTransactionFilterQueryDto {
 
   @ApiPropertyOptional({ example: '2026-11-01' })
   @IsOptional()
-  @Matches(ISO_DATE)
+  @IsCalendarDate('DATE_INVALID')
   dateFrom?: string;
 
   @ApiPropertyOptional({ example: '2026-11-30' })
   @IsOptional()
-  @Matches(ISO_DATE)
+  @IsCalendarDate('DATE_INVALID')
+  @IsNotBeforeDate('dateFrom')
   dateTo?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })

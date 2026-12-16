@@ -157,6 +157,7 @@ type SettingsIconActionButtonProps = {
   type?: 'button' | 'submit'
   variant?: 'default' | 'outline' | 'secondary'
   disabled?: boolean
+  'aria-describedby'?: string
   onClick?: () => void
 }
 
@@ -167,10 +168,17 @@ export function SettingsIconActionButton({
   type = 'button',
   variant = 'default',
   disabled,
+  'aria-describedby': ariaDescribedBy,
   onClick,
 }: SettingsIconActionButtonProps) {
   return (
-    <Button type={type} variant={variant} disabled={disabled || pending} onClick={onClick}>
+    <Button
+      type={type}
+      variant={variant}
+      disabled={disabled || pending}
+      aria-describedby={ariaDescribedBy}
+      onClick={onClick}
+    >
       {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : idleIcon}
       {label}
     </Button>

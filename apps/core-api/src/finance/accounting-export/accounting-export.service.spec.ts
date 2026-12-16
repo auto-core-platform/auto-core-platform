@@ -165,10 +165,30 @@ describe('AccountingExportService.generate (characterisation)', () => {
     await expect(service.generate(dto as never)).resolves.toEqual({
       id: 'run-1',
       filename: 'new-run.csv',
+      dateFrom: '2025-01-01',
+      dateTo: '2025-01-31',
       sha256: 'sha',
       documentCount: 1,
       rowCount: 1,
       createdAt: '2025-02-01T00:00:00.000Z',
+    });
+  });
+
+  it('writes the calculated period into the generated audit row (AUT-2594)', async () => {
+    const { service, tx } = buildService();
+
+    await service.generate(dto);
+
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entity_type: 'AccountingExport',
+        after: expect.objectContaining({
+          event: 'accounting_export.generated',
+          dateFrom: '2025-01-01',
+          dateTo: '2025-01-31',
+        }),
+      }),
     });
   });
 

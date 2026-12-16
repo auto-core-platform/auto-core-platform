@@ -15,7 +15,9 @@ export function MaxVehiclePrice(): PropertyDecorator {
   return applyDecorators(
     ValidateBy(
       {
-        name: 'maxVehiclePrice',
+        // Registered as `max` so the DTO input-limit ratchet counts it as the upper bound.
+        name: 'max',
+        constraints: [MAX_VEHICLE_PRICE],
         validator: {
           validate: (value: unknown) =>
             typeof value !== 'number' ||

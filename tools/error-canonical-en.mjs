@@ -259,10 +259,18 @@ export const CANONICAL_EN_MESSAGES = {
   REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
   REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
   REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
+  VALUE_OUT_OF_RANGE: 'Value out of range ({{min}} to {{max}}).',
   REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
+  DEFAULT_REVENUE_GROUP_INVALID: 'The default group must be an active revenue group.',
   LOCATION_VALIDATION_FAILED: 'Some fields are invalid.',
   LOCATION_FIELD_BLANK: 'The field must not be blank.',
   LOCATION_FIELD_TOO_LONG: 'The value is too long.',
+  MASTER_DATA_VALIDATION_FAILED: 'Some fields are invalid.',
+  MASTER_DATA_FIELD_BLANK: 'The field must not be blank.',
+  MASTER_DATA_FIELD_TOO_LONG: 'The value is too long.',
+  WORKSHOP_HOLIDAY_VALIDATION_FAILED: 'Some fields are invalid.',
+  WORKSHOP_HOLIDAY_FIELD_BLANK: 'The field must not be blank.',
+  WORKSHOP_HOLIDAY_FIELD_TOO_LONG: 'The value is too long.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
