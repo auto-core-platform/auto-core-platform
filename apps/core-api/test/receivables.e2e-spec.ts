@@ -214,6 +214,21 @@ describe('Receivables API (e2e)', () => {
     });
   });
 
+  it('AUT-2542 lastPaymentDate ignores a newer REVERSED payment', async () => {
+    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-LAST' });
+    await pay(invoice.id, 300, PaymentStatus.SETTLED, {
+      external_receipt_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
+    });
+    await pay(invoice.id, 200, PaymentStatus.REVERSED, {
+      external_receipt_date: new Date(`${offsetDay(10)}T00:00:00.000Z`),
+    });
+    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-LAST');
+    expect(row).toMatchObject({
+      outstanding: '700.00',
+      lastPaymentDate: offsetDay(40),
+    });
+  });
+
   it('hides an invoice fully credited by a finalized credit note; a draft credit note does not count', async () => {
     const credited = await createInvoice({ gross: 1000, number: 'RE-RCV-CN' });
     await creditNote(credited.id, 1000, CreditNoteStatus.FINALIZED);

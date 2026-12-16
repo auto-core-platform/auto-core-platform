@@ -21339,7 +21339,7 @@ export interface components {
         BankPaymentHistoryItemDto: {
             id: string;
             /** @enum {string} */
-            method: "BANK_TRANSFER";
+            method: "BANK_TRANSFER" | "CASH" | "CARD";
             /** @enum {string} */
             status: "SETTLED" | "REVERSED";
             amount: string;
@@ -21363,7 +21363,7 @@ export interface components {
             outstanding?: string;
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
-            /** @description Bank allocation history. Sum SETTLED entries for the active bank payment total. */
+            /** @description Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
             bankPayments?: components["schemas"]["BankPaymentHistoryItemDto"][];
         };
         RecordSettlementDto: {
