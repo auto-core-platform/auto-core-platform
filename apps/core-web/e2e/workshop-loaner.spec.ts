@@ -2963,6 +2963,61 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test.describe('overdue text in table and panel (AUT-2523)', () => {
+    for (const viewport of [
+      { name: 'de-1280', width: 1280, height: 800 },
+      { name: 'de-375', width: 375, height: 812 },
+    ]) {
+      for (const [hours, text] of [
+        [21, 'überfällig seit 21 Std.'],
+        [25, 'überfällig seit 1 Tag'],
+      ] as const) {
+        test(`table and panel show the same overdue text for ${hours} h (${viewport.name})`, async ({ page }, testInfo) => {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height })
+          const errors = trackErrors(page)
+          const overdueBooking = {
+            ...mockBookings.data[0],
+            id: 'b-overdue',
+            loanerVehicleId: 'loaner-1',
+            status: 'HANDED_OVER',
+            plannedFrom: new Date(Date.now() - 5 * 24 * 3_600_000).toISOString(),
+            plannedTo: new Date(Date.now() - hours * 3_600_000 - 60_000).toISOString(),
+          }
+          await setupLoanerRoutes(page)
+          await mockBookingsList(page, [overdueBooking])
+          await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdueBooking] }) })
+          })
+
+          await page.goto('/workshop/loaner-vehicles')
+          const tableRow = viewport.width >= 768 ? page.locator('tbody tr').filter({ hasText: 'Golf' }) : page.locator('[data-table-row="true"]').filter({ hasText: 'Golf' })
+          const panelRow = page.getByTestId('loaner-overdue-row')
+          await expect(tableRow).toContainText(text)
+          await expect(panelRow).toContainText(text)
+          // Negative cross-check: exactly the table badge and the panel carry an overdue text, and it is the same one.
+          await expect(page.getByText(/überfällig seit/)).toHaveCount(2)
+          await expect(page.getByText(text)).toHaveCount(2)
+
+          await tableRow.scrollIntoViewIfNeeded()
+          await testInfo.attach(`loaner-overdue-table-row-${hours}h-${viewport.name}`, {
+            body: await tableRow.screenshot(),
+            contentType: 'image/png',
+          })
+          await panelRow.scrollIntoViewIfNeeded()
+          await testInfo.attach(`loaner-overdue-panel-row-${hours}h-${viewport.name}`, {
+            body: await panelRow.screenshot(),
+            contentType: 'image/png',
+          })
+          await testInfo.attach(`loaner-overdue-table-panel-${hours}h-${viewport.name}`, {
+            body: await page.screenshot({ fullPage: true }),
+            contentType: 'image/png',
+          })
+          expect(errors).toEqual([])
+        })
+      }
+    }
+  })
+
   test.describe('fleet occupancy columns (AUT-2003)', () => {
     const HOUR = 3_600_000
     const DAY = 24 * HOUR
