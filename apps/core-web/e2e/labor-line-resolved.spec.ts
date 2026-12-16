@@ -27,7 +27,7 @@ for (const viewport of viewports) {
     test(`suggestion shows the adopted ${scenario.key} time at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const workshop = new WorkshopPOM(page);
-      const vehicle = scenario.vehicle;
+      const { vehicle } = scenario;
       const savedLineItems: unknown[] = [];
       await workshop.mockOrderDetails(WORKSHOP_ORDER_ID, vehicle, savedLineItems);
       let patchedItems: Array<Record<string, unknown>> = [];
@@ -95,11 +95,7 @@ for (const viewport of viewports) {
       await page.route(
         AutoCorePage.apiRouteMatcher(`/api/labor/operations/${LABOR_ID}`),
         async (route) => {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ id: LABOR_ID, internalCost: 40 }),
-          });
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: LABOR_ID, internalCost: 40 }) });
         },
       );
 
@@ -111,8 +107,7 @@ for (const viewport of viewports) {
       await expect(laborOption).not.toContainText(/\bAW\b/);
       await page.getByPlaceholder(tle.searchPlaceholder).evaluate((el) => {
         document.body.style.paddingBottom = '800px'; el.scrollIntoView({ block: 'start' });
-      });
-      await testInfo.attach(`labor-line-search-${scenario.key}-de-${viewport.name}`, {
+      });      await testInfo.attach(`labor-line-search-${scenario.key}-de-${viewport.name}`, {
         body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),
         contentType: 'image/png',
       });
@@ -125,7 +120,6 @@ for (const viewport of viewports) {
       const addButton = page.getByRole('button', { name: tle.add });
       await expect(addButton).toBeEnabled();
       await addButton.click();
-
       await expect(page.getByText('BRK-001').first()).toBeVisible();
       expect(patchedItems).toEqual([
         expect.objectContaining({
@@ -136,7 +130,7 @@ for (const viewport of viewports) {
         }),
       ]);
       await expect(page.getByText(scenario.soll).first()).toBeVisible();
-      // No backend in smoke: unmocked page-load endpoints answer 502; every other console, page and flow network error counts.
+      // Unmocked page-load endpoints answer 502 (no backend); every other console, page and flow network error counts.
       expect(
         errors.filter((entry) =>
           entry.startsWith('console:')
