@@ -125,7 +125,13 @@ function delegateOf(client: unknown, model: string): Delegate | undefined {
     return undefined;
   }
   const record = client as Record<string, unknown>;
-  return (record[toPrismaDelegateKey(model)] ?? record[model]) as
+  const key = toPrismaDelegateKey(model);
+  // Inside a `$allModels` handler the extension context is the model delegate; its `$parent` is the client.
+  const parent =
+    record.$parent && typeof record.$parent === 'object'
+      ? (record.$parent as Record<string, unknown>)
+      : undefined;
+  return (parent?.[key] ?? record[key] ?? record[model]) as
     Delegate | undefined;
 }
 
