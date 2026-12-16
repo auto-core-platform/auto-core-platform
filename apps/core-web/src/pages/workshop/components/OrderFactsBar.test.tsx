@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { workshopCheckInKeys } from '@/api/workshop-check-in'
 import type { WorkshopOrder } from '@/api/types'
@@ -15,7 +16,9 @@ function renderBar(order: Partial<WorkshopOrder>, checkIn?: Record<string, unkno
   const full = { id: 'o1', status: 'IN_PROGRESS', ...order } as WorkshopOrder
   return render(
     <QueryClientProvider client={client}>
-      <OrderFactsBar order={full} />
+      <MemoryRouter>
+        <OrderFactsBar order={full} />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -25,12 +28,22 @@ describe('OrderFactsBar', () => {
     renderBar(
       {
         pickup_promised_at: '2026-12-16T15:30:00.000Z',
-        loanerBooking: { displayName: 'VW Polo', vehiclePlate: 'W-ERS 12' } as WorkshopOrder['loanerBooking'],
+        loanerBooking: {
+          id: 'lb1',
+          status: 'HANDED_OVER',
+          plannedFrom: '2026-12-15T08:00:00.000Z',
+          plannedTo: '2026-12-16T17:00:00.000Z',
+          loanerVehicleId: 'lv1',
+          displayName: 'VW Polo',
+          vehiclePlate: 'W-ERS 12',
+        } as WorkshopOrder['loanerBooking'],
       },
       { status: 'COMPLETED', completed_at: '2026-12-16T07:45:00.000Z' },
     )
     expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual(['Im Haus seit', 'Abholung zugesagt', 'Ersatzwagen'])
-    expect(screen.getByTestId('order-loaner-fact')).toHaveTextContent('VW Polo · W-ERS 12')
+    const loaner = screen.getByTestId('order-loaner-fact')
+    expect(loaner).toHaveTextContent('VW Polo · W-ERS 12 · bis')
+    expect(screen.getByRole('link', { name: /VW Polo · W-ERS 12 · bis/ })).toHaveAttribute('href', '/workshop/loaner-vehicles?vehicle=lv1')
     expect(screen.getByTestId('order-pickup-meta')).toHaveTextContent('Abholung zugesagt')
     expect(screen.getByTestId('order-in-house-since')).toHaveTextContent(/2026/)
   })

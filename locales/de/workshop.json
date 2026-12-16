@@ -1138,7 +1138,6 @@
     "loanerOpenReturn": "Rückgabe jetzt erfassen",
     "loanerOpenNoShow": "Nicht erschienen",
     "loanerOpenCancel": "Reservierung stornieren",
-    "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
     "onlineRequestMessage": "Kundennachricht: {{message}}",
@@ -1179,15 +1178,11 @@
     "loanerHandOver": "Übergeben",
     "loanerExtend": "Verlängern",
     "loanerReturn": "Rückgabe",
-    "estimateBadge": {
-      "plain": "KVA v{{version}} · {{status}}",
-      "withValidity": "KVA v{{version}} · {{status}} · gültig bis {{validUntil}}",
-      "jump": "Zur Karte: {{number}} · {{label}}"
-    },
     "facts": {
       "label": "Eckdaten des Auftrags",
       "inHouseSince": "Im Haus seit",
-      "loaner": "Ersatzwagen"
+      "loaner": "Ersatzwagen",
+      "loanerUntil": "bis {{date}}"
     }
   },
   "orderDetail": {

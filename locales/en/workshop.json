@@ -1138,7 +1138,6 @@
     "loanerOpenReturn": "Record return now",
     "loanerOpenNoShow": "No-show",
     "loanerOpenCancel": "Cancel reservation",
-    "loanerUntil": "Loaner: {{label}} until {{date}}",
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
@@ -1179,15 +1178,11 @@
     "loanerHandOver": "Hand over",
     "loanerExtend": "Extend",
     "loanerReturn": "Return",
-    "estimateBadge": {
-      "plain": "Estimate v{{version}} · {{status}}",
-      "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
-      "jump": "Go to card: {{number}} · {{label}}"
-    },
     "facts": {
       "label": "Order key facts",
       "inHouseSince": "In the workshop since",
-      "loaner": "Loaner car"
+      "loaner": "Loaner car",
+      "loanerUntil": "until {{date}}"
     }
   },
   "orderDetail": {

@@ -250,7 +250,7 @@ function EstimateHeader({
         runContext={runContext}
         access={access}
         size='sm'
-        variant='default'
+        variant='outline'
         className={estimatePhoneButton}
         disabled={busy || createDisabled}
       />

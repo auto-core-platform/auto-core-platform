@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { OrderTimesEditor } from './OrderTimesEditor'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
@@ -10,7 +10,8 @@ import { DocumentHeader } from '@/components/document/DocumentHeader'
 import { useWorkshopCheckIn } from '@/api/workshop-check-in'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
-import { formatCurrency, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
@@ -29,7 +30,6 @@ import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderProgress } from './OrderProgress'
-import { OrderEstimateHeadBadge } from './OrderEstimateHeadBadge'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
@@ -137,8 +137,8 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
         <div className='flex min-w-0 flex-col gap-2 empty:hidden'>
           <OrderOnlineRequestBadge order={order} />
           <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
-          <OrderEstimateHeadBadge orderId={order.id} />
-          <OrderLoanerActions order={order} customerName={customerName} />
+          {/* A booked loaner and its actions sit in the facts bar; the header only offers the booking. */}
+          {order.loanerBooking ? null : <OrderLoanerActions order={order} customerName={customerName} />}
           <OrderTopBarCatalogBanners catalogSearchSession={catalogSearchSession} oemConcernCode={oemConcernCode} />
         </div>
       }
@@ -177,11 +177,28 @@ export function OrderFactsBar({ order }: { order: WorkshopOrder }) {
     facts.push({
       id: 'loaner',
       label: t('orderHeader.facts.loaner'),
-      value: joinLabelParts([loaner.displayName, loaner.vehiclePlate]),
+      value: (
+        <span className='inline-flex flex-wrap items-center gap-2'>
+          <Link
+            to={`${APP_ROUTE_PATHS.workshopLoanerVehicles}?vehicle=${loaner.loanerVehicleId}`}
+            className='underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm'
+          >
+            {joinLabelParts([
+              loaner.displayName,
+              loaner.vehiclePlate,
+              t('orderHeader.facts.loanerUntil', { date: formatDateShort(loaner.plannedTo) }),
+            ])}
+          </Link>
+          <StatusBadge status={loaner.status} />
+        </span>
+      ),
       testId: 'order-loaner-fact',
     })
   }
-  return <DocumentFactsBar facts={facts} label={t('orderHeader.facts.label')} />
+  const loanerActions = loaner ? (
+    <OrderLoanerActions order={order} customerName={getCustomerName(order, t('orderHeader.dealerStock'))} />
+  ) : undefined
+  return <DocumentFactsBar facts={facts} action={loanerActions} label={t('orderHeader.facts.label')} />
 }
 
 function PromisedTimeValue({

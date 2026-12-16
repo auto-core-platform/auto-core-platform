@@ -553,7 +553,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByText("Est. Margin")).not.toBeInTheDocument();
     });
 
-    it("shows loaner booking chip when order has loaner summary", () => {
+    it("shows the booked loaner once, in the facts bar with its link, not in the header", () => {
       setupDefaultMocks({
         ...baseOrder,
         loanerBooking: {
@@ -570,10 +570,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const header = screen.getByRole("banner");
+      const facts = screen.getByTestId("document-facts");
+      expect(within(screen.getByRole("banner")).queryByText(/W-LOAN 1/)).toBeNull();
       expect(
-        within(header).getByRole("link", {
-          name: /Ersatzwagen: W-LOAN 1 bis/i,
+        within(facts).getByRole("link", {
+          name: /Golf Ersatz · W-LOAN 1 · bis/i,
         }),
       ).toHaveAttribute(
         "href",

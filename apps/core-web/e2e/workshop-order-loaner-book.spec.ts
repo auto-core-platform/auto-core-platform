@@ -177,7 +177,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     await dialog.getByRole('button', { name: 'Polo Ersatz' }).click()
     await dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book }).click()
 
-    await expect(page.getByTestId('order-loaner-actions')).toContainText('W-ERS1UA')
+    await expect(page.getByTestId('order-loaner-fact')).toContainText('W-ERS1UA')
     await expect(dialog).toBeHidden()
     expect(state.createBody).toMatchObject({
       loanerVehicleId: polo.id,
