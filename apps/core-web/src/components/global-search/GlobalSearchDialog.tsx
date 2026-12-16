@@ -40,6 +40,7 @@ import {
 } from './global-search-context-actions'
 import { TypeAheadSeedContext } from './type-ahead-seed'
 import { useGlobalSearchPaletteContext } from './use-global-search-palette-context'
+import { searchGroupsSignature, usePaletteSelection } from './use-palette-selection'
 import { truncate } from './global-search-format'
 import { getPaletteSections, getSavedViewManageSection } from './global-search-navigation'
 import { recentItemsKey, useRecentItems, type RecentSearchItem } from './global-search-recent'
@@ -402,6 +403,7 @@ function SearchPalette({
   const sites = useMySites().data ?? []
   const searchResults = useGlobalSearch(search, sessionMeta.searchScope)
   const recent = useRecentItems(sessionMeta.recentKey, open)
+  const { value: selectedValue, onValueChange: onSelectedValueChange, setListElement, onKeyDown: onSelectionKeyDown } = usePaletteSelection(search, searchGroupsSignature(searchResults.groups))
 
   React.useEffect(() => {
     if (open && sessionMeta.roleInfo) {
@@ -471,6 +473,8 @@ function SearchPalette({
       title={t('globalSearch.title')}
       description={t('globalSearch.description')}
       shouldFilter={false}
+      value={selectedValue}
+      onValueChange={onSelectedValueChange}
     >
       <CommandInput
         aria-label={t('globalSearch.inputLabel')}
@@ -478,11 +482,13 @@ function SearchPalette({
         value={search}
         onValueChange={setSearch}
         onPaste={(event) => handlePalettePaste(event, openTyreLabel)}
-        onKeyDown={(event) =>
+        onKeyDown={(event) => {
+          onSelectionKeyDown(event)
           handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage, openTyreLabel)
-        }
+        }}
       />
       <CommandList
+        ref={setListElement}
         className="max-h-[420px] overflow-y-auto overflow-x-hidden px-1 pb-2"
         onClickCapture={(event) => {
           newTabRef.current = event.metaKey || event.ctrlKey

@@ -115,6 +115,41 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 
+  test.describe('AUT-2615: controlled pre-selection', () => {
+    for (const width of [375, 1280]) {
+      test(`WHEN Enter is pressed without navigation THEN the highlighted first hit opens at ${width}px`, async ({ page }, testInfo) => {
+        await mockSearch(page);
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/dashboard');
+
+        const input = await openPalette(page);
+        await input.fill('muster');
+        const first = page.getByRole('option', { name: /Erika Musterfrau/ });
+        await expect(first).toHaveAttribute('aria-selected', 'true');
+        await testInfo.attach(`palette-preselect-first-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        await input.press('Enter');
+
+        await expect(page).toHaveURL(/\/customers\/c0000000-0000-4000-8000-000000000001$/);
+      });
+    }
+
+    test('WHEN the user pressed ArrowDown THEN Enter opens the highlighted row, not another one', async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('muster');
+      await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toHaveAttribute('aria-selected', 'true');
+      await input.press('ArrowDown');
+      const second = page.getByRole('option', { name: /W-MUS1/ });
+      await expect(second).toHaveAttribute('aria-selected', 'true');
+      await testInfo.attach('palette-preselect-arrow-down-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      await input.press('Enter');
+
+      await expect(page).toHaveURL(/\/vehicles\/e0000000-0000-4000-8000-000000000002$/);
+    });
+  });
+
   test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', { tag: ['@smoke'] }, async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     const errors: string[] = [];
