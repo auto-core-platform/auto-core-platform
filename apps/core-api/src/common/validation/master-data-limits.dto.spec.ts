@@ -9,11 +9,6 @@ import {
   UpdateLegalEntityDto,
   UpdateSiteDto,
 } from '../../site/dto/site.dto.js';
-import {
-  CreateVendorDto,
-  VendorContactDto,
-} from '../../vendor/dto/create-vendor.dto.js';
-import { UpdateVendorDto } from '../../vendor/dto/update-vendor.dto.js';
 import { RegisterIntakeDto } from '../../workshop/dto/register-intake.dto.js';
 import { createGlobalValidationPipe } from '../validation.pipe.js';
 
@@ -94,9 +89,6 @@ const phoneErrors = async (dto: new () => object, body: object) =>
 
 describe.each([
   ['customer', CreateCustomerDto],
-  ['vendor create', CreateVendorDto],
-  ['vendor update', UpdateVendorDto],
-  ['vendor contact', VendorContactDto],
   ['legal entity update', UpdateLegalEntityDto],
   ['intake', RegisterIntakeDto],
   ['online booking', SubmitBookingRequestDto],

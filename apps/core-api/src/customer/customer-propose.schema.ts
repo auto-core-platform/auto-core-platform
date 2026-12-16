@@ -1,3 +1,7 @@
+import {
+  PHONE_NUMBER_MAX_LENGTH,
+  PHONE_NUMBER_PATTERN,
+} from '../common/decorators/phone-number.decorator.js';
 import { z } from 'zod';
 
 /**
@@ -57,6 +61,14 @@ export const optionalMcpCommandIdSchema = {
     ),
 };
 
+/** Same phone rule as the REST inputs (`PhoneNumber`). */
+const customerProposePhoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(PHONE_NUMBER_MAX_LENGTH)
+  .regex(PHONE_NUMBER_PATTERN, 'Invalid phone number');
+
 /** The customer fields a proposal may write. Every field is optional. */
 export const customerProposeFieldsSchema = z
   .object({
@@ -65,7 +77,7 @@ export const customerProposeFieldsSchema = z
     last_name: z.string().trim().min(1).max(120).optional(),
     company_name: z.string().trim().min(1).max(200).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    phone: z.string().trim().min(1).max(40).optional(),
+    phone: customerProposePhoneSchema.optional(),
     vat_id: z.string().trim().min(1).max(32).optional(),
     address: customerProposeAddressSchema.optional(),
     preferred_language: customerProposeLanguageSchema.optional(),
@@ -87,7 +99,7 @@ export const proposeCustomerCreateInputSchema = z
     last_name: z.string().trim().min(1).max(120),
     company_name: z.string().trim().min(1).max(200).optional(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    phone: z.string().trim().min(1).max(40).optional(),
+    phone: customerProposePhoneSchema.optional(),
     vat_id: z.string().trim().min(1).max(32).optional(),
     address: customerProposeAddressSchema.optional(),
     preferred_language: customerProposeLanguageSchema.optional(),

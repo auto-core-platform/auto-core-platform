@@ -46526,7 +46526,8 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 40
           },
           "confirmOwnerChange": {
             "type": "boolean"
@@ -73761,7 +73762,7 @@
           },
           "phone": {
             "type": "string",
-            "maxLength": 60
+            "maxLength": 40
           }
         },
         "required": [
