@@ -55,7 +55,7 @@ for (const viewport of [
       await expect(page.getByText('LIVE-1').first()).toBeVisible();
       await expect(page.getByText('GONE-1')).toHaveCount(0);
       const table = page.locator('table').filter({ hasText: 'LIVE-1' }).first();
-      await expect(page.getByRole('button', { name: /1 Teil ·/ })).toBeVisible();
+      await expect(table.getByRole('row', { name: /LIVE-1/ })).toHaveCount(1);
       await showRowClear(page, table.getByRole('row', { name: /LIVE-1/ }));
       await testInfo.attach(`cancelled-line-hidden-de-${viewport.name}`, {
         body: await page.screenshot(),
