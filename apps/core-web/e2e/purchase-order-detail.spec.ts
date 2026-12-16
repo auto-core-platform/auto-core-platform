@@ -863,17 +863,44 @@ for (const viewport of [
   test(`AUT-2583: WHEN the vendor has no brands THEN the hint with link stands once above the greyed parts (${viewport.name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const other = oilFilter({ id: "cat-other", sku: "OF-1007-OTH", brand: "Other", brand_vendors: [] });
-    const { vendor, errors } = await setupQuickAdd(page, oilFilter({}), other, []);
+    const { vendor, errors } = await setupQuickAdd(page, oilFilter({ brand: null }), other, []);
     const hint = page.getByTestId("po-no-vendor-brands-hint");
     await expect(hint).toHaveCount(1);
+    await hint.scrollIntoViewIfNeeded();
+    await expect(hint).toBeVisible();
     await expect(hint).toContainText("Für Nordteile sind noch keine Marken hinterlegt.");
     await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(1);
     const link = hint.getByRole("link", { name: "Marken am Lieferanten zuordnen" });
+    await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", `/vendors/${vendor.id}?tab=brands`);
     await testInfo.attach(`purchase-order-no-vendor-brands-hint-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     expect(errors).toEqual([]);
   });
 }
+
+test("AUT-2583: WHEN the search finds nothing for a vendor without brands THEN reason and link stand in the empty state", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { vendor, errors } = await setupQuickAdd(page, oilFilter({ sku: "ZZ-9999" }), undefined, []);
+  const hint = page.getByTestId("po-no-vendor-brands-hint");
+  await expect(hint).toBeVisible();
+  await expect(hint.getByRole("link", { name: "Marken am Lieferanten zuordnen" })).toHaveAttribute("href", `/vendors/${vendor.id}?tab=brands`);
+  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.noPartsForBrands)).toBeVisible();
+  await testInfo.attach("purchase-order-no-vendor-brands-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});
+
+test("AUT-2583: WHEN the hint link is followed THEN the vendor opens on the Marken tab", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { vendor } = await setupQuickAdd(page, oilFilter({}), undefined, []);
+  const detail = { ...vendor, supportedBrands: [], contacts: [] };
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}`), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(detail) }),
+  );
+  await page.getByTestId("po-no-vendor-brands-hint").getByRole("link", { name: "Marken am Lieferanten zuordnen" }).click();
+  await expect(page).toHaveURL(new RegExp(`/vendors/${vendor.id}\\?tab=brands`));
+  await expect(page.getByRole("tab", { name: "Marken" })).toHaveAttribute("aria-selected", "true");
+  await testInfo.attach("vendor-detail-brands-tab-from-hint-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+});
 
 const oilFilter = (overrides: Record<string, unknown>) => ({
   ...createMockInventoryItem({ id: "cat-oil", sku: "OF-1007-MAH", name: "Ölfilter", price: 67 }),
