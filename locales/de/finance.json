@@ -413,6 +413,7 @@
     "detail": {
       "loadError": "Bestellung konnte nicht geladen werden",
       "notFound": "Bestellung nicht gefunden",
+      "backToList": "Zur Bestellliste",
       "purchaseOrder": "Bestellung",
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",

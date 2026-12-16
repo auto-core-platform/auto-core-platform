@@ -780,6 +780,20 @@ describe('purchase-order.helpers', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it('executeFindOnePurchaseOrder throws PURCHASE_ORDER_NOT_FOUND for an unknown order', async () => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue(null);
+      const call = executeFindOnePurchaseOrder(
+        mockPrisma,
+        'tenant-1',
+        ['site-1'],
+        'po-missing',
+      );
+      await expect(call).rejects.toThrow(NotFoundException);
+      await expect(call).rejects.toMatchObject({
+        response: { code: 'PURCHASE_ORDER_NOT_FOUND' },
+      });
+    });
+
     it('executeFindOnePurchaseOrder queries with authorized site IDs', async () => {
       mockPrisma.purchaseOrder.findFirst.mockResolvedValue({ id: 'po-1' });
       const result = await executeFindOnePurchaseOrder(

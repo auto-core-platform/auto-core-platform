@@ -16,6 +16,7 @@
   "BAY_NOT_FOUND": "Arbeitsplatz nicht gefunden.",
   "FORBIDDEN_PERMISSION": "Dafür fehlt Ihnen die Berechtigung.",
   "PURCHASE_ORDER_ITEM_NOT_FOUND": "Bestellposition nicht gefunden.",
+  "PURCHASE_ORDER_NOT_FOUND": "Bestellung nicht gefunden.",
   "CATALOG_ITEM_NOT_FOUND": "Katalogteil nicht gefunden.",
   "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": "{{sku}}: Höchstens {{pending}} Stk. offen ({{requested}} angefordert).",
   "PURCHASE_ORDER_NOT_RECEIVABLE": "Auf diese Bestellung kann kein Wareneingang mehr gebucht werden.",
