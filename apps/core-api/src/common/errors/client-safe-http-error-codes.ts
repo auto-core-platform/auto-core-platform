@@ -185,6 +185,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOCATION_VALIDATION_FAILED',
   'LOCATION_FIELD_BLANK',
   'LOCATION_FIELD_TOO_LONG',
+  // AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED).
+  'MASTER_DATA_VALIDATION_FAILED',
+  'MASTER_DATA_FIELD_BLANK',
+  'MASTER_DATA_FIELD_TOO_LONG',
+  'WORKSHOP_HOLIDAY_VALIDATION_FAILED',
+  'WORKSHOP_HOLIDAY_FIELD_BLANK',
+  'WORKSHOP_HOLIDAY_FIELD_TOO_LONG',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -237,6 +244,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2002',
   'PRISMA_P2003',
   'NUMERIC_VALUE_OUT_OF_RANGE',
+  'VALUE_OUT_OF_RANGE',
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
@@ -1164,6 +1172,8 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['field_issues'],
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
+  MASTER_DATA_VALIDATION_FAILED: ['field_issues'],
+  WORKSHOP_HOLIDAY_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
   // AUT-2461: the client names the missing customer fields and links to the customer.
   CUSTOMER_IDENTITY_INCOMPLETE: ['missingFields'],
@@ -1296,6 +1306,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  VALUE_OUT_OF_RANGE: ['min', 'max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],

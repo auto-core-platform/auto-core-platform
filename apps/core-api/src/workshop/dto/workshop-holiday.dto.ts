@@ -5,10 +5,18 @@ import {
   IsOptional,
   IsString,
   Matches,
-  MinLength,
 } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import { HH_MM } from '../workshop-hours.defaults.js';
 import { WorkshopHolidaySource } from '@prisma/client';
+
+const HOLIDAY_NAME_MAX_LENGTH = 120;
+
+const HOLIDAY_TEXT_ERROR_CODES = {
+  summary: 'WORKSHOP_HOLIDAY_VALIDATION_FAILED',
+  blank: 'WORKSHOP_HOLIDAY_FIELD_BLANK',
+  tooLong: 'WORKSHOP_HOLIDAY_FIELD_TOO_LONG',
+};
 
 export class WorkshopHolidayDto {
   @ApiProperty({ format: 'uuid' })
@@ -40,9 +48,8 @@ export class WorkshopHolidayDto {
 }
 
 export class CreateWorkshopHolidayDto {
-  @ApiProperty()
-  @IsString()
-  @MinLength(1)
+  @ApiProperty({ maxLength: HOLIDAY_NAME_MAX_LENGTH })
+  @TrimmedNonEmptyString(HOLIDAY_NAME_MAX_LENGTH, HOLIDAY_TEXT_ERROR_CODES)
   name!: string;
 
   @ApiProperty({ example: '2026-12-24' })
@@ -73,10 +80,9 @@ export class CreateWorkshopHolidayDto {
 }
 
 export class UpdateWorkshopHolidayDto {
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: HOLIDAY_NAME_MAX_LENGTH })
   @IsOptional()
-  @IsString()
-  @MinLength(1)
+  @TrimmedNonEmptyString(HOLIDAY_NAME_MAX_LENGTH, HOLIDAY_TEXT_ERROR_CODES)
   name?: string;
 
   @ApiPropertyOptional({ example: '2026-12-24' })

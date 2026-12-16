@@ -20069,7 +20069,7 @@ export interface components {
              */
             defaultLaborCategoryId?: string | null;
             /**
-             * @description Minutes per AW (Arbeitswert). Must be a positive integer.
+             * @description Minutes per AW (Arbeitswert), 1 to 120.
              * @example 6
              */
             awMinutes?: number;
