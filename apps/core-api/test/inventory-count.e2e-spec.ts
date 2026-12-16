@@ -45,7 +45,7 @@ type CountBody = {
     addedOnScanner: boolean;
     addedOnWeb: boolean;
     recountRequested: boolean;
-    entries: { quantity: string }[];
+    entries: { quantity: string; assumedZero: boolean }[];
   }[];
 };
 
