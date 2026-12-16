@@ -65,7 +65,7 @@ export function DefaultRevenueGroupsSettings() {
               <Select
                 value={current === null ? NONE : String(current)}
                 onValueChange={(next) => void save(field, next === NONE ? null : Number(next))}
-                disabled={!settings || groups.isLoading || update.isPending}
+                disabled={!settings || groups.isLoading || groups.isError || update.isPending}
               >
                 <SelectTrigger id={id} className="min-h-11">
                   <SelectValue />
