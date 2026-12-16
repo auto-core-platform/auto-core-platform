@@ -59158,7 +59158,16 @@
             "type": "string"
           },
           "standardAw": {
-            "type": "number"
+            "type": "number",
+            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time"
+          },
+          "timeSource": {
+            "type": "string",
+            "enum": [
+              "FITMENT",
+              "OPERATION"
+            ],
+            "description": "Where standardAw comes from (vehicle fitment or operation)"
           },
           "standardHours": {
             "type": "number",
@@ -59177,6 +59186,7 @@
           "code",
           "description",
           "standardAw",
+          "timeSource",
           "standardHours",
           "hourlyRate",
           "categoryName"

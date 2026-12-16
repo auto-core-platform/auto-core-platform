@@ -26,6 +26,9 @@ describe('CatalogService Search (Mocked)', () => {
     partFitment: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    laborFitment: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     catalogProviderSettings: {
       findFirst: jest.fn().mockResolvedValue({ aw_minutes: 6 }),
     },
@@ -159,6 +162,65 @@ describe('CatalogService Search (Mocked)', () => {
     const where = mockPrisma.laborOperation.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('test-tenant-id');
     expect(JSON.stringify(where)).not.toContain('fitments');
+  });
+
+  it('shows the vehicle fitment time first (Audi A4 B9) and keeps the standard time for the Golf', async () => {
+    const op = {
+      id: 'op-1',
+      code: 'BRK-001',
+      description: 'Front Brake Pad Replacement',
+      standard_aw: 1,
+      hourly_rate: 100,
+      category: { name: 'Brakes' },
+    };
+    mockPrisma.laborOperation.findMany.mockResolvedValue([
+      { ...op, id: 'op-0', code: 'AAA-000' },
+      op,
+    ]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+    const fitment = {
+      id: 'f-1',
+      labor_operation_id: 'op-1',
+      make: 'Audi',
+      model: 'A4 B9',
+      year_from: null,
+      year_to: null,
+      engine_code: null,
+      standard_aw: 2.5,
+    };
+    mockPrisma.laborFitment.findMany.mockResolvedValue([fitment]);
+
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: { make: 'Audi', model: 'A4 B9', year: 2019, engine_code: null },
+    });
+    const audi = await service.search('BRK', 'mock-order-id');
+    expect(audi.labor.map((l) => [l.code, l.standardAw, l.timeSource])).toEqual(
+      [
+        ['BRK-001', 2.5, 'FITMENT'],
+        ['AAA-000', 1, 'OPERATION'],
+      ],
+    );
+    expect(audi.labor[0].standardHours).toBe(0.25);
+    expect(mockPrisma.laborFitment.findMany.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenant_id: 'test-tenant-id' }),
+    );
+
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    const golf = await service.search('BRK', 'mock-order-id');
+    expect(golf.labor.map((l) => [l.code, l.standardAw, l.timeSource])).toEqual(
+      [
+        ['AAA-000', 1, 'OPERATION'],
+        ['BRK-001', 1, 'OPERATION'],
+      ],
+    );
   });
 
   it('matches part fitment makes with the same alias normalization as time resolution', async () => {
