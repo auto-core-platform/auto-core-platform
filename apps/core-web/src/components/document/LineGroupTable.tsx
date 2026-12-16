@@ -136,8 +136,9 @@ export function LineGroupTable<Row>({
                 })}
               </TableRow>
               {expanded && renderDetail ? (
-                <TableRow className="block border-0 hover:bg-transparent @min-[42rem]/lines:table-row">
+                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[42rem]/lines:table-row">
                   <TableCell
+                    role="presentation"
                     id={detailId}
                     colSpan={columns.length}
                     className="block p-0 @min-[42rem]/lines:table-cell"

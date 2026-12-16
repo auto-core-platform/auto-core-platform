@@ -65,7 +65,7 @@ for (const { lang, copy, text, option, width } of cases) {
       [UI_LANGUAGE_STORAGE_KEY, lang],
     )
     await new AutoCorePage(page, baseOrder.order_number).navigate(`/workshop/orders/${baseOrder.id}`)
-    await page.getByText('Ölwechsel und Inspektion').first().click()
+    await page.locator('[data-workshop-task-row]').filter({ hasText: 'Ölwechsel und Inspektion' }).locator('button[aria-expanded]').first().click()
 
     await page.getByPlaceholder(copy.taskLineEditor.searchPlaceholder).fill(text)
     await expect(page.getByText(copy.taskLineEditor.noResults)).toBeVisible()
@@ -86,7 +86,7 @@ for (const { lang, copy, text, option, width } of cases) {
     expect(replaceBody?.items[0]).toMatchObject({ type: 'LABOR', description: text, qty: 1 })
     expect(replaceBody?.items[0].catalogItemId).toBeFalsy()
     expect(replaceBody?.items[0].laborOperationId).toBeFalsy()
-    const row = page.getByRole('row').filter({ hasText: text })
+    const row = page.locator('[data-testid^="task-details-"]').getByRole('row').filter({ hasText: text })
     await expect(row.getByText(copy.taskLineEditor.freeText)).toBeVisible()
     await row.scrollIntoViewIfNeeded()
     await testInfo.attach(`aut-2466-free-text-added-${lang}-${width}`, {

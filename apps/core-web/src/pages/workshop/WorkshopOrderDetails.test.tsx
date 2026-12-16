@@ -1231,12 +1231,12 @@ describe("WorkshopOrderDetails Characterization", () => {
         taskListCopy.columns.net,
       ]);
       const row = within(table).getByRole("button", { name: "Oil Change" }).closest("tbody")!;
-      expect(row).toHaveAttribute("data-workshop-task-id", "task1");
-      expect(within(row).getByTestId("task-net-task1")).toHaveTextContent(formattedCurrencyPattern(55));
+      expect(row).toHaveAttribute("data-workshop-task-id", "task-1");
+      expect(within(row).getByTestId("task-net-task-1")).toHaveTextContent(formattedCurrencyPattern(55));
       expect(within(row).getByRole("button", { name: "Oil Change" })).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(within(row).getByRole("button", { name: "Oil Change" }));
       expect(within(row).getByRole("button", { name: "Oil Change" })).toHaveAttribute("aria-expanded", "true");
-      expect(within(row).getByTestId("task-details-task1")).toBeInTheDocument();
+      expect(within(row).getByTestId("task-details-task-1")).toBeInTheDocument();
     });
 
     it("places the context column (Auftragsinfo, Kundeninfo, Interne Notizen) next to the main column's task table", () => {
