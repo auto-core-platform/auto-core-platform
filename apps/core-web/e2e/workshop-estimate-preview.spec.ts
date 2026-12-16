@@ -349,25 +349,34 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
       await expect(version).not.toContainText('Entwurf ·')
       await expect(page.getByText('Entwurf', { exact: true })).toHaveCount(1)
       await expect(version.getByText('Entwurf', { exact: true })).toHaveCount(1)
+      await version.scrollIntoViewIfNeeded()
+      await expect(version).toBeInViewport()
       await testInfo.attach(`aut-2625-estimate-draft-badge-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
-  test('AUT-2625 DE 1280px: a sent estimate shows its status once and never Noch nicht gesendet', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const corePage = new AutoCorePage(page, 'Order')
-    await mockDraftOrder(page)
-    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
-      const estimate = draftEstimate()
-      estimate.versions[0] = { ...estimate.versions[0], status: 'SENT', sent_at: '2026-10-10T09:00:00.000Z' }
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+  for (const { status, versionBadge, headerBadge } of [
+    { status: 'SENT', versionBadge: 'Gesendet', headerBadge: 'Kunde ausstehend' },
+    { status: 'APPROVED', versionBadge: 'Freigegeben', headerBadge: 'Freigegeben' },
+  ] as const) {
+    test(`AUT-2625 DE 1280px: a ${status} estimate shows its status once and never Noch nicht gesendet`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const corePage = new AutoCorePage(page, 'Order')
+      await mockDraftOrder(page)
+      await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+        const estimate = draftEstimate()
+        estimate.versions[0] = { ...estimate.versions[0], status, sent_at: '2026-10-10T09:00:00.000Z' }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+      })
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+      const version = page.getByTestId('estimate-version-1')
+      await expect(version.getByText(versionBadge, { exact: true })).toHaveCount(1)
+      await expect(page.getByTestId('estimate-derived-badge')).toContainText(headerBadge)
+      await expect(page.getByText('Noch nicht gesendet')).toHaveCount(0)
+      await expect(page.getByText('Entwurf', { exact: true })).toHaveCount(0)
+      await version.scrollIntoViewIfNeeded()
+      await expect(version).toBeInViewport()
+      await testInfo.attach(`aut-2625-estimate-${status.toLowerCase()}-no-draft-subline-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
-    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-    const version = page.getByTestId('estimate-version-1')
-    await expect(version.getByText('Gesendet', { exact: true })).toHaveCount(1)
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Kunde ausstehend')
-    await expect(page.getByText('Noch nicht gesendet')).toHaveCount(0)
-    await expect(page.getByText('Entwurf', { exact: true })).toHaveCount(0)
-    await testInfo.attach('aut-2625-estimate-sent-no-draft-subline-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
+  }
 })
