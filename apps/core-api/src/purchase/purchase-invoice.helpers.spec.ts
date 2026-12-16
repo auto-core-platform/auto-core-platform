@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  NotFoundException,
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import {
@@ -323,20 +327,41 @@ describe('purchase-invoice.helpers', () => {
       }).toThrow(NotFoundException);
     });
 
-    it('should throw BadRequestException if PO item vendor does not match invoice vendor', () => {
+    it('should throw 404 without the IDs if PO item vendor does not match invoice vendor', () => {
+      expect.assertions(2);
       const requested = new Map<string, number>([['poi-2', 1]]);
 
       expect(() => {
         validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1'); // belongs to vendor-2
-      }).toThrow(BadRequestException);
+      }).toThrow(NotFoundException);
+      try {
+        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
+      } catch (e) {
+        expect(JSON.stringify((e as NotFoundException).getResponse())).not.toMatch(
+          /poi-2|vendor-1|vendor-2/,
+        );
+      }
     });
 
-    it('should throw BadRequestException if requested quantity exceeds pending quantity', () => {
+    it('should throw 422 PURCHASE_INVOICE_QTY_EXCEEDS_PENDING with params if requested quantity exceeds pending quantity', () => {
+      expect.assertions(3);
       const requested = new Map<string, number>([['poi-1', 7]]); // only 6 pending
 
       expect(() => {
         validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      }).toThrow(BadRequestException);
+      }).toThrow(UnprocessableEntityException);
+      try {
+        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
+      } catch (e) {
+        expect(
+          (e as UnprocessableEntityException).getResponse(),
+        ).toMatchObject({
+          code: 'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
+          requested: '7',
+          pending: '6',
+        });
+        expect(JSON.stringify((e as UnprocessableEntityException).getResponse())).not.toContain('poi-1');
+      }
     });
 
     it('should compare decimal pending quantities without Number() precision loss', () => {
@@ -360,7 +385,7 @@ describe('purchase-invoice.helpers', () => {
 
       expect(() => {
         validatePoItemsAvailability(decimalPoItems, exceedsPending, 'vendor-1');
-      }).toThrow(BadRequestException);
+      }).toThrow(UnprocessableEntityException);
     });
   });
 

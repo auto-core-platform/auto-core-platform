@@ -789,6 +789,32 @@ describe('StockTransferService', () => {
       }
     });
 
+    it('AUT-2553: rejects a fractional quantity of a piece item', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId, unit: 'pcs' }]);
+
+      await expect(
+        service.create({
+          ...createDto,
+          lines: [{ catalogItemId: itemId, requestedQty: 0.5 }],
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(tx.stockTransfer.create).not.toHaveBeenCalled();
+    });
+
+    it('AUT-2553: accepts a fractional quantity of a litre item', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId, unit: 'l' }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      const result = await service.create({
+        ...createDto,
+        lines: [{ catalogItemId: itemId, requestedQty: 2.5 }],
+      });
+
+      expect(result.status).toBe(StockTransferStatus.REQUESTED);
+    });
+
     it('creates a REQUESTED transfer and assigns a tenant-wide number (ruling 52)', async () => {
       tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
       tx.stockTransfer.create.mockResolvedValue(buildTransfer());
@@ -1030,6 +1056,44 @@ describe('StockTransferService', () => {
         }),
       );
     });
+
+    it.each([
+      ['pcs', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['set', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 2.5, null],
+    ])(
+      'AUT-2553: approving %s quantity %s (%s)',
+      async (unit, approvedQty, code) => {
+        const requested = buildTransfer({
+          status: StockTransferStatus.REQUESTED,
+          lines: [buildLine({ catalog_item: { sku: 'SKU', name: 'N', unit } })],
+        });
+        tx.stockTransfer.findFirst
+          .mockResolvedValueOnce(requested)
+          .mockResolvedValueOnce(
+            buildTransfer({ status: StockTransferStatus.APPROVED, version: 2 }),
+          );
+        const result = service.approve(transferId, {
+          expectedVersion: 1,
+          lines: [{ id: 'line-1', approvedQty }],
+        });
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({ response: { code } });
+          expect(tx.stockTransferLine.updateMany).not.toHaveBeenCalled();
+          expect(tx.stockTransfer.updateMany).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toMatchObject({
+            status: StockTransferStatus.APPROVED,
+          });
+          expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              data: expect.objectContaining({ approved_qty: decimal('2.5') }),
+            }),
+          );
+        }
+      },
+    );
 
     it('rejects a stale expectedVersion with 409', async () => {
       tx.stockTransfer.findFirst.mockResolvedValue(
@@ -1375,6 +1439,43 @@ describe('StockTransferService', () => {
       ]);
       tx.inventoryStock.findMany.mockResolvedValue([]);
     });
+
+    it.each([
+      ['pcs', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['set', 0.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 2.5, null],
+    ])(
+      'AUT-2553: receiving %s quantity %s (%s)',
+      async (unit, receiveQty, code) => {
+        const shipped = shippedTransfer();
+        shipped.lines[0] = {
+          ...shipped.lines[0],
+          catalog_item: { sku: 'SKU', name: 'N', unit },
+        } as (typeof shipped.lines)[number];
+        tx.stockTransfer.findFirst.mockReset();
+        tx.stockTransfer.findFirst
+          .mockResolvedValueOnce(shipped)
+          .mockResolvedValue(
+            buildTransfer({
+              status: StockTransferStatus.COMPLETED,
+              version: 2,
+            }),
+          );
+        const result = service.receive(transferId, {
+          ...receiveDto,
+          lines: [{ id: 'line-1', receiveQty, destLocationId: destBinId }],
+        });
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({ response: { code } });
+          expect(tx.stockTransferLine.updateMany).not.toHaveBeenCalled();
+          expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toBeDefined();
+          expect(ledgerService.recordTransactions).toHaveBeenCalled();
+        }
+      },
+    );
 
     it('receives into the dest bin via the from-site in-transit location (ruling 34/51)', async () => {
       const result = await service.receive(transferId, receiveDto);
@@ -2051,7 +2152,10 @@ describe('StockTransferService', () => {
       );
 
       await expect(
-        service.reject(transferId, { expectedVersion: 1, reason: 'Kein Bedarf' }),
+        service.reject(transferId, {
+          expectedVersion: 1,
+          reason: 'Kein Bedarf',
+        }),
       ).rejects.toThrow();
 
       expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();

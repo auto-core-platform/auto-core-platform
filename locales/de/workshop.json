@@ -1470,6 +1470,7 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
+      "onlineHold": "Online-Reservierung",
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
@@ -3199,7 +3200,10 @@
   },
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
-    "recipient": "Empfänger"
+    "recipient": "Empfänger",
+    "customerIncomplete": "Kundendaten unvollständig: {{fields}}",
+    "addAddress": "Adresse ergänzen",
+    "openCustomer": "Kunde öffnen"
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",

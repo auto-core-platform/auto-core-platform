@@ -445,7 +445,8 @@
       "account": "Account: {{number}}",
       "lineItems": "Line items",
       "searchPartsPlaceholder": "Search part number or name…",
-      "noVendorBrands": "No vendor brands configured.",
+      "noVendorBrands": "No brands set for {{vendor}} yet.",
+      "noVendorBrandsLink": "Assign brands to the vendor",
       "noPartsForBrands": "No parts found.",
       "otherBrandsGroup": "Not at {{vendor}}",
       "otherBrandHint": "Orderable from {{vendors}}",
@@ -710,6 +711,10 @@
         "dateRequired": "Choose a date.",
         "amountInvalid": "Enter an amount above 0.",
         "exceedsOpen": "At most {{open}} possible.",
+        "dateBeforeInvoice": "Date must not precede the invoice date.",
+        "amountForSkonto": "Skonto needs an amount above 0.",
+        "skontoNotAllowed": "Skonto above rate or after deadline not allowed.",
+        "noteRequired": "A deviating Skonto needs a note.",
         "reasonRequired": "Enter a reason."
       }
     },

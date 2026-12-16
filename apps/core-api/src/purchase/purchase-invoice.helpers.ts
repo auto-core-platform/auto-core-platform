@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma, PurchaseTaxCode } from '@prisma/client';
 
 import Decimal = Prisma.Decimal;
@@ -7,6 +11,7 @@ export type PoItemWithOrderVendor = {
   id: string;
   quantity_received: Prisma.Decimal | number;
   quantity_invoiced: Prisma.Decimal | number;
+  catalog_item?: { sku: string } | null;
   purchase_order: {
     vendor_id: string;
   };
@@ -252,6 +257,13 @@ export function calculateLineAmounts(
   return { linesData, totalAmount };
 }
 
+function poItemNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'PURCHASE_ORDER_ITEM_NOT_FOUND',
+    message: 'Purchase order item not found.',
+  });
+}
+
 export function validatePoItemsAvailability(
   poItemsById: Map<string, PoItemWithOrderVendor>,
   poItemTotals: Map<string, number>,
@@ -260,22 +272,24 @@ export function validatePoItemsAvailability(
   for (const [poItemId, requestedQuantity] of poItemTotals) {
     const poItem = poItemsById.get(poItemId);
     if (!poItem) {
-      throw new NotFoundException(`PO Item ${poItemId} not found`);
+      throw poItemNotFound();
     }
 
     if (poItem.purchase_order.vendor_id !== vendorId) {
-      throw new BadRequestException(
-        `PO Item ${poItemId} does not belong to vendor ${vendorId}`,
-      );
+      throw poItemNotFound();
     }
 
     const pending = new Decimal(poItem.quantity_received).sub(
       poItem.quantity_invoiced,
     );
     if (new Decimal(requestedQuantity).gt(pending)) {
-      throw new BadRequestException(
-        `Cannot invoice ${requestedQuantity} for PO Item ${poItemId}. Only ${pending.toString()} pending.`,
-      );
+      throw new UnprocessableEntityException({
+        code: 'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
+        message: 'Invoiced quantity exceeds the pending receipt.',
+        sku: poItem.catalog_item?.sku ?? '',
+        requested: String(requestedQuantity),
+        pending: pending.toString(),
+      });
     }
   }
 }

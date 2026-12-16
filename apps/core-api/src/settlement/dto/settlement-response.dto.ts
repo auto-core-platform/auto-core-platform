@@ -76,7 +76,7 @@ class BankPaymentHistoryItemDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty({ enum: ['BANK_TRANSFER'] })
+  @ApiProperty({ enum: ['BANK_TRANSFER', 'CASH', 'CARD'] })
   method!: string;
 
   @ApiProperty({ enum: ['SETTLED', 'REVERSED'] })
@@ -137,7 +137,7 @@ export class SettlementResponseDto {
   @ApiPropertyOptional({
     type: [BankPaymentHistoryItemDto],
     description:
-      'Bank allocation history. Sum SETTLED entries for the active bank payment total.',
+      'Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.',
   })
   bankPayments?: BankPaymentHistoryItemDto[];
 }

@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -183,7 +184,7 @@ describe('SalesService', () => {
       expect.objectContaining({
         include: expect.objectContaining({
           items: {
-            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: INVOICE_ITEM_LINE_ORDER,
             include: { catalog_item: { select: { sku: true } } },
           },
         }),

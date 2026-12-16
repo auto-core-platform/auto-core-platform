@@ -1470,6 +1470,7 @@
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
       "overdueSince": "Overdue since {{date}}",
+      "onlineHold": "Online hold",
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
@@ -3199,7 +3200,10 @@
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
-    "recipient": "Recipient"
+    "recipient": "Recipient",
+    "customerIncomplete": "Customer data incomplete: {{fields}}",
+    "addAddress": "Add address",
+    "openCustomer": "Open customer"
   },
   "dashboard": {
     "addWidget": "Add widget",

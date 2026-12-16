@@ -111,6 +111,8 @@ export type InvoiceSnapshotV2Seller = {
 
 export type InvoiceSnapshotV2Item = {
   id: string;
+  /** Zero-based display order; absent on snapshots committed before AUT-2540. */
+  position?: number;
   description: string;
   quantity: string;
   unit_price: string;
@@ -676,31 +678,34 @@ export function buildInvoiceSnapshotV2(
     invoice.global_discount_value,
   );
 
-  const snapshotItems: InvoiceSnapshotV2Item[] = lineAllocations.map((line) => {
-    const net = netByLine.get(line.id) ?? new Prisma.Decimal(0);
+  const snapshotItems: InvoiceSnapshotV2Item[] = lineAllocations.map(
+    (line, index) => {
+      const net = netByLine.get(line.id) ?? new Prisma.Decimal(0);
 
-    const tax = isMarginScheme
-      ? new Prisma.Decimal(0)
-      : halfUpTax(net, line.taxRate);
-    const gross = net.add(tax);
-    return {
-      id: line.id,
-      description: line.description,
-      quantity: quantityString(line.quantity),
-      unit_price: moneyString(line.unitPrice),
-      tax_rate: moneyString(line.taxRate),
-      line_discount_type: line.lineDiscountType,
-      line_discount_value:
-        line.lineDiscountValue === null
-          ? null
-          : moneyString(line.lineDiscountValue),
-      net: moneyString(net),
-      tax: moneyString(tax),
-      gross: moneyString(gross),
-      revenue_group_name: line.revenueGroupName,
-      accounting_allocation: line.accountingAllocation,
-    };
-  });
+      const tax = isMarginScheme
+        ? new Prisma.Decimal(0)
+        : halfUpTax(net, line.taxRate);
+      const gross = net.add(tax);
+      return {
+        id: line.id,
+        position: index,
+        description: line.description,
+        quantity: quantityString(line.quantity),
+        unit_price: moneyString(line.unitPrice),
+        tax_rate: moneyString(line.taxRate),
+        line_discount_type: line.lineDiscountType,
+        line_discount_value:
+          line.lineDiscountValue === null
+            ? null
+            : moneyString(line.lineDiscountValue),
+        net: moneyString(net),
+        tax: moneyString(tax),
+        gross: moneyString(gross),
+        revenue_group_name: line.revenueGroupName,
+        accounting_allocation: line.accountingAllocation,
+      };
+    },
+  );
 
   const supplyFrom = invoice.supply_date_from ?? invoice.date;
   const supplyTo = invoice.supply_date_to ?? supplyFrom;

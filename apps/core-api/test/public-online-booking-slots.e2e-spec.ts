@@ -158,6 +158,45 @@ describe('Public online booking slots (AUT-1150 e2e)', () => {
     await getSlots(a.slug, a.typeId).expect(200);
   });
 
+  it('AUT-2516: WHEN the window holds past, too-early and too-late times THEN only slots inside [now+minLead, now+maxDays] are listed', async () => {
+    const lead = 24 * 3_600_000;
+    const horizon = 42 * DAY_MS;
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const startsOf = async (window: { from: string; to: string }) => {
+      const res = await getSlots(a.slug, a.typeId, window).expect(200);
+      return (res.body.slots as { startAt: string }[]).map((slot) =>
+        Date.parse(slot.startAt),
+      );
+    };
+
+    // Past days: nothing.
+    expect(await startsOf({ from: at(-7 * DAY_MS), to: at(-DAY_MS) })).toEqual(
+      [],
+    );
+    // Window starting in the past: nothing before now + minLead.
+    const early = await startsOf({ from: at(-DAY_MS), to: at(6 * DAY_MS) });
+    expect(early.length).toBeGreaterThan(0);
+    expect(Math.min(...early)).toBeGreaterThanOrEqual(
+      Date.now() - 5_000 + lead,
+    );
+    // Beyond the horizon: nothing.
+    expect(
+      await startsOf({
+        from: at(horizon + 2 * DAY_MS),
+        to: at(horizon + 8 * DAY_MS),
+      }),
+    ).toEqual([]);
+    // Straddling the horizon: nothing after now + maxDays.
+    const late = await startsOf({
+      from: at(horizon - 2 * DAY_MS),
+      to: at(horizon + 4 * DAY_MS),
+    });
+    expect(late.length).toBeGreaterThan(0);
+    for (const start of late) {
+      expect(start).toBeLessThanOrEqual(Date.now() + horizon);
+    }
+  });
+
   it('rejects a window wider than 8 days and a malformed query with 400', async () => {
     await getSlots(a.slug, a.typeId, {
       from,

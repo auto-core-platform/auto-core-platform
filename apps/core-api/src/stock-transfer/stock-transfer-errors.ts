@@ -1,4 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import type { Prisma } from '@prisma/client';
 
 /** AUT-1674: every 422 of approve/ship/receive/return carries a public code; params never hold ids except `lineId`. */
@@ -40,6 +41,14 @@ export function lineSku(line: {
   catalog_item?: { sku: string | null } | null;
 }): string {
   return line.catalog_item?.sku ?? '';
+}
+
+/** Rejects a fractional quantity for a line whose part is counted in whole units. */
+export function assertLineQuantityWhole(
+  line: { catalog_item?: { unit?: string | null } | null },
+  quantity: number | Prisma.Decimal,
+): void {
+  assertStockQuantityValid({ unit: line.catalog_item?.unit, quantity });
 }
 
 export async function loadLocationCodes(

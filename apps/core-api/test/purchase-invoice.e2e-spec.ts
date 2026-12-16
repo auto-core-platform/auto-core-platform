@@ -202,7 +202,10 @@ describe('PurchaseInvoice (e2e)', () => {
       .post('/purchase-invoices')
       .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
-      .expect(400);
+      .expect(422)
+      .expect((res) => {
+        expect(res.body.code).toBe('PURCHASE_INVOICE_QTY_EXCEEDS_PENDING');
+      });
   });
 
   it('/purchase-invoices (POST) - Rejects a huge quantity with 400 instead of 500 (AUT-1543)', async () => {
@@ -418,7 +421,7 @@ describe('PurchaseInvoice (e2e)', () => {
       .send(createDto)
       .expect(201);
 
-    await request(app.getHttpServer())
+    const posted = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/post`)
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
@@ -426,6 +429,7 @@ describe('PurchaseInvoice (e2e)', () => {
     const response = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/pay`)
       .set('Authorization', `Bearer ${authToken}`)
+      .send({ amount: Number(posted.body.total_amount) })
       .expect(200);
 
     expect(response.body.status).toBe('PAID');

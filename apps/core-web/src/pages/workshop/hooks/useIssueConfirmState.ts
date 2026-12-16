@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { MissingCustomerField } from '@/lib/customer-identity-error'
 import type { Invoice } from '@/api/types'
 import type { IssueInvoiceTotals } from '../components/IssueInvoiceConfirmDialog'
 
@@ -6,7 +7,8 @@ import type { IssueInvoiceTotals } from '../components/IssueInvoiceConfirmDialog
 export function useIssueConfirmState() {
   const [isOpen, setIsOpen] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
-  return { isOpen, setIsOpen, isConfirming, setIsConfirming }
+  const [missingFields, setMissingFields] = useState<MissingCustomerField[]>([])
+  return { isOpen, setIsOpen, isConfirming, setIsConfirming, missingFields, setMissingFields }
 }
 
 /**
@@ -37,6 +39,7 @@ export function buildIssueDialogProps(params: {
   issuePending: boolean
   invoice: Invoice | null | undefined
   totals: IssueInvoiceTotals
+  missingFields: MissingCustomerField[]
   onCancel: () => void
   onConfirm: () => Promise<void>
 }) {
@@ -45,6 +48,7 @@ export function buildIssueDialogProps(params: {
     invoice: params.invoice,
     totals: params.totals,
     isIssuing: params.isConfirming || params.issuePending,
+    missingFields: params.missingFields,
     onCancel: params.onCancel,
     onConfirm: () => void params.onConfirm(),
   }

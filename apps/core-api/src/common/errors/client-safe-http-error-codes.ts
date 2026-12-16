@@ -14,6 +14,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED',
   'RESCHEDULE_NOTICE_EMAIL_BLOCKED',
   'RESCHEDULE_NOTICE_NOT_PENDING',
+  'DEMO_ACTION_FORBIDDEN',
+  'CUSTOMER_NOT_FOUND',
+  'BAY_NOT_FOUND',
+  'FORBIDDEN_PERMISSION',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
@@ -158,6 +162,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
+  'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
+  'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
   'VENDOR_HAS_LINKED_RECORDS',
   'VENDOR_VAT_ID_INVALID',
   'VENDOR_COUNTRY_INVALID',
@@ -275,6 +281,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+  'PURCHASE_ORDER_ITEM_NOT_FOUND',
+  'CATALOG_ITEM_NOT_FOUND',
+  'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
+  'PURCHASE_ORDER_NOT_RECEIVABLE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
@@ -1065,6 +1075,20 @@ function sanitizeClientSafeFieldIssues(
   return issues.length > 0 ? issues : undefined;
 }
 
+const STABLE_FIELD_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+/** Stable snake_case field keys only (e.g. `address_street`); anything else is dropped. */
+function sanitizeClientSafeFieldKeys(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const keys = value.filter(
+    (key): key is string =>
+      typeof key === 'string' && STABLE_FIELD_KEY.test(key),
+  );
+  return keys.length > 0 ? keys : undefined;
+}
+
 const CANDIDATE_STRING_KEYS = [
   'id',
   'firstName',
@@ -1133,6 +1157,9 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   SALES_ORDER_ITEM_PRICE_NEGATIVE: ['field_issues'],
   LOCATION_VALIDATION_FAILED: ['field_issues'],
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE: ['field_issues'],
+  // AUT-2461: the client names the missing customer fields and links to the customer.
+  CUSTOMER_IDENTITY_INCOMPLETE: ['missingFields'],
+  ESTIMATE_CUSTOMER_INCOMPLETE: ['missingFields'],
 };
 
 /**
@@ -1341,6 +1368,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
+  PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: ['sku', 'requested', 'pending'],
+  PURCHASE_ORDER_NOT_RECEIVABLE: ['status'],
   // AUT-1674: lineId marks the affected position in the transfer detail.
   STOCK_TRANSFER_INSUFFICIENT_STOCK: [
     'lineId',
@@ -1443,6 +1472,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   ((value: unknown) => unknown) | undefined
 > = {
   field_issues: sanitizeClientSafeFieldIssues,
+  missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
 };

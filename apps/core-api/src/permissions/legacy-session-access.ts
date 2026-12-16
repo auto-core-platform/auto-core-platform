@@ -1,6 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
+import { forbiddenPermission } from './forbidden-permission.js';
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
+
+export const DEMO_ACTION_FORBIDDEN_CODE = 'DEMO_ACTION_FORBIDDEN';
 
 /** Applies the legacy session restrictions while backend routes move to PermissionGuard. */
 export function assertLegacySessionAccess(
@@ -15,12 +18,13 @@ export function assertLegacySessionAccess(
       request.originalUrl?.split('?')[0] ??
       '';
     if (!isDemoMutationAllowed(request.method, path)) {
-      throw new ForbiddenException('Demo accounts cannot perform this action.');
+      throw new ForbiddenException({
+        code: DEMO_ACTION_FORBIDDEN_CODE,
+        message: 'Action not available.',
+      });
     }
   }
   if (role === 'TECH' && !hasMechanicRouteAuthorization()) {
-    throw new ForbiddenException(
-      'Mechanic-mode sessions may only access endpoints marked @MechanicAccessible().',
-    );
+    throw forbiddenPermission();
   }
 }
