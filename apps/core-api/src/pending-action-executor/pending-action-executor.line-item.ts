@@ -12,6 +12,7 @@ import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
 } from '../workshop/workshop-line-item-type.helpers.js';
+import { assertOrderLineSumWithinCapAfterAdd } from '../workshop/workshop-line-total-cap.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import { proposeLineItemInputSchema } from '../mcp/mcp-tool-schemas.js';
 import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
@@ -182,6 +183,11 @@ export async function addLineItemWithoutSync(
     line.unit_price_cents !== undefined
       ? Number(line.unit_price_cents) / 100
       : Number(line.unit_price ?? line.unitPrice ?? 0);
+  await assertOrderLineSumWithinCapAfterAdd(prisma, {
+    tenantId,
+    orderId,
+    added: [{ quantity: Number(line.quantity ?? 1), unit_price: unitPrice }],
+  });
   const lineType = resolveWorkshopLineItemType(String(line.type));
   const isLabor = lineType === WorkshopLineItemType.LABOR;
   const created = await prisma.workshopTaskLineItem.create({

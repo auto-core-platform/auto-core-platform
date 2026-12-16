@@ -76,6 +76,55 @@ export async function assertOrderLineSumWithinCap(
   ]);
 }
 
+/** Reads the amounts of a line about to be created (Decimal, number or string columns). */
+export function toCapAmounts(line: {
+  quantity: unknown;
+  unit_price?: unknown;
+  gross_unit_price?: unknown;
+}) {
+  const num = (value: unknown) => (value == null ? null : Number(value));
+  return {
+    quantity: Number(line.quantity),
+    unit_price: num(line.unit_price),
+    gross_unit_price: num(line.gross_unit_price),
+  };
+}
+
+/** Lines added to an order (catalog, package, MCP) on top of every line it already has. */
+export async function assertOrderLineSumWithinCapAfterAdd(
+  prisma: Pick<PrismaService, 'workshopTaskLineItem'>,
+  input: {
+    tenantId: string;
+    orderId: string;
+    added: Array<{
+      quantity: Prisma.Decimal.Value;
+      unit_price?: Prisma.Decimal.Value | null;
+      gross_unit_price?: Prisma.Decimal.Value | null;
+    }>;
+  },
+): Promise<void> {
+  const existing = await prisma.workshopTaskLineItem.findMany({
+    where: {
+      tenant_id: input.tenantId,
+      workshop_task: { is: { workshop_order_id: input.orderId } },
+    },
+    select: { quantity: true, unit_price: true, gross_unit_price: true },
+  });
+  const toAmounts = (line: {
+    quantity: Prisma.Decimal.Value;
+    unit_price?: Prisma.Decimal.Value | null;
+    gross_unit_price?: Prisma.Decimal.Value | null;
+  }) => ({
+    quantity: line.quantity,
+    unitPrice: line.unit_price ?? 0,
+    grossUnitPrice: line.gross_unit_price,
+  });
+  assertLineSumWithinCap([
+    ...existing.map(toAmounts),
+    ...input.added.map(toAmounts),
+  ]);
+}
+
 /** 422 `ESTIMATE_TOTAL_TOO_LARGE` when the document net or gross total is above the cap (preview and send). */
 export function assertDocumentTotalsWithinCap(totals: {
   total_net: string;

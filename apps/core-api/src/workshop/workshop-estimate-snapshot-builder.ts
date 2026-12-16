@@ -93,6 +93,8 @@ export async function buildEstimateSnapshotInTx(
       message: 'The estimate needs at least one labor or parts line.',
     });
   }
+  // Preview and send stop here, before a total can overflow the Decimal(10,2) columns (AUT-2495).
+  assertDocumentTotalsWithinCap(buildWorkshopEstimateTotals(lines));
   if (!order.customer) {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_REQUIRED',
@@ -143,8 +145,6 @@ export async function buildEstimateSnapshotInTx(
     { lockLogo: lock },
   );
   const totals = buildWorkshopEstimateTotals(lines);
-  // Preview and send stop here, before a total can overflow the Decimal(10,2) columns (AUT-2495).
-  assertDocumentTotalsWithinCap(totals);
   const tenantDefaultLocale = await loadTenantDefaultLocale(tx, scope.tenantId);
   const documentLocale = resolveCustomerDocumentLanguage(
     order.customer,

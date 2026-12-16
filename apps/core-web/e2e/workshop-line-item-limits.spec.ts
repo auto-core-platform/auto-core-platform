@@ -27,8 +27,11 @@ for (const width of [375, 1280]) {
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
         route.fulfill(json({ mechanics: [], bays: [] })),
       );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) =>
+        route.fulfill(json([])),
+      );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-        route.fulfill(json(workshop.orderPayload(ORDER_ID, vehicle, [part]))),
+        route.fulfill(json(workshop.orderPayload(ORDER_ID, vehicle, [{ ...part, qty: 2 }]))),
       );
       await page.route(
         AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items`),

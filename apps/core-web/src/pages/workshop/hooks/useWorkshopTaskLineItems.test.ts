@@ -506,7 +506,7 @@ describe('useWorkshopTaskLineItems', () => {
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
     })
 
-    it('keeps the typed lines and reports a refused order total instead of a toast (AUT-2495)', async () => {
+    it('reports a refused order total without a toast and keeps the saved lines in the totals (AUT-2495)', async () => {
       const tooLarge = Object.assign(new Error('Total too large'), {
         status: 422,
         data: { code: 'ESTIMATE_TOTAL_TOO_LARGE' },
@@ -531,9 +531,7 @@ describe('useWorkshopTaskLineItems', () => {
 
       expect(failure).toBe('ESTIMATE_TOTAL_TOO_LARGE')
       expect(toast.error).not.toHaveBeenCalled()
-      expect(result.current.taskLineItemOverrides['task-1']).toEqual([
-        expect.objectContaining({ itemNo: 'P-2', unitPrice: 9_999_999.99 }),
-      ])
+      expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems ?? [])
     })
 
     it('rolls back overrides and shows toast on mutation failure', async () => {

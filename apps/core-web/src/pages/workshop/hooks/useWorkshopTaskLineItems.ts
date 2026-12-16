@@ -189,15 +189,16 @@ export function useWorkshopTaskLineItems({
 
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return undefined
 
-        // Order total above the cap: keep what was typed and let the editor explain it at the field.
-        if (isSumTooLargeError(status, getErrorCode(error))) {
-          return LINE_SUM_TOO_LARGE
-        }
-
+        // Totals and checkout always show the saved lines; the editor keeps the typed text and explains the refusal.
         setTaskLineItemOverrides((previous) => ({
           ...previous,
           [taskId]: previousItems,
         }))
+
+        // Order total above the cap: no toast, the editor says so at the table.
+        if (isSumTooLargeError(status, getErrorCode(error))) {
+          return LINE_SUM_TOO_LARGE
+        }
 
         const fallbackMessage =
           status === 400
