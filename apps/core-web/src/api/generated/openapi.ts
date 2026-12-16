@@ -13095,6 +13095,16 @@ export interface components {
         AccountingExportCreatedResponseDto: {
             id: string;
             filename: string;
+            /**
+             * @description Period start as calculated and exported.
+             * @example 2026-01-01
+             */
+            dateFrom: string;
+            /**
+             * @description Period end as calculated and exported.
+             * @example 2026-01-31
+             */
+            dateTo: string;
             sha256: string;
             documentCount: number;
             rowCount: number;

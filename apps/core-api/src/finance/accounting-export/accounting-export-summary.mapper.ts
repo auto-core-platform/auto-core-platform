@@ -60,6 +60,8 @@ export function serializeCreatedExport(
   return {
     id: exportRun.id,
     filename: resolvedFilename,
+    dateFrom: exportRun.date_from.toISOString().slice(0, 10),
+    dateTo: exportRun.date_to.toISOString().slice(0, 10),
     sha256: exportRun.file_sha256,
     documentCount: exportRun.document_count,
     rowCount: exportRun.row_count,

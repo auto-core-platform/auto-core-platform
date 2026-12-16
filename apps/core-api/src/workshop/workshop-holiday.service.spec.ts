@@ -5,7 +5,10 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { WorkshopHolidayService } from './workshop-holiday.service.js';
+import {
+  WorkshopHolidayService,
+  toUtcDateOnly,
+} from './workshop-holiday.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { OPENHOLIDAYS_FETCH } from './openholidays.client.js';
@@ -478,5 +481,24 @@ describe('WorkshopHolidayService', () => {
 
       await expect(service.deleteHoliday('h-1')).resolves.toEqual(recalc);
     });
+  });
+});
+
+describe('toUtcDateOnly (AUT-2594)', () => {
+  it.each(['2027-02-30', '2027-02-29', '2027-04-31'])(
+    'rejects the impossible day %s with DATE_INVALID instead of rolling over',
+    (value) => {
+      expect(() => toUtcDateOnly(value)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'DATE_INVALID' }),
+        }),
+      );
+    },
+  );
+
+  it('keeps 29.02. in a leap year valid', () => {
+    expect(toUtcDateOnly('2028-02-29').toISOString()).toBe(
+      '2028-02-29T00:00:00.000Z',
+    );
   });
 });

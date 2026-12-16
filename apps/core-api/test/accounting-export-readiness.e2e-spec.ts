@@ -844,6 +844,18 @@ describe('Accounting export readiness (e2e)', () => {
     }).expect(422);
     expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
+    for (const impossible of ['2026-02-30', '2026-04-31', '2027-02-29']) {
+      const rolled = await readinessRequest({
+        dateFrom: impossible,
+        dateTo: '2027-12-31',
+      }).expect(400);
+      expect(rolled.body.code).toBe('EXPORT_INVALID_RANGE');
+    }
+    await readinessRequest({
+      dateFrom: '2028-02-29',
+      dateTo: '2028-03-01',
+    }).expect(200);
+
     await readinessRequest({ reason: 'NOT_A_REASON' }).expect(400);
     await readinessRequest({ limit: 500 }).expect(400);
     await readinessRequest({ sortField: 'reasons' }).expect(400);

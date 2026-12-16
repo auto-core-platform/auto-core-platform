@@ -143,11 +143,12 @@ async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string):
   return (await response.json()) as T
 }
 
-export function useBankTransactionSummary(filters: BankTransactionFilters) {
+export function useBankTransactionSummary(filters: BankTransactionFilters, enabled = true) {
   const scopeDigest = useScopeContextDigest()
 
   return useQuery<BankTransactionSummary>({
     queryKey: bankReconciliationKeys.summary(scopeDigest, filters),
+    enabled,
     placeholderData: (previous) => previous,
     queryFn: async ({ signal }) => {
       const response = await fetchWithAuth(

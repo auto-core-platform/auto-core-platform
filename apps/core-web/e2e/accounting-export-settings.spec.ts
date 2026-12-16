@@ -513,3 +513,67 @@ test.describe('Accounting export settings', () => {
     ).toHaveCount(0);
   });
 });
+
+test.describe('AUT-2594: export period is checked at the field', () => {
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`reversed period: hint under "Bis", no request, reason under "Erstellen" (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const previewRequests: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().includes('/api/finance/accounting-exports/preview')) previewRequests.push(request.url());
+      });
+      await installAccountingExportMocks(page);
+      const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+      await corePage.navigate('/settings/finance');
+      await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+      await page.locator('#export-date-from').fill('31.01.2026');
+      await page.locator('#export-date-to').fill('01.01.2026');
+
+      await expect(page.getByLabel(DE_SETTINGS.accountingExport.filters.dateFrom)).toBeVisible();
+      const hint = page.locator('#export-date-to-error');
+      await expect(hint).toHaveText(DE_SETTINGS.accountingExport.period.reversed);
+      await expect(page.locator('#export-date-to')).toHaveAttribute('aria-describedby', 'export-date-to-error');
+      await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview })).toBeDisabled();
+      await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate })).toBeDisabled();
+      await expect(page.getByTestId('disabled-reason')).toHaveText(DE_SETTINGS.accountingExport.generateReason.period);
+      expect(previewRequests).toEqual([]);
+      await testInfo.attach(`aut-2594-export-reversed-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('future period: "Zeitraum nicht abgeschlossen" inline, no request', async ({ page }, testInfo) => {
+    const previewRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/finance/accounting-exports/preview')) previewRequests.push(request.url());
+    });
+    await installAccountingExportMocks(page);
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+    await corePage.navigate('/settings/finance');
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs.accountingExport }).click();
+    await page.locator('#export-date-from').fill('01.01.2026');
+    await page.locator('#export-date-to').fill('31.12.2099');
+
+    await expect(page.locator('#export-date-to-error')).toHaveText(DE_SETTINGS.accountingExport.period.notClosed);
+    await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview })).toBeDisabled();
+    expect(previewRequests).toEqual([]);
+    await testInfo.attach('aut-2594-export-future-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('a valid closed period still previews (no hint, no reason line)', async ({ page }) => {
+    await installAccountingExportMocks(page);
+    await openAccountingExportTab(page);
+    await expect(page.locator('#export-date-to-error')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview })).toBeEnabled();
+    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
+    await expect(page.getByText(DE_SETTINGS.accountingExport.preview.title)).toBeVisible();
+  });
+});

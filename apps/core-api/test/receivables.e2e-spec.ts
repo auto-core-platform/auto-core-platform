@@ -506,6 +506,31 @@ describe('Receivables API (e2e)', () => {
     expect(single.every((r) => r.customerId === companyCustomerId)).toBe(true);
   });
 
+  it('AUT-2594: rejects impossible days and a reversed due range, a real filter keeps list and sum equal', async () => {
+    for (const day of ['2026-02-30', '2026-04-31', '2027-02-29']) {
+      const invalid = await get('', { dueFrom: day }).expect(400);
+      expect(invalid.body.code).toBe('DATE_INVALID');
+      await get('/summary', { dueTo: day }).expect(400);
+    }
+    const reversed = await get('', {
+      dueFrom: offsetDay(0),
+      dueTo: offsetDay(30),
+    }).expect(400);
+    expect(reversed.body.code).toBe('DATE_RANGE_REVERSED');
+
+    const window = { dueFrom: offsetDay(30), dueTo: offsetDay(12) };
+    const filtered = await rows(window);
+    expect(filtered.length).toBeGreaterThan(0);
+    expect(
+      filtered.every((r) => r.daysOverdue >= 12 && r.daysOverdue <= 30),
+    ).toBe(true);
+    const summary = (await get('/summary', window).expect(200)).body;
+    const listed = filtered
+      .filter((r) => !r.overpayment)
+      .reduce((sum, r) => sum + Number(r.outstanding), 0);
+    expect(Number(summary.totalOutstanding)).toBeCloseTo(listed, 2);
+  });
+
   it('keeps other currencies out of the sums and counts them apart', async () => {
     await createInvoice({ gross: 999, currency: 'CHF', number: 'RE-RCV-CHF' });
     const summary = (await get('/summary').expect(200)).body;

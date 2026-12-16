@@ -155,6 +155,8 @@ describe('AccountingExportService.generate (characterisation)', () => {
     await expect(service.generate(dto as never)).resolves.toEqual({
       id: 'run-1',
       filename: 'new-run.csv',
+      dateFrom: '2025-01-01',
+      dateTo: '2025-01-31',
       sha256: 'sha',
       documentCount: 1,
       rowCount: 1,

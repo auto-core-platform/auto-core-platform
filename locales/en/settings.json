@@ -1917,8 +1917,8 @@
     "filters": {
       "legalEntity": "Legal entity",
       "selectEntity": "Select entity",
-      "dateFrom": "Date from",
-      "dateTo": "Date to"
+      "dateFrom": "From",
+      "dateTo": "To"
     },
     "settingsLinks": {
       "finance": "Open Finance settings",
@@ -1999,6 +1999,16 @@
       "generated": "DATEV export generated",
       "generatedDescription": "{{documents}} documents · SHA-256 {{hash}}",
       "generateFailed": "Generate failed"
+    },
+    "period": {
+      "reversed": "To is before From.",
+      "notClosed": "Period not closed yet."
+    },
+    "generateReason": {
+      "period": "Fix the period first.",
+      "previewFirst": "Create the preview first.",
+      "profileSaving": "Profile is still saving.",
+      "blocked": "Preview has blockers."
     }
   },
   "dataImport": {
