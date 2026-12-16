@@ -38,7 +38,7 @@ const DAY_MS = 24 * HOUR_MS;
 
 /**
  * Booking window of ADR-0041 §6.6: `[now + minLeadHours, now + maxDaysAhead]`. The single source for the public slot
- * list and the booking check, so the list never offers a slot the booking would refuse (AUT-2516). Contradicting
+ * list and the booking check, so the list never offers a slot outside the booking window the check uses (AUT-2516). Contradicting
  * limits (lead beyond horizon) leave no start inside the window.
  */
 export function isInsideBookingWindow(

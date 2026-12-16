@@ -27,7 +27,7 @@ export type PublicSlotsView = {
  * server-side; both are then passed explicitly to the slot engine. Only start and end times leave this service.
  *
  * Occupancy is scheduled orders and holds. Slots outside `[now + min_lead_hours, now + max_days_ahead]` are dropped
- * with the same function the booking check uses, so the list never offers a slot the booking refuses.
+ * with the same function the booking check uses, so the list never offers a slot outside the booking window.
  */
 @Injectable()
 export class PublicOnlineBookingService {

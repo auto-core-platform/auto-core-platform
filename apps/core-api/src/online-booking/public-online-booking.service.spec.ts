@@ -12,6 +12,13 @@ const QUERY = {
   to: '2026-12-15T00:00:00.000Z',
 };
 
+const site = (limits = { minLeadHours: 24, maxDaysAhead: 42 }) => ({
+  tenantId: TENANT_ID,
+  siteId: SITE_ID,
+  onlineBookingEnabled: true,
+  limits,
+});
+
 describe('PublicOnlineBookingService', () => {
   const lookup = { findBySlug: jest.fn() };
   const tenantContext = { setPublicOnlineBookingTenant: jest.fn() };
@@ -26,12 +33,7 @@ describe('PublicOnlineBookingService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     jest.useFakeTimers({ now: new Date('2026-12-13T00:00:00.000Z') });
-    lookup.findBySlug.mockResolvedValue({
-      tenantId: TENANT_ID,
-      siteId: SITE_ID,
-      onlineBookingEnabled: true,
-      limits: { minLeadHours: 24, maxDaysAhead: 42 },
-    });
+    lookup.findBySlug.mockResolvedValue(site());
     prisma.workshopAppointmentType.findFirst.mockResolvedValue({
       id: TYPE_ID,
       name: 'Inspection',
@@ -102,12 +104,9 @@ describe('PublicOnlineBookingService', () => {
     });
 
     it('returns no slots when lead time exceeds the horizon', async () => {
-      lookup.findBySlug.mockResolvedValue({
-        tenantId: TENANT_ID,
-        siteId: SITE_ID,
-        onlineBookingEnabled: true,
-        limits: { minLeadHours: 720, maxDaysAhead: 7 },
-      });
+      lookup.findBySlug.mockResolvedValue(
+        site({ minLeadHours: 720, maxDaysAhead: 7 }),
+      );
       planner.listAvailableSlots.mockResolvedValue({
         timezone: 'Europe/Vienna',
         slots: [slotAt(NOW + 48 * H), slotAt(NOW + 800 * H)],

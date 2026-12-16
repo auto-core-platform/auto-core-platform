@@ -191,6 +191,7 @@ describe('Public online booking slots (AUT-1150 e2e)', () => {
       from: at(horizon - 2 * DAY_MS),
       to: at(horizon + 4 * DAY_MS),
     });
+    expect(late.length).toBeGreaterThan(0);
     for (const start of late) {
       expect(start).toBeLessThanOrEqual(Date.now() + horizon);
     }
