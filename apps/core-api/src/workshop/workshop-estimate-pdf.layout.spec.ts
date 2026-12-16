@@ -298,4 +298,47 @@ describe('workshop estimate PDF layout', () => {
     );
     expect(html).toContain('10.10.2026');
   });
+
+  describe('items table number columns', () => {
+    const itemsHtml = (snapshot: ReturnType<typeof buildEstimateSnapshot>) =>
+      buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
+
+    it('right-aligns number headers like their values (th.num beats th)', () => {
+      const html = itemsHtml(buildEstimateSnapshot());
+      expect(html).toMatch(
+        /table\.items th\.num,\s*table\.items td\.num\s*\{\s*text-align:\s*right;/,
+      );
+      const thead = html.match(/<thead><tr>(.*?)<\/tr><\/thead>/s)?.[1] ?? '';
+      expect(thead).toMatch(/<th class="num">Menge<\/th>/);
+      expect(thead).not.toMatch(/<th>Menge<\/th>/);
+    });
+
+    it('fixes column widths with a colgroup that matches the column count', () => {
+      const company = buildEstimateSnapshot({
+        customer: {
+          type: CustomerType.COMPANY,
+          company_name: 'Flotte Test GmbH',
+          first_name: 'Anna',
+          last_name: 'Beispiel',
+          email: 'fleet@example.test',
+          phone: null,
+          vat_id: 'ATU12345678',
+          address_street: 'Hauptstraße 2',
+          address_city: 'Graz',
+          address_zip: '8010',
+          address_country: 'AT',
+        },
+      });
+      const counts = [buildEstimateSnapshot(), company].map((snapshot) => {
+        const html = itemsHtml(snapshot);
+        const cols = html.match(/<colgroup>(.*?)<\/colgroup>/s)?.[1] ?? '';
+        const headers = html.match(/<thead><tr>(.*?)<\/tr><\/thead>/s)?.[1] ?? '';
+        expect((cols.match(/<col/g) ?? []).length).toBe(
+          (headers.match(/<th/g) ?? []).length,
+        );
+        return (cols.match(/<col/g) ?? []).length;
+      });
+      expect(counts).toEqual([5, 6]);
+    });
+  });
 });

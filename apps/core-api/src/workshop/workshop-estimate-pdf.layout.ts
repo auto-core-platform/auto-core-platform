@@ -118,6 +118,7 @@ function buildWorkshopEstimateStyles(primary: string): string {
 
   table.items { margin: 12px 0; table-layout: fixed; }
   table.items th { padding: 8px 6px; font-size: 10px; font-weight: 700; color: #374151; background: #f9fafb; text-align: left; }
+  table.items th.num, table.items td.num { text-align: right; }
   table.items td { padding: 8px 6px; font-size: 11px; vertical-align: top; word-break: break-word; }
   .num { text-align: right; white-space: nowrap; }
   .kind { display: block; font-size: 9px; color: #6b7280; }
@@ -370,8 +371,15 @@ function buildLinesSection(
       return `<tr>${cells}</tr>`;
     })
     .join('');
+  const widths = grossDisplay
+    ? ['12%', '', '10%', '8%', '16%']
+    : ['12%', '', '10%', '16%', '8%', '16%'];
+  const colgroup = widths
+    .map((width) => (width ? `<col style="width: ${width}">` : '<col>'))
+    .join('');
   return `
   <table class="items">
+    <colgroup>${colgroup}</colgroup>
     <thead><tr>${headerRow}</tr></thead>
     <tbody>${bodyRows}</tbody>
   </table>`;
