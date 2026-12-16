@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import {
   InvoiceStatus,
   InvoiceTaxMode,
@@ -599,7 +600,7 @@ export async function loadAccountingExportCandidates(
             in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
           },
         },
-        include: { items: { orderBy: { createdAt: 'asc' } } },
+        include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
         orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
       }),
       prisma.creditNote.findMany({

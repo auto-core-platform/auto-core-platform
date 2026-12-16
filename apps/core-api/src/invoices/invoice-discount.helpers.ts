@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { reloadInvoiceForResponse } from './invoice-reload.helpers.js';
 import {
   AuditLogAction,
@@ -218,7 +218,7 @@ export async function executeUpdateInvoiceDiscounts(
   const invoice = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,

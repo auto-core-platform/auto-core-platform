@@ -1,4 +1,4 @@
-import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
@@ -172,7 +172,7 @@ export class McpInvoiceReadService {
         payments: invoiceBalanceSelect(tenantId).payments,
         items: {
           where: { tenant_id: tenantId },
-          orderBy: [...DOCUMENT_LINE_ORDER],
+          orderBy: [...INVOICE_ITEM_LINE_ORDER],
           select: {
             description: true,
             quantity: true,
