@@ -348,6 +348,18 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByText(detail.loadError)).toBeInTheDocument()
     })
 
+    it('WHEN the API answers 404 THEN not found with a way back to the list is shown, not the load error', () => {
+      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error('x'), { status: 404 }),
+      })
+      renderPage()
+      expect(screen.getByText(detail.notFound)).toBeInTheDocument()
+      expect(screen.queryByText(detail.loadError)).toBeNull()
+      expect(screen.getByRole('link', { name: detail.backToList })).toHaveAttribute('href', '/purchase-orders')
+    })
+
     it('shows the not-found text when there is no order', () => {
       setPo(undefined)
       renderPage()

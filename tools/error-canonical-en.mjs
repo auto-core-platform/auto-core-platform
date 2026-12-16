@@ -5,6 +5,7 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
+  PURCHASE_ORDER_NOT_FOUND: "Purchase order not found.",
   CATALOG_ITEM_NOT_FOUND: "Catalog item not found.",
   PURCHASE_INVOICE_QTY_EXCEEDS_PENDING: "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
   PURCHASE_ORDER_NOT_RECEIVABLE: "This purchase order can no longer receive goods.",
