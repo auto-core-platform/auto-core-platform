@@ -3199,7 +3199,10 @@
   },
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
-    "recipient": "Empfänger"
+    "recipient": "Empfänger",
+    "customerIncomplete": "Kundendaten unvollständig: {{fields}}",
+    "addAddress": "Adresse ergänzen",
+    "openCustomer": "Kunde öffnen"
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",

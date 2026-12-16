@@ -139,6 +139,35 @@ describe('WorkshopEstimateService characterization', () => {
       );
     });
 
+    it('rejects send with 422 and missingFields when the customer address is incomplete (AUT-2461)', async () => {
+      const { service, tx } = buildWorkshopEstimateServiceHarness();
+      tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());
+      const order = laborLineOrder();
+      tx.workshopOrder.findFirst.mockResolvedValue({
+        ...order,
+        customer: {
+          ...order.customer,
+          address_street: null,
+          address_zip: '',
+          address_city: null,
+        },
+      });
+
+      const error = await service
+        .sendVersion(HARNESS_VERSION_ID)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+        {
+          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          missingFields: ['address_street', 'address_zip', 'address_city'],
+        },
+      );
+      // Nothing was frozen: no status change, so no snapshot and no customer PDF can follow.
+      expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+    });
+
     it('rejects send when seller identity is incomplete', async () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopEstimateVersion.findFirst.mockResolvedValue(draftVersionRow());

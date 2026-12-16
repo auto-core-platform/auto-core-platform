@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 
 const ORDER_ID = 'order-est-preview'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
@@ -188,4 +190,72 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     })
     expect(writes).toEqual([])
   })
+
+  // AUT-2461: an incomplete customer address does not block the internal preview; the gaps show as placeholders.
+  test('AUT-2461 DE 375px: preview of a draft with an incomplete address shows placeholders and the watermark', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const corePage = new AutoCorePage(page, 'Order')
+    const writes = await mockDraftOrder(page)
+    const incompleteHtml = PREVIEW_HTML.replace('<div>Hauptstraße 2</div><div>8010 Graz</div>', '<div>[fehlt]</div><div>[fehlt] Graz</div>')
+    expect(incompleteHtml).not.toBe(PREVIEW_HTML)
+    await page.route(PREVIEW, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ html: incompleteHtml }) })
+    })
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByTestId('estimate-version-1').getByRole('button', { name: 'Vorschau' }).click()
+
+    const frame = page.frameLocator('[data-testid="estimate-preview-frame"]')
+    await expect(frame.getByText('ENTWURF')).toBeVisible()
+    await expect(frame.getByText('[fehlt]').first()).toBeVisible()
+    await expect(page.getByTestId('estimate-preview-error')).toHaveCount(0)
+    await testInfo.attach('aut-2461-estimate-preview-placeholders-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(writes).toEqual([])
+  })
+
+  // AUT-2461: sending is still refused; the dialog names the missing fields and links to the customer.
+  for (const [language, width, copy] of [
+    ['de', 375, { send: 'Drucken und aushändigen', message: 'Kundendaten unvollständig: Straße, PLZ, Ort', link: 'Adresse ergänzen' }],
+    ['en', 1280, { send: 'Print and hand over', message: 'Customer data incomplete: Street, ZIP, City', link: 'Add address' }],
+  ] as const) {
+    test(`AUT-2461 ${language.toUpperCase()} ${width}px: refused estimate send names the missing fields and links to the customer`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 })
+      if (language === 'en') await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
+      const corePage = new AutoCorePage(page, 'Order')
+      const writes = await mockDraftOrder(page)
+      await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 422,
+            error: 'Unprocessable Entity',
+            code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+            message: 'Customer details are incomplete for the estimate.',
+            missingFields: ['address_street', 'address_zip', 'address_city'],
+          }),
+        })
+      })
+
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+      await page.getByTestId('estimate-version-1').getByRole('button', { name: language === 'de' ? 'An Kunden senden' : 'Send to customer' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('button', { name: copy.send }).click()
+
+      await expect(dialog.getByText(copy.message)).toBeVisible()
+      await expect(dialog).not.toContainText('address_')
+      const link = dialog.getByRole('link', { name: copy.link })
+      await expect(link).toHaveAttribute('href', /^\/customers\/[^/]+$/)
+      if (width === 375) {
+        // The shared dialog close icon is not part of this change; the alert link and the actions are.
+        expect(await controlsShorterThan44(dialog.getByRole('alert'))).toEqual([])
+        for (const name of ['Abbrechen', 'Per E-Mail senden', copy.send]) {
+          expect((await dialog.getByRole('button', { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+      }
+      expect(await pageOverflow(page)).toBe(0)
+      await testInfo.attach(`aut-2461-estimate-send-customer-incomplete-${language}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(writes.filter((write) => write.includes('/send'))).toHaveLength(1)
+    })
+  }
 })

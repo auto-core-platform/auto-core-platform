@@ -1,6 +1,7 @@
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
+import type { MissingCustomerField } from '@/lib/customer-identity-error'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
@@ -24,6 +25,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   setIsCheckoutOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirming: React.Dispatch<React.SetStateAction<boolean>>
+  setIssueMissingFields: (fields: MissingCustomerField[]) => void
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
@@ -101,6 +103,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       updateInvoiceDiscount: params.updateInvoiceDiscount,
       issueInvoice: params.issueInvoice,
       override: override ?? params.issueOverride,
+      onCustomerIncomplete: params.setIssueMissingFields,
     })
     if (issued) params.clearIssueOverride?.()
     return issued
@@ -122,6 +125,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   const confirmIssueInvoice = async () => {
     // Covers the whole discount-save-then-issue chain so the dialog cannot be cancelled mid-way.
     params.setIsIssueConfirming(true)
+    params.setIssueMissingFields([])
     try {
       const issued = await handleIssueInvoiceInCheckout()
       if (issued) params.setIsIssueConfirmOpen(false)
@@ -130,7 +134,10 @@ export function createWorkshopCheckoutEventHandlers(params: {
     }
   }
 
-  const cancelIssueInvoice = () => params.setIsIssueConfirmOpen(false)
+  const cancelIssueInvoice = () => {
+    params.setIssueMissingFields([])
+    params.setIsIssueConfirmOpen(false)
+  }
 
   const handleToggleGroup = (taskId: string) => {
     params.setExpandedTaskGroups((previous) => ({

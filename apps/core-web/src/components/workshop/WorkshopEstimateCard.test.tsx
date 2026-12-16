@@ -768,6 +768,28 @@ describe('WorkshopEstimateCard send dialog', () => {
     expect(within(dialog).queryByText(/konnte nicht gesendet werden/)).toBeNull()
   })
 
+  it('names the missing customer fields and links to the customer when the send is refused (AUT-2461)', async () => {
+    orderCustomer = CUSTOMER
+    customerRecord.contact_email_ok = true
+    sendMutateAsync.mockRejectedValueOnce(
+      Object.assign(new Error('x'), {
+        status: 422,
+        data: {
+          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          message: 'Customer details are incomplete for the estimate.',
+          missingFields: ['address_street', 'address_zip', 'address_city'],
+        },
+      }),
+    )
+    const dialog = await openSendDialog()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
+    expect(await within(dialog).findByText('Kundendaten unvollständig: Straße, PLZ, Ort')).toBeTruthy()
+    expect(within(dialog).queryByText(/address_/)).toBeNull()
+    const link = within(dialog).getByRole('link', { name: 'Adresse ergänzen' })
+    expect(link.getAttribute('href')).toBe(`/customers/${CUSTOMER.id}`)
+  })
+
   it('maps a send to a completed order to German copy that says the order is closed', async () => {
     orderCustomer = CUSTOMER
     customerRecord.contact_email_ok = true
