@@ -273,7 +273,7 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
 
     test(`WHEN the order is above the approved amount and the customer is not told THEN the footer warns and billing stays enabled (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = await open(page, viewport)
-      await mockOrder(page, [estimate([version(1, 'SENT')], OVERRUN)], 'COMPLETED')
+      await mockOrder(page, [estimate([version(1, 'APPROVED')], OVERRUN, { current_total_gross: '270.00', deviation_pct: '25.0', deviates: true })], 'COMPLETED')
       await openOrder(page)
 
       const footer = page.locator('#order-checkout')
@@ -290,7 +290,7 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
 
     test(`WHEN the customer was told THEN the footer shows no hint (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = await open(page, viewport)
-      await mockOrder(page, [estimate([version(1, 'SENT')], OVERRUN_TOLD)], 'COMPLETED')
+      await mockOrder(page, [estimate([version(1, 'APPROVED')], OVERRUN_TOLD, { current_total_gross: '270.00', deviation_pct: '25.0', deviates: false })], 'COMPLETED')
       await openOrder(page)
       const footer = page.locator('#order-checkout')
       await expect(footer.getByRole('button', { name: /Abrechnung/ })).toBeVisible()
@@ -340,6 +340,10 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
         await expect(frame.getByTestId('cost-frame-difference')).toHaveAttribute('data-tone', scenario.tone)
         // The frame and the footer state the same current total.
         await expect(page.locator('#order-checkout').getByTestId('checkout-gross')).toContainText(scenario.frame.current_total_gross.replace('.', ','))
+        // The footer hint uses the same numbers: above the approval from the first cent until the customer is told.
+        const hint = page.locator('#order-checkout').getByTestId('checkout-overrun-hint')
+        if (scenario.name === 'customer-notified') await expect(hint).toHaveCount(0)
+        else await expect(hint).toContainText(scenario.text)
         await expectUncovered(frame.getByTestId('cost-frame-difference'))
         await expectUncovered(frame.getByTestId('cost-frame-current'))
         await testInfo.attach(`aut2719-cost-frame-${scenario.name}-de-${viewport.name}`, { body: await frame.screenshot(), contentType: 'image/png' })
@@ -425,6 +429,18 @@ test.describe('AUT-2719: work order layout', () => {
       const details = page.getByTestId('task-details-TASK-1')
       await expect(details).toBeVisible()
       await expect(details.getByText('Motoröl 5W-30, 5 l').first()).toBeVisible()
+      // Every line's quantity and unit price lie inside the editor without sideways scrolling, also on a phone.
+      const editor = details.locator('[data-workshop-task-editor]')
+      const editorBox = (await editor.boundingBox())!
+      const prices = details.getByRole('textbox', { name: /^Einzelpreis für Position/ })
+      expect(await prices.count()).toBeGreaterThan(0)
+      for (const price of await prices.all()) {
+        const box = (await price.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(editorBox.x - 1)
+        expect(box.x + box.width).toBeLessThanOrEqual(editorBox.x + editorBox.width + 1)
+      }
+      const scrollsSideways = await editor.locator('[role="region"]').evaluate((region) => region.scrollWidth > region.clientWidth + 1)
+      expect(scrollsSideways, 'line table scrolls sideways').toBe(false)
       expect(await fitsWidth(page), "elements past the screen edge").toBe(true)
       await testInfo.attach(`aut2719-layout-task-expanded-de-${viewport.name}`, { body: await fullPageShot(page), contentType: 'image/png' })
       expect(errors).toEqual([])

@@ -105,19 +105,9 @@ function optionLabel<T extends string>(
 export function describeEstimateOverrun(warning: DescribedOverrun): string[] {
   const t = i18n.getFixedT(i18n.language, 'workshop')
   const lines: string[] = []
+  // The amounts and the percentage stand in the Kostenrahmen right above; the banner says only what crossed the line.
   if (warning.total_over_threshold) {
-    const approved = Number(warning.approved_total_gross)
-    const current = Number(warning.current_total_gross)
-    const percent = approved > 0 ? ((current - approved) / approved) * 100 : null
-    const percentText = percent === null ? '' : ` (+${formatPercent(percent)})`
-    lines.push(
-      t('estimateCard.overrunTotalLine', {
-        current: formatEstimateMoney(warning.current_total_gross),
-        approved: formatEstimateMoney(warning.approved_total_gross),
-        percentText,
-        threshold: formatPercent(Number(warning.threshold_pct)),
-      }),
-    )
+    lines.push(t('estimateCard.overrunTotalLine', { threshold: formatPercent(Number(warning.threshold_pct)) }))
   }
   if (warning.new_work_lines) {
     lines.push(t('estimateCard.overrunNewLines', { count: warning.new_line_count }))

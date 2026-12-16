@@ -1939,7 +1939,8 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
     });
 
-    it("shows Fahrzeugannahme instead of Abrechnung as the footer's primary action while the check-in is open", () => {
+    it("shows Fahrzeugannahme instead of Abrechnung as the footer's primary action while the order is in Annahme", () => {
+      setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
       renderComponent();
 
       const footer = within(document.getElementById("order-checkout")!);
@@ -3279,11 +3280,25 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     describe("check-in link", () => {
-      it.each(["INTAKE", "IN_PROGRESS"] as const)("links to the check-in page while %s", (status) => {
-        setupDefaultMocks({ ...baseOrder, status });
+      it("links to the check-in page from the footer while INTAKE", () => {
+        setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
         renderComponent();
 
         expect(screen.getByTestId("workshop-order-check-in-link")).toHaveAttribute(
+          "href",
+          "/workshop/orders/order-1/check-in",
+        );
+      });
+
+      it("AUT-2719: offers Abrechnung in the footer while IN_PROGRESS and keeps the open check-in as a header link", () => {
+        setupDefaultMocks({ ...baseOrder, status: "IN_PROGRESS" });
+        queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "DRAFT" });
+        renderComponent();
+
+        const footer = within(document.getElementById("order-checkout")!);
+        expect(footer.getByRole("button", { name: checkoutCopy.primaryAction })).toBeInTheDocument();
+        expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
+        expect(within(screen.getByRole("banner")).getByTestId("order-check-in-open")).toHaveAttribute(
           "href",
           "/workshop/orders/order-1/check-in",
         );

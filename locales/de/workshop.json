@@ -2328,7 +2328,7 @@
       "EXPIRED": "Abgelaufen",
       "SUPERSEDED": "Ersetzt"
     },
-    "overrunTotalLine": "Gesamtbetrag brutto {{current}} liegt über dem freigegebenen Betrag {{approved}}{{percentText}}. Grenzwert: {{threshold}}.",
+    "overrunTotalLine": "Mehr als {{threshold}} über dem freigegebenen Betrag.",
     "overrunNewLines_one": "{{count}} neue Position gegenüber dem freigegebenen Kostenvoranschlag.",
     "overrunNewLines_other": "{{count}} neue Positionen gegenüber dem freigegebenen Kostenvoranschlag.",
     "toast": {
@@ -2362,11 +2362,10 @@
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
   "costFrame": {
-    "title": "Kostenrahmen",
+    "title": "Kostenrahmen (brutto)",
     "approved": "Freigegeben (KVA)",
     "current": "Aktuell",
     "difference": "Differenz",
-    "grossNote": "Alle Beträge brutto.",
     "noApproval": "Noch kein KVA freigegeben"
   },
   "orderProgress": {

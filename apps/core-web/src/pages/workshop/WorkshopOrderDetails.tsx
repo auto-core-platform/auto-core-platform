@@ -68,14 +68,25 @@ export function WorkshopOrderDetails() {
   return <WorkshopOrderView order={order} />;
 }
 
+/** The vehicle check-in page while the check-in can still be done (Annahme, In Bearbeitung); null otherwise. */
+function orderCheckInHref(order: WorkshopOrder): string | null {
+  return isWorkshopCheckInOpenStatus(order.status) ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id) : null;
+}
+
+/**
+ * The footer offers "Fahrzeugannahme" only before work starts (Annahme). From "In Bearbeitung" on it offers billing,
+ * and an open check-in stays reachable through "Check-in offen" in the header (AUT-2719).
+ */
+function footerCheckInHref(order: WorkshopOrder, checkInHref: string | null): string | null {
+  return order.status === "INTAKE" ? checkInHref : null;
+}
+
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const isLocked = isWorkshopOrderLockedStatus(order.status);
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
-  const checkInHref = isWorkshopCheckInOpenStatus(order.status)
-    ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id)
-    : null;
+  const checkInHref = orderCheckInHref(order);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {
@@ -179,7 +190,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         <CheckoutFooter
           {...checkout.footerProps}
           actionBinding={actionBinding}
-          checkInHref={checkInHref}
+          checkInHref={footerCheckInHref(order, checkInHref)}
           isLocked={isLocked}
           invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
         />

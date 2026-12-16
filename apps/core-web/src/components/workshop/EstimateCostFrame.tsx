@@ -5,12 +5,7 @@ import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimat
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { formatEstimateDeviation } from '@/pages/workshop/EstimateDeviationCell'
 import { BudgetFrame } from '@/components/document/BudgetFrame'
-
-/** The approved version of the estimate, which the order total is measured against. */
-function approvedTotalOf(estimate: WorkshopEstimate): string | null {
-  const approved = [...estimate.versions].reverse().find((version) => version.status === 'APPROVED')
-  return approved?.total_gross ?? null
-}
+import { approvedTotalOf } from '@/features/workshop/estimate-over-approval'
 
 function signedMoney(current: string, approved: string): string {
   const diff = Number(current) - Number(approved)
@@ -51,7 +46,6 @@ export function EstimateCostFrame({ estimate }: { estimate: WorkshopEstimate | n
       differenceLabel={t('costFrame.difference')}
       tone={deviates ? 'warning' : 'neutral'}
       emptyText={t('costFrame.noApproval')}
-      note={t('costFrame.grossNote')}
       values={{
         approved: { text: formatEstimateMoney(approved), amount: Number(approved) },
         current: { text: formatEstimateMoney(current), amount: Number(current) },

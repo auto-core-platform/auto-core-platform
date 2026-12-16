@@ -2328,7 +2328,7 @@
       "EXPIRED": "Expired",
       "SUPERSEDED": "Superseded"
     },
-    "overrunTotalLine": "Gross total {{current}} exceeds approved {{approved}}{{percentText}}. Threshold: {{threshold}}.",
+    "overrunTotalLine": "More than {{threshold}} above the approved amount.",
     "overrunNewLines_one": "{{count}} new line compared to the approved estimate.",
     "overrunNewLines_other": "{{count}} new lines compared to the approved estimate.",
     "toast": {
@@ -2362,11 +2362,10 @@
     "canStillInvoice": "You can still issue the invoice."
   },
   "costFrame": {
-    "title": "Cost frame",
+    "title": "Cost frame (gross)",
     "approved": "Approved (estimate)",
     "current": "Current",
     "difference": "Difference",
-    "grossNote": "All amounts gross.",
     "noApproval": "No estimate approved yet"
   },
   "orderProgress": {

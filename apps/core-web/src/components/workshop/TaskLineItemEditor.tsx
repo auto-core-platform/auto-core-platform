@@ -370,6 +370,25 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
   )
 }
 
+/**
+ * Below 30rem of editor width (an open task on a phone) each line is a stacked card instead of a table row, so
+ * Menge and Einzelpreis stay on screen without sideways scrolling: type, number and delete on top, the description,
+ * then quantity and price with their column names (AUT-2719).
+ */
+const LINE_TABLE_STACKED = '@max-[30rem]/lineedit:block @max-[30rem]/lineedit:w-full'
+const LINE_HEAD_STACKED = '@max-[30rem]/lineedit:sr-only'
+const LINE_BODY_STACKED = '@max-[30rem]/lineedit:block'
+const LINE_ROW_STACKED =
+  '@max-[30rem]/lineedit:grid @max-[30rem]/lineedit:grid-cols-[auto_minmax(0,1fr)_auto] @max-[30rem]/lineedit:items-center @max-[30rem]/lineedit:gap-x-2 @max-[30rem]/lineedit:gap-y-2 @max-[30rem]/lineedit:px-3 @max-[30rem]/lineedit:py-3'
+const LINE_CELL = '@max-[30rem]/lineedit:block @max-[30rem]/lineedit:p-0 @max-[30rem]/lineedit:min-w-0'
+const LINE_CELL_TYPE = `${LINE_CELL} @max-[30rem]/lineedit:col-start-1 @max-[30rem]/lineedit:row-start-1`
+const LINE_CELL_ITEM_NO = `${LINE_CELL} @max-[30rem]/lineedit:col-start-2 @max-[30rem]/lineedit:row-start-1 @max-[30rem]/lineedit:break-words`
+const LINE_CELL_DELETE = `${LINE_CELL} @max-[30rem]/lineedit:col-start-3 @max-[30rem]/lineedit:row-start-1 @max-[30rem]/lineedit:justify-self-end`
+const LINE_CELL_DESCRIPTION = `${LINE_CELL} @max-[30rem]/lineedit:col-span-3`
+const LINE_CELL_LABELED = '@max-[30rem]/lineedit:flex @max-[30rem]/lineedit:items-center @max-[30rem]/lineedit:gap-2 @max-[30rem]/lineedit:before:text-xs @max-[30rem]/lineedit:before:text-muted-foreground @max-[30rem]/lineedit:before:content-[attr(data-label)]'
+const LINE_CELL_QTY = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit:col-span-1 @max-[30rem]/lineedit:col-start-1`
+const LINE_CELL_PRICE = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit:col-span-2 @max-[30rem]/lineedit:col-start-2 @max-[30rem]/lineedit:justify-self-end`
+
 function TaskLineItemRow({
   item,
   highlightedRowId,
@@ -387,21 +406,21 @@ function TaskLineItemRow({
   return (
     <TableRow
       key={item.id}
-      className={`transition-colors duration-500 ${
+      className={`transition-colors duration-500 ${LINE_ROW_STACKED} ${
         highlightedRowId === item.id
           ? 'bg-info/10'
           : ''
       }`}
     >
-      <TableCell>
+      <TableCell className={LINE_CELL_TYPE}>
         <Badge
           variant={item.type === 'LABOR' ? 'secondary' : 'outline'}
         >
           {lineTypeBadgeLabel(item.type, tw)}
         </Badge>
       </TableCell>
-      <TableCell className='font-medium'>{item.itemNo}</TableCell>
-      <TableCell>
+      <TableCell className={`font-medium ${LINE_CELL_ITEM_NO}`}>{item.itemNo}</TableCell>
+      <TableCell className={LINE_CELL_DESCRIPTION}>
         <div className='space-y-1'>
           <div className='text-muted-foreground'>{item.description}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
@@ -418,7 +437,7 @@ function TaskLineItemRow({
           )}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell className={LINE_CELL_QTY} data-label={tw('taskLineEditor.colQty')}>
         <QtyCell
           item={item}
           readOnly={readOnly}
@@ -428,7 +447,7 @@ function TaskLineItemRow({
           updateLineItemQuantity={updateLineItemQuantity}
         />
       </TableCell>
-      <TableCell>
+      <TableCell className={LINE_CELL_PRICE} data-label={tw('taskLineEditor.colUnitPrice')}>
         {readOnly ? (
           formatCurrency(item.unitPrice)
         ) : (
@@ -444,7 +463,7 @@ function TaskLineItemRow({
         )}
       </TableCell>
       {!readOnly && (
-        <TableCell>
+        <TableCell className={LINE_CELL_DELETE}>
           <Button
             type='button'
             variant='ghost'
@@ -678,11 +697,11 @@ export function TaskLineItemEditor({
   const taskTotal = partsSubtotal + feesSubtotal + laborSubtotal
 
   return (
-    <div className='space-y-4' data-workshop-task-editor={taskId}>
+    <div className='@container/lineedit space-y-4' data-workshop-task-editor={taskId}>
       {!readOnly && (
         <div className='border rounded-xl bg-muted/40 px-3 py-2'>
-          <div className='grid grid-cols-[1fr_70px_auto] gap-2'>
-            <div className='relative'>
+          <div className='grid grid-cols-[1fr_70px_auto] gap-2 @max-[26rem]/lineedit:grid-cols-[1fr_auto]'>
+            <div className='relative @max-[26rem]/lineedit:col-span-2'>
               <Input
                 ref={itemInputRef}
                 value={searchQuery}
@@ -743,8 +762,8 @@ export function TaskLineItemEditor({
 
       <div className='border rounded-xl overflow-hidden'>
         <div className='max-h-[420px] overflow-auto'>
-          <Table>
-            <TableHeader className='sticky top-0 bg-background z-10'>
+          <Table className={LINE_TABLE_STACKED}>
+            <TableHeader className={`sticky top-0 bg-background z-10 ${LINE_HEAD_STACKED}`}>
               <TableRow className='hover:bg-transparent'>
                 <TableHead className='w-[84px] text-xs'>{tw('taskLineEditor.colType')}</TableHead>
                 <TableHead className='text-xs'>{tw('taskLineEditor.colItemNo')}</TableHead>
@@ -754,7 +773,7 @@ export function TaskLineItemEditor({
                 {!readOnly && <TableHead className='w-[48px] text-xs' />}
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className={LINE_BODY_STACKED}>
               {visibleLineItems.length === 0 && (
                 <TableRow>
                   <TableCell
