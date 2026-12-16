@@ -263,7 +263,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const corePage = new AutoCorePage(page, 'Order')
     await mockDraftOrder(page)
-    await page.route(/\/api\/customers\//, async (route) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-123'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
     })
     await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
@@ -278,7 +278,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
     await dialog.getByRole('link', { name: 'Adresse ergänzen' }).click()
-    await expect(page).toHaveURL(/\/customers\/[^/]+$/)
+    await expect(page).toHaveURL(/\/customers\/cust/)
     await testInfo.attach('aut-2532-estimate-incomplete-link-opens-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
