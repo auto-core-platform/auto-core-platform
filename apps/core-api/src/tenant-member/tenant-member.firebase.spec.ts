@@ -1,4 +1,5 @@
 import {
+  Logger,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -58,28 +59,35 @@ describe('resolveFirebaseUser', () => {
     expect(createUser).toHaveBeenCalledWith({ email: 'tech@autocore.com' });
   });
 
-  it('maps lookup failures to TENANT_MEMBER_IDP_UNAVAILABLE (503) without raw text', async () => {
-    const auth = createFirebaseAuth(
-      jest.fn().mockRejectedValue(new Error('network down')),
-    );
+  it.each([
+    ['an Error', new Error('network down for tech@autocore.com')],
+    ['a non-Error value', 'boom'],
+  ])(
+    'maps lookup failures (%s) to TENANT_MEMBER_IDP_UNAVAILABLE (503) without raw text',
+    async (_label, failure) => {
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const auth = createFirebaseAuth(jest.fn().mockRejectedValue(failure));
 
-    const error = await resolveFirebaseUser(auth, 'tech@autocore.com').catch(
-      (e: unknown) => e,
-    );
-    expect(error).toBeInstanceOf(ServiceUnavailableException);
-    const body = (error as ServiceUnavailableException).getResponse();
-    expect(body).toMatchObject({ code: 'TENANT_MEMBER_IDP_UNAVAILABLE' });
-    expect(JSON.stringify(body)).not.toContain('network down');
-    expect(JSON.stringify(body)).not.toContain('tech@autocore.com');
-  });
+      const error = await resolveFirebaseUser(auth, 'tech@autocore.com').catch(
+        (e: unknown) => e,
+      );
 
-  it('maps non-Error lookup failures the same way', async () => {
-    const auth = createFirebaseAuth(jest.fn().mockRejectedValue('boom'));
-
-    await expect(
-      resolveFirebaseUser(auth, 'tech@autocore.com'),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
-  });
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      const body = (error as ServiceUnavailableException).getResponse();
+      expect(body).toMatchObject({ code: 'TENANT_MEMBER_IDP_UNAVAILABLE' });
+      expect(JSON.stringify(body)).not.toContain('network down');
+      expect(JSON.stringify(body)).not.toContain('boom');
+      expect(JSON.stringify(body)).not.toContain('tech@autocore.com');
+      expect((error as ServiceUnavailableException).cause).toBe(failure);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      const logged = String(logSpy.mock.calls[0][0]);
+      expect(logged).toContain('Firebase user lookup failed');
+      expect(logged).not.toContain('tech@autocore.com');
+      logSpy.mockRestore();
+    },
+  );
 });
 
 describe('getFirebaseErrorCode', () => {

@@ -1,8 +1,11 @@
 import {
+  Logger,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Auth, UserRecord } from 'firebase-admin/auth';
+
+const logger = new Logger('TenantMemberFirebase');
 
 export const TENANT_MEMBER_IDP_UNAVAILABLE_CODE =
   'TENANT_MEMBER_IDP_UNAVAILABLE';
@@ -24,12 +27,18 @@ export async function resolveFirebaseUser(
       return firebaseAuth.createUser({ email });
     }
 
-    // AUT-2384: no raw IdP text to the client; the cause stays server-side.
-    throw new ServiceUnavailableException({
-      code: TENANT_MEMBER_IDP_UNAVAILABLE_CODE,
-      message:
-        'The identity provider is unavailable. Try the invitation again later.',
-    });
+    // AUT-2384: no raw IdP text to the client; the cause stays server-side (log without the email).
+    logger.error(
+      `Firebase user lookup failed: code=${getFirebaseErrorCode(error) ?? 'unknown'} name=${error instanceof Error ? error.name : typeof error} message=${describeError(error, email)}`,
+    );
+    throw new ServiceUnavailableException(
+      {
+        code: TENANT_MEMBER_IDP_UNAVAILABLE_CODE,
+        message:
+          'The identity provider is unavailable. Try the invitation again later.',
+      },
+      { cause: error },
+    );
   }
 }
 
@@ -39,6 +48,11 @@ export function getFirebaseErrorCode(error: unknown): string | undefined {
   }
 
   return typeof error.code === 'string' ? error.code : undefined;
+}
+
+function describeError(error: unknown, email: string): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.split(email).join('[email]');
 }
 
 function assertEmailVerified(user: UserRecord, email: string): void {
