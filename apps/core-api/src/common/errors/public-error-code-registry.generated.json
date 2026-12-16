@@ -815,6 +815,12 @@
       "public": true,
       "params": []
     },
+    "EMPLOYEE_CLOCKED_IN": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
     "EMPLOYEE_HAS_HR_RECORDS": {
       "public": true,
       "params": [

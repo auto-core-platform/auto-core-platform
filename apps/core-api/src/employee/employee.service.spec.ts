@@ -39,6 +39,7 @@ const mockPrisma = {
   },
   attendanceEvent: {
     count: jest.fn(),
+    findFirst: jest.fn(),
   },
   workshopTask: {
     count: jest.fn(),
@@ -128,6 +129,7 @@ describe('EmployeeService', () => {
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.employee.deleteMany.mockResolvedValue({ count: 1 });
     mockPrisma.attendanceEvent.count.mockResolvedValue(0);
+    mockPrisma.attendanceEvent.findFirst.mockResolvedValue(null);
     mockPrisma.workshopTask.count.mockResolvedValue(0);
     mockPrisma.workshopMedia.count.mockResolvedValue(0);
     mockPrisma.workshopVoiceNoteDraft.count.mockResolvedValue(0);
@@ -748,12 +750,20 @@ describe('EmployeeService', () => {
     [
       'on an already active employee',
       baseEmployee,
-      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+      {
+        isActive: true,
+        restoreOrderIds: ['o1'],
+        restoreFromMechanicId: 'emp-2',
+      },
     ],
     [
       'on a non-mechanic',
       { ...baseEmployee, is_active: false, role: EmployeeRole.SALES },
-      { isActive: true, restoreOrderIds: ['o1'], restoreFromMechanicId: 'emp-2' },
+      {
+        isActive: true,
+        restoreOrderIds: ['o1'],
+        restoreFromMechanicId: 'emp-2',
+      },
     ],
     [
       'without restoreFromMechanicId',

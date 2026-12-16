@@ -725,6 +725,56 @@ describe('HrAttendanceService', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
+    describe('inactive employees (AUT-2590)', () => {
+      beforeEach(() => {
+        prisma.employee.findFirst.mockResolvedValue({
+          id: 'emp-2',
+          name: 'Test',
+          is_active: false,
+        });
+        prisma.attendanceEvent.create.mockResolvedValue(insertedRow);
+        prisma.attendanceEvent.findMany.mockResolvedValue([]);
+      });
+
+      it('lets an admin clock out an inactive employee with an open shift', async () => {
+        windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+        prisma.laborEntry.findMany.mockResolvedValue([]);
+
+        await service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_OUT,
+          occurredAt: '2026-08-22T17:00:00Z',
+          note: 'Altbestand schließen',
+        });
+
+        expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'emp-2', tenant_id: 'tenant-1' },
+          }),
+        );
+        expect(prisma.attendanceEvent.create).toHaveBeenCalled();
+      });
+
+      it('refuses CLOCK_IN for an inactive employee', async () => {
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+          }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      });
+
+      it('reads the clock of an inactive employee', async () => {
+        await expect(service.getEmployeeClock('emp-2')).resolves.toBeDefined();
+        expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'emp-2', tenant_id: 'tenant-1' },
+          }),
+        );
+      });
+    });
+
     describe('future occurredAt', () => {
       beforeEach(() => {
         jest.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
@@ -1248,7 +1298,7 @@ describe('HrAttendanceService', () => {
         }),
       );
       expect(prisma.employee.findFirst).toHaveBeenCalledWith({
-        where: { id: 'emp-2', tenant_id: 'tenant-1', is_active: true },
+        where: { id: 'emp-2', tenant_id: 'tenant-1' },
         select: { id: true },
       });
     });
