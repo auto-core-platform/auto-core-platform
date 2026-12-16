@@ -21,6 +21,17 @@ export type UseDebouncedAutoSaveOptions<TSnapshot> = {
   onError?: (error: unknown) => void
 }
 
+/** Hands a failed save to the caller's handler, or shows the default error toast. */
+function reportSaveError(error: unknown, onError?: (error: unknown) => void) {
+  if (onError) {
+    onError(error)
+    return
+  }
+  toast.error(i18n.t('common:documentSave.error'), {
+    description: getSaveErrorMessage(error),
+  })
+}
+
 export function useDebouncedAutoSave<TSnapshot>({
   enabled = true,
   debounceMs = DOCUMENT_AUTOSAVE_DEBOUNCE_MS,
@@ -69,22 +80,16 @@ export function useDebouncedAutoSave<TSnapshot>({
       setSaveStatus('saving')
       try {
         await save(snapshot, controller.signal)
-        if (controller.signal.aborted) return false
-        if (invalidEpochRef.current !== epochAtStart) return false
+        if (controller.signal.aborted || invalidEpochRef.current !== epochAtStart) return false
         lastOkRef.current = true
         setSaveStatus('saved')
         return true
       } catch (error: unknown) {
-        if (isAbortError(error)) return false
-        lastOkRef.current = false
-        setSaveStatus('error')
-        if (onError) {
-          onError(error)
-          return false
+        if (!isAbortError(error)) {
+          lastOkRef.current = false
+          setSaveStatus('error')
+          reportSaveError(error, onError)
         }
-        toast.error(i18n.t('common:documentSave.error'), {
-          description: getSaveErrorMessage(error),
-        })
         return false
       }
     },
