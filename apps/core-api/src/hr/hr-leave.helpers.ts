@@ -37,6 +37,7 @@ export interface LeaveBalanceAdjustmentInput {
   allowanceMinutes?: number;
   carryoverMinutes?: number;
   defaultAllowanceMinutes: number;
+  hiredOn?: Date | null;
 }
 
 export function toUtcDateOnly(isoDate: string): Date {
@@ -52,6 +53,9 @@ export function formatUtcDateOnly(date: Date): string {
 }
 
 /** Leave booking rule codes. The web app maps each to DE/EN copy in errors:codes. */
+/** Warning flag on a balance write that leaves a negative remainder. */
+export const LEAVE_BALANCE_NEGATIVE = 'LEAVE_BALANCE_NEGATIVE';
+
 export const LEAVE_ERROR_CODES = {
   END_BEFORE_START: 'LEAVE_END_BEFORE_START',
   SPANS_TWO_YEARS: 'LEAVE_SPANS_TWO_YEARS',

@@ -1061,37 +1061,82 @@ describe('HrLeaveService', () => {
   // ── patchLeaveBalance ─────────────────────────────────────────────────────
 
   describe('patchLeaveBalance', () => {
-    it('updates balance and writes employee annual_leave_minutes if year is current year', async () => {
+    const arrange = (allowance: number, booked: number | null) => {
       mockIdentityService.assertOwnerAdmin.mockReturnValue(undefined);
       mockPrisma.employee.findFirst.mockResolvedValue({
         id: 'emp-1',
         annual_leave_minutes: 12875,
+        hired_on: null,
       });
       mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
         id: 'bal-1',
         employee_id: 'emp-1',
         year: 2026,
-        allowance_minutes: 15450,
-        carryover_minutes: 1545,
+        allowance_minutes: allowance,
+        carryover_minutes: 1000,
         createdAt: new Date(),
         updatedAt: new Date(),
       });
       mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: booked },
+      });
+    };
+
+    it('updates balance and writes employee annual_leave_minutes if year is current year', async () => {
+      arrange(15450, 2850);
 
       const result = await service.patchLeaveBalance('emp-1', {
         year: 2026,
         allowanceMinutes: 15450,
-        carryoverMinutes: 1545,
+        carryoverMinutes: 1000,
       });
 
       expect(result.allowanceMinutes).toBe(15450);
-      expect(result.carryoverMinutes).toBe(1545);
+      expect(result.carryoverMinutes).toBe(1000);
       expect(mockPrisma.employee.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'emp-1', tenant_id: 'tenant-1' },
           data: { annual_leave_minutes: 15450 },
         }),
       );
+    });
+
+    it('returns negative remainingMinutes and LEAVE_BALANCE_NEGATIVE when the allowance is below the booked minutes', async () => {
+      arrange(2000, 5000);
+
+      const result = await service.patchLeaveBalance('emp-1', {
+        year: 2026,
+        allowanceMinutes: 2000,
+      });
+
+      expect(result.remainingMinutes).toBe(-2000);
+      expect(result.warnings).toEqual(['LEAVE_BALANCE_NEGATIVE']);
+      expect(result.allowanceMinutes).toBe(2000);
+    });
+
+    it('returns no warning when the allowance covers the booked minutes', async () => {
+      arrange(15450, 5000);
+
+      const result = await service.patchLeaveBalance('emp-1', {
+        year: 2026,
+        allowanceMinutes: 15450,
+      });
+
+      expect(result.remainingMinutes).toBe(11450);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('returns no warning when remaining is exactly zero', async () => {
+      arrange(4000, 5000);
+
+      const result = await service.patchLeaveBalance('emp-1', {
+        year: 2026,
+        allowanceMinutes: 4000,
+      });
+
+      expect(result.remainingMinutes).toBe(0);
+      expect(result.warnings).toEqual([]);
     });
   });
 

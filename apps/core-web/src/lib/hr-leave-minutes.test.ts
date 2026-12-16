@@ -9,6 +9,7 @@ import {
   displayAverageWorkdayMinutes,
   scheduleAverageWorkdayMinutes,
   workdayMinutesFromTimes,
+  projectedLeaveRemaining,
 } from './hr-leave-minutes'
 
 const standardWeek: Array<{
@@ -69,5 +70,25 @@ describe('hr-leave-minutes', () => {
     expect(approxLeaveDays(12875, 515)).toBe(25)
     expect(approxLeaveDays(12875, 480)).toBe(26.8)
     expect(approxLeaveDays(500, 0)).toBeNull()
+  })
+})
+
+describe('projectedLeaveRemaining', () => {
+  const base = { annualLeaveMinutes: 1000, entitledLeaveMinutes: 1000, remainingLeaveMinutes: 400 }
+
+  it('returns null while the allowance is unchanged', () => {
+    expect(projectedLeaveRemaining(base, 1000)).toBeNull()
+  })
+
+  it('goes negative when the allowance drops below the booked minutes', () => {
+    expect(projectedLeaveRemaining(base, 500)).toBe(-100)
+  })
+
+  it('stays positive when the allowance covers the booked minutes', () => {
+    expect(projectedLeaveRemaining(base, 700)).toBe(100)
+  })
+
+  it('scales a pro-rated entitlement with the new allowance', () => {
+    expect(projectedLeaveRemaining({ ...base, entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }, 400)).toBe(-200)
   })
 })

@@ -21,6 +21,8 @@ import { matchesEmployeeSearch } from '@/components/hr/employee-search'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-param'
+import { NegativeLeaveDialog } from '@/components/hr/NegativeLeaveDialog'
+import { useNegativeLeaveConfirm } from '@/components/hr/useNegativeLeaveConfirm'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -384,6 +386,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setSheetAllowanceDays('')
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
+  const negativeLeave = useNegativeLeaveConfirm(selectedEmployee ?? null, sheetAllowanceDays, sheetAvgMinutes, handleSaveLeave)
 
   // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
   const listLoaded = responseData !== undefined
@@ -747,7 +750,13 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         carryoverDays={carryoverDays}
         onCarryoverChange={setCarryoverDays}
         onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget)}
-        onSaveLeave={() => void handleSaveLeave()}
+        onSaveLeave={() => void negativeLeave.requestSave()}
+      />
+      <NegativeLeaveDialog
+        remainingMinutes={negativeLeave.pendingRemaining}
+        avgMinutes={sheetAvgMinutes}
+        onConfirm={() => void negativeLeave.confirm()}
+        onCancel={negativeLeave.cancel}
       />
     </div>
   )

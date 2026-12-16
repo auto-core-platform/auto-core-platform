@@ -19254,6 +19254,18 @@ export interface components {
             allowanceMinutes: number;
             /** @example 0 */
             carryoverMinutes: number;
+            /**
+             * @description Entitled + carryover - booked; negative when overdrawn
+             * @example 4300
+             */
+            remainingMinutes: number;
+            /**
+             * @description Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE
+             * @example [
+             *       "LEAVE_BALANCE_NEGATIVE"
+             *     ]
+             */
+            warnings: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

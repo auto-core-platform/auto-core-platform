@@ -63596,6 +63596,21 @@
             "type": "number",
             "example": 0
           },
+          "remainingMinutes": {
+            "type": "number",
+            "example": 4300,
+            "description": "Entitled + carryover - booked; negative when overdrawn"
+          },
+          "warnings": {
+            "example": [
+              "LEAVE_BALANCE_NEGATIVE"
+            ],
+            "description": "Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -63611,6 +63626,8 @@
           "year",
           "allowanceMinutes",
           "carryoverMinutes",
+          "remainingMinutes",
+          "warnings",
           "createdAt",
           "updatedAt"
         ]
