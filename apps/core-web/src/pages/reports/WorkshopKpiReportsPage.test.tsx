@@ -85,7 +85,7 @@ describe('WorkshopKpiReportsPage KPI targets (AUT-1979)', () => {
     expect(screen.queryByTestId('kpi-target-utilisation')).not.toBeInTheDocument()
     const hint = screen.getByTestId('kpi-target-missing')
     expect(hint).toHaveTextContent('Kein Ziel hinterlegt.')
-    expect(within(hint).getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-1')
+    expect(within(hint).getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-1#kpi-targets')
   })
 
   it('shows neither hint nor light while the targets are not loaded', () => {
@@ -631,7 +631,7 @@ describe('WorkshopKpiReportsPage KPI target link for another site (AUT-1979)', (
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter initialEntries={['/workshop/reports/kpis?siteId=site-2']}><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(useWorkshopKpiTargets).toHaveBeenLastCalledWith('site-2', true)
-    expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-2')
+    expect(screen.getByRole('link', { name: 'Ziel festlegen' })).toHaveAttribute('href', '/settings/labor?siteId=site-2#kpi-targets')
   })
 })
 
