@@ -29,6 +29,9 @@ vi.mock('@/components/customers/use-customer-picker-search', () => ({
 vi.mock('@/api/vehicle-lookup', () => ({
   useCustomerVehicles: (customerId: string | null) => ({ vehicles: customerId ? api.vehicles : [], isError: false }),
 }))
+vi.mock('@/components/workshop/NewEstimateAddVehicle', () => ({
+  NewEstimateAddVehicle: ({ customerId }: { customerId: string }) => <button type="button">{`add-vehicle:${customerId}`}</button>,
+}))
 vi.mock('@/api/workshop-estimates', () => ({
   useCreateWorkshopEstimateQuote: () => ({ mutateAsync: api.createQuote, isPending: false }),
 }))
@@ -110,6 +113,14 @@ describe('NewEstimateDialog (AUT-1918)', () => {
 
     expect(await screen.findByText(text.vehicleNone)).toBeTruthy()
     expect((screen.getByRole('button', { name: text.submit }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: `add-vehicle:${CUSTOMER}` })).toBeTruthy()
+  })
+
+  it('offers no add-vehicle action while the customer has vehicles', async () => {
+    open({ customerId: CUSTOMER, vehicleId: VEHICLE })
+
+    expect(await screen.findByText('Max Mustermann')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^add-vehicle:/ })).toBeNull()
   })
 
   it('asks for a customer first when opened without context', () => {
