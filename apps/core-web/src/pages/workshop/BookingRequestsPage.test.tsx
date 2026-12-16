@@ -273,7 +273,7 @@ describe('BookingRequestsPage', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
         acceptedText('WO-2026-0010'),
-        { action: { label: copy.openOrder, onClick: expect.any(Function) } },
+        { action: { label: copy.openOrder.replace('{{number}}', 'WO-2026-0010'), onClick: expect.any(Function) } },
       ),
     )
   })
