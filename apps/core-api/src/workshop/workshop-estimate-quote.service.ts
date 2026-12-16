@@ -18,6 +18,21 @@ const REUSABLE_STATUSES: ReadonlySet<WorkshopOrderStatus> = new Set([
   WorkshopOrderStatus.IN_PROGRESS,
 ]);
 
+/** AUT-2658: id and number of the newest version; follow-up endpoints take the version id, not the estimate id. */
+function newestVersion(
+  versions: ReadonlyArray<{ id: string; version: number }>,
+): {
+  versionId: string;
+  version: number;
+} {
+  const [first, ...rest] = versions;
+  if (!first) {
+    throw new Error('Workshop estimate has no version');
+  }
+  const newest = rest.reduce((a, b) => (b.version > a.version ? b : a), first);
+  return { versionId: newest.id, version: newest.version };
+}
+
 /**
  * AUT-1918: "Neuer Kostenvoranschlag" in one call. Reuses the open order of the vehicle, otherwise opens an INTAKE
  * order without intake values, and makes sure the order has an estimate. Rights, tenant and site are checked by
@@ -69,9 +84,24 @@ export class WorkshopEstimateQuoteService {
       orderNumber: order.order_number,
       estimateId: estimate.id,
       estimateNumber: estimate.estimate_number,
-      version: Math.max(1, ...estimate.versions.map((v) => v.version)),
+      ...newestVersion(estimate.versions),
       reused: false,
+      warnings: await this.holderWarnings(scope.tenantId, dto),
     };
+  }
+
+  /** AUT-2531: a customer other than the holder is allowed; the answer only says so (holder must be set). */
+  private async holderWarnings(
+    tenantId: string,
+    dto: CreateWorkshopEstimateQuoteDto,
+  ): Promise<WorkshopEstimateQuoteResponseDto['warnings']> {
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: dto.vehicleId, tenant_id: tenantId },
+      select: { customer_id: true },
+    });
+    return vehicle?.customer_id && vehicle.customer_id !== dto.customerId
+      ? ['CUSTOMER_NOT_VEHICLE_HOLDER']
+      : [];
   }
 
   private async reuseOpenOrder(
@@ -89,7 +119,7 @@ export class WorkshopEstimateQuoteService {
             id: true,
             estimate_number: true,
             versions: {
-              select: { version: true },
+              select: { id: true, version: true },
               orderBy: { version: 'desc' },
               take: 1,
             },
@@ -113,11 +143,9 @@ export class WorkshopEstimateQuoteService {
       orderNumber: live.order_number,
       estimateId: existing?.id ?? created!.id,
       estimateNumber: existing?.estimate_number ?? created!.estimate_number,
-      version: Math.max(
-        1,
-        ...(existing?.versions ?? created!.versions).map((v) => v.version),
-      ),
+      ...newestVersion(existing?.versions ?? created!.versions),
       reused: true,
+      warnings: await this.holderWarnings(tenantId, dto),
     };
   }
 }

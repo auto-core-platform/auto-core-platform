@@ -12,6 +12,8 @@ const SITE_B = '00000000-0000-4000-8000-0000000000b1';
 const ORDER_SENT_TODAY = '00000000-0000-4000-8000-0000000000d1';
 const ORDER_APPROVED = '00000000-0000-4000-8000-0000000000d2';
 const ORDER_OTHER_SITE = '00000000-0000-4000-8000-0000000000d3';
+const ORDER_DRAFT = '00000000-0000-4000-8000-0000000000d4';
+const ESTIMATE_DRAFT = '00000000-0000-4000-8000-0000000000e3';
 const ESTIMATE_SENT = '00000000-0000-4000-8000-0000000000e1';
 const ESTIMATE_APPROVED = '00000000-0000-4000-8000-0000000000e2';
 
@@ -45,11 +47,13 @@ function buildService(options: {
     workshopOrderRow(ORDER_SENT_TODAY, SITE_A),
     workshopOrderRow(ORDER_APPROVED, SITE_A),
     workshopOrderRow(ORDER_OTHER_SITE, SITE_B),
+    workshopOrderRow(ORDER_DRAFT, SITE_A),
   ];
 
   const grouped = [
     { estimate_id: ESTIMATE_SENT, _max: { version: 1 } },
     { estimate_id: ESTIMATE_APPROVED, _max: { version: 1 } },
+    { estimate_id: ESTIMATE_DRAFT, _max: { version: 2 } },
   ];
 
   const versions = [
@@ -75,6 +79,18 @@ function buildService(options: {
       estimate: {
         estimate_number: 'KV-2026-0002',
         workshop_order_id: ORDER_APPROVED,
+      },
+    },
+    {
+      id: 'ver-draft',
+      version: 2,
+      status: WorkshopEstimateStatus.DRAFT,
+      sent_at: null,
+      valid_until: null,
+      total_gross: null,
+      estimate: {
+        estimate_number: 'KV-2026-0003',
+        workshop_order_id: ORDER_DRAFT,
       },
     },
   ];
@@ -159,6 +175,26 @@ describe('McpWorkshopOrderReadService', () => {
       pageCount: 1,
     });
   });
+
+  it.each([
+    ['DRAFT', ORDER_DRAFT, 'KV-2026-0003'],
+    ['SENT', ORDER_SENT_TODAY, 'KV-2026-0001'],
+    ['APPROVED', ORDER_APPROVED, 'KV-2026-0002'],
+  ] as const)(
+    'estimate_status %s returns only the order whose current estimate has that status (AUT-2537)',
+    async (estimateStatus, orderId, number) => {
+      const { service } = buildService({});
+      const page = await service.listWorkshopOrders({
+        estimate_status: estimateStatus,
+      });
+
+      expect(page.data.map((row) => row.id)).toEqual([orderId]);
+      expect(page.data[0].estimate).toMatchObject({
+        number,
+        status: estimateStatus,
+      });
+    },
+  );
 
   it('scopes orders to the active tenant and site from the session', async () => {
     const { service, prisma } = buildService({ siteId: SITE_B, tenantId: TENANT_B });

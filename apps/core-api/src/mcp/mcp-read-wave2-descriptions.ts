@@ -16,6 +16,14 @@ export const MCP_WAVE2_READ_TOOL_DESCRIPTIONS: Record<
     'List workshop estimate versions at the active site; filter by customer, order, status, or sent date range',
     'KVA-Versionen am aktiven Standort listen; Filter nach Kunde, Auftrag, Status oder Versandzeitraum',
   ),
+  get_estimate: bilingual(
+    'Read one estimate version at the active site: status, totals, validity, approval; no customer or vehicle block',
+    'Eine KVA-Version am aktiven Standort lesen: Status, Summen, Gültigkeit, Freigabe; ohne Kunden- oder Fahrzeugblock',
+  ),
+  list_estimate_lines: bilingual(
+    'Lines of one estimate version (sent snapshot or draft preview), read only; pageSize max 25',
+    'Positionen einer KVA-Version (versendeter Stand oder Entwurf), nur lesend; pageSize max. 25',
+  ),
   list_order_communications: bilingual(
     'Communication timeline for one workshop order without message bodies (pageSize max 25)',
     'Kommunikationsverlauf zu einem Werkstattauftrag ohne Nachrichtentexte (pageSize max. 25)',

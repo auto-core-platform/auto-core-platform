@@ -48306,6 +48306,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           }
         },
         "required": [
@@ -48345,6 +48349,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           },
           "block_level": {
             "type": "string",
@@ -49727,7 +49735,7 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "AUT-2026: false skips the automatic ready email when this update completes the order. Default true."
+            "description": "AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice."
           }
         }
       },
@@ -50640,6 +50648,11 @@
             "type": "string",
             "example": "KV-2026-0011"
           },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
           "version": {
             "type": "number",
             "description": "Number of the newest estimate version (anchor target).",
@@ -50648,6 +50661,17 @@
           "reused": {
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
+            "example": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER_NOT_VEHICLE_HOLDER"
+              ]
+            }
           }
         },
         "required": [
@@ -50655,8 +50679,10 @@
           "orderNumber",
           "estimateId",
           "estimateNumber",
+          "versionId",
           "version",
-          "reused"
+          "reused",
+          "warnings"
         ]
       },
       "WorkshopEstimateApprovalDto": {

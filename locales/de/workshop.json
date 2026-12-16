@@ -1221,10 +1221,15 @@
       "openEstimate": "KVA {{number}} nicht freigegeben.",
       "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
       "notifyLabel": "Kunde benachrichtigen",
-      "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
+      "notify": "Der Kunde bekommt nur dann eine E-Mail, wenn Sie das hier ausdrücklich ankreuzen und seine Adresse bestätigt ist.",
       "confirm": "Fertigmelden",
       "blockedHeading": "Offene Teile",
-      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren."
+      "blockedReason": "Erst Teile entnehmen oder Anforderung stornieren.",
+      "reasonRequired": "Grund erforderlich",
+      "noBillable": "Keine abrechenbaren Positionen (€ 0,00).",
+      "notifyAddress": "An {{email}}",
+      "notifyNoAddress": "Keine bestätigte E-Mail-Adresse",
+      "notifyUnconfirmed": "{{email}} (nicht bestätigt)"
     },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
@@ -1919,8 +1924,6 @@
       "returnDue": "Zurück am",
       "nextReservation": "Nächste Reservierung"
     },
-    "overdueSince_one": "überfällig seit {{count}} Tag",
-    "overdueSince_other": "überfällig seit {{count}} Tagen",
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
@@ -2288,7 +2291,7 @@
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
-    "versionDraftSubline": "Entwurf · noch nicht gesendet",
+    "versionDraftSubline": "Noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
     "sentChannel": {
@@ -3217,7 +3220,8 @@
       "SENT": "Gesendet – Kunde ausstehend",
       "DECLINED": "Vom Kunden abgelehnt",
       "EXPIRED": "Abgelaufen"
-    }
+    },
+    "reasonRequired": "Grund erforderlich"
   },
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
@@ -3252,6 +3256,7 @@
     "vehicleNone": "Keine Fahrzeuge",
     "addVehicle": "Fahrzeug anlegen",
     "submit": "Auftrag mit KVA anlegen",
+    "notHolder": "Kunde ist nicht Halter des Fahrzeugs",
     "createsOrder": "Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.",
     "submitting": "Wird angelegt…",
     "cancel": "Abbrechen",

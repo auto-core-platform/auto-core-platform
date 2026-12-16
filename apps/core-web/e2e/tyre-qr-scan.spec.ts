@@ -95,6 +95,29 @@ test.describe('Tyre label scan (AUT-1136)', () => {
     })
   }
 
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }] as const) {
+    test(`WHEN the scanner opens without camera THEN the labelled code field has focus and takes typed text (${viewport.width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await enableScan(page)
+      await denyCamera(page)
+      await mockTyreRoutes(page)
+      await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+      await waitForDeNamespace(page, 'inventory')
+
+      await page.getByRole('button', { name: 'Reifenetikett scannen' }).click()
+      const code = page.getByLabel('Code', { exact: true })
+      await expect(code).toBeFocused()
+      await expect(page.getByText('Code', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Schließen' }).first()).not.toBeFocused()
+      await page.keyboard.type('3f2a9c1e')
+      await expect(code).toHaveValue('3f2a9c1e')
+      await testInfo.attach(`tyre-scan-no-camera-focus-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('WHEN the set is on another accessible site THEN the prompt shows and the site stays until confirmed', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await enableScan(page)

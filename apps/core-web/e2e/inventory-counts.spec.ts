@@ -1346,6 +1346,34 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     return dialog
   }
 
+  for (const size of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
+    test(`AUT-2560: WHEN the counted quantity is empty or -1 THEN the add-line button is disabled with the reason under it (${size.width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(size)
+      const mock = await mockCounts(page, countIn('COUNTING'))
+      const bodies = await mockAddLine(page, mock)
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+      const dialog = await addFoundLine(page, '')
+      const submit = dialog.getByRole('button', { name: ADD.submit })
+      const star = (selector: string) => dialog.locator(selector).evaluate((element) => getComputedStyle(element, '::after').content)
+
+      expect(await star('label[for="inventory-count-add-quantity"]')).toContain('*')
+      expect(await star('label[for="inventory-count-add-bin"]')).toContain('*')
+      await expect(submit).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(DE_INVENTORY.quantityField.required)
+      await attach(page, testInfo, `inventory-count-add-line-empty-reason-de-${size.width}`)
+
+      await dialog.getByLabel(ADD.quantity).fill('-1')
+      await expect(page.getByTestId('disabled-reason')).toHaveText(DE_INVENTORY.quantityField.negative)
+      await expect(submit).toBeDisabled()
+      await attach(page, testInfo, `inventory-count-add-line-negative-reason-de-${size.width}`)
+
+      await dialog.getByLabel(ADD.quantity).fill('0')
+      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await expect(submit).toBeEnabled()
+      expect(bodies).toEqual([])
+    })
+  }
+
   test('AUT-2119: a found item without a position is added in the web, counted and marked as a web addition', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const errors = collectFlowErrors(page)

@@ -567,7 +567,10 @@ describe('Loaner vehicles (e2e)', () => {
 
       await expect(
         prisma.loanerVehicleDamage.count({
-          where: { tenant_id: tenant.tenantId, loaner_vehicle_id: loanerVehicleId },
+          where: {
+            tenant_id: tenant.tenantId,
+            loaner_vehicle_id: loanerVehicleId,
+          },
         }),
       ).resolves.toBe(1);
     });
@@ -611,7 +614,11 @@ describe('Loaner vehicles (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       expect(list.body.data).toEqual([
-        expect.objectContaining({ phase: 'HANDOVER', zone: 'ROOF', hasPhoto: false }),
+        expect.objectContaining({
+          phase: 'HANDOVER',
+          zone: 'ROOF',
+          hasPhoto: false,
+        }),
       ]);
     });
 
@@ -991,6 +998,44 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
 
     expect(response.body.status).toBe('AVAILABLE');
+  });
+
+  it('answers a duplicate fleet vehicle with LOANER_VEHICLE_ALREADY_IN_FLEET, never PRISMA_P2002 (AUT-2518)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2023,
+        plate: 'W-DUP 1',
+      },
+    });
+    const otherVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        make: 'Skoda',
+        model: 'Scala',
+        year: 2023,
+        plate: 'W-DUP 2',
+      },
+    });
+    const post = (vehicleId: string, displayName: string) =>
+      request(app.getHttpServer())
+        .post('/api/workshop/loaner-vehicles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ vehicleId, displayName });
+
+    await post(vehicle.id, 'Haus Fabia').expect(201);
+
+    const duplicate = await post(vehicle.id, 'Haus Fabia 2').expect(409);
+    expect(duplicate.body.code).toBe('LOANER_VEHICLE_ALREADY_IN_FLEET');
+    expect(duplicate.body.displayName).toBe('Haus Fabia');
+    expect(JSON.stringify(duplicate.body)).not.toContain('PRISMA_P2002');
+    expect(JSON.stringify(duplicate.body)).not.toContain(
+      'A record with this value already exists',
+    );
+
+    await post(otherVehicle.id, 'Haus Scala').expect(201);
   });
 
   it('returns 404 when fetching a booking from another site context', async () => {
@@ -1394,7 +1439,11 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   describe('early hand-over (AUT-2019)', () => {
-    const handOverBody = { odometerOut: 5000, fuelOut: 80, driverLicenceChecked: true };
+    const handOverBody = {
+      odometerOut: 5000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+    };
     const handOver = (id: string, body: Record<string, unknown>) =>
       request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
@@ -1407,11 +1456,15 @@ describe('Loaner vehicles (e2e)', () => {
       const rejected = await handOver(booking.id, {}).expect(409);
       expect(rejected.body.code).toBe('LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED');
       expect(rejected.body.plannedFrom).toBe('10.10.2026 10:00');
-      const untouched = await prisma.loanerBooking.findFirstOrThrow({ where: { id: booking.id } });
+      const untouched = await prisma.loanerBooking.findFirstOrThrow({
+        where: { id: booking.id },
+      });
       expect(untouched.status).toBe('RESERVED');
       expect(untouched.planned_from.toISOString()).toBe(booking.plannedFrom);
 
-      const handed = await handOver(booking.id, { confirmEarlyHandover: true }).expect(201);
+      const handed = await handOver(booking.id, {
+        confirmEarlyHandover: true,
+      }).expect(201);
       expect(handed.body.status).toBe('HANDED_OVER');
       expect(handed.body.plannedFrom).toBe(CREATE_CLOCK.toISOString());
       expect(handed.body.handedOverAt).toBe(CREATE_CLOCK.toISOString());
@@ -1421,19 +1474,28 @@ describe('Loaner vehicles (e2e)', () => {
       ['advisor', 201],
       ['sales', 201],
       ['mechanic', 403],
-    ] as const)('confirmed early hand-over as %s answers %i', async (who, status) => {
-      const booking = await createReservedBooking();
-      const token = { advisor: advisorToken, sales: salesToken, mechanic: mechanicToken }[who];
-      await request(app.getHttpServer())
-        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
-        .set('Authorization', `Bearer ${token}`)
-        .send({ ...handOverBody, confirmEarlyHandover: true })
-        .expect(status);
-      const row = await prisma.loanerBooking.findFirstOrThrow({ where: { id: booking.id } });
-      expect(row.planned_from.toISOString()).toBe(
-        status === 403 ? booking.plannedFrom : CREATE_CLOCK.toISOString(),
-      );
-    });
+    ] as const)(
+      'confirmed early hand-over as %s answers %i',
+      async (who, status) => {
+        const booking = await createReservedBooking();
+        const token = {
+          advisor: advisorToken,
+          sales: salesToken,
+          mechanic: mechanicToken,
+        }[who];
+        await request(app.getHttpServer())
+          .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ ...handOverBody, confirmEarlyHandover: true })
+          .expect(status);
+        const row = await prisma.loanerBooking.findFirstOrThrow({
+          where: { id: booking.id },
+        });
+        expect(row.planned_from.toISOString()).toBe(
+          status === 403 ? booking.plannedFrom : CREATE_CLOCK.toISOString(),
+        );
+      },
+    );
 
     it('reports the overlap the earlier start causes', async () => {
       const first = await createReservedBooking({
@@ -1445,9 +1507,13 @@ describe('Loaner vehicles (e2e)', () => {
         plannedTo: '2026-10-06T08:00:00.000Z',
       });
       moveClockToStart(first);
-      const conflict = await handOver(second.id, { confirmEarlyHandover: true }).expect(409);
+      const conflict = await handOver(second.id, {
+        confirmEarlyHandover: true,
+      }).expect(409);
       expect(conflict.body.code).toBe('LOANER_BOOKING_OVERLAP');
-      const stillReserved = await prisma.loanerBooking.findFirstOrThrow({ where: { id: second.id } });
+      const stillReserved = await prisma.loanerBooking.findFirstOrThrow({
+        where: { id: second.id },
+      });
       expect(stillReserved.status).toBe('RESERVED');
     });
   });
