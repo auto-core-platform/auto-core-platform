@@ -313,6 +313,7 @@
         "overdueSince": "Überfällig seit {{date}}",
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Fertig bis {{time}}",
+        "readyByTimeOverdue": "Fertig bis {{time}} – überfällig",
         "readyByDateTime": "Fertig bis {{date}}, {{time}}"
       },
       "scanLabel": "Etikett scannen",

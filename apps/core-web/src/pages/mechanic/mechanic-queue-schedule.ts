@@ -56,12 +56,20 @@ export function formatQueueSchedule(item: ScheduleFields, t: Translate, now: Dat
   return relativeLabel(day, sameDay ? formatTimeInZone(item.orderScheduledStartAt, zone) : null, now, t, zone)
 }
 
-/** "Fertig bis 16:00" (time only when the promised end is today). */
+/** True when the promised end falls on today and has already passed (earlier days are covered by the schedule label). */
+export function isQueueReadyByOverdueToday(item: ScheduleFields, now: Date = new Date()): boolean {
+  if (!item.orderScheduledEndAt) return false
+  const end = new Date(item.orderScheduledEndAt)
+  return dayDiff(end, now) === 0 && end.getTime() < now.getTime()
+}
+
+/** "Fertig bis 16:00" (time only when the promised end is today); "Fertig bis 08:00 – überfällig" once it has passed. */
 export function formatQueueReadyBy(item: ScheduleFields, t: Translate, now: Date = new Date()): string | null {
   if (!item.orderScheduledEndAt) return null
   const end = new Date(item.orderScheduledEndAt)
   const time = formatTimeInZone(item.orderScheduledEndAt, resolvedSystemTimeZone())
   if (!time) return null
+  if (isQueueReadyByOverdueToday(item, now)) return t('mechanic.queue.schedule.readyByTimeOverdue', { time })
   if (dayDiff(end, now) === 0) return t('mechanic.queue.schedule.readyByTime', { time })
   return t('mechanic.queue.schedule.readyByDateTime', { date: formatDateShort(end.toISOString(), { timeZone: resolvedSystemTimeZone() }), time })
 }
