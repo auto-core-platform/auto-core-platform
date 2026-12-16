@@ -156,6 +156,10 @@
       "public": true,
       "params": []
     },
+    "BANK_PERIOD_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "BANK_RECONCILIATION_CONFLICT": {
       "public": true,
       "params": []
@@ -183,6 +187,14 @@
       "params": []
     },
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_UNDO_INVOICE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "BANK_UNDO_NOT_LATEST": {
       "public": true,
       "params": []
     },

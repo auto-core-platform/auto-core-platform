@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   AuditActorType,
   AuditLogAction,
@@ -27,6 +31,9 @@ import {
   assertAllBankInvoices,
   assertBankVersion,
   bankMatchConflict,
+  bankPeriodLocked,
+  bankUndoInvoiceChanged,
+  bankUndoNotLatest,
   invalidBankAllocation,
 } from './bank-matching.errors.js';
 import {
@@ -92,14 +99,71 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
   };
 }
 
+const REVISION_V2 = 'v2:';
+
+// Optimistic concurrency fingerprint. Finalized credit notes are deliberately not part of it (AUT-2659): they
+// never touch the invoice row and the undo recomputes the balance with them anyway.
 function invoiceRevision(invoice: BankInvoice, excludePayment?: string) {
+  return (
+    REVISION_V2 +
+    fingerprint({
+      updatedAt: invoice.updatedAt,
+      status: invoice.status,
+      gross: invoice.total_gross,
+      payments: invoice.payments.filter(({ id }) => id !== excludePayment),
+    })
+  );
+}
+
+// Rows stored before v2 hashed the credit notes finalized at that time; later credits must not invalidate them.
+function legacyInvoiceRevision(
+  invoice: BankInvoice,
+  payment: { id: string; createdAt: Date },
+) {
   return fingerprint({
     updatedAt: invoice.updatedAt,
     status: invoice.status,
     gross: invoice.total_gross,
-    credits: invoice.credit_notes,
-    payments: invoice.payments.filter(({ id }) => id !== excludePayment),
+    credits: invoice.credit_notes
+      .filter(
+        ({ finalized_at }) =>
+          !finalized_at || finalized_at <= payment.createdAt,
+      )
+      .map(({ id, total_gross }) => ({ id, total_gross })),
+    payments: invoice.payments.filter(({ id }) => id !== payment.id),
   });
+}
+
+function matchesStoredRevision(
+  invoice: BankInvoice,
+  payment: {
+    id: string;
+    createdAt: Date;
+    bank_invoice_revision: string | null;
+  },
+) {
+  return payment.bank_invoice_revision?.startsWith(REVISION_V2)
+    ? invoiceRevision(invoice, payment.id) === payment.bank_invoice_revision
+    : legacyInvoiceRevision(invoice, payment) === payment.bank_invoice_revision;
+}
+
+async function assertUndoPeriodOpen(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  invoices: readonly BankInvoice[],
+) {
+  try {
+    await assertInvoicePeriodsOpen(tx, tenantId, legalEntityId, invoices);
+  } catch (error) {
+    if (
+      error instanceof UnprocessableEntityException &&
+      (error.getResponse() as { code?: string }).code === 'FISCAL_PERIOD_LOCKED'
+    ) {
+      throw bankPeriodLocked();
+    }
+    throw error;
+  }
 }
 
 async function assertInvoicePeriodsOpen(
@@ -396,7 +460,7 @@ export class BankAllocationService {
       ids: selected.map(({ invoice_id }) => invoice_id),
     });
     assertAllBankInvoices(invoices.length, selected.length);
-    await assertInvoicePeriodsOpen(
+    await assertUndoPeriodOpen(
       tx,
       access.tenantId,
       transfer.legal_entity_id,
@@ -408,10 +472,19 @@ export class BankAllocationService {
 
     for (const payment of selected) {
       const invoice = invoicesById.get(payment.invoice_id)!;
-      if (
-        invoiceRevision(invoice, payment.id) !== payment.bank_invoice_revision
-      )
-        throw bankMatchConflict();
+      if (!matchesStoredRevision(invoice, payment)) {
+        const later = await tx.payment.findFirst({
+          where: {
+            tenant_id: access.tenantId,
+            invoice_id: invoice.id,
+            id: { not: payment.id },
+            status: PaymentStatus.SETTLED,
+            createdAt: { gt: payment.createdAt },
+          },
+          select: { id: true },
+        });
+        throw later ? bankUndoNotLatest() : bankUndoInvoiceChanged();
+      }
       await updateInvoice(
         context,
         invoice,

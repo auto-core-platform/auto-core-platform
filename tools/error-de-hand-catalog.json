@@ -1064,5 +1064,8 @@
   "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
   "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
   "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
-  "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen."
+  "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
+  "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
+  "BANK_UNDO_INVOICE_CHANGED": "Die Rechnung wurde nach dieser Zuordnung geändert. Rechnung öffnen, Änderung prüfen und die Korrektur dort buchen.",
+  "BANK_PERIOD_LOCKED": "Die Rechnung liegt in einer gesperrten Periode. Bitte die Korrektur in einer offenen Periode buchen lassen."
 }
