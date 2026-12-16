@@ -13,6 +13,8 @@ import { createLoanerFleetActions, type LoanerActionContext } from '@/features/a
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNavigate } from 'react-router-dom'
 import type { LoanerAvailabilityResponse, LoanerBooking } from '@/api/loaner-vehicles'
+import { LoanerLoanActions } from './components/LoanerLoanActions'
+import type { LoanerBookingButtonProps } from './use-loaner-page-actions'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -28,6 +30,7 @@ import {
 
 type LoanerAvailabilityCardProps = {
   onBook: (vehicleId: string, range: { from: string; to: string }) => void
+  buttonProps: (booking: LoanerBooking) => LoanerBookingButtonProps
 }
 
 type AvailabilityItem = LoanerAvailabilityResponse['data'][number]
@@ -51,13 +54,17 @@ function useAvailabilityStatusText() {
 function AvailabilityRow({
   item,
   blocker,
+  loan,
   asOf,
   onBook,
+  buttonProps,
 }: {
   item: AvailabilityItem
   blocker: LoanerBooking | undefined
+  loan: LoanerBooking | null
   asOf: Date
   onBook: () => void
+  buttonProps: LoanerAvailabilityCardProps['buttonProps']
 }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -88,6 +95,7 @@ function AvailabilityRow({
         <p className='text-sm text-muted-foreground'>{statusText(item, blocker, asOf)}</p>
       </div>
       {action}
+      {loan ? <LoanerLoanActions booking={loan} vehicleName={item.vehicle.displayName} buttonProps={buttonProps(loan)} /> : null}
     </li>
   )
 }
@@ -109,6 +117,7 @@ function AvailabilityList({
   from,
   to,
   onBook,
+  buttonProps,
 }: {
   data: LoanerAvailabilityResponse | undefined
   isLoading: boolean
@@ -118,6 +127,7 @@ function AvailabilityList({
   from: Date
   to: Date
   onBook: LoanerAvailabilityCardProps['onBook']
+  buttonProps: LoanerAvailabilityCardProps['buttonProps']
 }) {
   const { t } = useTranslation('workshop')
   const bookings = useLoanerBookings().data?.data ?? []
@@ -132,13 +142,15 @@ function AvailabilityList({
     empty: <AvailabilityMessage text={t('loaner.availability.empty')} />,
     list: (
       <ul className='space-y-2' aria-label={t('loaner.availability.title')}>
-        {rows.map(({ item, blocker, asOf }) => (
+        {rows.map(({ item, blocker, loan, asOf }) => (
           <AvailabilityRow
             key={item.vehicle.id}
             item={item}
             blocker={blocker}
+            loan={loan}
             asOf={asOf}
             onBook={() => onBook(item.vehicle.id, range)}
+            buttonProps={buttonProps}
           />
         ))}
       </ul>
@@ -169,7 +181,7 @@ function QuickRange({ onPick }: { onPick: (range: { from: string; to: string }) 
   )
 }
 
-export function LoanerAvailabilityCard({ onBook }: LoanerAvailabilityCardProps) {
+export function LoanerAvailabilityCard({ onBook, buttonProps }: LoanerAvailabilityCardProps) {
   const { t } = useTranslation('workshop')
   const [range, setRange] = useState(() => loanerQuickRange('tomorrow'))
   const fromDate = new Date(range.from)
@@ -219,6 +231,7 @@ export function LoanerAvailabilityCard({ onBook }: LoanerAvailabilityCardProps) 
           from={fromDate}
           to={toDate}
           onBook={onBook}
+          buttonProps={buttonProps}
         />
       </CardContent>
     </Card>
