@@ -7,6 +7,7 @@ import { WorkshopOrderIntakeDialog } from './WorkshopOrderIntakeDialog'
 import { createHttpError } from '@/lib/error-utils'
 import { deWorkshop } from '@/test/de-workshop'
 import { deCustomers } from '@/test/de-customers'
+import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 
 const oi = deWorkshop.orderIntake
 const ss = deWorkshop.startService
@@ -213,9 +214,10 @@ describe('WorkshopOrderIntakeDialog', () => {
   it('shows the backend error message when workshop order creation fails', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
-    expect(
-      screen.getByText(oi.description),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(oi.descriptionPickerl)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(oi.searchLabel)).toHaveAttribute('placeholder', oi.searchPlaceholder)
+    expect(screen.getByLabelText(oi.odometerPlaceholder)).not.toHaveAttribute('placeholder')
+    expect(screen.getByLabelText(oi.fuelPlaceholder)).not.toHaveAttribute('placeholder')
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
@@ -232,7 +234,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(screen.getByPlaceholderText(oi.notesPlaceholder), { target: { value: 'Bremsen quietschen' } })
+    fireEvent.change(screen.getByLabelText(oi.notesLabel), { target: { value: 'Bremsen quietschen' } })
     fireEvent.change(screen.getByLabelText(oi.internalNote), { target: { value: 'Kunde wartet' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
@@ -248,7 +250,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     expect(await screen.findByLabelText(ss.callbackPhone)).toHaveValue('+43 660 1111111')
     fireEvent.change(screen.getByLabelText(ss.callbackPhone), { target: { value: '+43 660 2222222' } })
-    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '2099-12-10T17:00' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })
     fireEvent.change(screen.getByLabelText(ss.approvalLimit), { target: { value: '200' } })
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
@@ -278,10 +280,20 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  it('shows the pickup in German date format, empty, whatever the browser locale (AUT-2639)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    const date = await screen.findByLabelText(ss.pickup.label)
+    expect(date).toHaveAttribute('type', 'text')
+    expect(date).toHaveAttribute('placeholder', deCommon.dateField.placeholder)
+    expect(date).toHaveValue('')
+    expect(screen.getByLabelText(ss.pickup.timeLabel)).toHaveAttribute('placeholder', deCommon.timeField.placeholder)
+  })
+
   it('fills the pickup field from the tomorrow quick pick (AUT-1962)', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: ss.pickup.tomorrow }))
-    expect((screen.getByLabelText(ss.pickup.label) as HTMLInputElement).value).toMatch(/T17:00$/)
+    expect((screen.getByLabelText(ss.pickup.label) as HTMLInputElement).value).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
+    expect(screen.getByLabelText(ss.pickup.timeLabel)).toHaveValue('17:00')
   })
 
   it('rejects a pickup in the past and an invalid limit without creating the order (AUT-1962)', async () => {
@@ -291,7 +303,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
     fillIntakeValues()
-    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '2001-01-01T10:00' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '01.01.2001' } })
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByText(ss.pickup.past)).toBeInTheDocument()
 
@@ -588,13 +600,13 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
-    await waitFor(() => expect(screen.getByPlaceholderText(oi.searchPlaceholder)).toHaveValue('W-12345AB'))
+    await waitFor(() => expect(screen.getByLabelText(oi.searchLabel)).toHaveValue('W-12345AB'))
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     rerender(<WorkshopOrderIntakeDialog open={false} onOpenChange={vi.fn()} />)
     rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
-    expect(await screen.findByPlaceholderText(oi.searchPlaceholder)).toHaveValue('')
+    expect(await screen.findByLabelText(oi.searchLabel)).toHaveValue('')
   })
 
   it('shows the reference id when order creation fails with a server error', async () => {

@@ -59,7 +59,8 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
     await dialog.getByRole('button', { name: ss.pickup.tomorrow }).click()
     await dialog.getByLabel(ss.approvalLimit).fill('200')
     await dialog.getByLabel(ss.approvalLimit).scrollIntoViewIfNeeded()
-    await expect(dialog.getByLabel(ss.pickup.label)).toHaveValue(/T17:00$/)
+    await expect(dialog.getByLabel(ss.pickup.label, { exact: true })).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
+    await expect(dialog.getByLabel(ss.pickup.timeLabel)).toHaveValue('17:00')
     for (const label of [ss.pickup.today, ss.pickup.tomorrow]) {
       expect((await dialog.getByRole('button', { name: label }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
@@ -73,7 +74,7 @@ test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
   test('error: a pickup in the past is refused and nothing is sent', async ({ page }, testInfo) => {
     const created: unknown[] = []
     const dialog = await openDialog(page, customer, created)
-    await dialog.getByLabel(ss.pickup.label).fill('2001-01-01T10:00')
+    await dialog.getByLabel(ss.pickup.label, { exact: true }).fill('01.01.2001')
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect(dialog.getByText(ss.pickup.past)).toBeVisible()
     await dialog.getByText(ss.pickup.past).scrollIntoViewIfNeeded()

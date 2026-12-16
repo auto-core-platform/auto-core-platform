@@ -15,12 +15,12 @@ import {
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
     FormMessage,
 } from '@/components/ui/form'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
@@ -266,10 +266,10 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                         <FormLabel className="font-normal leading-snug">
                                             {t('dialog.contactEmailOkLabel')}
                                         </FormLabel>
+                                        <InfoHint label={t('dialog.contactEmailOkInfoAria')} data-testid="customer-contact-email-ok-hint">
+                                            {t('dialog.contactEmailOkDescriptionEstimate')}
+                                        </InfoHint>
                                     </div>
-                                    <FormDescription>
-                                        {t('dialog.contactEmailOkDescriptionEstimate')}
-                                    </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}

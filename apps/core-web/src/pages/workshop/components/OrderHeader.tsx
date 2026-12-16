@@ -146,7 +146,9 @@ export function OrderTopBar({
                 <StatusBadge className='shrink-0' status={order.status} />
               </div>
               <p className='min-w-0 break-words text-sm text-muted-foreground'>
-                {joinLabelParts([customerName, vehicleLabel, plate])}
+                {joinLabelParts([customerName, vehicleLabel])}
+                {customerName || vehicleLabel ? ' · ' : null}
+                <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
               </p>
               <p className='min-w-0 break-words text-sm text-muted-foreground'>
                 {hasAnyMeta

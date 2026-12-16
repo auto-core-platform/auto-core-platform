@@ -4,6 +4,7 @@ import { useCustomer } from '@/api/customers'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
+import { PickupDateTimeField } from './PickupDateTimeField'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   eurosToCents,
@@ -95,14 +96,12 @@ export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCom
             {t('startService.pickup.tomorrow')}
           </Button>
         </div>
-        <Input
+        <PickupDateTimeField
           id="pickupPromisedAt"
-          type="datetime-local"
-          className="min-h-11"
           value={pickup}
-          aria-invalid={error === 'pickupPast'}
-          aria-describedby={error === 'pickupPast' ? 'pickupPromisedAt-error' : undefined}
-          onChange={(event) => setPickup(event.target.value)}
+          onChange={setPickup}
+          invalid={error === 'pickupPast'}
+          describedBy={error === 'pickupPast' ? 'pickupPromisedAt-error' : undefined}
         />
         {error === 'pickupPast' && (
           <span id="pickupPromisedAt-error" className="text-destructive text-xs">{t('startService.pickup.past')}</span>
