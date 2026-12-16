@@ -93,7 +93,7 @@ test('AUT-2390: WHEN the start moves onto a day with a planned order THEN the wa
   await page.locator('#leave-edit-start').fill(isoDaysFromNow(11))
   const hint = page.getByTestId('leave-planned-orders')
   await expect(hint).toContainText('WO-2026-0049')
-  // Near the turn of the year the relative range spans New Year and the button reads "Aufteilen und speichern".
+  // Around New Year the range crosses the year and the save button reads "Aufteilen und speichern".
   await expect(page.getByRole('button', { name: /^(Aufteilen und )?speichern$/i })).toBeEnabled()
   await testInfo.attach('hr-leave-edit-planned-orders-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })

@@ -33,6 +33,25 @@ export type PublicBookingSite = {
   maxDaysAhead: number;
 };
 
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * Booking window of ADR-0041 §6.6: `[now + minLeadHours, now + maxDaysAhead]`. The single source for the public slot
+ * list and the booking check, so the list never offers a slot outside the booking window the check uses (AUT-2516). Contradicting
+ * limits (lead beyond horizon) leave no start inside the window.
+ */
+export function isInsideBookingWindow(
+  start: Date,
+  now: Date,
+  limits: Pick<PublicBookingSite, 'minLeadHours' | 'maxDaysAhead'>,
+): boolean {
+  return (
+    start.getTime() >= now.getTime() + limits.minLeadHours * HOUR_MS &&
+    start.getTime() <= now.getTime() + limits.maxDaysAhead * DAY_MS
+  );
+}
+
 export type CapacityContext = {
   tx: Prisma.TransactionClient;
   site: PublicBookingSite;
