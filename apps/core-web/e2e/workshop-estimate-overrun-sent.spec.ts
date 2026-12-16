@@ -166,15 +166,18 @@ test.describe('Workshop order: overrun banner after the revised estimate was sen
     customer_reaction: 'AGREED',
     requires_customer_notice: false,
   }
-  const BANNER_CASES = [
-    ['declined keeps the warning', { ...SETTLED, customer_reaction: 'DECLINED' }, 'overrun-declined-banner-stays-de-1280'],
-    [
-      'a total that rose after the notice warns again',
-      { ...SETTLED, notified_amount_gross: '400.00', requires_customer_notice: true },
-      'overrun-rose-again-banner-de-1280',
-    ],
-    ['a customer not told yet gets the warning', { ...WARNING, notified_at: null }, 'overrun-not-notified-banner-de-1280'],
-  ] as const
+  const ROSE_AGAIN = { ...SETTLED, notified_amount_gross: '400.00', requires_customer_notice: true }
+
+  /** Opens the order with the warning and checks that the banner, not the neutral line, is shown. */
+  async function openBanner(page: Page, warning: Record<string, unknown>) {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockOrder(page, [version('v1', 1, 'APPROVED', '331.20')], warning)
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    const banner = page.getByTestId('estimate-overrun-banner')
+    await expect(banner).toBeVisible()
+    await expect(page.getByTestId('estimate-overrun-settled')).toHaveCount(0)
+    await banner.scrollIntoViewIfNeeded()
+  }
 
   // AUT-2655: the card warns only while the customer still has to be told (or declined).
   for (const width of [1280, 375]) {
@@ -197,17 +200,18 @@ test.describe('Workshop order: overrun banner after the revised estimate was sen
     })
   }
 
-  for (const [name, warning, attachment] of BANNER_CASES) {
-    test(`${name} (1280px)`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: 1280, height: 900 })
-      await mockOrder(page, [version('v1', 1, 'APPROVED', '331.20')], warning)
-      await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+  test('declined keeps the warning (1280px)', async ({ page }, testInfo) => {
+    await openBanner(page, { ...SETTLED, customer_reaction: 'DECLINED' })
+    await testInfo.attach('overrun-declined-banner-stays-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 
-      const banner = page.getByTestId('estimate-overrun-banner')
-      await expect(banner).toBeVisible()
-      await expect(page.getByTestId('estimate-overrun-settled')).toHaveCount(0)
-      await banner.scrollIntoViewIfNeeded()
-      await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-  }
+  test('a total that rose after the notice warns again (1280px)', async ({ page }, testInfo) => {
+    await openBanner(page, ROSE_AGAIN)
+    await testInfo.attach('overrun-rose-again-banner-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a customer not told yet gets the warning (1280px)', async ({ page }, testInfo) => {
+    await openBanner(page, { ...WARNING, notified_at: null })
+    await testInfo.attach('overrun-not-notified-banner-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
