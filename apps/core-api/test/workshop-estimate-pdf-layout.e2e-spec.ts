@@ -8,6 +8,8 @@ import { buildEstimateSnapshot } from '../src/workshop/workshop-estimate.spec.su
 /** A4 (210 mm) minus the 2 x 16 mm page margins the renderer uses, in CSS px (96 dpi). */
 const A4_CONTENT_WIDTH_PX = Math.round(((210 - 32) / 25.4) * 96);
 const TOLERANCE_PX = 1;
+/** Index of the Menge column in both layouts (Nr., Bezeichnung, Menge, ...). */
+const QUANTITY_COLUMN = 2;
 const LONG_DESCRIPTION = `Hauptuntersuchung mit Abgasuntersuchung ${'und zusätzliche Prüfung der Bremsanlage '.repeat(4)}`;
 
 const COMPANY = {
@@ -55,7 +57,12 @@ const LINES = [
 type Box = { left: number; right: number; textRight: number };
 type Measured = {
   headers: Box[];
-  rows: Array<{ cells: Box[]; classes: string[]; overflow: boolean[] }>;
+  rows: Array<{
+    cells: Box[];
+    classes: string[];
+    overflow: boolean[];
+    height: number;
+  }>;
 };
 
 describe('workshop estimate PDF items table at A4 width (rendered)', () => {
@@ -100,6 +107,7 @@ describe('workshop estimate PDF items table at A4 width (rendered)', () => {
               cells: cells.map(box),
               classes: cells.map((c) => c.className),
               overflow: cells.map((c) => c.scrollWidth > c.clientWidth),
+              height: tr.getBoundingClientRect().height,
             };
           }),
         };
@@ -109,35 +117,51 @@ describe('workshop estimate PDF items table at A4 width (rendered)', () => {
     }
   }
 
-  it.each([
-    ['gross (private customer, 5 columns)', undefined, 2],
-    ['net (company customer, 6 columns)', COMPANY, 2],
-  ])(
-    'aligns header and values of every number column and keeps columns apart: %s',
-    async (_label, customer, quantityIndex) => {
+  const CASES = [
+    ['gross (private customer, 5 columns)', undefined],
+    ['net (company customer, 6 columns)', COMPANY],
+  ] as const;
+
+  it('right-aligns header and values of every number column', async () => {
+    for (const [, customer] of CASES) {
       const { headers, rows } = await measure(customer);
       expect(rows).toHaveLength(LINES.length);
-
-      // Rows with a long, wrapping description keep every value inside its own column.
       for (const row of rows) {
         expect(row.cells).toHaveLength(headers.length);
         headers.forEach((header, column) => {
           const cell = row.cells[column];
           if (!cell) throw new Error(`cell ${column} missing`);
-          expect(cell.left).toBeGreaterThanOrEqual(header.left - TOLERANCE_PX);
-          expect(cell.right).toBeLessThanOrEqual(header.right + TOLERANCE_PX);
-          if (column >= quantityIndex) {
-            // Number column: value is right-aligned like its header.
+          if (column >= QUANTITY_COLUMN) {
             expect(row.classes[column]).toBe('num');
             expect(
               Math.abs(cell.textRight - header.textRight),
             ).toBeLessThanOrEqual(TOLERANCE_PX);
           }
+        });
+      }
+    }
+  });
+
+  it('keeps every value, also with a wrapping description, inside its own column', async () => {
+    for (const [, customer] of CASES) {
+      const { headers, rows } = await measure(customer);
+      for (const row of rows) {
+        headers.forEach((header, column) => {
+          const cell = row.cells[column];
+          if (!cell) throw new Error(`cell ${column} missing`);
+          expect(cell.left).toBeGreaterThanOrEqual(header.left - TOLERANCE_PX);
+          expect(cell.right).toBeLessThanOrEqual(header.right + TOLERANCE_PX);
           expect(row.overflow[column]).toBe(false);
         });
       }
+      const [short, wrapped] = rows;
+      expect(wrapped?.height ?? 0).toBeGreaterThan((short?.height ?? 0) * 1.5);
+    }
+  });
 
-      // No two columns overlap.
+  it('lets no two columns overlap and stays within the A4 content width', async () => {
+    for (const [, customer] of CASES) {
+      const { headers } = await measure(customer);
       headers.slice(1).forEach((header, i) => {
         const previous = headers[i];
         if (!previous) throw new Error('header missing');
@@ -146,6 +170,6 @@ describe('workshop estimate PDF items table at A4 width (rendered)', () => {
       expect(headers[headers.length - 1]?.right).toBeLessThanOrEqual(
         A4_CONTENT_WIDTH_PX + TOLERANCE_PX,
       );
-    },
-  );
+    }
+  });
 });
