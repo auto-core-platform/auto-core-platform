@@ -40,11 +40,13 @@ function ExternalReceiptFields({
   date,
   onNumberChange,
   onDateChange,
+  onSubmit,
 }: {
   number: string
   date: string
   onNumberChange: (value: string) => void
   onDateChange: (value: string) => void
+  onSubmit: () => void
 }) {
   const { t } = useTranslation('finance')
   const numberId = useId()
@@ -60,6 +62,9 @@ function ExternalReceiptFields({
           maxLength={40}
           value={number}
           onChange={(event) => onNumberChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onSubmit()
+          }}
         />
       </div>
       <div className="space-y-1">
@@ -239,6 +244,7 @@ function InvoiceSettlementActionsBody({
           date={form.externalDate}
           onNumberChange={form.setExternalNumber}
           onDateChange={form.setExternalDate}
+          onSubmit={() => form.submit()}
         />
       ) : null}
       <div className="flex flex-wrap justify-end gap-2 max-sm:flex-col">
