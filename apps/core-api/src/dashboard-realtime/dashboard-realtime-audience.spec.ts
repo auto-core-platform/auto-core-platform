@@ -95,7 +95,7 @@ describe('entity audience (AUT-2508)', () => {
         ]),
       ).toEqual([
         { rooms: 'site_s1', except: 'tech_t1' },
-        { rooms: ['techuser_u1'] },
+        { rooms: ['techuser_s1:u1'] },
       ]);
       expect(
         planEntityDelivery('t1', { type: 'VEHICLE_SALE', siteId: 's1' }, [
@@ -202,6 +202,8 @@ describe('entity audience (AUT-2508)', () => {
           'site_s1',
           'site_s2',
           'tech_t1',
+          'techuser_s1:u1',
+          'techuser_s2:u1',
           'techuser_u1',
           'tenant_t1',
           'user_u1',

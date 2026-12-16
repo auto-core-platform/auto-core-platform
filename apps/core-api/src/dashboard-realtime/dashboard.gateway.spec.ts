@@ -1088,6 +1088,33 @@ describe('DashboardGateway', () => {
       },
     );
 
+    it('does not deliver the event of a site to an assigned TECH without membership there', async () => {
+      const { received, emittedRooms } = await connectMembers([
+        {
+          userId: 'tech-1',
+          role: 'TECH',
+          sites: ['site-b'],
+          activeSite: 'site-b',
+        },
+        {
+          userId: 'office',
+          role: 'ADMIN',
+          sites: ['site-a'],
+          activeSite: 'site-a',
+        },
+      ]);
+
+      gateway.emitEntityUpdated(
+        'tenant-a',
+        payload({ type: 'WORKSHOP_ORDER', siteId: 'site-a' }),
+        ['tech-1'],
+      );
+
+      expect(received('tech-1')).toBe(0);
+      expect(received('office')).toBe(1);
+      expect(emittedRooms).toContain('techuser_site-a:tech-1');
+    });
+
     it("delivers nothing to TECH when another mechanic's order is created (no recipient)", async () => {
       const { received } = await connectMembers([
         {
@@ -1217,6 +1244,8 @@ describe('DashboardGateway', () => {
         'site_site-a',
         'site_site-b',
         'tech_tenant-a',
+        'techuser_site-a:user-1',
+        'techuser_site-b:user-1',
         'techuser_user-1',
         'tenant_tenant-a',
         'user_user-1',

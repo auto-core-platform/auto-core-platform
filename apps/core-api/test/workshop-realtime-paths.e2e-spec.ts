@@ -179,4 +179,51 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
       expect(event.siteId).toBe(siteId);
     }
   });
+
+  it('WHEN an order is rescheduled THEN the WORKSHOP_ORDER event carries entityId and siteId', async () => {
+    const bay = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.bay.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name: `Path Bay ${Date.now()}`,
+          is_active: true,
+          sort_order: 1,
+          site_id: siteId,
+        },
+      }),
+    );
+    const dayAgo = (offset: number) =>
+      new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${tenant.authToken}`)
+      .send({
+        customerId,
+        vehicleId,
+        status: 'SCHEDULED',
+        bayId: bay.id,
+        scheduledStartAt: `${dayAgo(40)}T08:00:00.000Z`,
+        scheduledEndAt: `${dayAgo(40)}T09:00:00.000Z`,
+        allowPastStart: true,
+      })
+      .expect(201);
+    const orderId = created.body.id as string;
+    events.length = 0;
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set('Authorization', `Bearer ${tenant.authToken}`)
+      .send({
+        scheduledStartAt: `${dayAgo(41)}T10:00:00.000Z`,
+        scheduledEndAt: `${dayAgo(41)}T11:00:00.000Z`,
+        allowPastStart: true,
+      })
+      .expect(200);
+
+    const matched = await waitForOrderEvent(orderId);
+    expect(matched.length).toBeGreaterThan(0);
+    for (const event of matched) {
+      expect(event.siteId).toBe(siteId);
+    }
+  });
 });

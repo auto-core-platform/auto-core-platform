@@ -526,10 +526,11 @@ export function createDashboardRealtimeExtension(
           updateMany: emitAfterQuery(dashboardRealtime, 'updateMany', client),
           deleteMany: emitAfterQuery(dashboardRealtime, 'deleteMany', client),
           async upsert({ model, args, query }) {
-            const ctx = (Prisma.getExtensionContext(this) ?? client) as Record<
-              string,
-              unknown
-            >;
+            const ctx = readContext(
+              Prisma.getExtensionContext(this),
+              client,
+              model,
+            ) as Record<string, unknown>;
             const existed = await upsertTargetExists(ctx, model, args.where);
 
             const flushed = new Set<string>();

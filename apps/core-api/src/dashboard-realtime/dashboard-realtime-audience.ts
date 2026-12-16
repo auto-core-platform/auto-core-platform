@@ -11,8 +11,18 @@ export const TENANT_ROOM_PREFIX = 'tenant_';
 export const USER_ROOM_PREFIX = 'user_';
 /** Every TECH socket of a tenant: the base room emit excludes it. */
 export const TECH_ROOM_PREFIX = 'tech_';
-/** The TECH sockets of one user: the only way a TECH socket gets an event (own task, own attendance). */
+/**
+ * The TECH sockets of one user: the only way a TECH socket gets an event (own task, own attendance).
+ * `techuser_<uid>` takes events without a site; `techuser_<siteId>:<uid>` takes the events of one site and is joined
+ * for the sites the user has an active membership in only (AUT-2508 R30: no TECH event of another site).
+ */
 export const TECH_USER_ROOM_PREFIX = 'techuser_';
+
+export function techUserRoom(userId: string, siteId?: string): string {
+  return siteId
+    ? `${TECH_USER_ROOM_PREFIX}${siteId}:${userId}`
+    : `${TECH_USER_ROOM_PREFIX}${userId}`;
+}
 /** Office and HR roles (permission hr.attendance.read): the audience of HR events. */
 export const HR_ROOM_PREFIX = 'hr_';
 
@@ -81,7 +91,7 @@ export function planEntityDelivery(
 ): EntityDelivery[] {
   const rule = ENTITY_AUDIENCE[payload.type];
   const techRooms = rule.techVisible
-    ? techRecipients.map((uid) => `${TECH_USER_ROOM_PREFIX}${uid}`)
+    ? techRecipients.map((uid) => techUserRoom(uid, payload.siteId))
     : [];
   if (rule.hr) {
     return [{ rooms: [`${HR_ROOM_PREFIX}${tenantId}`, ...techRooms] }];
@@ -117,7 +127,10 @@ export function desiredSocketRooms(input: SocketRoomInput): Set<string> {
   }
   if (input.restricted) {
     rooms.add(`${TECH_ROOM_PREFIX}${input.tenantId}`);
-    rooms.add(`${TECH_USER_ROOM_PREFIX}${input.userId}`);
+    rooms.add(techUserRoom(input.userId));
+    for (const siteId of input.siteIds) {
+      rooms.add(techUserRoom(input.userId, siteId));
+    }
   }
   if (input.canReadHr) {
     rooms.add(`${HR_ROOM_PREFIX}${input.tenantId}`);

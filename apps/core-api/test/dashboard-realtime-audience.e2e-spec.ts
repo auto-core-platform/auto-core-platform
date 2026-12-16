@@ -60,6 +60,22 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
       { ...tenant, firebaseUid: '', email: '', role: 'TECH' },
       'TECH',
     );
+    // R30: a TECH receives the events of the sites it has an active membership in.
+    const mainSiteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
+    const techMember = await prisma.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-tech-${tenant.tenantId}` },
+      select: { id: true },
+    });
+    await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: techMember.id,
+          site_id: mainSiteId,
+          is_active: true,
+        },
+      }),
+    );
     adminSocket = await connect(baseUrl, tenant.authToken);
     techSocket = await connect(baseUrl, techBearer);
     adminSocket.on(DASHBOARD_ENTITY_UPDATED_EVENT, (payload) => {
@@ -169,7 +185,7 @@ describe('Dashboard realtime audience (AUT-2508 e2e)', () => {
   it('WHEN the TECH socket is connected THEN it sits in its TECH user room', async () => {
     const rooms = await app
       .get(DashboardGateway)
-      .server.in(`techuser_e2e-tech-${tenant.tenantId}`)
+      .server.in(`techuser_${siteId}:e2e-tech-${tenant.tenantId}`)
       .fetchSockets();
     expect(rooms).toHaveLength(1);
     expect(rooms[0].rooms.has(`tech_${tenant.tenantId}`)).toBe(true);

@@ -641,7 +641,7 @@ describe('PurchaseReceiptService', () => {
       expect(mockPrismaService.purchaseOrder.update).toHaveBeenCalledWith({
         where: { id: 'order-1' },
         data: { updatedAt: expect.any(Date) },
-        select: { id: true },
+        select: { id: true, site_id: true },
       });
     });
 
