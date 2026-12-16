@@ -38,6 +38,7 @@
     "searching": "Suche…",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "transitLocationName": "Unterwegs",
     "binPicker": {
       "search": "Code oder Name suchen…",
       "empty": "Kein Lagerplatz gefunden",
@@ -244,7 +245,7 @@
   "addItemDialog": {
     "trigger": "Artikel",
     "title": "Lagerartikel anlegen",
-    "sku": "SKU / MPN",
+    "sku": "Artikelnr. / Herstellernr.",
     "skuPlaceholder": "z. B. OF-1001",
     "brand": "Marke",
     "name": "Bezeichnung",

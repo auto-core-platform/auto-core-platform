@@ -63,7 +63,8 @@ describe('AdjustInventoryStockDialog', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 
     await waitFor(() => {
-      expect(screen.getByText(/12,3456/)).toBeInTheDocument()
+      expect(screen.getByText('€ 12,3456')).toBeInTheDocument()
+      expect(screen.queryByText(/12,3456 €/)).not.toBeInTheDocument()
     })
     expect(
       screen.queryByRole('checkbox', { name: deInventory.dialogs.adjustStock.overrideToggle }),

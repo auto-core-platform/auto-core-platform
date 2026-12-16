@@ -38,6 +38,7 @@
     "searching": "Searching…",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "transitLocationName": "In transit",
     "binPicker": {
       "search": "Search code or name…",
       "empty": "No bin found",

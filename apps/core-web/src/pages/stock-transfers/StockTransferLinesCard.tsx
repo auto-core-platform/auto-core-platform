@@ -33,6 +33,7 @@ import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 import { useReceivePrefill } from './use-receive-prefill'
+import { formatLocationLabel } from '@/lib/location-label'
 
 type TransferLine = StockTransfer['lines'][number]
 type InventoryT = TFunction<'inventory'>
@@ -69,9 +70,9 @@ function lineActionsFor(line: TransferLine, access: TransferAccess) {
 }
 
 /** Server-resolved bin label ("CODE — Name"); null when the API sent no code. */
-function binLabel(t: InventoryT, code: string | null | undefined, name: string | null | undefined) {
+function binLabel(code: string | null | undefined, name: string | null | undefined) {
   if (!code) return null
-  return name ? t('shared.locationCodeName', { code, name }) : code
+  return name ? formatLocationLabel(code, name) : code
 }
 
 /** Line bin for display: the code the API resolved, else the caller's own bin list, else the raw id. */
@@ -89,7 +90,7 @@ function binText({
   labels: LinesContext['labels']
 }): string {
   return (
-    binLabel(t, code, name) ??
+    binLabel(code, name) ??
     labels.locationLabelById.get(locationId ?? '') ??
     locationId ??
     t('shared.emDash')
@@ -133,10 +134,10 @@ function DestBinText({ line, ctx }: LineProps) {
   )
 }
 
-function binOptions(t: InventoryT, bins: StorageLocation[]) {
+function binOptions(bins: StorageLocation[]) {
   return bins.map((location) => (
     <SelectItem key={location.id} value={location.id}>
-      {t('shared.locationCodeName', { code: location.code, name: location.name })}
+      {formatLocationLabel(location.code, location.name)}
     </SelectItem>
   ))
 }
@@ -198,11 +199,11 @@ function ShipSourceSelect({ line, ctx, forApproval = false }: LineProps & { forA
       </SelectTrigger>
       <SelectContent>
         {failed
-          ? binOptions(t, bins)
+          ? binOptions(bins)
           : options.map((option) => (
               <SelectItem key={option.locationId} value={option.locationId}>
                 {option.available === null
-                  ? t('shared.locationCodeName', { code: option.code, name: option.name })
+                  ? formatLocationLabel(option.code, option.name)
                   : t('inventory:stockTransfers.detail.sourceBinOption', {
                       code: option.code,
                       name: option.name,
@@ -276,7 +277,7 @@ function ReceiveDestination({ line, ctx, invalid }: LineProps & { invalid: boole
       <SelectTrigger className="h-11 w-full lg:h-8" aria-invalid={invalid || undefined}>
         <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
       </SelectTrigger>
-      <SelectContent>{binOptions(t, bins)}</SelectContent>
+      <SelectContent>{binOptions(bins)}</SelectContent>
     </Select>
   )
 }
