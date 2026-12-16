@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   useWorkshopCalculations,
   buildTaskLineRowKey,
+  calculateTaskRawTotals,
 } from "./useWorkshopCalculations";
 import { findInvoiceItemByLineItemId } from "@/lib/workshop-checkout-billing";
 import type { Invoice, InvoiceItem, WorkshopTask } from "@/api/types";
@@ -784,5 +785,30 @@ describe("useWorkshopCalculations — view-aware order totals", () => {
     expect(result.current.orderLaborInternalCostTotal).toBe(22.5);
     expect(result.current.orderLaborMarginPercent).toBeCloseTo(43.75);
     expect(result.current.hasOrderLaborCostData).toBe(true);
+  });
+});
+
+describe("calculateTaskRawTotals rounds each line (AUT-2632)", () => {
+  it("shows 185.86 for 1.5 x 96.33 + 0.35 x 118.17, not 185.85", () => {
+    const task = {
+      id: "t1",
+      title: "Service",
+      lineItems: [
+        { ...laborLine, id: "a", qty: 1.5, unitPrice: 96.33 },
+        { ...laborLine, id: "b", qty: 0.35, unitPrice: 118.17 },
+      ],
+    } as unknown as WorkshopTask;
+    const totals = calculateTaskRawTotals(task);
+    expect(totals.labor).toBe(185.86);
+    expect(totals.total).toBe(185.86);
+  });
+
+  it("keeps smooth amounts exact", () => {
+    const task = {
+      id: "t1",
+      title: "Service",
+      lineItems: [{ ...partLine, qty: 2, unitPrice: 10 }],
+    } as unknown as WorkshopTask;
+    expect(calculateTaskRawTotals(task).parts).toBe(20);
   });
 });

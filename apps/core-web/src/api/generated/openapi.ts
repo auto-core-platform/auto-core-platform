@@ -12009,6 +12009,11 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;
             line_total?: string | null;
+            /**
+             * @description Line net after line and global discount, rounded half-up. The lines add up to total_net.
+             * @example 144.50
+             */
+            net_amount?: string;
             revenue_group_name?: string | null;
         };
         InvoiceResponseDto: {

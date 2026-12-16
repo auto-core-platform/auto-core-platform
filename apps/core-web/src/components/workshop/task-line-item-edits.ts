@@ -1,3 +1,4 @@
+import { lineGrossAmount, roundMoney } from '@/lib/money';
 import type { WorkshopLineItemType } from "@/api/types";
 
 interface EditableLineItem {
@@ -41,9 +42,15 @@ export function sumLineItems(
   lineItems: EditableLineItem[],
   type: WorkshopLineItemType,
 ): number {
-  return lineItems
-    .filter((item) => item.type === type)
-    .reduce((acc, item) => acc + item.qty * item.unitPrice, 0);
+  return roundMoney(
+    lineItems
+      .filter((item) => item.type === type)
+      .reduce(
+        (acc, item) =>
+          acc + roundMoney(lineGrossAmount({ quantity: item.qty, unitPrice: item.unitPrice })),
+        0,
+      ),
+  );
 }
 
 /** Labor lines keep the operation, the time and the cost rate they were added with. */

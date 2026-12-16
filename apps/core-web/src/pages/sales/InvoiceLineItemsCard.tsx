@@ -18,6 +18,7 @@ import {
 } from './invoice-detail-lines'
 import type { InvoiceLineSummary } from './invoice-detail-lines'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
+import { roundMoney } from '@/lib/money'
 
 type RemainingLine = InvoiceCreditContextResponseDto['remainingLines'][number]
 
@@ -140,7 +141,7 @@ function InvoiceLineItemRows({
   return (
     <>
       {lines.taskGroups.map((group) => {
-        const taskSubtotal = group.lines.reduce((sum, line) => sum + line.netAfterDiscount, 0)
+        const taskSubtotal = roundMoney(group.lines.reduce((sum, line) => sum + line.netAfterDiscount, 0))
         return (
           <Fragment key={group.key}>
             <TableRow className="bg-muted hover:bg-muted">
