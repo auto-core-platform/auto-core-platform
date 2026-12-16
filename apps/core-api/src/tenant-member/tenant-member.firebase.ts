@@ -1,8 +1,11 @@
 import {
-  BadRequestException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Auth, UserRecord } from 'firebase-admin/auth';
+
+export const TENANT_MEMBER_IDP_UNAVAILABLE_CODE =
+  'TENANT_MEMBER_IDP_UNAVAILABLE';
 
 export async function resolveFirebaseUser(
   firebaseAuth: Auth,
@@ -21,10 +24,12 @@ export async function resolveFirebaseUser(
       return firebaseAuth.createUser({ email });
     }
 
-    const message = error instanceof Error ? error.message : String(error);
-    throw new BadRequestException(
-      `Failed to resolve Firebase user for ${email}: ${message}`,
-    );
+    // AUT-2384: no raw IdP text to the client; the cause stays server-side.
+    throw new ServiceUnavailableException({
+      code: TENANT_MEMBER_IDP_UNAVAILABLE_CODE,
+      message:
+        'The identity provider is unavailable. Try the invitation again later.',
+    });
   }
 }
 

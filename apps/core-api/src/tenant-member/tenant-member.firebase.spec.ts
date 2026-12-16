@@ -1,5 +1,5 @@
 import {
-  BadRequestException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Auth, UserRecord } from 'firebase-admin/auth';
@@ -58,29 +58,27 @@ describe('resolveFirebaseUser', () => {
     expect(createUser).toHaveBeenCalledWith({ email: 'tech@autocore.com' });
   });
 
-  it('wraps other lookup failures in a BadRequestException that carries the cause', async () => {
+  it('maps lookup failures to TENANT_MEMBER_IDP_UNAVAILABLE (503) without raw text', async () => {
     const auth = createFirebaseAuth(
       jest.fn().mockRejectedValue(new Error('network down')),
     );
 
-    await expect(
-      resolveFirebaseUser(auth, 'tech@autocore.com'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      resolveFirebaseUser(auth, 'tech@autocore.com'),
-    ).rejects.toThrow(
-      'Failed to resolve Firebase user for tech@autocore.com: network down',
+    const error = await resolveFirebaseUser(auth, 'tech@autocore.com').catch(
+      (e: unknown) => e,
     );
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    const body = (error as ServiceUnavailableException).getResponse();
+    expect(body).toMatchObject({ code: 'TENANT_MEMBER_IDP_UNAVAILABLE' });
+    expect(JSON.stringify(body)).not.toContain('network down');
+    expect(JSON.stringify(body)).not.toContain('tech@autocore.com');
   });
 
-  it('stringifies non-Error lookup failures in the BadRequestException message', async () => {
+  it('maps non-Error lookup failures the same way', async () => {
     const auth = createFirebaseAuth(jest.fn().mockRejectedValue('boom'));
 
     await expect(
       resolveFirebaseUser(auth, 'tech@autocore.com'),
-    ).rejects.toThrow(
-      'Failed to resolve Firebase user for tech@autocore.com: boom',
-    );
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
 
