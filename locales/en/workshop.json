@@ -236,6 +236,12 @@
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
     },
+    "bayRemoval": {
+      "title": "Remove workplace?",
+      "description": "{{orderNumber}} stays scheduled, but without a workplace.",
+      "cancel": "Cancel",
+      "confirm": "Remove"
+    },
     "handover": {
       "title": "Hand over order in progress?",
       "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
