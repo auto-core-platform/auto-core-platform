@@ -108,7 +108,7 @@ function AdjustmentValuationSection({
       {isManualMode ? (
         <div className="grid gap-3 rounded-md border border-border p-3">
           <div className="grid gap-2">
-            <Label htmlFor="adjust-unit-cost">{t('dialogs.adjustStock.manualUnitCost')}</Label>
+            <Label htmlFor="adjust-unit-cost" className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.manualUnitCost')}</Label>
             <Input
               id="adjust-unit-cost"
               name="unitCost"
@@ -122,7 +122,7 @@ function AdjustmentValuationSection({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="adjust-override-reason">{t('dialogs.adjustStock.overrideReason')}</Label>
+            <Label htmlFor="adjust-override-reason" className={REQUIRED_LABEL_CLASS}>{t('dialogs.adjustStock.overrideReason')}</Label>
             <Input
               id="adjust-override-reason"
               name="overrideReason"

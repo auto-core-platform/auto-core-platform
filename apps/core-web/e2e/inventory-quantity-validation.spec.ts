@@ -197,7 +197,7 @@ for (const size of SIZES) {
   test.describe(`Korrigieren and Bearbeiten validation at ${size.name}px (AUT-2560)`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, locale: 'en-US' })
 
-    test('WHEN the correction quantity is empty, 0 or -1 THEN Korrektur buchen is disabled with the reason under it', async ({ page }, testInfo) => {
+    test('WHEN the correction quantity is empty, 0 or unreadable THEN Korrektur buchen is disabled with the reason under it, and -1 (withdrawal) stays allowed', async ({ page }, testInfo) => {
       await openLedger(page, 'l')
       await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
       const dialog = page.getByRole('dialog')

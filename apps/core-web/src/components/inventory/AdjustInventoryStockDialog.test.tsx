@@ -227,6 +227,16 @@ describe('AdjustInventoryStockDialog', () => {
       })
     }
 
+    it('EMPTY: WHEN the counted quantity is negative THEN the button is disabled with the reason under it', async () => {
+      mockCountApi([])
+      renderDialog()
+      await pickCountedSix()
+      fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.countedQuantity), { target: { value: '-2' } })
+
+      expect(screen.getByRole('button', { name: deInventory.actions.applyAdjustment })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.quantityField.negative)
+    })
+
     it('defaults to counted quantity for Inventurdifferenz, shows current stock and difference, and books the counted quantity', async () => {
       const postBodies: unknown[] = []
       mockCountApi(postBodies)
