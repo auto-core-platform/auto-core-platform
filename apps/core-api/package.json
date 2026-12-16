@@ -39,6 +39,7 @@
     "verify:esm-artifact": "node scripts/verify-esm-artifact.mjs",
     "gcs:lifecycle": "tsx scripts/apply-gcs-lifecycle.ts",
     "purge:tenant-vehicle-media": "tsx scripts/purge-tenant-vehicle-media-objects.ts",
+    "inventory:report-fractional-stock": "tsx scripts/report-fractional-whole-unit-stock.ts",
     "audit:purge-empty-vehicle-updates": "tsx scripts/purge-empty-vehicle-update-audits.ts",
     "db:seed:platform-admin": "tsx scripts/seed-platform-admin.ts",
     "db:seed:tenant-member": "tsx scripts/seed-tenant-member.ts",

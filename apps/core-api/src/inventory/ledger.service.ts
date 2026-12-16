@@ -22,6 +22,7 @@ import {
 } from '../common/list-cursor/index.js';
 
 import { computeBalanceAfter } from './ledger-balance.js';
+import { assertStockQuantityValid } from './stock-quantity-unit.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -210,6 +211,8 @@ interface AggregatedStockDelta {
   itemId: string;
   locationId: string;
   quantity: Decimal;
+  /** Reversals may restore legacy fractional stock, so they skip the whole-unit check. */
+  reversalOnly: boolean;
 }
 
 type LocationSiteIds = ReadonlyMap<string, string>;
@@ -474,14 +477,17 @@ export class LedgerService {
       const stockKey = `${params.itemId}-${params.locationId}`;
       const existing = aggregatedStocks.get(stockKey);
       const paramQty = new Decimal(params.quantity);
+      const isReversal = Boolean(params.reversalOfTransactionId);
 
       if (existing) {
         existing.quantity = existing.quantity.add(paramQty);
+        existing.reversalOnly = existing.reversalOnly && isReversal;
       } else {
         aggregatedStocks.set(stockKey, {
           itemId: params.itemId,
           locationId: params.locationId,
           quantity: paramQty,
+          reversalOnly: isReversal,
         });
       }
     }
@@ -526,6 +532,39 @@ export class LedgerService {
 
     const refreshed = stocksByKey(await tx.inventoryStock.findMany({ where }));
     assertStocksSettled(deltas, existing, refreshed);
+    await this.assertResultingStockWhole(tx, tenantId, deltas, refreshed);
+  }
+
+  /** The resulting on-hand quantity of whole-unit items must be whole (a whole count may repair fractional stock). */
+  private async assertResultingStockWhole(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    deltas: AggregatedStockDelta[],
+    refreshed: ReadonlyMap<string, { quantity_on_hand: Decimal }>,
+  ): Promise<void> {
+    // Whole results are valid for every unit: the unit lookup only runs for fractional ones.
+    const checked = deltas.filter(
+      (delta) =>
+        !delta.reversalOnly &&
+        !new Decimal(
+          refreshed.get(stockKey(delta))!.quantity_on_hand,
+        ).isInteger(),
+    );
+    if (checked.length === 0) return;
+    const items = await tx.catalogItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: [...new Set(checked.map((delta) => delta.itemId))] },
+      },
+      select: { id: true, unit: true },
+    });
+    const unitById = new Map(items.map((item) => [item.id, item.unit]));
+    for (const delta of checked) {
+      assertStockQuantityValid({
+        unit: unitById.get(delta.itemId),
+        quantity: refreshed.get(stockKey(delta))!.quantity_on_hand,
+      });
+    }
   }
 
   private async incrementExistingStocks(

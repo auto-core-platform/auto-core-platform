@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import type { CountAccess } from './inventory-count-transitions.js';
 
 /**
@@ -17,6 +18,14 @@ export async function recordCountEntry(
     installationId: string | null;
   },
 ): Promise<void> {
+  const line = await tx.inventoryCountLine.findFirstOrThrow({
+    where: { id: entry.lineId, tenant_id: access.tenantId },
+    select: { catalog_item: { select: { unit: true } } },
+  });
+  assertStockQuantityValid({
+    unit: line.catalog_item.unit,
+    quantity: entry.quantity,
+  });
   const ledgerHead = await tx.inventoryTransaction.aggregate({
     _max: { seq: true },
     where: { tenant_id: access.tenantId, site_id: access.siteId },

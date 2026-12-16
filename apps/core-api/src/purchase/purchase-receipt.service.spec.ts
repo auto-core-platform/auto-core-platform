@@ -189,8 +189,7 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.purchaseOrder.findFirst.mockImplementation(
       async (args: { include?: unknown }) => {
         const include = args?.include as
-          | { items?: { include?: unknown } }
-          | undefined;
+          { items?: { include?: unknown } } | undefined;
         // The relation load nests `include`; the final status fetch only orders the items.
         if (include?.items?.include) {
           return relationOrder;
@@ -257,9 +256,7 @@ describe('PurchaseReceiptService', () => {
         generalBin: createdBin,
       });
       expect(mockPrismaService.storageLocation.create).toHaveBeenCalledTimes(1);
-      expect(
-        mockPrismaService.storageLocation.createMany,
-      ).toHaveBeenCalledWith(
+      expect(mockPrismaService.storageLocation.createMany).toHaveBeenCalledWith(
         expect.objectContaining({ skipDuplicates: true }),
       );
       expect(
@@ -283,9 +280,7 @@ describe('PurchaseReceiptService', () => {
       );
 
       expect(result.generalBin).toBe(renamed);
-      expect(
-        mockPrismaService.storageLocation.findFirst,
-      ).toHaveBeenCalledWith({
+      expect(mockPrismaService.storageLocation.findFirst).toHaveBeenCalledWith({
         where: {
           tenant_id: 'tenant-1',
           site_id: warehouse.site_id,
@@ -741,20 +736,20 @@ describe('PurchaseReceiptService', () => {
         { itemId: 'poi-1', quantity: 6, overDelivery: 'ACCEPT' },
       ]);
 
-      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
-        {
-          where: {
-            id: 'poi-1',
-            tenant_id: 'tenant-1',
-            quantity_received: new Decimal(0),
-          },
-          data: {
-            quantity_received: { increment: new Decimal(6) },
-            quantity: { increment: new Decimal(2) },
-            quantity_over_accepted: { increment: new Decimal(2) },
-          },
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).toHaveBeenCalledWith({
+        where: {
+          id: 'poi-1',
+          tenant_id: 'tenant-1',
+          quantity_received: new Decimal(0),
         },
-      );
+        data: {
+          quantity_received: { increment: new Decimal(6) },
+          quantity: { increment: new Decimal(2) },
+          quantity_over_accepted: { increment: new Decimal(2) },
+        },
+      });
       expect(mockLedgerService.recordTransactions).toHaveBeenCalledWith(
         [expect.objectContaining({ quantity: new Decimal(6) })],
         mockPrismaService,
@@ -768,7 +763,9 @@ describe('PurchaseReceiptService', () => {
         { itemId: 'poi-1', quantity: 6, overDelivery: 'REJECT' },
       ]);
 
-      expect(mockPrismaService.purchaseOrderItem.updateMany).toHaveBeenCalledWith(
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
             quantity_received: { increment: new Decimal(4) },
@@ -790,7 +787,9 @@ describe('PurchaseReceiptService', () => {
       ).rejects.toMatchObject({
         response: { code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING' },
       });
-      expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).not.toHaveBeenCalled();
     });
 
     it('refuses to ACCEPT an over-delivery on a line linked to a reservation', async () => {
@@ -803,7 +802,9 @@ describe('PurchaseReceiptService', () => {
       ).rejects.toMatchObject({
         response: { code: 'PURCHASE_RECEIPT_ACCEPT_RESERVED' },
       });
-      expect(mockPrismaService.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).not.toHaveBeenCalled();
     });
 
     it('throws ConflictException when the purchase order item was updated concurrently', async () => {
@@ -818,13 +819,28 @@ describe('PurchaseReceiptService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
+    it('AUT-2553: rejects a fractional receipt of a piece item without booking stock', async () => {
+      mockReceiptOrder([
+        { ...buildPoItem(null), catalog_item: { sku: 'FLT', unit: 'pcs' } },
+      ]);
+
+      await expect(
+        service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 3.5 }]),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['1.5', new Decimal('1.5')],
       ['0.001', new Decimal('0.001')],
     ])(
       'preserves decimal quantity %s through the ledger pipeline without truncation',
       async (rawQty, expectedDecimal) => {
-        const items = [buildPoItem(null)];
+        const items = [
+          { ...buildPoItem(null), catalog_item: { sku: 'OIL', unit: 'l' } },
+        ];
         mockReceiptOrder(items);
 
         await service.receiveItems('order-1', [
