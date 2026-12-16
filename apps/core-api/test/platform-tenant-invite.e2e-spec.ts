@@ -206,6 +206,24 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     expect(response.body.code).toBe('PLATFORM_TENANT_NOT_FOUND');
   });
 
+  it('PATCH answers 400 for an invalid tenant id', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/platform/tenants/kein-uuid')
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ name: 'x' })
+      .expect(400);
+  });
+
+  it('PATCH answers PLATFORM_TENANT_NOT_FOUND for an unknown tenant', async () => {
+    const response = await request(app.getHttpServer())
+      .patch('/api/platform/tenants/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ name: 'x' })
+      .expect(404);
+    expect(response.body.code).toBe('PLATFORM_TENANT_NOT_FOUND');
+    expect(JSON.stringify(response.body)).not.toContain('PRISMA_');
+  });
+
   it('answers PLATFORM_TENANT_INACTIVE for an inactive tenant', async () => {
     await prisma.tenant.update({
       where: { id: target.tenantId },
