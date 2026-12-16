@@ -40,11 +40,15 @@ import {
   ATTENDANCE_CORRECTIONS_INCLUDE,
   deriveAttendanceState,
   assertNotInFuture,
+  assertShiftsNotTooLong,
   EFFECTIVE_ATTENDANCE_WHERE,
   findSequenceViolation,
   loadSequenceWindow,
+  loadSummaryEvents,
+  reviewFlaggedIds,
   requireNote,
   sequenceInvalid,
+  type SequenceEvent,
 } from './hr-attendance-sequence.js';
 import {
   ACTIVE_LEAVE_STATUSES,
@@ -71,6 +75,7 @@ export type AttendanceEventRow = AttendanceEvent & {
 
 export function mapAttendanceEvent(
   event: AttendanceEventRow,
+  longShift = false,
 ): AttendanceEventResponseDto {
   const corrections = event.corrections ?? [];
   const voidMarker = corrections.find((c) => c.voids_original);
@@ -87,9 +92,10 @@ export function mapAttendanceEvent(
     voidReason: voidMarker?.note ?? null,
     voidedAt: voidMarker?.createdAt ?? null,
     needsReview:
-      event.source === AttendanceEventSource.AUTO_SHIFT_CLOSE &&
       !voidMarker &&
-      corrections.length === 0,
+      ((event.source === AttendanceEventSource.AUTO_SHIFT_CLOSE &&
+        corrections.length === 0) ||
+        longShift),
   };
 }
 
@@ -136,7 +142,7 @@ export class HrAttendanceService {
     );
     const endOfToday = new Date(startOfTomorrow.getTime() - 1);
 
-    const [todayEvents, lastEvent] = await Promise.all([
+    const [todayEvents, lastEvent, summaryEvents] = await Promise.all([
       this.prisma.attendanceEvent.findMany({
         where: {
           tenant_id: tenantId,
@@ -159,6 +165,13 @@ export class HrAttendanceService {
         include: ATTENDANCE_CORRECTIONS_INCLUDE,
         orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
       }),
+      loadSummaryEvents(
+        this.prisma,
+        tenantId,
+        employeeId,
+        startOfToday,
+        startOfTomorrow,
+      ),
     ]);
 
     const state = deriveAttendanceState(lastEvent?.type);
@@ -167,9 +180,9 @@ export class HrAttendanceService {
       timezone,
       state,
       lastEvent: lastEvent ? mapAttendanceEvent(lastEvent) : null,
-      todayEvents: todayEvents.map(mapAttendanceEvent),
+      todayEvents: todayEvents.map((e) => mapAttendanceEvent(e)),
       summary: summarizeAttendanceDay(
-        todayEvents.map((e) => ({ type: e.type, occurredAt: e.occurred_at })),
+        summaryEvents,
         new Date(),
         startOfToday,
         startOfTomorrow,
@@ -465,22 +478,15 @@ export class HrAttendanceService {
     const dayStart = zonedWallClockToUtc(timezone, year, month, day, 0, 0);
     const dayEnd = zonedWallClockToUtc(timezone, year, month, day + 1, 0, 0);
 
-    const events = await this.prisma.attendanceEvent.findMany({
-      where: {
-        tenant_id: tenantId,
-        employee_id: query.employeeId,
-        occurred_at: { gte: dayStart, lt: dayEnd },
-        ...EFFECTIVE_ATTENDANCE_WHERE,
-      },
-      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-    });
-
-    return summarizeAttendanceDay(
-      events.map((e) => ({ type: e.type, occurredAt: e.occurred_at })),
-      new Date(),
+    const events = await loadSummaryEvents(
+      this.prisma,
+      tenantId,
+      query.employeeId,
       dayStart,
       dayEnd,
     );
+
+    return summarizeAttendanceDay(events, new Date(), dayStart, dayEnd);
   }
 
   async getAttendance(
@@ -530,7 +536,58 @@ export class HrAttendanceService {
       orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
     });
 
-    return events.map(mapAttendanceEvent);
+    const longShifts = await this.loadLongShiftIds(
+      tenantId,
+      events.map((e) => e.employee_id),
+      rangeStart,
+      rangeEnd,
+    );
+    return events.map((e) => mapAttendanceEvent(e, longShifts.has(e.id)));
+  }
+
+  /** Entries of shifts over the review threshold (AUT-2589); shifts are looked up beyond the range borders. */
+  private async loadLongShiftIds(
+    tenantId: string,
+    employeeIds: string[],
+    rangeStart: Date,
+    rangeEnd: Date,
+  ): Promise<Set<string>> {
+    if (employeeIds.length === 0) {
+      return new Set();
+    }
+    const margin = 3 * 24 * 3_600_000;
+    const rows = await this.prisma.attendanceEvent.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: { in: [...new Set(employeeIds)] },
+        occurred_at: {
+          gte: new Date(rangeStart.getTime() - margin),
+          lte: new Date(rangeEnd.getTime() + margin),
+        },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, employee_id: true, type: true, occurred_at: true },
+    });
+    const byEmployee = new Map<string, typeof rows>();
+    for (const row of rows) {
+      byEmployee.set(row.employee_id, [
+        ...(byEmployee.get(row.employee_id) ?? []),
+        row,
+      ]);
+    }
+    const flagged = new Set<string>();
+    for (const list of byEmployee.values()) {
+      const ids = reviewFlaggedIds(
+        list.map((r) => ({
+          id: r.id,
+          type: r.type,
+          occurredAt: r.occurred_at,
+        })),
+      );
+      ids.forEach((id) => flagged.add(id));
+    }
+    return flagged;
   }
 
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
@@ -561,6 +618,7 @@ export class HrAttendanceService {
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
 
+    let shiftEvents: SequenceEvent[] = [];
     let pausedTasks: PausedTaskWithSite[] = [];
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
@@ -603,6 +661,12 @@ export class HrAttendanceService {
             );
           }
 
+          shiftEvents = [
+            ...window,
+            { type: dto.type, occurredAt, createdAt: new Date() },
+          ];
+          assertShiftsNotTooLong(shiftEvents, [occurredAt]);
+
           // A backdated event with a later effective event does not change
           // the current state, so running labor time must stay untouched.
           const isLatest = !window.some((e) => e.occurredAt > occurredAt);
@@ -640,7 +704,12 @@ export class HrAttendanceService {
 
     return {
       state: clock.state,
-      event: mapAttendanceEvent(event),
+      event: mapAttendanceEvent(
+        event,
+        reviewFlaggedIds(
+          shiftEvents.map((e) => (e.id ? e : { ...e, id: event.id })),
+        ).has(event.id),
+      ),
       pausedTasks: toPausedTaskDtos(pausedTasks),
     };
   }
