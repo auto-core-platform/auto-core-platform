@@ -28,7 +28,7 @@ function ValidationText({ error, field }: { error: unknown; field: string }) {
   const { t } = useTranslation('customers')
   const normalized = normalizeApiError(error)
   if (normalized?.code === VAT_ID_INVALID_CODE) return <>{getErrorMessage(error)}</>
-  if (normalized?.code === NAME_REQUIRED_CODE) return <>{t('dialog.errors.namesRequired')}</>
+  if (normalized?.code === NAME_REQUIRED_CODE) return <>{t(field === 'company_name' ? 'dialog.errors.companyNameRequired' : 'dialog.errors.namesRequired')}</>
   return <>{t(field === 'email' ? 'dialog.errors.email' : 'dialog.errors.invalid')}</>
 }
 

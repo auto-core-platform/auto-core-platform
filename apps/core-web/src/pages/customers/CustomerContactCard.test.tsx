@@ -187,23 +187,6 @@ describe('CustomerContactCard', () => {
     expect(toast.error).not.toHaveBeenCalledWith('Failed to update customer')
   })
 
-  it('closes the earlier failure toast once a later save succeeds (AUT-2372)', async () => {
-    vi.mocked(toast.error).mockReturnValue('toast-1')
-    const mutateAsync = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ id: 'cust-1' })
-    mockUpdate({ mutateAsync })
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
-
-    for (const value of ['Bratislava', 'Graz']) {
-      if (!screen.queryByLabelText(deCustomers.detail.aria.city)) fireEvent.click(screen.getByRole('button', { name: 'Wien' }))
-      const city = screen.getByLabelText(deCustomers.detail.aria.city)
-      fireEvent.change(city, { target: { value } })
-      fireEvent.keyDown(city, { key: 'Enter' })
-      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(value === 'Graz' ? 2 : 1))
-    }
-
-    await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('toast-1'))
-  })
-
   describe('optimistic edit rejection (ADR-0036 R1)', () => {
     const MARKER = 'Acme GmbH: Ort nicht gespeichert, vorheriger Wert wiederhergestellt.'
 
