@@ -183,6 +183,8 @@ export class UpdateCatalogProviderOemConcernDto {
     nullable: true,
     type: Number,
     example: 5,
+    minimum: 1,
+    maximum: 120,
   })
   @IsOptional()
   @IsInt32(1, 120)
@@ -228,8 +230,10 @@ export class UpdateCatalogProviderSettingsDto {
   defaultLaborCategoryId?: string | null;
 
   @ApiPropertyOptional({
-    description: 'Minutes per AW (Arbeitswert). Must be a positive integer.',
+    description: 'Minutes per AW (Arbeitswert), 1 to 120.',
     example: 6,
+    minimum: 1,
+    maximum: 120,
   })
   @IsOptional()
   @IsInt32(1, 120)

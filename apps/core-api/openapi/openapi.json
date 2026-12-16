@@ -45092,7 +45092,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "observedOn": {
             "type": "string",
@@ -45416,7 +45417,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "observedOn": {
             "type": "string",
@@ -66207,7 +66209,9 @@
             "type": "number",
             "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
             "nullable": true,
-            "example": 5
+            "example": 5,
+            "minimum": 1,
+            "maximum": 120
           }
         },
         "required": [
@@ -66241,8 +66245,10 @@
           },
           "awMinutes": {
             "type": "number",
-            "description": "Minutes per AW (Arbeitswert). Must be a positive integer.",
-            "example": 6
+            "description": "Minutes per AW (Arbeitswert), 1 to 120.",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 120
           },
           "oemConcerns": {
             "description": "OEM concern member-make assignments to upsert.",

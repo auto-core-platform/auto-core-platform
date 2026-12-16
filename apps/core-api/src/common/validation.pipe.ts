@@ -64,8 +64,10 @@ function collectCodedIssues(
     for (const type of Object.keys(error.contexts ?? {})) {
       const context = codedContext(error, type);
       if (!context) continue;
-      state.summary ??= context.summary;
-      state.params ??= context.params;
+      if (!state.summary) {
+        state.summary = context.summary;
+        state.params = context.params;
+      }
       state.line ??= lineOf(here);
       if (type === 'isNotEmpty' || !state.byField.has(field)) {
         state.byField.set(field, context.code);

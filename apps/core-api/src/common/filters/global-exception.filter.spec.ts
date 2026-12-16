@@ -107,12 +107,8 @@ describe('GlobalExceptionFilter', () => {
 
     mockHost = buildHost();
 
-    mockLoggerError = jest
-      .spyOn((filter as any).logger, 'error')
-      .mockImplementation();
-    mockLoggerWarn = jest
-      .spyOn((filter as any).logger, 'warn')
-      .mockImplementation();
+    mockLoggerError = jest.spyOn((filter as any).logger, 'error').mockImplementation();
+    mockLoggerWarn = jest.spyOn((filter as any).logger, 'warn').mockImplementation();
   });
 
   afterEach(() => {
@@ -149,10 +145,7 @@ describe('GlobalExceptionFilter', () => {
         source: 'API',
       });
 
-      const exception = new HttpException(
-        'Resource not found',
-        HttpStatus.NOT_FOUND,
-      );
+      const exception = new HttpException('Resource not found', HttpStatus.NOT_FOUND);
       filter.catch(exception, mockHost);
 
       expect(mockStatus).toHaveBeenCalledWith(HttpStatus.NOT_FOUND);
@@ -210,14 +203,11 @@ describe('GlobalExceptionFilter', () => {
         source: 'API',
       });
 
-      const prismaError = new Prisma.PrismaClientKnownRequestError(
-        'Unique constraint failed',
-        {
-          code: 'P2002',
-          clientVersion: '7.0.0',
-          meta: { target: ['email'] },
-        },
-      );
+      const prismaError = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '7.0.0',
+        meta: { target: ['email'] },
+      });
 
       filter.catch(prismaError, mockHost);
 
@@ -247,11 +237,7 @@ describe('GlobalExceptionFilter', () => {
   it('maps Prisma P2020 (value out of range) to 400 without database details', () => {
     const prismaError = new Prisma.PrismaClientKnownRequestError(
       "Value out of range for the type. The column 'daily_rate_cents' is too large",
-      {
-        code: 'P2020',
-        clientVersion: '7.0.0',
-        meta: { driverAdapterError: 'daily_rate_cents' },
-      },
+      { code: 'P2020', clientVersion: '7.0.0', meta: { driverAdapterError: 'daily_rate_cents' } },
     );
 
     filter.catch(prismaError, mockHost);
@@ -374,43 +360,15 @@ describe('GlobalExceptionFilter', () => {
   });
 
   it.each([
-    [
-      'CUSTOM_FIELD_PURPOSE_REQUIRED',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
+    ['CUSTOM_FIELD_PURPOSE_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
     ['CUSTOM_FIELD_KEY_CONFLICT', HttpStatus.CONFLICT, ConflictException],
-    [
-      'CUSTOM_FIELD_ART9_BLOCKED',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
-    [
-      'CUSTOM_FIELD_VALUE_INVALID',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
-    [
-      'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
-    [
-      'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
-    [
-      'CUSTOM_FIELD_LIMIT_EXCEEDED',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
+    ['CUSTOM_FIELD_ART9_BLOCKED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_VALUE_INVALID', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_LIMIT_EXCEEDED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
     ['CUSTOM_FIELD_NOT_FOUND', HttpStatus.NOT_FOUND, NotFoundException],
-    [
-      'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      UnprocessableEntityException,
-    ],
+    ['CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
   ] as const)(
     'keeps %s and drops extra fields (%s)',
     (code, status, ExceptionType) => {
@@ -696,8 +654,7 @@ describe('GlobalExceptionFilter', () => {
     filter.catch(
       new UnprocessableEntityException({
         code: 'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
-        message:
-          'Für die Verkürzung ist das Datum der Erstzulassung erforderlich.',
+        message: 'Für die Verkürzung ist das Datum der Erstzulassung erforderlich.',
       }),
       mockHost,
     );
@@ -705,8 +662,7 @@ describe('GlobalExceptionFilter', () => {
     expect(mockStatus).toHaveBeenCalledWith(HttpStatus.UNPROCESSABLE_ENTITY);
     expect(mockJson).toHaveBeenCalledWith({
       statusCode: 422,
-      message:
-        'Für die Verkürzung ist das Datum der Erstzulassung erforderlich.',
+      message: 'Für die Verkürzung ist das Datum der Erstzulassung erforderlich.',
       error: 'Unprocessable Entity',
       code: 'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
     });
@@ -872,10 +828,7 @@ describe('GlobalExceptionFilter', () => {
           requestId: loggedRequestId,
         }),
       );
-      expect(mockSetHeader).toHaveBeenCalledWith(
-        'x-request-id',
-        loggedRequestId,
-      );
+      expect(mockSetHeader).toHaveBeenCalledWith('x-request-id', loggedRequestId);
     });
 
     it('keeps expose=false 413 errors as 500 with Sentry capture', () => {
@@ -1062,10 +1015,7 @@ describe('GlobalExceptionFilter', () => {
       filter.catch(bodyParseFailure(), mockHost);
 
       expect(loggedRequestId()).toMatch(UUID_PATTERN);
-      expect(mockSetHeader).toHaveBeenCalledWith(
-        'x-request-id',
-        loggedRequestId(),
-      );
+      expect(mockSetHeader).toHaveBeenCalledWith('x-request-id', loggedRequestId());
       expect(mockJson.mock.calls[0][0]).not.toHaveProperty('requestId');
     });
 
@@ -1081,10 +1031,7 @@ describe('GlobalExceptionFilter', () => {
           requestId: 'client-req-746',
         }),
       );
-      expect(mockSetHeader).toHaveBeenCalledWith(
-        'x-request-id',
-        'client-req-746',
-      );
+      expect(mockSetHeader).toHaveBeenCalledWith('x-request-id', 'client-req-746');
     });
 
     it('ignores a whitespace-only client request id and generates one', () => {
@@ -1143,10 +1090,7 @@ describe('GlobalExceptionFilter', () => {
           requestId: 'req-from-middleware',
         }),
       );
-      expect(mockSetHeader).not.toHaveBeenCalledWith(
-        'x-request-id',
-        expect.anything(),
-      );
+      expect(mockSetHeader).not.toHaveBeenCalledWith('x-request-id', expect.anything());
     });
   });
 
@@ -1663,9 +1607,7 @@ describe('GlobalExceptionFilter', () => {
           HttpStatus.GATEWAY_TIMEOUT,
         );
         filter.catch(gatewayTimeout, mockHost);
-        expect(mockCaptureException.mock.calls.at(-1)?.[0]).toBe(
-          gatewayTimeout,
-        );
+        expect(mockCaptureException.mock.calls.at(-1)?.[0]).toBe(gatewayTimeout);
       });
 
       it('captures the original exception even when the response is masked in production', () => {
