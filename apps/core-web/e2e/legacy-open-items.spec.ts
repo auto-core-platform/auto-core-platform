@@ -243,6 +243,36 @@ test.describe('Legacy open items (AUT-630)', () => {
     await exportRequest
   })
 
+  test('AUT-2387: WHEN a search is typed THEN it stays in the URL across reload and back from the customer; WHEN cleared THEN the parameter is gone', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items?page=1')
+    const searchbox = page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search })
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await searchbox.fill('OLD-001')
+    await expect(page).toHaveURL(/\/finance\/legacy-open-items\?search=OLD-001$/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+
+    await page.reload()
+    await expect(searchbox).toHaveValue('OLD-001')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await attach(page, testInfo, 'legacy-open-items-typed-search-reload-de-1280')
+
+    await page.getByTestId('legacy-open-item-row').getByRole('link', { name: 'Muster GmbH' }).click()
+    await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_ID}`))
+    await page.goBack()
+    await expect(page).toHaveURL(/\/finance\/legacy-open-items\?search=OLD-001$/)
+    await expect(searchbox).toHaveValue('OLD-001')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await attach(page, testInfo, 'legacy-open-items-typed-search-back-de-1280')
+
+    await searchbox.fill('')
+    await expect(page).toHaveURL(/\/finance\/legacy-open-items$/)
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await attach(page, testInfo, 'legacy-open-items-typed-search-cleared-de-1280')
+    expect(errors).toEqual([])
+  })
+
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await ensureDefaultScopeContextHandshake(page)
