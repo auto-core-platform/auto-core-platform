@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
+import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -141,25 +142,11 @@ function CheckoutInvoiceActions({
 }: CheckoutInvoiceActionsProps) {
   const { t } = useTranslation('workshop')
   const page = { createDraftInvoice: onCreateDraftInvoice, issueInvoice: onIssueInvoice }
-  const containerRef = useRef<HTMLDivElement>(null)
-  const draftCreatedHere = useRef(false)
-  const issueVisible = Boolean(activeInvoiceId) && fetchedInvoice?.status === 'DRAFT'
-  useEffect(() => {
-    if (createDraftPending) draftCreatedHere.current = true
-  }, [createDraftPending])
-  // The create button is replaced by "Rechnung ausstellen"; hand focus on once that button exists (AUT-2614 R25).
-  useEffect(() => {
-    if (!issueVisible || !draftCreatedHere.current) return
-    const active = document.activeElement
-    if (active && active !== document.body && active.id !== 'main-content') return
-    const next = containerRef.current?.querySelector<HTMLElement>(
-      `[data-action-id="${ENTITY_ACTION_IDS.workOrderIssueInvoice}"]:not([disabled])`,
-    )
-    if (next) {
-      draftCreatedHere.current = false
-      next.focus({ preventScroll: true })
-    }
-  }, [issueVisible, issuePending, canIssueInvoiceInCheckout])
+  const containerRef = useFocusIssueAfterDraft({
+    issueVisible: Boolean(activeInvoiceId) && fetchedInvoice?.status === 'DRAFT',
+    createDraftPending,
+    retryKey: `${issuePending}${canIssueInvoiceInCheckout}`,
+  })
 
   return (
     <div ref={containerRef} className='flex flex-wrap items-center gap-2'>
