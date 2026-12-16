@@ -203,44 +203,38 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
         data: { is_closed: false, open_time: '06:00', close_time: '20:00' },
       }),
     );
-    // A vehicle with a live order cannot be booked again, so this request gets its own vehicle.
-    const ownVehicle = await runWithTenantContext(tenant.tenantId, () =>
-      tenant.prisma.vehicle.create({
+    // Created directly: this test covers the reschedule event, not the create validation.
+    const order = await runWithTenantContext(tenant.tenantId, () =>
+      tenant.prisma.workshopOrder.create({
         data: {
           tenant_id: tenant.tenantId,
-          make: 'Audi',
-          model: 'A6',
-          year: 2021,
-          vin: `VIN-RT-RESCHED-${Date.now()}`,
+          order_number: `WO-RT-RESCHED-${Date.now()}`,
           customer_id: customerId,
+          vehicle_id: vehicleId,
+          site_id: siteId,
+          bay_id: bay.id,
+          odometer: 1,
+          fuel_level: 1,
+          status: 'SCHEDULED',
+          scheduled_start_at: new Date(`${weekday(0)}T08:00:00.000Z`),
+          scheduled_end_at: new Date(`${weekday(0)}T09:00:00.000Z`),
         },
       }),
     );
-    const created = await request(app.getHttpServer())
-      .post('/api/workshop/orders')
-      .set('Authorization', `Bearer ${tenant.authToken}`)
-      .set('x-site-id', siteId)
-      .send({
-        customerId,
-        vehicleId: ownVehicle.id,
-        status: 'SCHEDULED',
-        bayId: bay.id,
-        scheduledStartAt: `${weekday(0)}T08:00:00.000Z`,
-        scheduledEndAt: `${weekday(0)}T09:00:00.000Z`,
-      })
-      .expect(201);
-    const orderId = created.body.id as string;
+    const orderId = order.id;
     events.length = 0;
 
-    await request(app.getHttpServer())
+    const patched = await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${orderId}`)
       .set('Authorization', `Bearer ${tenant.authToken}`)
       .set('x-site-id', siteId)
       .send({
         scheduledStartAt: `${weekday(1)}T10:00:00.000Z`,
         scheduledEndAt: `${weekday(1)}T11:00:00.000Z`,
-      })
-      .expect(200);
+      });
+    expect({ status: patched.status, body: patched.body }).toMatchObject({
+      status: 200,
+    });
 
     const matched = await waitForOrderEvent(orderId);
     expect(matched.length).toBeGreaterThan(0);
