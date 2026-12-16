@@ -25,6 +25,8 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import {
   HolidayDateFeedback,
   holidayDateInvalidProps,
@@ -89,12 +91,14 @@ export function WorkshopHolidayDialog({
   const createMutation = useCreateWorkshopHoliday()
   const updateMutation = useUpdateWorkshopHoliday()
   const [formState, setFormState] = React.useState<FormState>(defaultFormState)
+  const [fieldErrors, setFieldErrors] = React.useState<{ name?: string; observedOn?: string }>({})
   const { dateError, pastWarning, reset: resetDateFeedback, showDateTaken, askPastConfirmation } =
     useHolidayDateFeedback()
 
   React.useEffect(() => {
     if (!open) return
     setFormState(toFormState(holiday))
+    setFieldErrors({})
     resetDateFeedback()
   }, [holiday, open, resetDateFeedback])
 
@@ -105,16 +109,15 @@ export function WorkshopHolidayDialog({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
 
-    const name = formState.name.trim()
-    if (!name) {
-      toast.error(t('workshopHours.holidayDialog.toast.nameRequired'))
-      return
-    }
+    if (isPending) return
 
-    if (!formState.observedOn) {
-      toast.error(t('workshopHours.holidayDialog.toast.dateRequired'))
-      return
+    const name = formState.name.trim()
+    const missing = {
+      ...(name ? {} : { name: t('workshopHours.holidayDialog.toast.nameRequired') }),
+      ...(formState.observedOn ? {} : { observedOn: t('workshopHours.holidayDialog.toast.dateRequired') }),
     }
+    setFieldErrors(missing)
+    if (Object.keys(missing).length > 0) return
 
     if (!formState.isClosed && formState.closeTime <= formState.openTime) {
       toast.error(t('workshopHours.holidayDialog.toast.closeTimeInvalid'))
@@ -185,32 +188,39 @@ export function WorkshopHolidayDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className='space-y-4'>
+        <form onSubmit={handleSubmit} noValidate className='space-y-4'>
           <div className='space-y-2'>
-            <Label htmlFor='holiday-name'>{t('workshopHours.holidayDialog.name')}</Label>
+            <Label htmlFor='holiday-name' className={REQUIRED_LABEL_CLASS}>{t('workshopHours.holidayDialog.name')}</Label>
             <Input
               id='holiday-name'
               value={formState.name}
               onChange={(event) => {
                 setFormState((previous) => ({ ...previous, name: event.target.value }))
+                setFieldErrors((previous) => ({ ...previous, name: undefined }))
               }}
               placeholder={t('workshopHours.holidayDialog.namePlaceholder')}
-              required
+              aria-required
+              {...fieldInvalidProps('holiday-name-error', fieldErrors.name)}
             />
+            <FieldError id='holiday-name-error' message={fieldErrors.name} />
           </div>
 
           <div className='space-y-2'>
-            <Label htmlFor='holiday-date'>{t('workshopHours.holidayDialog.date')}</Label>
+            <Label htmlFor='holiday-date' className={REQUIRED_LABEL_CLASS}>{t('workshopHours.holidayDialog.date')}</Label>
             <DateField
               id='holiday-date'
               value={formState.observedOn}
               onChange={(observedOn) => {
                 setFormState((previous) => ({ ...previous, observedOn }))
+                setFieldErrors((previous) => ({ ...previous, observedOn: undefined }))
                 resetDateFeedback()
               }}
-              required
-              {...holidayDateInvalidProps(dateError)}
+              aria-required
+              {...(fieldErrors.observedOn
+                ? fieldInvalidProps('holiday-date-required', fieldErrors.observedOn)
+                : holidayDateInvalidProps(dateError))}
             />
+            <FieldError id='holiday-date-required' message={fieldErrors.observedOn} />
             <HolidayDateFeedback dateError={dateError} pastWarning={pastWarning} />
           </div>
 
@@ -246,25 +256,25 @@ export function WorkshopHolidayDialog({
           {!formState.isClosed ? (
             <div className='grid grid-cols-2 gap-4'>
               <div className='space-y-2'>
-                <Label htmlFor='holiday-open'>{t('workshopHours.holidayDialog.open')}</Label>
+                <Label htmlFor='holiday-open' className={REQUIRED_LABEL_CLASS}>{t('workshopHours.holidayDialog.open')}</Label>
                 <TimeField
                   id='holiday-open'
                   value={formState.openTime}
                   onChange={(time) => {
                     setFormState((previous) => ({ ...previous, openTime: time }))
                   }}
-                  required
+                  aria-required
                 />
               </div>
               <div className='space-y-2'>
-                <Label htmlFor='holiday-close'>{t('workshopHours.holidayDialog.close')}</Label>
+                <Label htmlFor='holiday-close' className={REQUIRED_LABEL_CLASS}>{t('workshopHours.holidayDialog.close')}</Label>
                 <TimeField
                   id='holiday-close'
                   value={formState.closeTime}
                   onChange={(time) => {
                     setFormState((previous) => ({ ...previous, closeTime: time }))
                   }}
-                  required
+                  aria-required
                 />
               </div>
             </div>

@@ -29,6 +29,8 @@ interface TimeFieldProps {
   required?: boolean
   /** Marks the field invalid for a reason the parent shows (for example a clash with another field). */
   invalid?: boolean
+  /** Required marker for assistive tech without the native bubble (forms with `noValidate`). */
+  'aria-required'?: boolean
   'aria-describedby'?: string
   'aria-label'?: string
 }
@@ -42,6 +44,7 @@ export function TimeField({
   disabled,
   required,
   invalid,
+  'aria-required': ariaRequired,
   'aria-describedby': describedBy,
   'aria-label': ariaLabel,
 }: TimeFieldProps) {
@@ -71,6 +74,7 @@ export function TimeField({
       value={draft}
       disabled={disabled}
       required={required}
+      aria-required={ariaRequired}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
       aria-invalid={invalid || (draft !== '' && !isValidTime(draft)) ? true : undefined}

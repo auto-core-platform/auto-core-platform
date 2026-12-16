@@ -193,7 +193,9 @@ describe('OnlineBookingSettingsTab', () => {
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Test' } })
     fireEvent.change(screen.getByLabelText('Dauer (Min.)'), { target: { value: '0' } })
     expect(screen.getByRole('alert')).toHaveTextContent('Erlaubt: 1–600 Min.')
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Erlaubt: 1–600 Min.')
+    expect(screen.getByLabelText('Dauer (Min.)')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('opens the booking page in a new tab', async () => {
