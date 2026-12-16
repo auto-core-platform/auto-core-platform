@@ -178,6 +178,46 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     expect(errors).toEqual([]);
   });
 
+  for (const viewport of [
+    { width: 1024, height: 700 },
+    { width: 1100, height: 800 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`queue: head wraps, title visible, punch bar kept, no overlap at ${viewport.width}x${viewport.height} (AUT-2608)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const errors = collectFlowErrors(page);
+      await mockMechanicApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+      await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+      const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+      await expect(heading).toBeVisible();
+      const headingBox = await heading.boundingBox();
+      expect(headingBox!.width).toBeGreaterThan(100);
+      expect(headingBox!.height).toBeLessThan(80);
+
+      // The full punch bar stays in the head from lg up and its state badge is not covered.
+      const main = page.locator('main');
+      const badge = main.getByText('Eingestempelt', { exact: true }).first();
+      await expect(badge).toBeVisible();
+      await expect(main.getByRole('button', { name: 'Pause' })).toBeVisible();
+      const badgeBox = await badge.boundingBox();
+      const subtitle = await main.getByText(deWorkshop.mechanic.queue.description).boundingBox();
+      expect(subtitle!.height).toBeLessThan(80);
+      const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+        a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+      expect(overlaps(subtitle!, badgeBox!)).toBe(false);
+      expect(overlaps(headingBox!, badgeBox!)).toBe(false);
+      await expectPhoneLayout(page);
+      await testInfo.attach(`mechanic-queue-head-wrap-de-${viewport.width}x${viewport.height}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('queue: tablet head keeps the title on one line (AUT-1494)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     const errors = collectFlowErrors(page);
