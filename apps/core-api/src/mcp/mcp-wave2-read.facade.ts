@@ -4,6 +4,10 @@ import { LoanerVehiclesService } from '../loaner-vehicles/loaner-vehicles.servic
 import { HrStaffAvailabilityService } from '../hr/hr-staff-availability.service.js';
 import { WorkshopCheckInService } from '../workshop/workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from '../workshop/workshop-check-in-media.service.js';
+import {
+  runGetEstimate,
+  runListEstimateLines,
+} from './mcp-wave2-estimate-read.handlers.js';
 import { WorkshopEstimateService } from '../workshop/workshop-estimate.service.js';
 import { WorkshopEstimateSiteVersionListService } from '../workshop/workshop-estimate-site-version-list.service.js';
 import { WorkshopInspectionService } from '../workshop/workshop-inspection.service.js';
@@ -18,6 +22,8 @@ import {
 import type {
   getCheckInInputSchema,
   getStaffAvailabilityInputSchema,
+  getEstimateInputSchema,
+  listEstimateLinesInputSchema,
   listEstimatesInputSchema,
   listLoanerBookingsInputSchema,
   listOrderCommunicationsInputSchema,
@@ -57,6 +63,20 @@ export class McpWave2ReadFacade {
         estimateSiteVersions: this.estimateSiteVersions,
         siteContext: this.siteContext,
       },
+      input,
+    );
+  }
+
+  getEstimate(input: z.infer<typeof getEstimateInputSchema>) {
+    return runGetEstimate(
+      { estimates: this.estimates, siteContext: this.siteContext },
+      input,
+    );
+  }
+
+  listEstimateLines(input: z.infer<typeof listEstimateLinesInputSchema>) {
+    return runListEstimateLines(
+      { estimates: this.estimates, siteContext: this.siteContext },
       input,
     );
   }
