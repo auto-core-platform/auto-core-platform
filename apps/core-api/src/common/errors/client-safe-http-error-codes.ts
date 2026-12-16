@@ -33,7 +33,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_SCHEDULE_END_BEFORE_START',
   'WORKSHOP_SCHEDULE_END_REQUIRED',
   'WORKSHOP_SCHEDULE_START_REQUIRED',
-  'WORKSHOP_ORDER_NOT_COMPLETED',
+  'INVOICE_ORDER_NOT_COMPLETED',
   'WORKSHOP_ORDER_PARTS_INCOMPLETE',
   'WORKSHOP_TIMEZONE_INVALID',
   'WORKSHOP_SLOT_MINUTES_INVALID',
@@ -1267,7 +1267,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ATTENDANCE_SHIFT_TOO_LONG: ['field'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // AUT-2407: the status the order is in when an invoice draft is refused.
-  WORKSHOP_ORDER_NOT_COMPLETED: ['orderStatus'],
+  INVOICE_ORDER_NOT_COMPLETED: ['orderStatus'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
   // Brand master data (AUT-2149).

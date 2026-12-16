@@ -414,7 +414,7 @@ export function assertOrderInvoiceable(
 
   if (order.status !== WorkshopOrderStatus.COMPLETED) {
     throw new BadRequestException({
-      code: 'WORKSHOP_ORDER_NOT_COMPLETED',
+      code: 'INVOICE_ORDER_NOT_COMPLETED',
       message: 'Only COMPLETED workshop orders can create invoices',
       orderStatus: order.status,
     });

@@ -1973,6 +1973,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ORDER_NOT_COMPLETED": {
+      "public": true,
+      "params": [
+        "orderStatus"
+      ]
+    },
     "INVOICE_PAYMENT_TERMS_MISSING": {
       "public": true,
       "params": []
@@ -4604,9 +4610,7 @@
     },
     "WORKSHOP_ORDER_NOT_COMPLETED": {
       "public": true,
-      "params": [
-        "orderStatus"
-      ]
+      "params": []
     },
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
       "public": true,
