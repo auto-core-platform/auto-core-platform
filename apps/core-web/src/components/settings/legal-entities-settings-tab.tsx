@@ -253,17 +253,34 @@ type ProfileFormState = {
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
   purchaseExpenseAccount: string
+  stockAdjustmentStockAccount: string
+  stockAdjustmentAccount: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
 
+const ACCOUNT_PARAM_KEYS = [
+  'purchaseExpenseAccount',
+  'stockAdjustmentStockAccount',
+  'stockAdjustmentAccount',
+] as const
+
+/** Splits the account fields this form edits from the stored keys it only passes through. */
+function splitAccountParams(params: AccountingSerializerParams) {
+  const rest = { ...params }
+  delete rest.rzl
+  const accounts = { purchaseExpenseAccount: '', stockAdjustmentStockAccount: '', stockAdjustmentAccount: '' }
+  for (const key of ACCOUNT_PARAM_KEYS) {
+    accounts[key] = params[key] ?? ''
+    delete rest[key]
+  }
+  return { accounts, rest }
+}
+
 function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState {
-  const serializerParamsRest = { ...profile.serializer_params }
-  delete serializerParamsRest.rzl
-  delete serializerParamsRest.purchaseExpenseAccount
-  const purchaseExpenseAccount = profile.serializer_params.purchaseExpenseAccount
+  const { accounts, rest: serializerParamsRest } = splitAccountParams(profile.serializer_params)
   return {
-    purchaseExpenseAccount: purchaseExpenseAccount ?? '',
+    ...accounts,
     serializerParamsRest,
     advisorNumber: profile.advisor_number ?? '',
     clientNumber: profile.client_number ?? '',
@@ -371,6 +388,8 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   const base: AccountingSerializerParams = {
     ...form.serializerParamsRest,
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
+    stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
+    stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
   }
   if (!isRzl) return base
   const costCenterLength =
@@ -424,6 +443,57 @@ function PurchaseExpenseAccountField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+    </div>
+  )
+}
+
+function StockAdjustmentAccountFields({
+  profileCode,
+  stockAccount,
+  counterAccount,
+  onChange,
+}: {
+  profileCode: string
+  stockAccount: string
+  counterAccount: string
+  onChange: (patch: { stockAdjustmentStockAccount?: string; stockAdjustmentAccount?: string }) => void
+}) {
+  const { t } = useTranslation('settings')
+  if (!findAccountingSystem(profileCode)) return null
+  return (
+    <div className="grid max-w-sm gap-3">
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-medium">{t('legalEntities.profile.stockAccounts.title')}</h3>
+        <InfoHint label={t('legalEntities.profile.stockAccounts.infoAria')}>
+          {t('legalEntities.profile.stockAccounts.info')}
+        </InfoHint>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-stock-adjustment-stock-account">
+          {t('legalEntities.profile.stockAccounts.stockLabel')}
+        </Label>
+        <Input
+          id="profile-stock-adjustment-stock-account"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={stockAccount}
+          onChange={(event) => onChange({ stockAdjustmentStockAccount: event.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-stock-adjustment-account">
+          {t('legalEntities.profile.stockAccounts.counterLabel')}
+        </Label>
+        <Input
+          id="profile-stock-adjustment-account"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={counterAccount}
+          onChange={(event) => onChange({ stockAdjustmentAccount: event.target.value })}
+        />
+      </div>
     </div>
   )
 }
@@ -921,6 +991,13 @@ export function LegalEntityAccountingProfileForm({
           }
         />
       ) : null}
+
+      <StockAdjustmentAccountFields
+        profileCode={form.profileCode}
+        stockAccount={form.stockAdjustmentStockAccount}
+        counterAccount={form.stockAdjustmentAccount}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">

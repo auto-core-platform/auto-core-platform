@@ -616,6 +616,7 @@
       "summaryDifference": "Difference",
       "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
       "postAnyway": "Post anyway",
+      "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
       "postConfirmDescription": "Posting this bill will lock it for further editing. Are you sure?",
       "vendorBillNumber": "Vendor bill #",
@@ -1157,8 +1158,8 @@
     "filter": {
       "searchLabel": "Search transactions",
       "searchPlaceholder": "Name, reference, bank ref or amount",
-      "dateFrom": "Booking date from",
-      "dateTo": "Booking date to",
+      "dateFrom": "From",
+      "dateTo": "To",
       "clear": "Reset filters",
       "noResultsTitle": "No matches",
       "noResultsDescription": "Adjust the search or the period.",
@@ -1167,7 +1168,8 @@
         "previousMonth": "Last month",
         "quarter": "Quarter",
         "all": "All"
-      }
+      },
+      "toBeforeFrom": "To is before From."
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",

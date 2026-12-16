@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   BANK_PERIOD_PRESETS,
   activeBankPreset,
@@ -16,6 +17,7 @@ export function BankTransactionFilterBar({
   period,
   onPeriodChange,
   hasFilters,
+  periodReversed = false,
   onClear,
   today = new Date(),
 }: {
@@ -24,6 +26,8 @@ export function BankTransactionFilterBar({
   period: BankPeriod
   onPeriodChange: (period: BankPeriod) => void
   hasFilters: boolean
+  /** The end lies before the start: explained under "Bis", no request goes out. */
+  periodReversed?: boolean
   onClear: () => void
   today?: Date
 }) {
@@ -62,17 +66,31 @@ export function BankTransactionFilterBar({
           </Button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <DateField
-          value={period.dateFrom}
-          onChange={(dateFrom) => onPeriodChange({ ...period, dateFrom })}
-          aria-label={t('bankReconciliation.filter.dateFrom')}
-        />
-        <DateField
-          value={period.dateTo}
-          onChange={(dateTo) => onPeriodChange({ ...period, dateTo })}
-          aria-label={t('bankReconciliation.filter.dateTo')}
-        />
+      <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="bank-date-from">{t('bankReconciliation.filter.dateFrom')}</Label>
+          <DateField
+            id="bank-date-from"
+            value={period.dateFrom}
+            onChange={(dateFrom) => onPeriodChange({ ...period, dateFrom })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="bank-date-to">{t('bankReconciliation.filter.dateTo')}</Label>
+          <DateField
+            id="bank-date-to"
+            value={period.dateTo}
+            minDate={period.dateFrom || undefined}
+            aria-invalid={periodReversed ? true : undefined}
+            aria-describedby={periodReversed ? 'bank-date-to-error' : undefined}
+            onChange={(dateTo) => onPeriodChange({ ...period, dateTo })}
+          />
+          {periodReversed ? (
+            <p id="bank-date-to-error" role="alert" className="text-sm text-destructive">
+              {t('bankReconciliation.filter.toBeforeFrom')}
+            </p>
+          ) : null}
+        </div>
       </div>
       {hasFilters ? (
         <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11" onClick={onClear}>

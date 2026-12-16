@@ -29,6 +29,10 @@ import {
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
 import {
+  loadDefaultRevenueGroups,
+  type DefaultRevenueGroups,
+} from '../finance/default-revenue-groups.helpers.js';
+import {
   loadShopSuppliesSettings,
   withShopSupplies,
   type ShopSuppliesSettings,
@@ -46,6 +50,8 @@ type SplitParams = {
   tenantId: string;
   orderSiteId: string;
   shopSupplies: ShopSuppliesSettings | null;
+  /** AUT-2595: default revenue groups per fixed source, loaded once per draft creation. */
+  defaults?: DefaultRevenueGroups;
 };
 
 /** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
@@ -134,7 +140,7 @@ async function createDraftForGroup(
   return persistDraftInvoice(tx, {
     order,
     itemsData: lines.map((line, index) =>
-      buildDraftInvoiceLineItem(line, index, tenantId),
+      buildDraftInvoiceLineItem(line, index, tenantId, params.defaults),
     ),
     totals: calculateInvoiceTotals(lines),
     tenantId,
@@ -249,18 +255,21 @@ export async function executeCreateDraftInvoice(
       tenantId,
       orderSiteId,
     );
+    const defaults = await loadDefaultRevenueGroups(tx, tenantId);
     if (splitInvoicing) {
       return createSplitDraftInvoices(tx, {
         order,
         tenantId,
         orderSiteId,
         shopSupplies,
+        defaults,
       });
     }
     const { itemsData, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
+      defaults,
     );
     return persistDraftInvoice(tx, {
       order,

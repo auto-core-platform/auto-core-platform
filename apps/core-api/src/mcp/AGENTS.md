@@ -211,7 +211,7 @@ Read tools are tenant- or active-site-scoped by the server. Their tier is `AUTO`
 | `get_legal_entity` | Seller identity as printed on invoices, bank details masked, accounting profile status, tax rates, and number ranges | Read | AUTO |
 | `list_purchase_orders` | List purchase orders for the active site by status, vendor, order date range, or part, newest first | Read | AUTO |
 | `get_purchase_order` | Get a purchase order for the active site: lines with part and quantities, net amounts, vendor, and receipt summary | Read | AUTO |
-| `list_vendors` | List the tenant's vendors, newest first: id, name, and active; no bank or contact details | Read | AUTO |
+| `list_vendors` | List the tenant's vendors, by optional name `query`, newest first: id, name, and active; no bank or contact details | Read | AUTO |
 | `list_catalog_items` | List catalog parts, or labor operations with `type` labor, by query, active flag, and type, with net prices | Read | AUTO |
 | `get_catalog_item` | Get a catalog part: tax class, brand, cost and net price, default bin and vendor, and the last five price history rows | Read | AUTO |
 | `list_price_lists` | List applied supplier price lists with vendor, applied date, and item count, newest first | Read | AUTO |
@@ -296,7 +296,7 @@ Offset list and search tools accept `page` and `pageSize`; the server defaults t
 - `list_audit_events`, `get_entity_history`, `get_agent_action`, and `list_agent_actions` page with a keyset cursor. The default page size is 10 and the maximum is 25. Audit lists are newest first. `get_agent_action` log rows are oldest first.
 - `list_invoices` pages with a keyset cursor over issue date and invoice ID, with the same default and maximum. It is newest first.
 - `list_documents` pages with `pageSize` and a keyset `cursor` over generation time and record ID, with the same default and maximum. It is newest first. The order lists of `get_customer` and `get_vehicle_history` page with `orders_page_size` and `orders_cursor`, newest first, with the same default and maximum.
-- `list_purchase_orders` and `list_vendors` page the same way: `pageSize` and a keyset `cursor`, newest first, with the same default and maximum.
+- `list_purchase_orders` and `list_vendors` page the same way: `pageSize` and a keyset `cursor`, newest first, with the same default and maximum. `list_vendors` also returns `meta.total`, the count of vendors matching `query`.
 - `get_vehicle_stock_age_report`, `get_vehicle_stock_margin_report`, `list_pickerl_due`, `list_gewaehrleistung_due`, and `list_tyre_sets` take `pageSize` (default 10, max 25) and an opaque `cursor` from `meta.next_cursor`. Their cursor is an offset over the report's rows, so the next page starts after the last row returned.
 - `list_warranty_claims` pages with `pageSize` and a keyset `cursor` over `created_at` then claim `id`, newest first, with the same default and maximum.
 - `list_workshop_slots` pages with `pageSize` and a keyset `cursor` over `start_at` then `bay_id`, ascending. Rows are sorted that way before paging, so pages stay stable when the underlying slot list does not change between calls.
@@ -537,3 +537,5 @@ All names and records below are fictional German examples.
 
 1. Read the workshop order with `get_workshop_order` (AUTO) and confirm it is `COMPLETED` with billable lines.
 2. To create an invoice draft, a tenant admin must enable `propose_invoice_draft_from_order`; when enabled it is PROPOSE, previews line items with net/VAT/gross totals and the invoice recipient, and creates only a DRAFT invoice when a person applies the pending action. Finalizing, sending, and recording payment stay human-only.
+
+- Every MCP tool input is strict (AUT-2646): an unknown argument is an error that lists the allowed arguments, and the tool does not run. Clients must not send extra fields. `list_vendors` takes `query` (name, case-insensitive, 1-100 characters).

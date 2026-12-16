@@ -198,8 +198,12 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(tradeInLine?.description).toBe(
       `Trade-in 2016 Skoda Octavia VIN ${TRADE_IN_VIN}`,
     );
+    // AUT-2595: without a configured default group the lines carry no fixed English group name.
     expect(
-      items.every((item) => item.revenue_group_name === 'Vehicle used (margin)'),
+      items.every(
+        (item) =>
+          item.revenue_group_name === null && item.revenue_group_id === null,
+      ),
     ).toBe(true);
 
     const invoice = await prisma.invoice.findFirstOrThrow({

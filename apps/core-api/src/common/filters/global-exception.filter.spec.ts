@@ -246,6 +246,9 @@ describe('GlobalExceptionFilter', () => {
     const body = mockJson.mock.calls[0][0] as { code: string; message: string };
     expect(body.code).toBe('NUMERIC_VALUE_OUT_OF_RANGE');
     expect(JSON.stringify(body)).not.toMatch(/daily_rate_cents|column|P2020/);
+    // A client input error is not logged as a server error.
+    expect(mockLoggerError).not.toHaveBeenCalled();
+    expect(mockLoggerWarn).toHaveBeenCalledTimes(1);
   });
 
   it('handles Domain ApplicationErrors properly', () => {

@@ -153,6 +153,58 @@ describe('HrAttendanceCorrectionService', () => {
     expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
   });
 
+  it('rejects a correction that makes the shift longer than 24 h with ATTENDANCE_SHIFT_TOO_LONG (AUT-2589)', async () => {
+    stubOriginal();
+
+    await expect(
+      service.correct('evt-auto', {
+        occurredAt: '2026-08-22T06:00:00Z', // 24.5 h after Kommen
+        reason: 'Gehen vergessen',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'ATTENDANCE_SHIFT_TOO_LONG', field: 'occurredAt' },
+    });
+    expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['2026-08-21T19:00:00Z', true], // 13.5 h: flagged, still saved
+    ['2026-08-21T15:00:00Z', false], // 9.5 h
+  ])(
+    'a correction to %s answers needsReview %s and still saves with an audit entry (AUT-2589)',
+    async (occurredAt, flagged) => {
+      stubOriginal();
+      prisma.attendanceEvent.findFirstOrThrow.mockResolvedValue({
+        ...original,
+        id: 'evt-new',
+        source: AttendanceEventSource.CORRECTION,
+        corrections: [],
+      });
+
+      const result = await service.correct('evt-auto', {
+        occurredAt,
+        reason: 'Gegangen später',
+      });
+
+      expect(result.event.needsReview).toBe(flagged);
+      expect(prisma.attendanceEvent.create).toHaveBeenCalledTimes(2);
+      expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          before: expect.objectContaining({
+            occurred_at: original.occurred_at.toISOString(),
+          }),
+          after: expect.objectContaining({
+            occurred_at: new Date(occurredAt).toISOString(),
+            reason: 'Gegangen später',
+          }),
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
   it('rejects a correction in the future with HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE', async () => {
     stubOriginal();
 

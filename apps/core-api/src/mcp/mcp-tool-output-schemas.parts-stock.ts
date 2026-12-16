@@ -298,11 +298,12 @@ export const mcpPartsStockOutputSchemas = {
     lines_total: count,
     lines_truncated: z.boolean(),
   }),
-  list_vendors: resultOf(
-    keysetPageShape(
+  list_vendors: resultOf({
+    ...keysetPageShape(
       z.object({ id: idString, name: nonEmptyString, active: z.boolean() }),
     ),
-  ),
+    meta: totalCursorMeta,
+  }),
   list_catalog_items: resultOf(cursorPageShape(catalogListRow)),
   get_catalog_item: resultOf({
     id: idString,
