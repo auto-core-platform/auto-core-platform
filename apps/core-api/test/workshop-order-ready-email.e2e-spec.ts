@@ -40,7 +40,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
 
   async function completeCustomerOrder(
     forCustomerId: string,
-    notifyCustomer: boolean | undefined = true,
+    notifyCustomer: boolean | 'omit' = true,
   ) {
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -73,7 +73,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
       .set(adminAuth())
       .send({
         status: 'DONE',
-        ...(notifyCustomer === undefined ? {} : { notifyCustomer }),
+        ...(notifyCustomer === 'omit' ? {} : { notifyCustomer }),
       })
       .expect(200);
     return orderId;
@@ -243,7 +243,7 @@ describe('Workshop order ready email (AUT-357 e2e)', () => {
   });
 
   it('sends no email and writes no audit row when the request has no explicit choice (AUT-2624)', async () => {
-    const orderId = await completeCustomerOrder(customerId, undefined);
+    const orderId = await completeCustomerOrder(customerId, 'omit');
     const detail = await api()
       .get(`/api/workshop/orders/${orderId}`)
       .set(adminAuth())
