@@ -117,7 +117,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
    */
   async function makeLegacy(invoiceId: string, rewriteIds = true) {
     idCounter += 1;
-    const rows = await basePrisma.invoiceItem.findMany({
+    const rows = await prisma.invoiceItem.findMany({
       where: { invoice_id: invoiceId },
     });
     const ordered = EXPECTED.map(
@@ -132,7 +132,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
   it('scenario 1: draft, detail and issued snapshot keep the order of the workshop order', async () => {
     const invoiceId = await createDraft();
 
-    const stored = await basePrisma.invoiceItem.findMany({
+    const stored = await prisma.invoiceItem.findMany({
       where: { invoice_id: invoiceId },
       orderBy: { position: 'asc' },
     });
@@ -142,7 +142,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
 
     await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
 
-    const invoice = await basePrisma.invoice.findFirstOrThrow({
+    const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
     });
     const snapshot = invoice.snapshot as {
@@ -197,11 +197,11 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     const draftId = await createDraft();
     await makeLegacy(issuedId, false);
     await makeLegacy(draftId);
-    const snapshotBefore = await basePrisma.invoice.findMany({
+    const snapshotBefore = await prisma.invoice.findMany({
       where: { id: { in: [issuedId, draftId] } },
       orderBy: { id: 'asc' },
     });
-    const itemsBefore = await basePrisma.invoiceItem.findMany({
+    const itemsBefore = await prisma.invoiceItem.findMany({
       where: { invoice_id: { in: [issuedId, draftId] } },
       orderBy: { id: 'asc' },
     });
@@ -213,7 +213,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     expect(dryRun.invoicesByStatus).toEqual({ ISSUED: 1 });
     expect(dryRun.itemsUpdated).toBe(0);
     expect(
-      await basePrisma.invoiceItem.count({
+      await prisma.invoiceItem.count({
         where: { invoice_id: issuedId, position: { not: 0 } },
       }),
     ).toBe(0);
@@ -224,12 +224,12 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     );
     expect(run.itemsUpdated).toBe(5);
 
-    const snapshotAfter = await basePrisma.invoice.findMany({
+    const snapshotAfter = await prisma.invoice.findMany({
       where: { id: { in: [issuedId, draftId] } },
       orderBy: { id: 'asc' },
     });
     expect(snapshotAfter).toEqual(snapshotBefore);
-    const itemsAfter = await basePrisma.invoiceItem.findMany({
+    const itemsAfter = await prisma.invoiceItem.findMany({
       where: { invoice_id: { in: [issuedId, draftId] } },
       orderBy: { id: 'asc' },
     });
@@ -238,14 +238,14 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     ).toEqual(
       itemsBefore.map((row) => ({ ...row, position: 0, updatedAt: null })),
     );
-    const issuedAfter = await basePrisma.invoiceItem.findMany({
+    const issuedAfter = await prisma.invoiceItem.findMany({
       where: { invoice_id: issuedId },
       orderBy: { position: 'asc' },
     });
     expect(names(issuedAfter)).toEqual(EXPECTED);
     expect(issuedAfter.map((row) => row.position)).toEqual([0, 1, 2, 3, 4]);
     expect(
-      await basePrisma.invoiceItem.count({
+      await prisma.invoiceItem.count({
         where: { invoice_id: draftId, position: { not: 0 } },
       }),
     ).toBe(0);
