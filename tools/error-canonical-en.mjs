@@ -821,6 +821,8 @@ export const CANONICAL_EN_MESSAGES = {
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",
   WORKSHOP_SCHEDULE_END_BEFORE_START: "The end must be after the start.",
+  WORKSHOP_DATE_OUT_OF_RANGE: "The date is outside the allowed period.",
+  WORKSHOP_DURATION_TOO_LONG: "An appointment can last 14 days at most.",
   WORKSHOP_TIMEZONE_INVALID: "The time zone is invalid.",
   WORKSHOP_SLOT_MINUTES_INVALID: "The slot length must be 15, 30 or 60 minutes.",
   WORKSHOP_OPENING_HOURS_INCOMPLETE: "Each weekday needs exactly one entry.",

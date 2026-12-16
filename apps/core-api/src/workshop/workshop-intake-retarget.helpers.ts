@@ -1,3 +1,4 @@
+import { parseScheduleInstant } from './workshop-schedule-instant.js';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -95,7 +96,7 @@ function resolveNullableDate(
   value: string | undefined,
   fallback: Date | null,
 ): Date | null {
-  return value ? new Date(value) : fallback;
+  return value ? parseScheduleInstant(value) : fallback;
 }
 
 export function buildWorkshopOrderRetargetData(

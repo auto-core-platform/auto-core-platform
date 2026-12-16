@@ -1101,6 +1101,8 @@
   "PLANNER_RANGE_INVALID": "Der gewählte Zeitraum ist ungültig.",
   "PLANNER_RANGE_TOO_LARGE": "Der gewählte Zeitraum ist zu lang (max. 8 Tage).",
   "WORKSHOP_SCHEDULE_END_BEFORE_START": "Das Ende muss nach dem Beginn liegen.",
+  "WORKSHOP_DATE_OUT_OF_RANGE": "Das Datum liegt außerhalb des erlaubten Zeitraums.",
+  "WORKSHOP_DURATION_TOO_LONG": "Ein Termin darf höchstens 14 Tage dauern.",
   "WORKSHOP_TIMEZONE_INVALID": "Die Zeitzone ist ungültig.",
   "WORKSHOP_SLOT_MINUTES_INVALID": "Die Terminlänge muss 15, 30 oder 60 Minuten sein.",
   "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
