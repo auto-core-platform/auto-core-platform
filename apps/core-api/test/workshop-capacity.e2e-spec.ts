@@ -1074,7 +1074,7 @@ describe('Workshop capacity week (e2e)', () => {
   describe('siteId view filter (AUT-1910)', () => {
     async function activeSiteOf(): Promise<string | null> {
       const user = await basePrisma.user.findFirstOrThrow({
-        where: { memberships: { some: { tenant_id: tenantId } } },
+        where: { firebaseUid: tenantResult.firebaseUid },
         select: { active_site_id: true },
       });
       return user.active_site_id;
@@ -1106,8 +1106,9 @@ describe('Workshop capacity week (e2e)', () => {
     });
 
     it('shows the requested member site without changing the stored active site', async () => {
+      // The token's own user: other roles may exist in this tenant (DEMO user of the hold tests).
       const member = await prisma.tenantMember.findFirstOrThrow({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, user: { firebaseUid: tenantResult.firebaseUid } },
         select: { user_id: true },
       });
       const membership = await prisma.siteMembership.create({
