@@ -380,7 +380,7 @@ const LINE_HEAD_STACKED = '@max-[30rem]/lineedit:sr-only'
 const LINE_BODY_STACKED = '@max-[30rem]/lineedit:block'
 const LINE_ROW_STACKED =
   '@max-[30rem]/lineedit:grid @max-[30rem]/lineedit:grid-cols-[auto_minmax(0,1fr)_auto] @max-[30rem]/lineedit:items-center @max-[30rem]/lineedit:gap-x-2 @max-[30rem]/lineedit:gap-y-2 @max-[30rem]/lineedit:px-3 @max-[30rem]/lineedit:py-3'
-const LINE_CELL = '@max-[30rem]/lineedit:block @max-[30rem]/lineedit:p-0 @max-[30rem]/lineedit:min-w-0'
+const LINE_CELL = 'px-2 @max-[30rem]/lineedit:block @max-[30rem]/lineedit:p-0 @max-[30rem]/lineedit:min-w-0'
 const LINE_CELL_TYPE = `${LINE_CELL} @max-[30rem]/lineedit:col-start-1 @max-[30rem]/lineedit:row-start-1`
 const LINE_CELL_ITEM_NO = `${LINE_CELL} @max-[30rem]/lineedit:col-start-2 @max-[30rem]/lineedit:row-start-1 @max-[30rem]/lineedit:break-words`
 const LINE_CELL_DELETE = `${LINE_CELL} @max-[30rem]/lineedit:col-start-3 @max-[30rem]/lineedit:row-start-1 @max-[30rem]/lineedit:justify-self-end`
@@ -765,12 +765,12 @@ export function TaskLineItemEditor({
           <Table className={LINE_TABLE_STACKED}>
             <TableHeader className={`sticky top-0 bg-background z-10 ${LINE_HEAD_STACKED}`}>
               <TableRow className='hover:bg-transparent'>
-                <TableHead className='w-[84px] text-xs'>{tw('taskLineEditor.colType')}</TableHead>
-                <TableHead className='text-xs'>{tw('taskLineEditor.colItemNo')}</TableHead>
-                <TableHead className='text-xs'>{tw('taskLineEditor.colDescription')}</TableHead>
-                <TableHead className='w-[80px] text-xs'>{tw('taskLineEditor.colQty')}</TableHead>
-                <TableHead className='w-[112px] text-xs'>{tw('taskLineEditor.colUnitPrice')}</TableHead>
-                {!readOnly && <TableHead className='w-[48px] text-xs' />}
+                <TableHead className='w-[84px] px-2 text-xs'>{tw('taskLineEditor.colType')}</TableHead>
+                <TableHead className='px-2 text-xs'>{tw('taskLineEditor.colItemNo')}</TableHead>
+                <TableHead className='px-2 text-xs'>{tw('taskLineEditor.colDescription')}</TableHead>
+                <TableHead className='w-[80px] px-2 text-xs'>{tw('taskLineEditor.colQty')}</TableHead>
+                <TableHead className='w-[112px] px-2 text-xs'>{tw('taskLineEditor.colUnitPrice')}</TableHead>
+                {!readOnly && <TableHead className='w-[48px] px-2 text-xs' />}
               </TableRow>
             </TableHeader>
             <TableBody className={LINE_BODY_STACKED}>
