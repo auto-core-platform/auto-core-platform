@@ -5,7 +5,6 @@ import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recha
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
-import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { formatCurrency, formatNumber } from '@/lib/format'
 
 /** The five chart tokens of the theme (`--chart-1` … `--chart-5`); they switch with light and dark. */
@@ -83,11 +82,8 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
     ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
     : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
-  // The stored label is a snapshot (source key or English name): show the translated source name, and
-  // only when the title does not already name it (no "Fahrzeuge Gesamt" over "FAHRZEUGE").
+  // The stored label is a snapshot (source key or English name): always show the translated source name.
   const sourceLabel = t(source.labelKey)
-  const label = widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : sourceLabel
-  const showLabel = widget.metricCalculation === 'sum' || !resolveDashboardWidgetDisplayName(widget, source, t).includes(sourceLabel)
 
   return (
     <button
@@ -99,7 +95,9 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
       <div className="text-4xl font-bold tracking-tight">
         {isSum ? formatMetric(widget, value, fieldType) : `${value}${count.isLowerBound ? '+' : ''}`}
       </div>
-      {showLabel ? <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">{label}</div> : null}
+      <div className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">
+        {widget.metricCalculation === 'sum' ? t('dashboard.summedValue') : sourceLabel}
+      </div>
     </button>
   )
 }

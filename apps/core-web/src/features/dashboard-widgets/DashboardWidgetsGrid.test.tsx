@@ -487,15 +487,15 @@ describe('DashboardWidgetsGrid empty state', () => {
     expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
   })
 
-  it('AUT-2449: WHEN the Fahrzeuge Gesamt widget stores an English source label THEN the DE dashboard shows no English label, never VEHICLES', async () => {
+  it('AUT-2449: WHEN the Fahrzeuge Gesamt widget stores an English source label THEN the DE dashboard shows the German label, never VEHICLES', async () => {
     mocks.widgets = [
       widget('total', '/vehicles', { name: 'Vehicles Total', sourceLabel: 'Vehicles', displayType: 'metric', metricCalculation: 'count' }),
     ]
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument())
+    expect(await screen.findByText('Fahrzeuge')).toBeInTheDocument()
     expect(screen.queryByText(/^vehicles$/i)).not.toBeInTheDocument()
-    expect(screen.queryByText('Fahrzeuge')).not.toBeInTheDocument()
   })
 
   it('AUT-2449: WHEN a custom-named count widget has an English stored label THEN its subtitle is the German source name', async () => {
