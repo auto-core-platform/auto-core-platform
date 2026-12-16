@@ -185,11 +185,16 @@ function HouseVehicleForm({
   )
 }
 
-function useAddLoanerVehicle(onDone: () => void) {
+function useAddLoanerVehicle(open: boolean, onDone: () => void) {
   const { t } = useTranslation('workshop')
   const createLoanerVehicle = useCreateLoanerVehicle()
   const createVehicle = useCreateVehicle()
   const [vehicleError, setVehicleError] = useState<string | null>(null)
+
+  // The dialog stays mounted, so a refusal must not outlive a close.
+  useEffect(() => {
+    if (!open) setVehicleError(null)
+  }, [open])
 
   async function addToFleet(vehicleId: string, displayName: string) {
     setVehicleError(null)
@@ -244,7 +249,7 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
     onOpenChange(false)
   }
 
-  const { addToFleet, createHouseVehicle, vehicleError, clearVehicleError, pending } = useAddLoanerVehicle(close)
+  const { addToFleet, createHouseVehicle, vehicleError, clearVehicleError, pending } = useAddLoanerVehicle(open, close)
 
   function select(vehicle: Vehicle) {
     clearVehicleError()
@@ -253,6 +258,7 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
   }
 
   function toggleMode() {
+    clearVehicleError()
     const autoName = selected ? `${selected.make} ${selected.model}`.trim() : ''
     if (!creatingNew && displayName.trim() === autoName) setDisplayName('')
     if (!creatingNew) setSelected(null)
