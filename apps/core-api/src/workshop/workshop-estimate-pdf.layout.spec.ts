@@ -313,6 +313,40 @@ describe('workshop estimate PDF layout', () => {
       expect(thead).not.toMatch(/<th>Menge<\/th>/);
     });
 
+    it.each([
+      [WorkshopLineItemType.LABOR, '1.2', '1,2 Std.'],
+      [WorkshopLineItemType.LABOR, '1.333', '1,333 Std.'],
+      [WorkshopLineItemType.LABOR, '12.345', '12,345 Std.'],
+      [WorkshopLineItemType.PART, '1.2', '1,2'],
+      [WorkshopLineItemType.PART, '1.333', '1,333'],
+      [WorkshopLineItemType.PART, '12.345', '12,345'],
+    ])(
+      'renders %s quantity %s as a num cell in the Menge column',
+      (type, quantity, printed) => {
+        const base = buildEstimateSnapshot();
+        const [first] = base.lines;
+        if (!first) throw new Error('fixture line missing');
+        const html = itemsHtml(
+          buildEstimateSnapshot({
+            lines: [
+              {
+                ...first,
+                type,
+                quantity,
+              },
+            ],
+          }),
+        );
+        const row = html.match(/<tbody><tr>(.*?)<\/tr>/s)?.[1] ?? '';
+        const cells = row.match(/<td[^>]*>.*?<\/td>/gs) ?? [];
+        expect(cells[2]).toBe(`<td class="num">${printed}</td>`);
+        const headers = html.match(/<thead><tr>(.*?)<\/tr>/s)?.[1] ?? '';
+        expect((headers.match(/<th[^>]*>.*?<\/th>/gs) ?? [])[2]).toBe(
+          '<th class="num">Menge</th>',
+        );
+      },
+    );
+
     it('fixes column widths with a colgroup that matches the column count', () => {
       const company = buildEstimateSnapshot({
         customer: {
