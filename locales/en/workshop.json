@@ -471,7 +471,8 @@
           "OTHER": "Other"
         },
         "noteLabel": "Reason for other",
-        "notePlaceholder": "Short: what is going on?"
+        "notePlaceholder": "Short: what is going on?",
+        "confirmDisabledReason": "Please enter a short reason."
       },
       "switch": {
         "title": "Switch to This Task",
