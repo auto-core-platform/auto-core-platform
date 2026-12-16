@@ -11,20 +11,33 @@ describe('upsertTargetExists', () => {
     expect(findFirst).toHaveBeenCalledWith({ where, select: { id: true } });
   });
 
-  it('uses findUnique for a compound unique selector, which findFirst rejects', async () => {
-    const findUnique = jest.fn().mockResolvedValue({ id: 'seq-1' });
-    const findFirst = jest.fn();
+  it('spreads a compound unique selector into its fields, which findFirst accepts', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ id: 'seq-1' });
     const where = { tenant_id_year: { tenant_id: 'tenant-1', year: 2026 } };
 
     await expect(
       upsertTargetExists(
-        { numberSequence: { findUnique, findFirst } },
+        { numberSequence: { findFirst } },
         'NumberSequence',
         where,
       ),
     ).resolves.toBe(true);
-    expect(findUnique).toHaveBeenCalledWith({ where, select: { id: true } });
-    expect(findFirst).not.toHaveBeenCalled();
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', year: 2026 },
+      select: { id: true },
+    });
+  });
+
+  it('keeps filter objects of a plain field as they are', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const where = { id: 'x', status: { in: ['A', 'B'] } };
+
+    await upsertTargetExists({ customer: { findFirst } }, 'Customer', where);
+
+    expect(findFirst).toHaveBeenCalledWith({
+      where,
+      select: { id: true },
+    });
   });
 
   it('returns false when no row matches', async () => {
