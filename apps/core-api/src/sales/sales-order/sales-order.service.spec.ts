@@ -952,7 +952,7 @@ describe('SalesOrderService', () => {
       default_revenue_group_manual_id: 9,
     });
     mockPrisma.revenueGroup.findMany.mockResolvedValue([
-      { id: 9, name: 'Sonstiges 20%' },
+      { id: 9, name: 'Sonstiges 20%', is_active: true },
     ]);
     mockPrisma.catalogItem.findMany.mockResolvedValue([
       { id: 'cat-1', revenue_group: { id: 7, name: 'Teile 20%' } },

@@ -10,8 +10,9 @@ function db(settings: Record<string, number | null> | null) {
     financeSettings: { findFirst: jest.fn().mockResolvedValue(settings) },
     revenueGroup: {
       findMany: jest.fn().mockResolvedValue([
-        { id: 1, name: 'Arbeit 20%' },
-        { id: 2, name: 'Nebenleistungen 20%' },
+        { id: 1, name: 'Arbeit 20%', is_active: true },
+        { id: 2, name: 'Nebenleistungen 20%', is_active: true },
+        { id: 3, name: 'Alt', is_active: false },
       ]),
       count: jest.fn(),
     },
@@ -34,6 +35,19 @@ describe('default revenue groups (AUT-2595)', () => {
     expect(result.vehicle_margin).toBeUndefined();
     expect(result.manual).toBeUndefined();
     expect(result.named?.get('Arbeit 20%')?.id).toBe(1);
+  });
+
+  it('does not use a deactivated group as default', async () => {
+    const result = await loadDefaultRevenueGroups(
+      db({
+        default_revenue_group_labor_id: 3,
+        default_revenue_group_fee_id: null,
+        default_revenue_group_vehicle_margin_id: null,
+        default_revenue_group_manual_id: null,
+      }) as never,
+      't1',
+    );
+    expect(result.labor).toBeUndefined();
   });
 
   it('has no defaults without settings', async () => {

@@ -252,6 +252,32 @@ describe('invoice-creation.helpers', () => {
       });
     });
 
+    it('AUT-2595: a shop-supplies FEE line keeps its named group over the fee default', () => {
+      const line = buildDraftInvoiceLineItem(
+        {
+          description: 'Kleinmaterial',
+          quantity: 1,
+          unit_price: 5,
+          type: 'FEE',
+          is_shop_supplies: true,
+          revenue_group_name: 'Kleinmaterial 20%',
+        },
+        0,
+        'tenant-1',
+        {
+          fee: { id: 5, name: 'Nebenleistungen 20%' },
+          named: new Map([
+            ['Kleinmaterial 20%', { id: 8, name: 'Kleinmaterial 20%' }],
+          ]),
+        },
+      );
+
+      expect(line).toMatchObject({
+        revenue_group_id: 8,
+        revenue_group_name: 'Kleinmaterial 20%',
+      });
+    });
+
     it('AUT-2595: without a configured default the line has no group (no English fixed name)', () => {
       const line = buildDraftInvoiceLineItem({
         description: 'Brake Inspection Labor',

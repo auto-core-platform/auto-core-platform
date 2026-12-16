@@ -196,7 +196,9 @@ export function buildDraftInvoiceLineItem(
     );
   }
 
-  const group = defaultGroupForLine(item, defaults);
+  // An explicit group name (e.g. shop supplies) wins; the source default only fills lines without a name.
+  const explicitName = item.revenue_group_name ?? item.revenueGroupName ?? null;
+  const group = explicitName ? undefined : defaultGroupForLine(item, defaults);
 
   return {
     tenant_id: tenantId ?? item.tenant_id ?? '',
@@ -215,10 +217,7 @@ export function buildDraftInvoiceLineItem(
     line_total: net,
     ...(group
       ? revenueGroupColumns(group)
-      : namedGroupColumns(
-          item.revenue_group_name ?? item.revenueGroupName ?? null,
-          defaults,
-        )),
+      : namedGroupColumns(explicitName, defaults)),
     is_shop_supplies: item.is_shop_supplies === true,
   };
 }

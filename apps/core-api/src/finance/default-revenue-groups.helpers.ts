@@ -47,7 +47,7 @@ export async function loadDefaultRevenueGroups(
   });
   const groups = await db.revenueGroup.findMany({
     where: { tenant_id: tenantId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, is_active: true },
   });
   const byId = new Map(groups.map((group) => [group.id, group]));
   const result: DefaultRevenueGroups = {
@@ -57,7 +57,8 @@ export async function loadDefaultRevenueGroups(
   for (const source of DEFAULT_REVENUE_GROUP_SOURCES) {
     const id = settings[DEFAULT_REVENUE_GROUP_SETTING_KEYS[source]];
     const group = id === null ? undefined : byId.get(id);
-    if (group) result[source] = group;
+    // A deactivated group is no longer assigned to new lines.
+    if (group?.is_active) result[source] = { id: group.id, name: group.name };
   }
   return result;
 }
