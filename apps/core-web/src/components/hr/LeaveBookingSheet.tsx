@@ -107,6 +107,25 @@ function focusFirstField(event: Event) {
   first.focus()
 }
 
+function sheetContentProps(booking?: LeaveRequest | null) {
+  if (booking) return { 'data-table-row': 'true', 'data-row-id': booking.id }
+  return { onOpenAutoFocus: focusFirstField }
+}
+
+/** Managers keep the submit button in the header; a self-booking has it in the footer. */
+function LeaveBookHeader({ isManager, action, t }: { isManager: boolean; action: React.ReactNode; t: TFunction<'hr'> }) {
+  return (
+    <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
+      <LeaveSheetTitles scope={isManager ? 'book' : 'bookOwn'} t={t} />
+      {isManager ? action : null}
+    </SheetHeader>
+  )
+}
+
+function LeaveBookFooter({ isManager, action }: { isManager: boolean; action: React.ReactNode }) {
+  return isManager ? null : <SheetFooter className='mt-6'>{action}</SheetFooter>
+}
+
 function getToday(timezone: string): string {
   return formatLocalDateInZone(new Date(), timezone)
 }
@@ -559,8 +578,7 @@ export function LeaveBookingSheet({
       <SheetContent
         side='right'
         className='w-full overflow-y-auto sm:max-w-xl'
-        onOpenAutoFocus={booking ? undefined : focusFirstField}
-        {...(booking ? { 'data-table-row': 'true', 'data-row-id': booking.id } : {})}
+        {...sheetContentProps(booking)}
       >
         {booking ? (
           <LeaveBookingView
@@ -573,10 +591,7 @@ export function LeaveBookingSheet({
             t={t}
           />
         ) : (
-          <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-            <LeaveSheetTitles scope={isManager ? 'book' : 'bookOwn'} t={t} />
-            {isManager ? action : null}
-          </SheetHeader>
+          <LeaveBookHeader isManager={isManager} action={action} t={t} />
         )}
 
         {booking ? null : (
@@ -594,7 +609,7 @@ export function LeaveBookingSheet({
             t={t}
           />
         )}
-        {booking || isManager ? null : <SheetFooter className='mt-6'>{action}</SheetFooter>}
+        {booking ? null : <LeaveBookFooter isManager={isManager} action={action} />}
       </SheetContent>
     </Sheet>
   )
