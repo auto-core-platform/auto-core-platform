@@ -192,8 +192,17 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
         },
       }),
     );
-    const dayAgo = (offset: number) =>
-      new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+    // Weekdays only: the workshop is closed on weekends, so a fixed offset would fail on some run days.
+    const lastTuesday = new Date();
+    lastTuesday.setUTCDate(lastTuesday.getUTCDate() - 14);
+    while (lastTuesday.getUTCDay() !== 2) {
+      lastTuesday.setUTCDate(lastTuesday.getUTCDate() - 1);
+    }
+    const weekday = (offset: number) => {
+      const day = new Date(lastTuesday);
+      day.setUTCDate(day.getUTCDate() + offset);
+      return day.toISOString().slice(0, 10);
+    };
     const created = await request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${tenant.authToken}`)
@@ -202,8 +211,8 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
         vehicleId,
         status: 'SCHEDULED',
         bayId: bay.id,
-        scheduledStartAt: `${dayAgo(40)}T08:00:00.000Z`,
-        scheduledEndAt: `${dayAgo(40)}T09:00:00.000Z`,
+        scheduledStartAt: `${weekday(0)}T08:00:00.000Z`,
+        scheduledEndAt: `${weekday(0)}T09:00:00.000Z`,
         allowPastStart: true,
       })
       .expect(201);
@@ -214,8 +223,8 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
       .patch(`/api/workshop/orders/${orderId}`)
       .set('Authorization', `Bearer ${tenant.authToken}`)
       .send({
-        scheduledStartAt: `${dayAgo(41)}T10:00:00.000Z`,
-        scheduledEndAt: `${dayAgo(41)}T11:00:00.000Z`,
+        scheduledStartAt: `${weekday(1)}T10:00:00.000Z`,
+        scheduledEndAt: `${weekday(1)}T11:00:00.000Z`,
         allowPastStart: true,
       })
       .expect(200);

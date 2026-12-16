@@ -526,6 +526,9 @@ export function createDashboardRealtimeExtension(
           updateMany: emitAfterQuery(dashboardRealtime, 'updateMany', client),
           deleteMany: emitAfterQuery(dashboardRealtime, 'deleteMany', client),
           async upsert({ model, args, query }) {
+            if (!SideEffectGuard.isDryRun() && !realtimeTypeFor(model)) {
+              return query(args);
+            }
             const ctx = readContext(
               Prisma.getExtensionContext(this),
               client,

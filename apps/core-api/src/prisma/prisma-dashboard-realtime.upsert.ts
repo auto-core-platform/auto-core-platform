@@ -1,4 +1,4 @@
-import { toPrismaDelegateKey } from './prisma-delegate.js';
+import { getDelegate } from './prisma-dashboard-realtime.targets.js';
 
 type ExistenceDelegate = {
   findFirst?: (args: {
@@ -68,8 +68,7 @@ export async function upsertTargetExists(
   model: string,
   where: unknown,
 ): Promise<boolean> {
-  const delegateKey = toPrismaDelegateKey(model);
-  const modelDelegate = (ctx[delegateKey] ?? ctx[model]) as
+  const modelDelegate = getDelegate(ctx, model) as
     ExistenceDelegate | undefined;
   if (typeof modelDelegate?.findFirst !== 'function') {
     return false;
