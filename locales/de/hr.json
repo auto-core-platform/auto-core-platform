@@ -101,6 +101,10 @@
       "saveLeave": "Urlaub speichern",
       "unsavedTitle": "Änderungen verwerfen?",
       "unsavedBody": "Ungespeicherte Eingaben gehen verloren.",
+      "negativeTitle": "Rest wird negativ",
+      "negativeBody": "Rest nach dem Speichern:",
+      "negativeCancel": "Abbrechen",
+      "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
       "discard": "Verwerfen"
     },

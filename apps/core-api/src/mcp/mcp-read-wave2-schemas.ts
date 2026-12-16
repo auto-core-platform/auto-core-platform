@@ -80,6 +80,16 @@ export const listEstimatesInputSchema = z
     }
   });
 
+export const getEstimateInputSchema = z.object({
+  versionId: uuidSchema,
+});
+
+export const listEstimateLinesInputSchema = z.object({
+  versionId: uuidSchema,
+  pageSize: pageSizeSchema,
+  cursor: keysetCursorSchema,
+});
+
 export const listOrderCommunicationsInputSchema = z.object({
   orderId: uuidSchema,
   pageSize: pageSizeSchema,
@@ -99,6 +109,8 @@ export const getStaffAvailabilityInputSchema = z.object({
 export const mcpWave2ReadInputSchemas = {
   list_loaner_bookings: listLoanerBookingsInputSchema,
   list_estimates: listEstimatesInputSchema,
+  get_estimate: getEstimateInputSchema,
+  list_estimate_lines: listEstimateLinesInputSchema,
   list_order_communications: listOrderCommunicationsInputSchema,
   get_check_in: getCheckInInputSchema,
   get_staff_availability: getStaffAvailabilityInputSchema,

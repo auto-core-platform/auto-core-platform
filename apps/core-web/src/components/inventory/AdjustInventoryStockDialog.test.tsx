@@ -55,6 +55,22 @@ afterEach(() => {
 })
 
 describe('AdjustInventoryStockDialog', () => {
+  it.each([
+    ['', deInventory.quantityField.required],
+    ['0', deInventory.quantityField.zero],
+    ['abc', deInventory.quantityField.unreadable],
+  ])('EMPTY: WHEN the correction quantity is %j THEN the button is disabled with the reason under it', async (typed, reason) => {
+    renderDialog()
+    const field = await screen.findByLabelText(deInventory.dialogs.adjustStock.signedQuantity)
+    if (typed) fireEvent.change(field, { target: { value: typed } })
+
+    const button = screen.getByRole('button', { name: deInventory.actions.applyAdjustment })
+    expect(button).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+    expect(button).toHaveAccessibleDescription(reason)
+    expect(field.closest('form')).toHaveProperty('noValidate', true)
+  })
+
   it('shows automatic value preview and hides override when canOverrideValue is false', async () => {
     renderDialog()
 
@@ -63,7 +79,8 @@ describe('AdjustInventoryStockDialog', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 
     await waitFor(() => {
-      expect(screen.getByText(/12,3456/)).toBeInTheDocument()
+      expect(screen.getByText('€ 12,3456')).toBeInTheDocument()
+      expect(screen.queryByText(/12,3456 €/)).not.toBeInTheDocument()
     })
     expect(
       screen.queryByRole('checkbox', { name: deInventory.dialogs.adjustStock.overrideToggle }),
@@ -210,6 +227,16 @@ describe('AdjustInventoryStockDialog', () => {
         target: { value: '6' },
       })
     }
+
+    it('EMPTY: WHEN the counted quantity is negative THEN the button is disabled with the reason under it', async () => {
+      mockCountApi([])
+      renderDialog()
+      await pickCountedSix()
+      fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.countedQuantity), { target: { value: '-2' } })
+
+      expect(screen.getByRole('button', { name: deInventory.actions.applyAdjustment })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.quantityField.negative)
+    })
 
     it('defaults to counted quantity for Inventurdifferenz, shows current stock and difference, and books the counted quantity', async () => {
       const postBodies: unknown[] = []

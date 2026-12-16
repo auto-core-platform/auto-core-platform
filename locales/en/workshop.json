@@ -236,6 +236,12 @@
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
     },
+    "bayRemoval": {
+      "title": "Remove workplace?",
+      "body": "{{orderNumber}} stays scheduled, but without a workplace.",
+      "cancel": "Cancel",
+      "confirm": "Remove"
+    },
     "handover": {
       "title": "Hand over order in progress?",
       "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
@@ -1215,10 +1221,15 @@
       "openEstimate": "Estimate {{number}} not approved.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
-      "notify": "The customer is notified by email if a confirmed address exists.",
+      "notify": "The customer only gets an email if you tick this and the address is confirmed.",
       "confirm": "Mark finished",
       "blockedHeading": "Open parts",
-      "blockedReason": "Issue the parts or cancel the request first."
+      "blockedReason": "Issue the parts or cancel the request first.",
+      "reasonRequired": "Reason required",
+      "noBillable": "No billable items (€ 0.00).",
+      "notifyAddress": "To {{email}}",
+      "notifyNoAddress": "No confirmed email address",
+      "notifyUnconfirmed": "{{email}} (not confirmed)"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -1914,8 +1925,6 @@
       "returnDue": "Return due",
       "nextReservation": "Next reservation"
     },
-    "overdueSince_one": "overdue for {{count}} day",
-    "overdueSince_other": "overdue for {{count}} days",
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
@@ -2283,7 +2292,7 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
-    "versionDraftSubline": "Draft · not sent yet",
+    "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
@@ -2881,7 +2890,6 @@
       "customerSearch": "Search customer",
       "customerEmpty": "No customer found.",
       "customerLoading": "Loading…",
-      "customerClear": "Clear customer filter",
       "sentFrom": "Sent from",
       "sentTo": "Sent to",
       "showOlder": "Show older versions",
@@ -3212,7 +3220,8 @@
       "SENT": "Sent – awaiting customer",
       "DECLINED": "Declined by the customer",
       "EXPIRED": "Expired"
-    }
+    },
+    "reasonRequired": "Reason required"
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
@@ -3241,12 +3250,14 @@
     "title": "New estimate",
     "customer": "Customer",
     "customerPick": "Select customer",
+    "customerRemove": "Remove customer",
     "vehicle": "Vehicle",
     "vehiclePick": "Select vehicle",
     "vehicleNeedsCustomer": "Select a customer first",
     "vehicleNone": "No vehicles",
     "addVehicle": "Add vehicle",
     "submit": "Create order with estimate",
+    "notHolder": "Customer is not the vehicle holder",
     "createsOrder": "Creates a workshop order (intake) with an estimate draft.",
     "submitting": "Creating…",
     "cancel": "Cancel",

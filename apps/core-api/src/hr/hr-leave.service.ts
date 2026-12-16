@@ -42,6 +42,7 @@ import {
   assertNotBeforeHireDate,
   deductsFromBalance,
   calculateRemainingLeaveMinutes,
+  LEAVE_BALANCE_NEGATIVE,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
   normalizeCancelReason,
@@ -527,16 +528,20 @@ export class HrLeaveService {
       allowanceMinutes: dto.allowanceMinutes,
       carryoverMinutes: dto.carryoverMinutes,
       defaultAllowanceMinutes: employee.annual_leave_minutes,
+      hiredOn: employee.hired_on,
     });
+    const { balance: saved, remainingMinutes } = result;
 
     return {
-      id: result.id,
-      employeeId: result.employee_id,
-      year: result.year,
-      allowanceMinutes: result.allowance_minutes,
-      carryoverMinutes: result.carryover_minutes,
-      createdAt: result.createdAt,
-      updatedAt: result.updatedAt,
+      id: saved.id,
+      employeeId: saved.employee_id,
+      year: saved.year,
+      allowanceMinutes: saved.allowance_minutes,
+      carryoverMinutes: saved.carryover_minutes,
+      remainingMinutes,
+      warnings: remainingMinutes < 0 ? [LEAVE_BALANCE_NEGATIVE] : [],
+      createdAt: saved.createdAt,
+      updatedAt: saved.updatedAt,
     };
   }
 
@@ -646,6 +651,7 @@ export class HrLeaveService {
       allowanceMinutes,
       carryoverMinutes,
       defaultAllowanceMinutes,
+      hiredOn,
     } = input;
 
     return this.prisma.$transaction(async (tx) => {
@@ -684,7 +690,19 @@ export class HrLeaveService {
         }
       }
 
-      return balance;
+      const booked = await this.sumBookedMinutes(
+        tx,
+        tenantId,
+        employeeId,
+        year,
+      );
+      const remainingMinutes = calculateRemainingLeaveMinutes(
+        entitledAllowanceMinutes(balance.allowance_minutes, hiredOn, year),
+        balance.carryover_minutes,
+        booked,
+      );
+
+      return { balance, remainingMinutes };
     });
   }
 

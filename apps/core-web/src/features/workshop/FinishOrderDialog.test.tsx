@@ -25,6 +25,7 @@ const ORDER = {
   order_number: 'WO-2026-0009',
   status: 'IN_PROGRESS',
   loanerBooking: null,
+  customer: { id: 'c-1', email: 'kunde@example.test', contact_email_ok: true },
   tasks: [
     { id: 'a', title: 'Bremsen prüfen', status: 'DONE', done: true, lineItems: [{ id: 'l1', type: 'LABOR', qty: 1, unitPrice: 50, actualHours: 1.5 }] },
     { id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', done: false, lineItems: [{ id: 'l2', type: 'PART', qty: 1, unitPrice: 90, partExecutionStatus: 'CONSUMED' }] },
@@ -67,9 +68,24 @@ describe('FinishOrderDialog (AUT-2026)', () => {
   })
 
   it('hints at 0,00 h when no labor time is clocked and hides the empty open-items heading', async () => {
-    renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', lineItems: [] }] } as unknown as WorkshopOrder)
+    renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', lineItems: [{ id: 'l', type: 'LABOR', qty: 1, unitPrice: 50 }] }] } as unknown as WorkshopOrder)
     expect(await screen.findByText('Keine Arbeitszeit gestempelt (Ist 0,00 h).')).toBeInTheDocument()
     expect(screen.queryByText('Offene Punkte')).not.toBeInTheDocument()
+  })
+
+  it('names an order without billable items as an open item and still lets the advisor finish', async () => {
+    const onDecision = renderDialog({ ...ORDER, tasks: [{ id: 'b', title: 'Batterie erneuern', status: 'IN_PROGRESS', lineItems: [] }] } as unknown as WorkshopOrder)
+    expect(await within(await screen.findByTestId('finish-order-open-items')).findByText('Keine abrechenbaren Positionen (€ 0,00).')).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Fertigmelden' })
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
+  })
+
+  it('shows no € 0,00 hint when a position bills', async () => {
+    renderDialog(ORDER)
+    await screen.findByTestId('finish-order-summary')
+    expect(screen.queryByText(/Keine abrechenbaren Positionen/)).not.toBeInTheDocument()
   })
 
   it('lists an unapproved estimate and open parts as open items', async () => {
@@ -128,12 +144,69 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     expect(await screen.findByText('Ersatzwagen noch nicht zurückgegeben.')).toBeInTheDocument()
   })
 
-  it('reports the notification choice on confirm', async () => {
+  it('never pre-ticks "Kunde benachrichtigen", even with a confirmed address, and shows the address', async () => {
+    renderDialog(ORDER)
+    expect(await screen.findByRole('checkbox', { name: /Kunde benachrichtigen/ })).not.toBeChecked()
+    expect(screen.getByTestId('finish-order-notify-address')).toHaveTextContent('An kunde@example.test')
+  })
+
+  it('reports no notification on confirm while the box stays unticked', async () => {
     const onDecision = renderDialog(ORDER)
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Kunde benachrichtigen' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Fertigmelden' }))
+    expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
+  })
+
+  it('reports the notification choice once ticked', async () => {
+    const onDecision = renderDialog(ORDER)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Kunde benachrichtigen/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
     expect(onDecision).toHaveBeenCalledTimes(1)
+    expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: true })
+  })
+
+  it.each([
+    ['no address', { id: 'c-1', email: null, contact_email_ok: false }, 'Keine bestätigte E-Mail-Adresse'],
+    ['an unconfirmed address', { id: 'c-1', email: 'kunde@example.test', contact_email_ok: false }, 'kunde@example.test (nicht bestätigt)'],
+  ])('cannot select the notification with %s', async (_label, customer, text) => {
+    const onDecision = renderDialog({ ...ORDER, customer } as unknown as WorkshopOrder)
+    const box = await screen.findByRole('checkbox', { name: /Kunde benachrichtigen/ })
+    expect(box).toBeDisabled()
+    expect(box).not.toBeChecked()
+    expect(screen.getByTestId('finish-order-notify-address')).toHaveTextContent(text)
+    fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
     expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
+  })
+
+  describe('unapproved estimate: the reason is asked inline in this dialog (AUT-2624)', () => {
+    beforeEach(() => {
+      fetchEstimate.mockResolvedValue({ estimate_number: 'KV-2026-0004', versions: [{ status: 'DRAFT' }] })
+    })
+
+    it('focuses the reason field, locks "Fertigmelden" and says "Grund erforderlich" directly under it', async () => {
+      renderDialog(ORDER)
+      const field = await screen.findByRole('textbox', { name: /Grund/ })
+      expect(field).toHaveFocus()
+      expect(field).toHaveAttribute('aria-required', 'true')
+      const confirm = screen.getByRole('button', { name: 'Fertigmelden' })
+      expect(confirm).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Grund erforderlich')
+      expect(confirm).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
+    })
+
+    it('hands the reason to the caller on confirm and shows no second dialog', async () => {
+      const onDecision = renderDialog(ORDER)
+      fireEvent.change(await screen.findByRole('textbox', { name: /Grund/ }), { target: { value: '  Kunde telefonisch einverstanden ' } })
+      expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
+      expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false, estimateOverrideReason: 'Kunde telefonisch einverstanden' })
+    })
+
+    it('asks no reason without an open estimate', async () => {
+      fetchEstimate.mockResolvedValue(null)
+      renderDialog(ORDER)
+      await screen.findByTestId('finish-order-summary')
+      expect(screen.queryByRole('textbox', { name: /Grund/ })).not.toBeInTheDocument()
+    })
   })
 
   it('reports null on cancel', async () => {

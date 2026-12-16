@@ -23,7 +23,7 @@
     "send": "Send by e-mail"
   },
   "shared": {
-    "draftLabel": "Draft {{id}}",
+    "draftLabel": "Draft of {{date}}",
     "vendorLabel": "Vendor: {{name}}",
     "itemsCount": "{{count}} items",
     "itemsCount_one": "{{count}} item",

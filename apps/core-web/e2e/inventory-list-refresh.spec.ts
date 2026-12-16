@@ -88,7 +88,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click();
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
-    await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
+    await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click();
     await expect(page.getByText(DE_INVENTORY.dialogs.receiveStock.success)).toBeVisible();
 
@@ -108,7 +108,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click();
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
-    await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
+    await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');

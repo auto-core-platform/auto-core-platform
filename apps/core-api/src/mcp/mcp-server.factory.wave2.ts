@@ -37,6 +37,8 @@ const WAVE2_REGISTERED_INPUT_SCHEMAS: Record<
 > = {
   list_loaner_bookings: wave2Schemas.listLoanerBookingsInputSchema.shape,
   list_estimates: wave2Schemas.listEstimatesInputSchema.shape,
+  get_estimate: wave2Schemas.getEstimateInputSchema.shape,
+  list_estimate_lines: wave2Schemas.listEstimateLinesInputSchema.shape,
   list_order_communications:
     wave2Schemas.listOrderCommunicationsInputSchema.shape,
   get_check_in: wave2Schemas.getCheckInInputSchema.shape,

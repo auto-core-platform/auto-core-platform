@@ -23,7 +23,7 @@
     "send": "Per E-Mail senden"
   },
   "shared": {
-    "draftLabel": "Entwurf {{id}}",
+    "draftLabel": "Entwurf vom {{date}}",
     "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",

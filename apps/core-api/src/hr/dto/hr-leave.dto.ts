@@ -395,6 +395,19 @@ export class LeaveBalanceResponseDto {
   @ApiProperty({ example: 0 })
   carryoverMinutes!: number;
 
+  @ApiProperty({
+    example: 4300,
+    description: 'Entitled + carryover - booked; negative when overdrawn',
+  })
+  remainingMinutes!: number;
+
+  @ApiProperty({
+    type: [String],
+    example: ['LEAVE_BALANCE_NEGATIVE'],
+    description: 'Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE',
+  })
+  warnings!: string[];
+
   @ApiProperty()
   createdAt!: Date;
 
