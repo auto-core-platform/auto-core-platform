@@ -83,7 +83,8 @@ describe('PurchaseInvoicePaymentService', () => {
         service.record('t-1', 'u-1', 'inv-1', {}, NOW),
       ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
       expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
-      expect(prisma.purchaseInvoice.updateMany).not.toHaveBeenLastCalledWith(
+      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1); // only the touch-lock, never PAID
+      expect(prisma.purchaseInvoice.updateMany).not.toHaveBeenCalledWith(
         expect.objectContaining({ data: { status: PurchaseInvoiceStatus.PAID } }),
       );
     });

@@ -17,13 +17,20 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ] as const;
 
-const line = {
-  id: 'line-2571',
+const mockLine = (id: string, quantity: string, unitPrice: string, taxRate: number) => ({
+  id,
   description: 'Oil filter',
-  quantity: '1',
-  unit_price: '10',
-  tax_rate: 0,
+  quantity,
+  unit_price: unitPrice,
+  tax_rate: taxRate,
   purchase_order_item_id: null,
+});
+
+/** Lines that really sum to the stored total (server rule: Σ rounded line totals). */
+const LINES_BY_TOTAL: Record<string, ReturnType<typeof mockLine>[]> = {
+  '-36.00': [mockLine('l-1', '2', '10', 20), mockLine('l-2', '-5', '10', 20)],
+  '0.00': [mockLine('l-1', '1', '10', 0), mockLine('l-2', '-1', '10', 0)],
+  '10.00': [mockLine('l-1', '1', '10', 0)],
 };
 
 async function json(page: Page, path: string, body: unknown) {
@@ -34,7 +41,7 @@ async function json(page: Page, path: string, body: unknown) {
 
 async function openDraft(page: Page, totalAmount: string) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Mahle' });
-  const bill = createMockPurchaseBill({ id: BILL_ID, vendor, lines: [line], total_amount: totalAmount });
+  const bill = createMockPurchaseBill({ id: BILL_ID, vendor, lines: LINES_BY_TOTAL[totalAmount], total_amount: totalAmount });
   await json(page, `/api/purchase-invoices/${BILL_ID}`, bill);
   await json(page, `/api/vendors/${VENDOR_ID}`, vendor);
   await json(page, '/api/vendors', createMockListResponse([vendor]));

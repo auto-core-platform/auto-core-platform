@@ -870,7 +870,7 @@ describe('PurchaseInvoice (e2e)', () => {
     });
 
     it('rejects sum -36 and sum 0 on create, and quantity 0', async () => {
-      const negative = await create('NEG', [line(2, 10, 0), line(-5, 10, 0)]).expect(400);
+      const negative = await create('NEG', [line(2, 10), line(-5, 10)]).expect(400);
       expect(negative.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
       const zeroSum = await create('ZERO', [line(1, 10, 0), line(-1, 10, 0)]).expect(400);
       expect(zeroSum.body.code).toBe('PURCHASE_INVOICE_TOTAL_NOT_POSITIVE');
@@ -889,8 +889,9 @@ describe('PurchaseInvoice (e2e)', () => {
 
     it('rejects posting a draft whose sum fell to <= 0 after a line was deleted', async () => {
       const res = await create('POST-NEG', [line(2, 10, 0), line(-1, 15, 0)]).expect(201);
+      const positive = res.body.lines.find((l: any) => Number(l.quantity) > 0);
       await request(app.getHttpServer())
-        .delete(`/purchase-invoices/${res.body.id}/lines/${res.body.lines[0].id}`)
+        .delete(`/purchase-invoices/${res.body.id}/lines/${positive.id}`)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       const posted = await request(app.getHttpServer())

@@ -433,19 +433,16 @@ describe('purchase-invoice.helpers', () => {
     });
 
     it('rejects a line with quantity 0', () => {
-      let code: string | null = null;
-      try {
-        assertPurchaseInvoiceInput({
-          vendorInvoiceNumber: 'A',
-          invoiceDate: '2026-01-01',
-          dueDate: '2026-01-02',
-          items: [{ description: 'x', quantity: 0, unitPrice: 10 }],
-        });
-      } catch (e) {
-        code = (e as { getResponse: () => { code: string } }).getResponse()
-          .code;
-      }
-      expect(code).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
+      expect(
+        codeOf(() =>
+          assertPurchaseInvoiceInput({
+            vendorInvoiceNumber: 'A',
+            invoiceDate: '2026-01-01',
+            dueDate: '2026-01-02',
+            items: [{ description: 'x', quantity: 0, unitPrice: 10 }],
+          }),
+        ),
+      ).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
     });
 
     it('property: total equals the sum of line totals for random lines', () => {
