@@ -81,7 +81,6 @@
     "discardDescription": "Unsaved entries for this tyre measurement will be discarded. Previously saved measurements will remain unchanged.",
     "confirmDiscard": "Discard",
     "unsavedCheckIn": "Please save or discard the tyre measurement in the Condition step before completing check-in.",
-    "empty": "No tyre measurement recorded yet.",
     "ageLabel": "Tyre age",
     "age": "{{count}} months",
     "minimumAge": "At least {{count}} months",

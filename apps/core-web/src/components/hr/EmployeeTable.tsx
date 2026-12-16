@@ -38,7 +38,6 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -299,7 +298,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const pageStart = (currentPage - 1) * pageSize
   const pagedEmployees = sortedEmployees.slice(pageStart, pageStart + pageSize)
 
-  const [setupEmployeeId, setSetupEmployeeId] = React.useState<string | null>(null)
   const showDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
@@ -311,19 +309,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const openDetails = React.useCallback(
     (employee: Employee) => {
       showDetails(employee)
-      setSetupEmployeeId(null)
       openEmployee(employee.id)
     },
     [openEmployee, showDetails],
   )
 
-  const handleCreated = React.useCallback(
-    (employee: Employee) => {
-      openDetails(employee)
-      setSetupEmployeeId(employee.id)
-    },
-    [openDetails],
-  )
+  const handleCreated = openDetails
 
   const {
     runUpdate,
@@ -584,10 +575,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       </AlertDialog>
 
       <Dialog open={createOpen} onOpenChange={onCreateOpenChange}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{t('employees.createDialog.title')}</DialogTitle>
-            <DialogDescription>{t('employees.createDialog.description')}</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreate} noValidate className='space-y-4'>
@@ -734,7 +724,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         open={detailId !== null && selectedEmployee?.id === detailId}
         onOpenChange={(open) => { if (!open) closeEmployee() }}
         employee={selectedEmployee}
-        showSetup={selectedEmployee?.id === setupEmployeeId}
         canEdit={hasHrEditAccess}
         canEditMaster={canUpdateEmployee}
         accounts={accounts}

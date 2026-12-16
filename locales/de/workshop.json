@@ -81,7 +81,6 @@
     "discardDescription": "Die ungespeicherten Eingaben dieser Reifenmessung werden verworfen. Bereits gespeicherte Messungen bleiben erhalten.",
     "confirmDiscard": "Verwerfen",
     "unsavedCheckIn": "Bitte speichern oder verwerfen Sie die Reifenmessung im Schritt Zustand, bevor Sie die Annahme abschließen.",
-    "empty": "Noch keine Reifenmessung vorhanden.",
     "ageLabel": "Reifenalter",
     "age": "{{count}} Monate",
     "minimumAge": "Mindestens {{count}} Monate",

@@ -78,6 +78,21 @@ test.describe('AUT-970 dashboard widget titles follow locale', () => {
     await mockVehiclesApi(page)
   })
 
+  for (const width of [375, 1280]) {
+    test(`AUT-2449: WHEN the DE dashboard shows Fahrzeuge Gesamt THEN no English VEHICLES label shows (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openDashboard(page)
+      const total = page.getByText(DE_TITLES.total)
+      await expect(total).toBeVisible()
+      await expect(page.getByText(/^vehicles$/i)).toHaveCount(0)
+      await total.scrollIntoViewIfNeeded()
+      await testInfo.attach(`dashboard-vehicles-total-german-label-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('keeps German titles after hard reload and a later visit', async ({ page }) => {
     await openDashboard(page)
     await expectGermanVehicleWidgetTitles(page)
