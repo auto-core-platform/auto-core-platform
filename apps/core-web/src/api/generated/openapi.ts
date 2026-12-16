@@ -21758,6 +21758,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description AUT-2713: true when the request was added to an existing order; its slot was released. */
+            attached: boolean;
             /** @description Staff user who accepted or rejected; null for lapsed holds. */
             decidedByName: string | null;
         };

@@ -7761,8 +7761,12 @@ model WorkshopBookingRequest {
   idempotencyKeys     WorkshopBookingRequestIdempotency[]
   /// AUT-1153: the order created on accept. The FK lives on the order (ADR-0041 §7).
   order               WorkshopOrder?
+  /// AUT-2713: the live order this request was added to. Plain column, no FK: the order already points at the request,
+  /// and a second FK would make the tenant restore order cyclic.
+  attached_order_id   String?
 
   @@unique([tenant_id, id])
+  @@index([attached_order_id])
   @@index([tenant_id, site_id, status, hold_expires_at])
   @@index([tenant_id, site_id, status, email_normalized])
   @@index([tenant_id, site_id, status, plate_normalized])

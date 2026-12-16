@@ -264,7 +264,7 @@ export function BookingAcceptDialog({
           </p>
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
-        {attachTo ? <AttachForm order={attachTo} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {attachTo ? <AttachForm order={attachTo} wishSlotStartAt={target?.slotStartAt ?? ''} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
         {ownerConflict ? <OwnerConflictNotice vehicle={ownerConflict} pending={pending} onUse={onUseVehicle} /> : null}
         {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
       </DialogContent>

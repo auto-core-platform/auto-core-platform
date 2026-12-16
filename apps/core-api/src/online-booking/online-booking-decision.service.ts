@@ -236,6 +236,8 @@ type HistoryRow = WorkshopBookingRequest & {
   } | null;
   appointment_type: { name: string };
   order: { id: string; order_number: string } | null;
+  /** AUT-2713: resolved from `attached_order_id` (a plain column, no relation). */
+  attached_order: { id: string; order_number: string } | null;
 };
 
 /** A hold that ran out before the cron wrote it still reads as expired. */
@@ -270,8 +272,9 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
       row.hold_expires_at ??
       row.updatedAt
     ).toISOString(),
-    orderId: row.order?.id ?? null,
-    orderNumber: row.order?.order_number ?? null,
+    orderId: (row.order ?? row.attached_order)?.id ?? null,
+    orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
+    attached: row.order === null && row.attached_order !== null,
     decidedByName: decidedByName(row.decided_by),
   };
 }
@@ -515,6 +518,19 @@ export class OnlineBookingDecisionService {
     });
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    const attachedIds = page.flatMap((row) =>
+      row.attached_order_id ? [row.attached_order_id] : [],
+    );
+    const attachedOrders = attachedIds.length
+      ? await this.prisma.workshopOrder.findMany({
+          where: {
+            id: { in: attachedIds },
+            tenant_id: tenantId,
+            site_id: siteId,
+          },
+          select: { id: true, order_number: true },
+        })
+      : [];
     const expiredThisWeek = await this.prisma.workshopBookingRequest.count({
       where: {
         tenant_id: tenantId,
@@ -532,7 +548,15 @@ export class OnlineBookingDecisionService {
       },
     });
     return {
-      items: page.map(toHistoryItem),
+      items: page.map((row) =>
+        toHistoryItem({
+          ...row,
+          attached_order:
+            attachedOrders.find(
+              (order) => order.id === row.attached_order_id,
+            ) ?? null,
+        }),
+      ),
       nextCursor:
         rows.length > limit && last
           ? `${last.updatedAt.toISOString()}|${last.id}`
@@ -737,6 +761,10 @@ export class OnlineBookingDecisionService {
     await tx.workshopOrder.updateMany({
       where: { id: order.id, tenant_id: tenantId, site_id: siteId },
       data: { notes: order.notes ? `${order.notes}\n${line}` : line },
+    });
+    await tx.workshopBookingRequest.updateMany({
+      where: { id: request.id, tenant_id: tenantId, site_id: siteId },
+      data: { attached_order_id: order.id },
     });
     const mail = await this.notifications.enqueueAcceptedInTx(tx, {
       tenantId,

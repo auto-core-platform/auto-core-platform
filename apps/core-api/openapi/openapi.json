@@ -71398,6 +71398,10 @@
             "type": "string",
             "nullable": true
           },
+          "attached": {
+            "type": "boolean",
+            "description": "AUT-2713: true when the request was added to an existing order; its slot was released."
+          },
           "decidedByName": {
             "type": "string",
             "nullable": true,
@@ -71417,6 +71421,7 @@
           "decidedAt",
           "orderId",
           "orderNumber",
+          "attached",
           "decidedByName"
         ]
       },
