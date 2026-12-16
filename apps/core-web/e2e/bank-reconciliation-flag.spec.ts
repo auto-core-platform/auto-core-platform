@@ -333,6 +333,9 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
       await expect(amount).toHaveAttribute('aria-invalid', 'true')
       await expect(page.getByText(/regular expression/)).toHaveCount(0)
       await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeDisabled()
+      // The panel scrolls: bring the field, its message and the disabled confirm button into the screenshot.
+      await page.getByRole('alert').scrollIntoViewIfNeeded()
+      await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeInViewport()
       await attachShot(page, testInfo, `bank-manual-match-amount-invalid-de-${width}`)
     })
   }
