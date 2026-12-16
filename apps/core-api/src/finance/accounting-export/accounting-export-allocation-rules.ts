@@ -44,6 +44,8 @@ export type AccountingExportAllocationRules = {
   roundingAccount?: string;
   roundingSteuercode?: string;
   stockAdjustmentAccount?: string;
+  /** Second account of a stock adjustment: the inventory account (AUT-2596). */
+  stockAdjustmentStockAccount?: string;
   /** DATEV and RZL with an expense account (AUT-1541, AUT-2430); BMD has no incoming-bill layout. Other profiles show their bills as blocked. */
   supportsPurchaseInvoices?: boolean;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
@@ -215,15 +217,25 @@ function withAccountParams(
   rules: AccountingExportAllocationRules,
   params: ReturnType<typeof parseRoundingSerializerParams>,
 ): AccountingExportAllocationRules {
-  const { roundingAccount, stockAdjustmentAccount, purchaseExpenseAccount } =
-    params;
-  if (!roundingAccount && !stockAdjustmentAccount && !purchaseExpenseAccount) {
+  const {
+    roundingAccount,
+    stockAdjustmentAccount,
+    stockAdjustmentStockAccount,
+    purchaseExpenseAccount,
+  } = params;
+  if (
+    !roundingAccount &&
+    !stockAdjustmentAccount &&
+    !stockAdjustmentStockAccount &&
+    !purchaseExpenseAccount
+  ) {
     return rules;
   }
   return withPurchaseSupport({
     ...rules,
     ...(roundingAccount ? { roundingAccount } : {}),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
+    ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
   });
 }

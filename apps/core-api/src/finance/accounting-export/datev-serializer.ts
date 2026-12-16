@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import {
+  buildReadableExportFilename,
+  hasReadableFilenameInput,
+} from './accounting-export-filename.js';
+import {
   DATEV_ADMIN_HEADER_FIELD_COUNT,
   DATEV_BUCHUNGSSTAPEL_COLUMN_COUNT,
   DATEV_BUCHUNGSSTAPEL_COLUMN_HEADERS,
@@ -135,6 +139,11 @@ export function buildAccountingExportFilename(input: {
   dateFrom: string;
   dateTo: string;
   runId: string;
+  legalEntityName?: string;
+  sequence?: number;
 }): string {
+  if (hasReadableFilenameInput(input)) {
+    return buildReadableExportFilename('DATEV', input);
+  }
   return `EXTF_${input.legalEntityId}_${input.dateFrom}_${input.dateTo}_${input.runId}.csv`;
 }
