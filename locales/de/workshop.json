@@ -2291,7 +2291,7 @@
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
-    "versionDraftSubline": "Entwurf · noch nicht gesendet",
+    "versionDraftSubline": "Noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
     "sentChannel": {
