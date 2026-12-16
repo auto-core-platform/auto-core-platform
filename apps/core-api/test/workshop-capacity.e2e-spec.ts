@@ -737,6 +737,10 @@ describe('Workshop capacity week (e2e)', () => {
 
     it('keeps capacity, planner and slot search in line and never frees a bay whose create fails with the hold code', async () => {
       const day = futureHoldDay();
+      // Retry-safe: a CI retry must not see the hold of the failed first attempt.
+      await prisma.workshopBookingRequest.deleteMany({
+        where: { bay_id: bayTwoId },
+      });
       await createHold({
         bayId: bayTwoId,
         start: day.at(9),
