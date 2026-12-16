@@ -89,6 +89,19 @@ export class AttendanceDaySummaryDto {
 
   @ApiProperty({ description: 'More than 6 h worked and no break recorded' })
   breakMissing!: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['FULL', 'MORNING', 'AFTERNOON'],
+    nullable: true,
+    description:
+      'Booked vacation on this day (AUT-2685); only set by the day summary of a manager',
+  })
+  leaveDayPart?: 'FULL' | 'MORNING' | 'AFTERNOON' | null;
+
+  @ApiPropertyOptional({
+    description: 'Vacation and worked time on the same day (AUT-2685)',
+  })
+  leaveConflict?: boolean;
 }
 
 export class ClockResponseDto {
@@ -109,6 +122,12 @@ export class ClockResponseDto {
 
   @ApiProperty({ type: AttendanceDaySummaryDto })
   summary!: AttendanceDaySummaryDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)',
+  })
+  leaveBlocksClockIn?: boolean;
 }
 
 export class PausedTaskDto {

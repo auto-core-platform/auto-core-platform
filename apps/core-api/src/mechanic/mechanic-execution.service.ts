@@ -1,5 +1,8 @@
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
+import {
+  findLatestMechanicFinding,
+  findSentMechanicFindingMediaIds,
+} from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
@@ -281,6 +284,12 @@ export class MechanicExecutionService {
       },
       select: { id: true },
     });
+    const sentMediaIds = await findSentMechanicFindingMediaIds(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+    const sentSet = new Set(sentMediaIds);
 
     return {
       ...mapToMechanicTaskDetail(
@@ -294,7 +303,8 @@ export class MechanicExecutionService {
         runningElsewhere,
         latestFinding,
       ),
-      mediaIds: media.map((row) => row.id),
+      mediaIds: media.map((row) => row.id).filter((id) => !sentSet.has(id)),
+      sentMediaIds: media.map((row) => row.id).filter((id) => sentSet.has(id)),
     };
   }
 

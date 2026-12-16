@@ -71,6 +71,7 @@ describe('MechanicExecutionService', () => {
     });
     (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValue([]);
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
@@ -355,6 +356,30 @@ describe('MechanicExecutionService', () => {
             workshop_task_id: TASK_ID,
             uploaded_by_employee_id: MECHANIC_ID,
           }),
+        }),
+      );
+    });
+
+    it('keeps media already carried by a finding out of mediaIds (tenant-scoped)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask({ workshop_order_id: ORDER_ID }),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+        { id: 'media-1' },
+        { id: 'media-2' },
+      ]);
+      (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValue([
+        { payload_json: { finding: { media: [{ id: 'media-1' }] } } },
+      ]);
+
+      const detail = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(detail.mediaIds).toEqual(['media-2']);
+      expect(detail.sentMediaIds).toEqual(['media-1']);
+      expect(mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
         }),
       );
     });

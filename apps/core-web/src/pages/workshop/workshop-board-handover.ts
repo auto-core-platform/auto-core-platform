@@ -25,3 +25,13 @@ export function findForeignTaskMechanicNames(
   }
   return [...names]
 }
+
+/** A planned (SCHEDULED, dated) order that loses its bay keeps its slot but drops to "Nicht zugewiesen": ask first (AUT-2512). */
+export function isScheduledBayRemoval(order: BoardOrder | undefined, payload: AssignBoardPayload): boolean {
+  return (
+    payload.bayId === null &&
+    order?.status === 'SCHEDULED' &&
+    Boolean(order.bayId) &&
+    Boolean(order.scheduledStartAt)
+  )
+}

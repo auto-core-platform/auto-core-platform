@@ -36,6 +36,56 @@ function tabbableElements(container: HTMLElement): HTMLElement[] {
   return nodes
 }
 
+describe('SheetContent initial focus (AUT-2519)', () => {
+  it('focuses the first input, not the close button, and keeps typed text', () => {
+    render(
+      <Sheet open>
+        <SheetContent aria-describedby={undefined}>
+          <SheetTitle>Plan</SheetTitle>
+          <input aria-label="Search" />
+        </SheetContent>
+      </Sheet>,
+    )
+
+    const search = screen.getByLabelText('Search')
+    expect(search).toHaveFocus()
+    fireEvent.change(search, { target: { value: 'W-QA' } })
+    expect(search).toHaveValue('W-QA')
+  })
+
+  it('focuses a select trigger that comes before the first input', () => {
+    render(
+      <Sheet open>
+        <SheetContent aria-describedby={undefined}>
+          <SheetTitle>Plan</SheetTitle>
+          <Select>
+            <SelectTrigger aria-label="Bay"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="a">A</SelectItem></SelectContent>
+          </Select>
+          <input aria-label="Notes" />
+        </SheetContent>
+      </Sheet>,
+    )
+
+    expect(screen.getByRole('combobox', { name: 'Bay' })).toHaveFocus()
+  })
+
+  it('renders the close button after the content so it is last in tab order', () => {
+    render(
+      <Sheet open>
+        <SheetContent aria-describedby={undefined}>
+          <SheetTitle>Plan</SheetTitle>
+          <input aria-label="Search" />
+        </SheetContent>
+      </Sheet>,
+    )
+
+    const order = tabbableElements(screen.getByRole('dialog'))
+    expect(order[order.length - 1]).toHaveClass('sheet-close')
+    expect(order[0]).toBe(screen.getByLabelText('Search'))
+  })
+})
+
 describe('DialogContent initial focus (AUT-1163)', () => {
   // Regression: the close X was the first DOM child, so Radix focused it and the first keystrokes were lost.
   it('focuses the first input when a dialog with a form opens', () => {

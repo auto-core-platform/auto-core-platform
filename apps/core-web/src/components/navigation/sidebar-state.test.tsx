@@ -9,7 +9,14 @@ function setViewportWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
 }
 
+function setCoarsePointer(coarse: boolean) {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query) => ({ matches: coarse && query === '(pointer: coarse)', media: query }) as MediaQueryList,
+  )
+}
+
 beforeEach(() => {
+  setCoarsePointer(false)
   window.localStorage.clear()
   setViewportWidth(1280)
 })
@@ -33,6 +40,33 @@ describe('useSidebarOpen', () => {
     setViewportWidth(1024)
 
     const { result } = renderHook(() => useSidebarOpen())
+
+    expect(result.current[0]).toBe(true)
+  })
+
+  it('starts collapsed at 1024 px on a touch device when nothing is stored', () => {
+    setViewportWidth(1024)
+    setCoarsePointer(true)
+
+    const { result } = renderHook(() => useSidebarOpen('/inventory'))
+
+    expect(result.current[0]).toBe(false)
+  })
+
+  it('starts expanded at 1280 px on a touch device', () => {
+    setCoarsePointer(true)
+
+    const { result } = renderHook(() => useSidebarOpen('/inventory'))
+
+    expect(result.current[0]).toBe(true)
+  })
+
+  it('keeps a stored expanded choice at 1024 px on a touch device', () => {
+    setViewportWidth(1024)
+    setCoarsePointer(true)
+    window.localStorage.setItem(COLLAPSED_KEY, 'false')
+
+    const { result } = renderHook(() => useSidebarOpen('/inventory'))
 
     expect(result.current[0]).toBe(true)
   })

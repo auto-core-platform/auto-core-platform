@@ -1,5 +1,6 @@
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import { toLocalDateTimeInput } from './loaner-datetime'
+import { occupancyOf } from './loaner-fleet-occupancy'
 
 export type LoanerQuickRange = 'today' | 'tomorrow'
 
@@ -68,7 +69,7 @@ type AvailabilityData<T extends AvailabilityItemLike> = {
   data: T[]
 }
 
-/** Each vehicle with the booking that blocks it; the window and "as of" come from the response. */
+/** Each vehicle with the booking that blocks it and its loan in progress; the window and "as of" come from the response. */
 export function buildAvailabilityRows<T extends AvailabilityItemLike>(
   data: AvailabilityData<T> | undefined,
   bookings: LoanerBooking[],
@@ -81,7 +82,9 @@ export function buildAvailabilityRows<T extends AvailabilityItemLike>(
   }
   return (data?.data ?? []).map((item) => {
     const blocker = item.available ? undefined : findBlockingBooking(bookings, item.vehicle.id, window, asOf)
-    return { item, blocker, asOf }
+    // The loan in progress, whatever the window: an issued car always keeps its way back.
+    const loan = occupancyOf(bookings, item.vehicle.id, asOf).current
+    return { item, blocker, loan, asOf }
   })
 }
 

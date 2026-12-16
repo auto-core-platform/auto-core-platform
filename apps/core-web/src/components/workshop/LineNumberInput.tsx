@@ -11,6 +11,8 @@ interface LineNumberInputProps {
   className?: string
   /** Called with a valid value only (null clears an optional field). */
   onCommit: (value: number | null) => void
+  /** A reason from the server for the saved value, shown like a field error. */
+  serverError?: string | null
 }
 
 function initialText(value: number | null): string {
@@ -18,7 +20,7 @@ function initialText(value: number | null): string {
 }
 
 /** A line number field: saves on blur or Enter, an invalid entry stays visible with an error at the field. */
-export function LineNumberInput({ kind, value, ariaLabel, className, onCommit }: LineNumberInputProps) {
+export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, serverError }: LineNumberInputProps) {
   const { t } = useTranslation('workshop')
   const errorId = useId()
   const [text, setText] = useState(() => initialText(value))
@@ -34,12 +36,14 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit }:
     if (result.value !== value) onCommit(result.value)
   }
 
+  const message = error ? t(`taskLineEditor.error.${error}`) : (serverError ?? null)
+
   return (
     <div className='flex flex-col items-end gap-0.5'>
       <Input
         aria-label={ariaLabel}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-invalid={message ? true : undefined}
+        aria-describedby={message ? errorId : undefined}
         value={text}
         inputMode='decimal'
         enterKeyHint='done'
@@ -53,9 +57,9 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit }:
         }}
         onBlur={commit}
       />
-      {error && (
+      {message && (
         <p id={errorId} role='alert' className='max-w-40 text-right text-xs text-destructive'>
-          {t(`taskLineEditor.error.${error}`)}
+          {message}
         </p>
       )}
     </div>

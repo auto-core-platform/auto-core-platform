@@ -249,6 +249,8 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_SHIFT_TOO_LONG: 'A shift can last 24 hours at most.',
   ATTENDANCE_PARTNER_MISMATCH:
     'The paired entry has changed. Reload the day and try again.',
+  ATTENDANCE_ON_LEAVE_DAY: 'Leave is booked for this day. Clocking in is not possible.',
+  ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED: 'Leave is booked for this day. Enter a reason for the entry.',
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_DAY_INVALID: 'Invalid day. Enter a real date as YYYY-MM-DD.',
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
@@ -685,6 +687,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The selected stock article does not exist. Search for the part again.',
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
+  WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   CREDIT_DATE_BEFORE_INVOICE:

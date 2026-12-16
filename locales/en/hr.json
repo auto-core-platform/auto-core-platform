@@ -298,6 +298,7 @@
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "No break recorded after 6 h.",
+      "leaveConflict": "Leave + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
     "view": {
@@ -327,6 +328,7 @@
   },
   "punchBar": {
     "clockIn": "Come to work",
+    "clockInOnLeave": "Leave booked: clock-in not possible.",
     "pause": "Pause",
     "doctor": "Doctor",
     "clockOut": "Go home",

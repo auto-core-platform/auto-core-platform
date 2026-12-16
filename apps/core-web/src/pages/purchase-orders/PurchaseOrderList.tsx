@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { PackageSearch, Plus } from 'lucide-react'
 import { canAny } from '@/access/access'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { countMissingCost } from './MissingCostNotice'
 import { purchaseOrderTotal } from './purchase-order-total'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -132,7 +133,7 @@ export default function PurchaseOrderList() {
             accessorFn: (order) => purchaseOrderTotal(order.items ?? []),
             meta: { mobile: 'trailing', numeric: true },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.value')} />,
-            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatCurrency(purchaseOrderTotal(row.original.items ?? []))),
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : (countMissingCost(row.original.items ?? []) > 0 ? '—' : formatCurrency(purchaseOrderTotal(row.original.items ?? [])))),
         },
     ], [pending.dismiss, t])
 
