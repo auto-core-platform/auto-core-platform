@@ -150,6 +150,70 @@ function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string 
   )
 }
 
+function LaborGroup({ tw, items, onSelect }: {
+  tw: TFunction<'workshop'>
+  items: LaborOperationSearchItem[]
+  onSelect: (operation: LaborOperationSearchItem) => void
+}) {
+  if (items.length === 0) return null
+  return (
+    <CommandGroup heading={tw('taskLineEditor.laborGroup')}>
+          {items.map((operation) => (
+            <CommandItem
+              key={operation.id}
+              onSelect={() => onSelect(operation)}
+            >
+              <div className='flex w-full items-center justify-between gap-2'>
+                <div className='min-w-0'>
+                  <div className='text-xs font-medium'>{operation.code}</div>
+                  <div className='truncate text-xs text-muted-foreground'>
+                    {operation.description}
+                  </div>
+                </div>
+                <div className='shrink-0 text-xs text-muted-foreground'>
+                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
+                </div>
+              </div>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+  )
+}
+
+function PartGroup({ tw, items, onSelect }: {
+  tw: TFunction<'workshop'>
+  items: CatalogPartSearchItem[]
+  onSelect: (part: CatalogPartSearchItem) => void
+}) {
+  if (items.length === 0) return null
+  return (
+    <CommandGroup heading={tw('taskLineEditor.partsGroup')}>
+          {items.map((part) => (
+            <CommandItem
+              key={part.id}
+              onSelect={() => onSelect(part)}
+            >
+              <div className='flex w-full items-center justify-between gap-2'>
+                <div className='min-w-0'>
+                  <div className='text-xs font-medium'>
+                    {part.supplierPartNumber}
+                    {part.oemNumber ? ` · OEM ${part.oemNumber}` : ''}
+                  </div>
+                  <div className='truncate text-xs text-muted-foreground'>
+                    {part.brand} · {part.description}
+                  </div>
+                </div>
+                <div className='shrink-0 text-right text-xs text-muted-foreground'>
+                  <div>{formatCurrency(part.retailPrice ?? 0)}</div>
+                  <div>{tw('taskLineEditor.stock', { qty: part.quantityOnHand })}</div>
+                </div>
+              </div>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+  )
+}
+
 interface SuggestionListProps {
   tw: TFunction<'workshop'>
   isSearchingCatalog: boolean
@@ -185,55 +249,9 @@ function SuggestionList({
           {!isSearchingCatalog && !hasResults && (
             <FreeTextLineOptions text={searchText} onSelect={onFreeText} />
           )}
-          {laborSuggestions.length > 0 && (
-            <CommandGroup heading={tw('taskLineEditor.laborGroup')}>
-              {laborSuggestions.map((operation) => (
-                <CommandItem
-                  key={operation.id}
-                  onSelect={() => onLabor(operation)}
-                >
-                  <div className='flex w-full items-center justify-between gap-2'>
-                    <div className='min-w-0'>
-                      <div className='text-xs font-medium'>{operation.code}</div>
-                      <div className='truncate text-xs text-muted-foreground'>
-                        {operation.description}
-                      </div>
-                    </div>
-                    <div className='shrink-0 text-xs text-muted-foreground'>
-                      {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
-                    </div>
-                  </div>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-          {partSuggestions.length > 0 && (
-            <CommandGroup heading={tw('taskLineEditor.partsGroup')}>
-              {partSuggestions.map((part) => (
-                <CommandItem
-                  key={part.id}
-                  onSelect={() => onPart(part)}
-                >
-                  <div className='flex w-full items-center justify-between gap-2'>
-                    <div className='min-w-0'>
-                      <div className='text-xs font-medium'>
-                        {part.supplierPartNumber}
-                        {part.oemNumber ? ` · OEM ${part.oemNumber}` : ''}
-                      </div>
-                      <div className='truncate text-xs text-muted-foreground'>
-                        {part.brand} · {part.description}
-                      </div>
-                    </div>
-                    <div className='shrink-0 text-right text-xs text-muted-foreground'>
-                      <div>{formatCurrency(part.retailPrice ?? 0)}</div>
-                      <div>{tw('taskLineEditor.stock', { qty: part.quantityOnHand })}</div>
-                    </div>
-                  </div>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-          {!isSearchingCatalog && hasResults && (
+          <LaborGroup tw={tw} items={laborSuggestions} onSelect={onLabor} />
+      <PartGroup tw={tw} items={partSuggestions} onSelect={onPart} />
+      {!isSearchingCatalog && hasResults && (
             <FreeTextLineOptions text={searchText} onSelect={onFreeText} />
           )}
           {isSearchingCatalog && (
@@ -260,6 +278,98 @@ interface TaskLineItemRowProps {
   updateLineItemUnitPrice: (id: string, price: number) => void
 }
 
+interface LaborLineDetailsProps {
+  item: TaskLineItem
+  readOnly: boolean
+  tw: TFunction<'workshop'>
+  lineError: ReturnType<typeof useLineItemFieldError>
+  updateLaborActualHours: (id: string, hours: number | null) => void
+}
+
+function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHours }: LaborLineDetailsProps) {
+  const standardHours = laborStandardHours(item)
+  const efficiencyRatio = calculateEfficiencyRatio(standardHours, item.actualHours)
+  return (
+      <div className='flex flex-wrap items-center gap-2'>
+        <Badge variant='outline' className='text-xs'>
+          {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
+        </Badge>
+        {readOnly ? (
+          <Badge variant='outline' className='text-xs'>
+            {tw('taskLineEditor.actualHours')} {formatHours(item.actualHours)}
+          </Badge>
+        ) : (
+          <div className='flex items-center gap-1'>
+            <span className='text-xs text-muted-foreground'>
+              {tw('taskLineEditor.actualHours')}
+            </span>
+            <LineNumberInput
+              key={`${item.id}-${item.actualHours ?? 'none'}`}
+              kind='hours'
+              value={item.actualHours ?? null}
+              ariaLabel={tw('taskLineEditor.actualHoursAria')}
+              className='w-20'
+              onCommit={(hours) => updateLaborActualHours(item.id, hours)}
+              serverError={lineError.fieldError(item.id, 'actualHours')}
+            />
+          </div>
+        )}
+        {efficiencyRatio != null && (
+          <Badge
+            variant='outline'
+            className={`text-xs ${getEfficiencyBadgeClass(efficiencyRatio)}`}
+          >
+            {tw('taskLineEditor.efficiency', {
+              ratio: formatNumber(efficiencyRatio, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }),
+            })}
+          </Badge>
+        )}
+      </div>
+  )
+}
+
+interface QtyCellProps {
+  item: TaskLineItem
+  readOnly: boolean
+  tw: TFunction<'workshop'>
+  lineError: ReturnType<typeof useLineItemFieldError>
+  popped: boolean
+  updateLineItemQuantity: (id: string, qty: number) => void
+}
+
+function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity }: QtyCellProps) {
+  return (
+    <>
+      {readOnly ? (
+        item.qty
+      ) : (
+        <motion.div
+          animate={
+            popped
+              ? { scale: [1, 1.2, 1] }
+              : { scale: 1 }
+          }
+          transition={{ duration: 0.24, ease: 'easeOut' }}
+          className='origin-center'
+        >
+          <LineNumberInput
+            key={`${item.id}-${item.qty}`}
+            kind='qty'
+            value={item.qty}
+            ariaLabel={tw('taskLineEditor.quantityAria', { name: lineName(item) })}
+            className='w-16'
+            onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
+            serverError={lineError.fieldError(item.id, 'qty')}
+          />
+        </motion.div>
+      )}
+    </>
+  )
+}
+
 function TaskLineItemRow({
   item,
   highlightedRowId,
@@ -274,12 +384,6 @@ function TaskLineItemRow({
   updateLineItemQuantity,
   updateLineItemUnitPrice,
 }: TaskLineItemRowProps) {
-  const standardHours = laborStandardHours(item)
-  const efficiencyRatio = calculateEfficiencyRatio(
-    standardHours,
-    item.actualHours,
-  )
-
   return (
     <TableRow
       key={item.id}
@@ -304,71 +408,25 @@ function TaskLineItemRow({
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
-            <div className='flex flex-wrap items-center gap-2'>
-              <Badge variant='outline' className='text-xs'>
-                {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
-              </Badge>
-              {readOnly ? (
-                <Badge variant='outline' className='text-xs'>
-                  {tw('taskLineEditor.actualHours')} {formatHours(item.actualHours)}
-                </Badge>
-              ) : (
-                <div className='flex items-center gap-1'>
-                  <span className='text-xs text-muted-foreground'>
-                    {tw('taskLineEditor.actualHours')}
-                  </span>
-                  <LineNumberInput
-                    key={`${item.id}-${item.actualHours ?? 'none'}`}
-                    kind='hours'
-                    value={item.actualHours ?? null}
-                    ariaLabel={tw('taskLineEditor.actualHoursAria')}
-                    className='w-20'
-                    onCommit={(hours) => updateLaborActualHours(item.id, hours)}
-                    serverError={lineError.fieldError(item.id, 'actualHours')}
-                  />
-                </div>
-              )}
-              {efficiencyRatio != null && (
-                <Badge
-                  variant='outline'
-                  className={`text-xs ${getEfficiencyBadgeClass(efficiencyRatio)}`}
-                >
-                  {tw('taskLineEditor.efficiency', {
-                    ratio: formatNumber(efficiencyRatio, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    }),
-                  })}
-                </Badge>
-              )}
-            </div>
+            <LaborLineDetails
+              item={item}
+              readOnly={readOnly}
+              tw={tw}
+              lineError={lineError}
+              updateLaborActualHours={updateLaborActualHours}
+            />
           )}
         </div>
       </TableCell>
       <TableCell>
-        {readOnly ? (
-          item.qty
-        ) : (
-          <motion.div
-            animate={
-              poppedQtyRowId === item.id
-                ? { scale: [1, 1.2, 1] }
-                : { scale: 1 }
-            }
-            transition={{ duration: 0.24, ease: 'easeOut' }}
-            className='origin-center'
-          >
-            <LineNumberInput
-              key={`${item.id}-${item.qty}`}
-              kind='qty'
-              value={item.qty}
-              ariaLabel={tw('taskLineEditor.quantityAria', { name: lineName(item) })}
-              className='w-16'
-              onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
-              serverError={lineError.fieldError(item.id, 'qty')}
-            />
-          </motion.div>
-        )}
+        <QtyCell
+          item={item}
+          readOnly={readOnly}
+          tw={tw}
+          lineError={lineError}
+          popped={poppedQtyRowId === item.id}
+          updateLineItemQuantity={updateLineItemQuantity}
+        />
       </TableCell>
       <TableCell>
         {readOnly ? (
