@@ -348,7 +348,6 @@
     "remaining_one": "Rest {{year}}: ≈ {{days}} Tag",
     "remaining_other": "Rest {{year}}: ≈ {{days}} Tage",
     "remainingMinutes": "Rest {{year}}: {{minutes}} Min.",
-    "requestLeave": "+ Urlaub beantragen",
     "status": {
       "REQUESTED": "Beantragt"
     },
@@ -417,6 +416,10 @@
       "bookTitle": "Urlaub buchen",
       "viewDescription": "Ausgewählte Urlaubsbuchung anzeigen.",
       "bookDescription": "Urlaub für einen Mitarbeiter buchen.",
+      "bookOwnTitle": "Eigenen Urlaub eintragen",
+      "bookOwnDescription": "Ab heute, wird vom Resturlaub abgezogen.",
+      "submitOwn": "Eintragen",
+      "submitOwnRequest": "Beantragen",
       "rejectReason": "Ablehnungsgrund",
       "employee": "Mitarbeiter",
       "start": "Beginn",
