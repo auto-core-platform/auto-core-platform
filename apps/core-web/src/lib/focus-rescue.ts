@@ -23,25 +23,27 @@ function main(): HTMLElement | null {
   return document.getElementById(MAIN_ID)
 }
 
-function rescue(tracked: Tracked) {
-  if (tracked.node.isConnected) return
+/** Returns false while an overlay is open: the caller keeps the target and tries again once it closed. */
+function rescue(tracked: Tracked): boolean {
+  if (tracked.node.isConnected) return true
   const active = document.activeElement
-  if (active && active !== document.body) return
-  if (document.querySelector('[aria-modal="true"], [data-state="open"][role="dialog"], [data-state="open"][role="alertdialog"]')) return
+  if (active && active !== document.body) return !active.closest(OVERLAY)
+  if (document.querySelector('[aria-modal="true"], [data-state="open"][role="dialog"], [data-state="open"][role="alertdialog"]')) return false
   const mainEl = main()
   if (window.location.pathname !== tracked.path) {
     mainEl?.focus({ preventScroll: true })
-    return
+    return true
   }
   const parent = tracked.ancestors.find((a) => a.isConnected)
   if (parent && mainEl?.contains(parent) && parent !== mainEl) {
     const next = firstFocusable(parent)
     if (next) {
       next.focus({ preventScroll: true })
-      return
+      return true
     }
   }
   mainEl?.focus({ preventScroll: true })
+  return true
 }
 
 /**
@@ -60,7 +62,9 @@ export function installFocusRescue(): () => void {
       return
     }
     const mainEl = main()
-    if (!mainEl || !mainEl.contains(target) || target.closest(OVERLAY)) {
+    // Focus moving into an overlay keeps the page control it came from: a create may navigate away behind it.
+    if (target.closest(OVERLAY)) return
+    if (!mainEl || !mainEl.contains(target)) {
       tracked = null
       return
     }
@@ -74,8 +78,7 @@ export function installFocusRescue(): () => void {
     scheduled = false
     const current = tracked
     if (!current || current.node.isConnected) return
-    tracked = null
-    rescue(current)
+    if (rescue(current)) tracked = null
   }
 
   const observer = new MutationObserver(() => {
