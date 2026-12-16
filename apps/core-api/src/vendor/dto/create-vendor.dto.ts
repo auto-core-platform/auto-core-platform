@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 
 export const VENDOR_TEXT_ERROR_CODES = {
@@ -36,8 +37,7 @@ export class VendorContactDto {
   @IsOptional()
   role?: string | null;
 
-  @IsString()
-  @MaxLength(40)
+  @PhoneNumber()
   @IsOptional()
   phone?: string | null;
 
@@ -61,8 +61,7 @@ export class CreateVendorDto {
   @IsOptional()
   accountNumber?: string | null;
 
-  @IsString()
-  @MaxLength(40)
+  @PhoneNumber()
   @IsOptional()
   phone?: string | null;
 

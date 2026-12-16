@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 
 export const REGISTER_INTAKE_ERROR_CODES = {
@@ -120,7 +121,7 @@ export class RegisterIntakeDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() || undefined : value,
   )
-  @IsString()
+  @PhoneNumber()
   @IsOptional()
   phone?: string;
 

@@ -1,3 +1,4 @@
+import { PhoneNumber } from '../../../common/decorators/phone-number.decorator.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -27,8 +28,7 @@ export class PublicAppointmentCustomerDto {
 
   @ApiPropertyOptional({ maxLength: 60 })
   @IsOptional()
-  @IsString()
-  @MaxLength(60)
+  @PhoneNumber()
   phone?: string;
 }
 

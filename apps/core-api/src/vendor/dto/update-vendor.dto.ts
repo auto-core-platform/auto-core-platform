@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import {
   VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
@@ -38,8 +39,7 @@ export class UpdateVendorDto {
   @IsOptional()
   accountNumber?: string | null;
 
-  @IsString()
-  @MaxLength(40)
+  @PhoneNumber()
   @IsOptional()
   phone?: string | null;
 
