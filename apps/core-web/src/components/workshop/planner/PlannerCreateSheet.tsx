@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
+import { scheduleFieldErrorMessage } from '@/features/workshop/planner/planner-schedule-field-error'
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import {
   type PlannerBooking,
@@ -185,6 +186,7 @@ export function PlannerCreateSheet({
     }
 
     setHeldBay(null)
+    setScheduleError(null)
     try {
       const order = await createOrder.mutateAsync({
         customerId: selectedVehicle.customer.id,
@@ -202,7 +204,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
-      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay)
+      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
@@ -348,7 +350,13 @@ function reportCreateFailure(
   error: unknown,
   fallback: string,
   setHeldBay: (held: { requestId: string; message: string }) => void,
+  setScheduleError: (message: string) => void,
 ) {
+  const fieldMessage = scheduleFieldErrorMessage(error, fallback)
+  if (fieldMessage) {
+    setScheduleError(fieldMessage)
+    return
+  }
   const message = getErrorMessage(error, fallback)
   const requestId = heldByOnlineRequestId(error)
   if (requestId) setHeldBay({ requestId, message })
