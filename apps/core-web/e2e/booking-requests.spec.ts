@@ -157,10 +157,10 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
 }
 
 /** The toast slides in; capture only once it is mounted and has stopped moving. */
-async function settledToast(page: Page) {
+async function settledToast(page: Page, actionLabel: string = de.openOrder.replace('{{number}}', ORDER_NUMBER)) {
   const toast = page.locator('[data-sonner-toast][data-mounted="true"]').first()
   await expect(toast).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('button', { name: de.openOrder })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: actionLabel })).toBeInViewport({ ratio: 1 })
   await expect(toast).toHaveCSS('opacity', '1')
   return toast
 }
@@ -368,9 +368,13 @@ test.describe('Booking requests (AUT-1153)', () => {
     await attach(page, testInfo, 'booking-reject-note-required-error-en-375')
   })
 
-  test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
-    await page.setViewportSize({ width: 1280, height: 800 })
+  for (const { language, copy, width, height } of [
+    { language: 'de', copy: de, width: 1280, height: 800 },
+    { language: 'en', copy: en, width: 375, height: 667 },
+  ] as const) {
+  test(`WHEN the accepted toast action is used THEN it names the real order number and the order opens (${language}, ${width})`, async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language })
+    await page.setViewportSize({ width, height })
     await mockRequests(page)
     const order = createMockWorkshopOrder({ id: 'order-1', order_number: ORDER_NUMBER, status: 'SCHEDULED' })
     const mockGet = (path: string, body: unknown) =>
@@ -393,18 +397,21 @@ test.describe('Booking requests (AUT-1153)', () => {
     await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
     await mockGet('/api/me/sites', [])
     await page.goto('/workshop/booking-requests')
-    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
-    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
-    await settledToast(page)
-    await attach(page, testInfo, 'booking-requests-accepted-toast-action-de-1280')
-    await page.getByRole('button', { name: de.openOrder }).click()
+    const actionLabel = copy.openOrder.replace('{{number}}', ORDER_NUMBER)
+    await page.getByTestId('booking-request-card').getByRole('button', { name: copy.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: copy.acceptConfirm }).click()
+    await settledToast(page, actionLabel)
+    await expect(page.locator('[data-sonner-toast]').first()).not.toContainText('{{')
+    await attach(page, testInfo, `booking-requests-accepted-toast-action-${language}-${width}`)
+    await page.getByRole('button', { name: actionLabel }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/order-1$/)
     // Content only the loaded order page renders (the toast is gone after the action and sits outside main).
     await expect(page).toHaveTitle(new RegExp(ORDER_NUMBER))
     await expect(page.getByRole('main').getByText(ORDER_NUMBER).first()).toBeVisible()
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
-    await attach(page, testInfo, 'booking-requests-toast-action-order-de-1280')
+    await attach(page, testInfo, `booking-requests-toast-action-order-${language}-${width}`)
   })
+  }
 
   test.describe('touch tablet', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 768, height: 1024 } })
