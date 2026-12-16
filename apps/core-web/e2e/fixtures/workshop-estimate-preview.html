@@ -50,6 +50,7 @@
 
   table.items { margin: 12px 0; table-layout: fixed; }
   table.items th { padding: 8px 6px; font-size: 10px; font-weight: 700; color: #374151; background: #f9fafb; text-align: left; }
+  table.items th.num, table.items td.num { text-align: right; }
   table.items td { padding: 8px 6px; font-size: 11px; vertical-align: top; word-break: break-word; }
   .num { text-align: right; white-space: nowrap; }
   .kind { display: block; font-size: 9px; color: #6b7280; }
@@ -107,6 +108,7 @@
   </div>
 
   <table class="items">
+    <colgroup><col style="width: 12%"><col><col style="width: 10%"><col style="width: 8%"><col style="width: 16%"></colgroup>
     <thead><tr><th>Nr.</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">USt</th><th class="num">Betrag brutto</th></tr></thead>
     <tbody><tr><td>LAB-OIL</td><td><span class="kind">Arbeitsleistung</span>Ölwechsel</td><td class="num">2 Std.</td><td class="num">20 %</td><td class="num">216,00 €</td></tr></tbody>
   </table>
