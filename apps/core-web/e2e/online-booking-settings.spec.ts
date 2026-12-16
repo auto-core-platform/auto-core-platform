@@ -443,7 +443,9 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await page.getByLabel('Name').fill('Test')
     await page.getByLabel('Dauer (Min.)').fill('0')
     await expect(page.getByText('Erlaubt: 1–600 Min.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByText('Erlaubt: 1–600 Min.')).toBeVisible()
+    await expect(page.getByLabel('Dauer (Min.)')).toHaveAttribute('aria-invalid', 'true')
     await attach(page, testInfo, 'appointment-type-duration-invalid-de-375')
   })
 

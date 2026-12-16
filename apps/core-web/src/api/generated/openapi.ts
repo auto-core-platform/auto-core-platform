@@ -23782,6 +23782,8 @@ export interface operations {
                 entityType?: string;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged) */
+                onlyRealChanges?: boolean;
                 /** @description Page number */
                 page?: number;
                 /** @description Free-text search across entityType, entityId, entityLabel, actor name, and requestId */

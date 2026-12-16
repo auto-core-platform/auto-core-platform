@@ -274,7 +274,7 @@
       "typesLabel": "Brand Types",
       "vehicleMake": "Vehicle Make (OEM)",
       "partManufacturer": "Part Manufacturer (Aftermarket)",
-      "logoUrl": "Logo URL (optional)",
+      "logoUrl": "Logo URL",
       "saveChanges": "Save Changes",
       "create": "Create Brand",
       "logoUrlPlaceholder": "https://…",
@@ -1726,9 +1726,9 @@
         "taxNumberDe": "Tax number (Steuernummer)",
         "vatIdAt": "UID",
         "vatIdDe": "VAT ID (USt-IdNr.)",
-        "iban": "IBAN (optional)",
-        "bic": "BIC (optional)",
-        "bankName": "Bank name (optional)",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bankName": "Bank name",
         "email": "Email",
         "phone": "Phone",
         "registrationNumber": "Registration number",
@@ -3017,5 +3017,12 @@
     "body": "Your input is not saved or was rejected and will be lost.",
     "stay": "Stay",
     "discard": "Leave"
+  },
+  "formErrors": {
+    "required": "Required: please fill in.",
+    "nameRequired": "Enter a name.",
+    "emailRequired": "Enter an email.",
+    "emailInvalid": "Enter a valid email.",
+    "missing": "Missing: {{fields}}"
   }
 }
