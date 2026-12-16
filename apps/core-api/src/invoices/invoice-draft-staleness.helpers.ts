@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -223,7 +224,7 @@ export async function assertDraftMatchesOrder(
 }
 
 const DRAFT_INCLUDE = {
-  items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+  items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
   customer: true,
   vehicle: true,
   workshop_order: true,

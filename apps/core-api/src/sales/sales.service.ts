@@ -1,3 +1,4 @@
+import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
   Injectable,
   NotFoundException,
@@ -14,7 +15,7 @@ import {
   assertCustomerBelongsToTenant,
   assertVehicleBelongsToTenant,
 } from './helpers/sales-tenant-validation.helpers.js';
-import { DOCUMENT_LINE_ORDER } from './helpers/document-line-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
 import { resolveDueDateUpdate } from './helpers/invoice-due-date.helpers.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
@@ -54,7 +55,7 @@ export class SalesService {
     const existing = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
       include: {
-        items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
       },
     });
     if (!existing) {
@@ -136,7 +137,7 @@ export class SalesService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
-      include: { items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
     });
 
     if (!invoice) {
@@ -176,7 +177,7 @@ export class SalesService {
       where: { tenant_id: tenantId },
       include: {
         customer: true,
-        items: true,
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
         credit_notes,
         payments,
         vehicle: true,
@@ -185,7 +186,9 @@ export class SalesService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return invoices.map(omitInvoiceSnapshot);
+    return invoices.map((invoice) =>
+      omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),
+    );
   }
 
   async findOne(id: string) {
@@ -196,7 +199,7 @@ export class SalesService {
       include: {
         customer: true,
         items: {
-          orderBy: [...DOCUMENT_LINE_ORDER],
+          orderBy: [...INVOICE_ITEM_LINE_ORDER],
           include: { catalog_item: { select: { sku: true } } },
         },
         vehicle: true,
@@ -216,12 +219,14 @@ export class SalesService {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
     return omitInvoiceSnapshot({
-      ...invoice,
+      ...orderItemsBySnapshot(invoice),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).
-      items: invoice.items.map(({ catalog_item, ...item }) => ({
-        ...item,
-        sku: catalog_item?.sku ?? null,
-      })),
+      items: orderItemsBySnapshot(invoice).items.map(
+        ({ catalog_item, ...item }) => ({
+          ...item,
+          sku: catalog_item?.sku ?? null,
+        }),
+      ),
       allowed_tax_rates: [
         ...allowedInvoiceTaxRates(
           await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),

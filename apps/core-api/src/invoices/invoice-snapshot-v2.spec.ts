@@ -279,6 +279,9 @@ describe('buildInvoiceSnapshotV2', () => {
       ],
     });
 
+    expect(snapshot.items.map((item) => item.position)).toEqual(
+      snapshot.items.map((_, index) => index),
+    );
     expect(snapshot.items[0].net).toBe('81.00');
     expect(snapshot.items[0].tax).toBe('16.20');
     expect(snapshot.tax_breakdown).toEqual([

@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { jest as esmJest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
@@ -190,11 +191,7 @@ describe('invoice-issue.helpers', () => {
           expect.objectContaining({
             include: expect.objectContaining({
               items: {
-                orderBy: [
-                  { position: 'asc' },
-                  { createdAt: 'asc' },
-                  { id: 'asc' },
-                ],
+                orderBy: INVOICE_ITEM_LINE_ORDER,
               },
             }),
           }),

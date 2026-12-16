@@ -46,6 +46,7 @@
     "db:seed:ui-audit": "npm run build && node dist/prisma/ui-audit-seed/run-ui-audit-seed.js",
     "db:baseline": "tsx scripts/baseline-prisma-migrations.ts",
     "db:backfill:shadow-roles": "tsx scripts/backfill-shadow-roles.ts",
+    "db:backfill:invoice-item-positions": "tsx scripts/backfill-invoice-item-positions.ts",
     "db:backfill:tyre-measurements": "tsx scripts/backfill-tyre-measurements.ts",
     "invoices:reconcile-totals": "tsx scripts/reconcile-issued-invoice-totals.ts",
     "secrets:pull": "node ../../tools/pull-secrets-from-gsm.mjs --mapping ../../secrets/gsm-mapping.json --target core-api",
