@@ -1,4 +1,7 @@
-import { parseScheduleInstant } from './workshop-schedule-instant.js';
+import {
+  assertResolvedWindowPlausible,
+  parseScheduleInstant,
+} from './workshop-schedule-instant.js';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -26,6 +29,8 @@ export interface AssertOrderRetargetingPrerequisitesParams {
   tenantId: string;
   existing: {
     status: WorkshopOrderStatus;
+    scheduled_start_at?: Date | null;
+    scheduled_end_at?: Date | null;
   };
   dto: UpdateWorkshopOrderDto;
 }
@@ -141,6 +146,19 @@ export async function assertOrderRetargetingPrerequisites(
   if (existing.status !== WorkshopOrderStatus.SCHEDULED) {
     throw new UnprocessableEntityException(
       'Workshop order site can only be changed while SCHEDULED',
+    );
+  }
+
+  if (dto.scheduledStartAt || dto.scheduledEndAt) {
+    assertResolvedWindowPlausible(
+      resolveNullableDate(
+        dto.scheduledStartAt,
+        existing.scheduled_start_at ?? null,
+      ),
+      resolveNullableDate(
+        dto.scheduledEndAt,
+        existing.scheduled_end_at ?? null,
+      ),
     );
   }
 

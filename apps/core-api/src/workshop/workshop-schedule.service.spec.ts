@@ -125,12 +125,13 @@ describe('WorkshopScheduleService', () => {
     });
   });
 
+  const base = {
+    status: WorkshopOrderStatus.SCHEDULED,
+    vehicleId: 'v-1',
+    bayId: 'bay-1',
+  };
+
   describe('plausible window (AUT-2514)', () => {
-    const base = {
-      status: WorkshopOrderStatus.SCHEDULED,
-      vehicleId: 'v-1',
-      bayId: 'bay-1',
-    };
     const day = 86_400_000;
 
     it('rejects year 9999 with WORKSHOP_DATE_OUT_OF_RANGE', async () => {
@@ -162,11 +163,6 @@ describe('WorkshopScheduleService', () => {
   });
 
   describe('zone-less input (AUT-2514)', () => {
-    const base = {
-      status: WorkshopOrderStatus.SCHEDULED,
-      vehicleId: 'v-1',
-      bayId: 'bay-1',
-    };
 
     it('reads a plain date as midnight Vienna', async () => {
       const booked = await service.assertCanBook({
@@ -185,6 +181,24 @@ describe('WorkshopScheduleService', () => {
         scheduledEndAt: '2026-12-21T10:00:00',
       });
       expect(booked.start.toISOString()).toBe('2026-12-21T07:00:00.000Z');
+    });
+    it('saves a booking on a closed Sunday', async () => {
+      const booked = await service.assertCanBook({
+        ...base,
+        scheduledStartAt: '2026-12-20T08:00:00',
+        scheduledEndAt: '2026-12-20T10:00:00',
+      });
+      expect(booked.start.toISOString()).toBe('2026-12-20T07:00:00.000Z');
+    });
+
+    it('saves a booking at 02:00–03:00 Vienna time', async () => {
+      const booked = await service.assertCanBook({
+        ...base,
+        scheduledStartAt: '2026-12-22T02:00:00',
+        scheduledEndAt: '2026-12-22T03:00:00',
+      });
+      expect(booked.start.toISOString()).toBe('2026-12-22T01:00:00.000Z');
+      expect(booked.end.toISOString()).toBe('2026-12-22T02:00:00.000Z');
     });
   });
 

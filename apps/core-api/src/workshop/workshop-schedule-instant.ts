@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { WORKSHOP_DATE_OUT_OF_RANGE as WORKSHOP_DATE_OUT_OF_RANGE_CODE } from './workshop-board-handover.helpers.js';
 import {
   addIsoDays,
   formatLocalDate,
@@ -9,10 +10,9 @@ import {
 /** Zone-less schedule values (date only or date-time without offset) are read as this zone, never the server's (AUT-2514). */
 export const SCHEDULE_INPUT_TIME_ZONE = 'Europe/Vienna';
 
-export const WORKSHOP_DATE_OUT_OF_RANGE_CODE = 'WORKSHOP_DATE_OUT_OF_RANGE';
 export const WORKSHOP_DURATION_TOO_LONG_CODE = 'WORKSHOP_DURATION_TOO_LONG';
 
-/** A schedule may start this many days before today and this many days after. */
+/** A schedule may start this many days (about a year) before today and this many days after. */
 const PAST_DAYS = 365;
 const FUTURE_DAYS = 730;
 /** Longest accepted order window (multi-day orders stay allowed). */
@@ -80,4 +80,28 @@ export function assertScheduleWindowPlausible(
       message: WORKSHOP_DURATION_TOO_LONG_CODE,
     });
   }
+}
+
+/** Checks the window an order ends up with when a PATCH changes start or end: valid dates, end after start, plausible. */
+export function assertResolvedWindowPlausible(
+  start: Date | null,
+  end: Date | null,
+): void {
+  if (!start || !end) {
+    return;
+  }
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    throw new BadRequestException({
+      code: 'VALIDATION_FAILED',
+      message: 'Validation failed',
+      field_issues: [{ field: 'scheduledStartAt', code: 'invalid_date' }],
+    });
+  }
+  if (end <= start) {
+    throw new BadRequestException({
+      code: 'WORKSHOP_SCHEDULE_END_BEFORE_START',
+      message: 'WORKSHOP_SCHEDULE_END_BEFORE_START',
+    });
+  }
+  assertScheduleWindowPlausible(start, end);
 }

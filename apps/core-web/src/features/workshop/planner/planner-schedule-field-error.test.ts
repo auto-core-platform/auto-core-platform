@@ -7,6 +7,7 @@ describe('scheduleFieldErrorMessage', () => {
       expect(scheduleFieldErrorMessage({ data: { code, message: code } }, 'fallback')).not.toBeNull()
     }
     expect(scheduleFieldErrorMessage({ data: { code: 'WORKSHOP_DATE_OUT_OF_RANGE', message: 'x' } }, 'fallback')).toMatch(/Zeitraum/)
+    expect(scheduleFieldErrorMessage({ data: { code: 'WORKSHOP_DURATION_TOO_LONG', message: 'x' } }, 'fallback')).toMatch(/14 Tage/)
   })
 
   it('ignores other failures so they stay a toast', () => {
