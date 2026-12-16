@@ -1129,8 +1129,6 @@
     "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
-    "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
-    "noScheduleOrAssignment": "Not scheduled / unassigned",
     "notSet": "Not set",
     "unassigned": "Unassigned",
     "loanerOpenTitle": "Loaner not returned yet",
@@ -1162,7 +1160,6 @@
     "fuel": "Fuel",
     "pickup": {
       "label": "Pickup promised",
-      "meta": "Pickup promised: {{when}}",
       "edit": "Change",
       "save": "Save",
       "clear": "Remove",
@@ -1186,6 +1183,11 @@
       "plain": "Estimate v{{version}} · {{status}}",
       "withValidity": "Estimate v{{version}} · {{status}} · valid until {{validUntil}}",
       "jump": "Go to card: {{number}} · {{label}}"
+    },
+    "facts": {
+      "label": "Order key facts",
+      "inHouseSince": "In the workshop since",
+      "loaner": "Loaner car"
     }
   },
   "orderDetail": {
@@ -1257,7 +1259,8 @@
       "vehicleIdentityResolveFailed": "Failed to resolve vehicle identity",
       "costBearerUpdateFailed": "Could not change the cost bearer",
       "invoicesCreated": "{{count}} invoices created"
-    }
+    },
+    "contextLabel": "Order context"
   },
   "estimateSend": {
     "title": "Hand over version {{version}}?",
@@ -2201,7 +2204,20 @@
     "statusAria": "Task status",
     "costBearer": "Cost bearer",
     "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
-    "addTaskNeedsTitle": "Enter a task title"
+    "addTaskNeedsTitle": "Enter a task title",
+    "columns": {
+      "task": "Task",
+      "hours": "Planned time",
+      "parts": "Parts",
+      "status": "Status",
+      "net": "Net"
+    },
+    "tableLabel": "Repair tasks",
+    "noHours": "No planned time",
+    "noParts": "No parts",
+    "hoursValue": "{{hours}} h",
+    "partsOpen_one": "{{count}} open",
+    "partsOpen_other": "{{count}} open"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -2356,9 +2372,7 @@
     "label": "Order progress"
   },
   "checkout": {
-    "overApproval": "Over approval: {{amount}}",
-    "netTotal": "Net total",
-    "grossTotal": "Gross total",
+    "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
@@ -2374,6 +2388,13 @@
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",
       "draftDiscardFailed": "Failed to discard draft"
+    },
+    "totals": {
+      "label": "Order totals",
+      "net": "Net",
+      "vat": "VAT",
+      "vatRate": "VAT {{rate}} %",
+      "gross": "Total"
     }
   },
   "orderIntake": {

@@ -2,9 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { isWorkOrderInvoiceOpenable } from '@/features/actions/work-order-detail-actions'
-import { cn, formatCurrency } from '@/lib/utils'
-import { useStickyBottomChromeHeight } from '@/components/layout/use-sticky-bottom-chrome-height'
-import type { CheckoutFooterTotalKind } from '@/lib/workshop-checkout-billing'
+import { formatCurrency } from '@/lib/utils'
+import { DocumentTotalsBar, type DocumentTotalLine } from '@/components/document/DocumentTotalsBar'
 import {
   CheckoutSummary,
   type CheckoutActionBindingProps,
@@ -14,12 +13,12 @@ import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
+import { OrderPrimaryAction } from "./OrderMainAction";
+import { checkoutVatBuckets } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
 export interface CheckoutFooterProps extends CheckoutSummaryProps {
-  checkoutFooterTotal: number;
-  checkoutFooterTotalKind?: CheckoutFooterTotalKind;
   isCheckoutOpen: boolean;
   primaryActionLabel: string;
   onPrimaryAction: () => void;
@@ -32,9 +31,11 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
 }
 
+/**
+ * Sticky footer of the work order (`DocumentTotalsBar`): net, VAT per rate, gross, the over-approval hint and the ONE
+ * primary action of the page: "Fahrzeugannahme" while the check-in is open, afterwards the checkout ("Abrechnung").
+ */
 export function CheckoutFooter({
-  checkoutFooterTotal,
-  checkoutFooterTotalKind = 'net',
   isCheckoutOpen,
   primaryActionLabel,
   onPrimaryAction,
@@ -44,59 +45,52 @@ export function CheckoutFooter({
   onIssueOverrideChange,
   overrideKey,
   draftBlockReason,
+  checkInHref,
   ...summaryProps
-}: CheckoutFooterProps & CheckoutActionBindingProps) {
+}: CheckoutFooterProps & CheckoutActionBindingProps & { checkInHref?: string | null }) {
   const { t } = useTranslation('workshop')
-  const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
+  const record = summaryProps.actionBinding.record
+  const vatBuckets = checkoutVatBuckets(summaryProps.groupedCheckoutTasks, summaryProps.checkoutTaxTotal)
+  const vat: DocumentTotalLine[] = vatBuckets
+    ? vatBuckets.map((bucket) => ({
+        id: String(bucket.rate),
+        label: t('checkout.totals.vatRate', { rate: bucket.rate }),
+        text: formatCurrency(bucket.tax),
+        testId: `checkout-vat-${bucket.rate}`,
+      }))
+    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(summaryProps.checkoutTaxTotal), testId: 'checkout-vat' }]
 
   return (
-    <section
+    <DocumentTotalsBar
       id="order-checkout"
-      data-sticky-bottom-chrome=""
-      className={cn(
-        "sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 bg-background/95 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur md:-mx-6",
-        isCheckoutOpen &&
-          "max-md:max-h-[calc(100dvh-var(--phone-nav-h))] max-md:overflow-y-auto",
-      )}
-    >
-      <div
-        ref={stickyChromeRef}
-        data-sticky-bottom-chrome-measure=""
-        className="border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t(
-                checkoutFooterTotalKind === 'gross'
-                  ? 'checkout.grossTotal'
-                  : 'checkout.netTotal',
-              )}
-            </div>
-            <div className="whitespace-nowrap text-xl font-semibold tracking-tight tabular-nums">
-              {formatCurrency(checkoutFooterTotal)}
-            </div>
-            <CheckoutOverrunHint
-              orderId={summaryProps.actionBinding.record.id}
-              orderStatus={summaryProps.actionBinding.record.status}
+      label={t('checkout.totals.label')}
+      expanded={isCheckoutOpen}
+      net={{ id: 'net', label: t('checkout.totals.net'), text: formatCurrency(summaryProps.checkoutNetTotal), testId: 'checkout-net' }}
+      vat={vat}
+      gross={{ id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(summaryProps.checkoutGrossTotal), testId: 'checkout-gross' }}
+      hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
+      primaryAction={
+        <OrderPrimaryAction
+          orderId={record.id}
+          checkInHref={checkInHref}
+          checkoutAction={
+            <WorkOrderDetailActionButton
+              binding={summaryProps.actionBinding}
+              actionId={
+                isWorkOrderInvoiceOpenable(record)
+                  ? ENTITY_ACTION_IDS.workOrderOpenInvoice
+                  : ENTITY_ACTION_IDS.workOrderCheckout
+              }
+              page={{ toggleCheckout: onPrimaryAction }}
+              variant="default"
+              showIcon={false}
+              label={primaryActionLabel}
+              className="max-md:min-h-11"
             />
-          </div>
-          <WorkOrderDetailActionButton
-            binding={summaryProps.actionBinding}
-            actionId={
-              isWorkOrderInvoiceOpenable(summaryProps.actionBinding.record)
-                ? ENTITY_ACTION_IDS.workOrderOpenInvoice
-                : ENTITY_ACTION_IDS.workOrderCheckout
-            }
-            page={{ toggleCheckout: onPrimaryAction }}
-            variant="default"
-            showIcon={false}
-            label={primaryActionLabel}
-            className="max-md:min-h-11"
-          />
-        </div>
-      </div>
-
+          }
+        />
+      }
+    >
       {isCheckoutOpen && (
         <div className="border-t px-4 pb-4 pt-4 md:px-6">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -131,6 +125,6 @@ export function CheckoutFooter({
           <CheckoutSummary {...summaryProps} />
         </div>
       )}
-    </section>
+    </DocumentTotalsBar>
   );
 }

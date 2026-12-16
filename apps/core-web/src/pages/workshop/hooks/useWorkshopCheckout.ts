@@ -122,12 +122,11 @@ export function useWorkshopCheckout({
   })
 
   const customerBlock = customerBlockOf(order?.customer)
-  const { checkoutFooterTotal, footerProps } = buildWorkshopCheckoutChrome({
+  const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,
     fetchedInvoice,
     checkoutGrossTotal,
-    orderGrandTotal,
     primaryCheckoutActionLabel,
     handlers,
     isInvoiceLoading,
@@ -167,7 +166,6 @@ export function useWorkshopCheckout({
     expandedTaskGroups: discounts.expandedTaskGroups,
     taskDiscountOverrides: discounts.taskDiscountOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
-    checkoutFooterTotal,
     primaryCheckoutActionLabel,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,

@@ -31,8 +31,6 @@ function renderFooter(status: 'COMPLETED' | 'INVOICED' = 'COMPLETED') {
   return render(
     <MemoryRouter>
       <CheckoutFooter
-        checkoutFooterTotal={270}
-        checkoutFooterTotalKind="gross"
         isCheckoutOpen={false}
         primaryActionLabel="Abrechnung"
         onPrimaryAction={vi.fn()}
@@ -93,7 +91,7 @@ describe('CheckoutFooter overrun hint (AUT-2719)', () => {
   it('shows "Über Freigabe" next to the total and keeps the billing action enabled', () => {
     mockEstimate(overrun())
     renderFooter()
-    expect(screen.getByTestId('checkout-overrun-hint')).toHaveTextContent(/^Über Freigabe: .*54,00/)
+    expect(screen.getByTestId('checkout-overrun-hint')).toHaveTextContent(/^Über Freigabe: .*54,00.* brutto$/)
     expect(screen.getByRole('button', { name: 'Abrechnung' })).toBeEnabled()
   })
 

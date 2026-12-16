@@ -15,8 +15,37 @@ function countWaitingTasks(tasks: ReadonlyArray<{ status: string }> | null | und
   return (tasks ?? []).filter((task) => task.status === 'WAITING_CUSTOMER').length
 }
 
-/** Estimate, waiting-task and customer communication panels. Only members who manage estimates see them. */
-export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
+/** The estimate card (Kostenrahmen at its top) for the main column. Only members who manage estimates see it. */
+export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
+  const access = useAccess()
+  if (!canManageWorkshopEstimates(access)) return null
+  return (
+    <WorkshopEstimateCard
+      orderId={order.id}
+      orderStatus={order.status}
+      isLocked={isLocked}
+      orderRevision={JSON.stringify(order.tasks ?? [])}
+      customer={order.customer ?? null}
+      vehicleId={order.vehicle_id}
+    />
+  )
+}
+
+/** Tasks waiting for the customer's answer, below the repair tasks in the main column. */
+export function OrderWaitingTasksPanel({ order }: { order: WorkshopOrder }) {
+  const access = useAccess()
+  if (!canManageWorkshopEstimates(access)) return null
+  return (
+    <ResumeWaitingTasksPanel
+      orderId={order.id}
+      waitingCount={countWaitingTasks(order.tasks)}
+      orderStatus={order.status}
+    />
+  )
+}
+
+/** Mechanic finding, parties, ready email, reschedule and customer communication panels for the context column. */
+export function OrderAdvisorSidePanels({ order }: { order: WorkshopOrder }) {
   const access = useAccess()
   if (!canManageWorkshopEstimates(access)) return null
 
@@ -26,19 +55,6 @@ export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; 
       <OrderPartiesSummary
         order={order}
         customerName={order.customer ? (getCustomerDisplayName(order.customer) ?? '') : ''}
-      />
-      <WorkshopEstimateCard
-        orderId={order.id}
-        orderStatus={order.status}
-        isLocked={isLocked}
-        orderRevision={JSON.stringify(order.tasks ?? [])}
-        customer={order.customer ?? null}
-        vehicleId={order.vehicle_id}
-      />
-      <ResumeWaitingTasksPanel
-        orderId={order.id}
-        waitingCount={countWaitingTasks(order.tasks)}
-        orderStatus={order.status}
       />
       <WorkshopReadyEmailNotice
         orderId={order.id}
