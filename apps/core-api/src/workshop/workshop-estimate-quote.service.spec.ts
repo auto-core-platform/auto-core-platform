@@ -75,7 +75,9 @@ describe('WorkshopEstimateQuoteService', () => {
       orderId: 'o1',
       warnings: ['CUSTOMER_NOT_VEHICLE_HOLDER'],
     });
-    expect(intake.createForEstimate).toHaveBeenCalled();
+    expect(intake.createForEstimate).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: CUSTOMER, vehicleId: VEHICLE }),
+    );
   });
 
   it('AUT-2531: no warning for a vehicle without holder', async () => {

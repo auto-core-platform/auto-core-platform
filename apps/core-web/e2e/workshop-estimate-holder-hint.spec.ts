@@ -105,7 +105,13 @@ test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
     await mockApis(page, OTHER_HOLDER_ID)
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${ORDER_ID}`)
 
-    await expect(page.getByTestId('vehicle-holder-hint')).toHaveText(HINT.de)
+    const hint = page.getByTestId('vehicle-holder-hint')
+    await expect(hint).toHaveText(HINT.de)
+    // The screenshot shows the hint together with the KVA card below it.
+    const title = page.getByText('Kostenvoranschlag', { exact: true }).first()
+    await title.scrollIntoViewIfNeeded()
+    await expect(hint).toBeInViewport()
+    await expect(title).toBeInViewport()
     await attach(testInfo, 'estimate-card-not-holder-hint-de-375', page)
   })
 
@@ -116,6 +122,10 @@ test.describe('Kunde nicht Halter des Fahrzeugs (AUT-2531)', () => {
 
     await expect(page.getByText('WO-2026-0900').first()).toBeVisible()
     await expect(page.getByTestId('vehicle-holder-hint')).toHaveCount(0)
+    // The screenshot shows the KVA card with nothing above it.
+    const title = page.getByText('Kostenvoranschlag', { exact: true }).first()
+    await title.scrollIntoViewIfNeeded()
+    await expect(title).toBeInViewport()
     await attach(testInfo, 'estimate-card-holder-no-hint-de-375', page)
   })
 })
