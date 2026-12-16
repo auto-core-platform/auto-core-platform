@@ -1,5 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as React from 'react'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +12,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog'
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from './dialog'
+import { Dialog, DialogContent, DialogFooter, DialogTitle, DialogTrigger } from './dialog'
+import { Sheet, SheetContent, SheetTitle } from './sheet'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 import { InvoicePartSearchDialog } from '@/components/sales/InvoicePartSearchDialog'
 
@@ -163,5 +166,142 @@ describe('DialogContent initial focus (AUT-1163)', () => {
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveFocus()
+  })
+})
+
+describe('Focus return on close (AUT-2614)', () => {
+  function StateDialog({ kind }: { kind: 'dialog' | 'sheet' | 'alert' }) {
+    const [open, setOpen] = React.useState(false)
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Opener</button>
+        {kind === 'dialog' && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Title</DialogTitle>
+              <input aria-label="First" />
+            </DialogContent>
+          </Dialog>
+        )}
+        {kind === 'sheet' && (
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetContent aria-describedby={undefined}>
+              <SheetTitle>Title</SheetTitle>
+              <input aria-label="First" />
+            </SheetContent>
+          </Sheet>
+        )}
+        {kind === 'alert' && (
+          <AlertDialog open={open} onOpenChange={setOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Title</AlertDialogTitle>
+                <AlertDialogDescription>Sure?</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction>OK</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </>
+    )
+  }
+
+  it.each(['dialog', 'sheet', 'alert'] as const)('returns focus to the opener of a state-opened %s on Escape', async (kind) => {
+    render(<StateDialog kind={kind} />)
+    const opener = screen.getByText('Opener')
+    opener.focus()
+    fireEvent.click(opener)
+    await screen.findByRole(kind === 'alert' ? 'alertdialog' : 'dialog')
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await act(async () => {})
+
+    await waitFor(() => expect(opener).toHaveFocus())
+    expect(document.body).not.toHaveFocus()
+  })
+
+  it('keeps the trigger behaviour for a real DialogTrigger', async () => {
+    render(
+      <Dialog>
+        <DialogTrigger>Open</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Title</DialogTitle>
+          <input aria-label="First" />
+        </DialogContent>
+      </Dialog>,
+    )
+    const trigger = screen.getByText('Open')
+    trigger.focus()
+    fireEvent.click(trigger)
+    expect(await screen.findByLabelText('First')).toHaveFocus()
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await act(async () => {})
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('survives an opener that vanished with a DropdownMenu item and keeps focus on a live element', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => errors.mockRestore())
+    function MenuOpenedDialog() {
+      const [open, setOpen] = React.useState(false)
+      const [itemAvailable, setItemAvailable] = React.useState(true)
+      return (
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {itemAvailable && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setOpen(true)
+                    setItemAvailable(false)
+                  }}
+                >
+                  Edit
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Title</DialogTitle>
+              <input aria-label="First" />
+            </DialogContent>
+          </Dialog>
+        </>
+      )
+    }
+    render(<MenuOpenedDialog />)
+    const trigger = screen.getByText('Actions')
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    const item = await screen.findByText('Edit')
+    item.focus()
+    fireEvent.keyDown(item, { key: 'Enter' })
+    expect(await screen.findByLabelText('First')).toHaveFocus()
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(item.isConnected).toBe(false)
+    expect(document.activeElement?.isConnected).toBe(true)
+    expect(document.activeElement).not.toBe(item)
+    expect(errors).not.toHaveBeenCalled()
+  })
+
+  it('leaves the initial focus on the first field', async () => {
+    render(<StateDialog kind="dialog" />)
+    const opener = screen.getByText('Opener')
+    opener.focus()
+    fireEvent.click(opener)
+    expect(await screen.findByLabelText('First')).toHaveFocus()
   })
 })
