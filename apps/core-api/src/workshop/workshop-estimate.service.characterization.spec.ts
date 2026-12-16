@@ -130,7 +130,9 @@ describe('WorkshopEstimateService characterization', () => {
         tasks: [{ id: 'task-1', line_items: [] }],
       });
 
-      await service.sendVersion(HARNESS_VERSION_ID).catch(() => undefined);
+      await expect(service.sendVersion(HARNESS_VERSION_ID)).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
 
       expect(estimateRealtime.emitVersion).not.toHaveBeenCalled();
     });

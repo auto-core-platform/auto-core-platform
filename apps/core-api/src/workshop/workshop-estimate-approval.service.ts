@@ -102,13 +102,14 @@ export class WorkshopEstimateApprovalService {
       })
       .catch(mapDecisionWriteError);
 
+    await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
+
     await runEstimateDecidedConsumerAfterCommit(
       this.estimateDecidedConsumer,
       this.estimateDecidedConsumerWakeUps,
       scope.tenantId,
     );
 
-    await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
     return this.estimates.getVersion(versionId);
   }
 

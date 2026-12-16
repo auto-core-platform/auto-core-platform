@@ -61,46 +61,69 @@ describe('FollowUpService generic route (AUT-1929)', () => {
 });
 
 describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
-  function build() {
-    const estimateRealtime = {
-      emitVersion: jest.fn<(tenantId: string, versionId: string) => Promise<void>>().mockResolvedValue(undefined),
+  const entryRow = {
+    id: 'entry-1',
+    outcome: 'REACHED' as const,
+    status: 'DONE' as const,
+    note: null,
+    follow_up_on: null,
+    created_at: new Date('2026-12-15T10:00:00.000Z'),
+    is_current: true,
+    actor_member: null,
+  };
+
+  function build(versionExists: boolean) {
+    const emitVersion =
+      jest.fn<(tenantId: string, versionId: string) => Promise<void>>();
+    emitVersion.mockResolvedValue(undefined);
+    const tx = {
+      workshopEstimateVersion: {
+        findFirst: jest
+          .fn<() => Promise<{ id: string } | null>>()
+          .mockResolvedValue(versionExists ? { id: 'version-1' } : null),
+      },
+      followUpEntry: {
+        updateMany: jest.fn<() => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
+        create: jest.fn<() => Promise<typeof entryRow>>().mockResolvedValue(entryRow),
+      },
     };
-    const tenantContext = {
-      getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue('tenant-1'),
+    const prisma = {
+      $transaction: async <T>(callback: (client: typeof tx) => Promise<T>) =>
+        callback(tx),
     };
     const service = new FollowUpService(
-      {} as never,
-      tenantContext as never,
-      {} as never,
-      {} as never,
-      estimateRealtime as never,
+      prisma as never,
+      {
+        getTenantId: async () => 'tenant-1',
+        getAuthenticatedUser: () => null,
+      } as never,
+      { getSiteId: async () => 'site-1' } as never,
+      { recordTenantMutation: async () => undefined } as never,
+      { emitVersion } as never,
     );
-    const recordFor = jest.fn<() => Promise<unknown>>();
-    Object.assign(service, { recordFor });
-    return { service, estimateRealtime, recordFor };
+    return { service, emitVersion };
   }
 
   it('emits an ESTIMATE event for the version after the entry is stored', async () => {
-    const { service, estimateRealtime, recordFor } = build();
-    recordFor.mockResolvedValue({ id: 'entry-1' });
+    const { service, emitVersion } = build(true);
 
-    await service.recordForEstimateVersion('version-1', {
+    const entry = await service.recordForEstimateVersion('version-1', {
       outcome: 'REACHED',
     } as never);
 
-    expect(estimateRealtime.emitVersion).toHaveBeenCalledWith(
-      'tenant-1',
-      'version-1',
-    );
+    expect(entry.id).toBe('entry-1');
+    expect(emitVersion).toHaveBeenCalledTimes(1);
+    expect(emitVersion).toHaveBeenCalledWith('tenant-1', 'version-1');
   });
 
-  it('emits nothing when the follow-up is refused', async () => {
-    const { service, estimateRealtime, recordFor } = build();
-    recordFor.mockRejectedValue(new Error('refused'));
+  it('emits nothing when the version is not in the active site', async () => {
+    const { service, emitVersion } = build(false);
 
     await expect(
-      service.recordForEstimateVersion('version-1', {} as never),
-    ).rejects.toThrow('refused');
-    expect(estimateRealtime.emitVersion).not.toHaveBeenCalled();
+      service.recordForEstimateVersion('version-1', {
+        outcome: 'REACHED',
+      } as never),
+    ).rejects.toThrow('Follow-up subject not found.');
+    expect(emitVersion).not.toHaveBeenCalled();
   });
 });

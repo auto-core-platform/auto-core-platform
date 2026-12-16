@@ -220,15 +220,15 @@ export class PublicEstimateApprovalService {
     await this.prisma.$transaction((tx) =>
       this.recordDecision(tx, approval, version, input, request, now),
     );
+    await this.estimateRealtime.emitVersion(
+      approval.tenantId,
+      approval.versionId,
+    );
     await runEstimateDecidedConsumerAfterCommit(
       this.estimateDecidedConsumer,
       this.estimateDecidedConsumerWakeUps,
       approval.tenantId,
       now,
-    );
-    await this.estimateRealtime.emitVersion(
-      approval.tenantId,
-      approval.versionId,
     );
     return {
       decision: input.approve ? 'APPROVED' : 'DECLINED',
