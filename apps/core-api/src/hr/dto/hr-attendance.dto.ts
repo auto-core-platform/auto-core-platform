@@ -12,6 +12,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -47,6 +48,7 @@ export class QueryHrAttendanceSummaryDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   day!: string;
 }
 

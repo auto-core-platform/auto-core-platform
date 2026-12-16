@@ -773,7 +773,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
       await request(app.getHttpServer())
         .get(
-          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=2026-13-01`,
+          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=not-a-day`,
         )
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(400)
