@@ -1,5 +1,6 @@
 import type { Invoice, InvoiceItem, WorkshopTask } from '@/api/types'
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
+import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { formatCurrency } from '@/lib/utils'
 
 export interface InvoiceLineSummary {
@@ -106,30 +107,44 @@ export function formatLineDiscount(summary: InvoiceLineSummary) {
   return `-${formatCurrency(summary.discountAmount)}`
 }
 
-export function summarizeInvoiceLine(item: InvoiceItem): InvoiceLineSummary {
-  const baseNet = toNumber(item.quantity) * toNumber(item.unit_price)
-  const lineDiscountAmount = calculateDiscountAmount(
-    baseNet,
-    item.line_discount_type,
-    parseDiscountValue(item.line_discount_value),
-  )
+function toMoneyLine(item: InvoiceItem) {
   return {
-    item,
-    discountAmount: lineDiscountAmount,
-    netAfterDiscount: Math.max(0, baseNet - lineDiscountAmount),
+    id: item.id,
+    quantity: toNumber(item.quantity),
+    unitPrice: toNumber(item.unit_price),
+    taxRate: toNumber(item.tax_rate),
+    discountType: item.line_discount_type,
+    discountValue: parseDiscountValue(item.line_discount_value),
   }
 }
 
-/** Line discounts plus the global discount, which applies to the subtotal after line discounts. */
+/**
+ * The billed line amount is the server's `net_amount`. Only a response without it (never an issued
+ * invoice) falls back to the shared `lib/money` calculation.
+ */
+export function summarizeInvoiceLine(item: InvoiceItem): InvoiceLineSummary {
+  const moneyLine = toMoneyLine(item)
+  const baseNet = moneyLine.quantity * moneyLine.unitPrice
+  const lineDiscountAmount = roundMoney(
+    calculateDiscountAmount(baseNet, item.line_discount_type, moneyLine.discountValue),
+  )
+  const netAfterDiscount =
+    item.net_amount !== undefined && item.net_amount !== null
+      ? toNumber(item.net_amount)
+      : roundMoney(lineNetBeforeGlobalDiscount(moneyLine))
+  return { item, discountAmount: lineDiscountAmount, netAfterDiscount }
+}
+
+/** Line discounts plus the global discount (what the lines lost beyond their own discounts). */
 export function calculateTotalSavings(invoice: Invoice, lineSummaries: InvoiceLineSummary[]) {
   const lineDiscountTotal = lineSummaries.reduce((sum, line) => sum + line.discountAmount, 0)
-  const subtotalAfterLineDiscount = lineSummaries.reduce((sum, line) => sum + line.netAfterDiscount, 0)
-  const globalDiscountAmount = calculateDiscountAmount(
-    subtotalAfterLineDiscount,
-    invoice.global_discount_type,
-    parseDiscountValue(invoice.global_discount_value),
+  if (!invoice.global_discount_type) return lineDiscountTotal
+  const beforeGlobal = lineSummaries.reduce(
+    (sum, line) => sum + roundMoney(lineNetBeforeGlobalDiscount(toMoneyLine(line.item))),
+    0,
   )
-  return lineDiscountTotal + globalDiscountAmount
+  const billed = lineSummaries.reduce((sum, line) => sum + line.netAfterDiscount, 0)
+  return lineDiscountTotal + Math.max(0, roundMoney(beforeGlobal - billed))
 }
 
 /** Groups lines under the workshop tasks they match; without task matches, one fallback group holds all lines. */

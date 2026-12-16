@@ -23,11 +23,12 @@ export class DashboardRealtimeService {
     input: EmitDashboardEntityUpdatedInput,
   ): void {
     SideEffectGuard.assertAllowed('NOTIFICATION');
+    const { techRecipients, ...fields } = input;
     const payload: DashboardEntityUpdatedPayload = {
-      ...input,
+      ...fields,
       timestamp: new Date().toISOString(),
     };
-    this.dashboardGateway.emitEntityUpdated(tenantId, payload);
+    this.dashboardGateway.emitEntityUpdated(tenantId, payload, techRecipients);
   }
 
   emitClaimsUpdated(firebaseUid: string): void {

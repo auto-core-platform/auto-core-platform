@@ -51,8 +51,10 @@ import {
   assertLineQuantityDemand,
   createNewTaskLineItems,
   findLineReservationHistory,
+  assertSubmittedQuantitiesPositive,
   handleDeletedLineItems,
   incrementTaskLineItemsVersion,
+  withoutCancelledLineItems,
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
@@ -479,7 +481,8 @@ export interface ExecuteLineItemReplacementParams {
 export async function executeLineItemReplacement(
   params: ExecuteLineItemReplacementParams,
 ) {
-  const { tx, tenantId, siteId, taskId, dto, releaseReservation, atp } = params;
+  const { tx, tenantId, siteId, taskId, releaseReservation, atp } = params;
+  const submittedDto = params.dto;
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_tasks',
@@ -487,13 +490,19 @@ export async function executeLineItemReplacement(
     ids: [taskId],
     siteId,
   });
-  const { submittedIds, existingItems } = await validateSubmittedLineItemIds({
+  const validated = await validateSubmittedLineItemIds({
     tx,
     tenantId,
     siteId,
     taskId,
-    dto,
+    dto: submittedDto,
   });
+  // Cancelled lines are history: a replace neither checks, reactivates nor deletes them.
+  const { existingItems, submittedIds, dto } = withoutCancelledLineItems(
+    validated.existingItems,
+    submittedDto,
+  );
+  assertSubmittedQuantitiesPositive(dto);
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',

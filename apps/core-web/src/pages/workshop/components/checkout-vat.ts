@@ -1,4 +1,5 @@
-import { computeUnroundedLineTax, roundMoneyHalfUp } from '@/lib/workshop-checkout-billing'
+import type { Invoice } from '@/api/types'
+import { centsToMoney, computeMoneyTotals } from '@/lib/money'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
 
 export interface CheckoutVatBucket {
@@ -6,22 +7,46 @@ export interface CheckoutVatBucket {
   tax: number
 }
 
+/** Net, VAT and gross of an invoice that can no longer change, from the server: the same numbers as the invoice. */
+export interface CheckoutFixedTotals {
+  net: number
+  tax: number
+  gross: number
+  /** VAT per rate from the invoice's tax breakdown; null when it has none. */
+  vat: CheckoutVatBucket[] | null
+}
+
 /**
- * VAT per rate of the billable checkout lines, rate ascending. Null when the per-rate amounts (each rounded) do not add
- * up to the invoice's total VAT (which rounds once over all lines): the caller then shows the single total instead.
+ * VAT per rate of the billable checkout lines, rate ascending, on the one money path (`lib/money.ts`: VAT rounded half-up
+ * once per rate). Null without taxed lines, or when the buckets do not add up to the total VAT shown: the caller then
+ * shows the single total instead.
  */
 export function checkoutVatBuckets(groups: GroupedCheckoutTask[], totalTax: number): CheckoutVatBucket[] | null {
-  const unrounded = new Map<number, number>()
-  for (const group of groups) {
-    for (const line of group.lines) {
-      unrounded.set(line.lineTaxRate, (unrounded.get(line.lineTaxRate) ?? 0) + computeUnroundedLineTax(line.lineNet, line.lineTaxRate))
-    }
-  }
-  const buckets = [...unrounded.entries()]
-    .filter(([rate]) => rate > 0)
-    .sort(([a], [b]) => a - b)
-    .map(([rate, tax]) => ({ rate, tax: roundMoneyHalfUp(tax) }))
+  const lines = groups.flatMap((group) => group.lines)
+  const totals = computeMoneyTotals(
+    lines.map((line, index) => ({ id: String(index), quantity: 1, unitPrice: line.lineNet, taxRate: line.lineTaxRate })),
+  )
+  const buckets = totals.buckets
+    .filter((bucket) => bucket.rate > 0)
+    .map((bucket) => ({ rate: bucket.rate, tax: centsToMoney(bucket.taxCents) }))
   if (buckets.length === 0) return null
-  const sum = roundMoneyHalfUp(buckets.reduce((acc, bucket) => acc + bucket.tax, 0))
-  return Math.abs(sum - totalTax) < 0.005 ? buckets : null
+  const sumCents = totals.buckets.reduce((sum, bucket) => sum + (bucket.rate > 0 ? bucket.taxCents : 0), 0)
+  return Math.abs(centsToMoney(sumCents) - totalTax) < 0.005 ? buckets : null
+}
+
+/**
+ * Totals of an issued invoice (any status but DRAFT) as the server computed them, so the footer shows the invoice's own
+ * gross (AUT-2632). A draft can still change in checkout (unsaved discounts) and keeps the live checkout totals: null.
+ */
+export function fixedInvoiceTotals(invoice: Invoice | null | undefined): CheckoutFixedTotals | null {
+  if (!invoice || invoice.status === 'DRAFT') return null
+  const net = Number(invoice.total_net)
+  const tax = Number(invoice.total_tax)
+  const gross = Number(invoice.total_gross)
+  if (![net, tax, gross].every(Number.isFinite)) return null
+  const vat = (invoice.tax_breakdown ?? [])
+    .map((bucket) => ({ rate: Number(bucket.rate), tax: Number(bucket.tax) }))
+    .filter((bucket) => bucket.rate > 0 && Number.isFinite(bucket.tax))
+    .sort((a, b) => a.rate - b.rate)
+  return { net, tax, gross, vat: vat.length > 0 ? vat : null }
 }

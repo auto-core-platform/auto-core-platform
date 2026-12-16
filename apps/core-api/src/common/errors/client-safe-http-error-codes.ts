@@ -175,6 +175,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_NO_SHOW_TOO_EARLY',
   'LOANER_VEHICLE_CUSTOMER_OWNED',
+  'LOANER_VEHICLE_ALREADY_IN_FLEET',
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
   'LOANER_ORDER_NOT_OPEN',
@@ -326,6 +327,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'PURCHASE_ORDER_ITEM_NOT_FOUND',
+  'PURCHASE_ORDER_NOT_FOUND',
   'CATALOG_ITEM_NOT_FOUND',
   'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
   'PURCHASE_ORDER_NOT_RECEIVABLE',
@@ -419,6 +421,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
+  'STOCK_QUANTITY_LIMIT_EXCEEDED',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
@@ -520,6 +523,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TASK_LINE_NOT_FOUND',
   'PART_NOT_STAGED',
   'ATTENDANCE_NOTE_REQUIRED',
+  'ATTENDANCE_ON_LEAVE_DAY',
+  'ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED',
   'ATTENDANCE_DAY_INVALID',
   'ATTENDANCE_EMPLOYEE_NOT_FOUND',
   'ATTENDANCE_EVENT_NOT_FOUND',
@@ -575,6 +580,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_INVALID_CATALOG_ITEM',
   'WORKSHOP_PART_REQUEST_NOT_OPEN',
   'WORKSHOP_PART_NOT_STAGED',
+  'WORKSHOP_PART_NOT_ISSUED',
   'WORKSHOP_SCHEDULE_DAY_CLOSED',
   'WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED',
   'REGISTRATION_EXTRACTION_UNAVAILABLE',
@@ -1236,6 +1242,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
+  // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
+  ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
   ONLINE_BOOKING_REQUEST_ACCEPTED: ['orderId', 'orderNumber'],
   SCHEDULED_ORDER_DECISION_REQUIRED: [
@@ -1355,6 +1363,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'open',
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
+  STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   VALUE_OUT_OF_RANGE: ['min', 'max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
@@ -1401,6 +1410,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
+  // Names the existing fleet row that already holds the vehicle.
+  LOANER_VEHICLE_ALREADY_IN_FLEET: ['displayName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],

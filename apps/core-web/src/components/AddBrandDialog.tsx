@@ -15,7 +15,9 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { FieldError, fieldInvalidProps } from "@/components/ui/field-error"
 import { Label } from "@/components/ui/label"
+import { REQUIRED_LABEL_CLASS } from "@/components/ui/required-label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useCreateBrand, useUpdateBrand } from "@/api/brands"
 import type { Brand } from "@/api/types"
@@ -42,29 +44,19 @@ function readBrandForm(form: HTMLFormElement): { payload: BrandPayload; logoRaw:
     }
 }
 
-/** Inline error under a field, linked to it by `aria-describedby`; renders nothing without a message. */
-function FieldError({ id, message }: { id?: string; message?: string }) {
-    if (!message) return null
-    return <p id={id} role="alert" className="text-sm text-destructive">{message}</p>
-}
-
-function invalidProps(id: string, message?: string) {
-    return message ? { 'aria-invalid': true as const, 'aria-describedby': id } : {}
-}
-
 function BrandFormFields({ brand, errors }: { brand?: Brand | null; errors: BrandFormErrors }) {
     const { t } = useTranslation('settings')
     return (
         <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-                <Label htmlFor="name">{t('brands.addDialog.name')}</Label>
+                <Label htmlFor="name" className={REQUIRED_LABEL_CLASS}>{t('brands.addDialog.name')}</Label>
                 <Input
                     id="name"
                     name="name"
                     defaultValue={brand?.name}
                     placeholder={t('brands.addDialog.namePlaceholder')}
-                    required
-                    {...invalidProps('brand-name-error', errors.name)}
+                    aria-required
+                    {...fieldInvalidProps('brand-name-error', errors.name)}
                 />
                 <FieldError id="brand-name-error" message={errors.name} />
             </div>
@@ -88,7 +80,7 @@ function BrandFormFields({ brand, errors }: { brand?: Brand | null; errors: Bran
                     name="logoUrl"
                     defaultValue={brand?.logoUrl ?? ''}
                     placeholder={t('brands.addDialog.logoUrlPlaceholder')}
-                    {...invalidProps('brand-logo-url-error', errors.logoUrl)}
+                    {...fieldInvalidProps('brand-logo-url-error', errors.logoUrl)}
                 />
                 <FieldError id="brand-logo-url-error" message={errors.logoUrl} />
             </div>
@@ -127,7 +119,12 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
+        if (createMutation.isPending || updateMutation.isPending) return
         const { payload, logoRaw } = readBrandForm(e.currentTarget)
+        if (!payload.name.trim()) {
+            setErrors({ name: t('formErrors.nameRequired') })
+            return
+        }
         if (!payload.isVehicleMake && !payload.isPartManufacturer) {
             toast.error(t('brands.toast.typeRequired'))
             return
@@ -155,7 +152,7 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
                 </DialogTrigger>
             )}
             <DialogContent>
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} noValidate>
                     <DialogHeader>
                         <DialogTitle>{brand ? t('brands.addDialog.editTitle') : t('brands.addDialog.addTitle')}</DialogTitle>
                     </DialogHeader>

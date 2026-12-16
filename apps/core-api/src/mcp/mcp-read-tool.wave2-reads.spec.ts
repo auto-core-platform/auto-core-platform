@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import { McpToolHandlerWave2Wrapper } from './mcp-tool-handler.wave2-wrapper.js';
@@ -18,13 +18,18 @@ const ORDER_ID = '00000000-0000-4000-8000-0000000000e1';
 
 describe('McpToolHandlerService AUT-615 wave-2 reads', () => {
   const context = HANDLER_SPEC_CONTEXT;
-  const emptyPage = { ...HANDLER_SPEC_EMPTY_PAGE, meta: { page_size: 10, next_cursor: null } };
+  const emptyPage = {
+    ...HANDLER_SPEC_EMPTY_PAGE,
+    meta: { page_size: 10, next_cursor: null },
+  };
 
   let handler: McpToolHandlerWave2Wrapper;
   let agentActionLog: { record: jest.Mock };
   let wave2Reads: {
     listLoanerBookings: jest.Mock;
     listEstimates: jest.Mock;
+    getEstimate: jest.Mock;
+    listEstimateLines: jest.Mock;
     listOrderCommunications: jest.Mock;
     getCheckIn: jest.Mock;
     getStaffAvailability: jest.Mock;
@@ -35,6 +40,8 @@ describe('McpToolHandlerService AUT-615 wave-2 reads', () => {
     wave2Reads = {
       listLoanerBookings: jest.fn().mockResolvedValue(emptyPage),
       listEstimates: jest.fn().mockResolvedValue(emptyPage),
+      getEstimate: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
+      listEstimateLines: jest.fn().mockResolvedValue(emptyPage),
       listOrderCommunications: jest.fn().mockResolvedValue(emptyPage),
       getCheckIn: jest.fn().mockResolvedValue({ status: 'DRAFT' }),
       getStaffAvailability: jest.fn().mockResolvedValue({ employees: [] }),
@@ -61,7 +68,13 @@ describe('McpToolHandlerService AUT-615 wave-2 reads', () => {
   it.each([
     ['list_loaner_bookings', { overdueOnly: true }, 'listLoanerBookings'],
     ['list_estimates', { customerId: ORDER_ID }, 'listEstimates'],
-    ['list_order_communications', { orderId: ORDER_ID }, 'listOrderCommunications'],
+    ['get_estimate', { versionId: ORDER_ID }, 'getEstimate'],
+    ['list_estimate_lines', { versionId: ORDER_ID }, 'listEstimateLines'],
+    [
+      'list_order_communications',
+      { orderId: ORDER_ID },
+      'listOrderCommunications',
+    ],
     ['get_check_in', { orderId: ORDER_ID }, 'getCheckIn'],
     ['get_staff_availability', {}, 'getStaffAvailability'],
   ] as const)(
@@ -79,6 +92,15 @@ describe('McpToolHandlerService AUT-615 wave-2 reads', () => {
       handler.executeTool('list_estimates', { pageSize: 26 }, context),
     ).rejects.toBeInstanceOf(ZodError);
     expect(wave2Reads.listEstimates).not.toHaveBeenCalled();
+  });
+
+  it('answers a foreign or unknown estimate version with not found', async () => {
+    wave2Reads.getEstimate.mockRejectedValue(
+      new NotFoundException('Workshop estimate version not found'),
+    );
+    await expect(
+      handler.executeTool('get_estimate', { versionId: ORDER_ID }, context),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('surfaces MCP not_permitted from get_staff_availability', async () => {

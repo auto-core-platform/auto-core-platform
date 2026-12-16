@@ -23,7 +23,7 @@
     "send": "Send by e-mail"
   },
   "shared": {
-    "draftLabel": "Draft {{id}}",
+    "draftLabel": "Draft of {{date}}",
     "vendorLabel": "Vendor: {{name}}",
     "itemsCount": "{{count}} items",
     "itemsCount_one": "{{count}} item",
@@ -413,6 +413,7 @@
     "detail": {
       "loadError": "Error loading order",
       "notFound": "Order not found",
+      "backToList": "To purchase orders",
       "purchaseOrder": "Purchase order",
       "orderNumber": "Order #",
       "created": "Created",
@@ -440,6 +441,8 @@
       },
       "totalNet": "Total (net)",
       "openValue": "Open value",
+      "valueIncomplete_one": "incomplete ({{count}} line without cost)",
+      "valueIncomplete_other": "incomplete ({{count}} lines without cost)",
       "vendorCard": "Vendor",
       "account": "Account: {{number}}",
       "lineItems": "Line items",

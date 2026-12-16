@@ -1,27 +1,22 @@
+import { centsToMoney, computeMoneyTotals } from '@/lib/money'
 import type { InvoiceItem, WorkshopTask, WorkshopTaskLineItem } from '@/api/types'
 
 /** Matches `DEFAULT_VAT_RATE` in `invoice-creation.helpers.ts` (server default). */
 export const WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE = 20
 
-export function roundMoneyHalfUp(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100
-}
-
-/** Unrounded line tax (same formula as server `calculateInvoiceTotals`). */
-export function computeUnroundedLineTax(lineNet: number, taxRatePercent: number): number {
-  if (lineNet <= 0 || taxRatePercent <= 0) return 0
-  return lineNet * (taxRatePercent / 100)
-}
-
-/** Round half-up once on the summed unrounded line taxes (matches invoice `total_tax`). */
+/** VAT of the checkout lines: rounded half-up once per tax rate on the summed rounded line nets (server parity). */
 export function computeCheckoutInvoiceTaxTotal(
   lines: Array<{ lineNet: number; taxRatePercent: number }>,
 ): number {
-  const unroundedSum = lines.reduce(
-    (sum, line) => sum + computeUnroundedLineTax(line.lineNet, line.taxRatePercent),
-    0,
+  const totals = computeMoneyTotals(
+    lines.map((line, index) => ({
+      id: String(index),
+      quantity: 1,
+      unitPrice: line.lineNet,
+      taxRate: line.taxRatePercent,
+    })),
   )
-  return roundMoneyHalfUp(unroundedSum)
+  return centsToMoney(totals.taxCents)
 }
 
 export function isBillableWorkshopCheckoutLine(lineItem: WorkshopTaskLineItem): boolean {

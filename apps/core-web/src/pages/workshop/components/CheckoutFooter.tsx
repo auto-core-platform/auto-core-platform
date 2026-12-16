@@ -14,7 +14,7 @@ import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutVatBuckets } from "./checkout-vat";
+import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -29,6 +29,8 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   issueBlocked?: boolean;
   overrideKey?: string;
   draftBlockReason?: DraftBlockReason | null;
+  /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
+  fixedTotals?: CheckoutFixedTotals | null;
 }
 
 /**
@@ -45,12 +47,16 @@ export function CheckoutFooter({
   onIssueOverrideChange,
   overrideKey,
   draftBlockReason,
+  fixedTotals,
   checkInHref,
   ...summaryProps
 }: CheckoutFooterProps & CheckoutActionBindingProps & { checkInHref?: string | null }) {
   const { t } = useTranslation('workshop')
   const record = summaryProps.actionBinding.record
-  const vatBuckets = checkoutVatBuckets(summaryProps.groupedCheckoutTasks, summaryProps.checkoutTaxTotal)
+  const netTotal = fixedTotals?.net ?? summaryProps.checkoutNetTotal
+  const taxTotal = fixedTotals?.tax ?? summaryProps.checkoutTaxTotal
+  const grossTotal = fixedTotals?.gross ?? summaryProps.checkoutGrossTotal
+  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal)
   const vat: DocumentTotalLine[] = vatBuckets
     ? vatBuckets.map((bucket) => ({
         id: String(bucket.rate),
@@ -58,16 +64,16 @@ export function CheckoutFooter({
         text: formatCurrency(bucket.tax),
         testId: `checkout-vat-${bucket.rate}`,
       }))
-    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(summaryProps.checkoutTaxTotal), testId: 'checkout-vat' }]
+    : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(taxTotal), testId: 'checkout-vat' }]
 
   return (
     <DocumentTotalsBar
       id="order-checkout"
       label={t('checkout.totals.label')}
       expanded={isCheckoutOpen}
-      net={{ id: 'net', label: t('checkout.totals.net'), text: formatCurrency(summaryProps.checkoutNetTotal), testId: 'checkout-net' }}
+      net={{ id: 'net', label: t('checkout.totals.net'), text: formatCurrency(netTotal), testId: 'checkout-net' }}
       vat={vat}
-      gross={{ id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(summaryProps.checkoutGrossTotal), testId: 'checkout-gross' }}
+      gross={{ id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(grossTotal), testId: 'checkout-gross' }}
       hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
       primaryAction={
         <OrderPrimaryAction

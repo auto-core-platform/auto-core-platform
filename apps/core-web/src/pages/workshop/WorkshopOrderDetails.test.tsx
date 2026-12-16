@@ -1700,7 +1700,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       const dialog = await screen.findByRole("alertdialog");
       expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
       expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.timeHeading)).toBeInTheDocument();
-      expect(within(dialog).getByRole("checkbox", { name: deWorkshop.orderDetail.finishOrder.notifyLabel })).toBeChecked();
+      expect(
+        within(dialog).getByRole("checkbox", { name: new RegExp(deWorkshop.orderDetail.finishOrder.notifyLabel) }),
+      ).not.toBeChecked();
       expect(mockMutateAsync).not.toHaveBeenCalled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.orderDetail.cancel }));
@@ -2182,6 +2184,30 @@ describe("WorkshopOrderDetails Characterization", () => {
       const footer = within(document.getElementById("order-checkout")!);
       expect(footer.getByText(checkoutCopy.totals.gross)).toBeInTheDocument();
       expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(58.15));
+    });
+
+    it("AUT-2632: shows the issued invoice's own net, VAT and gross from the server in the footer", () => {
+      setupDefaultMocks(invoicedOrder);
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: {
+          id: "inv-1",
+          status: "ISSUED",
+          invoice_number: "RE-2026-0001",
+          total_net: "185.86",
+          total_tax: "37.17",
+          total_gross: "223.03",
+          tax_breakdown: [{ rate: "20.00", net: "185.86", tax: "37.17", gross: "223.03" }],
+          items: [{ id: "line-1", unit_price: 15, qty: 1, tax_rate: 21 }],
+        },
+        isLoading: false,
+      });
+
+      renderComponent();
+
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByTestId("checkout-net")).toHaveTextContent(formattedCurrencyPattern(185.86));
+      expect(footer.getByTestId("checkout-vat-20")).toHaveTextContent(formattedCurrencyPattern(37.17));
+      expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(223.03));
     });
 
     it("shows Issue Invoice button when draft invoice is linked", () => {

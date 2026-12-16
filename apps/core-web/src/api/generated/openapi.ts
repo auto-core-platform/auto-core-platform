@@ -3533,6 +3533,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/undo-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the latest issue of a part line (counter-booking) */
+        post: operations["WorkshopController_undoIssuePartLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/pick-shortages": {
         parameters: {
             query?: never;
@@ -12009,6 +12026,11 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;
             line_total?: string | null;
+            /**
+             * @description Line net after line and global discount, rounded half-up. The lines add up to total_net.
+             * @example 144.50
+             */
+            net_amount?: string;
             revenue_group_name?: string | null;
         };
         InvoiceResponseDto: {
@@ -14701,6 +14723,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
+            contact_email_ok?: boolean;
         };
         WorkshopBillToCustomerDto: {
             id: string;
@@ -14711,6 +14735,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
+            contact_email_ok?: boolean;
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
@@ -15110,7 +15136,7 @@ export interface components {
             warrantyClaimId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
-            /** @description AUT-2026: false skips the automatic ready email when this update completes the order. Default true. */
+            /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
         };
         WorkshopInspectionItemResponseDto: {
@@ -15148,7 +15174,10 @@ export interface components {
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
             description: string;
-            /** @example 1.5 */
+            /**
+             * @description At least 0.001; 0 is accepted only for an already cancelled line, which is ignored.
+             * @example 1.5
+             */
             qty: number;
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
@@ -15382,12 +15411,22 @@ export interface components {
             /** @example KV-2026-0011 */
             estimateNumber: string;
             /**
+             * Format: uuid
+             * @description Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658).
+             */
+            versionId: string;
+            /**
              * @description Number of the newest estimate version (anchor target).
              * @example 1
              */
             version: number;
             /** @description True when the vehicle already had an open order (and estimate) that was reused. */
             reused: boolean;
+            /**
+             * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
+             * @example []
+             */
+            warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
         };
         WorkshopEstimateApprovalDto: {
             id: string;
@@ -16916,8 +16955,10 @@ export interface components {
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
             blockedByParts: boolean;
-            /** @description Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them. */
+            /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
+            /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
+            sentMediaIds?: string[];
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** @description Latest finding sent to the advisor for this task (any status), or null. */
             latestFinding?: components["schemas"]["MechanicLatestFindingDto"] | null;
@@ -18951,6 +18992,13 @@ export interface components {
             runningSince?: string | null;
             /** @description More than 6 h worked and no break recorded */
             breakMissing: boolean;
+            /**
+             * @description Booked vacation on this day (AUT-2685); only set by the day summary of a manager
+             * @enum {string|null}
+             */
+            leaveDayPart?: "FULL" | "MORNING" | "AFTERNOON" | null;
+            /** @description Vacation and worked time on the same day (AUT-2685) */
+            leaveConflict?: boolean;
         };
         ClockResponseDto: {
             timezone: string;
@@ -18958,6 +19006,8 @@ export interface components {
             lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
             todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
             summary: components["schemas"]["AttendanceDaySummaryDto"];
+            /** @description Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685) */
+            leaveBlocksClockIn?: boolean;
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];
@@ -19224,6 +19274,18 @@ export interface components {
             allowanceMinutes: number;
             /** @example 0 */
             carryoverMinutes: number;
+            /**
+             * @description Entitled + carryover - booked; negative when overdrawn
+             * @example 4300
+             */
+            remainingMinutes: number;
+            /**
+             * @description Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE
+             * @example [
+             *       "LEAVE_BALANCE_NEGATIVE"
+             *     ]
+             */
+            warnings: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -21750,6 +21812,8 @@ export interface components {
             decidedAt: string;
             orderId: string | null;
             orderNumber: string | null;
+            /** @description AUT-2713: true when the request was added to an existing order; its slot was released. */
+            attached: boolean;
             /** @description Staff user who accepted or rejected; null for lapsed holds. */
             decidedByName: string | null;
         };
@@ -23783,6 +23847,8 @@ export interface operations {
                 entityType?: string;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged) */
+                onlyRealChanges?: boolean;
                 /** @description Page number */
                 page?: number;
                 /** @description Free-text search across entityType, entityId, entityLabel, actor name, and requestId */
@@ -28936,8 +29002,8 @@ export interface operations {
     };
     WorkshopController_search: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -29506,6 +29572,28 @@ export interface operations {
             };
         };
     };
+    WorkshopController_undoIssuePartLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issued quantity is staged again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_getPickShortages: {
         parameters: {
             query: {
@@ -29940,7 +30028,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: field name to sort by */
                 sortField?: string;
-                status?: components["schemas"]["WorkshopEstimateStatus"];
+                /** @description One or more statuses (comma separated or repeated); an estimate matches when it has any of them. */
+                status?: components["schemas"]["WorkshopEstimateStatus"][];
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -30082,7 +30171,8 @@ export interface operations {
                 search?: string;
                 sentFrom?: string;
                 sentTo?: string;
-                status?: components["schemas"]["WorkshopEstimateStatus"];
+                /** @description One or more statuses (comma separated or repeated); an estimate matches when it has any of them. */
+                status?: components["schemas"]["WorkshopEstimateStatus"][];
             };
             header: {
                 "X-ACP-Scope-Context": string;

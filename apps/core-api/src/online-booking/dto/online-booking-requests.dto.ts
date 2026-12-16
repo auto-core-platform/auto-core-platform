@@ -171,6 +171,12 @@ export class BookingRequestHistoryItemDto {
   orderNumber!: string | null;
 
   @ApiProperty({
+    description:
+      'AUT-2713: true when the request was added to an existing order; its slot was released.',
+  })
+  attached!: boolean;
+
+  @ApiProperty({
     nullable: true,
     type: String,
     description: 'Staff user who accepted or rejected; null for lapsed holds.',

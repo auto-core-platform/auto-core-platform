@@ -1,9 +1,10 @@
+import * as React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { LegalEntityRecord } from '@/api/site-admin'
 import { HOLIDAY_SUBDIVISIONS, type HolidayCountry } from '@/components/settings/site-holiday-regions'
-import { SITE_TIMEZONES, isSiteFormValid, type SiteFormState } from '@/components/settings/site-form'
+import { SITE_TIMEZONES, missingSiteFields, type SiteFormState, type SiteRequiredField } from '@/components/settings/site-form'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
@@ -14,8 +15,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 type SiteFormDialogProps = {
@@ -43,7 +46,15 @@ export function SiteFormDialog({
 }: SiteFormDialogProps) {
   const { t } = useTranslation('settings')
   const isEdit = mode === 'edit'
-  const set = <K extends keyof SiteFormState>(key: K, value: SiteFormState[K]) => onChange({ ...form, [key]: value })
+  const [missing, setMissing] = React.useState<SiteRequiredField[]>([])
+  React.useEffect(() => {
+    if (open) setMissing([])
+  }, [open])
+  const set = <K extends keyof SiteFormState>(key: K, value: SiteFormState[K]) => {
+    setMissing((previous) => previous.filter((field) => field !== key))
+    onChange({ ...form, [key]: value })
+  }
+  const requiredMessage = (field: SiteRequiredField) => (missing.includes(field) ? t('formErrors.required') : null)
   const regions = HOLIDAY_SUBDIVISIONS[form.holidayCountryIso]
 
   return (
@@ -51,9 +62,13 @@ export function SiteFormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form
           className="grid gap-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit()
+            if (isPending) return
+            const stillMissing = missingSiteFields(form, isEdit)
+            setMissing(stillMissing)
+            if (stillMissing.length === 0) onSubmit()
           }}
         >
           <DialogHeader>
@@ -62,13 +77,13 @@ export function SiteFormDialog({
           </DialogHeader>
 
           <div className="grid gap-2">
-            <Label htmlFor="site-legal-entity">{t('sites.dialog.legalEntity')}</Label>
+            <Label htmlFor="site-legal-entity" className={REQUIRED_LABEL_CLASS}>{t('sites.dialog.legalEntity')}</Label>
             <Select
               value={form.legalEntityId}
               onValueChange={(value) => set('legalEntityId', value)}
               disabled={isEdit}
             >
-              <SelectTrigger id="site-legal-entity">
+              <SelectTrigger id="site-legal-entity" aria-required {...fieldInvalidProps('site-legal-entity-error', requiredMessage('legalEntityId'))}>
                 <SelectValue placeholder={t('sites.dialog.legalEntityPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -79,29 +94,34 @@ export function SiteFormDialog({
                 ))}
               </SelectContent>
             </Select>
+            <FieldError id="site-legal-entity-error" message={requiredMessage('legalEntityId')} />
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="site-code">{t('sites.dialog.code')}</Label>
+            <Label htmlFor="site-code" className={REQUIRED_LABEL_CLASS}>{t('sites.dialog.code')}</Label>
             <Input
               id="site-code"
               value={form.code}
               maxLength={32}
               disabled={isEdit}
-              aria-invalid={codeError ? true : undefined}
-              aria-describedby={codeError ? 'site-code-error' : undefined}
+              aria-required
+              {...fieldInvalidProps('site-code-error', codeError ?? requiredMessage('code'))}
               onChange={(event) => set('code', event.target.value)}
             />
-            {codeError ? (
-              <p id="site-code-error" role="alert" className="text-sm text-destructive">
-                {codeError}
-              </p>
-            ) : null}
+            <FieldError id="site-code-error" message={codeError ?? requiredMessage('code')} />
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="site-name">{t('sites.dialog.name')}</Label>
-            <Input id="site-name" value={form.name} maxLength={120} onChange={(event) => set('name', event.target.value)} />
+            <Label htmlFor="site-name" className={REQUIRED_LABEL_CLASS}>{t('sites.dialog.name')}</Label>
+            <Input
+              id="site-name"
+              value={form.name}
+              maxLength={120}
+              aria-required
+              {...fieldInvalidProps('site-name-error', requiredMessage('name'))}
+              onChange={(event) => set('name', event.target.value)}
+            />
+            <FieldError id="site-name-error" message={requiredMessage('name')} />
           </div>
 
           <div className="grid gap-2">
@@ -187,7 +207,7 @@ export function SiteFormDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('sites.dialog.cancel')}
             </Button>
-            <Button type="submit" disabled={isPending || !isSiteFormValid(form, isEdit)}>
+            <Button type="submit" disabled={isPending}>
               {isEdit ? t('sites.dialog.save') : t('sites.dialog.create')}
             </Button>
           </DialogFooter>

@@ -134,7 +134,7 @@ test.describe('Mechanic queue card navigation', () => {
       }
       const now = new Date()
       const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-      return [at(10).toISOString(), at(16).toISOString(), day]
+      return [at(10).toISOString(), at(23).toISOString(), day]
     })
     const card = (taskId: string, orderNumber: string, start: string | null, end: string | null) => ({
       taskId,
@@ -175,7 +175,7 @@ test.describe('Mechanic queue card navigation', () => {
 
     const first = page.getByRole('link', { name: /WO-2026-0004/ })
     await expect(first.getByText('Heute 10:00')).toBeVisible()
-    await expect(first.getByText('Fertig bis 16:00')).toBeVisible()
+    await expect(first.getByText('Fertig bis 23:00')).toBeVisible()
     await expect(page.getByText(/Geplant:/)).toHaveCount(0)
     await expect(page.getByRole('link', { name: /WO-2026-0005/ }).getByText('Heute', { exact: true })).toBeVisible()
     await testInfo.attach(`mechanic-queue-relative-time-de-${viewport.width}`, {
@@ -185,6 +185,57 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
   }
+
+  test('WHEN the promised end of today has passed THEN the card shows "Fertig bis … – überfällig" (AUT-2416)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    // End = one hour ago, clamped to today's midnight so the test stays on "today" right after 00:00.
+    const [start, end, today] = await page.evaluate(() => {
+      const now = new Date()
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 1)
+      const endAt = new Date(Math.max(now.getTime() - 3_600_000, midnight.getTime()))
+      const startAt = new Date(Math.max(endAt.getTime() - 3_600_000, midnight.getTime() - 1000))
+      const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      return [startAt.toISOString(), endAt.toISOString(), day]
+    })
+    const item = {
+      taskId: 't-late',
+      taskTitle: 'Aufgabe WO-2026-0007',
+      taskStatus: 'NOT_STARTED',
+      orderId: 'order-WO-2026-0007',
+      orderNumber: 'WO-2026-0007',
+      reportedComplaint: null,
+      vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: today,
+      orderScheduledStartAt: start,
+      orderScheduledEndAt: end,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [item] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    const overdue = page.getByRole('link', { name: /WO-2026-0007/ }).getByText(/^Fertig bis \d{2}:\d{2} – überfällig$/)
+    await expect(overdue).toBeVisible()
+    await expect(overdue).toHaveClass(/text-destructive/)
+    await testInfo.attach('mechanic-queue-ready-by-overdue-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
 
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)

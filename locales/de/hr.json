@@ -101,6 +101,10 @@
       "saveLeave": "Urlaub speichern",
       "unsavedTitle": "Änderungen verwerfen?",
       "unsavedBody": "Ungespeicherte Eingaben gehen verloren.",
+      "negativeTitle": "Rest wird negativ",
+      "negativeBody": "Rest nach dem Speichern:",
+      "negativeCancel": "Abbrechen",
+      "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
       "discard": "Verwerfen"
     },
@@ -298,6 +302,7 @@
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar."
     },
     "view": {
@@ -327,6 +332,7 @@
   },
   "punchBar": {
     "clockIn": "Kommen",
+    "clockInOnLeave": "Urlaub gebucht: Kommen nicht möglich.",
     "pause": "Pause",
     "doctor": "Arzt",
     "clockOut": "Gehen",

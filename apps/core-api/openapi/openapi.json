@@ -1521,6 +1521,15 @@
             }
           },
           {
+            "name": "onlyRealChanges",
+            "required": false,
+            "in": "query",
+            "description": "Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -10600,7 +10609,7 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -11690,6 +11699,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/undo-issue": {
+      "post": {
+        "operationId": "WorkshopController_undoIssuePartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The issued quantity is staged again."
+          }
+        },
+        "summary": "Undo the latest issue of a part line (counter-booking)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -12584,8 +12633,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -12804,8 +12857,12 @@
             "name": "status",
             "required": false,
             "in": "query",
+            "description": "One or more statuses (comma separated or repeated); an estimate matches when it has any of them.",
             "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WorkshopEstimateStatus"
+              }
             }
           },
           {
@@ -39153,6 +39210,11 @@
             "type": "string",
             "nullable": true
           },
+          "net_amount": {
+            "type": "string",
+            "example": "144.50",
+            "description": "Line net after line and global discount, rounded half-up. The lines add up to total_net."
+          },
           "revenue_group_name": {
             "type": "string",
             "nullable": true
@@ -48244,6 +48306,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           }
         },
         "required": [
@@ -48283,6 +48349,10 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "contact_email_ok": {
+            "type": "boolean",
+            "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
           },
           "block_level": {
             "type": "string",
@@ -49665,7 +49735,7 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "AUT-2026: false skips the automatic ready email when this update completes the order. Default true."
+            "description": "AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice."
           }
         }
       },
@@ -49788,8 +49858,9 @@
           "qty": {
             "type": "number",
             "example": 1.5,
-            "minimum": 0.001,
-            "multipleOf": 0.001
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "description": "At least 0.001; 0 is accepted only for an already cancelled line, which is ignored."
           },
           "unitPrice": {
             "type": "number",
@@ -50577,6 +50648,11 @@
             "type": "string",
             "example": "KV-2026-0011"
           },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658)."
+          },
           "version": {
             "type": "number",
             "description": "Number of the newest estimate version (anchor target).",
@@ -50585,6 +50661,17 @@
           "reused": {
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
+            "example": [],
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER_NOT_VEHICLE_HOLDER"
+              ]
+            }
           }
         },
         "required": [
@@ -50592,8 +50679,10 @@
           "orderNumber",
           "estimateId",
           "estimateNumber",
+          "versionId",
           "version",
-          "reused"
+          "reused",
+          "warnings"
         ]
       },
       "WorkshopEstimateApprovalDto": {
@@ -56132,7 +56221,14 @@
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
           "mediaIds": {
-            "description": "Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.",
+            "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sentMediaIds": {
+            "description": "Ids of the mechanic media that an earlier finding of this task already carries.",
             "type": "array",
             "items": {
               "type": "string"
@@ -62861,6 +62957,20 @@
           "breakMissing": {
             "type": "boolean",
             "description": "More than 6 h worked and no break recorded"
+          },
+          "leaveDayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "nullable": true,
+            "description": "Booked vacation on this day (AUT-2685); only set by the day summary of a manager"
+          },
+          "leaveConflict": {
+            "type": "boolean",
+            "description": "Vacation and worked time on the same day (AUT-2685)"
           }
         },
         "required": [
@@ -62900,6 +63010,10 @@
           },
           "summary": {
             "$ref": "#/components/schemas/AttendanceDaySummaryDto"
+          },
+          "leaveBlocksClockIn": {
+            "type": "boolean",
+            "description": "Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)"
           }
         },
         "required": [
@@ -63525,6 +63639,21 @@
             "type": "number",
             "example": 0
           },
+          "remainingMinutes": {
+            "type": "number",
+            "example": 4300,
+            "description": "Entitled + carryover - booked; negative when overdrawn"
+          },
+          "warnings": {
+            "example": [
+              "LEAVE_BALANCE_NEGATIVE"
+            ],
+            "description": "Non-blocking warnings, e.g. LEAVE_BALANCE_NEGATIVE",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -63540,6 +63669,8 @@
           "year",
           "allowanceMinutes",
           "carryoverMinutes",
+          "remainingMinutes",
+          "warnings",
           "createdAt",
           "updatedAt"
         ]
@@ -71375,6 +71506,10 @@
             "type": "string",
             "nullable": true
           },
+          "attached": {
+            "type": "boolean",
+            "description": "AUT-2713: true when the request was added to an existing order; its slot was released."
+          },
           "decidedByName": {
             "type": "string",
             "nullable": true,
@@ -71394,6 +71529,7 @@
           "decidedAt",
           "orderId",
           "orderNumber",
+          "attached",
           "decidedByName"
         ]
       },

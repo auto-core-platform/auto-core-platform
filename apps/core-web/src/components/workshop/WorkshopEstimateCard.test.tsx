@@ -12,6 +12,7 @@ import type {
   WorkshopEstimateVersionSummary,
 } from '@/api/workshop-estimates'
 import * as estimateApi from '@/api/workshop-estimates'
+import type { WorkshopEstimateOverrunWarning } from '@/api/workshop-estimates'
 import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
@@ -839,6 +840,68 @@ describe('WorkshopEstimateCard order refresh', () => {
     // The same revision again does not trigger another read.
     view.rerender(withClient(card('IN_PROGRESS', false, '[{"id":"task-1"}]')))
     expect(invalidate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('overrun banner vs. settled line (AUT-2655)', () => {
+  const SETTLED: WorkshopEstimateOverrunWarning = {
+    ...OVERRUN_OVER_THRESHOLD,
+    current_total_gross: '790.08',
+    notified_at: '2026-12-14T10:00:00.000Z',
+    notified_channel: 'PHONE' as const,
+    notified_amount_gross: '790.08',
+    customer_reaction: 'AGREED' as const,
+    requires_customer_notice: false,
+  }
+
+  function renderWith(warning: WorkshopEstimateOverrunWarning) {
+    store.versions = [sentVersion('v1', 1)]
+    syncStore()
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: warning }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+  }
+
+  it('shows only a neutral line when the customer agreed to the current total', () => {
+    renderWith(SETTLED)
+
+    expect(screen.queryByTestId('estimate-overrun-banner')).toBeNull()
+    const line = screen.getByTestId('estimate-overrun-settled')
+    expect(line).toHaveTextContent(/790,08/)
+    expect(line).toHaveTextContent('Zugestimmt')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(line.className).not.toMatch(/warning|destructive/)
+    expect(line.querySelector('svg')).toBeNull()
+  })
+
+  // Same states as "computeEstimateDeviation" in core-api (workshop-estimate-list-deviation.spec.ts): the card
+  // shows the banner exactly where the list says "Weicht ab", plus the declined exception.
+  it.each<[string, WorkshopEstimateOverrunWarning, boolean, 'banner' | 'settled' | 'none']>([
+    ['not notified', OVERRUN_OVER_THRESHOLD, true, 'banner'],
+    [
+      'total rose after the notice',
+      { ...SETTLED, current_total_gross: '850.00', requires_customer_notice: true },
+      true,
+      'banner',
+    ],
+    ['agreed to the current total', SETTLED, false, 'settled'],
+    ['declined', { ...SETTLED, customer_reaction: 'DECLINED' }, false, 'banner'],
+    [
+      'new lines only, not notified',
+      { ...OVERRUN_OVER_THRESHOLD, total_over_threshold: false, new_work_lines: true, new_line_count: 1 },
+      false,
+      'none',
+    ],
+  ])('list and card agree: %s', (_name, warning, listDeviates, shown) => {
+    renderWith(warning)
+
+    expect(screen.queryByTestId('estimate-overrun-banner') !== null).toBe(shown === 'banner')
+    expect(screen.queryByTestId('estimate-overrun-settled') !== null).toBe(shown === 'settled')
+    expect(shown === 'banner').toBe(listDeviates || warning.customer_reaction === 'DECLINED')
   })
 })
 

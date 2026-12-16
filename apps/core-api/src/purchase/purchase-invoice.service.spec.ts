@@ -231,11 +231,8 @@ describe('PurchaseInvoiceService', () => {
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 5 } },
       });
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'CREATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
   });
 
@@ -305,11 +302,8 @@ describe('PurchaseInvoiceService', () => {
         where: { id: 'poi-new', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 4 } },
       });
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
   });
 
@@ -650,11 +644,8 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         false,
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
 
@@ -683,11 +674,8 @@ describe('PurchaseInvoiceService', () => {
         { amount: 5 },
         false,
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
 
@@ -736,11 +724,8 @@ describe('PurchaseInvoiceService', () => {
         'pay-1',
         'Fehlbuchung',
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.id).toBe('inv-1');
     });
 
@@ -759,11 +744,8 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         'Zahlendreher',
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result.status).toBe(PurchaseInvoiceStatus.CANCELLED);
     });
 
@@ -906,11 +888,8 @@ describe('PurchaseInvoiceService', () => {
     it('remove should delegate to lifecycle service and emit realtime', async () => {
       const result = await service.remove('inv-1');
       expect(mockLifecycle.remove).toHaveBeenCalledWith('tenant-1', 'inv-1');
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'DELETED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result).toEqual({ success: true });
     });
 
@@ -921,11 +900,8 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         'line-1',
       );
-      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
-        type: 'PURCHASE_INVOICE',
-        action: 'UPDATED',
-        entityId: 'inv-1',
-      });
+      // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
+      expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
       expect(result).toEqual({ success: true });
     });
   });

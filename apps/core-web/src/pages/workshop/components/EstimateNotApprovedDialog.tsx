@@ -2,9 +2,12 @@ import { useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import RecordApprovalFromGate from './RecordApprovalFromGate'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useFocusOnMount } from '@/hooks/use-focus-on-mount'
 import {
   approvalRecorded,
   cancelRecordingApproval,
@@ -39,6 +42,8 @@ function useEstimateApprovalControls(): EstimateApprovalControls {
   }
 }
 
+const REASON_REQUIRED_ID = 'estimate-gate-reason-required'
+
 const STATUS_KEYS = {
   DRAFT: 'estimateGate.status.DRAFT',
   SENT: 'estimateGate.status.SENT',
@@ -57,16 +62,36 @@ function EstimateStatusLine({ status }: { status: string | null | undefined }) {
   )
 }
 
-function ReasonField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ReasonField({
+  value,
+  onChange,
+  onSubmit,
+}: {
+  value: string
+  onChange: (value: string) => void
+  /** Enter in the field; only called with a filled reason. */
+  onSubmit: () => void
+}) {
   const { t } = useTranslation('workshop')
+  const focusRef = useFocusOnMount<HTMLInputElement>()
   return (
     <div className="space-y-2">
-      <Label htmlFor="estimate-gate-reason">{t('estimateGate.reasonLabel')}</Label>
+      <Label htmlFor="estimate-gate-reason" className={REQUIRED_LABEL_CLASS}>
+        {t('estimateGate.reasonLabel')}
+      </Label>
       <Input
         id="estimate-gate-reason"
         value={value}
         maxLength={500}
+        ref={focusRef}
+        data-dialog-autofocus
+        aria-required="true"
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+          event.preventDefault()
+          if (value.trim() !== '') onSubmit()
+        }}
         placeholder={t('estimateGate.reasonPlaceholder')}
         className="min-h-11"
       />
@@ -86,8 +111,10 @@ function GateFooter({
   onAskReason: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const reasonLine = withReason && reason.length === 0 ? t('estimateGate.reasonRequired') : null
   return (
-    <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+    <>
+      <DialogFooter className="flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
       <Button type="button" variant="outline" className="min-h-11" onClick={gate.dismiss} disabled={gate.busy}>
         {t('estimateGate.cancel')}
       </Button>
@@ -97,7 +124,13 @@ function GateFooter({
         </Button>
       ) : null}
       {withReason ? (
-        <Button type="button" className="min-h-11" disabled={gate.busy || reason.length === 0} onClick={() => void gate.proceed(reason)}>
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={gate.busy || reason.length === 0}
+          aria-describedby={disabledReasonDescribedBy(REASON_REQUIRED_ID, reasonLine)}
+          onClick={() => void gate.proceed(reason)}
+        >
           {t('estimateGate.confirmProceed')}
         </Button>
       ) : (
@@ -105,7 +138,9 @@ function GateFooter({
           {t('estimateGate.proceedWithoutApproval')}
         </Button>
       )}
-    </DialogFooter>
+      </DialogFooter>
+      <DisabledReason id={REASON_REQUIRED_ID} reason={reasonLine} className="text-right" />
+    </>
   )
 }
 
@@ -121,7 +156,9 @@ function EstimateNotApprovedBody({ gate }: { gate: EstimateApprovalControls }) {
         <DialogTitle>{t('estimateGate.title', { number: prompt?.estimateNumber ?? '' })}</DialogTitle>
       </DialogHeader>
       <EstimateStatusLine status={prompt?.status} />
-      {withReason ? <ReasonField value={reason} onChange={setReason} /> : null}
+      {withReason ? (
+        <ReasonField value={reason} onChange={setReason} onSubmit={() => void gate.proceed(reason.trim())} />
+      ) : null}
       <GateFooter gate={gate} withReason={withReason} reason={reason.trim()} onAskReason={() => setWithReason(true)} />
     </>
   )

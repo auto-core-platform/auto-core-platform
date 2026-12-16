@@ -9,7 +9,10 @@ import {
 } from '@prisma/client';
 import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
 import { isInvoiceSnapshot } from '../invoices/invoice-snapshot.validation.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import {
+  halfUpTax,
+  type InvoiceSnapshotV2,
+} from '../invoices/invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
 import {
   computeInvoiceBalance,
@@ -348,13 +351,6 @@ function storedLineNet(item: McpInvoiceDetailRecord['items'][number]) {
     grossLine.sub(item.line_discount_value),
     new Prisma.Decimal(0),
   );
-}
-
-function halfUpTax(net: Prisma.Decimal, rate: Prisma.Decimal): Prisma.Decimal {
-  return net
-    .mul(rate)
-    .div(100)
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 function orderLink(

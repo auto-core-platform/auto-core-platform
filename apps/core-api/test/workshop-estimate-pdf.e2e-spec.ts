@@ -465,6 +465,8 @@ describe('Workshop estimate PDF (e2e)', () => {
         .expect(422);
       expect(refused.body).toMatchObject({
         code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+        customerId,
+        missingFields: ['address_street', 'address_zip'],
       });
       const row = await prisma.workshopEstimateVersion.findFirst({
         where: { id: versionId },

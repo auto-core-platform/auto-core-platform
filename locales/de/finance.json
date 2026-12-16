@@ -23,7 +23,7 @@
     "send": "Per E-Mail senden"
   },
   "shared": {
-    "draftLabel": "Entwurf {{id}}",
+    "draftLabel": "Entwurf vom {{date}}",
     "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",
@@ -413,6 +413,7 @@
     "detail": {
       "loadError": "Bestellung konnte nicht geladen werden",
       "notFound": "Bestellung nicht gefunden",
+      "backToList": "Zur Bestellliste",
       "purchaseOrder": "Bestellung",
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
@@ -440,6 +441,8 @@
       },
       "totalNet": "Summe netto",
       "openValue": "Offener Wert",
+      "valueIncomplete_one": "unvollständig ({{count}} Position ohne EK)",
+      "valueIncomplete_other": "unvollständig ({{count}} Positionen ohne EK)",
       "vendorCard": "Lieferant",
       "account": "Konto: {{number}}",
       "lineItems": "Positionen",

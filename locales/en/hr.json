@@ -101,6 +101,10 @@
       "saveLeave": "Save leave",
       "unsavedTitle": "Discard changes?",
       "unsavedBody": "Unsaved input will be lost.",
+      "negativeTitle": "Remainder turns negative",
+      "negativeBody": "Remainder after saving:",
+      "negativeCancel": "Cancel",
+      "negativeConfirm": "Save anyway",
       "keepEditing": "Keep editing",
       "discard": "Discard"
     },
@@ -298,6 +302,7 @@
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
       "breakMissing": "No break recorded after 6 h.",
+      "leaveConflict": "Leave + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
     "view": {
@@ -327,6 +332,7 @@
   },
   "punchBar": {
     "clockIn": "Come to work",
+    "clockInOnLeave": "Leave booked: clock-in not possible.",
     "pause": "Pause",
     "doctor": "Doctor",
     "clockOut": "Go home",

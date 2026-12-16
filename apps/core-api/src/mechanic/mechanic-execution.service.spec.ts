@@ -18,8 +18,6 @@ import {
 import type { AtpService } from '../inventory/atp.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
-import type { WorkshopOrderReadyEmailService } from '../workshop/workshop-order-ready-email.service.js';
-import type { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import type { PushNotifierService } from '../push/push-notifier.service.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import { MechanicExecutionService } from './mechanic-execution.service.js';
@@ -71,6 +69,7 @@ describe('MechanicExecutionService', () => {
     });
     (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValue([]);
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
@@ -85,12 +84,6 @@ describe('MechanicExecutionService', () => {
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
       } as unknown as SiteContextService,
-      asFake<WorkshopOrderReadyEmailService>({
-        onOrderCompletedInTx: jest.fn().mockResolvedValue(null),
-      }),
-      asFake<NotificationCloudTasksService>({
-        enqueueWakeUp: jest.fn().mockResolvedValue(undefined),
-      }),
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
       asFake<DomainEventStoreService>({
@@ -355,6 +348,30 @@ describe('MechanicExecutionService', () => {
             workshop_task_id: TASK_ID,
             uploaded_by_employee_id: MECHANIC_ID,
           }),
+        }),
+      );
+    });
+
+    it('keeps media already carried by a finding out of mediaIds (tenant-scoped)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask({ workshop_order_id: ORDER_ID }),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+      (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+        { id: 'media-1' },
+        { id: 'media-2' },
+      ]);
+      (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValue([
+        { payload_json: { finding: { media: [{ id: 'media-1' }] } } },
+      ]);
+
+      const detail = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(detail.mediaIds).toEqual(['media-2']);
+      expect(detail.sentMediaIds).toEqual(['media-1']);
+      expect(mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
         }),
       );
     });

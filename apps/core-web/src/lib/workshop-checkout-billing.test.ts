@@ -3,7 +3,6 @@ import type { InvoiceItem, WorkshopTask, WorkshopTaskLineItem } from '@/api/type
 import {
   buildBillableCheckoutLineRows,
   computeCheckoutInvoiceTaxTotal,
-  computeUnroundedLineTax,
   findInvoiceItemForWorkshopLine,
   resolveCheckoutLineTaxRate,
   WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE,
@@ -46,7 +45,6 @@ describe('workshop-checkout-billing', () => {
     })
 
     it('computes 20% VAT for a single line', () => {
-      expect(computeUnroundedLineTax(90, 20)).toBe(18)
       expect(computeCheckoutInvoiceTaxTotal([{ lineNet: 90, taxRatePercent: 20 }])).toBe(18)
     })
   })

@@ -3,10 +3,11 @@ import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 
 const ORDER_ID = 'order-est-preview'
+const CUSTOMER_ID = 'cust-123'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
 const PREVIEW = /\/api\/workshop\/estimates\/v1\/preview(\?.*)?$/
 /**
@@ -87,6 +88,13 @@ async function mockDraftOrder(page: Page) {
     if (request.method() !== 'GET' && request.url().includes('/api/workshop/')) writes.push(`${request.method()} ${request.url()}`)
   })
   return writes
+}
+
+/** The customer the order's send dialog and the customer page read (generic mock data). */
+async function mockCustomer(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID })) })
+  })
 }
 
 test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
@@ -233,6 +241,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
             code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
             message: 'Customer details are incomplete for the estimate.',
             missingFields: ['address_street', 'address_zip', 'address_city'],
+            customerId: CUSTOMER_ID,
           }),
         })
       })
@@ -256,6 +265,118 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
       expect(await pageOverflow(page)).toBe(0)
       await testInfo.attach(`aut-2461-estimate-send-customer-incomplete-${language}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(writes.filter((write) => write.includes('/send'))).toHaveLength(1)
+    })
+  }
+  // AUT-2532: the link of the refusal opens the customer; a complete address sends without any error.
+  test('AUT-2532 DE 1280px: the refusal link opens the customer', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const corePage = new AutoCorePage(page, 'Order')
+    await mockDraftOrder(page)
+    await mockCustomer(page)
+    await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 422,
+          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          message: 'incomplete',
+          missingFields: ['address_street', 'address_zip', 'address_city'],
+          customerId: CUSTOMER_ID,
+        }),
+      })
+    })
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByTestId('estimate-version-1').getByRole('button', { name: 'An Kunden senden' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
+    await dialog.getByRole('link', { name: 'Adresse ergänzen' }).click()
+    await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_ID}$`))
+    await expect(page.getByRole('heading', { level: 1, name: 'John Doe' })).toBeVisible()
+    await testInfo.attach('aut-2532-estimate-incomplete-link-opens-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2532 DE 1280px: a complete address shows no incomplete-customer error', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const corePage = new AutoCorePage(page, 'Order')
+    // The estimate calls of this flow must all succeed (unrelated order-page reads are not part of it).
+    const failedEstimateCalls: string[] = []
+    page.on('response', (response) => {
+      if (response.status() >= 400 && response.url().includes('/api/workshop/estimates/')) failedEstimateCalls.push(`${response.status()} ${response.url()}`)
+    })
+    await mockDraftOrder(page)
+    await mockCustomer(page)
+    // After the send the list answers with the SENT version, like the real refetch.
+    let sent = false
+    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+      const estimate = draftEstimate()
+      if (sent) estimate.versions[0] = { ...estimate.versions[0], status: 'SENT', sent_at: '2026-10-10T09:00:00.000Z' }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+    })
+    // The hand-over downloads the customer PDF.
+    await page.route(/\/api\/workshop\/estimates\/v1\/pdf(\?.*)?$/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
+    })
+    await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
+      sent = true
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draftEstimate().versions[0], status: 'SENT' }) })
+    })
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+    const version = page.getByTestId('estimate-version-1')
+    await expect(version).toContainText('Noch nicht gesendet')
+    await version.getByRole('button', { name: 'An Kunden senden' }).click()
+    const dialog = page.getByRole('dialog')
+    const sendResponse = page.waitForResponse((response) => response.url().includes('/estimates/v1/send'))
+    await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
+    expect((await sendResponse).status()).toBe(200)
+    await expect(dialog).toBeHidden()
+    await expect(version).not.toContainText('Noch nicht gesendet')
+    await expect(page.getByText('Kundendaten unvollständig')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Adresse ergänzen' })).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
+    expect(failedEstimateCalls).toEqual([])
+    await testInfo.attach('aut-2532-estimate-complete-address-no-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2625 DE ${width}px: a draft shows Entwurf once and the subline only says Noch nicht gesendet`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const corePage = new AutoCorePage(page, 'Order')
+      await mockDraftOrder(page)
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+      const version = page.getByTestId('estimate-version-1')
+      await expect(version).toContainText('Noch nicht gesendet')
+      await expect(version).not.toContainText('Entwurf ·')
+      await expect(page.getByText('Entwurf', { exact: true })).toHaveCount(1)
+      await expect(version.getByText('Entwurf', { exact: true })).toHaveCount(1)
+      await version.scrollIntoViewIfNeeded()
+      await expect(version).toBeInViewport()
+      await testInfo.attach(`aut-2625-estimate-draft-badge-once-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const { status, versionBadge, headerBadge } of [
+    { status: 'SENT', versionBadge: 'Gesendet', headerBadge: 'Kunde ausstehend' },
+    { status: 'APPROVED', versionBadge: 'Freigegeben', headerBadge: 'Freigegeben' },
+  ] as const) {
+    test(`AUT-2625 DE 1280px: a ${status} estimate shows its status once and never Noch nicht gesendet`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const corePage = new AutoCorePage(page, 'Order')
+      await mockDraftOrder(page)
+      await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+        const estimate = draftEstimate()
+        estimate.versions[0] = { ...estimate.versions[0], status, sent_at: '2026-10-10T09:00:00.000Z' }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+      })
+      await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+      const version = page.getByTestId('estimate-version-1')
+      await expect(version.getByText(versionBadge, { exact: true })).toHaveCount(1)
+      await expect(page.getByTestId('estimate-derived-badge')).toContainText(headerBadge)
+      await expect(page.getByText('Noch nicht gesendet')).toHaveCount(0)
+      await expect(page.getByText('Entwurf', { exact: true })).toHaveCount(0)
+      await version.scrollIntoViewIfNeeded()
+      await expect(version).toBeInViewport()
+      await testInfo.attach(`aut-2625-estimate-${status.toLowerCase()}-no-draft-subline-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })

@@ -209,7 +209,22 @@ test.describe('AUT-663: global search palette', () => {
       { name: 'dashboard', path: '/dashboard' },
       { name: 'customers', path: '/customers' },
       { name: 'work order', path: `/workshop/orders/${orderId}` },
+      { name: 'intake', path: '/workshop/intake' },
     ];
+    const INTAKE_FIELD = 'FIN, Kennzeichen, Kunde';
+
+    /** AUT-2652: the intake page focuses its own search field on load. */
+    async function mockIntake(page: Page) {
+      const empty = { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings: [], onlineRequests: [] };
+      const json = (path: string, body: unknown) =>
+        page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }));
+      await json('/api/saved-views', { data: [] });
+      await json('/api/auth/scope-context', {});
+      await json('/api/workshop/settings', { timezone: 'Europe/Vienna' });
+      await json('/api/workshop/planner', empty);
+      await json('/api/workshop/resources', { data: [] });
+      await json('/api/workshop/search', { data: { vehicles: [], customers: [] } });
+    }
 
     async function slowSearchChunk(page: Page) {
       // Hold the lazy chunk back so keystrokes arrive before the palette input exists.
@@ -228,6 +243,7 @@ test.describe('AUT-663: global search palette', () => {
         await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
         );
+        await mockIntake(page);
         await page.setViewportSize({ width, height: 812 });
         await slowSearchChunk(page);
 
@@ -246,11 +262,48 @@ test.describe('AUT-663: global search palette', () => {
             await expect(input).toBeFocused();
             await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
             expect(requests.map((request) => request.q)).toContain('qa');
+            if (name === 'intake') await expect(page.getByPlaceholder(INTAKE_FIELD)).toHaveValue('');
             await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
               body: await page.screenshot(), contentType: 'image/png',
             });
           });
         }
+      });
+    }
+
+    for (const width of [1280, 375]) {
+      test(`AUT-2652: closing the palette on the intake returns focus to the page field at ${width}px`, async ({ page }, testInfo) => {
+        const errors = collectErrors(page);
+        await mockSearch(page);
+        await mockIntake(page);
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/workshop/intake');
+        const field = page.getByPlaceholder(INTAKE_FIELD);
+        await expect(field).toBeFocused();
+        await page.keyboard.press('ControlOrMeta+k');
+        await page.keyboard.type('ab');
+        await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveValue('ab');
+        await page.keyboard.press('Escape');
+        await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
+        await expect(field).toBeFocused();
+        await page.keyboard.type('W-1');
+        await expect(field).toHaveValue('W-1');
+        expect(errors).toEqual([]);
+        await testInfo.attach(`aut-2652-intake-focus-restored-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      });
+
+      test(`AUT-2652: typing into the intake field without Ctrl+K keeps the text there at ${width}px`, async ({ page }, testInfo) => {
+        const errors = collectErrors(page);
+        await mockSearch(page);
+        await mockIntake(page);
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto('/workshop/intake');
+        await expect(page.getByPlaceholder(INTAKE_FIELD)).toBeFocused();
+        await page.keyboard.type('QA24-R18');
+        await expect(page.getByPlaceholder(INTAKE_FIELD)).toHaveValue('QA24-R18');
+        await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
+        expect(errors).toEqual([]);
+        await testInfo.attach(`aut-2652-intake-field-typing-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       });
     }
 

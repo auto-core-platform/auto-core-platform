@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Flashlight, FlashlightOff } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { useCameraScan } from './use-camera-scan'
@@ -56,36 +57,49 @@ function SiteSwitchPrompt({
   )
 }
 
-function ManualCodeForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (text: string) => void }) {
+function ManualCodeForm({ disabled, focusOnMount, onSubmit }: { disabled: boolean; focusOnMount: boolean; onSubmit: (text: string) => void }) {
   const { t } = useTranslation('inventory')
   const [value, setValue] = useState('')
+  const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  // The sheet opens before its lazy content exists, so Radix parks focus on "Close"; take it back.
+  useEffect(() => {
+    if (focusOnMount) inputRef.current?.focus()
+  }, [focusOnMount])
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (value.trim()) onSubmit(value.trim())
   }
   return (
-    <form onSubmit={submit} className="flex gap-2">
+    <form onSubmit={submit} className="space-y-1">
+      <Label htmlFor={inputId}>{t('tyreStorage.scan.codeLabel')}</Label>
+      <div className="flex gap-2">
       <Input
+        id={inputId}
+        ref={inputRef}
         className="min-h-11 flex-1 font-mono uppercase text-base"
         value={value}
         maxLength={64}
         autoComplete="off"
         autoCapitalize="characters"
-        aria-label={t('tyreStorage.scan.codeLabel')}
         placeholder={t('tyreStorage.scan.codePlaceholder')}
         onChange={(event) => setValue(event.target.value)}
       />
       <Button type="submit" className="min-h-11" disabled={disabled || !value.trim()}>
         {t('tyreStorage.scan.open')}
       </Button>
+      </div>
     </form>
   )
 }
 
-function CameraPanel({ onDecoded }: { onDecoded: (text: string) => void }) {
+function CameraPanel({ onDecoded, onFailed }: { onDecoded: (text: string) => void; onFailed: () => void }) {
   const { t } = useTranslation('inventory')
   const { videoRef, status, torchAvailable, torchOn, toggleTorch } = useCameraScan(onDecoded)
   const failed = status === 'denied' || status === 'unavailable'
+  useEffect(() => {
+    if (failed) onFailed()
+  }, [failed, onFailed])
   return (
     <div className="space-y-2">
       <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
@@ -119,6 +133,8 @@ function ScannerBody({ initialCode, onClose }: Props) {
   const flow = useTyreLabelOpen(onClose)
   const { open } = flow
   const hasCamera = initialCode === null
+  const [cameraFailed, setCameraFailed] = useState(false)
+  const markCameraFailed = useCallback(() => setCameraFailed(true), [])
   const pendingCode = useRef(initialCode)
   useEffect(() => {
     const code = pendingCode.current
@@ -141,7 +157,7 @@ function ScannerBody({ initialCode, onClose }: Props) {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4">
-      {hasCamera ? <CameraPanel onDecoded={onDecoded} /> : null}
+      {hasCamera ? <CameraPanel onDecoded={onDecoded} onFailed={markCameraFailed} /> : null}
       {flow.state.kind === 'switchSite' ? (
         <SiteSwitchPrompt
           siteName={flow.state.target.siteName}
@@ -152,7 +168,7 @@ function ScannerBody({ initialCode, onClose }: Props) {
       ) : (
         <>
           <ScanMessage state={flow.state} />
-          <ManualCodeForm disabled={flow.state.kind === 'resolving'} onSubmit={(text) => void open(text)} />
+          <ManualCodeForm focusOnMount={!hasCamera || cameraFailed} disabled={flow.state.kind === 'resolving'} onSubmit={(text) => void open(text)} />
         </>
       )}
       <SheetFooter>

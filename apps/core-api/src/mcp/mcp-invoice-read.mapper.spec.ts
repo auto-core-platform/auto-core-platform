@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   CreditNoteStatus,
   DiscountType,
@@ -550,5 +551,19 @@ describe('toMcpInvoiceDetail source labelling', () => {
     );
 
     expect(detail.workshop_order).toEqual({ id: orderId, order_number: null });
+  });
+});
+
+describe('single halfUpTax (AUT-2632)', () => {
+  it('MCP get_invoice and the draft proposal import halfUpTax instead of defining a copy', () => {
+    const read = (relative: string) =>
+      readFileSync(new URL(relative, import.meta.url), 'utf8');
+    for (const source of [
+      read('./mcp-invoice-read.mapper.ts'),
+      read('../invoices/invoice-workshop-draft-propose.service.ts'),
+    ]) {
+      expect(source).not.toMatch(/function halfUpTax\(/);
+      expect(source).toMatch(/halfUpTax[\s\S]*invoice-snapshot-v2\.js/);
+    }
   });
 });

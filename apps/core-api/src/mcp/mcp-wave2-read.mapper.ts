@@ -1,6 +1,10 @@
 import type { LoanerBookingResponse } from '../loaner-vehicles/loaner.mapper.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from '../loaner-vehicles/loaner.constants.js';
 import type { WorkshopOrderCommunicationDto } from '../workshop/dto/workshop-order-communications.dto.js';
+import {
+  NO_ESTIMATE_DEVIATION,
+  type EstimateListDeviation,
+} from '../workshop/workshop-estimate-list-deviation.js';
 import type { SiteEstimateVersionListRow } from '../workshop/workshop-estimate-version-site-list.read.js';
 import type { WorkshopCheckInResponseDto } from '../workshop/dto/workshop-check-in.dto.js';
 import {
@@ -70,7 +74,10 @@ function formatCustomerRef(customer?: {
   return [customer.firstName, customer.lastName].filter(Boolean).join(' ');
 }
 
-export function toMcpEstimateVersionRow(row: SiteEstimateVersionListRow) {
+export function toMcpEstimateVersionRow(
+  row: SiteEstimateVersionListRow,
+  deviation: EstimateListDeviation = NO_ESTIMATE_DEVIATION,
+) {
   return {
     id: row.id,
     version_id: row.id,
@@ -84,6 +91,9 @@ export function toMcpEstimateVersionRow(row: SiteEstimateVersionListRow) {
     status: row.status,
     total_net: row.total_net ? row.total_net.toFixed(2) : null,
     total_gross: row.total_gross ? row.total_gross.toFixed(2) : null,
+    /** Gross total of a draft, from the same source as the REST list (AUT-2537). */
+    draft_preview_total_gross: deviation.draft_preview_total_gross,
+    draft_line_count: deviation.draft_line_count,
     sent_at: row.sent_at ? row.sent_at.toISOString() : null,
     decided_at: row.decided_at ? row.decided_at.toISOString() : null,
     channel: row.channel,

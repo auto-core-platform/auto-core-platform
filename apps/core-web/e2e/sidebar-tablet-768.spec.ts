@@ -57,6 +57,30 @@ test.describe('AUT-1457: sidebar on a tablet', () => {
     await testInfo.attach('inventory-sidebar-collapsed-de-768', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  test('AUT-2418: WHEN a touch tablet at 1024x768 loads the parts list for the first time THEN the sidebar is an icon rail and the table does not scroll sideways', async ({
+    page,
+  }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openParts(page);
+
+    await expect(iconRail(page)).toHaveAttribute('data-state', 'collapsed');
+    await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0);
+    const scroller = page.locator('table').first().locator('xpath=ancestor::*[contains(@class,"overflow-x-auto") or contains(@class,"overflow-auto")][1]');
+    await expect.poll(() => scroller.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    expect(errors, 'console, page and network errors').toEqual([]);
+    await testInfo.attach('inventory-sidebar-collapsed-de-1024-touch', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-2418: WHEN a touch tablet at 1024x768 has a stored expanded choice THEN the sidebar stays expanded', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.addInitScript(() => window.localStorage.setItem('acp:sidebar-collapsed', 'false'));
+    await openParts(page);
+
+    await expect(iconRail(page)).toHaveAttribute('data-state', 'expanded');
+    await testInfo.attach('inventory-sidebar-stored-expanded-de-1024-touch', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('WHEN a tablet visitor expands the sidebar THEN it stays expanded after a reload', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width: 768, height: 1024 });

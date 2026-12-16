@@ -54,7 +54,7 @@ vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
 }))
 
 const text = deInventory.otherSites
-const item = { id: 'item-1', sku: 'AF-1012-HEL', name: 'Luftfilter' }
+const item = { id: 'item-1', sku: 'AF-1012-HEL', name: 'Luftfilter', unit: 'pcs' }
 const graz = {
   site_id: 'site-grz',
   site_code: 'GRZ',

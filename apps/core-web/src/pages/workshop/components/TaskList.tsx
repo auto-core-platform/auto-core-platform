@@ -566,7 +566,7 @@ function TaskRowActions({
           page={page}
           variant='outline'
           size='sm'
-          className='h-8'
+          className='h-11 md:h-8'
           data-testid='open-fitment-search-button'
           icon={Search}
           iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -580,7 +580,7 @@ function TaskRowActions({
         whenUnavailable='disable'
         variant='ghost'
         size='sm'
-        className='h-8 text-destructive hover:text-destructive'
+        className='h-11 text-destructive hover:text-destructive md:h-8'
         disabled={!canDeleteTask || isDeletingTask}
         icon={Trash2}
         iconClassName='mr-1.5 h-3.5 w-3.5'
@@ -621,7 +621,8 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
 }
 
 function countLineTypes(lineItems: TaskLineItem[]) {
-  const count = (type: TaskLineItem['type']) => lineItems.filter((item) => item.type === type).length
+  const count = (type: TaskLineItem['type']) =>
+    lineItems.filter((item) => item.type === type && item.partExecutionStatus !== 'CANCELLED').length
   return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
 }
 

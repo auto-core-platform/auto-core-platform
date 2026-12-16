@@ -9,6 +9,7 @@ import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
 import type { CheckoutFooterProps } from '../components/CheckoutFooter'
+import { fixedInvoiceTotals } from '../components/checkout-vat'
 import {
   buildCheckoutFooterProps,
   computeTaskLineDiscountOverrides,
@@ -280,6 +281,7 @@ export function buildWorkshopCheckoutChrome(params: {
     issueBlocked: params.issueBlocked,
     overrideKey: params.overrideKey,
     onReopenTask: params.handlers.handleReopenTask,
+    fixedTotals: fixedInvoiceTotals(params.fetchedInvoice),
   })
 
   return { footerProps }
