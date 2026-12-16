@@ -38,9 +38,8 @@ describe('MCP propose/request tools without dry_run (AUT-2646)', () => {
         rule_version: 1,
       });
       fixture.mockCommandIdempotency.beginOrReplay.mockResolvedValue({
-        kind: 'claimed',
-        claim: {},
-        idempotencyMeta: undefined,
+        kind: 'execute',
+        claim: { receiptId: 'receipt-1', originalTraceId: 'trace-1' },
       });
       fixture.mockAgentActionLog.recordInTransaction.mockResolvedValue({
         traceId: 'trace-propose',
