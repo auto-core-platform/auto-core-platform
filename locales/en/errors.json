@@ -240,6 +240,7 @@
     "ESTIMATE_DECISION_TIME_INVALID": "Decision time must be after send and not in the future.",
     "ESTIMATE_DRAFT_OPEN": "The current draft must be sent before a revision can be created.",
     "ESTIMATE_EMAIL_INCOMPLETE": "Email details are incomplete. Check customer and vehicle.",
+    "ESTIMATE_FOLLOW_UP_NOT_SENT": "Only sent estimates can be followed up.",
     "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
     "ESTIMATE_NOT_DECIDABLE": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
     "ESTIMATE_NOT_DRAFT": "This version is no longer a draft and cannot be sent.",

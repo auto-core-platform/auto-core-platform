@@ -1007,6 +1007,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_FOLLOW_UP_NOT_SENT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_NOTE_REQUIRED": {
       "public": true,
       "params": []

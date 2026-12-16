@@ -418,6 +418,32 @@ describe('Workshop estimates list (e2e)', () => {
     expect(history.body.data[1].is_current).toBe(false);
   });
 
+  it('refuses a follow-up on a draft with ESTIMATE_FOLLOW_UP_NOT_SENT and stores nothing; an approved version is refused too (AUT-2529)', async () => {
+    const draftRoute = `/api/workshop/estimates/${versionIds.F}/follow-ups`;
+    const response = await api()
+      .post(draftRoute)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+    expect(response.body).toMatchObject({
+      code: 'ESTIMATE_FOLLOW_UP_NOT_SENT',
+    });
+    expect(
+      await prisma.followUpEntry.count({
+        where: { workshop_estimate_version_id: versionIds.F },
+      }),
+    ).toBe(0);
+    expect(
+      (await api().get(draftRoute).set(adminAuth()).expect(200)).body.data,
+    ).toEqual([]);
+
+    await api()
+      .post(`/api/workshop/estimates/${versionIds.C}/follow-ups`)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(409);
+  });
+
   it('refuses a follow-up in the past, for an unknown version and via the vehicle route (AUT-1929)', async () => {
     const route = `/api/workshop/estimates/${versionIds.A}/follow-ups`;
     await api()
