@@ -14,12 +14,11 @@ import { canManageCreditNotes } from '@/lib/credit-note-quantity'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
+import { runAfterSave } from '@/components/document-save/runAfterSave'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
 /** Message for the first reason that blocks finalizing the draft; null when it may go ahead. */
 function finalizeBlocker(draft: CreditNoteDraft, t: TFunction<'finance'>): string | null {
-  if (draft.saveStatus === 'saving') return t('creditNotes.detail.toast.waitForSave')
-  if (draft.saveStatus === 'error') return t('creditNotes.detail.toast.resolveAutosave')
   if (!draft.reason.trim()) return t('creditNotes.detail.toast.reasonRequired')
   if (draft.dateBeforeInvoice) return t('creditNotes.detail.toast.fixDate')
   if (draft.hasInvalidLines) return t('creditNotes.detail.toast.fixQuantities')
@@ -43,27 +42,31 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
       return
     }
 
-    draft.clearPendingSave()
-    draft.abortInFlightSave()
+    // Save first: an autosave that is waiting or running is flushed, never dropped (AUT-2641).
+    await runAfterSave(
+      draft.flush,
+      async () => {
+        try {
+          const expectedVersion = await draft.saveDraft(
+            { date: draft.date, reason: draft.reason, lines: draft.lines, version: draft.version },
+            new AbortController().signal,
+          )
 
-    try {
-      const expectedVersion = await draft.saveDraft(
-        { date: draft.date, reason: draft.reason, lines: draft.lines, version: draft.version },
-        new AbortController().signal,
-      )
-
-      await finalizeCreditNote.mutateAsync({
-        id: creditNote.id,
-        payload: {
-          expectedVersion,
-          idempotencyKey: generateId(),
-        },
-      })
-      toast.success(t('creditNotes.detail.toast.finalized'))
-      setFinalizeOpen(false)
-    } catch (finalizeError: unknown) {
-      toast.error(getErrorMessage(finalizeError, t('creditNotes.detail.toast.finalizeFailed')))
-    }
+          await finalizeCreditNote.mutateAsync({
+            id: creditNote.id,
+            payload: {
+              expectedVersion,
+              idempotencyKey: generateId(),
+            },
+          })
+          toast.success(t('creditNotes.detail.toast.finalized'))
+          setFinalizeOpen(false)
+        } catch (finalizeError: unknown) {
+          toast.error(getErrorMessage(finalizeError, t('creditNotes.detail.toast.finalizeFailed')))
+        }
+      },
+      t('creditNotes.detail.toast.resolveAutosave'),
+    )
   }
 
   const handleVoid = async () => {
@@ -86,8 +89,6 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
     handleFinalize,
     handleVoid,
     finalizeDisabled:
-      draft.saveStatus === 'saving' ||
-      draft.saveStatus === 'error' ||
       draft.hasInvalidLines ||
       draft.dateBeforeInvoice ||
       !draft.reason.trim() ||

@@ -34,8 +34,15 @@ export function useDebouncedAutoSave<TSnapshot>({
   const abortControllerRef = useRef<AbortController | null>(null)
   /** Bumped by markInvalid; a save that was already running must not report "saved" over it. */
   const invalidEpochRef = useRef(0)
+  /** Snapshot waiting for the debounce timer; flush() saves it right away. */
+  const pendingSnapshotRef = useRef<{ snapshot: TSnapshot } | null>(null)
+  /** The save that is running now, so flush() can wait for it. */
+  const inFlightRef = useRef<Promise<boolean> | null>(null)
+  /** Outcome of the latest finished save or markInvalid, for flush() when nothing is waiting. */
+  const lastOkRef = useRef(initialStatus !== 'error' && initialStatus !== 'invalid')
 
   const clearPendingSave = useCallback(() => {
+    pendingSnapshotRef.current = null
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current)
       autoSaveTimeoutRef.current = null
@@ -47,9 +54,12 @@ export function useDebouncedAutoSave<TSnapshot>({
     abortControllerRef.current = null
   }, [])
 
-  const performAutoSave = useCallback(
-    async (snapshot: TSnapshot) => {
-      if (shouldSave && !shouldSave(snapshot)) return
+  const runSave = useCallback(
+    async (snapshot: TSnapshot): Promise<boolean> => {
+      if (shouldSave && !shouldSave(snapshot)) {
+        lastOkRef.current = false
+        return false
+      }
 
       abortInFlightSave()
       const controller = new AbortController()
@@ -59,22 +69,37 @@ export function useDebouncedAutoSave<TSnapshot>({
       setSaveStatus('saving')
       try {
         await save(snapshot, controller.signal)
-        if (controller.signal.aborted) return
-        if (invalidEpochRef.current !== epochAtStart) return
+        if (controller.signal.aborted) return false
+        if (invalidEpochRef.current !== epochAtStart) return false
+        lastOkRef.current = true
         setSaveStatus('saved')
+        return true
       } catch (error: unknown) {
-        if (isAbortError(error)) return
+        if (isAbortError(error)) return false
+        lastOkRef.current = false
         setSaveStatus('error')
         if (onError) {
           onError(error)
-          return
+          return false
         }
         toast.error(i18n.t('common:documentSave.error'), {
           description: getSaveErrorMessage(error),
         })
+        return false
       }
     },
     [abortInFlightSave, onError, save, shouldSave],
+  )
+
+  const performAutoSave = useCallback(
+    (snapshot: TSnapshot): Promise<boolean> => {
+      const run: Promise<boolean> = runSave(snapshot).finally(() => {
+        if (inFlightRef.current === run) inFlightRef.current = null
+      })
+      inFlightRef.current = run
+      return run
+    },
+    [runSave],
   )
 
   const triggerAutoSave = useCallback(
@@ -87,16 +112,33 @@ export function useDebouncedAutoSave<TSnapshot>({
       clearPendingSave()
 
       if (options?.immediate) {
-        return performAutoSave(snapshot)
+        return performAutoSave(snapshot).then(() => undefined)
       }
 
+      pendingSnapshotRef.current = { snapshot }
       autoSaveTimeoutRef.current = setTimeout(() => {
+        pendingSnapshotRef.current = null
+        autoSaveTimeoutRef.current = null
         void performAutoSave(snapshot)
       }, debounceMs)
       return Promise.resolve()
     },
     [clearPendingSave, debounceMs, enabled, performAutoSave],
   )
+
+  /**
+   * Saves a waiting change now and waits for a running save.
+   * Resolves `false` when the last save failed or the input is not saveable.
+   */
+  const flush = useCallback(async (): Promise<boolean> => {
+    const pending = pendingSnapshotRef.current
+    if (pending) {
+      clearPendingSave()
+      return performAutoSave(pending.snapshot)
+    }
+    if (inFlightRef.current) return inFlightRef.current
+    return lastOkRef.current
+  }, [clearPendingSave, performAutoSave])
 
   useEffect(() => {
     return () => {
@@ -110,12 +152,14 @@ export function useDebouncedAutoSave<TSnapshot>({
   }, [])
 
   const markSaved = useCallback(() => {
+    lastOkRef.current = true
     setSaveStatus('saved')
   }, [])
 
   /** Input is not saveable: drop any pending save and show "not saved" instead of a stale "saved". */
   const markInvalid = useCallback(() => {
     clearPendingSave()
+    lastOkRef.current = false
     invalidEpochRef.current += 1
     setSaveStatus('invalid')
   }, [clearPendingSave])
@@ -123,6 +167,7 @@ export function useDebouncedAutoSave<TSnapshot>({
   return {
     saveStatus,
     triggerAutoSave,
+    flush,
     clearPendingSave,
     abortInFlightSave,
     markIdle,

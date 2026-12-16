@@ -16,7 +16,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
     void ensureNamespaceLoaded('finance')
   }, [])
 
-  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPending, isCreating, isPosting } = form
+  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPostLocked, isCreating, isPosting } = form
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -68,7 +68,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
               <PurchaseBillPostDialog form={form}>
                 <AlertDialogTrigger asChild>
-                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending} aria-busy={isPosting}>
+                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPostLocked} aria-busy={isPosting}>
                     {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     {t('actions.postBill')}
                   </Button>

@@ -2353,6 +2353,8 @@
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",
       "invoiceIssueFailed": "Failed to issue invoice",
+      "issueBlockedByCustomer": "Customer blocked: {{reason}}",
+      "issueUnavailable": "Invoice cannot be issued right now",
       "draftRegenerated": "Draft regenerated",
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",

@@ -35,6 +35,8 @@ export function useCreditNoteDraft({
   const [lines, setLines] = React.useState<DraftLineState[]>([])
   const [version, setVersion] = React.useState(1)
   const lastSavedRef = React.useRef<string | null>(null)
+  /** Newest server version, also while a save is still updating the `version` state. */
+  const versionRef = React.useRef(1)
   const latestCreditNoteRef = React.useRef(creditNote)
   const creditNoteId = creditNote?.id
   const creditNoteStatus = creditNote?.status
@@ -51,6 +53,7 @@ export function useCreditNoteDraft({
     setDate(current.date)
     setReason(current.reason)
     setVersion(current.version)
+    versionRef.current = current.version
     setLines(
       current.items.map((item) => ({
         originalItemId: item.originalInvoiceItemId,
@@ -81,13 +84,13 @@ export function useCreditNoteDraft({
 
   const saveDraft = React.useCallback(
     async (snapshot: DraftSnapshot, signal: AbortSignal): Promise<number> => {
-      const serialized = JSON.stringify(snapshot)
-      if (serialized === lastSavedRef.current) return snapshot.version
+      const serialized = JSON.stringify({ date: snapshot.date, reason: snapshot.reason, lines: snapshot.lines })
+      if (serialized === lastSavedRef.current) return versionRef.current
 
       const updated = await updateDraft.mutateAsync({
         id,
         payload: {
-          expectedVersion: snapshot.version,
+          expectedVersion: versionRef.current,
           date: snapshot.date,
           reason: snapshot.reason,
           lines: snapshot.lines.map((line) =>
@@ -99,6 +102,7 @@ export function useCreditNoteDraft({
         signal,
       })
       lastSavedRef.current = serialized
+      versionRef.current = updated.version
       setVersion(updated.version)
       return updated.version
     },
@@ -112,7 +116,7 @@ export function useCreditNoteDraft({
     [saveDraft],
   )
 
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave } = useDebouncedAutoSave({
     enabled: canEditDraft,
     save: persistDraft,
     shouldSave: (snapshot) =>
@@ -154,6 +158,7 @@ export function useCreditNoteDraft({
     dateBeforeInvoice: isBeforeDateInput(date, minDate),
     saveStatus,
     saveDraft,
+    flush,
     queueAutoSave,
     clearPendingSave,
     abortInFlightSave,

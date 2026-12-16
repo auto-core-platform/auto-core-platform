@@ -1,3 +1,5 @@
+import { toast } from 'sonner'
+import { i18n } from '@/lib/i18n'
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
@@ -111,7 +113,10 @@ export function createWorkshopCheckoutEventHandlers(params: {
 
   // Issuing is irreversible: the button only opens the confirmation, the dialog confirm issues.
   const requestIssueInvoice = async () => {
-    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
+    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) {
+      toast.error(i18n.t('checkout.toast.issueUnavailable', { ns: 'workshop' }))
+      return
+    }
     const saved = await saveDiscountsBeforeIssueDialog({
       activeInvoiceId: params.activeInvoiceId,
       fetchedInvoice: params.fetchedInvoice,

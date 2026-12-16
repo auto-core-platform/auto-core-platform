@@ -249,7 +249,6 @@
         "confirm": "Entwurf ungültig stellen"
       },
       "toast": {
-        "waitForSave": "Bitte warten Sie, bis der Entwurf gespeichert ist, bevor Sie abschließen.",
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
         "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",

@@ -1092,7 +1092,7 @@ test.describe('Credit notes UI', () => {
     await expect(printButton).toBeEnabled();
   });
 
-  test('autosave failure blocks finalize', { tag: ['@golden-invoice'] }, async ({ page }) => {
+  test('autosave failure keeps finalize clickable and reports the reason (AUT-2641)', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     const staleDraft = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -1131,14 +1131,33 @@ test.describe('Credit notes UI', () => {
       },
     );
 
+    let finalizeRequests = 0;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}/finalize`),
+      async (route) => {
+        finalizeRequests += 1;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(staleDraft) });
+      },
+    );
+
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
     await page.getByLabel(DE_FINANCE.columns.reason).fill('Trigger autosave failure');
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.documentSave.error }).first(),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }),
-    ).toBeDisabled();
+    const finalizeButton = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+    await expect(finalizeButton).toBeEnabled();
+    await finalizeButton.click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
+      .click();
+    await expect(page.getByText(DE_FINANCE.creditNotes.detail.toast.resolveAutosave)).toBeVisible();
+    expect(finalizeRequests).toBe(0);
+    await testInfo.attach('credit-note-finalize-save-failed-toast-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
   });
 
   test('non-admin users cannot create credit notes from invoice detail', async ({
