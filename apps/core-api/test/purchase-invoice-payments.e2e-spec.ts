@@ -225,10 +225,12 @@ describe('PurchaseInvoice payments (e2e)', () => {
 
     it('rejects pay {} without an amount on a positive bill', async () => {
       const invoice = await postedInvoice(100);
-      const res = await pay(invoice.id, bearer, {}).expect(400);
-      expect(res.body).toMatchObject({
-        code: 'PURCHASE_PAYMENT_AMOUNT_INVALID',
-      });
+      for (const dto of [{}, { amount: null }]) {
+        const res = await pay(invoice.id, bearer, dto).expect(400);
+        expect(res.body).toMatchObject({
+          code: 'PURCHASE_PAYMENT_AMOUNT_INVALID',
+        });
+      }
       expect(await statusOf(invoice.id)).toBe('POSTED');
     });
 

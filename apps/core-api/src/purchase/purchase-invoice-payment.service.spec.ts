@@ -214,15 +214,22 @@ describe('PurchaseInvoicePaymentService', () => {
       });
     });
 
-    it('rejects pay {} without an amount on a positive bill', async () => {
-      await expect(
-        service.record('t-1', 'u-1', 'inv-1', {}, false, NOW),
-      ).rejects.toMatchObject({
-        response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' },
-      });
-      expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
-      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1);
-    });
+    it.each([
+      ['missing', {}],
+      ['null', { amount: null }],
+    ])(
+      'rejects pay without an amount (%s) on a positive bill',
+      async (_label, dto) => {
+        await expect(
+          service.record('t-1', 'u-1', 'inv-1', dto, false, NOW),
+        ).rejects.toMatchObject({
+          response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' },
+        });
+        expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
+        // Only the lock write happened: the bill was not marked PAID.
+        expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('defaults to today and marks the bill PAID when the full amount is sent', async () => {
       await service.record('t-1', 'u-1', 'inv-1', { amount: 100 }, false, NOW);

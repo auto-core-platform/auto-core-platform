@@ -150,7 +150,7 @@ export function resolvePaymentInput(
   open: Decimal,
   now: Date,
 ): { amount: Decimal; discount: Decimal; paidAt: Date } {
-  if (dto.amount === undefined) {
+  if (dto.amount == null) {
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
       'The payment amount is required.',
