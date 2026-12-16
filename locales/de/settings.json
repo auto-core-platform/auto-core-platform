@@ -193,7 +193,7 @@
     },
     "defaultRevenueGroups": {
       "title": "Standard-Erlösgruppen",
-      "hint": "Positionen ohne Katalog-Erlösgruppe bekommen die Gruppe ihrer Quelle. Ohne Auswahl erscheinen sie im Umsatzbericht unter „Ohne Erlösgruppe“.",
+      "info": "Positionen ohne Katalog-Erlösgruppe bekommen die Gruppe ihrer Quelle. Ohne Auswahl erscheinen sie im Umsatzbericht unter „Ohne Erlösgruppe“.",
       "none": "Keine Gruppe",
       "option": "{{name}} ({{rate}} %)",
       "loadFailed": "Erlösgruppen konnten nicht geladen werden",

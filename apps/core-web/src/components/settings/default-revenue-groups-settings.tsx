@@ -48,7 +48,7 @@ export function DefaultRevenueGroupsSettings() {
     <div className="space-y-4 rounded-lg border bg-card p-6 shadow-sm" data-testid="default-revenue-groups-settings">
       <div className="flex items-center gap-1">
         <SettingsSectionHeading title={t('finance.defaultRevenueGroups.title')} />
-        <InfoHint label={t('finance.defaultRevenueGroups.title')}>{t('finance.defaultRevenueGroups.hint')}</InfoHint>
+        <InfoHint label={t('finance.defaultRevenueGroups.title')}>{t('finance.defaultRevenueGroups.info')}</InfoHint>
       </div>
       {groups.isError ? (
         <p role="status" className="text-sm text-destructive">

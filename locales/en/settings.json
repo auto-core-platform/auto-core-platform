@@ -193,7 +193,7 @@
     },
     "defaultRevenueGroups": {
       "title": "Default revenue groups",
-      "hint": "Lines without a catalog revenue group get the group of their source. Without a choice they show as \"No revenue group\" in the revenue report.",
+      "info": "Lines without a catalog revenue group get the group of their source. Without a choice they show as \"No revenue group\" in the revenue report.",
       "none": "No group",
       "option": "{{name}} ({{rate}}%)",
       "loadFailed": "Could not load revenue groups",

@@ -1281,6 +1281,7 @@ model RevenueGroup {
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id, name]) // tenant-scoped
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("revenue_groups")
 }
@@ -4607,7 +4608,7 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
   revenue_group_id    Int?
-  revenue_group       RevenueGroup? @relation(fields: [revenue_group_id], references: [id], onDelete: SetNull)
+  revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
