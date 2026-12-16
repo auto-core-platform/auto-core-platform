@@ -236,6 +236,7 @@ type HistoryRow = WorkshopBookingRequest & {
   } | null;
   appointment_type: { name: string };
   order: { id: string; order_number: string } | null;
+  attached_order: { id: string; order_number: string } | null;
 };
 
 /** A hold that ran out before the cron wrote it still reads as expired. */
@@ -270,8 +271,9 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
       row.hold_expires_at ??
       row.updatedAt
     ).toISOString(),
-    orderId: row.order?.id ?? null,
-    orderNumber: row.order?.order_number ?? null,
+    orderId: (row.order ?? row.attached_order)?.id ?? null,
+    orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
+    attached: row.order === null && row.attached_order !== null,
     decidedByName: decidedByName(row.decided_by),
   };
 }
@@ -508,6 +510,7 @@ export class OnlineBookingDecisionService {
       include: {
         appointment_type: { select: { name: true } },
         order: { select: { id: true, order_number: true } },
+        attached_order: { select: { id: true, order_number: true } },
         decided_by: {
           select: { firstName: true, lastName: true, email: true },
         },
@@ -737,6 +740,10 @@ export class OnlineBookingDecisionService {
     await tx.workshopOrder.updateMany({
       where: { id: order.id, tenant_id: tenantId, site_id: siteId },
       data: { notes: order.notes ? `${order.notes}\n${line}` : line },
+    });
+    await tx.workshopBookingRequest.updateMany({
+      where: { id: request.id, tenant_id: tenantId, site_id: siteId },
+      data: { attached_order_id: order.id },
     });
     const mail = await this.notifications.enqueueAcceptedInTx(tx, {
       tenantId,

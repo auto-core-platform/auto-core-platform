@@ -5222,6 +5222,8 @@ model WorkshopOrder {
   /// AUT-1153 ADR-0041 §7: the accepted online booking request this order came from.
   online_booking_request_id String?
   online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-2713: booking requests added to this order.
+  attached_booking_requests WorkshopBookingRequest[] @relation("WorkshopBookingRequestAttachedOrder")
 
   /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
   odometer                        Int?
@@ -7761,8 +7763,12 @@ model WorkshopBookingRequest {
   idempotencyKeys     WorkshopBookingRequestIdempotency[]
   /// AUT-1153: the order created on accept. The FK lives on the order (ADR-0041 §7).
   order               WorkshopOrder?
+  /// AUT-2713: the live order this request was added to (no second order). Separate from `order`, whose FK stays unique.
+  attached_order_id   String?
+  attached_order      WorkshopOrder?                      @relation("WorkshopBookingRequestAttachedOrder", fields: [attached_order_id], references: [id], onDelete: SetNull)
 
   @@unique([tenant_id, id])
+  @@index([attached_order_id])
   @@index([tenant_id, site_id, status, hold_expires_at])
   @@index([tenant_id, site_id, status, email_normalized])
   @@index([tenant_id, site_id, status, plate_normalized])
