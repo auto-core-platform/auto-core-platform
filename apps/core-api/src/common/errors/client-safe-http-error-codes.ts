@@ -420,6 +420,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
   'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
+  'STOCK_QUANTITY_LIMIT_EXCEEDED',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
@@ -1361,6 +1362,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'open',
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
+  STOCK_QUANTITY_LIMIT_EXCEEDED: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
   VALUE_OUT_OF_RANGE: ['min', 'max'],
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],

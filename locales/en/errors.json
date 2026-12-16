@@ -868,6 +868,7 @@
     "STOCK_MOVE_CROSS_SITE": "Both bins must belong to the same site.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Move quantity exceeds the free stock of the source bin.",
     "STOCK_MOVE_INVALID": "Move quantity must be greater than zero.",
+    "STOCK_QUANTITY_LIMIT_EXCEEDED": "Stock at the bin would exceed the maximum.",
     "STOCK_QUANTITY_NOT_WHOLE": "This item is counted in pieces; enter a whole number.",
     "STOCK_QUANTITY_TOO_LARGE": "Quantity too large (max. {{max}} per booking).",
     "STOCK_TRANSFER_APPROVED_QTY_INVALID": "{{sku}}: approve between 0 and {{requested}} pcs.",
