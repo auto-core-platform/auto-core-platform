@@ -72,6 +72,7 @@ export async function recordZeroEntries(
       quantity: new Prisma.Decimal(0),
       counted_by_user_id: entry.userId,
       installation_id: null,
+      assumed_zero: true,
       ledger_seq_at_count: ledgerHead._max.seq ?? 0n,
     })),
   });

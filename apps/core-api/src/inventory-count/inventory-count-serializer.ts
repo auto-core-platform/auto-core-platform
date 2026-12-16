@@ -108,6 +108,7 @@ function serializeEntry(
     countedByUserId: entry.counted_by_user_id,
     countedByUserName: actorLabel(entry.counted_by, tenantId),
     installationId: entry.installation_id,
+    assumedZero: entry.assumed_zero,
     ledgerSeqAtCount: entry.ledger_seq_at_count.toString(),
   };
 }

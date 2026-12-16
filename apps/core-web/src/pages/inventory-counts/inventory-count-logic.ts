@@ -210,3 +210,8 @@ export const MAX_LISTED_UNCOVERED_ITEMS = 10
 export function capListedItems(ids: readonly string[], max: number = MAX_LISTED_UNCOVERED_ITEMS): { shown: string[]; more: number } {
   return { shown: ids.slice(0, max), more: Math.max(0, ids.length - max) }
 }
+
+/** AUT-2368: true when the latest entry of the line was assumed as 0 when completing the count (nobody counted it). */
+export function isAssumedZero(line: Pick<InventoryCountLine, 'entries'>): boolean {
+  return line.entries.at(-1)?.assumedZero === true
+}

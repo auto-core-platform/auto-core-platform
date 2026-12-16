@@ -19593,6 +19593,7 @@ export interface components {
             countedByUserId?: string | null;
             countedByUserName?: string | null;
             installationId?: string | null;
+            assumedZero: boolean;
             ledgerSeqAtCount: string;
         };
         InventoryCountLineResponseDto: {
