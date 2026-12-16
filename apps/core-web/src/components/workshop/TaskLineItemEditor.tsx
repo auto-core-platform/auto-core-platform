@@ -493,7 +493,7 @@ export function TaskLineItemEditor({
             <Button
               type='button'
               size='sm'
-              className='h-8 px-3 text-xs aria-disabled:pointer-events-none aria-disabled:bg-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2'
+              className='h-8 px-3 text-xs aria-disabled:pointer-events-none aria-disabled:bg-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 scroll-mb-[calc(var(--sticky-bottom-chrome-h)+var(--phone-nav-h,0px)+3rem)]'
               onClick={confirmStagedItem}
               aria-disabled={!stagedLineItem || isStagedLaborMetadataLoading}
               aria-describedby={disabledReasonDescribedBy(ADD_REASON_ID, addDisabledReason)}

@@ -19,6 +19,7 @@ export const WORKSHOP_PART_NOT_ISSUED = 'WORKSHOP_PART_NOT_ISSUED';
  * linked via `reversal_of_transaction_id` (unique per tenant, so a row is never reversed twice), and the quantity
  * goes from consumed back to staged. Returns the quantity given back; a second call finds nothing left to reverse
  * and answers 409 instead of booking again.
+ * Note: it reverses the latest consumption rows of the line whatever their source (also a mechanic's "received").
  */
 export async function undoIssuedLineQuantity(
   tx: Prisma.TransactionClient,

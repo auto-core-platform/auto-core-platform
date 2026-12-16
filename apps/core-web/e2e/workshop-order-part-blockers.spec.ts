@@ -268,7 +268,17 @@ for (const viewport of [
       await expect(add).toBeFocused()
       await expect(add).toHaveAttribute('aria-disabled', 'true')
       await expect(page.getByRole('button', { name: /^Entnehmen:/ })).not.toBeFocused()
-      await add.scrollIntoViewIfNeeded()
+      // Focus must not end up behind the sticky total bar (WCAG 2.4.11).
+      await expect(add).toBeFocused()
+      await expect
+        .poll(() =>
+          add.evaluate((el) => {
+            const bar = document.querySelector('[data-sticky-bottom-chrome]')
+            return !bar || el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
+          }),
+        )
+        .toBe(true)
+      await add.evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await expect(add).toBeFocused()
       await testInfo.attach(`aut-2708-tab-lands-on-add-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
