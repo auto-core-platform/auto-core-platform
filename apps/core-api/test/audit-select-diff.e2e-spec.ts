@@ -18,7 +18,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
   let tenantId: string;
   let authHeader: string;
   let customerId: string;
-  let vehicleId: string;
+  let vehicleSeq = 0;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -43,19 +43,6 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
         },
       })
     ).id;
-    vehicleId = (
-      await prisma.vehicle.create({
-        data: {
-          tenant_id: tenantId,
-          customer_id: customerId,
-          make: 'Skoda',
-          model: 'Fabia',
-          year: 2018,
-          vin: 'TESTVIN123456789',
-          plate: 'W-1234AB',
-        },
-      })
-    ).id;
   });
 
   afterAll(async () => {
@@ -63,8 +50,25 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  const createOrder = () =>
-    request(app.getHttpServer())
+  const createVehicle = async (): Promise<string> => {
+    vehicleSeq += 1;
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2018,
+        vin: `TESTVIN12345678${vehicleSeq}`,
+        plate: `W-123${vehicleSeq}AB`,
+      },
+    });
+    return vehicle.id;
+  };
+
+  const createOrder = async () => {
+    const vehicleId = await createVehicle();
+    return request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', authHeader)
       .send({
@@ -75,6 +79,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
         notes: 'Audit diff',
       })
       .expect(201);
+  };
 
   const financeUpdates = () =>
     prisma.auditLog.findMany({
@@ -102,7 +107,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
   it('scenario 5: the hash chain stays valid for rows written after the fix', async () => {
     await createOrder();
     await request(app.getHttpServer())
-      .post('/audit-logs/integrity/check')
+      .post('/api/audit-logs/integrity/check')
       .set('Authorization', authHeader)
       .expect(200)
       .expect((res) => {
@@ -129,7 +134,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
     });
     const list = (query: string) =>
       request(app.getHttpServer())
-        .get(`/audit-logs?entityId=legacy-noise${query}`)
+        .get(`/api/audit-logs?entityId=legacy-noise${query}`)
         .set('Authorization', authHeader)
         .expect(200);
 
