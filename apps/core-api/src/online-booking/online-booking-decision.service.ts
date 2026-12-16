@@ -523,7 +523,11 @@ export class OnlineBookingDecisionService {
     );
     const attachedOrders = attachedIds.length
       ? await this.prisma.workshopOrder.findMany({
-          where: { id: { in: attachedIds }, tenant_id: tenantId },
+          where: {
+            id: { in: attachedIds },
+            tenant_id: tenantId,
+            site_id: siteId,
+          },
           select: { id: true, order_number: true },
         })
       : [];
