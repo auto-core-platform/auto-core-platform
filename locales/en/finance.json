@@ -441,6 +441,8 @@
       },
       "totalNet": "Total (net)",
       "openValue": "Open value",
+      "valueIncomplete_one": "incomplete ({{count}} line without cost)",
+      "valueIncomplete_other": "incomplete ({{count}} lines without cost)",
       "vendorCard": "Vendor",
       "account": "Account: {{number}}",
       "lineItems": "Line items",

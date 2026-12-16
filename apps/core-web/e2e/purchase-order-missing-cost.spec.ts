@@ -87,6 +87,15 @@ for (const viewport of [
     const costButton = page.getByRole("button", { name: new RegExp(`^${detail.editCost}: ${detail.unitCostMissing}`) });
     await expect(costButton).toBeVisible();
     await costButton.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("po-line-total").first()).toHaveText("—");
+    await expect(page.getByTestId("po-line-total").first()).not.toContainText("0,00");
+    if (viewport.width >= 1024) {
+      await expect(page.getByTestId("po-total-net")).toHaveText("unvollständig (1 Position ohne EK)");
+      await expect(page.getByTestId("po-open-value")).toHaveText("unvollständig (1 Position ohne EK)");
+      await expect(page.getByTestId("po-total-net")).not.toContainText("0,00");
+      await page.getByTestId("po-total-net").scrollIntoViewIfNeeded();
+      await testInfo.attach("po-totals-incomplete-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    }
     await testInfo.attach(`po-line-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
 
     await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
@@ -105,6 +114,8 @@ for (const viewport of [
     await page.getByRole("textbox", { name: detail.editCost }).fill("17,50");
     await page.getByRole("textbox", { name: detail.editCost }).press("Enter");
     await expect(page.getByRole("button", { name: new RegExp(`^${detail.editCost}:.*17,50`) })).toBeVisible();
+    await expect(page.getByTestId("po-line-total").first()).toContainText("17,50");
+    if (viewport.width >= 1024) await expect(page.getByTestId("po-total-net")).toContainText("17,50");
     expect(calls.patches).toEqual([{ unitCost: 17.5 }]);
 
     await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
