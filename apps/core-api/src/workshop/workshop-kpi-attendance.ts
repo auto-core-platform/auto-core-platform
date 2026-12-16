@@ -1,4 +1,7 @@
 import type { AttendanceEventType } from '@prisma/client';
+import { EmployeeRole } from '@prisma/client';
+import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import { summarizeAttendanceDay } from '../hr/hr-attendance-summary.js';
 import {
   localDateForInstant,
@@ -91,4 +94,47 @@ export function attendanceForDay(
     !leaveMinutes &&
     date < index.today;
   return { attendedMinutes, missing };
+}
+
+/** Range events plus, per mechanic, the last event before and the first after it (shifts over midnight). */
+export async function loadKpiAttendanceEvents(
+  prisma: PrismaService,
+  tenantId: string,
+  rangeStart: Date,
+  rangeEnd: Date,
+): Promise<KpiAttendanceEvent[]> {
+  const base = {
+    tenant_id: tenantId,
+    employee: { is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC } },
+    ...EFFECTIVE_ATTENDANCE_WHERE,
+  };
+  const select = { employee_id: true, type: true, occurred_at: true };
+  const [before, inside, after] = await Promise.all([
+    prisma.attendanceEvent.findMany({
+      where: { ...base, occurred_at: { lt: rangeStart } },
+      distinct: ['employee_id'],
+      orderBy: [
+        { employee_id: 'asc' },
+        { occurred_at: 'desc' },
+        { createdAt: 'desc' },
+      ],
+      select,
+    }),
+    prisma.attendanceEvent.findMany({
+      where: { ...base, occurred_at: { gte: rangeStart, lt: rangeEnd } },
+      select,
+      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+    }),
+    prisma.attendanceEvent.findMany({
+      where: { ...base, occurred_at: { gte: rangeEnd } },
+      distinct: ['employee_id'],
+      orderBy: [
+        { employee_id: 'asc' },
+        { occurred_at: 'asc' },
+        { createdAt: 'asc' },
+      ],
+      select,
+    }),
+  ]);
+  return [...before, ...inside, ...after];
 }

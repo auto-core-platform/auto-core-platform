@@ -14,7 +14,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
-import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import {
   dateOnly,
   effectiveEndDate,
@@ -28,6 +27,7 @@ import {
 import {
   attendanceForDay,
   buildAttendanceIndex,
+  loadKpiAttendanceEvents,
   type KpiAttendanceEvent,
   type KpiAttendanceIndex,
 } from './workshop-kpi-attendance.js';
@@ -1256,7 +1256,7 @@ export class WorkshopKpiReportsService {
         },
       }),
       canReadAttendance
-        ? this.loadAttendanceEvents(tenantId, rangeStart, rangeEnd)
+        ? loadKpiAttendanceEvents(this.prisma, tenantId, rangeStart, rangeEnd)
         : Promise.resolve([] as KpiAttendanceEvent[]),
     ]);
     return {
@@ -1270,48 +1270,6 @@ export class WorkshopKpiReportsService {
       creditNotes,
       attendanceEvents,
     };
-  }
-
-  /** Range events plus, per mechanic, the last event before and the first after it (shifts over midnight). */
-  private async loadAttendanceEvents(
-    tenantId: string,
-    rangeStart: Date,
-    rangeEnd: Date,
-  ): Promise<KpiAttendanceEvent[]> {
-    const base = {
-      tenant_id: tenantId,
-      employee: { is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC } },
-      ...EFFECTIVE_ATTENDANCE_WHERE,
-    };
-    const select = { employee_id: true, type: true, occurred_at: true };
-    const [before, inside, after] = await Promise.all([
-      this.prisma.attendanceEvent.findMany({
-        where: { ...base, occurred_at: { lt: rangeStart } },
-        distinct: ['employee_id'],
-        orderBy: [
-          { employee_id: 'asc' },
-          { occurred_at: 'desc' },
-          { createdAt: 'desc' },
-        ],
-        select,
-      }),
-      this.prisma.attendanceEvent.findMany({
-        where: { ...base, occurred_at: { gte: rangeStart, lt: rangeEnd } },
-        select,
-        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-      }),
-      this.prisma.attendanceEvent.findMany({
-        where: { ...base, occurred_at: { gte: rangeEnd } },
-        distinct: ['employee_id'],
-        orderBy: [
-          { employee_id: 'asc' },
-          { occurred_at: 'asc' },
-          { createdAt: 'asc' },
-        ],
-        select,
-      }),
-    ]);
-    return [...before, ...inside, ...after];
   }
 
   private async getPartsTurnover(

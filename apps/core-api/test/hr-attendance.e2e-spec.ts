@@ -428,7 +428,18 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     });
   });
   describe('Shifts over midnight and shift length (AUT-2589)', () => {
-    // Historic fixture days (Vienna winter time, UTC+1); they are only checked against "not in the future".
+    // Past fixture days derived from today; shifts are cut at Vienna midnight, so the split is derived from its UTC offset.
+    const D1 = utcDateOnly(-40);
+    const D2 = utcDateOnly(-39);
+    const viennaOffsetMinutes = (day: string) => {
+      const part = new Intl.DateTimeFormat('en', {
+        timeZone: 'Europe/Vienna',
+        timeZoneName: 'longOffset',
+      })
+        .formatToParts(new Date(`${day}T12:00:00Z`))
+        .find((p) => p.type === 'timeZoneName')?.value;
+      return part === 'GMT+02:00' ? 120 : 60;
+    };
     const post = (body: object) =>
       request(app.getHttpServer())
         .post('/api/hr/attendance')
@@ -458,27 +469,29 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     const clockOut = (employeeId: string, occurredAt: string) =>
       post({ employeeId, type: 'CLOCK_OUT', occurredAt, note: 'Nachtrag' });
 
-    it('splits 23:30-02:00 into 30 min on the start day and 120 min on the next', async () => {
+    it('splits a shift over Vienna midnight into the part before and after it', async () => {
       const employeeId = await newEmployee('Night Split');
-      await clockIn(employeeId, '2026-11-10T22:30:00.000Z');
-      await clockOut(employeeId, '2026-11-11T01:00:00.000Z').expect(201);
+      // Kommen 150 min before the second Vienna midnight ends the first day; Gehen 02:00 Vienna.
+      const offset = viennaOffsetMinutes(D2);
+      const midnight = Date.parse(`${D2}T00:00:00Z`) - offset * 60_000;
+      await clockIn(employeeId, new Date(midnight - 30 * 60_000).toISOString());
+      await clockOut(
+        employeeId,
+        new Date(midnight + 120 * 60_000).toISOString(),
+      ).expect(201);
 
-      expect((await summary(employeeId, '2026-11-10')).body.workMinutes).toBe(
-        30,
-      );
-      expect((await summary(employeeId, '2026-11-11')).body.workMinutes).toBe(
-        120,
-      );
+      expect((await summary(employeeId, D1)).body.workMinutes).toBe(30);
+      expect((await summary(employeeId, D2)).body.workMinutes).toBe(120);
     });
 
     it.each([
-      ['27 h', '2026-11-11T09:00:00.000Z'],
-      ['24 h + 1 min', '2026-11-11T06:01:00.000Z'],
+      ['27 h', `${D2}T09:00:00.000Z`],
+      ['24 h + 1 min', `${D2}T06:01:00.000Z`],
     ])(
       'rejects a %s shift with ATTENDANCE_SHIFT_TOO_LONG and saves nothing',
       async (_label, out) => {
         const employeeId = await newEmployee(`Too Long ${_label}`);
-        await clockIn(employeeId, '2026-11-10T06:00:00.000Z');
+        await clockIn(employeeId, `${D1}T06:00:00.000Z`);
 
         const res = await clockOut(employeeId, out).expect(400);
 
@@ -494,21 +507,21 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     );
 
     it.each([
-      ['12 h + 1 min', '2026-11-10T18:01:00.000Z', true],
-      ['24 h', '2026-11-11T06:00:00.000Z', true],
-      ['10 h', '2026-11-10T16:00:00.000Z', false],
+      ['12 h + 1 min', `${D1}T18:01:00.000Z`, true],
+      ['24 h', `${D2}T06:00:00.000Z`, true],
+      ['10 h', `${D1}T16:00:00.000Z`, false],
     ])(
       'saves a %s shift with 201 and needsReview %s',
       async (_label, out, flagged) => {
         const employeeId = await newEmployee(`Review ${_label}`);
-        await clockIn(employeeId, '2026-11-10T06:00:00.000Z');
+        await clockIn(employeeId, `${D1}T06:00:00.000Z`);
 
         const res = await clockOut(employeeId, out).expect(201);
 
         expect(res.body.event.needsReview).toBe(flagged);
         const list = await request(app.getHttpServer())
           .get(
-            `/api/hr/attendance?from=2026-11-10&to=2026-11-11&employeeId=${employeeId}`,
+            `/api/hr/attendance?from=${D1}&to=${D2}&employeeId=${employeeId}`,
           )
           .set('Authorization', `Bearer ${ownerAuthToken}`)
           .expect(200);
