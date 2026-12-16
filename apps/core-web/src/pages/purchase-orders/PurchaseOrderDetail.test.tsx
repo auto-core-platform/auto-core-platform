@@ -1009,12 +1009,35 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByText(detail.noPartsForBrands)).toBeInTheDocument()
     })
 
-    it('shows the no-brands message when the vendor has no brands', async () => {
+    it('shows the no-brands hint with link above the parts when the vendor has no brands (AUT-2583)', async () => {
+      setInventory([], [otherBrandPart])
+      setPo({ ...draftPurchaseOrder, vendor: { ...draftPurchaseOrder.vendor, supportedBrands: [] } })
+      renderPage()
+      await typeSearch('oth')
+      const hint = screen.getByTestId('po-no-vendor-brands-hint')
+      expect(hint).toHaveTextContent('Für Bosch Automotive sind noch keine Marken hinterlegt.')
+      expect(within(hint).getByRole('link', { name: 'Marken am Lieferanten zuordnen' })).toHaveAttribute(
+        'href',
+        `/vendors/${draftPurchaseOrder.vendor_id}?tab=brands`,
+      )
+      expect(screen.getAllByTestId('po-no-vendor-brands-hint')).toHaveLength(1)
+      expect(screen.getByTestId('po-other-brand-suggestion')).toBeInTheDocument()
+    })
+
+    it('shows the hint with link in the empty state when the vendor has no brands (AUT-2583)', async () => {
       setInventory([], [])
       setPo({ ...draftPurchaseOrder, vendor: { ...draftPurchaseOrder.vendor, supportedBrands: [] } })
       renderPage()
       await typeSearch('brk')
-      expect(screen.getByText(detail.noVendorBrands)).toBeInTheDocument()
+      expect(screen.getByTestId('po-no-vendor-brands-hint')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Marken am Lieferanten zuordnen' })).toBeInTheDocument()
+    })
+
+    it('shows no no-brands hint when the vendor has brands (AUT-2583)', async () => {
+      setInventory([], [otherBrandPart])
+      renderPage()
+      await typeSearch('oth')
+      expect(screen.queryByTestId('po-no-vendor-brands-hint')).not.toBeInTheDocument()
     })
 
     it('stages a clicked suggestion, resets the quantity and hides the suggestions', async () => {
