@@ -3,10 +3,11 @@ import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 
 const ORDER_ID = 'order-est-preview'
+const CUSTOMER_ID = 'cust-123'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
 const PREVIEW = /\/api\/workshop\/estimates\/v1\/preview(\?.*)?$/
 /**
@@ -87,6 +88,13 @@ async function mockDraftOrder(page: Page) {
     if (request.method() !== 'GET' && request.url().includes('/api/workshop/')) writes.push(`${request.method()} ${request.url()}`)
   })
   return writes
+}
+
+/** The customer the order's send dialog and the customer page read (generic mock data). */
+async function mockCustomer(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID })) })
+  })
 }
 
 test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
@@ -233,6 +241,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
             code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
             message: 'Customer details are incomplete for the estimate.',
             missingFields: ['address_street', 'address_zip', 'address_city'],
+            customerId: CUSTOMER_ID,
           }),
         })
       })
@@ -263,14 +272,18 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const corePage = new AutoCorePage(page, 'Order')
     await mockDraftOrder(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-123'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
-    })
+    await mockCustomer(page)
     await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
       await route.fulfill({
         status: 422,
         contentType: 'application/json',
-        body: JSON.stringify({ statusCode: 422, code: 'ESTIMATE_CUSTOMER_INCOMPLETE', message: 'incomplete', missingFields: ['address_street', 'address_zip', 'address_city'] }),
+        body: JSON.stringify({
+          statusCode: 422,
+          code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+          message: 'incomplete',
+          missingFields: ['address_street', 'address_zip', 'address_city'],
+          customerId: CUSTOMER_ID,
+        }),
       })
     })
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
@@ -278,7 +291,8 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
     await dialog.getByRole('link', { name: 'Adresse ergänzen' }).click()
-    await expect(page).toHaveURL(/\/customers\/cust/)
+    await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_ID}$`))
+    await expect(page.getByRole('heading', { level: 1, name: 'John Doe' })).toBeVisible()
     await testInfo.attach('aut-2532-estimate-incomplete-link-opens-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -286,13 +300,28 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     const corePage = new AutoCorePage(page, 'Order')
     await mockDraftOrder(page)
+    await mockCustomer(page)
+    // After the send the list answers with the SENT version, like the real refetch.
+    let sent = false
+    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+      const estimate = draftEstimate()
+      if (sent) estimate.versions[0] = { ...estimate.versions[0], status: 'SENT', sent_at: '2026-10-10T09:00:00.000Z' }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+    })
     await page.route(/\/api\/workshop\/estimates\/v1\/send(\?.*)?$/, async (route) => {
+      sent = true
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draftEstimate().versions[0], status: 'SENT' }) })
     })
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-    await page.getByTestId('estimate-version-1').getByRole('button', { name: 'An Kunden senden' }).click()
+    const version = page.getByTestId('estimate-version-1')
+    await expect(version).toContainText('noch nicht gesendet')
+    await version.getByRole('button', { name: 'An Kunden senden' }).click()
     const dialog = page.getByRole('dialog')
+    const sendResponse = page.waitForResponse((response) => response.url().includes('/estimates/v1/send'))
     await dialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
+    expect((await sendResponse).status()).toBe(200)
+    await expect(dialog).toBeHidden()
+    await expect(version).not.toContainText('noch nicht gesendet')
     await expect(page.getByText('Kundendaten unvollständig')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Adresse ergänzen' })).toHaveCount(0)
     await testInfo.attach('aut-2532-estimate-complete-address-no-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
