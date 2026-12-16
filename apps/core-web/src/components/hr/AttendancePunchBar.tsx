@@ -79,6 +79,18 @@ function isActionEnabled(
   return !pending && action.enabledStates.includes(state)
 }
 
+/** Enabled/primary/described-by of one punch button; booked leave disables CLOCK_IN (AUT-2685). */
+function resolveActionState(
+  action: AttendancePunchAction,
+  state: AttendanceState,
+  busy: boolean,
+  leaveBlocksClockIn: boolean,
+): { enabled: boolean; isPrimary: boolean; describedBy: boolean } {
+  const blockedByLeave = action.type === 'CLOCK_IN' && leaveBlocksClockIn
+  const enabled = isActionEnabled(action, state, busy) && !blockedByLeave
+  return { enabled, isPrimary: action.type === 'CLOCK_IN' && enabled, describedBy: blockedByLeave }
+}
+
 export function AttendancePunchBar({
   state,
   pending = false,
@@ -113,9 +125,7 @@ export function AttendancePunchBar({
         {attendanceActions.map((action) => {
           const { type, Icon } = action
           const label = t(resolvePunchLabelKey(action, state))
-          const blockedByLeave = type === 'CLOCK_IN' && leaveBlocksClockIn
-          const enabled = isActionEnabled(action, state, pending || disabled) && !blockedByLeave
-          const isPrimary = type === 'CLOCK_IN' && enabled
+          const { enabled, isPrimary, describedBy } = resolveActionState(action, state, pending || disabled, leaveBlocksClockIn)
 
           return (
             <Button
@@ -125,7 +135,7 @@ export function AttendancePunchBar({
               size={isCompact && !touchFriendly ? 'sm' : 'default'}
               className={touchFriendly ? 'min-h-11' : undefined}
               disabled={!enabled}
-              aria-describedby={blockedByLeave ? disabledReasonDescribedBy(LEAVE_REASON_ID, leaveReason) : undefined}
+              aria-describedby={describedBy ? disabledReasonDescribedBy(LEAVE_REASON_ID, leaveReason) : undefined}
               onClick={() => onPunch(type)}
             >
               <Icon aria-hidden="true" />

@@ -642,6 +642,51 @@ export class HrAttendanceService {
     return flagged;
   }
 
+  /** AUT-2685: a clock-in on a booked vacation day needs a reason; returns the blocking leave id (for the audit) or null. */
+  private async requireReasonOnLeaveDay(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    dto: CreateHrAttendanceDto,
+    occurredAt: Date,
+    timezone: string,
+  ): Promise<string | null> {
+    if (dto.type !== AttendanceEventType.CLOCK_IN) return null;
+    const leave = await findBlockingLeave(
+      tx,
+      tenantId,
+      dto.employeeId,
+      occurredAt,
+      timezone,
+    );
+    if (!leave) return null;
+    if (!(dto.note ?? '').trim()) throw attendanceOnLeaveReasonRequired();
+    return leave.id;
+  }
+
+  /** Ids only: no name and no free text (the reason stays on the event note). */
+  private async auditLeaveDayEntry(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    employeeId: string,
+    leaveRequestId: string,
+    type: AttendanceEventType,
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'AttendanceEvent',
+        entityId: eventId,
+        action: AuditLogAction.CREATE,
+        source: 'ATTENDANCE_ON_LEAVE_DAY',
+        after: {
+          employee_id: employeeId,
+          leave_request_id: leaveRequestId,
+          type,
+        },
+      },
+      tx,
+    );
+  }
+
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
@@ -673,6 +718,7 @@ export class HrAttendanceService {
       }
       assertNotInFuture(occurredAt);
     }
+    const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
     const timezone = await this.getTenantTimezone(tenantId);
     let leaveRequestId: string | null = null;
     let shiftEvents: SequenceEvent[] = [];
@@ -682,24 +728,13 @@ export class HrAttendanceService {
         async (tx) => {
           pausedTasks = [];
           leaveRequestId = null;
-          if (dto.type === AttendanceEventType.CLOCK_IN) {
-            const leave = await findBlockingLeave(
-              tx,
-              tenantId,
-              dto.employeeId,
-              occurredAt,
-              timezone,
-            );
-            if (leave) {
-              if (!(dto.note ?? '').trim()) {
-                throw attendanceOnLeaveReasonRequired();
-              }
-              leaveRequestId = leave.id;
-            }
-          }
-          if (dto.occurredAt) {
-            requireNote(dto.note);
-          }
+          leaveRequestId = await this.requireReasonOnLeaveDay(
+            tx,
+            tenantId,
+            dto,
+            occurredAt,
+            timezone,
+          );
           if (!dto.occurredAt) {
             const lastEvent = await tx.attendanceEvent.findFirst({
               where: {
@@ -762,24 +797,16 @@ export class HrAttendanceService {
               type: dto.type,
               source: AttendanceEventSource.MANAGER,
               occurred_at: occurredAt,
-              note: dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null),
+              note,
             },
           });
           if (leaveRequestId) {
-            // Ids only: no name and no free text (the reason stays on the event note).
-            await this.audit.recordTenantMutation(
-              {
-                entityType: 'AttendanceEvent',
-                entityId: created.id,
-                action: AuditLogAction.CREATE,
-                source: 'ATTENDANCE_ON_LEAVE_DAY',
-                after: {
-                  employee_id: dto.employeeId,
-                  leave_request_id: leaveRequestId,
-                  type: dto.type,
-                },
-              },
+            await this.auditLeaveDayEntry(
               tx,
+              created.id,
+              dto.employeeId,
+              leaveRequestId,
+              dto.type,
             );
           }
           return created;
