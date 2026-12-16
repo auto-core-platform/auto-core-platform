@@ -445,7 +445,8 @@
       "account": "Konto: {{number}}",
       "lineItems": "Positionen",
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
-      "noVendorBrands": "Für den Lieferanten sind keine Marken hinterlegt.",
+      "noVendorBrands": "Für {{vendor}} sind noch keine Marken hinterlegt.",
+      "noVendorBrandsLink": "Marken am Lieferanten zuordnen",
       "noPartsForBrands": "Keine Teile gefunden.",
       "otherBrandsGroup": "Nicht bei {{vendor}}",
       "otherBrandHint": "Bestellbar bei {{vendors}}",
@@ -615,6 +616,7 @@
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
       "postAnyway": "Trotzdem buchen",
+      "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
@@ -709,6 +711,10 @@
         "dateRequired": "Bitte ein Datum wählen.",
         "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
         "exceedsOpen": "Maximal {{open}} möglich.",
+        "dateBeforeInvoice": "Datum nicht vor dem Rechnungsdatum.",
+        "amountForSkonto": "Skonto braucht einen Betrag über 0.",
+        "skontoNotAllowed": "Skonto über Satz oder nach Frist nicht erlaubt.",
+        "noteRequired": "Abweichendes Skonto braucht eine Notiz.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },

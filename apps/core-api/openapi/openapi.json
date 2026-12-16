@@ -35456,7 +35456,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "Money paid. Defaults to the open amount.",
+            "description": "Money paid. Required (greater than 0) for a bill with a total above 0.",
             "example": 100
           },
           "discountAmount": {
@@ -36209,6 +36209,11 @@
             "type": "string",
             "nullable": true,
             "description": "Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default."
+          },
+          "stockAdjustmentStockAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Second account for stock adjustments: the inventory account (AUT-2596). 1 to 9 digits."
           },
           "purchaseExpenseAccount": {
             "type": "string",
@@ -46179,8 +46184,10 @@
             "type": "string",
             "enum": [
               "BOOKING",
-              "UNSCHEDULED_ON_FLOOR"
-            ]
+              "UNSCHEDULED_ON_FLOOR",
+              "ONLINE_HOLD"
+            ],
+            "description": "ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty)."
           },
           "plate": {
             "type": "string",
@@ -69927,7 +69934,9 @@
           "method": {
             "type": "string",
             "enum": [
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "CASH",
+              "CARD"
             ]
           },
           "status": {
@@ -70002,7 +70011,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Bank allocation history. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"

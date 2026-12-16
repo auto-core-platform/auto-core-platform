@@ -4,6 +4,7 @@ import { ArrowLeft, CircleDollarSign, Loader2, Package, ReceiptText } from 'luci
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { Button } from '@/components/ui/button'
 import { AlertDialogTrigger } from '@/components/ui/alert-dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatCurrency } from '@/lib/utils'
 import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
 import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBillPostControls'
@@ -17,6 +18,10 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
   }, [])
 
   const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPending, isCreating, isPosting } = form
+
+  const postBlockedReason = totals && totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
+
+  const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -68,13 +73,14 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
               <PurchaseBillPostDialog form={form}>
                 <AlertDialogTrigger asChild>
-                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending} aria-busy={isPosting}>
+                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending || !!postBlockedReason} aria-busy={isPosting} aria-describedby={postReasonRef}>
                     {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     {t('actions.postBill')}
                   </Button>
                 </AlertDialogTrigger>
               </PurchaseBillPostDialog>
               <PurchaseBillDraftMenu form={form} />
+              <DisabledReason id="post-bill-disabled-reason" reason={postBlockedReason} className="w-full" />
             </div>
           ) : (
             <div className="flex gap-2">

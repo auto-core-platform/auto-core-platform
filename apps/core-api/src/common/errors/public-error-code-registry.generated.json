@@ -120,7 +120,9 @@
     },
     "ATTENDANCE_SHIFT_TOO_LONG": {
       "public": true,
-      "params": []
+      "params": [
+        "field"
+      ]
     },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
@@ -189,6 +191,10 @@
       "params": []
     },
     "BAY_NAME_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "BAY_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -488,6 +494,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_SKU_BLANK": {
       "public": true,
       "params": []
@@ -683,6 +693,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_NO_CHANGES": {
       "public": true,
       "params": []
@@ -775,6 +789,10 @@
       "public": true,
       "params": []
     },
+    "DEMO_ACTION_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "DEVICE_BINDING_MISMATCH": {
       "public": true,
       "params": []
@@ -802,6 +820,12 @@
     "DURATION_REQUIRED": {
       "public": true,
       "params": []
+    },
+    "EMPLOYEE_CLOCKED_IN": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
     },
     "EMPLOYEE_HAS_HR_RECORDS": {
       "public": true,
@@ -1134,6 +1158,10 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FORBIDDEN_PERMISSION": {
       "public": true,
       "params": []
     },
@@ -2932,6 +2960,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
+      "public": true,
+      "params": [
+        "sku",
+        "requested",
+        "pending"
+      ]
+    },
     "PURCHASE_INVOICE_QTY_TOO_LARGE": {
       "public": true,
       "params": [
@@ -2939,6 +2975,10 @@
       ]
     },
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS": {
       "public": true,
       "params": []
     },
@@ -2951,6 +2991,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": {
       "public": true,
       "params": []
     },
@@ -2970,6 +3014,10 @@
         "max"
       ]
     },
+    "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
@@ -2977,6 +3025,16 @@
     "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
       "public": true,
       "params": []
+    },
+    "PURCHASE_ORDER_ITEM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_NOT_RECEIVABLE": {
+      "public": true,
+      "params": [
+        "status"
+      ]
     },
     "PURCHASE_ORDER_NO_ITEMS": {
       "public": true,
@@ -3027,6 +3085,14 @@
       "params": []
     },
     "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": {
       "public": true,
       "params": []
     },

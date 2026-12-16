@@ -24,7 +24,7 @@ const USER = { id: 'u1', firstName: 'Anna', lastName: 'Buchhalter', email: 'anna
 const money = (n: number) => n.toFixed(2)
 
 /** Stateful mock of the bill: payments change status, paid and open amount like the server does. */
-async function mockBill(page: Page, total = 763.2) {
+async function mockBill(page: Page, total = 763.2, extra: Record<string, unknown> = {}) {
   const payments: Payment[] = []
   const requests: unknown[] = []
   const vendor = createMockVendor({ name: 'Teile GmbH' })
@@ -39,6 +39,7 @@ async function mockBill(page: Page, total = 763.2) {
         status: settled >= total ? 'PAID' : 'POSTED',
         total_amount: money(total),
       }),
+      ...extra,
       paid_amount: money(settled),
       open_amount: money(Math.max(total - settled, 0)),
       payments,
@@ -142,18 +143,69 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     })
   })
 
-  test('WHEN Betrag über offenem Betrag THEN Fehler im Dialog und kein Request', async ({ page }, testInfo) => {
+  test('WHEN Betrag über offenem Betrag THEN Button deaktiviert mit Grund und kein Request', async ({ page }, testInfo) => {
     const { requests } = await mockBill(page)
     await openBill(page)
 
     await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
     const dialog = page.getByRole('dialog', { name: PAYMENT.title })
     await dialog.getByLabel(PAYMENT.amount).fill('900')
-    await dialog.getByRole('button', { name: PAYMENT.save }).click()
 
-    await expect(dialog.getByRole('alert')).toContainText('763,20')
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toContainText('763,20')
     expect(requests).toHaveLength(0)
     await testInfo.attach('purchase-payment-exceeds-open-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN Skonto über Satz THEN Notiz Pflicht, Grund sichtbar, mit Notiz sendbar (AUT-2573)', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, 100, { skonto_percent: '2.00', skonto_deadline: '2099-12-31' })
+    await openBill(page)
+
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    await dialog.getByLabel(PAYMENT.amount).fill('50')
+    await dialog.getByLabel(PAYMENT.discount).fill('50')
+
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(PAYMENT.errors.noteRequired)
+    expect(requests).toHaveLength(0)
+    await testInfo.attach('purchase-payment-skonto-note-required-de', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByLabel(PAYMENT.note).fill('Kulanz vereinbart')
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeEnabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    await dialog.getByRole('button', { name: PAYMENT.save }).click()
+    await expect.poll(() => requests.length).toBe(1)
+  })
+
+  test('WHEN Betrag 0 mit Skonto THEN Button deaktiviert mit Grund (AUT-2573)', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, 100, { skonto_percent: '100.00', skonto_deadline: '2099-12-31' })
+    await openBill(page)
+
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    await dialog.getByLabel(PAYMENT.amount).fill('0')
+    await dialog.getByLabel(PAYMENT.discount).fill('100')
+
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(PAYMENT.errors.amountForSkonto)
+    expect(requests).toHaveLength(0)
+    await testInfo.attach('purchase-payment-amount-zero-skonto-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN Zahlungsdatum vor Rechnungsdatum THEN Button deaktiviert mit Grund (AUT-2573)', async ({ page }, testInfo) => {
+    const { requests } = await mockBill(page, 100, { invoice_date: '2026-12-10' })
+    await openBill(page)
+
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    await dialog.getByRole('textbox', { name: PAYMENT.date }).fill('09.12.2026')
+    await dialog.getByRole('textbox', { name: PAYMENT.date }).blur()
+
+    await expect(dialog.getByRole('button', { name: PAYMENT.save })).toBeDisabled()
+    await expect(dialog.getByTestId('disabled-reason')).toBeVisible()
+    expect(requests).toHaveLength(0)
+    await testInfo.attach('purchase-payment-date-before-invoice-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN voll bezahlt und dann storniert THEN Status geht zurück auf Gebucht', async ({ page }, testInfo) => {

@@ -546,6 +546,11 @@ const DEFINITIONS = [
     'Delete purchase invoice',
   ],
   ['purchase.invoice.pay', 'Eingangsrechnung bezahlen', 'Pay purchase invoice'],
+  [
+    'purchase.invoice.skonto_override',
+    'Skonto über Satz oder Frist erfassen',
+    'Record Skonto beyond rate or deadline',
+  ],
   ['purchase.invoice.post', 'Eingangsrechnung buchen', 'Post purchase invoice'],
   [
     'purchase.invoice.read',

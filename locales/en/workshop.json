@@ -1470,6 +1470,7 @@
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
       "overdueSince": "Overdue since {{date}}",
+      "onlineHold": "Online hold",
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
@@ -2169,7 +2170,7 @@
     },
     "reportedIssueAria": "Workshop order reported issue",
     "repairTasks": "Repair tasks",
-    "newTaskPlaceholder": "New task title...",
+    "newTaskPlaceholder": "New task title *",
     "addTask": "Task",
     "noTasks": "No tasks yet. Add the first task to begin work.",
     "internalNotes": "Internal notes",
@@ -2196,7 +2197,8 @@
     "mechanicNotesAria": "Mechanic notes",
     "statusAria": "Task status",
     "costBearer": "Cost bearer",
-    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer."
+    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer.",
+    "addTaskNeedsTitle": "Enter a task title"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -2237,9 +2239,19 @@
     "actualHours": "Actual Hours",
     "actualHoursAria": "Actual Hours",
     "efficiency": "Efficiency {{ratio}}x",
-    "quantityAria": "Quantity {{itemNo}}",
-    "unitPriceAria": "Unit Price {{itemNo}}",
-    "deleteLineAria": "Delete line {{itemNo}}"
+    "quantityAria": "Quantity for item {{name}}",
+    "unitPriceAria": "Unit price for item {{name}}",
+    "deleteLineAria": "Remove item {{name}}",
+    "newQtyAria": "Quantity of the new item",
+    "notAddedYet": "Not added yet: click “+ Add”",
+    "addNeedsItem": "Pick an item first",
+    "error": {
+      "qtyPositive": "Quantity must be greater than 0",
+      "priceNegative": "Price must not be negative",
+      "hoursNegative": "Hours must not be negative",
+      "notANumber": "Enter a number, e.g. 2.5",
+      "tooManyDecimals": "Too many decimal places"
+    }
   },
   "estimateCard": {
     "title": "Estimate",
@@ -3188,7 +3200,10 @@
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
-    "recipient": "Recipient"
+    "recipient": "Recipient",
+    "customerIncomplete": "Customer data incomplete: {{fields}}",
+    "addAddress": "Add address",
+    "openCustomer": "Open customer"
   },
   "dashboard": {
     "addWidget": "Add widget",

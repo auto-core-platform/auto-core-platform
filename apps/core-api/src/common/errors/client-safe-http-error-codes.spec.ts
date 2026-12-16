@@ -518,6 +518,19 @@ describe('client-safe HTTP error codes', () => {
     });
   });
 
+  it.each(['CUSTOMER_IDENTITY_INCOMPLETE', 'ESTIMATE_CUSTOMER_INCOMPLETE'])(
+    'forwards only stable missingFields keys for %s (AUT-2461)',
+    (code) => {
+      expect(
+        pickClientSafeHttpErrorStructuredDetails({
+          code,
+          customerId: 'cust-1',
+          missingFields: ['address_street', 'address_zip', 'Bad Key', 7],
+        }),
+      ).toEqual({ missingFields: ['address_street', 'address_zip'] });
+    },
+  );
+
   it.each([
     ['SALES_ORDER_ITEM_QUANTITY_INVALID', 'quantity'],
     ['SALES_ORDER_ITEM_PRICE_NEGATIVE', 'unit_price'],

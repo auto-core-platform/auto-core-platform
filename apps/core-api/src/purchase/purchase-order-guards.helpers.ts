@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -38,7 +43,7 @@ export function recomputePurchaseOrderStatus(
 }
 
 export function validateCatalogItemsForVendor(
-  items: { catalogItemId: string }[],
+  items: { catalogItemId: string; quantity?: number }[],
   catalogItemsMap: Map<
     string,
     Prisma.CatalogItemGetPayload<{ include: { brand: true } }>
@@ -52,9 +57,16 @@ export function validateCatalogItemsForVendor(
   for (const item of items) {
     const catalogItem = catalogItemsMap.get(item.catalogItemId);
     if (!catalogItem) {
-      throw new BadRequestException(
-        `Catalog Item ${item.catalogItemId} not found`,
-      );
+      throw new NotFoundException({
+        code: 'CATALOG_ITEM_NOT_FOUND',
+        message: 'Catalog item not found.',
+      });
+    }
+    if (item.quantity !== undefined) {
+      assertStockQuantityValid({
+        unit: catalogItem.unit,
+        quantity: item.quantity,
+      });
     }
 
     if (
@@ -85,7 +97,7 @@ export function validateCatalogItemsForVendor(
 export async function fetchAndValidateCatalogItems(
   prisma: PrismaService,
   tenantId: string,
-  items: { catalogItemId: string }[],
+  items: { catalogItemId: string; quantity?: number }[],
   vendor: {
     name: string;
     supportedBrands: Array<{ id: number | string; name: string }>;

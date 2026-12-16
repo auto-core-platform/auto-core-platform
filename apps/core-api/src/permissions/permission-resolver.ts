@@ -58,6 +58,8 @@ for (const entry of [
 
 PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
+PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');
+PERMISSIONS_BY_ROLE.ADMIN.add('purchase.invoice.skonto_override');
 
 export function legacyAccess(role: LegacyRole | null): EffectiveAccess {
   // A role outside ADR-0013 holds nothing: the member has no domain role.

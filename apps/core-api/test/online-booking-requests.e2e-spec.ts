@@ -431,6 +431,46 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     await verify(allowed, slot).expect(200);
   });
 
+  it('AUT-2516 / anti-criterion: WHEN the list is compared with verify THEN every listed slot verifies and a window the rules exclude lists nothing that verify accepts', async () => {
+    const patchRules = (data: Record<string, number>) =>
+      request(app.getHttpServer())
+        .patch('/api/online-booking/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(data)
+        .expect(200);
+    const listWindow = async (around: Date) => {
+      const res = await request(app.getHttpServer())
+        .get(api('/slots'))
+        .query({
+          appointmentTypeId: typeId,
+          from: new Date(around.getTime() - 3_600_000).toISOString(),
+          to: new Date(around.getTime() + 86_400_000).toISOString(),
+        })
+        .expect(200);
+      return (res.body.slots as { startAt: string }[]).map(
+        (slot) => new Date(slot.startAt),
+      );
+    };
+
+    // Default limits: the earliest listed slot is accepted by verify.
+    const listed = await listWindow(slotAt(26, 10));
+    expect(listed.length).toBeGreaterThan(0);
+    const accepted = await pendingRequest('cmp1@example.com', 'W 801 AA');
+    await verify(accepted, listed[0]).expect(200);
+
+    // A lead time that rules out the window: the list is empty and verify refuses the same start.
+    const excluded = slotAt(6, 10);
+    await patchRules({ minLeadHours: 720 });
+    try {
+      expect(await listWindow(excluded)).toEqual([]);
+      const refused = await pendingRequest('cmp2@example.com', 'W 802 AA');
+      const rejected = await verify(refused, excluded).expect(409);
+      expect(rejected.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+    } finally {
+      await patchRules({ minLeadHours: 24 });
+    }
+  });
+
   it('Scenario 6 / anti-criterion: WHEN ALTCHA or the code is missing or wrong THEN no hold is written and the slot stays free', async () => {
     const slot = slotAt(10, 10);
     const before = await holdCount();

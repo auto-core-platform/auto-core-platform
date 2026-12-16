@@ -1007,6 +1007,40 @@ describe('Inventory count (e2e)', () => {
     expect(detail.body.effectiveDate).toBe(pastDay);
   });
 
+  it('AUT-2553: a fractional count of a piece part is refused with 400 and writes no entry', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const lineId = opened.lines[0].id;
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${lineId}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: 2.5 })
+      .expect(400);
+
+    expect(res.body).toMatchObject({ code: 'STOCK_QUANTITY_NOT_WHOLE' });
+    const entries = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryCountEntry.count({ where: { line_id: lineId } });
+    expect(entries).toBe(0);
+  });
+
+  it('AUT-2553: a fractional count of a litre part is accepted', async () => {
+    await createTenantAwarePrisma(prisma, tenantId).catalogItem.update({
+      where: { id: itemId },
+      data: { unit: 'l' },
+    });
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+
+    const counted = await enter(created.id, opened.lines[0].id, 2.5);
+
+    expect(counted.lines[0].countedQty).toBe('2.5');
+  });
+
   it('anti-criterion: count entries are never updated or deleted, negative quantities are refused', async () => {
     await receive(10);
     const created = await createCount();

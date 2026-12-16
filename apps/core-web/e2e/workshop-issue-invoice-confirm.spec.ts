@@ -118,6 +118,72 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     expect(errors()).toEqual([])
   })
 
+  // AUT-2461: a 422 CUSTOMER_IDENTITY_INCOMPLETE names the missing fields and links to the customer.
+  async function failIssueOnce(page: Page, issueRequests: string[], status: number, body: Record<string, unknown>) {
+    const draft = { id: invoiceId, status: 'ISSUED', invoice_number: 'RE-2026-0011' }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
+      issueRequests.push(route.request().method())
+      const failing = issueRequests.length === 1
+      return route.fulfill({
+        status: failing ? status : 200,
+        contentType: 'application/json',
+        body: JSON.stringify(failing ? body : draft),
+      })
+    })
+  }
+  const incompleteBody = {
+    statusCode: 422,
+    message: 'Customer identity is incomplete for invoice issuance.',
+    error: 'Unprocessable Entity',
+    code: 'CUSTOMER_IDENTITY_INCOMPLETE',
+    missingFields: ['address_street', 'address_zip', 'address_city'],
+  }
+
+  for (const c of [
+    { lang: 'de' as const, width: 375, fields: 'Straße, PLZ, Ort', link: 'Adresse ergänzen' },
+    { lang: 'en' as const, width: 1280, fields: 'Street, ZIP, City', link: 'Add address' },
+  ]) {
+    test(`AUT-2461 ${c.lang.toUpperCase()} ${c.width}px: incomplete customer names the fields, links to the customer, reissue succeeds`, async ({ page }, testInfo) => {
+      const issueRequests: string[] = []
+      const errors = flowErrors(page)
+      await page.setViewportSize({ width: c.width, height: c.width === 375 ? 812 : 800 })
+      await mockOrderAndInvoice(page, issueRequests)
+      await failIssueOnce(page, issueRequests, 422, incompleteBody)
+      const { dialog, copy } = await openIssueDialog(page, c.lang)
+
+      await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+      const alert = dialog.getByTestId('issue-confirm-customer-incomplete')
+      await expect(alert).toContainText(c.fields)
+      // Anti-criterion: the localized names only, never the raw keys.
+      await expect(alert).not.toContainText('address_')
+      await expect(alert.getByRole('link', { name: c.link })).toHaveAttribute('href', '/customers/c1')
+      expect(await pageOverflow(page)).toBe(0)
+      if (c.width === 375) expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
+      await testInfo.attach(`aut-2461-issue-customer-incomplete-${c.lang}-${c.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      // The address was fixed on the customer: the same draft is issued again, no regeneration needed.
+      await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+      await expect.poll(() => issueRequests).toEqual(['PATCH', 'PATCH'])
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      expect(errors().filter((e) => !/422/.test(e))).toEqual([])
+    })
+  }
+
+  test('AUT-2461 DE 375px: another issue error keeps the generic toast and shows no customer hint', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, issueRequests)
+    await failIssueOnce(page, issueRequests, 409, { statusCode: 409, message: 'Draft is stale.', code: 'HTTP_CONFLICT' })
+    const { dialog, copy } = await openIssueDialog(page, 'de')
+
+    await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+    await expect.poll(() => issueRequests).toEqual(['PATCH'])
+    await expect(dialog.getByTestId('issue-confirm-customer-incomplete')).toHaveCount(0)
+    await expect(page.getByText(copy.checkout.toast.invoiceIssueFailed)).toBeVisible()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await testInfo.attach('aut-2461-issue-other-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   // AUT-2423: totals are the issued invoice's total_net/tax/gross for split invoices and non-20 % VAT, at both widths.
   async function checkTotals(
     page: Page,

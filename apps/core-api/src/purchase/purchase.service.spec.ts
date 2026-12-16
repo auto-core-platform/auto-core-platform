@@ -87,6 +87,7 @@ describe('PurchaseService', () => {
     },
     catalogItem: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     partsReservation: {
       findMany: jest.fn(),
@@ -196,6 +197,42 @@ describe('PurchaseService', () => {
         ]),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it.each([
+      ['pcs', 13.5, 'STOCK_QUANTITY_NOT_WHOLE'],
+      ['l', 13.5, null],
+      ['pcs', 13, null],
+    ])(
+      'AUT-2553: %s quantity %s whole-unit check (%s)',
+      async (unit, quantity, code) => {
+        mockPrismaService.vendor.findFirst.mockResolvedValue({
+          id: 'v1',
+          name: 'VW Vendor',
+          supportedBrands: [],
+        });
+        mockPrismaService.catalogItem.findMany.mockResolvedValue([
+          { id: 'item1', unit, brand: null, brand_id: null },
+        ]);
+        mockPrismaService.purchaseOrder.create.mockResolvedValue({
+          id: 'po1',
+          order_number: 'PO-2024-001',
+          status: PurchaseOrderStatus.DRAFT,
+        });
+
+        const result = service.createPurchaseOrder('v1', [
+          { catalogItemId: 'item1', quantity, unitCost: 10 },
+        ]);
+
+        if (code) {
+          await expect(result).rejects.toMatchObject({
+            response: { code },
+          });
+          expect(mockPrismaService.purchaseOrder.create).not.toHaveBeenCalled();
+        } else {
+          await expect(result).resolves.toMatchObject({ id: 'po1' });
+        }
+      },
+    );
 
     it('should create PO if brand supported', async () => {
       mockPrismaService.vendor.findFirst.mockResolvedValue({
@@ -913,7 +950,38 @@ describe('PurchaseService', () => {
   });
 
   describe('updatePurchaseOrderItem', () => {
+    it('AUT-2553: rejects a fractional quantity for a piece item', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        status: PurchaseOrderStatus.DRAFT,
+        items: [
+          {
+            id: 'item-1',
+            catalog_item_id: 'cat-1',
+            quantity: 5,
+            quantity_received: 0,
+            parts_reservation: null,
+          },
+        ],
+      });
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        unit: 'pcs',
+      });
+
+      await expect(
+        service.updatePurchaseOrderItem('po-1', 'item-1', { quantity: 13.5 }),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+
     it('should update item quantity and unit cost', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        unit: 'pcs',
+      });
       mockPrismaService.purchaseOrder.findFirst
         .mockResolvedValueOnce({
           id: 'po-1',

@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 
@@ -12,7 +12,7 @@ export async function reloadInvoiceForResponse(
   const updated = await tx.invoice.findFirst({
     where,
     include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,

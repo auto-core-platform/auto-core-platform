@@ -548,6 +548,44 @@ describe('invoice-creation.helpers', () => {
   });
 
   describe('buildDraftInvoiceLinesFromOrder', () => {
+    it('assigns consecutive positions in task order, not by id (AUT-2540)', () => {
+      const at = (ms: number) => new Date(1_700_000_000_000 + ms);
+      const line = (id: string, ms: number) => ({
+        id,
+        description: id,
+        quantity: 1,
+        unit_price: 10,
+        createdAt: at(ms),
+      });
+
+      const result = buildDraftInvoiceLinesFromOrder(
+        {
+          tasks: [
+            {
+              id: 'task-brakes',
+              createdAt: at(0),
+              line_items: [line('z-check', 1), line('y-pads', 2)],
+            },
+            {
+              id: 'task-oil',
+              createdAt: at(10),
+              line_items: [line('x-change', 11), line('a-oil', 12)],
+            },
+          ],
+        },
+        'tenant-1',
+      );
+
+      expect(
+        result.itemsData.map((item) => [item.description, item.position]),
+      ).toEqual([
+        ['z-check', 0],
+        ['y-pads', 1],
+        ['x-change', 2],
+        ['a-oil', 3],
+      ]);
+    });
+
     it('keeps the lines of one package together and in item order', () => {
       const at = (ms: number) => new Date(1_700_000_000_000 + ms);
       const line = (id: string, group: string | null, ms: number) => ({

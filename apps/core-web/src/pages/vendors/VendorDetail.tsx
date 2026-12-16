@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
@@ -55,6 +55,7 @@ export default function VendorDetail() {
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
   const deleteVendor = useVendorDeleteFromDetail()
+  const [searchParams] = useSearchParams()
   const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
@@ -134,7 +135,7 @@ export default function VendorDetail() {
         </div>
 
         <div className='min-w-0 lg:col-span-2'>
-          <Tabs defaultValue='orders'>
+          <Tabs defaultValue={searchParams.get('tab') === 'brands' ? 'brands' : 'orders'}>
             <TabsList className='max-w-full justify-start overflow-x-auto'>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='invoices'>{t('vendors.detail.tabs.invoiceHistory', { ns: 'finance' })}</TabsTrigger>

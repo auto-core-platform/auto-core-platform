@@ -19,15 +19,14 @@ import {
   requireNote,
   sequenceInvalid,
   type SequenceEvent,
+  ATTENDANCE_SHIFT_MAX_MS,
+  ATTENDANCE_SHIFT_TOO_LONG,
 } from './hr-attendance-sequence.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
 
 export const ATTENDANCE_SHIFT_INVALID = 'ATTENDANCE_SHIFT_INVALID';
-export const ATTENDANCE_SHIFT_TOO_LONG = 'ATTENDANCE_SHIFT_TOO_LONG';
-/** A shift longer than 24 hours is rejected hard (AUT-2399). */
-export const ATTENDANCE_SHIFT_MAX_MS = 24 * 60 * 60 * 1000;
 
 function badRequest(code: string, message: string) {
   return new HttpException(
@@ -114,7 +113,7 @@ export class HrAttendanceShiftService {
     const tenantId = await this.tenantContext.getTenantId();
 
     const employee = await this.prisma.employee.findFirst({
-      where: { id: dto.employeeId, tenant_id: tenantId, is_active: true },
+      where: { id: dto.employeeId, tenant_id: tenantId },
       select: { id: true },
     });
     if (!employee) {
@@ -122,7 +121,7 @@ export class HrAttendanceShiftService {
         {
           statusCode: HttpStatus.NOT_FOUND,
           code: 'HTTP_404',
-          message: `Active employee ${dto.employeeId} not found in this tenant`,
+          message: `Employee ${dto.employeeId} not found in this tenant`,
         },
         HttpStatus.NOT_FOUND,
       );

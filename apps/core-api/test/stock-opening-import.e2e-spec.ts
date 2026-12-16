@@ -271,7 +271,7 @@ describe('Stock opening import (e2e)', () => {
   it('posts only the delta of a changed rehearsal quantity', async () => {
     await apply((await dryRun(baseRows())).id);
     const rows = baseRows();
-    rows[0] = stockRow({ quantity: '13.500' });
+    rows[0] = stockRow({ quantity: '13.000' });
 
     const job = await dryRun(rows);
     expect(job.totals).toMatchObject({
@@ -283,8 +283,8 @@ describe('Stock opening import (e2e)', () => {
     await apply(job.id);
 
     const postings = await openingRows();
-    expect(postings.map((p) => Number(p.quantity))).toEqual([10, 3.5]);
-    expect(await onHand('PART-1', 'OPEN-A1')).toBe(13.5);
+    expect(postings.map((p) => Number(p.quantity))).toEqual([10, 3]);
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(13);
   });
 
   it('refuses a delta after another movement and blocks a cost-only change', async () => {
