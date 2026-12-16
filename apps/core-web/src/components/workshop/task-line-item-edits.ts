@@ -7,6 +7,7 @@ interface EditableLineItem {
   itemNo: string;
   qty: number;
   unitPrice: number;
+  partExecutionStatus?: string | null;
 }
 
 /** Adds a line, or adds its quantity to the line with the same type and item number. */
@@ -16,6 +17,7 @@ export function mergeLineItem<T extends EditableLineItem>(
 ): { items: T[]; mergedId: string | null } {
   const existing = lineItems.find(
     (item) =>
+      item.partExecutionStatus !== 'CANCELLED' &&
       item.type === next.type &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
   );

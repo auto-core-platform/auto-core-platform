@@ -56,6 +56,24 @@ type QueueReadyEmailInTxResult =
       contactPermissionReason?: ContactPermissionReason;
     };
 
+function readyEmailRefusal(
+  skipped: Extract<QueueReadyEmailInTxResult, { status: 'skipped' }>,
+): UnprocessableEntityException {
+  if (skipped.skipReason === 'consent_blocked') {
+    return new UnprocessableEntityException({
+      code: 'READY_EMAIL_CONTACT_CONSENT_BLOCKED',
+      message:
+        'The ready notice cannot be sent because customer contact permission is not granted or has been withdrawn.',
+      reason: skipped.contactPermissionReason ?? null,
+    });
+  }
+  return new UnprocessableEntityException({
+    code: 'READY_EMAIL_BLOCKED',
+    message:
+      'The ready notice cannot be sent until customer contact details are complete.',
+  });
+}
+
 const ORDER_READY_SELECT = {
   id: true,
   order_number: true,
@@ -111,6 +129,8 @@ export class WorkshopOrderReadyEmailService {
       siteId: string;
       orderId: string;
       occurredAt: Date;
+      /** AUT-2624: the user explicitly asked for the email; a blocked send then refuses the completion. */
+      explicit?: boolean;
     },
   ): Promise<string | null> {
     const order = await tx.workshopOrder.findFirst({
@@ -125,16 +145,55 @@ export class WorkshopOrderReadyEmailService {
     if (!order || order.purpose !== WorkshopOrderPurpose.CUSTOMER_REPAIR) {
       return null;
     }
+    const actorUserId = await this.findActorInTx(tx, input.tenantId);
+    const occurrenceId = workshopOrderReadyCompletionOccurrenceId(
+      input.orderId,
+    );
     const queued = await this.queueReadyEmailInTx(tx, {
       tenantId: input.tenantId,
       siteId: input.siteId,
       order,
-      occurrenceId: workshopOrderReadyCompletionOccurrenceId(input.orderId),
+      occurrenceId,
       resend: false,
-      actorUserId: null,
+      actorUserId,
       occurredAt: input.occurredAt,
     });
-    return queued.status === 'queued' ? queued.outboxId : null;
+    if (queued.status === 'skipped') {
+      if (input.explicit) throw readyEmailRefusal(queued);
+      return null;
+    }
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'NotificationOutbox',
+        entityId: queued.outboxId,
+        action: AuditLogAction.CREATE,
+        actorUserId,
+        source: 'workshop-order-ready-completion',
+        after: {
+          workshop_order_id: input.orderId,
+          event_type: NotificationEventType.WORKSHOP_ORDER_READY,
+          occurrence_id: occurrenceId,
+          resend: false,
+          triggered_by_user_id: actorUserId,
+          triggered_at: input.occurredAt.toISOString(),
+        },
+      },
+      tx,
+    );
+    return queued.outboxId;
+  }
+
+  private async findActorInTx(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+  ): Promise<string | null> {
+    const firebaseUid = this.tenantContext.getAuthenticatedUser()?.userId;
+    if (!firebaseUid) return null;
+    const actor = await tx.user.findFirst({
+      where: { firebaseUid, active_tenant_id: tenantId },
+      select: { id: true },
+    });
+    return actor?.id ?? null;
   }
 
   async resend(orderId: string): Promise<WorkshopReadyEmailNotice> {
@@ -179,19 +238,7 @@ export class WorkshopOrderReadyEmailService {
           occurredAt,
         });
         if (queued.status === 'skipped') {
-          if (queued.skipReason === 'consent_blocked') {
-            throw new UnprocessableEntityException({
-              code: 'READY_EMAIL_CONTACT_CONSENT_BLOCKED',
-              message:
-                'The ready notice cannot be sent because customer contact permission is not granted or has been withdrawn.',
-              reason: queued.contactPermissionReason ?? null,
-            });
-          }
-          throw new UnprocessableEntityException({
-            code: 'READY_EMAIL_BLOCKED',
-            message:
-              'The ready notice cannot be sent until customer contact details are complete.',
-          });
+          throw readyEmailRefusal(queued);
         }
         const outboxId = queued.outboxId;
         await this.audit.recordTenantMutation(

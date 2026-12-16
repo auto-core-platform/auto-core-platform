@@ -64,6 +64,18 @@ describe('customer and vehicle action parity', () => {
     },
   )
 
+  it.each([
+    ['OWNER', ['customer.startService', 'customer.newSalesOrder', 'customer.newEstimate']],
+    ['ADMIN', ['customer.startService', 'customer.newSalesOrder', 'customer.newEstimate']],
+    ['SALES', ['customer.startService', 'customer.newSalesOrder', 'customer.newEstimate']],
+    ['TECH', ['customer.startService', 'customer.newSalesOrder']],
+    ['ACCOUNTING', ['customer.startService', 'customer.newSalesOrder']],
+    ['DEMO', ['customer.startService', 'customer.newSalesOrder']],
+  ] as const)('AUT-2482 keeps the customer header actions and their gating for %s', (role, expected) => {
+    const { startService, salesOrder, newEstimate } = createCustomerPageActions(customerT)
+    expect(filterEntityActions([startService, salesOrder, newEstimate], accessForRole(role), record).map((action) => action.id)).toEqual(expected)
+  })
+
   it('opens the vehicle tab and targets the add vehicle dialog', () => {
     const navigate = vi.fn()
     executeEntityAction(createCustomerPageActions(customerT).addVehicle, record, { navigate })

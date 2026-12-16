@@ -331,7 +331,8 @@
       "costPrice": "Cost price (€)",
       "retailPrice": "Retail price (€)",
       "success": "Item updated",
-      "failed": "Failed to update item"
+      "failed": "Failed to update item",
+      "priceInvalid": "Enter a price of 0 or more"
     }
   },
   "inventoryCounts": {
@@ -792,7 +793,8 @@
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
       "note": "Note",
-      "notePlaceholder": "Note for the parts team (optional)"
+      "notePlaceholder": "Note for the parts team (optional)",
+      "quantity": "Quantity"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",
@@ -1223,5 +1225,15 @@
     "receiveText": "New retail per rule: {{price}} (now {{current}}) – update with the receipt",
     "receiveApplied": "Retail price updated",
     "receiveFailed": "Receipt booked, retail price could not be updated"
+  },
+  "quantityField": {
+    "required": "Enter a quantity",
+    "unreadable": "Number not readable",
+    "minOne": "Quantity at least 1",
+    "notPositive": "Quantity above 0",
+    "negative": "Quantity must not be negative",
+    "zero": "Quantity must not be 0",
+    "notWhole": "Whole pieces only",
+    "tooManyDecimals": "At most 3 decimal places"
   }
 }

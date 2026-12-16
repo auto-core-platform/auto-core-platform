@@ -298,6 +298,35 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(res.body.data.vehicles[0].vin).toBe('TESTVIN123456789');
   });
 
+  it('/api/workshop/search (GET) - omitted q returns 200 like empty q, never 500', async () => {
+    const omitted = await request(app.getHttpServer())
+      .get('/api/workshop/search')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const empty = await request(app.getHttpServer())
+      .get('/api/workshop/search?q=')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(omitted.body.data.vehicles).toBeDefined();
+    expect(omitted.body.data.customers).toBeDefined();
+    expect(omitted.body.data.total).toBe(empty.body.data.total);
+  });
+
+  it('/api/workshop/search (GET) - ?q=QA keeps returning 200', async () => {
+    await request(app.getHttpServer())
+      .get('/api/workshop/search?q=QA')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+  });
+
+  it('/api/workshop/search (GET) - TECH without q still gets 403', async () => {
+    await request(app.getHttpServer())
+      .get('/api/workshop/search')
+      .set('Authorization', `Bearer ${techAuthToken}`)
+      .expect(403);
+  });
+
   it('/api/workshop/orders (POST) - should create workshop order', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/workshop/orders')

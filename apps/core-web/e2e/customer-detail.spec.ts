@@ -7,6 +7,7 @@ import {
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
+import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
@@ -1066,4 +1067,63 @@ test.describe('Customer contact links (AUT-1766)', () => {
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe('Customer detail header action hierarchy (AUT-2482)', () => {
+  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+    test(`WHEN customer detail is opened at ${width} THEN Werkstattauftrag is primary and Kundenauftrag and Kostenvoranschlag are secondary`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID })) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+      );
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+
+      const primary = page.getByRole('button', { name: DE_CUSTOMERS.detail.startService, exact: true });
+      const salesOrder = page.getByRole('link', { name: DE_CUSTOMERS.detail.newSalesOrder, exact: true });
+      const estimate = page.getByRole('button', { name: DE_CUSTOMERS.detail.newEstimate, exact: true });
+      await expect(primary).toBeVisible();
+      await expect(salesOrder).toBeVisible();
+      await expect(estimate).toBeVisible();
+      await expect(primary).toHaveClass(/bg-primary/);
+      await expect(salesOrder).toHaveClass(/bg-secondary/);
+      await expect(estimate).toHaveClass(/bg-secondary/);
+      await expectNoPageScroll(page);
+      await testInfo.attach(`customer-header-actions-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+
+  test('WHEN Werkstattauftrag is clicked and Strg+K is opened THEN the service flow opens and the palette offers the customer actions', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID })) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+    );
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+
+    await expect(page.getByRole('button', { name: DE_CUSTOMERS.detail.startService, exact: true })).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+k');
+    const paletteInput = page.getByPlaceholder(deNav.globalSearch.placeholder);
+    await expect(paletteInput).toBeVisible();
+    await paletteInput.fill(DE_CUSTOMERS.detail.startService);
+    await expect(page.locator('[role="option"][data-action-id="customer.startService"]')).toBeVisible();
+    await paletteInput.fill(DE_CUSTOMERS.detail.newSalesOrder);
+    await expect(page.locator('[role="option"][data-action-id="customer.newSalesOrder"]')).toBeVisible();
+    await testInfo.attach('customer-header-palette-actions-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: DE_CUSTOMERS.detail.startService, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await testInfo.attach('customer-header-start-service-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 });

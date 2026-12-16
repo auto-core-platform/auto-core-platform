@@ -69,7 +69,7 @@ for (const viewport of [
       await expect(dialog.getByLabel(create.fromSite)).toContainText('Graz');
       await expect(dialog.getByLabel(create.toSite)).toContainText('Wien');
       await expect(dialog.getByText('AF-1012-HEL')).toBeVisible();
-      await expect(dialog.getByRole('spinbutton')).toHaveValue('1');
+      await expect(dialog.getByRole('textbox', { name: /AF-1012-HEL/ })).toHaveValue('1');
       await testInfo.attach(`other-sites-request-prefilled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
       let posted: unknown = null;

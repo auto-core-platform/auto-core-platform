@@ -40,7 +40,7 @@ export const mockPrisma = {
   workshopInspection: { findFirst: jest.fn() },
   workshopInspectionItem: { updateMany: jest.fn() },
   workshopMedia: { create: jest.fn(), findMany: jest.fn() },
-  agentProposal: { findFirst: jest.fn() },
+  agentProposal: { findFirst: jest.fn(), findMany: jest.fn() },
   workshopVoiceNoteDraft: {
     create: jest.fn(),
     findFirst: jest.fn(),

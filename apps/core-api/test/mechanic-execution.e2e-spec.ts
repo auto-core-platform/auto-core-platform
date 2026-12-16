@@ -19,6 +19,7 @@ import {
 } from './tenant-test-utils.js';
 import { REQUEST_PART_DESCRIPTION_MAX_LENGTH } from '../src/mechanic/dto/request-part.dto.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 /**
  * E2E tests for mechanic execution engine endpoints (ADR-0014 §4–7).
@@ -293,13 +294,23 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(404);
   });
 
-  it('GET /queue rejects non-TECH token with 403', async () => {
-    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
-    await request(app.getHttpServer())
-      .get('/api/mechanic/queue')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(403);
-  });
+  it.each(['queue', 'task detail'])(
+    'GET %s rejects non-TECH token with 403',
+    async (endpoint) => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      const path =
+        endpoint === 'queue'
+          ? '/api/mechanic/queue'
+          : `/api/mechanic/tasks/${taskId}`;
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(403);
+    },
+  );
 
   // ─── Execution: Start ─────────────────────────────────────────────────────
 
@@ -633,6 +644,16 @@ describe('Mechanic Execution Engine (e2e)', () => {
       }),
     );
     expect(legacyRow?.purpose).toBe(WorkshopMediaPurpose.GENERAL);
+
+    // AUT-2415: after the send, the detail lists the sent photos separately (real JSON-path query).
+    const detail = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect((detail.body.sentMediaIds as string[]).sort()).toEqual(
+      [generalMediaId, legacyMediaId].sort(),
+    );
+    expect(detail.body.mediaIds).toEqual([]);
   });
 
   it('POST /tasks/:taskId/findings rejects submit without saved notes', async () => {
@@ -1042,6 +1063,56 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     expect(complete.body.taskStatus).toBe('DONE');
+  });
+
+  it('completing the last task of a fresh order queues no customer ready email (AUT-2624)', async () => {
+    // A confirmed customer address and a ready seller: before AUT-2624 this completion queued the email.
+    await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
+    const { task, line } = await seedStagedPartLine(1);
+    await runWithTenantContext(tenantId, async () => {
+      const confirmed = await basePrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Max',
+          last_name: 'Muster',
+          email: `ready-mech-${Date.now()}@example.test`,
+          contact_email_ok: true,
+          address_street: 'Teststraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          type: 'PRIVATE',
+        },
+      });
+      await basePrisma.workshopOrder.updateMany({
+        where: { id: task.workshop_order_id, tenant_id: tenantId },
+        data: { customer_id: confirmed.id, purpose: 'CUSTOMER_REPAIR' },
+      });
+    });
+    await request(app.getHttpServer())
+      .post(receivePath(task.id, line.id))
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const complete = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(complete.body.taskStatus).toBe('DONE');
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: task.workshop_order_id, tenant_id: tenantId },
+      select: { status: true },
+    });
+    expect(order.status).toBe('COMPLETED');
+    expect(
+      await prisma.notificationOutbox.count({
+        where: {
+          workshop_order_id: task.workshop_order_id,
+          event_type: 'WORKSHOP_ORDER_READY',
+        },
+      }),
+    ).toBe(0);
   });
 
   it('POST /tasks/:taskId/parts/:lineItemId/receive rejects non-TECH token with 403 and consumes nothing', async () => {

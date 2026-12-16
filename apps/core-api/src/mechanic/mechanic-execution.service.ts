@@ -1,5 +1,8 @@
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
+import {
+  findLatestMechanicFinding,
+  findSentMechanicFindingMediaIds,
+} from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
@@ -25,9 +28,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
-import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
-import { wakeUpAfterCommit } from '../workshop/workshop-estimate-email-queue.js';
-import { WorkshopOrderReadyEmailService } from '../workshop/workshop-order-ready-email.service.js';
 import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
 import type { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
 import type { PauseTaskDto, SwitchTaskDto } from './dto/task-execution.dto.js';
@@ -86,8 +86,6 @@ export class MechanicExecutionService {
     private readonly notificationOutbox: NotificationOutboxService,
     private readonly vehicleLedger: VehicleLedgerService,
     private readonly siteContext: SiteContextService,
-    private readonly readyEmail: WorkshopOrderReadyEmailService,
-    private readonly wakeUps: NotificationCloudTasksService,
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
     private readonly domainEventStore: DomainEventStoreService,
@@ -281,6 +279,12 @@ export class MechanicExecutionService {
       },
       select: { id: true },
     });
+    const sentMediaIds = await findSentMechanicFindingMediaIds(
+      this.prisma,
+      tenantId,
+      taskId,
+    );
+    const sentSet = new Set(sentMediaIds);
 
     return {
       ...mapToMechanicTaskDetail(
@@ -294,7 +298,8 @@ export class MechanicExecutionService {
         runningElsewhere,
         latestFinding,
       ),
-      mediaIds: media.map((row) => row.id),
+      mediaIds: media.map((row) => row.id).filter((id) => !sentSet.has(id)),
+      sentMediaIds: media.map((row) => row.id).filter((id) => sentSet.has(id)),
     };
   }
 
@@ -726,8 +731,8 @@ export class MechanicExecutionService {
       .map((t) => t.id);
     const allOtherTasksDone = remainingTaskIds.length === 0;
 
-    const queuedOutboxId = await this.prisma.$transaction(async (tx) => {
-      let outboxId: string | null = null;
+    // AUT-2624: completing the last task never mails the customer; the advisor chooses that explicitly.
+    await this.prisma.$transaction(async (tx) => {
       await completeLaborAndTask(
         tx,
         this.vehicleLedger,
@@ -739,21 +744,9 @@ export class MechanicExecutionService {
           orderId,
           openEntryId: openEntry?.id ?? null,
           allOtherTasksDone,
-          onOrderCompleted: async (t, ten, siteId, oid) => {
-            outboxId = await this.readyEmail.onOrderCompletedInTx(t, {
-              tenantId: ten,
-              siteId,
-              orderId: oid,
-              occurredAt: new Date(),
-            });
-          },
         },
       );
-      return outboxId;
     });
-    if (queuedOutboxId) {
-      await wakeUpAfterCommit(this.wakeUps, queuedOutboxId, tenantId);
-    }
 
     this.emitTaskUpdated(tenantId, taskId, task.workshop_order.site_id);
 

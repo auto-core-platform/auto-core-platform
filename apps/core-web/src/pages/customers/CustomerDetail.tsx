@@ -68,7 +68,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
   const { salesOrder, newEstimate: estimateAction } = createCustomerPageActions(t)
   const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
   const newSalesOrder = salesOrder.isAllowed(access) && (
-    <Button asChild>
+    <Button variant='secondary' className='max-sm:min-h-11' asChild>
       <Link data-action-id={salesOrder.id} to={salesOrder.href(customer)}>
         <Package className='mr-2 h-4 w-4' />
         {salesOrder.label}
@@ -110,16 +110,16 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                   access={access}
                 />
               ) : null}
+              <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
               {newSalesOrder}
               <RegistryActionButton
-                variant='outline'
+                variant='secondary'
                 className='max-sm:min-h-11'
                 action={estimateAction}
                 record={customer}
                 runContext={{ navigate }}
                 access={access}
               />
-              <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
               <AuditHistoryLink record='customer' id={customer.id} />
             </div>
           </div>

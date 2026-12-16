@@ -103,7 +103,7 @@ export default function LoanerVehiclesPage() {
             {row.original.returnDue}
             {row.original.overdueDays > 0 ? (
               <Badge variant='destructive' className='ml-2'>
-                {t('loaner.overdueSince', { count: row.original.overdueDays })}
+                {row.original.overdueLabel}
               </Badge>
             ) : null}
           </span>
@@ -140,7 +140,7 @@ export default function LoanerVehiclesPage() {
   }
 
 
-  const { fleetButtonProps, bookingButtonProps, getFleetRowActions } = useLoanerPageActions({
+  const { fleetButtonProps, bookingButtonProps, getFleetRowActions, getLoanRowActions } = useLoanerPageActions({
     bookingsData,
     overdueData,
     notPickedUpData,
@@ -181,7 +181,7 @@ export default function LoanerVehiclesPage() {
         />
       </div>
 
-      <LoanerAvailabilityCard onBook={bookFromAvailability} />
+      <LoanerAvailabilityCard onBook={bookFromAvailability} buttonProps={bookingButtonProps} />
 
       <DataTable
         columns={columns}
@@ -194,7 +194,7 @@ export default function LoanerVehiclesPage() {
           <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
         }
         rowBehaviour={{
-          getRowContextActions: (row) => getFleetRowActions(row),
+          getRowContextActions: (row) => [...getLoanRowActions(row.id), ...getFleetRowActions(row)],
           getRowAccessibleName: (row) => t('loaner.rowAria', { name: row.displayName }),
           onRowClick: (row) => selectVehicle(row.id, { toggle: true }),
           isRowSelected: (row) => row.id === selectedVehicleId,

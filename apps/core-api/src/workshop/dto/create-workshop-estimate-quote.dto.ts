@@ -39,4 +39,13 @@ export class WorkshopEstimateQuoteResponseDto {
       'True when the vehicle already had an open order (and estimate) that was reused.',
   })
   reused!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    enum: ['CUSTOMER_NOT_VEHICLE_HOLDER'],
+    description:
+      'Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).',
+    example: [],
+  })
+  warnings!: 'CUSTOMER_NOT_VEHICLE_HOLDER'[];
 }

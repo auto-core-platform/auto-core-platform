@@ -37,6 +37,8 @@ type MockCustomer = {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  /** AUT-2624: the email address is confirmed for order communication. */
+  contact_email_ok?: boolean;
 };
 
 /** Minimal brand shape used inside vendor/test payloads. */
