@@ -2,7 +2,6 @@ import { ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -36,11 +35,6 @@ import {
   WorkOrderDetailActionButton,
   type WorkOrderDetailActionBinding,
 } from './WorkOrderDetailActionButton'
-
-function taskFeesSegment(fees: number, segment: string) {
-  if (fees <= 0) return ''
-  return segment
-}
 
 function TaskStatusPicker({
   task,
@@ -236,11 +230,13 @@ function RepairTasksCard({
       align: 'end',
       mobileArea: 'amount',
       className: 'w-24',
-      cell: (task) => (
-        <span className='font-semibold tabular-nums' data-testid={`task-net-${task.id}`}>
-          {formatCurrency(totalsOf(task).total)}
-        </span>
-      ),
+      // An open task shows its sum in the line editor below, so the row does not repeat it (AUT-2449).
+      cell: (task) =>
+        expandedTaskId === task.id ? null : (
+          <span className='font-semibold tabular-nums' data-testid={`task-net-${task.id}`}>
+            {formatCurrency(totalsOf(task).total)}
+          </span>
+        ),
     },
   ]
 
@@ -285,7 +281,6 @@ function RepairTasksCard({
               workshopOrderId={order.id}
               laborContext={laborContext}
               lineItems={toTaskLineItems(task)}
-              totals={totalsOf(task)}
               isLocked={isLocked}
               onTaskLineItemsChange={actions.onTaskLineItemsChange}
               onTaskMechanicNotesChange={actions.onTaskMechanicNotesChange}
@@ -620,33 +615,10 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
   }))
 }
 
-function countLineTypes(lineItems: TaskLineItem[]) {
-  const count = (type: TaskLineItem['type']) =>
-    lineItems.filter((item) => item.type === type && item.partExecutionStatus !== 'CANCELLED').length
-  return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
-}
-
-/** One line of counts, amounts and hours of the task, shown in its expanded details. */
-function taskSummary(t: TFunction<'workshop'>, lineItems: TaskLineItem[], totals: TaskTotals): string {
-  const { partsCount, feesCount, laborCount } = countLineTypes(lineItems)
-  const hours = (value: number) => formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  return t('taskList.taskSummary', {
-    parts: t('taskList.parts', { count: partsCount }),
-    fees: t('taskList.fees', { count: feesCount }),
-    labor: t('taskList.labor', { count: laborCount }),
-    partsTotal: formatCurrency(totals.parts),
-    feesSegment: taskFeesSegment(totals.fees, t('taskList.feesSegment', { amount: formatCurrency(totals.fees) })),
-    laborTotal: formatCurrency(totals.labor),
-    stdHours: hours(totals.laborStandardHours),
-    actualHours: hours(totals.laborActualHours),
-  })
-}
-
 type TaskRowDetailsProps = TaskRowActionsProps & {
   workshopOrderId: string
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
-  totals: TaskTotals
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
   onTaskMechanicNotesChange: (taskId: string, notes: string) => void
 }
@@ -656,7 +628,6 @@ function TaskRowDetails({
   workshopOrderId,
   laborContext,
   lineItems,
-  totals,
   isLocked,
   onTaskLineItemsChange,
   onTaskMechanicNotesChange,
@@ -667,15 +638,9 @@ function TaskRowDetails({
   actionBinding,
 }: TaskRowDetailsProps) {
   const { t } = useTranslation('workshop')
-  const summary = taskSummary(t, lineItems, totals)
   return (
     <div className='space-y-4 border-t px-3 py-4' data-testid={`task-details-${task.id}`}>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='min-w-0'>
-          <div className='break-words text-sm font-semibold'>{task.title}</div>
-          <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
-          <div className='mt-1 text-xs text-muted-foreground'>{summary}</div>
-        </div>
+      <div className='flex flex-wrap items-center justify-end gap-3'>
         <TaskRowActions
           task={task}
           isLocked={isLocked}

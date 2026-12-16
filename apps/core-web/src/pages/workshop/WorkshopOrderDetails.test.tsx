@@ -1215,8 +1215,6 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
       fireEvent.click(screen.getByText("Oil Change"));
 
-      expect(screen.getAllByText(formattedCurrencyPattern(15))[0]).toBeInTheDocument();
-      expect(screen.getAllByText(formattedCurrencyPattern(40))[0]).toBeInTheDocument();
       expect(screen.getAllByText(formattedCurrencyPattern(55))[0]).toBeInTheDocument();
     });
 
@@ -1251,6 +1249,15 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(aside).getByText(orderHeaderCopy.customerInfo)).toBeInTheDocument();
       expect(within(aside).getByText(taskListCopy.internalNotes)).toBeInTheDocument();
       expect(within(main).queryByText(taskListCopy.internalNotes)).not.toBeInTheDocument();
+    });
+
+    it("AUT-2449: the open task repeats neither its title nor a counts and sums line", () => {
+      renderComponent();
+
+      fireEvent.click(screen.getByRole("button", { name: "Oil Change" }));
+      const details = screen.getByTestId("task-details-task-1");
+      expect(within(details).queryByText("Oil Change")).not.toBeInTheDocument();
+      expect(details).not.toHaveTextContent(/Aufgabendetails|\d+ (Teile?|Gebühr(en)?|Arbeitszeilen?) ·|Soll .*Std\. · Ist/);
     });
 
     it("renders task list with title, total, and status", () => {

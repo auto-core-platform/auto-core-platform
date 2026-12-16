@@ -159,7 +159,7 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
             due_month: '2026-10',
             status: 'WARNING',
             warnings: [
-              { code: 'NO_INSPECTION_RECORDS', message: 'Keine Prüfbefunde vorhanden' },
+              { code: 'VEHICLE_CLASS_ASSUMED_M1', message: 'Vehicle class is not stored; §57a computation assumes ordinary M1 (Pkw) intervals.' },
             ],
           },
           sales: [
@@ -600,7 +600,9 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
       await expect(widgetsGrid.getByText('Fahrzeuge Liste')).toBeVisible()
       await expect(widgetsGrid.getByText('Fahrzeuge Gesamt')).toBeVisible()
       await expect(widgetsGrid.getByText(deCommon.dashboard.loadingWidget)).toHaveCount(0)
-      await expect(widgetsGrid.getByText(deCommon.dashboard.sources.vehicles, { exact: true })).toHaveCount(0)
+      // The count metric names its source in German (AUT-2449); the list widget has no source subtitle.
+      await expect(widgetsGrid.getByText(deCommon.dashboard.sources.vehicles, { exact: true }).first()).toBeVisible()
+      await expect(widgetsGrid.getByText(/^vehicles$/i)).toHaveCount(0)
       await expect(page.locator('p.text-xs.text-muted-foreground', { hasText: /^Fahrzeuge$/ })).toHaveCount(0)
       await widgetsGrid.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-1063-dashboard-de-${viewport.name}`, {

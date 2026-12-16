@@ -82,8 +82,8 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
     ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
     : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
-  // Role-template widgets store the source key as their label: show the translated source name instead.
-  const sourceLabel = widget.sourceLabel === widget.sourceKey ? t(source.labelKey) : widget.sourceLabel
+  // The stored label is a snapshot (source key or English name): always show the translated source name.
+  const sourceLabel = t(source.labelKey)
 
   return (
     <button
