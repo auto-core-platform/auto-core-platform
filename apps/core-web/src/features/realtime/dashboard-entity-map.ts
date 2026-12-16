@@ -1,13 +1,15 @@
+import {
+  BANK_RECONCILIATION_ROOT,
+  EMPLOYEE_ROOT,
+  INVENTORY_COUNT_ROOT,
+  LOANER_ROOT,
+  LOCATION_ROOT,
+  REVENUE_GROUPS_ROOT,
+} from "@/features/realtime/realtime-query-roots";
 import { hashKey, type QueryKey } from "@tanstack/react-query";
 import { creditNoteKeys } from "@/api/useCreditNotes";
 import { customerKeys } from "@/api/customers";
 import { hrKeys } from "@/api/hr";
-import { employeeKeys } from "@/api/employees";
-import { loanerKeys } from "@/api/loaner-vehicles";
-import { bankReconciliationKeys } from "@/api/useBankReconciliation";
-import { financeKeys } from "@/api/useFinance";
-import { locationKeys } from "@/api/locations";
-import { inventoryCountKeys } from "@/api/inventory-counts";
 import { inventoryKeys } from "@/api/inventory";
 import { mechanicQueueKeys } from "@/api/mechanic";
 import { purchaseInvoiceKeys } from "@/api/usePurchaseInvoices";
@@ -157,23 +159,23 @@ const entityInvalidationMap: Record<
   },
   LOANER_VEHICLE: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [loanerKeys.all, workshopKeys.all],
+    domainQueryKeys: [LOANER_ROOT, workshopKeys.all],
   },
   LOANER_BOOKING: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [loanerKeys.all, workshopKeys.all],
+    domainQueryKeys: [LOANER_ROOT, workshopKeys.all],
   },
   EMPLOYEE: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [employeeKeys.all, hrKeys.all],
+    domainQueryKeys: [EMPLOYEE_ROOT, hrKeys.all],
   },
   BANK_TRANSACTION: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [bankReconciliationKeys.all],
+    domainQueryKeys: [BANK_RECONCILIATION_ROOT],
   },
   REVENUE_GROUP: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [financeKeys.revenueGroups()],
+    domainQueryKeys: [REVENUE_GROUPS_ROOT],
   },
   INVENTORY_STOCK: {
     dashboardSourceKeys: [],
@@ -181,11 +183,11 @@ const entityInvalidationMap: Record<
   },
   STORAGE_LOCATION: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [locationKeys.all, inventoryKeys.all],
+    domainQueryKeys: [LOCATION_ROOT, inventoryKeys.all],
   },
   INVENTORY_COUNT: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [inventoryCountKeys.all],
+    domainQueryKeys: [INVENTORY_COUNT_ROOT],
   },
 };
 

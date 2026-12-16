@@ -27,7 +27,6 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { formatPlate, normalizePlate } from '../vehicle/vehicle-plate.util.js';
@@ -75,7 +74,6 @@ import {
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_REQUEST_EXPIRED_CODE,
   ONLINE_BOOKING_REQUEST_ACCEPTED_CODE,
-  ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
@@ -353,7 +351,6 @@ export class OnlineBookingDecisionService {
     private readonly scheduleService: WorkshopScheduleService,
     private readonly domainEventStore: DomainEventStoreService,
     private readonly notifications: OnlineBookingNotificationService,
-    private readonly realtime: DashboardRealtimeService,
     private readonly audit: AuditService,
   ) {}
 
@@ -379,21 +376,6 @@ export class OnlineBookingDecisionService {
       count,
       nextExpiresAt: soonest?.hold_expires_at?.toISOString() ?? null,
     };
-  }
-
-  private emitDecided(
-    tenantId: string,
-    siteId: string,
-    requestId: string,
-    status: 'ACCEPTED' | 'REJECTED',
-  ): void {
-    this.realtime.emitEntityUpdated(tenantId, {
-      type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
-      action: 'UPDATED',
-      entityId: requestId,
-      siteId,
-      status,
-    });
   }
 
   async list(now = new Date()): Promise<BookingRequestListResponseDto> {
@@ -698,7 +680,6 @@ export class OnlineBookingDecisionService {
       return { orderId: order.id, orderNumber: order.order_number, mail };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
-    this.emitDecided(tenantId, siteId, requestId, 'ACCEPTED');
     return {
       requestId,
       status: 'ACCEPTED',
@@ -848,7 +829,6 @@ export class OnlineBookingDecisionService {
       },
     );
     await this.notifications.wakeUp(mail, tenantId);
-    this.emitDecided(tenantId, siteId, requestId, 'REJECTED');
     return { requestId, status: 'REJECTED', orderId: null, orderNumber: null };
   }
 

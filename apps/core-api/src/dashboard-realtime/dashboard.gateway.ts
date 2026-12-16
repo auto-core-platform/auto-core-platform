@@ -84,13 +84,16 @@ export async function authenticateSocketConnection(
 export function createSocketAuthMiddleware(
   authService: AuthService,
   logger: Logger,
+  /** Runs after authentication and before the client counts as connected, so it never misses an early event. */
+  prepareSocket?: (socket: Socket) => Promise<void>,
 ) {
   return (socket: Socket, next: (err?: Error) => void) => {
     authenticateSocketConnection(socket, authService)
-      .then((user) => {
+      .then(async (user) => {
         const data = socket.data as { tenantId?: string; userId?: string };
         data.tenantId = user.tenantId;
         data.userId = user.userId;
+        await prepareSocket?.(socket);
         next();
       })
       .catch((error: unknown) => {
@@ -167,15 +170,14 @@ export function buildStockTransferPayload(
 type SocketIdentity = { data: unknown };
 
 /** Runs a site-context read as the socket's user: the handshake already verified the token. */
-function runAsSocketUser<T>(
+function runInSocketTenantContext<T>(
   client: SocketIdentity,
-  siteContext: SiteContextService | undefined,
-  read: (siteContext: SiteContextService) => Promise<T>,
+  read: () => Promise<T>,
 ): Promise<T> | null {
   const data = client.data as Record<string, string | undefined>;
   const tenantId = data.tenantId;
   const userId = data.userId;
-  if (!tenantId || !userId || !siteContext) {
+  if (!tenantId || !userId) {
     return null;
   }
 
@@ -186,8 +188,19 @@ function runAsSocketUser<T>(
       tenantId,
       role: 'member',
     });
-    return read(siteContext);
+    return read();
   });
+}
+
+function runAsSocketUser<T>(
+  client: SocketIdentity,
+  siteContext: SiteContextService | undefined,
+  read: (siteContext: SiteContextService) => Promise<T>,
+): Promise<T> | null {
+  if (!siteContext) {
+    return null;
+  }
+  return runInSocketTenantContext(client, () => read(siteContext));
 }
 
 export async function resolveSocketActiveSiteId(
@@ -323,7 +336,15 @@ export class DashboardGateway
 
   afterInit(server: Server, redisUrl = resolveRedisUrl()) {
     this.server = server;
-    server.use(createSocketAuthMiddleware(this.authService, this.logger));
+    server.use(
+      createSocketAuthMiddleware(
+        this.authService,
+        this.logger,
+        async (socket) => {
+          await this.joinRooms(socket);
+        },
+      ),
+    );
     attachEngineConnectionErrorLogging(server, this.logger);
     if (this.siteContext) {
       this.logger.debug('SiteContextService initialized in DashboardGateway');
@@ -348,23 +369,23 @@ export class DashboardGateway
     );
   }
 
-  async handleConnection(client: Socket) {
-    if (!this.authService || !this.isGatewayReady()) {
-      return;
-    }
-    const data = client.data as Record<string, string | undefined>;
-
-    // The max-age timer must exist before any DB-backed step can fail or hang.
-    this.scheduleSessionExpiry(client);
-
-    // Ruling 37: the validated active site, plus a room for every authorized site, TECH and HR (AUT-2508).
-    let activeSiteId: string | null;
+  /**
+   * Ruling 37: the validated active site, plus a room for every authorized site, TECH and HR (AUT-2508). It runs in
+   * the handshake, so the socket is already in its rooms when the client sees `connect`.
+   */
+  private async joinRooms(client: Socket): Promise<string | null> {
+    const data = client.data as Record<string, string | boolean | undefined>;
     try {
-      activeSiteId = await resolveSocketActiveSiteId(client, this.siteContext);
+      const activeSiteId = await resolveSocketActiveSiteId(
+        client,
+        this.siteContext,
+      );
       await this.syncSocketRooms(client, activeSiteId);
       if (activeSiteId) {
         data.activeSiteId = activeSiteId;
       }
+      data.roomsReady = true;
+      return activeSiteId;
     } catch (error) {
       this.logger.warn(
         JSON.stringify({
@@ -375,9 +396,29 @@ export class DashboardGateway
           error: error instanceof Error ? error.message : String(error),
         }),
       );
-      // Reconnect so the site resolution runs again; otherwise site events would be missed silently.
-      client.disconnect(true);
+      throw error;
+    }
+  }
+
+  async handleConnection(client: Socket) {
+    if (!this.authService || !this.isGatewayReady()) {
       return;
+    }
+    const data = client.data as Record<string, string | boolean | undefined>;
+
+    // The max-age timer must exist before any DB-backed step can fail or hang.
+    this.scheduleSessionExpiry(client);
+
+    let activeSiteId: string | null =
+      typeof data.activeSiteId === 'string' ? data.activeSiteId : null;
+    if (!data.roomsReady) {
+      try {
+        activeSiteId = await this.joinRooms(client);
+      } catch {
+        // Already logged by joinRooms; reconnect so the room sync runs again.
+        client.disconnect(true);
+        return;
+      }
     }
 
     this.logger.debug(
@@ -427,7 +468,10 @@ export class DashboardGateway
     tenantId: string,
     userId: string,
   ) {
-    const access = await this.permissions.resolveMemberAccess(tenantId, userId);
+    // The member read is tenant-scoped, so it runs in the socket's tenant context like the site reads.
+    const access = await runInSocketTenantContext(socket, () =>
+      this.permissions.resolveMemberAccess(tenantId, userId),
+    );
     return {
       restricted: isRestrictedRealtimeAccess(access),
       canReadHr: access?.permissions.has('hr.attendance.read') ?? false,

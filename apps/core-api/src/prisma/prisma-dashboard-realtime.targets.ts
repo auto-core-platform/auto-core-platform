@@ -100,6 +100,8 @@ export const REALTIME_RECIPIENT_PATHS: Partial<
 const STATUS_FIELD: Partial<Record<DashboardEntityType, string>> = {
   PAYMENT: 'status',
   FISCAL_RECEIPT: 'state',
+  // The decision of an online booking request (accepted or rejected) is the status its event reports.
+  WORKSHOP_BOOKING_REQUEST: 'status',
 };
 
 export type RealtimeTarget = {

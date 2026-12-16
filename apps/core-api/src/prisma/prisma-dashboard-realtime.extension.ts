@@ -32,6 +32,12 @@ const pendingDashboardRealtimeEmits = new AsyncLocalStorage<
   Map<string, () => void>
 >();
 
+/**
+ * Keys of events a nested deferred scope (e.g. the audit extension's own transaction) already emitted while the
+ * surrounding write was running, so that write does not emit the same event a second time (AUT-2508).
+ */
+const flushedDuringWrite = new AsyncLocalStorage<Set<string>>();
+
 export async function runWithDeferredDashboardRealtimeEmits<T>(
   work: () => Promise<T>,
 ): Promise<T> {
@@ -48,6 +54,10 @@ export async function runWithDeferredDashboardRealtimeEmits<T>(
         return result;
       }
       const callbacks = [...pending.values()];
+      const flushed = flushedDuringWrite.getStore();
+      for (const key of pending.keys()) {
+        flushed?.add(key);
+      }
       pending.clear();
       for (const emit of callbacks) {
         emit();
@@ -197,8 +207,11 @@ export function emitRealtimeForOperation(
       // Site-scoped workshop event without a resolvable site: never sent tenant-wide (AUT-2705).
       return;
     }
+    const dedupeKey = `${tenantId}:${type}:${action}:${payload.siteId ?? ''}:${payload.entityId ?? 'bulk'}`;
+    if (flushedDuringWrite.getStore()?.has(dedupeKey)) {
+      return;
+    }
     if (pending) {
-      const dedupeKey = `${tenantId}:${type}:${action}:${payload.siteId ?? ''}:${payload.entityId ?? 'bulk'}`;
       pending.set(dedupeKey, () =>
         dashboardRealtime.emitEntityUpdated(tenantId, payload),
       );
@@ -409,7 +422,8 @@ function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
   ) {
     const ctx = Prisma.getExtensionContext(this);
     const pre = await preReadForWrite(ctx, model, operation, args as WriteArgs);
-    const result = await query(args);
+    const flushed = new Set<string>();
+    const result = await flushedDuringWrite.run(flushed, () => query(args));
     const resolved = await resolveAfterWrite(
       ctx,
       model,
@@ -418,13 +432,15 @@ function emitAfterQuery(dashboardRealtime: RealtimeEmitter, operation: string) {
       result,
       pre,
     );
-    emitRealtimeForOperation(
-      dashboardRealtime,
-      model,
-      operation,
-      result,
-      undefined,
-      resolved,
+    flushedDuringWrite.run(flushed, () =>
+      emitRealtimeForOperation(
+        dashboardRealtime,
+        model,
+        operation,
+        result,
+        undefined,
+        resolved,
+      ),
     );
     return result;
   };
@@ -506,7 +522,10 @@ export function createDashboardRealtimeExtension(
           >;
           const existed = await upsertTargetExists(ctx, model, args.where);
 
-          const result = await query(args);
+          const flushed = new Set<string>();
+          const result = await flushedDuringWrite.run(flushed, () =>
+            query(args),
+          );
           const resolved = await resolveSingleWrite(
             ctx,
             model,
@@ -514,13 +533,15 @@ export function createDashboardRealtimeExtension(
             result,
             undefined,
           );
-          emitRealtimeForOperation(
-            dashboardRealtime,
-            model,
-            'upsert',
-            result,
-            existed ? 'UPDATED' : 'CREATED',
-            resolved,
+          flushedDuringWrite.run(flushed, () =>
+            emitRealtimeForOperation(
+              dashboardRealtime,
+              model,
+              'upsert',
+              result,
+              existed ? 'UPDATED' : 'CREATED',
+              resolved,
+            ),
           );
           return result;
         },
