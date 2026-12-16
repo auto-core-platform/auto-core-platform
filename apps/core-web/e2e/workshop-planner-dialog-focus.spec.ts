@@ -52,6 +52,7 @@ for (const width of [375, 1280]) {
       await page.keyboard.press('Escape')
       await expect(sheet).toBeHidden()
       await expect(opener).toBeFocused()
+      await testInfo.attach(`planner-create-sheet-esc-focus-return-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test(`WHEN "Termin planen" opens for an existing order THEN a field has the focus, not Schließen`, async ({ page }, testInfo) => {
@@ -61,6 +62,11 @@ for (const width of [375, 1280]) {
 
       await expect(sheet.getByRole('combobox').first()).toBeFocused()
       await expect(sheet.getByRole('button', { name: 'Schließen' })).not.toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('listbox')).toBeHidden()
+      await expect(sheet.getByRole('combobox').first()).toBeFocused()
       await testInfo.attach(`planner-schedule-sheet-focus-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })

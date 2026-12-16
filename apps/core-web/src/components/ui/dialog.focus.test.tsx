@@ -81,7 +81,7 @@ describe('SheetContent initial focus (AUT-2519)', () => {
     )
 
     const order = tabbableElements(screen.getByRole('dialog'))
-    expect(order[order.length - 1]).toHaveAccessibleName(/./)
+    expect(order[order.length - 1]).toHaveClass('sheet-close')
     expect(order[0]).toBe(screen.getByLabelText('Search'))
   })
 })
