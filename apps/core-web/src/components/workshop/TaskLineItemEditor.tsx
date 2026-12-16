@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isCancelledLineItem } from '@/lib/cancelled-line-item'
+import { useLineItemFieldError } from './useLineItemFieldError'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'framer-motion'
 import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react'
@@ -157,6 +158,7 @@ export function TaskLineItemEditor({
   readOnly,
   onLineItemsChange,
 }: TaskLineItemEditorProps) {
+  const lineError = useLineItemFieldError(taskId)
   const { t } = useTranslation('glossary')
   const { t: tw } = useTranslation('workshop')
   useEffect(() => {
@@ -232,6 +234,7 @@ export function TaskLineItemEditor({
 
   function addOrMergeLineItem(next: TaskLineItem) {
     if (readOnly) return
+    lineError.markAdded()
     const { items, mergedId } = mergeLineItem(lineItems, next)
     onLineItemsChange(items)
     if (mergedId) triggerMergeFeedback(mergedId)
@@ -342,6 +345,7 @@ export function TaskLineItemEditor({
     if (readOnly || !Number.isFinite(nextQty) || nextQty <= 0) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.qty === nextQty) return
+    lineError.markEdited(lineItemId, 'qty')
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
   }
@@ -350,6 +354,7 @@ export function TaskLineItemEditor({
     if (readOnly || !Number.isFinite(nextUnitPrice) || nextUnitPrice < 0) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.unitPrice === nextUnitPrice) return
+    lineError.markEdited(lineItemId, 'unitPrice')
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
   }
@@ -359,12 +364,14 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.type !== 'LABOR') return
     if ((target.actualHours ?? null) === nextActualHours) return
+    lineError.markEdited(lineItemId, 'actualHours')
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
   }
 
   function removeLineItem(lineItemId: string) {
     if (readOnly) return
+    lineError.markAdded()
     onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
   }
 
@@ -587,6 +594,7 @@ export function TaskLineItemEditor({
                                   ariaLabel={tw('taskLineEditor.actualHoursAria')}
                                   className='w-20'
                                   onCommit={(hours) => updateLaborActualHours(item.id, hours)}
+                                  serverError={lineError.fieldError(item.id, 'actualHours')}
                                 />
                               </div>
                             )}
@@ -627,6 +635,7 @@ export function TaskLineItemEditor({
                             ariaLabel={tw('taskLineEditor.quantityAria', { name: lineName(item) })}
                             className='w-16'
                             onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
+                            serverError={lineError.fieldError(item.id, 'qty')}
                           />
                         </motion.div>
                       )}
@@ -642,6 +651,7 @@ export function TaskLineItemEditor({
                           ariaLabel={tw('taskLineEditor.unitPriceAria', { name: lineName(item) })}
                           className='w-24'
                           onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
+                          serverError={lineError.fieldError(item.id, 'unitPrice')}
                         />
                       )}
                     </TableCell>
@@ -665,6 +675,11 @@ export function TaskLineItemEditor({
             </TableBody>
           </Table>
         </div>
+        {lineError.tableError && (
+          <p role='alert' className='text-xs text-destructive'>
+            {lineError.tableError}
+          </p>
+        )}
       </div>
 
       <div className='grid grid-cols-2 gap-2 md:grid-cols-4'>

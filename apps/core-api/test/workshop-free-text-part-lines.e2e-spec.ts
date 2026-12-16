@@ -744,4 +744,108 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       await prisma.$executeRawUnsafe(addPartStatusCheck);
     }
   });
+  // AUT-2706: after "Zeile löschen" the cancelled line may come back in a replace; it must neither fail nor change.
+  it('ignores a cancelled line in a replace and keeps it unchanged (AUT-2706)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    const catalogItem = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `AUT2706-CAT-${Date.now()}`,
+        name: 'Cancelled pad',
+        cost_price: 12,
+        retail_price: 74,
+      },
+    });
+    const mainSiteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        code: `AUT2706-BIN-${Date.now()}`,
+        name: 'Cancel bin',
+        type: 'bin',
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: catalogItem.id,
+        site_id: mainSiteId,
+        location_id: bin.id,
+        quantity_on_hand: 14,
+      },
+    });
+    const replace = (
+      expectedLineItemsVersion: number,
+      items: Array<Record<string, unknown>>,
+    ) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ expectedLineItemsVersion, items });
+    const versionOf = (body: {
+      tasks: Array<{ id: string; lineItemsVersion: number }>;
+    }) => body.tasks.find((task) => task.id === taskId)!.lineItemsVersion;
+    const labor = (id: string | undefined, qty: number) => ({
+      ...(id ? { id } : {}),
+      type: 'LABOR',
+      itemNo: 'LAB-2706',
+      description: 'Work',
+      qty,
+      unitPrice: 90,
+    });
+
+    const created = await replace(0, [
+      labor(undefined, 1),
+      {
+        type: 'PART',
+        itemNo: catalogItem.sku,
+        description: catalogItem.name,
+        qty: 2,
+        unitPrice: 74,
+        catalogItemId: catalogItem.id,
+      },
+    ]).expect(200);
+    const laborLine = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId, type: 'LABOR' },
+    });
+    const partLine = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId, type: 'PART' },
+    });
+
+    // "Zeile löschen": the part has a reservation, so it is cancelled, not deleted.
+    const deleted = await replace(versionOf(created.body), [
+      labor(laborLine.id, 1),
+    ]).expect(200);
+    const cancelled = await prisma.workshopTaskLineItem.findUniqueOrThrow({
+      where: { id: partLine.id },
+    });
+    expect(cancelled.part_execution_status).toBe('CANCELLED');
+
+    // Client sends the cancelled line with qty 0 and changes another line: no 400, line untouched.
+    const withZero = await replace(versionOf(deleted.body), [
+      labor(laborLine.id, 3),
+      { ...labor(partLine.id, 0), type: 'PART', itemNo: catalogItem.sku },
+    ]).expect(200);
+    // A cancelled id with qty > 0 does not reactivate it either.
+    await replace(versionOf(withZero.body), [
+      labor(laborLine.id, 4),
+      { ...labor(partLine.id, 5), type: 'PART', itemNo: catalogItem.sku },
+    ]).expect(200);
+
+    const after = await prisma.workshopTaskLineItem.findUniqueOrThrow({
+      where: { id: partLine.id },
+    });
+    expect(after.part_execution_status).toBe('CANCELLED');
+    expect(after.quantity.toString()).toBe(cancelled.quantity.toString());
+    const laborAfter = await prisma.workshopTaskLineItem.findUniqueOrThrow({
+      where: { id: laborLine.id },
+    });
+    expect(Number(laborAfter.quantity)).toBe(4);
+
+    // Quantity 0 on a live line is still rejected.
+    await replace(versionOf(withZero.body) + 1, [
+      labor(laborLine.id, 0),
+    ]).expect(400);
+  });
 });

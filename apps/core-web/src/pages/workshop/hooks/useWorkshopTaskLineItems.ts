@@ -12,9 +12,10 @@ import type {
   WorkshopTask,
   WorkshopTaskLineItem,
 } from '@/api/types'
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { isCancelledLineItem } from '@/lib/cancelled-line-item'
+import { setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 export interface TaskLineItemInput {
   id?: string
@@ -47,6 +48,7 @@ export function buildUiLineItems(
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }
 
@@ -151,6 +153,8 @@ export function useWorkshopTaskLineItems({
       [taskId]: nextItemsForUi,
     }))
 
+    setTaskLineItemError(taskId, null)
+
     const saveOperation = async () => {
       const expectedLineItemsVersion =
         lineItemsVersionByTaskRef.current[taskId] ??
@@ -194,15 +198,19 @@ export function useWorkshopTaskLineItems({
           [taskId]: previousItems,
         }))
 
-        // A 400 carries an English validation text; the user sees the German one.
-        toast.error(
-          status === 400
-            ? i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
+        const invalidLineItems = i18n.t('taskLineItems.toast.invalidLineItems', { ns: 'workshop' })
+        // A coded error keeps its own translated reason; a bare 400 gets the line-specific text.
+        const message =
+          status === 400 && !getErrorBody(error)?.code
+            ? invalidLineItems
             : getErrorMessage(
                 error,
-                i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }),
-              ),
-        )
+                status === 400
+                  ? invalidLineItems
+                  : i18n.t('taskLineItems.toast.updateFailed', { ns: 'workshop' }),
+              )
+        setTaskLineItemError(taskId, message)
+        toast.error(message)
       }
     }
 

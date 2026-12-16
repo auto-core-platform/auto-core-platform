@@ -538,7 +538,8 @@ export function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineIt
 }
 
 function countLineTypes(lineItems: TaskLineItem[]) {
-  const count = (type: TaskLineItem['type']) => lineItems.filter((item) => item.type === type).length
+  const count = (type: TaskLineItem['type']) =>
+    lineItems.filter((item) => item.type === type && item.partExecutionStatus !== 'CANCELLED').length
   return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
 }
 

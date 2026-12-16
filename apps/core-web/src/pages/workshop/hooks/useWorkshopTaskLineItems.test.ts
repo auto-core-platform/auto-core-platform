@@ -95,6 +95,14 @@ describe('useWorkshopTaskLineItems', () => {
       expect(uiItems[0].actualHours).toBeNull()
     })
 
+    it('keeps a cancelled line cancelled through the optimistic override', () => {
+      const ui = buildUiLineItems('task-1', [
+        { id: '8c1f6c8e-0000-4000-8000-000000000002', type: 'PART', itemNo: 'B', description: 'b', qty: 0, unitPrice: 1, partExecutionStatus: 'CANCELLED' },
+      ])
+      expect(ui[0].partExecutionStatus).toBe('CANCELLED')
+      expect(buildApiLineItemsPayload(ui as TaskLineItemInput[])).toEqual([])
+    })
+
     it('buildApiLineItemsPayload never sends cancelled lines', () => {
       const payload = buildApiLineItemsPayload([
         { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'A', description: 'a', qty: 2, unitPrice: 1 },

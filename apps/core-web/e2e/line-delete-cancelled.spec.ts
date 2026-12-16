@@ -28,6 +28,7 @@ for (const viewport of [
       let sent: Array<Record<string, unknown>> = [];
       await page.route(AutoCorePage.apiRouteMatcher(LINE_ROUTE), async (route) => {
         sent = (route.request().postDataJSON() as { items: Array<Record<string, unknown>> }).items;
+        lines[0] = { ...lines[0], qty: 3 };
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -39,8 +40,11 @@ for (const viewport of [
       await workshop.openTask('General Inspection');
       await expect(page.getByText('LIVE-1').first()).toBeVisible();
       await expect(page.getByText('GONE-1')).toHaveCount(0);
+      const table = page.locator('table').filter({ hasText: 'LIVE-1' }).first();
+      await expect(page.getByRole('button', { name: /1 Teil ·/ })).toBeVisible();
+      await table.scrollIntoViewIfNeeded();
       await testInfo.attach(`cancelled-line-hidden-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await table.screenshot(),
         contentType: 'image/png',
       });
 
@@ -50,8 +54,10 @@ for (const viewport of [
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]).toEqual(expect.objectContaining({ id: LIVE_ID, qty: 3 }));
       expect(sent.some((item) => item.id === CANCELLED_ID)).toBe(false);
+      await expect(page.getByRole('textbox', { name: 'Menge für Position Teil LIVE-1' })).toHaveValue('3');
+      await table.scrollIntoViewIfNeeded();
       await testInfo.attach(`cancelled-line-qty-saved-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await table.screenshot(),
         contentType: 'image/png',
       });
       expect(errors.filter((entry) => entry.startsWith('pageerror') || /line-items/.test(entry))).toEqual([]);
@@ -72,9 +78,13 @@ for (const viewport of [
       const qty = page.getByRole('textbox', { name: 'Menge für Position Teil LIVE-1' });
       await qty.fill('3');
       await qty.press('Enter');
-      await expect(page.getByText('Ungültige Positionen. Mengen prüfen und erneut versuchen.')).toBeVisible();
+      const reason = page.getByRole('alert').filter({ hasText: 'Ungültige Positionen. Mengen prüfen und erneut versuchen.' });
+      await expect(reason.first()).toBeVisible();
+      await expect(qty).toHaveAttribute('aria-invalid', 'true');
+      const table = page.locator('table').filter({ hasText: 'LIVE-1' }).first();
+      await table.scrollIntoViewIfNeeded();
       await testInfo.attach(`line-change-rejected-de-${viewport.name}`, {
-        body: await page.screenshot(),
+        body: await table.screenshot(),
         contentType: 'image/png',
       });
     });
