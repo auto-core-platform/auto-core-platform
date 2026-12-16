@@ -224,7 +224,10 @@ describe('AuditService', () => {
 
     const result = await service.findAll({});
 
-    expect(prisma.auditLog.findMany).toHaveBeenCalledTimes(1);
+    const noiseScans = (
+      prisma.auditLog.findMany.mock.calls as [{ select?: unknown }][]
+    ).filter(([arg]) => 'before' in ((arg.select as object) ?? {}));
+    expect(noiseScans).toHaveLength(0);
     expect(result.data).toEqual([]);
   });
 
@@ -307,6 +310,33 @@ describe('AuditService', () => {
     const result = await service.findAll({});
 
     expect(result.data[0].actorName).toBe('Anna Huber');
+  });
+
+  it('AUT-2647: onlyRealChanges hides legacy noise rows by id and reads only', async () => {
+    prisma.auditLog.findMany.mockResolvedValueOnce([
+      { id: 'noise-1', before: { a: 1, b: 2 }, after: { a: 2 } },
+      { id: 'real-1', before: { a: 1, b: 2 }, after: { a: 2, b: 2 } },
+    ]);
+
+    await service.findAll({ onlyRealChanges: true });
+
+    const calls = prisma.auditLog.findMany.mock.calls as [
+      { where: unknown; select?: unknown },
+    ][];
+    expect(calls[0][0].select).toEqual({ id: true, before: true, after: true });
+    expect(calls[1][0].where).toMatchObject({
+      AND: [{ NOT: { id: { in: ['noise-1'] } } }],
+    });
+    expect(prisma.auditLog).not.toHaveProperty('update');
+    expect(prisma.auditLog).not.toHaveProperty('delete');
+  });
+
+  it('AUT-2647: without onlyRealChanges no noise lookup runs', async () => {
+    await service.findAll({});
+    const noiseScans = (
+      prisma.auditLog.findMany.mock.calls as [{ select?: unknown }][]
+    ).filter(([arg]) => 'before' in ((arg.select as object) ?? {}));
+    expect(noiseScans).toHaveLength(0);
   });
 
   it('searches the actor by name through tenant members, never an email column on the row', async () => {

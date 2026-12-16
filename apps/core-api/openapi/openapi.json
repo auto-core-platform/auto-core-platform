@@ -1521,6 +1521,15 @@
             }
           },
           {
+            "name": "onlyRealChanges",
+            "required": false,
+            "in": "query",
+            "description": "Hide legacy noise rows whose after side lacks fields of the before side (read filter only, rows stay unchanged)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",

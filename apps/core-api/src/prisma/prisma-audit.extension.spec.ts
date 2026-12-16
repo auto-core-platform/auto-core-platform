@@ -104,6 +104,102 @@ describe('Prisma Audit Extension', () => {
   });
 
   describe('applyAuditUpdate', () => {
+    describe('AUT-2647: update with select/include', () => {
+      const fullBefore = {
+        id: 'fs-1',
+        tenant_id: TENANT_ID,
+        next_workshop_order_number: 5,
+        workshop_order_prefix: 'WO-',
+        lock_date: '2026-10-31T00:00:00.000Z',
+        invoice_prefix: 'RE-',
+        dunning_enabled: true,
+      };
+      const runSelectUpdate = async (
+        afterFull: Record<string, unknown>,
+        selected: Record<string, unknown>,
+        data: Record<string, unknown>,
+      ) => {
+        const financeFindFirst = jest
+          .fn()
+          .mockResolvedValueOnce(fullBefore)
+          .mockResolvedValueOnce(afterFull);
+        const ctx = {
+          ...mockContext,
+          financeSettings: { findFirst: financeFindFirst },
+        };
+        const queryFn = jest.fn().mockResolvedValue(selected);
+        const result = await runWithContext(undefined, undefined, () =>
+          applyAuditUpdate.call(
+            ctx,
+            ctx,
+            'FinanceSettings',
+            {
+              where: { tenant_id: TENANT_ID },
+              data,
+              select: Object.fromEntries(
+                Object.keys(selected).map((k) => [k, true]),
+              ),
+            },
+            queryFn,
+          ),
+        );
+        return { result, written: mockAuditLogCreate.mock.calls };
+      };
+      const diffOf = (calls: unknown[][]) =>
+        (calls[0][0] as { data: Record<string, unknown> }).data;
+
+      it('counter increment lists only the changed field, not unselected columns', async () => {
+        const { result, written } = await runSelectUpdate(
+          { ...fullBefore, next_workshop_order_number: 6 },
+          { next_workshop_order_number: 6 },
+          { next_workshop_order_number: { increment: 1 } },
+        );
+        expect(result).toEqual({ next_workshop_order_number: 6 });
+        const data = diffOf(written);
+        expect(data.changed_fields).toEqual(['next_workshop_order_number']);
+        expect(data.diff).toEqual({
+          next_workshop_order_number: { before: 5, after: 6 },
+        });
+        expect(data.after).toHaveProperty(
+          'lock_date',
+          '2026-10-31T00:00:00.000Z',
+        );
+      });
+
+      it('lists both fields when two selected fields really change', async () => {
+        const { written } = await runSelectUpdate(
+          {
+            ...fullBefore,
+            next_workshop_order_number: 6,
+            workshop_order_prefix: 'AU-',
+          },
+          { next_workshop_order_number: 6, workshop_order_prefix: 'AU-' },
+          {
+            next_workshop_order_number: { increment: 1 },
+            workshop_order_prefix: 'AU-',
+          },
+        );
+        expect(diffOf(written).changed_fields).toEqual([
+          'next_workshop_order_number',
+          'workshop_order_prefix',
+        ]);
+      });
+
+      it('still logs a real lock_date change in full', async () => {
+        const { written } = await runSelectUpdate(
+          { ...fullBefore, lock_date: '2026-11-30T00:00:00.000Z' },
+          { lock_date: '2026-11-30T00:00:00.000Z' },
+          { lock_date: new Date('2026-11-30T00:00:00.000Z') },
+        );
+        expect(diffOf(written).diff).toEqual({
+          lock_date: {
+            before: '2026-10-31T00:00:00.000Z',
+            after: '2026-11-30T00:00:00.000Z',
+          },
+        });
+      });
+    });
+
     it('captures before and after snapshots, diff, and writes AuditLog for audited models', async () => {
       const beforeRow = {
         id: 'cust-1',
@@ -233,7 +329,10 @@ describe('Prisma Audit Extension', () => {
           mockContext,
           mockContext,
           'Bay',
-          { where: { id: 'vend-1' }, data: { name: 'Vendor A Updated', apiKey: 'secret-key-2' } },
+          {
+            where: { id: 'vend-1' },
+            data: { name: 'Vendor A Updated', apiKey: 'secret-key-2' },
+          },
           queryFn,
         ),
       );

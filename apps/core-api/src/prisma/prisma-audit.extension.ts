@@ -74,6 +74,7 @@ interface AuditBatchContext {
 
 interface PreparedSingleContext {
   actor: AuditActorContext;
+  modelDelegate?: PrismaModelDelegate;
   auditLogDelegate?: AuditLogDelegate;
   beforeRaw: unknown;
 }
@@ -836,6 +837,28 @@ async function withAuditTransaction(
   );
 }
 
+/**
+ * A write with `select`/`include` returns only part of the row, while the
+ * before snapshot is the full row. Comparing them would report every unselected
+ * column as changed. Re-read the full row (inside the write transaction) so both
+ * sides cover the same columns; the stored diff is still built from fields only.
+ */
+async function resolveAuditAfterRow(
+  prepared: PreparedSingleContext,
+  args: PrismaQueryArgs,
+  afterRaw: unknown,
+): Promise<unknown> {
+  if (!args.select && !args.include) {
+    return afterRaw;
+  }
+  const delegate = prepared.modelDelegate;
+  const id = extractEntityId(afterRaw) ?? extractEntityId(prepared.beforeRaw);
+  if (typeof delegate?.findFirst !== 'function' || !id) {
+    return afterRaw;
+  }
+  return (await delegate.findFirst({ where: { id } })) ?? afterRaw;
+}
+
 async function prepareSingleOperation(
   interceptorCtx: AuditInterceptorContext,
   actor: AuditActorContext,
@@ -852,7 +875,7 @@ async function prepareSingleOperation(
     interceptorCtx.args?.where,
   );
 
-  return { actor, auditLogDelegate, beforeRaw };
+  return { actor, modelDelegate, auditLogDelegate, beforeRaw };
 }
 
 async function prepareBatchOperation(
@@ -903,11 +926,12 @@ export async function applyAuditUpdate(
       return afterRaw;
     }
     const entityId = resolveEntityId(afterRaw, prepared.beforeRaw, ctx.args);
+    const auditAfter = await resolveAuditAfterRow(prepared, ctx.args, afterRaw);
     const payload = createUpdateRecord(
       ctx.model,
       entityId,
       prepared.beforeRaw,
-      afterRaw,
+      auditAfter,
     );
 
     await writeAuditLog(prepared.auditLogDelegate, prepared.actor, payload);
@@ -956,11 +980,12 @@ export async function applyAuditUpsert(
     if (isNoOpUpdateData(ctx.args.update)) {
       return afterRaw;
     }
+    const auditAfter = await resolveAuditAfterRow(prepared, ctx.args, afterRaw);
     const payload = createUpdateRecord(
       ctx.model,
       entityId,
       prepared.beforeRaw ?? {},
-      afterRaw,
+      auditAfter,
     );
     await writeAuditLog(prepared.auditLogDelegate, prepared.actor, payload);
     return afterRaw;
