@@ -2824,6 +2824,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       return dialog
     }
 
+    test('AUT-2519: WHEN the add dialog opens THEN the search field has the focus, not Schließen (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 800 })
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [])
+      const dialog = await openAddDialog(page)
+
+      await expect(dialog.getByLabel('Fahrzeug suchen')).toBeFocused()
+      await expect(dialog.getByRole('button', { name: 'Schließen' })).not.toBeFocused()
+      await testInfo.attach('loaner-add-dialog-focus-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
     test('customer vehicle is not selectable in the search (de, desktop)', async ({ page }, testInfo) => {
       const problems = trackErrors(page)
       await setupLoanerRoutes(page)
