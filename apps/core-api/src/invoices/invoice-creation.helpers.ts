@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -177,6 +178,7 @@ export function buildDraftInvoiceLineItem(
 
   return {
     tenant_id: tenantId ?? item.tenant_id ?? '',
+    ...(lineIndex !== undefined ? { position: lineIndex } : {}),
     workshop_task_line_item_id: item.id ?? null,
     catalog_item_id: item.catalog_item_id ?? item.catalogItemId ?? null,
     description: item.description,
@@ -596,7 +598,7 @@ export async function persistDraftInvoice(
         },
       },
       include: {
-        items: true,
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
         customer: true,
         vehicle: true,
         workshop_order: true,

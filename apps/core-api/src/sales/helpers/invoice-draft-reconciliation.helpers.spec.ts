@@ -1,3 +1,4 @@
+import { INVOICE_ITEM_LINE_ORDER } from './document-line-order.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus } from '@prisma/client';
 import { reconcileDraftInvoiceItems } from './invoice-draft-reconciliation.helpers.js';
@@ -144,7 +145,7 @@ describe('invoice-draft-reconciliation.helpers', () => {
       expect.objectContaining({
         include: {
           items: {
-            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: INVOICE_ITEM_LINE_ORDER,
           },
         },
       }),

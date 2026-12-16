@@ -964,14 +964,23 @@ describe('MCP server (e2e)', () => {
     await request(app.getHttpServer()).post('/api/mcp').send({}).expect(401);
   });
 
-  it('rejects TECH role like other back-office APIs', async () => {
-    await asRole('TECH', () =>
+  it('rejects TECH role with the same 403 code as a blocked REST route (AUT-2478)', async () => {
+    const mcp = await asRole('TECH', () =>
       request(app.getHttpServer())
         .post('/api/mcp')
         .set('Authorization', techHeaderA)
         .send({ jsonrpc: '2.0', method: 'initialize', id: 1, params: {} })
         .expect(403),
     );
+    const rest = await asRole('TECH', () =>
+      request(app.getHttpServer())
+        .get('/api/customers')
+        .set('Authorization', techHeaderA)
+        .expect(403),
+    );
+    expect(mcp.body.code).toBe('FORBIDDEN_PERMISSION');
+    expect(rest.body.code).toBe(mcp.body.code);
+    expect(JSON.stringify(mcp.body)).not.toMatch(/OWNER|ADMIN|ADVISOR|@/);
   });
 
   it('allows SALES (ADVISOR) to initialize', async () => {
@@ -2929,7 +2938,7 @@ describe('MCP server (e2e)', () => {
           );
           expect(result).toMatchObject({
             isError: true,
-            content: [{ text: 'Missing permission for this MCP tool.' }],
+            content: [{ text: 'Access denied.' }],
           });
         }
       });

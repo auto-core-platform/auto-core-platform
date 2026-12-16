@@ -125,6 +125,36 @@ describe('invoice-line-items.helpers', () => {
     ]);
   });
 
+  it('AUT-2540 scenario 4: removing and adding lines keeps positions gap-free in payload order', async () => {
+    prisma.catalogItem.findMany.mockResolvedValue([]);
+    const line = (description: string) => ({
+      description,
+      quantity: 1,
+      unitPrice: 1,
+      taxRate: 20,
+    });
+    const positions = async (names: string[]) =>
+      (
+        await buildFormattedInvoiceItems(scoped, 'tenant-1', names.map(line))
+      ).formattedItems.map((item) => [item.description, item.position]);
+
+    expect(await positions(['A', 'B', 'C'])).toEqual([
+      ['A', 0],
+      ['B', 1],
+      ['C', 2],
+    ]);
+    expect(await positions(['A', 'C'])).toEqual([
+      ['A', 0],
+      ['C', 1],
+    ]);
+    expect(await positions(['A', 'X', 'C', 'D'])).toEqual([
+      ['A', 0],
+      ['X', 1],
+      ['C', 2],
+      ['D', 3],
+    ]);
+  });
+
   it('Scenario 2: computes Prisma.Decimal totals matching snapshot for 1.5 x 12.99 and 2 x 10.03 at 20%', async () => {
     const result = await buildFormattedInvoiceItems(scoped, 'tenant-1', [
       {

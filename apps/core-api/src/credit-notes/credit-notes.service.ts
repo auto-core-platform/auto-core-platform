@@ -1,3 +1,5 @@
+import { orderItemsBySnapshot } from '../sales/helpers/invoice-item-snapshot-order.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -753,12 +755,12 @@ export class CreditNotesService {
   ) {
     const invoice = await tx.invoice.findFirst({
       where: { id: invoiceId, tenant_id: tenantId },
-      include: { items: { orderBy: { createdAt: 'asc' } } },
+      include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
     });
     if (!invoice) {
       throw new NotFoundException('Invoice not found');
     }
-    return invoice;
+    return orderItemsBySnapshot(invoice);
   }
 
   private async loadCreditNote(tenantId: string, id: string) {

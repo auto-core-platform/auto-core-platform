@@ -1,6 +1,5 @@
 import {
   Injectable,
-  BadRequestException,
   ConflictException,
   NotFoundException,
   UnprocessableEntityException,
@@ -500,9 +499,11 @@ export class PurchaseReceiptService {
 
   private assertReceivable(order: ReceiptPurchaseOrder): void {
     if (!RECEIVABLE_STATUSES.has(order.status)) {
-      throw new BadRequestException(
-        'Only DRAFT, SENT, or PARTIAL purchase orders can receive items',
-      );
+      throw new ConflictException({
+        code: 'PURCHASE_ORDER_NOT_RECEIVABLE',
+        message: 'Purchase order cannot receive items in its current status.',
+        status: order.status,
+      });
     }
   }
 

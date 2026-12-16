@@ -105,7 +105,8 @@ export class SettlementService {
     };
     const [payment, bankPayments] = await Promise.all([
       this.prisma.payment.findFirst({
-        where: paymentScope,
+        // AUT-2542: a reversed payment never counts as the invoice's payment.
+        where: { ...paymentScope, status: { not: PaymentStatus.REVERSED } },
         orderBy: { createdAt: 'desc' },
         include: {
           fiscal_receipts: {
@@ -118,7 +119,14 @@ export class SettlementService {
         },
       }),
       this.prisma.payment.findMany({
-        where: { ...paymentScope, method: PaymentMethod.BANK_TRANSFER },
+        // History: every bank allocation plus reversed payments of any method (cash/card Storno, AUT-2542).
+        where: {
+          ...paymentScope,
+          OR: [
+            { method: PaymentMethod.BANK_TRANSFER },
+            { status: PaymentStatus.REVERSED },
+          ],
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
@@ -126,6 +134,7 @@ export class SettlementService {
           method: true,
           amount: true,
           currency: true,
+          external_receipt_date: true,
           // Internal references only: never remitter name, IBAN or reference text (third-party payers, AUT-2633).
           bank_transaction: { select: { booking_date: true, bank_ref: true } },
         },
@@ -141,13 +150,17 @@ export class SettlementService {
     if (!bankPayments.length) return settlement;
     return {
       ...settlement,
-      bankPayments: bankPayments.map(({ bank_transaction, ...allocation }) => ({
-        ...allocation,
-        amount: allocation.amount.toFixed(2),
-        bookingDate:
-          bank_transaction?.booking_date.toISOString().slice(0, 10) ?? null,
-        reference: bank_transaction?.bank_ref ?? null,
-      })),
+      bankPayments: bankPayments.map(
+        ({ bank_transaction, external_receipt_date, ...allocation }) => ({
+          ...allocation,
+          amount: allocation.amount.toFixed(2),
+          bookingDate:
+            (bank_transaction?.booking_date ?? external_receipt_date)
+              ?.toISOString()
+              .slice(0, 10) ?? null,
+          reference: bank_transaction?.bank_ref ?? null,
+        }),
+      ),
     };
   }
 

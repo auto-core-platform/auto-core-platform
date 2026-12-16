@@ -28,6 +28,19 @@ describe('InvoicePaymentsCard (AUT-2633)', () => {
     expect(within(rows[1]).getByText(deFinance.settlement.payments.reversed)).toBeInTheDocument()
   })
 
+  it('shows a reversed cash payment with its method as Storno (AUT-2542)', () => {
+    render(
+      <InvoicePaymentsCard
+        settlement={withPayments([
+          { id: 'p3', method: 'CASH', status: 'REVERSED', amount: '120.00', currency: 'EUR', bookingDate: null, reference: null },
+        ])}
+      />,
+    )
+    const [row] = screen.getAllByTestId('invoice-payment-row')
+    expect(within(row).getByText(deFinance.settlement.methodCash)).toBeInTheDocument()
+    expect(within(row).getByText(deFinance.settlement.payments.reversed)).toBeInTheDocument()
+  })
+
   it('renders no card without settlement data (no read right)', () => {
     const { container } = render(<InvoicePaymentsCard settlement={undefined} />)
     expect(container).toBeEmptyDOMElement()

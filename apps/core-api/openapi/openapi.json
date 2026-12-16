@@ -69931,7 +69931,9 @@
           "method": {
             "type": "string",
             "enum": [
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "CASH",
+              "CARD"
             ]
           },
           "status": {
@@ -70006,7 +70008,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Bank allocation history. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"
