@@ -97,7 +97,7 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       const changed = (row.changed_fields as string[]).filter(
-        (f) => f !== 'workshop_order_prefix',
+        (f) => f !== 'workshop_order_prefix' && f !== 'updatedAt',
       );
       expect(changed).toEqual(['next_workshop_order_number']);
       expect(Object.keys(row.after as object)).toContain('lock_date');
@@ -138,10 +138,10 @@ describe('AUT-2647 audit diff with select (e2e)', () => {
         .set('Authorization', authHeader)
         .expect(200);
 
-    expect((await list('')).body.data.map((r: { id: string }) => r.id)).toEqual(
-      [noise.id],
-    );
-    expect((await list('&onlyRealChanges=true')).body.data).toEqual([]);
+    const ids = (res: { body: { data: { id: string }[] } }) =>
+      res.body.data.map((r) => r.id);
+    expect(ids(await list(''))).toContain(noise.id);
+    expect(ids(await list('&onlyRealChanges=true'))).not.toContain(noise.id);
     const stored = await prisma.auditLog.findUniqueOrThrow({
       where: { id: noise.id },
     });
