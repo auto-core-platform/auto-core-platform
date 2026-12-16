@@ -2270,6 +2270,7 @@
       "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
     },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
+    "overrunSettledLine": "Mehrbetrag {{amount}} gemeldet · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
     "overrunPendingLine": "Version {{version}} ({{amount}}) gesendet am {{date}}, Antwort des Kunden ausstehend",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",

@@ -334,6 +334,26 @@ function OverrunNoticeLine({ overrun }: { overrun: WorkshopEstimateOverrunWarnin
   )
 }
 
+/** The customer was told the current total and did not decline: nothing is left to do, so no warning (AUT-2655). */
+function isOverrunSettled(overrun: WorkshopEstimateOverrunWarning): boolean {
+  return !overrun.requires_customer_notice && overrun.notified_at !== null && overrun.customer_reaction !== 'DECLINED'
+}
+
+/** The quiet line that replaces the warning once the customer agreed to the current total. */
+function OverrunSettledLine({ overrun }: { overrun: WorkshopEstimateOverrunWarning }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <p className='text-sm text-muted-foreground' data-testid='estimate-overrun-settled'>
+      {t('estimateCard.overrunSettledLine', {
+        amount: formatEstimateMoney(overrun.notified_amount_gross ?? overrun.current_total_gross),
+        channel: optionLabel(advisorChannelOptions(), overrun.notified_channel),
+        reaction: optionLabel(customerReactionOptions(), overrun.customer_reaction),
+        date: formatEstimateDateTime(overrun.notified_at),
+      })}
+    </p>
+  )
+}
+
 interface EstimateOverrunBannerProps {
   overrun: WorkshopEstimateOverrunWarning | null
   /** The sent version that already covers the current total, when the customer's answer is still open. */
@@ -359,6 +379,9 @@ function EstimateOverrunBanner({
   const lines = overrun ? describeEstimateOverrun(overrun) : []
   if (!overrun || lines.length === 0) {
     return null
+  }
+  if (isOverrunSettled(overrun)) {
+    return <OverrunSettledLine overrun={overrun} />
   }
   return (
     <Alert className='border-warning/40 bg-warning/10 text-warning [&>svg]:text-warning' data-testid='estimate-overrun-banner'>

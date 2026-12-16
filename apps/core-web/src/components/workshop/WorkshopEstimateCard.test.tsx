@@ -12,6 +12,7 @@ import type {
   WorkshopEstimateVersionSummary,
 } from '@/api/workshop-estimates'
 import * as estimateApi from '@/api/workshop-estimates'
+import type { WorkshopEstimateOverrunWarning } from '@/api/workshop-estimates'
 import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
@@ -836,6 +837,63 @@ describe('WorkshopEstimateCard order refresh', () => {
     // The same revision again does not trigger another read.
     view.rerender(withClient(card('IN_PROGRESS', false, '[{"id":"task-1"}]')))
     expect(invalidate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('overrun banner vs. settled line (AUT-2655)', () => {
+  const SETTLED: WorkshopEstimateOverrunWarning = {
+    ...OVERRUN_OVER_THRESHOLD,
+    current_total_gross: '790.08',
+    notified_at: '2026-12-14T10:00:00.000Z',
+    notified_channel: 'PHONE' as const,
+    notified_amount_gross: '790.08',
+    customer_reaction: 'AGREED' as const,
+    requires_customer_notice: false,
+  }
+
+  function renderWith(warning: WorkshopEstimateOverrunWarning) {
+    store.versions = [sentVersion('v1', 1)]
+    syncStore()
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: warning }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+  }
+
+  it('shows only a neutral line when the customer agreed to the current total', () => {
+    renderWith(SETTLED)
+
+    expect(screen.queryByTestId('estimate-overrun-banner')).toBeNull()
+    const line = screen.getByTestId('estimate-overrun-settled')
+    expect(line).toHaveTextContent(/790,08/)
+    expect(line).toHaveTextContent('Zugestimmt')
+    expect(line.className).toContain('text-muted-foreground')
+    expect(line.className).not.toMatch(/warning|destructive/)
+    expect(line.querySelector('svg')).toBeNull()
+  })
+
+  it('shows the banner again when the total rose after the notice', () => {
+    renderWith({ ...SETTLED, current_total_gross: '850.00', requires_customer_notice: true })
+
+    expect(screen.getByTestId('estimate-overrun-banner')).toBeTruthy()
+    expect(screen.queryByTestId('estimate-overrun-settled')).toBeNull()
+  })
+
+  it('keeps the banner when the customer declined', () => {
+    renderWith({ ...SETTLED, customer_reaction: 'DECLINED' })
+
+    expect(screen.getByTestId('estimate-overrun-banner')).toBeTruthy()
+    expect(screen.queryByTestId('estimate-overrun-settled')).toBeNull()
+  })
+
+  it('shows the banner while the customer was not told yet', () => {
+    renderWith(OVERRUN_OVER_THRESHOLD)
+
+    expect(screen.getByTestId('estimate-overrun-banner')).toBeTruthy()
+    expect(screen.queryByTestId('estimate-overrun-settled')).toBeNull()
   })
 })
 
