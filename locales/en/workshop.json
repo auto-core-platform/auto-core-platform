@@ -2280,7 +2280,7 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
-    "versionDraftSubline": "Draft · not sent yet",
+    "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
