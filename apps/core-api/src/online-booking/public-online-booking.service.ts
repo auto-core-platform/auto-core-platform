@@ -13,6 +13,7 @@ import {
   ONLINE_BOOKING_NOT_FOUND,
   PUBLIC_SLUG_PATTERN,
 } from './online-booking.constants.js';
+import { isInsideBookingWindow } from './online-booking-limits.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 
 export type PublicSlotsView = {
@@ -25,8 +26,8 @@ export type PublicSlotsView = {
  * Public, unauthenticated slot list of one site (ADR-0041 §3, §6.6). The slug resolves to `{ tenantId, siteId }`
  * server-side; both are then passed explicitly to the slot engine. Only start and end times leave this service.
  *
- * Occupancy is scheduled orders for now. Verified holds (N1-3a), the online share of capacity, `min_lead_hours`
- * and `max_days_ahead` are added to the slot engine when their settings exist; the response shape stays stable.
+ * Occupancy is scheduled orders and holds. Slots outside `[now + min_lead_hours, now + max_days_ahead]` are dropped
+ * with the same function the booking check uses, so the list never offers a slot outside the booking window.
  */
 @Injectable()
 export class PublicOnlineBookingService {
@@ -48,7 +49,7 @@ export class PublicOnlineBookingService {
     if (!site?.onlineBookingEnabled) {
       throw this.notFound();
     }
-    const { tenantId, siteId } = site;
+    const { tenantId, siteId, limits } = site;
     this.tenantContext.setPublicOnlineBookingTenant(tenantId);
 
     const type = await this.prisma.workshopAppointmentType.findFirst({
@@ -87,8 +88,13 @@ export class PublicOnlineBookingService {
     });
 
     // Bays are interchangeable for the customer: one entry per start time, no bay data.
+    // Same window as the booking check: no past slots, none inside the lead time, none beyond the horizon (AUT-2516).
+    const now = new Date();
     const starts = new Map<number, { startAt: string; endAt: string }>();
     for (const slot of result.slots) {
+      if (!isInsideBookingWindow(slot.startAt, now, limits)) {
+        continue;
+      }
       starts.set(slot.startAt.getTime(), {
         startAt: slot.startAt.toISOString(),
         endAt: slot.endAt.toISOString(),
