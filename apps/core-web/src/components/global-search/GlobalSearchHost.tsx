@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useRestoreFocusOnClose } from '@/hooks/useRestoreFocusOnClose'
 import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
 
 const GlobalSearch = React.lazy(() =>
@@ -14,6 +15,7 @@ export function GlobalSearchHost({
   onOpenChange: (open: boolean) => void
 }) {
   const [typedAhead, consumeTypeAhead] = useGlobalSearchTypeAhead(open)
+  useRestoreFocusOnClose(open)
   if (!open) return null
   return (
     <React.Suspense fallback={null}>
