@@ -83,6 +83,7 @@ export function createAgentProposalSpecHarness() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     workshopTaskLineItem: {
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue({ id: 'line-1' }),
     },
     customer: {

@@ -30,6 +30,7 @@ describe('labor AW parity (AUT-1917)', () => {
     workshopTask: { findFirst: jest.fn(), updateMany: jest.fn() },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
       create: jest.fn(),
     },
@@ -107,6 +108,7 @@ describe('labor AW parity (AUT-1917)', () => {
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.workshopTaskLineItem.findFirst.mockResolvedValue(null);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
     mockPrisma.workshopTaskLineItem.create.mockResolvedValue({
       id: 'line',
       type: 'LABOR',
