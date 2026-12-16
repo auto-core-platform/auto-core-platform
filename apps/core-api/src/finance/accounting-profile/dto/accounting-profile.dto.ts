@@ -181,6 +181,17 @@ export class AccountingProfileSerializerParamsDto {
     type: String,
     nullable: true,
     description:
+      'Second account for stock adjustments: the inventory account (AUT-2596). 1 to 9 digits.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  stockAdjustmentStockAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
       'Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits.',
   })
   @IsOptional()

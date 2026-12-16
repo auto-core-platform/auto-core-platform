@@ -1770,6 +1770,13 @@
         "formatVersion": "Format version",
         "system": "Accounting system"
       },
+      "stockAccounts": {
+        "title": "Stock booking accounts",
+        "infoAria": "Note on the stock booking accounts",
+        "info": "Digits only (1–9). Both accounts are needed: stock bookings in the period are blocked in the export without them.",
+        "stockLabel": "Inventory account",
+        "counterLabel": "Counter account for stock change"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Note on the expense account",
         "label": "Expense account for incoming bills",

@@ -44,8 +44,10 @@ function buildBookingText(input: {
 }): string {
   const base =
     input.documentKind === 'CREDIT_NOTE' && input.originalInvoiceNumber
-      ? `CN ${input.documentNumber} / RE ${input.originalInvoiceNumber}`
-      : `RE ${input.documentNumber}`;
+      ? `Gutschrift ${input.documentNumber} zu ${input.originalInvoiceNumber}`
+      : input.documentKind === 'CREDIT_NOTE'
+        ? `Gutschrift ${input.documentNumber}`
+        : `Rechnung ${input.documentNumber}`;
   return base.slice(0, 60);
 }
 
@@ -297,26 +299,42 @@ function sanitizeStockAdjustmentText(value: string): string {
     .trim();
 }
 
+const STOCK_ADJUSTMENT_REASON_LABEL: Record<string, string> = {
+  INVENTORY_COUNT: 'Inventurdifferenz',
+  BREAKAGE: 'Bruch',
+  SHRINKAGE: 'Schwund',
+  FOUND: 'Fund',
+  BOOKING_ERROR: 'Buchungskorrektur',
+  OTHER: 'Bestandskorrektur',
+};
+
+function stockAdjustmentReasonLabel(reason: string | null): string {
+  return (
+    STOCK_ADJUSTMENT_REASON_LABEL[reason ?? 'OTHER'] ?? 'Bestandskorrektur'
+  );
+}
+
 function buildStockAdjustmentBookingText(
   tx: StockAdjustmentCandidateTx,
 ): string {
-  const reasonLabel = sanitizeStockAdjustmentText(tx.reason ?? 'ADJUSTMENT');
-  const txShort = tx.id.slice(0, 8);
-  const reversalPointer = tx.reversal_of_transaction_id
-    ? ` rev:${tx.reversal_of_transaction_id.slice(0, 8)}`
+  const reasonLabel = stockAdjustmentReasonLabel(tx.reason);
+  const reversalLabel = tx.reversal_of_transaction_id
+    ? ' (Storno)'
     : tx.reversed_by.length > 0
-      ? ` revBy:${tx.reversed_by[0].id.slice(0, 8)}`
+      ? ' (storniert)'
       : '';
-  const suffix = ` ${reasonLabel} ${txShort}${reversalPointer}`;
+  const suffix = ` ${reasonLabel}${reversalLabel}`;
   const itemLabel = sanitizeStockAdjustmentText(tx.item.sku || tx.item.name);
-  const maxItemLen = Math.max(1, 60 - 3 - suffix.length);
-  return `BV ${itemLabel.slice(0, maxItemLen)}${suffix}`.slice(0, 60);
+  const prefix = 'Bestand ';
+  const maxItemLen = Math.max(1, 60 - prefix.length - suffix.length);
+  return `${prefix}${itemLabel.slice(0, maxItemLen)}${suffix}`.slice(0, 60);
 }
 
 export function buildStockAdjustmentRows(
   tx: StockAdjustmentCandidateTx,
   documentDate: string,
   stockAdjustmentAccount?: string,
+  stockAdjustmentStockAccount?: string,
 ): AccountingExportBookingRow[] {
   const extendedValue = new Prisma.Decimal(tx.quantity)
     .mul(new Prisma.Decimal(tx.cost_basis))
@@ -336,7 +354,8 @@ export function buildStockAdjustmentRows(
       tax: '0.00',
       taxRate: '0.00',
       gross: absAmount,
-      debtorAccount: '',
+      // KONTO = Bestandskonto, GEGENKONTO = Bestandsveränderung/Aufwand (AUT-2596).
+      debtorAccount: stockAdjustmentStockAccount ?? '',
       revenueAccount: stockAdjustmentAccount ?? '',
       buKey: null,
       bookingText: buildStockAdjustmentBookingText(tx),

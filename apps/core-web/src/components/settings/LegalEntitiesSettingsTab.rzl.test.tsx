@@ -133,6 +133,28 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     })
   })
 
+  it('AUT-2596: saves both accounts of stock bookings and shows stored values', async () => {
+    profileFixture = rzlProfile({
+      serializer_params: {
+        stockAdjustmentAccount: '3200',
+        rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', vat13: null, vat10: null } },
+      },
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    const stockAccounts = deSettings.legalEntities.profile.stockAccounts
+    expect(screen.getByLabelText(stockAccounts.counterLabel)).toHaveValue('3200')
+    expect(screen.getByLabelText(stockAccounts.stockLabel)).toHaveValue('')
+    fireEvent.change(screen.getByLabelText(stockAccounts.stockLabel), { target: { value: '1100' } })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams).toMatchObject({
+      stockAdjustmentStockAccount: '1100',
+      stockAdjustmentAccount: '3200',
+    })
+  })
+
   it('AUT-2430: shows a stored expense account and does not drop it when another field changes', async () => {
     profileFixture = rzlProfile({
       serializer_params: { purchaseExpenseAccount: '5000', rzl: { firmNumber: 'FN-1' } },

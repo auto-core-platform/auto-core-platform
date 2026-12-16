@@ -70,6 +70,30 @@ function rowTextIssue(
   return null;
 }
 
+/** Both accounts of a stock adjustment are needed; the message is German and names no ids (AUT-2596). */
+function stockAdjustmentAccountBlockers(
+  rules: AccountingExportAllocationRules,
+  id: string,
+  number: string,
+): AccountingExportBlocker[] {
+  const missing = [
+    rules.stockAdjustmentStockAccount ? null : 'Bestandskonto',
+    rules.stockAdjustmentAccount ? null : 'Gegenkonto Bestandsveränderung',
+  ].filter((label): label is string => label !== null);
+  if (missing.length === 0) {
+    return [];
+  }
+  return [
+    {
+      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      message: `Bestandsbuchung ohne Konto: ${missing.join(' und ')} in den Buchhaltungseinstellungen eintragen.`,
+      documentId: id,
+      documentKind: 'STOCK_ADJUSTMENT',
+      documentNumber: number,
+    },
+  ];
+}
+
 function withRowTextBlocker<
   T extends {
     id: string;
@@ -722,6 +746,13 @@ export async function loadAccountingExportCandidates(
         },
         documentDate,
         rules.stockAdjustmentAccount,
+        rules.stockAdjustmentStockAccount,
+      );
+
+      const stockAccountBlockers = stockAdjustmentAccountBlockers(
+        rules,
+        tx.id,
+        `BV-${tx.seq}`,
       );
 
       return withRowTextBlocker(
@@ -740,8 +771,8 @@ export async function loadAccountingExportCandidates(
             reason: tx.reason,
             reversal_of_transaction_id: tx.reversal_of_transaction_id,
           }),
-          rows,
-          blockers: [],
+          rows: stockAccountBlockers.length > 0 ? [] : rows,
+          blockers: stockAccountBlockers,
         },
         rules,
       );

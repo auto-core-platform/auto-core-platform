@@ -399,6 +399,39 @@ test.describe('Accounting export settings', () => {
     });
   }
 
+  for (const width of [375, 1280] as const) {
+    test(`AUT-2596: WHEN the profile opens at ${width}px THEN both stock booking accounts are shown, fit the width and are touch-sized on phones`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await ensureDefaultScopeContextHandshake(page);
+      await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.goto('/settings/finance?subtab=accounting-export');
+
+      const accounts = DE_SETTINGS.legalEntities.profile.stockAccounts;
+      const stock = page.getByLabel(accounts.stockLabel);
+      const counter = page.getByLabel(accounts.counterLabel);
+      await stock.scrollIntoViewIfNeeded();
+      await expect(stock).toBeVisible();
+      await expect(counter).toBeVisible();
+      for (const field of [stock, counter]) {
+        const box = (await field.boundingBox())!;
+        expect(box.x + box.width, `field extends past ${width}px`).toBeLessThanOrEqual(width);
+        if (width < 640) {
+          expect(box.height, `field below 44px at ${width}px`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await expectNoPageScroll(page);
+      await testInfo.attach(`aut-2596-stock-booking-accounts-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('403 preview shows scope message without leaking totals', async ({ page }) => {
     await installAccountingExportMocks(page, { previewStatus: 403 });
     await openAccountingExportTab(page);
