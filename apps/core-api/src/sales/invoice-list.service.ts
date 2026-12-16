@@ -1,3 +1,4 @@
+import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { Injectable } from '@nestjs/common';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
@@ -72,7 +73,8 @@ export class InvoiceListService {
                 take,
               });
             },
-            mapRow: omitInvoiceSnapshot,
+            mapRow: (invoice) =>
+              omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),
             readSortValue: (invoice, prismaField) =>
               invoice[prismaField as keyof typeof invoice],
           },

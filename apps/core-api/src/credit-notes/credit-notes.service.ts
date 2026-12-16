@@ -1,3 +1,4 @@
+import { orderItemsBySnapshot } from '../sales/helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
@@ -759,7 +760,7 @@ export class CreditNotesService {
     if (!invoice) {
       throw new NotFoundException('Invoice not found');
     }
-    return invoice;
+    return orderItemsBySnapshot(invoice);
   }
 
   private async loadCreditNote(tenantId: string, id: string) {

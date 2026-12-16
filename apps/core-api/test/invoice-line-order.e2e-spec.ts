@@ -1,6 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import { PlaywrightBrowserService } from '../src/common/services/playwright-browser.service.js';
+import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
+import { toRenderableInvoiceSnapshot } from '../src/invoices/invoice-snapshot-render.adapter.js';
+import { McpInvoiceReadService } from '../src/mcp/mcp-invoice-read.service.js';
+import { lettersAndDigits, readPdfText } from './pdf-text-test-utils.js';
 import { backfillInvoiceItemPositions } from '../src/invoices/invoice-item-position-backfill.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -26,6 +31,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
   let authToken: string;
   let customerId: string;
   let idCounter = 0;
+  const browserService = new PlaywrightBrowserService();
 
   beforeAll(async () => {
     ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
@@ -33,6 +39,7 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
   });
 
   afterAll(async () => {
+    await browserService.onModuleDestroy();
     await disposeWorkshopInvoicingSuite({ app, basePrisma, prisma, tenantId });
   });
 
@@ -129,6 +136,45 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     }
   }
 
+  /** Positions of the descriptions in a text; strictly increasing means the order is the expected one. */
+  const orderIn = (text: string) => {
+    const flat = lettersAndDigits(text);
+    return EXPECTED.map((description) =>
+      flat.indexOf(lettersAndDigits(description)),
+    );
+  };
+  const isAscending = (values: number[]) =>
+    values.every((value, index) => value >= 0 && (index === 0 || value > values[index - 1]));
+
+  async function renderPdfText(snapshot: unknown): Promise<string> {
+    const browser = await browserService.getBrowser();
+    const renderer = new InvoicePdfRenderer({
+      getBrowser: async () => browser,
+      withTimeout: <T>(promise: Promise<T>) => promise,
+    } as never);
+    const renderable = toRenderableInvoiceSnapshot(
+      snapshot,
+      'RE-TEST',
+      'invoice-id',
+    );
+    if (!renderable) throw new Error('Expected a renderable invoice snapshot.');
+    return (await readPdfText(await renderer.render(renderable))).text;
+  }
+
+  async function mcpLineDescriptions(invoiceId: string): Promise<string[]> {
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+      select: { site_id: true },
+    });
+    const service = new McpInvoiceReadService(
+      prisma,
+      { getSiteId: async () => invoice.site_id } as never,
+      { getTenantId: async () => tenantId } as never,
+    );
+    const result = await service.getInvoice({ invoice_id: invoiceId });
+    return result.lines.map((line) => line.description);
+  }
+
   it('scenario 1: draft, detail and issued snapshot keep the order of the workshop order', async () => {
     const invoiceId = await createDraft();
 
@@ -153,6 +199,8 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
       0, 1, 2, 3, 4,
     ]);
     expect(names((await detail(invoiceId)).items)).toEqual(EXPECTED);
+    expect(isAscending(orderIn(await renderPdfText(snapshot)))).toBe(true);
+    expect(await mcpLineDescriptions(invoiceId)).toEqual(EXPECTED);
     const list = await auth(api().get('/api/sales/invoices')).expect(200);
     const listed = (
       list.body as Array<{ id: string; items: Array<{ description: string }> }>
@@ -189,6 +237,35 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
 
     expect(res.body.code).toBe('INVOICE_DISCOUNT_INVALID');
     expect(res.body.message).toContain('Line item 3');
+  });
+
+  it('legacy issued invoice: detail, list and MCP follow the frozen snapshot order before and after the backfill', async () => {
+    const invoiceId = await createDraft();
+    await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
+    await makeLegacy(invoiceId, false);
+    // The snapshot was frozen in another order than the workshop order (the old id order).
+    await basePrisma.$executeRaw`UPDATE "invoices" SET "snapshot" = jsonb_set("snapshot", '{items}', (SELECT jsonb_agg(e ORDER BY ord DESC) FROM jsonb_array_elements("snapshot" -> 'items') WITH ORDINALITY AS t(e, ord))) WHERE "id" = ${invoiceId}`;
+    const reversed = [...EXPECTED].reverse();
+
+    const listed = async () =>
+      (
+        (await auth(api().get('/api/sales/invoices')).expect(200)).body as Array<{
+          id: string;
+          items: Array<{ description: string }>;
+        }>
+      ).find((row) => row.id === invoiceId)!.items;
+
+    expect(names((await detail(invoiceId)).items)).toEqual(reversed);
+    expect(names(await listed())).toEqual(reversed);
+    expect(await mcpLineDescriptions(invoiceId)).toEqual(reversed);
+
+    await backfillInvoiceItemPositions(prisma, {
+      execute: true,
+      tenantId,
+    });
+
+    expect(names((await detail(invoiceId)).items)).toEqual(reversed);
+    expect(names(await listed())).toEqual(reversed);
   });
 
   it('anti-criterion: the backfill takes the snapshot order and changes nothing but position', async () => {

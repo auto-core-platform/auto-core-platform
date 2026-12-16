@@ -1,3 +1,4 @@
+import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import {
   InvoiceStatus,
@@ -644,31 +645,35 @@ export async function loadAccountingExportCandidates(
       ),
     ]);
 
-  const invoiceCandidates = invoices.map((invoice) => {
-    const blockers = collectBlockersForInvoice(invoice, rules);
-    const documentDate = invoice.date.toISOString().slice(0, 10);
-    const rows =
-      blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
+  const invoiceCandidates = invoices
+    .map(orderItemsBySnapshot)
+    .map((invoice) => {
+      const blockers = collectBlockersForInvoice(invoice, rules);
+      const documentDate = invoice.date.toISOString().slice(0, 10);
+      const rows =
+        blockers.length > 0
+          ? []
+          : buildInvoiceRows(invoice, documentDate, rules);
 
-    return withDocumentRounding(
-      withRowTextBlocker(
-        {
-          id: invoice.id,
-          kind: 'INVOICE' as const,
-          number: invoice.invoice_number,
-          date: documentDate,
-          siteId: invoice.site_id ?? '',
-          snapshotHash: computeSnapshotHash(invoice.snapshot),
-          rows,
-          blockers,
-          ...documentFacts(invoice.snapshot, 1),
-        },
+      return withDocumentRounding(
+        withRowTextBlocker(
+          {
+            id: invoice.id,
+            kind: 'INVOICE' as const,
+            number: invoice.invoice_number,
+            date: documentDate,
+            siteId: invoice.site_id ?? '',
+            snapshotHash: computeSnapshotHash(invoice.snapshot),
+            rows,
+            blockers,
+            ...documentFacts(invoice.snapshot, 1),
+          },
+          rules,
+        ),
+        invoice.snapshot,
         rules,
-      ),
-      invoice.snapshot,
-      rules,
-    );
-  });
+      );
+    });
 
   const creditCandidates = creditNotes.map((creditNote) => {
     const blockers = collectBlockersForCreditNote(creditNote, rules);

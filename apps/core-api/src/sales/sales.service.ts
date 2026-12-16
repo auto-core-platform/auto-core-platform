@@ -1,3 +1,4 @@
+import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
   Injectable,
   NotFoundException,
@@ -185,7 +186,9 @@ export class SalesService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return invoices.map(omitInvoiceSnapshot);
+    return invoices.map((invoice) =>
+      omitInvoiceSnapshot(orderItemsBySnapshot(invoice)),
+    );
   }
 
   async findOne(id: string) {
@@ -216,12 +219,14 @@ export class SalesService {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
     return omitInvoiceSnapshot({
-      ...invoice,
+      ...orderItemsBySnapshot(invoice),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).
-      items: invoice.items.map(({ catalog_item, ...item }) => ({
-        ...item,
-        sku: catalog_item?.sku ?? null,
-      })),
+      items: orderItemsBySnapshot(invoice).items.map(
+        ({ catalog_item, ...item }) => ({
+          ...item,
+          sku: catalog_item?.sku ?? null,
+        }),
+      ),
       allowed_tax_rates: [
         ...allowedInvoiceTaxRates(
           await resolveInvoiceTaxCountry(this.prisma, tenantId, invoice),
