@@ -110,15 +110,15 @@ const VIEWPORTS = [
 
 test.describe('AUT-2719: order progress and overrun hint', () => {
   for (const viewport of VIEWPORTS) {
-    test(`WHEN the order is in progress THEN the header marks "In Arbeit" as the current step (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN the order is in progress THEN the header marks "In Bearbeitung" as the current step (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const errors = trackErrors(page)
       await mockOrder(page, [], 'IN_PROGRESS')
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
       const progress = page.getByRole('list', { name: 'Auftragsfortschritt' })
-      await expect(progress.getByRole('listitem')).toHaveText(['Angenommen', 'In Arbeit', 'Fertig', 'Abgerechnet'])
-      await expect(progress.locator('[aria-current="step"]')).toHaveText('In Arbeit')
+      await expect(progress.getByRole('listitem')).toHaveText(['Geplant', 'Annahme', 'In Bearbeitung', 'Abgeschlossen', 'Verrechnet'])
+      await expect(progress.locator('[aria-current="step"]')).toHaveText('In Bearbeitung')
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       await testInfo.attach(`aut2719-order-progress-in-progress-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])

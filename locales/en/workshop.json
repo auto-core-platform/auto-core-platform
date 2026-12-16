@@ -2353,13 +2353,7 @@
     "noApproval": "No estimate approved yet"
   },
   "orderProgress": {
-    "label": "Order progress",
-    "steps": {
-      "accepted": "Accepted",
-      "inProgress": "In progress",
-      "done": "Done",
-      "invoiced": "Invoiced"
-    }
+    "label": "Order progress"
   },
   "checkout": {
     "overApproval": "Over approval: {{amount}}",

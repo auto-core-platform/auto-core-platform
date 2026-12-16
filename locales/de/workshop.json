@@ -2353,13 +2353,7 @@
     "noApproval": "Noch kein KVA freigegeben"
   },
   "orderProgress": {
-    "label": "Auftragsfortschritt",
-    "steps": {
-      "accepted": "Angenommen",
-      "inProgress": "In Arbeit",
-      "done": "Fertig",
-      "invoiced": "Abgerechnet"
-    }
+    "label": "Auftragsfortschritt"
   },
   "checkout": {
     "overApproval": "Über Freigabe: {{amount}}",

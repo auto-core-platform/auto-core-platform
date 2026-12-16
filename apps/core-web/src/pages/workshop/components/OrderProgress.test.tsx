@@ -7,20 +7,19 @@ registerGermanUiForTests()
 
 afterEach(cleanup)
 
-const LABELS = ['Angenommen', 'In Arbeit', 'Fertig', 'Abgerechnet']
+/** Same words as the status badge (enums `status.*`). */
+const LABELS = ['Geplant', 'Annahme', 'In Bearbeitung', 'Abgeschlossen', 'Verrechnet']
 
-/**
- * Mapping (AUT-2719): SCHEDULED = not checked in yet, so no step is reached and none is current.
- * INTAKE = Angenommen, IN_PROGRESS = In Arbeit, COMPLETED = Fertig, INVOICED = Abgerechnet. CANCELLED has no stepper.
- */
+/** Mapping (AUT-2719): one step per status of the path; CANCELLED and unknown statuses show no stepper. */
 describe('orderProgressIndex', () => {
   it.each([
-    ['SCHEDULED', -1],
-    ['INTAKE', 0],
-    ['IN_PROGRESS', 1],
-    ['COMPLETED', 2],
-    ['INVOICED', 3],
+    ['SCHEDULED', 0],
+    ['INTAKE', 1],
+    ['IN_PROGRESS', 2],
+    ['COMPLETED', 3],
+    ['INVOICED', 4],
     ['CANCELLED', null],
+    ['SOMETHING_NEW', null],
   ])('maps %s to %s', (status, expected) => {
     expect(orderProgressIndex(status)).toBe(expected)
   })
@@ -28,11 +27,12 @@ describe('orderProgressIndex', () => {
 
 describe('OrderProgress', () => {
   it.each([
-    ['INTAKE', 0],
-    ['IN_PROGRESS', 1],
-    ['COMPLETED', 2],
-    ['INVOICED', 3],
-  ])('marks the current step for %s', (status, index) => {
+    ['SCHEDULED', 0],
+    ['INTAKE', 1],
+    ['IN_PROGRESS', 2],
+    ['COMPLETED', 3],
+    ['INVOICED', 4],
+  ])('marks the current step for %s with the status badge label', (status, index) => {
     render(<OrderProgress status={status} />)
     const list = screen.getByRole('list', { name: 'Auftragsfortschritt' })
     const items = within(list).getAllByRole('listitem')
@@ -41,16 +41,6 @@ describe('OrderProgress', () => {
       if (i === index) expect(item).toHaveAttribute('aria-current', 'step')
       else expect(item).not.toHaveAttribute('aria-current')
       expect(item).toHaveAttribute('data-state', i === index ? 'current' : i < index ? 'done' : 'upcoming')
-    })
-  })
-
-  it('shows all steps as upcoming before check-in (SCHEDULED)', () => {
-    render(<OrderProgress status="SCHEDULED" />)
-    const items = screen.getAllByRole('listitem')
-    expect(items).toHaveLength(4)
-    items.forEach((item) => {
-      expect(item).toHaveAttribute('data-state', 'upcoming')
-      expect(item).not.toHaveAttribute('aria-current')
     })
   })
 
