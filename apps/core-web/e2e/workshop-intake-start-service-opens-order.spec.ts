@@ -62,8 +62,8 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.goto('/workshop/intake')
   await page.getByPlaceholder(copy.search).fill('W-12345AB')
   await page.getByRole('button', { name: copy.start, exact: true }).first().click()
-  await page.getByRole('dialog').getByPlaceholder(copy.odometer).fill('87450')
-  await page.getByRole('dialog').getByPlaceholder(copy.fuel).fill('25')
+  await page.getByRole('dialog').getByLabel(copy.odometer, { exact: true }).fill('87450')
+  await page.getByRole('dialog').getByLabel(copy.fuel, { exact: true }).fill('25')
   await page.getByRole('dialog').getByRole('button', { name: copy.later, exact: true }).click()
 }
 

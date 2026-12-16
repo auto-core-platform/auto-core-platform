@@ -108,6 +108,17 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
   )
 }
 
+/** Customer and vehicle, then the plate, which never breaks inside (phone widths split "W-123AB" at the hyphen). */
+function OrderSummaryLine({ parts, plate }: { parts: ReadonlyArray<string | null | undefined>; plate: string }) {
+  const lead = joinLabelParts(parts)
+  return (
+    <p className='min-w-0 break-words text-sm text-muted-foreground'>
+      {lead ? `${lead} · ` : null}
+      <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
+    </p>
+  )
+}
+
 export interface OrderTopBarProps {
   order: WorkshopOrder
   assignedTechName?: string | null
@@ -145,11 +156,7 @@ export function OrderTopBar({
                 <h1 className='min-w-0 break-words text-2xl font-semibold tracking-tight'>{order.order_number ?? `#${order.id}`}</h1>
                 <StatusBadge className='shrink-0' status={order.status} />
               </div>
-              <p className='min-w-0 break-words text-sm text-muted-foreground'>
-                {joinLabelParts([customerName, vehicleLabel])}
-                {customerName || vehicleLabel ? ' · ' : null}
-                <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
-              </p>
+              <OrderSummaryLine parts={[customerName, vehicleLabel]} plate={plate} />
               <p className='min-w-0 break-words text-sm text-muted-foreground'>
                 {hasAnyMeta
                   ? t('orderHeader.promisedMeta', {

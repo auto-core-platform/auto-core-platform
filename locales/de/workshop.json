@@ -2353,8 +2353,8 @@
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
   "checkout": {
-    "netTotal": "Summe netto (ohne USt.)",
-    "grossTotal": "Summe brutto (inkl. USt.)",
+    "netTotal": "Summe netto",
+    "grossTotal": "Summe brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",

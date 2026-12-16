@@ -79,8 +79,8 @@ async function startService(page: Page, buttonName: string) {
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Golf')
   await page.getByRole('button', { name: 'Annehmen', exact: true }).first().click()
-  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.odometerPlaceholder).fill('88000')
-  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.fuelPlaceholder).fill('60')
+  await page.getByLabel(DE_WORKSHOP.orderIntake.odometerPlaceholder, { exact: true }).fill('88000')
+  await page.getByLabel(DE_WORKSHOP.orderIntake.fuelPlaceholder, { exact: true }).fill('60')
   await page.getByRole('dialog').getByRole('button', { name: buttonName, exact: true }).click()
 }
 

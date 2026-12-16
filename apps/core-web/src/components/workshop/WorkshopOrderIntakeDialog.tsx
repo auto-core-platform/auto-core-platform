@@ -77,6 +77,11 @@ function contentDescriptionProps(pickerlMode: boolean): { 'aria-describedby'?: u
   return pickerlMode ? {} : { 'aria-describedby': undefined }
 }
 
+function IntakeDialogDescription({ pickerlMode }: { pickerlMode: boolean }) {
+  const { t } = useTranslation('workshop')
+  return pickerlMode ? <DialogDescription>{t('orderIntake.descriptionPickerl')}</DialogDescription> : null
+}
+
 interface WorkshopOrderIntakeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -385,7 +390,7 @@ export function WorkshopOrderIntakeDialog({
           <>
         <DialogHeader className="shrink-0">
           <DialogTitle>{t('orderIntake.title')}</DialogTitle>
-          {pickerlMode ? <DialogDescription>{t('orderIntake.descriptionPickerl')}</DialogDescription> : null}
+          <IntakeDialogDescription pickerlMode={pickerlMode} />
         </DialogHeader>
 
         <DialogBody className="space-y-4">

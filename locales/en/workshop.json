@@ -2353,8 +2353,8 @@
     "canStillInvoice": "You can still issue the invoice."
   },
   "checkout": {
-    "netTotal": "Net total (excl. VAT)",
-    "grossTotal": "Gross total (incl. VAT)",
+    "netTotal": "Net total",
+    "grossTotal": "Gross total",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
