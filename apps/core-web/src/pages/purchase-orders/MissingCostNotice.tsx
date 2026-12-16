@@ -9,13 +9,15 @@ export function countMissingCost(items: readonly Pick<PurchaseOrderItem, "unit_c
 export function MissingCostNotice({
   items,
   context,
+  active = true,
 }: {
   items: readonly Pick<PurchaseOrderItem, "unit_cost">[];
   context: "send" | "receive" | "markSent";
+  active?: boolean;
 }) {
   const { t } = useTranslation("finance");
   const count = countMissingCost(items);
-  if (count === 0) return null;
+  if (!active || count === 0) return null;
   const key =
     context === "receive"
       ? "purchaseOrders.detail.receiveDialog.missingCost"
