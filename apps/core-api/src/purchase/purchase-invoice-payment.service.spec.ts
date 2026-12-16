@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 
 const NOW = new Date('2026-12-06T10:00:00.000Z');
@@ -219,9 +220,16 @@ describe('PurchaseInvoicePaymentService', () => {
       ['null', { amount: null }],
     ])(
       'rejects pay without an amount (%s) on a positive bill',
-      async (_label, dto) => {
+      async (_label, dto: { amount?: number | null }) => {
         await expect(
-          service.record('t-1', 'u-1', 'inv-1', dto, false, NOW),
+          service.record(
+            't-1',
+            'u-1',
+            'inv-1',
+            dto as RecordPurchaseInvoicePaymentDto,
+            false,
+            NOW,
+          ),
         ).rejects.toMatchObject({
           response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' },
         });
