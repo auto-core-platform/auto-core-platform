@@ -923,6 +923,7 @@
     "VALUATION_PROVIDER_UNAVAILABLE": "Bewertungsanbieter nicht verfügbar.",
     "VALUATION_SITE_REQUIRED": "Bestandsfahrzeuge müssen einem Standort zugeordnet sein.",
     "VALUATION_TYPE_UNSUPPORTED": "Es wird nur die Marktwert-Bewertung unterstützt.",
+    "VALUE_OUT_OF_RANGE": "Wert außerhalb des Bereichs ({{min}} bis {{max}}).",
     "VAT_CONTAINER_UNSUPPORTED": "USt-Container wird nicht unterstützt.",
     "VEHICLE_ALREADY_EXISTS": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
     "VEHICLE_CLASS_ASSUMED_M1": "Fahrzeugklasse ist nicht gespeichert; §57a-Berechnung setzt gewöhnliche M1-(Pkw)-Intervalle voraus.",

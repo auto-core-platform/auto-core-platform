@@ -9,6 +9,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BayKind } from '@prisma/client';
 
@@ -41,10 +42,9 @@ class BayOptionsDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 9999 })
   @IsOptional()
-  @IsInt()
-  @Min(0)
+  @IsInt32(0, 9999)
   sortOrder?: number;
 }
 

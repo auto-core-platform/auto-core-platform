@@ -3926,6 +3926,13 @@
       "public": false,
       "params": []
     },
+    "VALUE_OUT_OF_RANGE": {
+      "public": true,
+      "params": [
+        "min",
+        "max"
+      ]
+    },
     "VAT_CONTAINER_UNSUPPORTED": {
       "public": true,
       "params": []

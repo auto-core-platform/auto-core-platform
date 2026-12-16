@@ -5,6 +5,7 @@ import {
 } from '../../common/dto/integration-test-result.dto.js';
 import { CatalogOemConcernCode } from '@prisma/client';
 import { Type } from 'class-transformer';
+import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
 import {
   IsArray,
   IsEnum,
@@ -184,8 +185,7 @@ export class UpdateCatalogProviderOemConcernDto {
     example: 5,
   })
   @IsOptional()
-  @IsInt()
-  @Min(1)
+  @IsInt32(1, 120)
   awMinutes?: number | null;
 }
 
@@ -232,8 +232,7 @@ export class UpdateCatalogProviderSettingsDto {
     example: 6,
   })
   @IsOptional()
-  @IsInt()
-  @Min(1)
+  @IsInt32(1, 120)
   awMinutes?: number;
 
   @ApiPropertyOptional({

@@ -726,6 +726,7 @@
   "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
   "VEHICLE_PRICE_TOO_LARGE": "Preis zu hoch (max. 9.999.999.999,99).",
   "NUMERIC_VALUE_OUT_OF_RANGE": "Eine eingegebene Zahl ist zu groß.",
+  "VALUE_OUT_OF_RANGE": "Wert außerhalb des Bereichs ({{min}} bis {{max}}).",
   "PART_REQUEST_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
   "PART_REQUEST_VALIDATION_FAILED": "Einige Felder sind ungültig.",
   "PART_REQUEST_DESCRIPTION_REQUIRED": "Beschreibung fehlt.",

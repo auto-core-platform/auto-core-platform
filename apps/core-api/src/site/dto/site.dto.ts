@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { MoneyAmount } from '../../common/decorators/money-amount.decorator.js';
 import {
   IsArray,
   IsBoolean,
@@ -170,10 +171,14 @@ export class UpdateLegalEntityDto {
   @IsIn(SHOP_SUPPLIES_BASES)
   shopSuppliesBase?: ShopSuppliesBaseValue;
 
-  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0 })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 100000,
+  })
   @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  @MoneyAmount(10, 2, 100000)
   shopSuppliesCapNet?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 80 })
