@@ -248,8 +248,16 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
 
   it('refuses a move into a bin that would exceed the stock limit with 400 STOCK_QUANTITY_LIMIT_EXCEEDED (AUT-2419)', async () => {
     await seedStock(5);
-    await tenantPrisma().inventoryStock.create({
-      data: {
+    await tenantPrisma().inventoryStock.upsert({
+      where: {
+        tenant_id_catalog_item_id_site_id_location_id: {
+          tenant_id: tenant.tenantId,
+          catalog_item_id: itemId,
+          site_id: siteId,
+          location_id: binB,
+        },
+      },
+      create: {
         tenant_id: tenant.tenantId,
         site_id: siteId,
         catalog_item_id: itemId,
@@ -257,6 +265,7 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
         quantity_on_hand: 9_999_999,
         quantity_reserved: 0,
       },
+      update: { quantity_on_hand: 9_999_999 },
     });
 
     const res = await move({

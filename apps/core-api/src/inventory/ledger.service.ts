@@ -520,24 +520,16 @@ export class LedgerService {
   ) {
     return stocksByKey(
       await tx.inventoryStock.findMany({
-        where: this.stockWhere(tenantId, deltas, locationSiteIds),
+        where: {
+          tenant_id: tenantId,
+          OR: deltas.map((delta) => ({
+            catalog_item_id: delta.itemId,
+            location_id: delta.locationId,
+            site_id: this.getLocationSiteId(locationSiteIds, delta.locationId),
+          })),
+        },
       }),
     );
-  }
-
-  private stockWhere(
-    tenantId: string,
-    deltas: AggregatedStockDelta[],
-    locationSiteIds: LocationSiteIds,
-  ) {
-    return {
-      tenant_id: tenantId,
-      OR: deltas.map((delta) => ({
-        catalog_item_id: delta.itemId,
-        location_id: delta.locationId,
-        site_id: this.getLocationSiteId(locationSiteIds, delta.locationId),
-      })),
-    };
   }
 
   /**
@@ -551,8 +543,14 @@ export class LedgerService {
     locationSiteIds: LocationSiteIds,
     existing: ReadonlyMap<string, { id: string; quantity_on_hand: Decimal }>,
   ): Promise<void> {
-    const where = this.stockWhere(tenantId, deltas, locationSiteIds);
-
+    const where = {
+      tenant_id: tenantId,
+      OR: deltas.map((delta) => ({
+        catalog_item_id: delta.itemId,
+        location_id: delta.locationId,
+        site_id: this.getLocationSiteId(locationSiteIds, delta.locationId),
+      })),
+    };
     const missing = deltas.filter((delta) => !existing.has(stockKey(delta)));
     if (missing.length > 0) {
       await tx.inventoryStock.createMany({

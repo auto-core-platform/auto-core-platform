@@ -164,32 +164,29 @@ describe('Inventory item mutations (e2e)', () => {
 
   describe('AUT-2419 stock near the column limit', () => {
     const FULL_BIN = 9_950_000;
-    let previous: number;
-
-    beforeAll(async () => {
-      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
-      await request(app.getHttpServer())
+    const receive = (quantity: number) =>
+      request(app.getHttpServer())
         .post(`/api/inventory/${catalogItemId}/receive`)
         .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({ locationId: binLocationId, quantity: 1 })
-        .expect(204);
-      const stock = await tenantPrisma.inventoryStock.findFirstOrThrow({
+        .send({ locationId: binLocationId, quantity });
+    const onHand = async () =>
+      Number(
+        (
+          await createTenantAwarePrisma(prisma, tenantId).inventoryStock.findFirstOrThrow({
+            where: {
+              catalog_item_id: catalogItemId,
+              location_id: binLocationId,
+            },
+          })
+        ).quantity_on_hand,
+      );
+
+    beforeEach(async () => {
+      await receive(1).expect(204);
+      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany({
         where: { catalog_item_id: catalogItemId, location_id: binLocationId },
-      });
-      previous = Number(stock.quantity_on_hand);
-      await tenantPrisma.inventoryStock.updateMany({
-        where: { id: stock.id },
         data: { quantity_on_hand: FULL_BIN },
       });
-    });
-
-    afterAll(async () => {
-      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany(
-        {
-          where: { catalog_item_id: catalogItemId, location_id: binLocationId },
-          data: { quantity_on_hand: previous },
-        },
-      );
     });
 
     it.each([
@@ -209,21 +206,13 @@ describe('Inventory item mutations (e2e)', () => {
               max: '9999999.999',
             });
           });
+        expect(await onHand()).toBe(FULL_BIN);
       },
     );
 
-    it('still books up to the limit', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/receive`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({ locationId: binLocationId, quantity: 100 })
-        .expect(204);
-      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany(
-        {
-          where: { catalog_item_id: catalogItemId, location_id: binLocationId },
-          data: { quantity_on_hand: FULL_BIN },
-        },
-      );
+    it('still books a quantity that stays within the limit', async () => {
+      await receive(49_999).expect(204);
+      expect(await onHand()).toBe(FULL_BIN + 49_999);
     });
   });
 
