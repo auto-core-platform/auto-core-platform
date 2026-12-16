@@ -2060,6 +2060,8 @@
       "maintenance": "In Wartung",
       "book": "Buchen",
       "bookAria": "{{name}} buchen",
+      "returnAria": "Rückgabe: {{name}}",
+      "extendAria": "Verlängern: {{name}}",
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",

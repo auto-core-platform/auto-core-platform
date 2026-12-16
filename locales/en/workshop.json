@@ -2060,6 +2060,8 @@
       "maintenance": "In maintenance",
       "book": "Book",
       "bookAria": "Book {{name}}",
+      "returnAria": "Return: {{name}}",
+      "extendAria": "Extend: {{name}}",
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
