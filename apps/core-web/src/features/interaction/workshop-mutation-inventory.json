@@ -78,6 +78,12 @@
       "serverConfirmedReason": "Issuing a staged part consumes reservations and books stock out on the ledger; the server decides what was staged."
     },
     {
+      "operationId": "workshop.order.line.undo-issue-part",
+      "owningHook": "useUndoIssueWorkshopPartLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Undoing an issue posts a counter-booking on the ledger once; the server refuses a second undo."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",

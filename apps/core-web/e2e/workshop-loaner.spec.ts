@@ -261,7 +261,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       },
     )
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await page.getByLabel('Kilometerstand').fill('15100')
     await page.getByRole('radio', { name: '¼' }).click()
     await expect(page.getByTestId('loaner-cost-breakdown')).toBeVisible()
@@ -544,7 +544,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
     })
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await expect(page.getByRole('radio', { name: '¾' }).last()).toBeChecked()
     await page.getByRole('radiogroup', { name: 'Tankfüllung' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-fuel-prefilled-de-375', {
@@ -1132,7 +1132,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       },
     )
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
     await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
@@ -1752,7 +1752,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     )
 
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).click()
     await page.getByLabel('Kilometerstand').fill('18000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
@@ -2047,7 +2047,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
 
       await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-      await page.getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: 'Verlängern', exact: true }).click()
       await page.getByRole('button', { name: '+1 Tag' }).click()
       await testInfo.attach('extend-dialog-plus-one-day-de-desktop', {
         body: await page.screenshot(),
@@ -2963,6 +2963,61 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test.describe('overdue text in table and panel (AUT-2523)', () => {
+    for (const viewport of [
+      { name: 'de-1280', width: 1280, height: 800 },
+      { name: 'de-375', width: 375, height: 812 },
+    ]) {
+      for (const [hours, text] of [
+        [21, 'überfällig seit 21 Std.'],
+        [25, 'überfällig seit 1 Tag'],
+      ] as const) {
+        test(`table and panel show the same overdue text for ${hours} h (${viewport.name})`, async ({ page }, testInfo) => {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height })
+          const errors = trackErrors(page)
+          const overdueBooking = {
+            ...mockBookings.data[0],
+            id: 'b-overdue',
+            loanerVehicleId: 'loaner-1',
+            status: 'HANDED_OVER',
+            plannedFrom: new Date(Date.now() - 5 * 24 * 3_600_000).toISOString(),
+            plannedTo: new Date(Date.now() - hours * 3_600_000 - 60_000).toISOString(),
+          }
+          await setupLoanerRoutes(page)
+          await mockBookingsList(page, [overdueBooking])
+          await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdueBooking] }) })
+          })
+
+          await page.goto('/workshop/loaner-vehicles')
+          const tableRow = viewport.width >= 768 ? page.locator('tbody tr').filter({ hasText: 'Golf' }) : page.locator('[data-table-row="true"]').filter({ hasText: 'Golf' })
+          const panelRow = page.getByTestId('loaner-overdue-row')
+          await expect(tableRow).toContainText(text)
+          await expect(panelRow).toContainText(text)
+          // Negative cross-check: exactly the table badge and the panel carry an overdue text, and it is the same one.
+          await expect(page.getByText(/überfällig seit/)).toHaveCount(2)
+          await expect(page.getByText(text)).toHaveCount(2)
+
+          await tableRow.scrollIntoViewIfNeeded()
+          await testInfo.attach(`loaner-overdue-table-row-${hours}h-${viewport.name}`, {
+            body: await tableRow.screenshot(),
+            contentType: 'image/png',
+          })
+          await panelRow.scrollIntoViewIfNeeded()
+          await testInfo.attach(`loaner-overdue-panel-row-${hours}h-${viewport.name}`, {
+            body: await panelRow.screenshot(),
+            contentType: 'image/png',
+          })
+          await testInfo.attach(`loaner-overdue-table-panel-${hours}h-${viewport.name}`, {
+            body: await page.screenshot({ fullPage: true }),
+            contentType: 'image/png',
+          })
+          expect(errors).toEqual([])
+        })
+      }
+    }
+  })
+
   test.describe('fleet occupancy columns (AUT-2003)', () => {
     const HOUR = 3_600_000
     const DAY = 24 * HOUR
@@ -3196,6 +3251,115 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await testInfo.attach('aut2513-return-fee-at-limit-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
+    })
+  })
+
+  test.describe('AUT-2714: issued car keeps return and extend on the page', () => {
+    const DAY_MS = 86_400_000
+    const issued = () => ({
+      ...mockBookings.data[0],
+      status: 'HANDED_OVER',
+      plannedFrom: new Date(Date.now() - DAY_MS).toISOString(),
+      plannedTo: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+      odometerOut: 15000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      handedOverAt: new Date(Date.now() - DAY_MS).toISOString(),
+    })
+
+    async function setupIssued(page: Page, bookings: unknown[] = [issued()]) {
+      availabilityFree = false
+      await setupLoanerRoutes(page)
+      await mockBookingsList(page, bookings)
+    }
+
+    const cardRow = (page: Page) => page.getByTestId('availability-row-loaner-1')
+
+    test('AUT-2714: the card of a not overdue issued car offers Rückgabe and Verlängern (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      const returnButton = cardRow(page).getByRole('button', { name: 'Rückgabe' })
+      const extendButton = cardRow(page).getByRole('button', { name: 'Verlängern' })
+      await expect(returnButton).toBeVisible()
+      await expect(extendButton).toBeVisible()
+      for (const button of [returnButton, extendButton]) {
+        expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      }
+      await testInfo.attach('aut2714-card-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await returnButton.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    })
+
+    test('AUT-2714: the card Verlängern opens the extend dialog (en, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(cardRow(page).getByRole('button', { name: 'Return' })).toBeVisible()
+      await cardRow(page).getByRole('button', { name: 'Extend' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await testInfo.attach('aut2714-card-extend-dialog-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-2714: the table row menu offers Rückgabe and Verlängern for the issued car (de, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Verlängern' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: 'Rückgabe' })).toBeVisible()
+      await testInfo.attach('aut2714-row-menu-return-extend-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('menuitem', { name: 'Rückgabe' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+    })
+
+    test('AUT-2714: Cmd+K on the focused row offers Rückgabe and Verlängern (de, 1280px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      // The palette acts on the focused fleet row.
+      await page.getByRole('cell', { name: 'Golf Ersatz', exact: true }).click()
+      await page.keyboard.press('Control+k')
+      const palette = page.getByRole('dialog', { name: 'Globale Suche' })
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug zurücknehmen/ })).toBeVisible()
+      await palette.getByRole('option', { name: /^Ersatzfahrzeug-Protokoll/ }).scrollIntoViewIfNeeded()
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug-Leihe verlängern/ })).toBeInViewport({ ratio: 1 })
+      await expect(palette.getByRole('option', { name: /^Ersatzfahrzeug zurücknehmen/ })).toBeInViewport({ ratio: 1 })
+      await testInfo.attach('aut2714-palette-return-extend-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-2714: a role without the permissions sees neither action on card nor row (de, 375px)', async ({ page }, testInfo) => {
+      await page.addInitScript(() =>
+        window.localStorage.setItem(
+          'e2e-permissions-override',
+          JSON.stringify(['loaner.vehicle.read', 'loaner.booking.read', 'loaner.vehicle.availability.read']),
+        ),
+      )
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(cardRow(page)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Verlängern' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' })).toHaveCount(0)
+      await page.locator('[data-table-row="true"]').filter({ hasText: 'Golf Ersatz' }).scrollIntoViewIfNeeded()
+      await testInfo.attach('aut2714-read-only-no-return-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-2714: an issued car is never without a way to return it, a reserved one has none (anti-criterion, de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupIssued(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await expect(cardRow(page).getByRole('button', { name: 'Rückgabe' })).toBeVisible()
+      await testInfo.attach('aut2714-issued-has-return-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.unroute(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'))
+      await mockBookingsList(page, mockBookings.data)
+      await page.reload()
+      await expect(cardRow(page)).toBeVisible()
+      await expect(cardRow(page).getByRole('button', { name: 'Rückgabe' })).toHaveCount(0)
+      await testInfo.attach('aut2714-reserved-no-return-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 

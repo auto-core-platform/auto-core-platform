@@ -2,7 +2,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useEffect } from 'react'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
+import { formatQueueReadyBy, formatQueueSchedule, isQueueReadyByOverdueToday } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -163,7 +163,9 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:shrink-0 md:justify-end">
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
             {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
-            {readyByLabel ? <span>{readyByLabel}</span> : null}
+            {readyByLabel ? (
+              <span className={isQueueReadyByOverdueToday(item) ? 'font-medium text-destructive' : undefined}>{readyByLabel}</span>
+            ) : null}
           </div>
         </div>
       </Card>

@@ -1,0 +1,47 @@
+import { patchLineItem } from './task-line-item-edits'
+import type { TaskLineItem } from './TaskLineItemEditor'
+
+interface LineItemUpdatesInput {
+  lineItems: TaskLineItem[]
+  readOnly: boolean
+  onLineItemsChange: (items: TaskLineItem[]) => void
+}
+
+/** Edits of one existing line (quantity, price, actual hours) and its removal. */
+export function useLineItemUpdates({
+  lineItems,
+  readOnly,
+  onLineItemsChange,
+}: LineItemUpdatesInput) {
+  function updateLineItemQuantity(lineItemId: string, nextQty: number) {
+    if (readOnly || !Number.isFinite(nextQty) || nextQty <= 0) return
+    const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
+    if (!target || target.qty === nextQty) return
+
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
+  }
+
+  function updateLineItemUnitPrice(lineItemId: string, nextUnitPrice: number) {
+    if (readOnly || !Number.isFinite(nextUnitPrice) || nextUnitPrice < 0) return
+    const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
+    if (!target || target.unitPrice === nextUnitPrice) return
+
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
+  }
+
+  function updateLaborActualHours(lineItemId: string, nextActualHours: number | null) {
+    if (readOnly) return
+    const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
+    if (!target || target.type !== 'LABOR') return
+    if ((target.actualHours ?? null) === nextActualHours) return
+
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
+  }
+
+  function removeLineItem(lineItemId: string) {
+    if (readOnly) return
+    onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
+  }
+
+  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLaborActualHours, removeLineItem }
+}

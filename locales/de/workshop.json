@@ -235,6 +235,12 @@
       "droppedOutside": "{{order}} wurde außerhalb einer Spalte abgelegt und nicht verschoben.",
       "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben."
     },
+    "bayRemoval": {
+      "title": "Arbeitsplatz entfernen?",
+      "body": "{{orderNumber}} bleibt terminiert, aber ohne Arbeitsplatz.",
+      "cancel": "Abbrechen",
+      "confirm": "Entfernen"
+    },
     "handover": {
       "title": "Auftrag in Arbeit übergeben?",
       "description": "{{from}} arbeitet an „{{tasks}}“. An {{to}} übergeben?",
@@ -312,6 +318,7 @@
         "overdueSince": "Überfällig seit {{date}}",
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Fertig bis {{time}}",
+        "readyByTimeOverdue": "Fertig bis {{time}} – überfällig",
         "readyByDateTime": "Fertig bis {{date}}, {{time}}"
       },
       "scanLabel": "Etikett scannen",
@@ -426,6 +433,8 @@
         "acceptedTypes": "Erlaubt: JPEG, PNG, WebP, MP4, MOV",
         "attached_one": "{{count}} Datei wird mit dem Befund gesendet",
         "attached_other": "{{count}} Dateien werden mit dem Befund gesendet",
+        "alreadySent_one": "{{count}} Datei bereits gesendet",
+        "alreadySent_other": "{{count}} Dateien bereits gesendet",
         "attachedList": "Angehängte Dateien"
       },
       "requestPart": {
@@ -470,7 +479,8 @@
           "OTHER": "Sonstiges"
         },
         "noteLabel": "Grund für Sonstiges",
-        "notePlaceholder": "Kurz: Was ist los?"
+        "notePlaceholder": "Kurz: Was ist los?",
+        "confirmDisabledReason": "Bitte kurz den Grund eingeben."
       },
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
@@ -1908,8 +1918,6 @@
       "returnDue": "Zurück am",
       "nextReservation": "Nächste Reservierung"
     },
-    "overdueSince_one": "überfällig seit {{count}} Tag",
-    "overdueSince_other": "überfällig seit {{count}} Tagen",
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
@@ -2059,6 +2067,8 @@
       "maintenance": "In Wartung",
       "book": "Buchen",
       "bookAria": "{{name}} buchen",
+      "returnAria": "Rückgabe: {{name}}",
+      "extendAria": "Verlängern: {{name}}",
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
@@ -3262,6 +3272,9 @@
     "cancelAria": "Anforderung stornieren: {{label}}",
     "issued": "Teil entnommen.",
     "issueFailed": "Entnehmen fehlgeschlagen.",
+    "undo": "Rückgängig",
+    "undone": "Entnahme zurückgenommen.",
+    "undoFailed": "Rückgängig fehlgeschlagen.",
     "cancelled": "Anforderung storniert.",
     "cancelFailed": "Stornieren fehlgeschlagen.",
     "blockedTitle": "Aufgabe nicht abschließbar",

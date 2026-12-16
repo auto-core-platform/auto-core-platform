@@ -39,6 +39,23 @@ describe('PauseTaskDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith('OTHER', 'Bühne belegt')
   })
 
+  it('focuses a visibly labelled note field, states why confirm is locked and drops the tap hint', () => {
+    setup()
+    expect(screen.getByText(pause.description)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: reasons.OTHER }))
+    const field = screen.getByLabelText(new RegExp(pause.noteLabel))
+    expect(document.activeElement).toBe(field)
+    expect(field.getAttribute('aria-required')).toBe('true')
+    expect(screen.queryByText(pause.description)).toBeNull()
+    const confirm = screen.getByRole('button', { name: pause.confirm }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    expect(screen.getByTestId('disabled-reason').textContent).toBe(pause.confirmDisabledReason)
+    expect(confirm.getAttribute('aria-describedby')).toBe(screen.getByTestId('disabled-reason').id)
+    fireEvent.change(field, { target: { value: 'x' } })
+    expect(confirm.disabled).toBe(false)
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
   it('forgets "Sonstiges" and its text when the dialog is closed and opened again', () => {
     const onConfirm = vi.fn()
     const props = { pending: false, onOpenChange: vi.fn(), onConfirm }

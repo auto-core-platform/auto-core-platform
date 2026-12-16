@@ -1,14 +1,17 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { WorkshopLineItemType } from '@prisma/client';
+import { WorkshopLineItemType, WorkshopOrderStatus } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { issueStagedLineQuantity } from '../parts-requisition/parts-requisition-issue-staged.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
+import { assertOrderEditable } from './workshop-order.helpers.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
@@ -72,6 +75,63 @@ export class WorkshopPartLineActionsService {
           quantity_staged: total.toNumber(),
         },
         after: { part_execution_status: 'CONSUMED' },
+      });
+    });
+  }
+
+  /** Takes back the latest issue (Rückgängig, AUT-2708). The audit row carries ids and numbers only. */
+  async undoIssue(orderId: string, taskId: string, lineItemId: string) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Undoing a part issue');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+
+    await this.prisma.$transaction(async (tx) => {
+      const line = await tx.workshopTaskLineItem.findFirst({
+        where: {
+          id: lineItemId,
+          tenant_id: tenantId,
+          type: WorkshopLineItemType.PART,
+          workshop_task_id: taskId,
+          workshop_task: {
+            workshop_order_id: orderId,
+            workshop_order: { site_id: siteId },
+          },
+        },
+        select: {
+          id: true,
+          part_execution_status: true,
+          workshop_task: {
+            select: {
+              workshop_order: { select: { status: true, purpose: true } },
+            },
+          },
+        },
+      });
+      if (!line) {
+        throw new NotFoundException(`Part line ${lineItemId} was not found`);
+      }
+      const order = line.workshop_task.workshop_order;
+      assertOrderEditable(order);
+      if (order.status === WorkshopOrderStatus.COMPLETED) {
+        throw new BadRequestException('Workshop order is already completed');
+      }
+      const total = await undoIssuedLineQuantity(tx, {
+        tenantId,
+        siteId,
+        lineItemId: line.id,
+        taskId,
+        ledger: this.ledger,
+      });
+      await writePartLineAudit(tx, {
+        tenantId,
+        lineId: line.id,
+        label: line.id,
+        source: 'workshop-part-issue-undo',
+        before: { part_execution_status: line.part_execution_status },
+        after: {
+          part_execution_status: 'STAGED',
+          quantity_staged: total.toNumber(),
+        },
       });
     });
   }

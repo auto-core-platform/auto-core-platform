@@ -273,3 +273,24 @@ test('AUT-2069: WHEN the member may not assign mechanics THEN the drop question 
   await expect(page.getByRole('button', { name: 'Trotzdem verschieben' })).toBeVisible()
   await testInfo.attach('planner-drop-question-readonly-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+test.describe('AUT-2413: planner card menu on a touch tablet', () => {
+  test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } })
+
+  test('WHEN the card menu is opened at 768×1024 with touch THEN every menu item is at least 44px high', async ({ page }, testInfo) => {
+    const problems: string[] = []
+    page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    await setup(page)
+    await openMenu(page)
+    const items = page.getByRole('menuitem')
+    expect(await items.count()).toBeGreaterThanOrEqual(4)
+    for (const item of await items.all()) {
+      const box = await item.boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    await expect(page.getByRole('menuitem', { name: 'Zuweisung entfernen' })).toBeVisible()
+    await testInfo.attach('planner-card-menu-touch-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems.filter((entry) => !entry.includes('502'))).toEqual([])
+  })
+})

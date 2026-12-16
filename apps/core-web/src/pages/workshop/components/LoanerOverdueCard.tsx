@@ -10,7 +10,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { loanerBookingActionId } from '@/features/actions/loaner-actions'
 import { LoanerBookingNote } from '../LoanerBookingNote'
 import type { LoanerBookingButtonProps } from '../use-loaner-page-actions'
-import { getLoanerVehicleLabel, getOverdueDuration } from './loaner-overdue'
+import { formatOverdueDuration, getLoanerVehicleLabel } from './loaner-overdue'
 
 const LINK_CLASS = 'inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0'
 
@@ -35,7 +35,6 @@ export function LoanerOverdueCard({
       </CardHeader>
       <CardContent className='space-y-2'>
         {bookings.map((booking) => {
-          const duration = getOverdueDuration(booking.plannedTo, now)
           const phone = booking.customer?.phone?.trim()
           return (
             <div
@@ -57,7 +56,7 @@ export function LoanerOverdueCard({
                   )}
                 </p>
                 <p className='text-destructive'>
-                  {t(`loaner.overdueFor_${duration.unit}`, { count: duration.count })} ·{' '}
+                  {formatOverdueDuration(t, booking.plannedTo, now)} ·{' '}
                   {t('loaner.overdueDue', { date: formatDateTime(booking.plannedTo) })}
                 </p>
                 <LoanerBookingNote booking={booking} />

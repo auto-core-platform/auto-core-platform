@@ -235,6 +235,12 @@
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
     },
+    "bayRemoval": {
+      "title": "Remove workplace?",
+      "body": "{{orderNumber}} stays scheduled, but without a workplace.",
+      "cancel": "Cancel",
+      "confirm": "Remove"
+    },
     "handover": {
       "title": "Hand over order in progress?",
       "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
@@ -312,6 +318,7 @@
         "overdueSince": "Overdue since {{date}}",
         "dateAt": "{{date}}, {{time}}",
         "readyByTime": "Ready by {{time}}",
+        "readyByTimeOverdue": "Ready by {{time}} – overdue",
         "readyByDateTime": "Ready by {{date}}, {{time}}"
       },
       "scanLabel": "Scan label",
@@ -426,6 +433,8 @@
         "acceptedTypes": "Accepted: JPEG, PNG, WebP, MP4, MOV",
         "attached_one": "{{count}} file is sent with the finding",
         "attached_other": "{{count}} files are sent with the finding",
+        "alreadySent_one": "{{count}} file already sent",
+        "alreadySent_other": "{{count}} files already sent",
         "attachedList": "Attached files"
       },
       "requestPart": {
@@ -470,7 +479,8 @@
           "OTHER": "Other"
         },
         "noteLabel": "Reason for other",
-        "notePlaceholder": "Short: what is going on?"
+        "notePlaceholder": "Short: what is going on?",
+        "confirmDisabledReason": "Please enter a short reason."
       },
       "switch": {
         "title": "Switch to This Task",
@@ -1908,8 +1918,6 @@
       "returnDue": "Return due",
       "nextReservation": "Next reservation"
     },
-    "overdueSince_one": "overdue for {{count}} day",
-    "overdueSince_other": "overdue for {{count}} days",
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
@@ -2059,6 +2067,8 @@
       "maintenance": "In maintenance",
       "book": "Book",
       "bookAria": "Book {{name}}",
+      "returnAria": "Return: {{name}}",
+      "extendAria": "Extend: {{name}}",
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
@@ -3262,6 +3272,9 @@
     "cancelAria": "Cancel request: {{label}}",
     "issued": "Part issued.",
     "issueFailed": "Issuing failed.",
+    "undo": "Undo",
+    "undone": "Issue undone.",
+    "undoFailed": "Undo failed.",
     "cancelled": "Request cancelled.",
     "cancelFailed": "Cancelling failed.",
     "blockedTitle": "Task cannot be completed",

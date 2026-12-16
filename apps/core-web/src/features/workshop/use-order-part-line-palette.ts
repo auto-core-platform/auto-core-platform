@@ -1,7 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { useCancelWorkshopPartRequest, useIssueWorkshopPartLine } from '@/api/workshop-part-lines'
+import {
+  useCancelWorkshopPartRequest,
+  useIssueWorkshopPartLine,
+  useUndoIssueWorkshopPartLine,
+} from '@/api/workshop-part-lines'
 import type { WorkshopOrder } from '@/api/types'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -33,7 +37,9 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
   const access = useAccess()
   const allowed = canManageWorkshopTasks(access) && !isLocked
   const issueMutation = useIssueWorkshopPartLine()
+  const undoMutation = useUndoIssueWorkshopPartLine()
   const cancelMutation = useCancelWorkshopPartRequest()
+  const { mutateAsync: undoMutate } = undoMutation
   const { mutateAsync: issueMutate } = issueMutation
   const { mutateAsync: cancelMutate } = cancelMutation
   const issueEntries = useMemo(() => (allowed ? blockerEntries(order, 'ISSUE') : []), [allowed, order])
@@ -64,6 +70,12 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
             () => issueMutate({ orderId, taskId: entry.taskId, lineItemId }),
             t('partBlockers.issued'),
             t('partBlockers.issueFailed'),
+            {
+              label: t('partBlockers.undo'),
+              run: () => undoMutate({ orderId, taskId: entry.taskId, lineItemId }),
+              done: t('partBlockers.undone'),
+              failed: t('partBlockers.undoFailed'),
+            },
           )
         },
         cancel: (lineItemId: string) =>
@@ -77,5 +89,5 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
     )
     publishSelectionPaletteSection(items.length > 0 ? { heading: t('partBlockers.paletteHeading'), items } : null)
     return () => publishSelectionPaletteSection(null)
-  }, [access, cancelEntries, cancelMutate, issueEntries, issueMutate, orderId, t])
+  }, [access, cancelEntries, cancelMutate, issueEntries, issueMutate, orderId, t, undoMutate])
 }

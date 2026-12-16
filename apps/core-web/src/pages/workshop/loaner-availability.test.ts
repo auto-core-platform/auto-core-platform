@@ -100,6 +100,24 @@ describe('buildAvailabilityRows', () => {
     expect(rows.map((row) => row.blocker)).toEqual([blocker, undefined])
   })
 
+  it('WHEN a vehicle is issued and not overdue THEN its row carries the loan, even outside the window (AUT-2714)', () => {
+    const loan = booking({ id: 'l', status: 'HANDED_OVER', plannedTo: '2026-12-06T18:00:00.000Z' })
+    const rows = buildAvailabilityRows(
+      {
+        from: window.from.toISOString(),
+        to: window.to.toISOString(),
+        asOf: asOf.toISOString(),
+        data: [
+          { vehicle: { id: 'v1' }, available: true },
+          { vehicle: { id: 'v2' }, available: true },
+        ],
+      },
+      [loan, booking({ id: 'r', loanerVehicleId: 'v2' })],
+      window,
+    )
+    expect(rows.map((row) => row.loan)).toEqual([loan, null])
+  })
+
   it('WHEN there is no response THEN there are no rows', () => {
     expect(buildAvailabilityRows(undefined, [], window)).toEqual([])
   })

@@ -10609,7 +10609,7 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -11694,6 +11694,46 @@
           }
         },
         "summary": "Issue the staged quantity of a part line (books it out of the tote)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/undo-issue": {
+      "post": {
+        "operationId": "WorkshopController_undoIssuePartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The issued quantity is staged again."
+          }
+        },
+        "summary": "Undo the latest issue of a part line (counter-booking)",
         "tags": [
           "Workshop"
         ]
@@ -49810,8 +49850,9 @@
           "qty": {
             "type": "number",
             "example": 1.5,
-            "minimum": 0.001,
-            "multipleOf": 0.001
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "description": "At least 0.001; 0 is accepted only for an already cancelled line, which is ignored."
           },
           "unitPrice": {
             "type": "number",
@@ -56137,7 +56178,14 @@
             "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
           },
           "mediaIds": {
-            "description": "Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.",
+            "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sentMediaIds": {
+            "description": "Ids of the mechanic media that an earlier finding of this task already carries.",
             "type": "array",
             "items": {
               "type": "string"
