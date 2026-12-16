@@ -7910,6 +7910,8 @@ model InventoryCountEntry {
   counted_by          User?              @relation("InventoryCountEntryCountedBy", fields: [counted_by_user_id], references: [id], onDelete: Restrict)
   /// autoscan InstallationId when the entry came from a scanner.
   installation_id     String?
+  /// AUT-2368: true when completing the count assumed 0 for an uncounted line ("Als 0 zählen"); nobody counted it.
+  assumed_zero        Boolean            @default(false)
   /// Highest tenant ledger seq at count time; posting diffs against on-hand at this position.
   ledger_seq_at_count BigInt
 

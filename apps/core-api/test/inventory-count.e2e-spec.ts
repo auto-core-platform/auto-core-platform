@@ -1581,6 +1581,8 @@ describe('Inventory count (e2e)', () => {
     expect(counted?.countedQty).toBe('10');
     expect(uncounted?.countedQty).toBe('0');
     expect(uncounted?.entries.map((entry) => entry.quantity)).toEqual(['0']);
+    expect(uncounted?.entries.map((entry) => entry.assumedZero)).toEqual([true]);
+    expect(counted?.entries.map((entry) => entry.assumedZero)).toEqual([false]);
 
     await act(opened.id, 'post', 200);
     const rows = await countAdjustments();

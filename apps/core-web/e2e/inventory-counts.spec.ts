@@ -17,8 +17,8 @@ const BLOCKED_LINES = 'FILTER-01 @ BIN-A1; BRAKE-02 @ BIN-B2'
 type MockCount = ReturnType<typeof createMockInventoryCount>
 
 const ENTRIES = [
-  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, ledgerSeqAtCount: '5' },
-  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', ledgerSeqAtCount: '6' },
+  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, assumedZero: false, ledgerSeqAtCount: '5' },
+  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', assumedZero: false, ledgerSeqAtCount: '6' },
 ]
 
 function linesFor(status: MockCount['status'], blind = false) {
@@ -132,7 +132,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
       if (mock.forceUncounted || (uncounted > 0 && !body?.uncountedAsZero)) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_UNCOUNTED_LINES', uncountedCount: String(Math.max(uncounted, 1)) }, 409))
       }
-      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0' }] } : l))
+      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0', assumedZero: true }] } : l))
       mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.length })
     } else if (key === `POST /${COUNT_ID}/recount`) {
       const ids = (request.postDataJSON() as { lineIds: string[] }).lineIds
@@ -741,6 +741,9 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await brake.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '1') }).click()
     await expect(brake.getByTestId('inventory-count-entry')).toHaveCount(1)
     await expect(brake.getByTestId('inventory-count-entry')).toContainText('0')
+    await expect(brake.getByTestId('inventory-count-entry')).toContainText(T.detail.sourceAssumedZero)
+    await expect(brake.getByTestId('inventory-count-assumed-zero-badge')).toHaveText(T.detail.assumedZeroBadge)
+    await expect(page.getByTestId('inventory-count-line').first().getByTestId('inventory-count-assumed-zero-badge')).toHaveCount(0)
     await brake.getByTestId('inventory-count-entry').scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-complete-as-zero-trail-de-1280')
   })
