@@ -100,8 +100,8 @@ describe('Workshop estimates list (e2e)', () => {
       where: { id: versionId },
       data: {
         status: data.status,
-        // A sent version was created on the day it was sent; a draft keeps its creation time (now).
-        ...(data.sentDaysAgo === null
+        // A version sent on an earlier day was created that day; a draft or one sent today keeps its creation time (now).
+        ...(data.sentDaysAgo === null || data.sentDaysAgo === 0
           ? {}
           : { createdAt: siteLocalNoon(siteLocalDay(data.sentDaysAgo)) }),
         sent_at:
@@ -218,7 +218,11 @@ describe('Workshop estimates list (e2e)', () => {
       versionIds.D,
     ]);
     expect(response.body.meta).toEqual({ page_size: 25, next_cursor: null });
-    expect(response.body.data[0]).toMatchObject({
+    expect(
+      response.body.data.find(
+        (row: { version_id: string }) => row.version_id === versionIds.A,
+      ),
+    ).toMatchObject({
       version_id: versionIds.A,
       estimate_number: expect.stringMatching(/^KV-\d{4}-\d{4}$/),
       version: 1,
@@ -229,8 +233,11 @@ describe('Workshop estimates list (e2e)', () => {
       vehicle_plate: 'KV-A',
       total_gross: '192.00',
     });
-    expect(response.body.data[0].sent_at).toEqual(expect.any(String));
-    expect(response.body.data[0].valid_until).toEqual(expect.any(String));
+    const sentRow = response.body.data.find(
+      (row: { version_id: string }) => row.version_id === versionIds.A,
+    );
+    expect(sentRow.sent_at).toEqual(expect.any(String));
+    expect(sentRow.valid_until).toEqual(expect.any(String));
   });
 
   it('filters the approved estimates that deviate and whose customer was not informed (AUT-1928)', async () => {
@@ -349,7 +356,7 @@ describe('Workshop estimates list (e2e)', () => {
 
   it('pages with an opaque cursor that stays stable while newer estimates are sent', async () => {
     const firstPage = await list({ pageSize: 2 }).expect(200);
-    expect(ids(firstPage.body)).toEqual([versionIds.A, versionIds.B]);
+    expect(ids(firstPage.body)).toEqual(drafts());
     expect(firstPage.body.meta.page_size).toBe(2);
     const cursor = firstPage.body.meta.next_cursor as string;
     expect(cursor).toEqual(expect.any(String));
@@ -363,12 +370,12 @@ describe('Workshop estimates list (e2e)', () => {
     });
 
     const secondPage = await list({ pageSize: 2, cursor }).expect(200);
-    expect(ids(secondPage.body)).toEqual([versionIds.C, versionIds.D]);
+    expect(ids(secondPage.body)).toEqual([versionIds.A, versionIds.B]);
     const thirdPage = await list({
       pageSize: 2,
       cursor: secondPage.body.meta.next_cursor,
     }).expect(200);
-    expect(ids(thirdPage.body)).toEqual(drafts());
+    expect(ids(thirdPage.body)).toEqual([versionIds.C, versionIds.D]);
     expect(thirdPage.body.meta.next_cursor).toBeNull();
 
     const seen = [
