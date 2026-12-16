@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useCustomer } from '@/api/customers'
+import { useVehicle } from '@/api/vehicles'
 import { useCustomerVehicles } from '@/api/vehicle-lookup'
 import { getCustomerListRowLabel, type CustomerListRow } from '@/features/actions/customer-row-actions'
 import type { NewEstimatePrefill } from '@/features/workshop/new-estimate-prefill'
@@ -30,12 +31,15 @@ export function useNewEstimateForm(prefill: NewEstimatePrefill) {
   const customer = resolveCustomer(pickedCustomer, prefill, prefilledName)
   const { vehicles } = useCustomerVehicles(customer.id || null)
   const contextVehicleId = pickedCustomer === undefined ? prefill.vehicleId : undefined
-  const vehicleId = resolveVehicleId(vehicles, pickedVehicleId || contextVehicleId)
+  // AUT-2531: a vehicle of the entry point stays selectable when the customer is not its holder (hint, no block).
+  const contextVehicle = useVehicle(contextVehicleId ?? '').data
+  const selectable = contextVehicle && !vehicles.some((v) => v.id === contextVehicle.id) ? [...vehicles, contextVehicle] : vehicles
+  const vehicleId = resolveVehicleId(selectable, pickedVehicleId || contextVehicleId)
 
   return {
     customerId: customer.id,
     customerName: customer.name,
-    vehicles,
+    vehicles: selectable,
     vehicleId,
     pickCustomer: (next: PickedCustomer) => {
       setPickedCustomer(next)

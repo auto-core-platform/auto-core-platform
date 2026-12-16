@@ -8,6 +8,7 @@ const VEHICLE = '22222222-2222-4222-8222-222222222222';
 function build(role: string | null = 'ADMIN') {
   const prisma = {
     workshopOrder: { findFirst: jest.fn(), findFirstOrThrow: jest.fn() },
+    vehicle: { findFirst: jest.fn().mockResolvedValue({ customer_id: CUSTOMER }) },
   };
   const tenantContext = {
     getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
@@ -50,6 +51,7 @@ describe('WorkshopEstimateQuoteService', () => {
       estimateNumber: 'KV-2026-0001',
       version: 1,
       reused: false,
+      warnings: [],
     });
     expect(intake.createForEstimate).toHaveBeenCalledWith(
       expect.not.objectContaining({ odometer: expect.anything() }),
@@ -60,6 +62,28 @@ describe('WorkshopEstimateQuoteService', () => {
       }),
     );
     expect(estimates.createForOrder).toHaveBeenCalledWith('o1', dto);
+  });
+
+  it('AUT-2531: creates with a customer that is not the holder and warns (no block)', async () => {
+    const { service, prisma, intake } = build();
+    prisma.workshopOrder.findFirst.mockResolvedValue(null);
+    prisma.vehicle.findFirst.mockResolvedValue({
+      customer_id: '33333333-3333-4333-8333-333333333333',
+    });
+
+    await expect(service.create(dto)).resolves.toMatchObject({
+      orderId: 'o1',
+      warnings: ['CUSTOMER_NOT_VEHICLE_HOLDER'],
+    });
+    expect(intake.createForEstimate).toHaveBeenCalled();
+  });
+
+  it('AUT-2531: no warning for a vehicle without holder', async () => {
+    const { service, prisma } = build();
+    prisma.workshopOrder.findFirst.mockResolvedValue(null);
+    prisma.vehicle.findFirst.mockResolvedValue({ customer_id: null });
+
+    await expect(service.create(dto)).resolves.toMatchObject({ warnings: [] });
   });
 
   it('reuses the open order and creates the missing estimate', async () => {
@@ -106,6 +130,7 @@ describe('WorkshopEstimateQuoteService', () => {
       estimateNumber: 'KV-2026-0007',
       version: 3,
       reused: true,
+      warnings: [],
     });
     expect(estimates.createForOrder).not.toHaveBeenCalled();
   });
