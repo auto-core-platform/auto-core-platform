@@ -52,10 +52,10 @@ export function formatUtcDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Leave booking rule codes. The web app maps each to DE/EN copy in errors:codes. */
 /** Warning flag on a balance write that leaves a negative remainder. */
 export const LEAVE_BALANCE_NEGATIVE = 'LEAVE_BALANCE_NEGATIVE';
 
+/** Leave booking rule codes. The web app maps each to DE/EN copy in errors:codes. */
 export const LEAVE_ERROR_CODES = {
   END_BEFORE_START: 'LEAVE_END_BEFORE_START',
   SPANS_TWO_YEARS: 'LEAVE_SPANS_TWO_YEARS',

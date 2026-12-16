@@ -386,7 +386,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setSheetAllowanceDays('')
     await handleSaveCarryover()
   }, [handleSaveAllowanceDays, handleSaveCarryover])
-  const negativeLeave = useNegativeLeaveConfirm(selectedEmployee ?? null, sheetAllowanceDays, sheetAvgMinutes, handleSaveLeave)
+  const negativeLeave = useNegativeLeaveConfirm(selectedEmployee ?? null, sheetAllowanceDays, carryoverDays, sheetAvgMinutes, handleSaveLeave)
 
   // A link, reload or Back/Forward changes the URL: load that employee once the list is there.
   const listLoaded = responseData !== undefined

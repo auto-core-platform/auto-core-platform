@@ -78,19 +78,30 @@ export function approxLeaveDays(minutes: number, avgMinutesPerWorkday: number): 
 }
 
 /**
- * Remaining leave minutes after the allowance changes to `newAllowanceMinutes`,
- * or null when the allowance is unchanged. A pro-rated entitlement (hire year)
- * scales with the new allowance, as the server applies it.
+ * Remaining leave minutes after the allowance and/or carryover change (null = unchanged).
+ * A pro-rated entitlement (hire year) scales with the new allowance, as the server applies it.
  */
-export function projectedLeaveRemaining(employee: {
-  annualLeaveMinutes: number
-  entitledLeaveMinutes: number
-  remainingLeaveMinutes: number
-}, newAllowanceMinutes: number): number | null {
-  if (newAllowanceMinutes === employee.annualLeaveMinutes) return null
-  const newEntitled =
-    employee.annualLeaveMinutes > 0
-      ? Math.round((employee.entitledLeaveMinutes * newAllowanceMinutes) / employee.annualLeaveMinutes)
-      : newAllowanceMinutes
-  return employee.remainingLeaveMinutes + newEntitled - employee.entitledLeaveMinutes
+export function projectedLeaveRemaining(
+  employee: {
+    annualLeaveMinutes: number
+    entitledLeaveMinutes: number
+    carryoverMinutes: number
+    remainingLeaveMinutes: number
+  },
+  newAllowanceMinutes: number | null,
+  newCarryoverMinutes: number | null,
+): number | null {
+  const allowanceChanged = newAllowanceMinutes !== null && newAllowanceMinutes !== employee.annualLeaveMinutes
+  const carryoverChanged = newCarryoverMinutes !== null && newCarryoverMinutes !== employee.carryoverMinutes
+  if (!allowanceChanged && !carryoverChanged) return null
+  let delta = 0
+  if (allowanceChanged) {
+    const newEntitled =
+      employee.annualLeaveMinutes > 0
+        ? Math.round((employee.entitledLeaveMinutes * newAllowanceMinutes) / employee.annualLeaveMinutes)
+        : newAllowanceMinutes
+    delta += newEntitled - employee.entitledLeaveMinutes
+  }
+  if (carryoverChanged) delta += newCarryoverMinutes - employee.carryoverMinutes
+  return employee.remainingLeaveMinutes + delta
 }

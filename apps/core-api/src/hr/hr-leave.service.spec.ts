@@ -1102,42 +1102,25 @@ describe('HrLeaveService', () => {
       );
     });
 
-    it('returns negative remainingMinutes and LEAVE_BALANCE_NEGATIVE when the allowance is below the booked minutes', async () => {
-      arrange(2000, 5000);
+    it.each([
+      ['below the booked minutes', 2000, 5000, -2000, ['LEAVE_BALANCE_NEGATIVE']],
+      ['above the booked minutes', 15450, 5000, 11450, []],
+      ['exactly the booked minutes', 4000, 5000, 0, []],
+    ])(
+      'allowance %s: remainingMinutes and warnings',
+      async (_name, allowance, booked, remaining, warnings) => {
+        arrange(allowance, booked);
 
-      const result = await service.patchLeaveBalance('emp-1', {
-        year: 2026,
-        allowanceMinutes: 2000,
-      });
+        const result = await service.patchLeaveBalance('emp-1', {
+          year: 2026,
+          allowanceMinutes: allowance,
+        });
 
-      expect(result.remainingMinutes).toBe(-2000);
-      expect(result.warnings).toEqual(['LEAVE_BALANCE_NEGATIVE']);
-      expect(result.allowanceMinutes).toBe(2000);
-    });
-
-    it('returns no warning when the allowance covers the booked minutes', async () => {
-      arrange(15450, 5000);
-
-      const result = await service.patchLeaveBalance('emp-1', {
-        year: 2026,
-        allowanceMinutes: 15450,
-      });
-
-      expect(result.remainingMinutes).toBe(11450);
-      expect(result.warnings).toEqual([]);
-    });
-
-    it('returns no warning when remaining is exactly zero', async () => {
-      arrange(4000, 5000);
-
-      const result = await service.patchLeaveBalance('emp-1', {
-        year: 2026,
-        allowanceMinutes: 4000,
-      });
-
-      expect(result.remainingMinutes).toBe(0);
-      expect(result.warnings).toEqual([]);
-    });
+        expect(result.remainingMinutes).toBe(remaining);
+        expect(result.warnings).toEqual(warnings);
+        expect(result.allowanceMinutes).toBe(allowance);
+      },
+    );
   });
 
   // ── updateLeave ───────────────────────────────────────────────────────────

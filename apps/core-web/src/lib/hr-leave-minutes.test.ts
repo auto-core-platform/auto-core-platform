@@ -74,21 +74,32 @@ describe('hr-leave-minutes', () => {
 })
 
 describe('projectedLeaveRemaining', () => {
-  const base = { annualLeaveMinutes: 1000, entitledLeaveMinutes: 1000, remainingLeaveMinutes: 400 }
+  // 1000 allowance + 500 carryover - 1100 booked = 400 remaining
+  const base = { annualLeaveMinutes: 1000, entitledLeaveMinutes: 1000, carryoverMinutes: 500, remainingLeaveMinutes: 400 }
 
-  it('returns null while the allowance is unchanged', () => {
-    expect(projectedLeaveRemaining(base, 1000)).toBeNull()
+  it('returns null while allowance and carryover are unchanged', () => {
+    expect(projectedLeaveRemaining(base, 1000, 500)).toBeNull()
+    expect(projectedLeaveRemaining(base, null, null)).toBeNull()
   })
 
   it('goes negative when the allowance drops below the booked minutes', () => {
-    expect(projectedLeaveRemaining(base, 500)).toBe(-100)
+    expect(projectedLeaveRemaining(base, 500, null)).toBe(-100)
   })
 
   it('stays positive when the allowance covers the booked minutes', () => {
-    expect(projectedLeaveRemaining(base, 700)).toBe(100)
+    expect(projectedLeaveRemaining(base, 700, null)).toBe(100)
+  })
+
+  it('counts a carryover reduced in the same save', () => {
+    expect(projectedLeaveRemaining(base, 700, 0)).toBe(-400)
+    expect(projectedLeaveRemaining(base, null, 0)).toBe(-100)
+  })
+
+  it('does not warn when a raised carryover offsets a lowered allowance', () => {
+    expect(projectedLeaveRemaining(base, 500, 1500)).toBe(900)
   })
 
   it('scales a pro-rated entitlement with the new allowance', () => {
-    expect(projectedLeaveRemaining({ ...base, entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }, 400)).toBe(-200)
+    expect(projectedLeaveRemaining({ ...base, entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }, 400, null)).toBe(-200)
   })
 })
